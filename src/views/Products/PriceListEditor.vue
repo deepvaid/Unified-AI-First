@@ -139,6 +139,8 @@ async function save(status: 'Draft' | 'Active') {
   const payload: PricingInput = {
     ...form.value,
     title: form.value.title.trim(),
+    // The Value combobox's clear button sets its model to null, not '' — the field is a string.
+    audienceValue: (form.value.audienceValue ?? '').trim(),
     percentage: Number(form.value.percentage),
     status,
   }

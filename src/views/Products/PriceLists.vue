@@ -70,7 +70,7 @@ const channels = computed(() => {
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   return store.pricingConfigurations.filter((p) => {
-    const byTerm = !term || p.title.toLowerCase().includes(term) || p.audienceValue.toLowerCase().includes(term)
+    const byTerm = !term || p.title.toLowerCase().includes(term) || (p.audienceValue ?? '').toLowerCase().includes(term)
     const byStatus = !statusFilter.value.length || statusFilter.value.includes(p.status)
     const byChannel = channelFilter.value === 'All channels' || p.salesChannel === channelFilter.value
     return byTerm && byStatus && byChannel
