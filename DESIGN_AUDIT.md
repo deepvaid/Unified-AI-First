@@ -3772,5 +3772,6 @@ into the demo store registry.
   from that commit's own stores and equal to the blueprint here), and `wellness-replies.json` (the
   corpus run on that commit's assistant; 49 of 560 turns read differently). `vitaheal-saved-head.json`
   keeps its values and moves five keys to `.v2`.
-- Not done: `public/storefront/vitaheal/theme.jpg` (the theme library picture) was taken while the
-  store showed kronor prices; `npm run themes:thumbnails` takes it again.
+- `public/storefront/vitaheal/theme.jpg` (the theme library picture) needs no change: it is the
+  store's first screen, which shows no prices. Taken again from the merged build
+  (`node scripts/theme-thumbnails.mjs --only=vitaheal`), it came out byte for byte the same.
