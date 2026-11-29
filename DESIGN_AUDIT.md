@@ -3112,3 +3112,64 @@ into it here. Merge decisions:
 - Follow-up chips under an advisor answer are the same four every time.
 - On a 13-inch laptop the thread shows about 370px; a smaller mic while a conversation is open would give it more.
 - A real-microphone pass on the fixed build (the test browser cannot grant the mic).
+
+## Da Vinci voice page on a phone — 2026-11-30
+
+Ross, 29–30 Nov: the voice page "doesn't seem to work on the phone", and "the X isn't really clear".
+The page had only been checked on a laptop. Branch `fix/davinci-voice-phone`.
+
+### Why a phone stayed silent
+
+- **"Tap anywhere" listened for `pointerdown`.** A browser takes a touch as leave to play sound only when
+  the finger lifts (`touchend`, `click`); `pointerdown` counts for a mouse alone. The first tap began a
+  greeting that could not sound and took the "Sound is off" line away, so there was no second chance.
+- **Sound was switched on after a wait**, never inside the tap. An iPhone wants it inside the tap.
+- **A ready-made clip that never sounded was reported as played**, so the browser's backup voice never
+  took over, and the page opened the mic as if Da Vinci had spoken.
+- Only a `suspended` sound context was resumed. An iPhone also parks it as `interrupted` after a call or Siri.
+- Android opened a second microphone stream (for the orb's level) beside speech recognition; Android
+  gives the microphone to one listener at a time.
+
+### Fixed
+
+- `useDaVinciVoice.unlockAudio()`: switches sound on from inside a tap or key press (resume, one silent
+  sample, the backup voice's first word). The voice page calls it on every `touchend`, `click` and
+  `keydown`, so the mic, Send and the starters are heard too, and sound comes back after a phone call.
+- "Tap anywhere" listens for `touchend` / `click` / `keydown`. A tap the browser does not count keeps
+  the "Sound is off" line and waits for the next one.
+- A held-back clip now reports `unavailable`, and the backup voice speaks that line.
+- Any state but `running` is resumed.
+- Phones (Apple WebKit and Android) listen with speech recognition only; the orb still moves with Da
+  Vinci's own voice.
+- iPhone ring switch: the page asks for `playback` sound while Da Vinci speaks and goes back to `auto`
+  before the mic opens (`navigator.audioSession`), on an iPhone or iPad only. Safari on a Mac offers
+  `audioSession` too and is left alone: voice already works there.
+- `?debug=1` adds a "device" line: touch screen or not, and the sound mode.
+- The "Sound is off" chip is `component.control.height` (40) tall.
+- 375×553 (a small iPhone with the browser's bars showing): the last starter was cut off with no way to
+  reach it. Below 560px the centre column now starts under the top bar and scrolls.
+- A browser with no voice input says so under the mic ("Voice input is not available in this browser.
+  Type below."); the reason used to sit in a tooltip a phone never shows.
+
+### Exit button
+
+- **Breaking (UI):** the × at the top right of the voice page is now a labelled pill, **Go to dashboard**
+  (`layout-dashboard` icon, same style as New chat). Same action (`exitExperience()` → Dashboard); Esc
+  is unchanged. The label stays on phones; New chat still drops to its icon there
+  (`.dvx__ghost-btn--icon-on-phone`).
+
+### Checked, and not checked
+
+- Checked in the browser pane at 375×812, 375×667, 375×553 and laptop size: one click greets and then
+  listens; a click with sound held back (stubbed) keeps the Start line and the next one greets; the
+  top bar fits with all three buttons; Go to dashboard and Esc land on the Dashboard; no console errors.
+  `type-check`, `test:davinci` (313) and `build` pass.
+- **Android, real phone (Chrome 158, 360×642, 2026-11-30):** one tap plays the greeting, the microphone
+  is granted, two phrases were heard and answered, and hands-free listening restarted on its own. A
+  first try on the earlier preview said the microphone was not accessible; that did not come back and
+  its cause was not found. `?debug=1` now lists the last eight microphone events with their timing.
+- **Not checked: an iPhone.** This Mac has no iOS Simulator. The ring switch and the microphone on an
+  iPhone are unproven until someone opens the page there with `?debug=1`.
+- Left for after that check: iPhone speech recognition quirks (words that only ever arrive as interim,
+  the mic re-opening without a tap after the greeting), and the app-bar Da Vinci pill being hidden
+  below 900px.

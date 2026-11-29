@@ -53,10 +53,23 @@ The four prompts under the message box ("Try saying") are safe to read out or cl
 - **"Advisor busy" or "Advisor offline".** The open-ended answers need the Gemini connection. Revenue,
   segments, campaigns, journeys and product descriptions work without it. Ask again in a moment.
 - **A campaign question keeps coming back.** Click **New chat**.
-- **Esc** or the **×** leaves the voice workspace for the dashboard (in the message box Esc only clears the text).
+- **Esc** or **Go to dashboard** (top right) leaves the voice workspace for the dashboard (in the message box Esc only clears the text).
 - **It works for you but not for someone else.** Ask them to open the link with `?debug=1` on the end and
   send a screenshot. The box at the top left names their browser, the version they loaded, whether voice is
   switched off, what became of the greeting, and whether sound and the microphone are allowed.
+
+## On a phone
+
+Fixed on `fix/davinci-voice-phone` (2026-11-30) and checked at phone sizes in a desktop browser. It has
+not yet been tried on a real iPhone or Android; until it has, present from a laptop.
+
+- A phone always opens the page silent. **One tap anywhere** turns sound on and plays the greeting. If
+  the "Sound is off" chip is still there after a tap, tap again (a tap that ends a scroll does not count).
+- **iPhone: use Safari.** Chrome on an iPhone, and a link opened inside Teams, may have no voice input;
+  the line under the mic says so and typing still works.
+- **iPhone ring switch.** If nothing is heard with the switch on silent, flip it to ring.
+- If it fails, open the link with `?debug=1` on the end and send a screenshot: the "device" and "sound"
+  lines say what the phone allowed.
 
 ## First-open variants (being compared)
 

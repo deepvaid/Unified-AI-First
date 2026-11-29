@@ -157,6 +157,11 @@ let greetProbe: ReturnType<typeof setTimeout> | null = null
 // When autoplay is blocked, the first interaction anywhere on the screen speaks
 // the greeting — so it plays on every fresh load without hunting for the mic.
 let gestureGreetCleanup: (() => void) | null = null
+// What a browser takes as leave to play sound, by touch, mouse and keyboard alike.
+const GESTURE_EVENTS = ['touchend', 'click', 'keydown'] as const
+// Every tap and key press on the page switches sound on from inside itself (a phone allows it nowhere
+// else), so the mic, Send and the starters are heard too, and sound comes back after a phone call.
+const unlockOnGesture = () => voice.unlockAudio()
 // Greeting prefetch handle — the speak paths await this (capped) so an immediate
 // auto-greet doesn't race its own cache seed and needlessly stream the greeting.
 let greetingPrefetch: Promise<void> | null = null
@@ -188,7 +193,14 @@ const debugStatic = {
       .pop()
       ?.replace(/\.js.*$/, '') ?? 'local development build',
 }
-const debugLive = ref({ window: '', sound: '', readyClips: 0, input: null as string | null, mic: 'checking…' })
+const debugLive = ref({
+  window: '',
+  device: '',
+  sound: '',
+  readyClips: 0,
+  input: null as string | null,
+  mic: 'checking…',
+})
 let debugTimer: ReturnType<typeof setInterval> | null = null
 async function refreshDebug() {
   let mic = 'unknown (this browser does not say)'
@@ -216,7 +228,8 @@ const stageHint = computed(() => {
   if (voice.state.value === 'thinking') return 'Thinking…'
   if (voice.state.value === 'speaking') return captionText.value || 'Speaking…'
   if (mutedStart.value) return typedGreeting.value
-  return voice.sttSupported ? 'Tap to talk' : 'Type below to begin'
+  // Said in the line itself: the reason used to sit in a tooltip on the mic, which a phone never shows.
+  return voice.sttSupported ? 'Tap to talk' : 'Voice input is not available in this browser. Type below.'
 })
 
 /**
@@ -741,11 +754,12 @@ function armGestureGreeting() {
     }
     void startGreeting() // disarms internally + speaks within this gesture
   }
-  document.addEventListener('pointerdown', handler, true)
-  document.addEventListener('keydown', handler, true)
+  // The finger lifting, not landing: a browser takes a touch as leave to play sound only on `touchend` or
+  // `click`. `pointerdown` counted for a mouse alone, so on a phone the first tap began a greeting that
+  // could not sound and took the "Sound is off" line away with it.
+  for (const type of GESTURE_EVENTS) document.addEventListener(type, handler, true)
   gestureGreetCleanup = () => {
-    document.removeEventListener('pointerdown', handler, true)
-    document.removeEventListener('keydown', handler, true)
+    for (const type of GESTURE_EVENTS) document.removeEventListener(type, handler, true)
     gestureGreetCleanup = null
   }
 }
@@ -758,9 +772,18 @@ function disarmGestureGreeting() {
 async function startGreeting() {
   disarmGestureGreeting()
   disarmGrantReprobe() // one greeting only — a racing grant/statechange must not re-fire it
+  voice.unlockAudio() // synchronously within the gesture, before any await
+  // The tap did not count with the browser (a scroll ending, say): keep the "Sound is off" line and wait
+  // for the next one, rather than greeting in silence.
+  if (!(await voice.tryUnlockAudio())) {
+    if (disposed || !audioBlocked.value) return
+    armGestureGreeting()
+    if (!startForced.value) armGrantReprobe()
+    return
+  }
+  if (disposed) return
   stopTyping()
   audioBlocked.value = false
-  voice.unlockSpeech() // synchronously within the gesture, before any await
   await greetingReady() // cache-hit the pre-baked WAV instead of streaming
   if (disposed) return
   await voice.playChime('open') // comm channel connects
@@ -932,7 +955,7 @@ function newChat() {
   pushToast({ title: 'New chat started' })
 }
 
-/** Close (×) and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
+/** "Go to dashboard" and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
 function exitExperience() {
   router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
@@ -955,6 +978,7 @@ function onKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
+  for (const type of GESTURE_EVENTS) document.addEventListener(type, unlockOnGesture, true)
   if (showDebug.value) {
     void refreshDebug()
     debugTimer = setInterval(() => void refreshDebug(), 1000)
@@ -1050,6 +1074,7 @@ watch(
 onBeforeUnmount(() => {
   disposed = true // a reply in flight still lands in the shared thread, silently — see respond()
   document.removeEventListener('keydown', onKeydown)
+  for (const type of GESTURE_EVENTS) document.removeEventListener(type, unlockOnGesture, true)
   if (greetProbe) clearTimeout(greetProbe)
   if (debugTimer) clearInterval(debugTimer)
   stopTyping()
@@ -1070,6 +1095,7 @@ onBeforeUnmount(() => {
       <div>version: {{ debugStatic.version }}</div>
       <div>voice: {{ voice.muted.value ? 'OFF — switch it on at the top right' : 'on' }}</div>
       <div>greeting: {{ greetingStatus }}</div>
+      <div>device: {{ debugLive.device }}</div>
       <div>sound: {{ debugLive.sound }}<span v-if="audioBlocked"> · waiting for a click</span></div>
       <div>cloud voice: {{ voice.voiceDebug.value.cloud }} · {{ debugLive.readyClips }} clips ready</div>
       <div>
@@ -1083,6 +1109,7 @@ onBeforeUnmount(() => {
       <div>
         listening: {{ voice.voiceDebug.value.stt }}<span v-if="debugLive.input"> · open now: {{ debugLive.input }}</span>
       </div>
+      <div v-for="(line, i) in voice.voiceDebug.value.sttLog" :key="i">&nbsp;&nbsp;{{ line }}</div>
       <div>state: {{ voice.state.value }} · hands-free {{ liveActive ? 'on' : 'off' }} · {{ messages.length }} messages</div>
       <div v-if="voiceRecoveryMessage || voice.micNotice.value">
         notice: {{ voiceRecoveryMessage || voice.micNotice.value?.text }}
@@ -1115,7 +1142,7 @@ onBeforeUnmount(() => {
           rounded="pill"
           prepend-icon="plus"
           aria-label="Start a new chat"
-          class="dvx__ghost-btn"
+          class="dvx__ghost-btn dvx__ghost-btn--icon-on-phone"
           @click="newChat"
         >
           <span class="dvx__btn-label">New chat</span>
@@ -1133,9 +1160,16 @@ onBeforeUnmount(() => {
             {{ voice.muted.value ? 'Voice is off' : 'Voice is on' }}
           </v-tooltip>
         </v-btn>
-        <v-btn icon size="small" variant="text" aria-label="Exit AI experience" @click="exitExperience">
-          <v-icon size="18">x</v-icon>
-          <v-tooltip activator="parent" location="bottom">Exit AI experience</v-tooltip>
+        <!-- Says where it goes. It was a bare ×, whose only label was a tooltip a phone never shows. -->
+        <v-btn
+          variant="outlined"
+          size="small"
+          rounded="pill"
+          prepend-icon="layout-dashboard"
+          class="dvx__ghost-btn"
+          @click="exitExperience"
+        >
+          Go to dashboard
         </v-btn>
       </div>
     </header>
@@ -1817,6 +1851,11 @@ onBeforeUnmount(() => {
     transform var(--dur-fast) var(--ease);
 }
 
+/* The one thing a first visit has to tap: as tall as any other control, so a finger finds it. */
+.dvx__start.dvx__live-btn {
+  min-height: var(--mp-component-control-height);
+}
+
 .dvx__live-btn:hover {
   border-color: var(--dv-text-primary);
   color: var(--dv-text-primary);
@@ -2010,6 +2049,14 @@ onBeforeUnmount(() => {
     max-height: 46vh;
   }
 
+  /* A short phone (375×553 with the browser's bars showing): the mic, the message box and four starters
+     are taller than the screen. Centred and clipped, the last starter was cut off with no way to reach
+     it; now what does not fit starts under the top bar and scrolls. */
+  .dvx__center {
+    justify-content: safe center;
+    overflow: hidden auto;
+  }
+
   /* Topbar fits 375px: keep the orb, drop the wordmark text, tighten the pills
      so all actions stay reachable instead of overflowing off-screen. */
   .dvx__topbar {
@@ -2032,12 +2079,12 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .dvx__top-actions .dvx__ghost-btn {
+  .dvx__top-actions .dvx__ghost-btn--icon-on-phone {
     min-width: 0;
     padding-inline: 9px;
   }
 
-  .dvx__top-actions .dvx__ghost-btn :deep(.v-btn__prepend) {
+  .dvx__top-actions .dvx__ghost-btn--icon-on-phone :deep(.v-btn__prepend) {
     margin-inline: 0;
   }
 }
