@@ -10,6 +10,8 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // turn, and the words of the guest turns and the chats so a change reads plainly.
 // If a wellness answer is meant to change, regenerate the fixture from the new
 // code on purpose and say so in the commit.
+// Regenerated on 2026-11-30 by running this corpus on commit 34e716b4, which has no apparel profile
+// either: there the store moved to US dollars and US delivery, so 49 of the 560 turns read differently.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

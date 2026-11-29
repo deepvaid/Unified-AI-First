@@ -21,11 +21,11 @@ Restore, Start from a theme and Delete store. The click-by-click flows are in th
 | # | Check | Expected |
 |---|---|---|
 | 1.1 | Open the app in a fresh browser and list the keys. | No `mp.vitaheal-demo.`, `mp.demo-store.` or `mp.store-builder.` key exists until something is changed. |
-| 1.2 | Walk the Vitaheal script, steps 1 to 11. | Every step behaves as the script says: kronor prices, `WINTER15` takes 15% off the first order, Skip next delivery works, the assistant answers, the order and Linnea Berg show in Commerce, Connect Merchandising syncs eight products, `tired` finds energy and focus, `knackered` works after the synonym is added. |
+| 1.2 | Walk the Vitaheal script, steps 1 to 11. | Every step behaves as the script says: US dollar prices, `WINTER15` takes 15% off the first order, Skip next delivery works, the assistant answers, the order and Ava Brown show in Commerce, Connect Merchandising syncs eight products, `tired` finds energy and focus, `knackered` works after the synonym is added. |
 | 1.3 | Compare the Vitaheal storefront home with `public/storefront/vitaheal/theme.jpg`. | Same look: navy on white, Figtree, the hero, the announcement bar with `WINTER15`. |
-| 1.4 | Look at a charged amount (checkout total, receipt). | Kronor with decimals, such as "585,90 kr". Product pages and the cart show whole kronor. |
+| 1.4 | Look at a charged amount (checkout total, receipt). | US dollars with cents, such as "$39.99", on product pages, the cart, the checkout and the receipt alike. |
 | 1.5 | Products: open a Vitaheal product. | Product ids 2001 to 2008, as before. |
-| 1.6 | Change a Vitaheal product's price, then reload. | The change stays. The key `mp.vitaheal-demo.products.v1` exists. |
+| 1.6 | Change a Vitaheal product's price, then reload. | The change stays. The key `mp.vitaheal-demo.products.v2` exists. |
 | 1.7 | In a browser that used Vitaheal before this work, open the store. | Its earlier changes are still there (same `mp.vitaheal-demo.*` keys). |
 | 1.8 | Store › Settings › Store data › **Restore original store**, then **Restore store**. | Toast "Vitaheal (demo) is back to how it started". The product change is gone. No `mp.vitaheal-demo.*` key is left (apart from `mp.vitaheal-demo.emails.v1` if another store has an announcement email). |
 | 1.9 | Account page on the Vitaheal storefront, after an order. | It lists the shopper's subscriptions and their orders. |
@@ -102,15 +102,15 @@ Restore, Start from a theme and Delete store. The click-by-click flows are in th
 | 4.17 | Place an order on the Vitaheal storefront (now Northfold). | It shows in Commerce › Orders, in dollars. |
 | 4.18 | Reload both tabs. | Still Northfold, still dollars. |
 | 4.19 | In Themes installed, **Duplicate** Northfold. Then apply **Torqline** to the same store. | No "Prices change" line (dollars to dollars). The store runs Torqline. Copy of Northfold is still listed, as a Draft. |
-| 4.20 | Apply **Vitaheal** to Northfold (demo). | The dialog says prices change to Swedish kronor and "Vitaheal’s two subscription plans are added". The storefront sells on plans, in kronor, with Vitaheal's look. |
+| 4.20 | Apply **Vitaheal** to Northfold (demo). | The dialog says "Vitaheal’s two subscription plans are added" and nothing about prices (both stores sell in US dollars). The storefront sells on plans, with Vitaheal's look. |
 | 4.21 | Fill storage first (or block it), then Apply. | Error toast "The theme could not be applied. This browser has no room left to keep it." Nothing changes. |
 
 ### Restore
 
 | # | Check | Expected |
 |---|---|---|
-| 4.22 | On Vitaheal (running Torqline), **Restore original store** on the Current theme card. | Dialog "Restore the original store?", "Vitaheal (demo) goes back to the products it started with.", danger button **Restore store**. Its first line says the theme goes back to Vitaheal, the next that prices go back to Swedish kronor; it also says theme drafts and copies are removed. |
-| 4.23 | Press **Restore store**. | Toast "Vitaheal (demo) is back to how it started". Vitaheal's look, eight products, kronor, two active plans, eight subscribers. Theme copies are gone. |
+| 4.22 | On Vitaheal (running Torqline), **Restore original store** on the Current theme card. | Dialog "Restore the original store?", "Vitaheal (demo) goes back to the products it started with.", danger button **Restore store**. Its first line says the theme goes back to Vitaheal, and it says theme drafts and copies are removed. |
+| 4.23 | Press **Restore store**. | Toast "Vitaheal (demo) is back to how it started". Vitaheal's look, eight products, two active plans, eight subscribers. Theme copies are gone. |
 | 4.24 | The order placed in 4.17. | Still in Commerce › Orders. |
 | 4.25 | **Restore original store** on the Vitaheal card in the library, and in the Settings tab. | Both open the same dialog and do the same thing. |
 | 4.26 | Apply a theme, then restore Northfold and Torqline the same way. | Each comes back as seeded, connected to Merchandise Cloud. |

@@ -101,7 +101,8 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
       plans.value = withStoreRows(plans.value, channelId, saved ? rowsOf(saved, channelId) : reseededPlans(channelId))
     },
   })
-  const keptContracts = keepPerChannel('subscriptions', 1, isContractList, {
+  // v2: Vitaheal's subscriptions are in US dollars (2026-11-26); those saved in kronor are not read again.
+  const keptContracts = keepPerChannel('subscriptions', 2, isContractList, {
     read: (channelId) => rowsOf(contracts.value, channelId),
     take: (channelId, saved) => {
       contracts.value = withStoreRows(contracts.value, channelId, saved ? rowsOf(saved, channelId) : seededContracts(channelId))

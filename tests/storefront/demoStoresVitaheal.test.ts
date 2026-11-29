@@ -13,6 +13,8 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // collections from useProductExtras), for the fixed date in its `today`. The
 // blueprint on its home channel must be exactly that, so nothing a visitor or a
 // merchant sees changed. Recapture it only for a deliberate seed change.
+// Captured again on 2026-11-30 from commit 34e716b4, where Vitaheal moved from kronor to US dollars:
+// the parts a store holds were read from that commit's own stores and agree with the blueprint here.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */
@@ -57,8 +59,9 @@ test('the home channel is the seeded one plus where it came from, and its market
   const { blueprint: ref, ...webStore } = blueprint.homeChannel.webStore!
   assert.deepEqual(ref, { original: 'vitaheal', slot: 2 })
   assert.deepEqual(json({ ...blueprint.homeChannel, webStore }), fixture.channel)
-  assert.deepEqual(home.market, { currency: fixture.channel.webStore.currency, locale: fixture.channel.webStore.locale })
-  assert.equal(home.checkout.shopper.country, 'Sweden')
+  // US dollars with no locale of its own since 2026-11-26; `json` drops the absent locale as it does in `home`.
+  assert.deepEqual(home.market, json({ currency: fixture.channel.webStore.currency, locale: fixture.channel.webStore.locale }))
+  assert.equal(home.checkout.shopper.country, 'United States')
   assert.equal(blueprint.photoDir, fixture.photoDir)
   const { revenue, themeName, business } = blueprint.admin
   assert.deepEqual(json({ revenue, themeName, business }), fixture.admin)

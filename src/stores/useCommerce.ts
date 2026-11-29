@@ -928,7 +928,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     return canApplyTheme(live) ? live : homeBlueprintOf(channelId)?.homeChannel
   }
 
-  const keptProducts = keepPerChannel('products', 1, isProductList, {
+  // v2: Vitaheal sells in US dollars (2026-11-26), so products saved in kronor are not read again. A store
+  // that took Vitaheal as its theme saved them under its own key, so every store's slot moves.
+  const keptProducts = keepPerChannel('products', 2, isProductList, {
     read: (channelId) => products.value.filter(inChannel(channelId)),
     take: (channelId, saved) => {
       if (saved) {

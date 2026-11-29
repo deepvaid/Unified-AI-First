@@ -3,12 +3,12 @@
 // emails, read with the clock frozen and Math.random seeded so two runs agree.
 //
 // vitaheal-app-head.json is this, read from the tree before the demo store registry
-// (commit 30ff1a0d), once in an empty browser and once in a browser holding
+// (commit 34e716b4, where Vitaheal moved to US dollars), once in an empty browser and once in a browser holding
 // vitaheal-saved-head.json. demoStoresApp.test.ts reads today's stores the same way
 // (readVitaheal, frozen) and compares. Capture it again only for a deliberate change
 // to what Vitaheal is seeded with:
 //
-//   git worktree add ../vitaheal-before 30ff1a0d
+//   git worktree add ../vitaheal-before 34e716b4
 //   node --experimental-strip-types tests/storefront/fixtures/capture-vitaheal-app.mjs ../vitaheal-before/src tests/storefront/fixtures/vitaheal-app-head.json
 //   git worktree remove ../vitaheal-before
 //

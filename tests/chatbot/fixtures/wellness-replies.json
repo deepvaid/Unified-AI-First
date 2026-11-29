@@ -259,9 +259,9 @@
  },
  "guest · What is your return policy?": {
   "says": [
-   "You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. We refund to your original payment method within 5 working days of receiving the return."
+   "You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. We refund to your original payment method within 5 business days of receiving the return."
   ],
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "guest · Can I return something from the sale?": {
   "says": [
@@ -271,21 +271,21 @@
  },
  "guest · Do you ship to Norway?": {
   "says": [
-   "We ship to Sweden, Norway, Denmark, Finland and Iceland, and to the rest of the EU. Duties and taxes may apply outside the EU."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
   ],
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "guest · Is shipping free?": {
   "says": [
-   "Orders placed before 10:00 CET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 working days, and shipping is free on orders over 549 kr."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
   ],
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "guest · How long does delivery take?": {
   "says": [
-   "Orders placed before 10:00 CET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 working days, and shipping is free on orders over 549 kr."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
   ],
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "guest · Is Unwind covered by a guarantee?": {
   "says": [
@@ -331,9 +331,9 @@
  },
  "guest · Which size should I get?": {
   "says": [
-   "We ship to Sweden, Norway, Denmark, Finland and Iceland, and to the rest of the EU. Duties and taxes may apply outside the EU."
+   "We ship to the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US."
   ],
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "guest · can I wash the merino": {
   "says": [
@@ -379,9 +379,9 @@
  },
  "guest · How do returns work?": {
   "says": [
-   "You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. We refund to your original payment method within 5 working days of receiving the return."
+   "You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. We refund to your original payment method within 5 business days of receiving the return."
   ],
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "guest · bust 36 waist 30": {
   "says": [
@@ -531,19 +531,19 @@
   "sha": "5a4eaccb01595650"
  },
  "signedIn · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "signedIn · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "signedIn · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "signedIn · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "signedIn · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "signedIn · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -567,7 +567,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "signedIn · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "signedIn · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -591,7 +591,7 @@
   "sha": "5a4eaccb01595650"
  },
  "signedIn · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "signedIn · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -732,19 +732,19 @@
   "sha": "a9b7f71cab5e9609"
  },
  "promotion · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "promotion · Can I return something from the sale?": {
   "sha": "a9b7f71cab5e9609"
  },
  "promotion · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "promotion · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "promotion · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "promotion · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -768,7 +768,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "promotion · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "promotion · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -792,7 +792,7 @@
   "sha": "a9b7f71cab5e9609"
  },
  "promotion · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "promotion · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -933,19 +933,19 @@
   "sha": "5a4eaccb01595650"
  },
  "nothingYet · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "nothingYet · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "nothingYet · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "nothingYet · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "nothingYet · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "nothingYet · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -969,7 +969,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "nothingYet · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "nothingYet · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -993,7 +993,7 @@
   "sha": "5a4eaccb01595650"
  },
  "nothingYet · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "nothingYet · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -1107,7 +1107,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "shoppingOff · Which one is best for running?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "shoppingOff · Can I take this while pregnant?": {
   "sha": "2c50f9db9fa4442f"
@@ -1134,19 +1134,19 @@
   "sha": "5a4eaccb01595650"
  },
  "shoppingOff · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "shoppingOff · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "shoppingOff · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "shoppingOff · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "shoppingOff · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "shoppingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1170,7 +1170,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "shoppingOff · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "shoppingOff · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -1194,7 +1194,7 @@
   "sha": "5a4eaccb01595650"
  },
  "shoppingOff · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "shoppingOff · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -1335,19 +1335,19 @@
   "sha": "5a4eaccb01595650"
  },
  "trackingOff · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "trackingOff · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "trackingOff · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "trackingOff · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "trackingOff · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "trackingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1371,7 +1371,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "trackingOff · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "trackingOff · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -1395,7 +1395,7 @@
   "sha": "5a4eaccb01595650"
  },
  "trackingOff · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "trackingOff · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -1536,19 +1536,19 @@
   "sha": "5a4eaccb01595650"
  },
  "notDemo · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "notDemo · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "notDemo · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "notDemo · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "notDemo · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "notDemo · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1572,7 +1572,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "notDemo · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "notDemo · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -1596,7 +1596,7 @@
   "sha": "5a4eaccb01595650"
  },
  "notDemo · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "notDemo · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"
@@ -1737,19 +1737,19 @@
   "sha": "5a4eaccb01595650"
  },
  "wellnessNamed · What is your return policy?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "wellnessNamed · Can I return something from the sale?": {
   "sha": "5a4eaccb01595650"
  },
  "wellnessNamed · Do you ship to Norway?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "a2c287420d378630"
  },
  "wellnessNamed · Is shipping free?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "wellnessNamed · How long does delivery take?": {
-  "sha": "1ecf91c4f94ab26c"
+  "sha": "a2c287420d378630"
  },
  "wellnessNamed · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1773,7 +1773,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "wellnessNamed · Which size should I get?": {
-  "sha": "722b0e3e5ea632d9"
+  "sha": "b231a194246c4865"
  },
  "wellnessNamed · can I wash the merino": {
   "sha": "f0dd5a2e57726c22"
@@ -1797,7 +1797,7 @@
   "sha": "5a4eaccb01595650"
  },
  "wellnessNamed · How do returns work?": {
-  "sha": "a14bbbb9c9e85e52"
+  "sha": "ef7fb65c56a938f7"
  },
  "wellnessNamed · bust 36 waist 30": {
   "sha": "f0dd5a2e57726c22"

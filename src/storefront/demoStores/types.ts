@@ -153,7 +153,7 @@ export interface StoreHistory {
 
 /** What the store's own admin page says about it. Stays with the home channel; never cloned. */
 export interface AdminFacts {
-  /** Revenue of the last 30 days, in the store's currency: "1.9M kr". */
+  /** Revenue of the last 30 days, in the store's currency: "$184.5K". */
   revenue: string
   /** The theme name the admin shows while the store runs its own theme: "Vitaheal 1.0". */
   themeName: string

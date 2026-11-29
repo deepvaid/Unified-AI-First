@@ -420,7 +420,8 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   const products = app.commerce.products.filter((p) => p.channelIds?.includes(VH)).length
   const lines = app.demoStores.applyPreview(VH, 'northfold')
   assert.ok(lines.includes(`20 products replace the ${products} in this store.`), lines.join('\n'))
-  assert.ok(lines.includes('Prices change to US dollars.'), lines.join('\n'))
+  // Every demo store sells in US dollars (Vitaheal since 2026-11-26), so no theme changes a demo store's prices.
+  assert.ok(!lines.some((line) => line.startsWith('Prices')), lines.join('\n'))
   assert.ok(lines.some((line) => /subscription plans are paused, so no one new can subscribe; its \w+ subscribers keep their subscriptions\.$/.test(line)), lines.join('\n'))
   assert.ok(lines.includes('The chatbot answers as a clothing store.'))
 
@@ -430,7 +431,7 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   await settle()
   assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
   assert.equal(app.demoStores.restoreFacts(VH)?.applied, 'Torqline')
-  assert.ok(app.demoStores.restorePreview(VH)?.lines.includes('Prices go back to Swedish kronor.'))
+  assert.ok(!app.demoStores.restorePreview(VH)?.lines.some((line) => line.startsWith('Prices')))
   // Vitaheal is seeded without Merchandise Cloud: search waits for it, and a restore disconnects a store connected since.
   assert.ok(app.demoStores.applyPreview(VH, 'northfold').includes('Search works once this store connects to Merchandise Cloud.'))
   app.channels.connectMerchandising(ACCOUNT, VH)

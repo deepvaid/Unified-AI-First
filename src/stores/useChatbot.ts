@@ -410,7 +410,9 @@ export const useChatbotStore = defineStore('chatbot', () => {
     keptChats.adopt(channelId)
   }
   const seededFor = (channelId: string): KeptChatbot => seededChatbot(demoChannelRecord(channelId)!)
-  const keptChatbot = keepPerChannel<KeptChatbot>('chatbot', 1, isKeptChatbot, {
+  // v2: Vitaheal's knowledge base speaks of US dollars and US delivery (2026-11-26). Every store's slot
+  // moves: a store that took Vitaheal as its theme saved the kronor one under its own key.
+  const keptChatbot = keepPerChannel<KeptChatbot>('chatbot', 2, isKeptChatbot, {
     // A store back to blank has no chatbot: nothing to save, nothing to take.
     read: (channelId) => {
       const bot = demoBot(channelId)
@@ -425,7 +427,8 @@ export const useChatbotStore = defineStore('chatbot', () => {
   // Chats shoppers had with a demo store's chatbots on its store, newest first.
   const liveChats = ref<ChatbotConversation[]>([])
   const onStore = (channelId: string) => (chat: ChatbotConversation): boolean => getById(chat.chatbotId)?.channelId === channelId
-  const keptChats = keepPerChannel('conversations', 1, isConversationList, {
+  // v2: Vitaheal's seeded chats are a US store's (2026-11-26).
+  const keptChats = keepPerChannel('conversations', 2, isConversationList, {
     read: (channelId) => liveChats.value.filter(onStore(channelId)),
     take: (channelId, saved) => { liveChats.value = [...(saved ?? []), ...liveChats.value.filter((chat) => !onStore(channelId)(chat))] },
   })

@@ -42,7 +42,7 @@ follows at once.
 | 14 | Admin, store › Campaigns | Show **Fall layers**: its code, orders and revenue. Open its menu, **Announce by email**. | "A campaign is a message on the store, a code, and its results. One click writes the email to this store's customers." |
 | 15 | Admin, Merchandising | Open **Merchandising** for the store: **Synonyms**, **Redirects**, **Pinning**. | "The rules behind step 9. The merchant changes them here, and search follows at once." |
 | 16 | Admin, theme | On the store's page press **Edit theme**. In **Icon row**, select **Free shipping** and change its title. | "Every section is editable, and the page redraws as you type." |
-| 17 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Vitaheal**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store. Apply Vitaheal and this store sells supplements, in kronor, with Vitaheal's two subscription plans; orders stay. Restore puts Northfold back as it started: its look, products, size charts and campaigns." |
+| 17 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Vitaheal**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store. Apply Vitaheal and this store sells supplements, with Vitaheal's two subscription plans; orders stay. Restore puts Northfold back as it started: its look, products, size charts and campaigns." |
 
 ## More to show if they ask
 

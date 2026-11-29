@@ -3751,3 +3751,26 @@ independent checker. The other four demo stores' storefronts were pixel-identica
 - "Words on the left" (Lumos's banner layout) can still be added without a photo; `photoFromBanner` would fix it the
   same way.
 - A "New…" row lists the collection in its own order, not strictly newest first.
+
+## Vitaheal in US dollars, merged into the demo stores — 2026-11-30
+
+`feature/vitaheal-demo-pass` (34e716b4, Vitaheal sells in US dollars) merged into
+`feature/demo-stores-themes`. Seven files conflicted: the base changed code this branch had moved
+into the demo store registry.
+
+- **Breaking (saved browser data):** the per-store slots `products`, `campaigns`, `chatbot`,
+  `conversations` and `subscriptions` are now `.v2` for every demo store, not Vitaheal alone
+  (`keepPerChannel`). A store that took Vitaheal as its theme, or was made from it, saved the kronor
+  seed under its own key, so those are not read again either. `plans`, `merchandising`, `merchandise`,
+  `size-charts`, `themes` and `installed` stay `.v1`.
+- The Vitaheal theme's announcement bar ("Free shipping over $50") now lives in
+  `VITAHEAL_THEME_TEMPLATES` (`vitahealDemo.ts`), where this branch moved the theme.
+- The theme library card says "priced in US dollars". Every demo store now sells in US dollars, so no
+  Apply or Restore dialog says prices change; the rule stays and is tested on made-up facts.
+- The snapshots that pin "the registry changed nothing" were captured again from 34e716b4:
+  `vitaheal-app-head.json` with the capture script, `vitaheal-seed.json` (its store-held parts read
+  from that commit's own stores and equal to the blueprint here), and `wellness-replies.json` (the
+  corpus run on that commit's assistant; 49 of 560 turns read differently). `vitaheal-saved-head.json`
+  keeps its values and moves five keys to `.v2`.
+- Not done: `public/storefront/vitaheal/theme.jpg` (the theme library picture) was taken while the
+  store showed kronor prices; `npm run themes:thumbnails` takes it again.

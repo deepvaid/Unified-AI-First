@@ -12,7 +12,7 @@ theme in the library, named after the store.
 
 | Store | Channel id | Store # | Theme | Sells | Currency | Script |
 |---|---|---|---|---|---|---|
-| Vitaheal (demo) | `vitaheal-demo` | 12 | Vitaheal | Supplements, on subscription plans | SEK (`sv-SE`) | [vitaheal-demo-script.md](vitaheal-demo-script.md) |
+| Vitaheal (demo) | `vitaheal-demo` | 12 | Vitaheal | Supplements, on subscription plans | USD (a Swedish brand's US store) | [vitaheal-demo-script.md](vitaheal-demo-script.md) |
 | Northfold (demo) | `northfold-demo` | 13 | Northfold | Women's and men's clothing in sizes and colors | USD | [northfold-demo-script.md](northfold-demo-script.md) |
 | Torqline Auto Parts (demo) | `torqline-demo` | 14 | Torqline | Auto parts with vehicle fitment | USD | [torqline-demo-script.md](torqline-demo-script.md) |
 | Lumos Home (demo) | `lumos-demo` | 15 | Lumos | Furniture, lighting and decor, in fabrics and finishes | USD | [lumos-demo-script.md](lumos-demo-script.md) |
@@ -157,22 +157,22 @@ Each store keeps its parts under its own prefix (`channelStoragePrefix`):
 - Every other store, created ones too: `mp.demo-store.<channelId>.` (a bare `mp.<id>.` could land
   on an app key such as `mp.maropay.`).
 
-The key is `<prefix><name>.v<version>`. A part saves only a real change: a store nobody has touched
+The key is `<prefix><name>.v<version>`. Five parts are at v2 (products, campaigns, chatbot, conversations, subscriptions): they moved when Vitaheal went from kronor to US dollars (2026-11-26), so what a browser saved in kronor is not read again. A part saves only a real change: a store nobody has touched
 writes nothing and keeps following its seed.
 
 | Key name | Kept by | What it holds | Apply | Restore |
 |---|---|---|---|---|
 | `installed.v1` | [install.ts](../../src/storefront/demoStores/install.ts) | The theme applied: `{ blueprintId, seedVersion, appliedAt }`. Absent: the store runs what it started with. | Written first | Cleared first |
-| `products.v1` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products. | Replaced | Replaced |
+| `products.v2` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products. | Replaced | Replaced |
 | `size-charts.v1` | [useSizeCharts.ts](../../src/stores/useSizeCharts.ts) | Size charts. | Replaced | Replaced |
 | `themes.v1` | [useStoreThemes.ts](../../src/stores/useStoreThemes.ts) | The store's themes: edits, copies and drafts. | Theme replaced, drafts kept | Drafts and copies removed |
-| `campaigns.v1` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |
+| `campaigns.v2` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |
 | `merchandising.v1` | [useMerchandising.ts](../../src/stores/useMerchandising.ts) | Synonyms, redirects, pinned results, recommendation engines. | Replaced | Replaced |
 | `merchandise.v1` | [useSalesChannels.ts](../../src/stores/useSalesChannels.ts) | The Merchandise Cloud connection (`connectedAt`). | Kept | Back as seeded |
-| `chatbot.v1` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings and whether it is on. | Settings replaced, on/off kept | Back as seeded |
-| `conversations.v1` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
+| `chatbot.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings and whether it is on. | Settings replaced, on/off kept | Back as seeded |
+| `conversations.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
 | `plans.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans. | The theme's come in, the store's own are paused | Back as seeded |
-| `subscriptions.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold. | Kept | Back as seeded |
+| `subscriptions.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold. | Kept | Back as seeded |
 
 Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
 blog settings ([useStoreContent.ts](../../src/stores/useStoreContent.ts)), menus

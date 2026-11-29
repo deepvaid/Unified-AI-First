@@ -478,8 +478,10 @@ Example: `[feat]: add MpDateRangePicker component with story`
   sales channel `vitaheal-demo` ("Vitaheal", a fictional brand that stands in for BKM so sales can show it to any
   prospect), seeded from `src/storefront/vitahealDemo.ts`. Its products, subscription plans, subscribers, campaigns, chatbot settings and chats, and its Merchandise Cloud connection and rules, are kept in this browser
   (`mp.vitaheal-demo.*` in localStorage) and put back from the store's Settings tab ("Restore original store").
-  The store carries `webStore.demo`: its checkout uses plain words where another store shows a prototype note, and amounts
-  that are charged read "585,90 kr" (the product pages and cart show whole kronor).
+  The store carries `webStore.demo`: its checkout uses plain words where another store shows a prototype note, and keeps the
+  address typed at checkout on the order. It is a Swedish brand's US store: it sells in US dollars ("$39.99"), with
+  US subscribers and a US checkout; saved data from its kronor days is not read again (those storage slots moved to v2,
+  for every store, since a store that took Vitaheal as its theme saved the same data under its own key).
   A second demo store, `northfold-demo` (Northfold, women's and men's clothing, US dollars, no subscriptions), is
   seeded from `src/storefront/northfoldDemo.ts`, keeps its data under `mp.demo-store.northfold-demo.*`, and has its
   walkthrough in `northfold-demo-script.md`. A third, `torqline-demo` (Torqline Auto Parts, everyday maintenance parts for ten

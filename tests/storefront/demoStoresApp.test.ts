@@ -59,12 +59,17 @@ const beforeRegistry = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-app-
 const SAVED_HEAD = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
 const VH = 'vitaheal-demo'
 const ACCOUNT = '2000290'
-/** Every key a store keeps for Vitaheal. The names are what browsers already hold: never rename one. */
-const VITAHEAL_KEYS = [
-  'mp.vitaheal-demo.campaigns.v1', 'mp.vitaheal-demo.chatbot.v1', 'mp.vitaheal-demo.conversations.v1',
-  'mp.vitaheal-demo.emails.v1', 'mp.vitaheal-demo.merchandise.v1', 'mp.vitaheal-demo.merchandising.v1',
-  'mp.vitaheal-demo.plans.v1', 'mp.vitaheal-demo.products.v1', 'mp.vitaheal-demo.subscriptions.v1',
-]
+/**
+ * The parts whose slots moved to v2 when Vitaheal went from kronor to US dollars (2026-11-26), so what a
+ * browser saved in kronor is not read again. Every store's slot moved: a store that took Vitaheal as its
+ * theme saved the kronor seed under its own key.
+ */
+const MOVED_TO_V2 = new Set(['campaigns', 'chatbot', 'conversations', 'products', 'subscriptions'])
+/** The key a part is kept under: `prefix` names the store, as channelStoragePrefix does. */
+const keyOf = (prefix: string, name: string): string => `${prefix}${name}.v${MOVED_TO_V2.has(name) ? 2 : 1}`
+/** Every key a store keeps for Vitaheal. The names are what browsers already hold: never rename one without meaning to drop what it holds. */
+const VITAHEAL_KEYS = ['campaigns', 'chatbot', 'conversations', 'emails', 'merchandise', 'merchandising', 'plans', 'products', 'subscriptions']
+  .map((name) => keyOf('mp.vitaheal-demo.', name))
 
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
 /** Lets the stores' watchers save to the browser. */
@@ -216,6 +221,7 @@ test('reseeding a store keeps a product it shares with another store, in the oth
 
 test('what the app before the registry saved in a browser is read under the same keys, not written back, and restored away', async () => {
   // Written by the code before the registry, in a browser that walked the demo script and edited every part.
+  // Its five v2 keys held kronor data under v1; the values are as that browser saved them, under the names read now.
   const saved = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
   assert.deepEqual(Object.keys(saved).sort(), VITAHEAL_KEYS)
   const app = startApp(saved)
@@ -369,7 +375,7 @@ test('a store made from a theme comes back after a reload with every change it s
   await settle()
   const edited = createdStoreOf(first)
   assert.equal(edited.contracts.length, 1)
-  assert.deepEqual(CREATED_KEYS(keptKeys()), ['campaigns', 'chatbot', 'conversations', 'merchandising', 'plans', 'products', 'subscriptions'].map((name) => `mp.demo-store.${CREATED}.${name}.v1`))
+  assert.deepEqual(CREATED_KEYS(keptKeys()), ['campaigns', 'chatbot', 'conversations', 'merchandising', 'plans', 'products', 'subscriptions'].map((name) => keyOf(`mp.demo-store.${CREATED}.`, name)))
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
 
   // The next start: the store is brought in again and reads every change back, writing nothing.
@@ -390,7 +396,7 @@ test('a store made from a theme comes back after a reload with every change it s
   for (const store of [second.channels, second.commerce, second.extras, second.themes, second.storefront, second.content, second.nav, second.storeCampaigns, second.merch, second.chatbot, second.subscriptions]) store.reseedDemo(CREATED)
   await settle()
   assert.deepEqual(createdStoreOf(second), { ...seeded, status: 'Inactive', contracts: edited.contracts, chats: edited.chats })
-  assert.deepEqual(CREATED_KEYS(keptKeys()), ['chatbot', 'conversations', 'subscriptions'].map((name) => `mp.demo-store.${CREATED}.${name}.v1`))
+  assert.deepEqual(CREATED_KEYS(keptKeys()), ['chatbot', 'conversations', 'subscriptions'].map((name) => keyOf(`mp.demo-store.${CREATED}.`, name)))
 
   // A restore puts it back as it started and forgets everything this browser kept for it.
   assert.equal(second.demoStores.restore(CREATED), true)
@@ -496,7 +502,7 @@ test('Restore original store puts Northfold back as seeded, connected again, for
   const edited = northfoldOf(app)
   assert.equal(edited.channel.webStore.merchandiseConnected, false)
   assert.equal(edited.emails.length, 1)
-  assert.deepEqual(NORTHFOLD_KEYS(keptKeys()), ['campaigns', 'chatbot', 'conversations', 'merchandise', 'merchandising', 'products'].map((name) => `mp.demo-store.${NF}.${name}.v1`))
+  assert.deepEqual(NORTHFOLD_KEYS(keptKeys()), ['campaigns', 'chatbot', 'conversations', 'merchandise', 'merchandising', 'products'].map((name) => keyOf(`mp.demo-store.${NF}.`, name)))
   assert.ok(keptKeys().includes('mp.vitaheal-demo.emails.v1'), 'the announcement is kept with every store\'s')
 
   // The next start reads every change back.

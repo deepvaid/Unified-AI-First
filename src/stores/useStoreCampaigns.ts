@@ -96,7 +96,9 @@ export const useStoreCampaignsStore = defineStore('storeCampaigns', () => {
     const others = campaigns.value.filter((c) => c.channelId !== channelId)
     campaigns.value = [...others.slice(0, at), ...list, ...others.slice(at)]
   }
-  const kept = keepPerChannel('campaigns', 1, isCampaignList, {
+  // v2: Vitaheal's campaign revenue is in US dollars (2026-11-26). A store that took Vitaheal as its theme
+  // saved the kronor seed under its own key, so every store's slot moves, not Vitaheal's alone.
+  const kept = keepPerChannel('campaigns', 2, isCampaignList, {
     read: (channelId) => campaigns.value.filter((c) => c.channelId === channelId),
     take: (channelId, saved) => setStoreCampaigns(channelId, saved ?? seededCampaigns(demoChannelRecord(channelId))),
   })
