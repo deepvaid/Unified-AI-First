@@ -66,6 +66,9 @@ const isAppleWebKit =
   /iphone|ipad|ipod/i.test(ua) ||
   (hasWindow && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1) ||
   /^((?!chrome|android|crios|fxios|edg|opr).)*safari/i.test(ua)
+// Android hands the microphone to one listener at a time as well: an analyser opened beside speech
+// recognition leaves one of the two with nothing to hear. So phones get recognition only.
+const oneMicListener = isAppleWebKit || /android/i.test(ua)
 
 const MUTED_KEY = 'davinci-voice-muted'
 
@@ -199,6 +202,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
       }
 
       try {
+        setAudioSession('auto') // the microphone cannot open while the page is set to play only
         // Chrome and Edge accept the track to hear on; the DOM types don't know the argument yet.
         if (track) (recog as unknown as { start(audioTrack: MediaStreamTrack): void }).start(track)
         else recog.start()
@@ -208,8 +212,9 @@ function startListening(opts: StartListeningOptions): Promise<string> {
     }
 
     // The browser's own microphone proved dead earlier this visit: capture from the one that works and
-    // hand its track to recognition. (Never on Apple WebKit, which always follows the system input.)
-    if (inputOverride && !isAppleWebKit) {
+    // hand its track to recognition. (Never on Apple WebKit, which always follows the system input, nor on
+    // Android — see oneMicListener.)
+    if (inputOverride && !oneMicListener) {
       const cancel = () => {
         if (cancelPendingStart === cancel) cancelPendingStart = null
         settle(() => resolve(''))
@@ -226,8 +231,8 @@ function startListening(opts: StartListeningOptions): Promise<string> {
 
     begin()
     // Analyser failure is non-fatal — STT capture is independent of getUserMedia.
-    // Skipped on Apple WebKit (see isAppleWebKit) to avoid mic contention with STT.
-    if (opts.withAnalyser && !isAppleWebKit) {
+    // Skipped on Apple WebKit and Android (see oneMicListener) to avoid mic contention with STT.
+    if (opts.withAnalyser && !oneMicListener) {
       const wanted = () => !settled && listenCall === call
       void openMic()
         .then(() => liveInputInstead(wanted))
@@ -533,10 +538,57 @@ const STREAM_STALL_MS = 8000
 async function tryUnlockAudio(): Promise<boolean> {
   if (!hasWindow) return false
   if (!playCtx) playCtx = new AudioContext()
-  if (playCtx.state === 'suspended') {
+  // Anything but running: an iPhone also parks the context as "interrupted" after a call or Siri.
+  if (playCtx.state !== 'running') {
     await Promise.race([playCtx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))])
   }
   return playCtx.state === 'running'
+}
+
+/**
+ * An iPhone with its ring switch on silent keeps this kind of page sound silent unless the page says it
+ * is playing something ('playback'); the microphone needs the default back ('auto'). Browsers without
+ * `audioSession` skip this.
+ */
+function setAudioSession(type: 'auto' | 'playback') {
+  if (!hasWindow) return
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  if (!session || session.type === type) return
+  try {
+    session.type = type
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * Switch sound on from inside a tap or a key press. A phone only allows that while the tap itself is
+ * being handled, so this must run before anything is awaited. Safe to call on every tap.
+ */
+let primedInGesture = false
+function unlockAudio() {
+  if (!hasWindow) return
+  setAudioSession('playback')
+  try {
+    if (!playCtx) playCtx = new AudioContext()
+    if (playCtx.state !== 'running') {
+      void playCtx.resume().catch(() => {})
+      // One silent sample: an iPhone opens its output once something has been started inside a tap.
+      const warmUp = playCtx.createBufferSource()
+      warmUp.buffer = playCtx.createBuffer(1, 1, playCtx.sampleRate)
+      warmUp.connect(playCtx.destination)
+      warmUp.start()
+    }
+  } catch {
+    /* best-effort */
+  }
+  // The backup voice needs its own first word inside a tap. `unlockSpeech` may already have run with no
+  // tap behind it (the greeting tries on open), which does not count on a phone — so prime once more here.
+  if (!primedInGesture && ttsSupported && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+    primedInGesture = true
+    speechUnlocked = false
+    unlockSpeech()
+  }
 }
 
 /**
@@ -649,18 +701,14 @@ async function playChime(kind: 'open' | 'close'): Promise<void> {
   }
 }
 
-/** Decode WAV bytes and play through an analyser (so the orb reacts to the real audio). */
-async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?: () => void): Promise<void> {
-  if (!playCtx) playCtx = new AudioContext()
-  if (playCtx.state === 'suspended') {
-    // Race the resume — a blocked Chrome resume() stays pending forever (see tryUnlockAudio).
-    await Promise.race([playCtx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))])
-  }
-  // Autoplay-blocked (cold load, no user gesture yet): don't fake playback — bail so
-  // the caller's probe shows tap-to-start; the gesture-driven retry will play it.
-  if (playCtx.state !== 'running') return
+/** Decode WAV bytes and play through an analyser (so the orb reacts to the real audio). Resolves false
+ *  when the browser would not let it sound. */
+async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?: () => void): Promise<boolean> {
+  // Autoplay-blocked (cold load, no user gesture yet): don't fake playback — say so, and the caller
+  // moves on to the backup voice or shows tap-to-start.
+  if (!(await tryUnlockAudio()) || !playCtx) return false
   const audioBuf = await playCtx.decodeAudioData(arrayBuf)
-  if (token !== speakToken) return
+  if (token !== speakToken) return true
   const src = playCtx.createBufferSource()
   src.buffer = audioBuf
   const an = playCtx.createAnalyser()
@@ -690,6 +738,7 @@ async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?:
     }
     playAnalyser = null
   }
+  return true
 }
 
 type CloudOutcome = 'played' | 'cancelled' | 'unavailable'
@@ -701,12 +750,17 @@ async function speakViaCloud(text: string, token: number, opts: SpeakOptions): P
   const key = text.trim()
   const cached = cloudAudioCache.get(key)
   if (cached) {
+    let sounded = false
     try {
-      await playCloudBuffer(cached.slice(0), token, opts.onAudible) // slice: decodeAudioData detaches it
+      sounded = await playCloudBuffer(cached.slice(0), token, opts.onAudible) // slice: decodeAudioData detaches it
     } catch {
       return token !== speakToken ? 'cancelled' : 'unavailable'
     }
-    return token === speakToken ? 'played' : 'cancelled'
+    if (token !== speakToken) return 'cancelled'
+    // Held back by the browser: a clip that never sounded used to count as played, so the backup voice
+    // never took over and the page went on as if Da Vinci had spoken.
+    if (!sounded) cloudWhy = 'the browser is blocking sound until a click'
+    return sounded ? 'played' : 'unavailable'
   }
   return playCloudStream(key, token, opts)
 }
@@ -941,6 +995,7 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
       await new Promise((r) => setTimeout(r, speakEstimateMs))
       return
     }
+    setAudioSession('playback')
     // 1. Realistic Gemini cloud voice (cached → instant; first synth ~5s)
     if (cloudTtsEnabled) {
       const source = cloudAudioCache.has(clean) ? 'ready-made clip' : 'live from the voice service'
@@ -1233,8 +1288,11 @@ function getVoiceFrame(): OrbAudioFrame {
  * What the debug box cannot watch reactively (`?debug=1` on the voice page polls it): whether the browser
  * lets sound play, how many replies are ready-made, and the microphone open right now.
  */
-function diagnostics(): { sound: string; readyClips: number; input: string | null } {
+function diagnostics(): { sound: string; readyClips: number; input: string | null; device: string } {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
   return {
+    // A phone screenshot should say whether it was read as a phone, and what its sound is set to play as.
+    device: `${navigator.maxTouchPoints > 0 ? 'touch screen' : 'no touch screen'} · sound mode ${session?.type ?? 'not offered by this browser'}`,
     sound: !playCtx ? 'not started yet' : playCtx.state === 'running' ? 'allowed' : `held back by the browser (${playCtx.state})`,
     readyClips: cloudAudioCache.size,
     input: mediaStream ? inputName(mediaStream.getAudioTracks()[0]?.label) : null,
@@ -1271,6 +1329,7 @@ export function useDaVinciVoice() {
     playChime,
     prefetchSpeech,
     unlockSpeech,
+    unlockAudio,
     tryUnlockAudio,
     onAudioUnlocked,
     cancelSpeech,
