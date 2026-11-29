@@ -62,10 +62,10 @@ const ttsSupported = hasWindow && 'speechSynthesis' in window
 // / double-prompt — so we skip the analyser there (the orb still has TTS energy
 // + idle motion). Also where speechSynthesis needs a user-gesture unlock.
 const ua = hasWindow ? navigator.userAgent : ''
-const isAppleWebKit =
-  /iphone|ipad|ipod/i.test(ua) ||
-  (hasWindow && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1) ||
-  /^((?!chrome|android|crios|fxios|edg|opr).)*safari/i.test(ua)
+/** An iPhone or iPad (an iPad may call itself a Mac; it is the one with a touch screen). */
+const isIosDevice =
+  /iphone|ipad|ipod/i.test(ua) || (hasWindow && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
+const isAppleWebKit = isIosDevice || /^((?!chrome|android|crios|fxios|edg|opr).)*safari/i.test(ua)
 // Android hands the microphone to one listener at a time as well: an analyser opened beside speech
 // recognition leaves one of the two with nothing to hear. So phones get recognition only.
 const oneMicListener = isAppleWebKit || /android/i.test(ua)
@@ -555,11 +555,12 @@ async function tryUnlockAudio(): Promise<boolean> {
 
 /**
  * An iPhone with its ring switch on silent keeps this kind of page sound silent unless the page says it
- * is playing something ('playback'); the microphone needs the default back ('auto'). Browsers without
- * `audioSession` skip this.
+ * is playing something ('playback'); the microphone needs the default back ('auto'). Only an iPhone or
+ * iPad has that switch, so only they do this: Safari on a Mac offers `audioSession` too, and voice there
+ * works as it is. Not yet tried on a real iPhone.
  */
 function setAudioSession(type: 'auto' | 'playback') {
-  if (!hasWindow) return
+  if (!hasWindow || !isIosDevice) return
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
   if (!session || session.type === type) return
   try {

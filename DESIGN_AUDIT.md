@@ -3142,7 +3142,8 @@ The page had only been checked on a laptop. Branch `fix/davinci-voice-phone`.
 - Phones (Apple WebKit and Android) listen with speech recognition only; the orb still moves with Da
   Vinci's own voice.
 - iPhone ring switch: the page asks for `playback` sound while Da Vinci speaks and goes back to `auto`
-  before the mic opens (`navigator.audioSession`, where the browser has it).
+  before the mic opens (`navigator.audioSession`), on an iPhone or iPad only. Safari on a Mac offers
+  `audioSession` too and is left alone: voice already works there.
 - `?debug=1` adds a "device" line: touch screen or not, and the sound mode.
 - The "Sound is off" chip is `component.control.height` (40) tall.
 - 375×553 (a small iPhone with the browser's bars showing): the last starter was cut off with no way to
@@ -3163,9 +3164,12 @@ The page had only been checked on a laptop. Branch `fix/davinci-voice-phone`.
   listens; a click with sound held back (stubbed) keeps the Start line and the next one greets; the
   top bar fits with all three buttons; Go to dashboard and Esc land on the Dashboard; no console errors.
   `type-check`, `test:davinci` (313) and `build` pass.
-- **Not checked: a real phone.** This Mac has no iOS Simulator, and the browser pane allows sound and
-  sends mouse clicks, so the touch rule itself, the ring switch and the microphone on a phone are
-  unproven until someone opens the branch preview on an iPhone and an Android with `?debug=1`.
+- **Android, real phone (Chrome 158, 360×642, 2026-11-30):** one tap plays the greeting, the microphone
+  is granted, two phrases were heard and answered, and hands-free listening restarted on its own. A
+  first try on the earlier preview said the microphone was not accessible; that did not come back and
+  its cause was not found. `?debug=1` now lists the last eight microphone events with their timing.
+- **Not checked: an iPhone.** This Mac has no iOS Simulator. The ring switch and the microphone on an
+  iPhone are unproven until someone opens the page there with `?debug=1`.
 - Left for after that check: iPhone speech recognition quirks (words that only ever arrive as interim,
   the mic re-opening without a tap after the greeting), and the app-bar Da Vinci pill being hidden
   below 900px.
