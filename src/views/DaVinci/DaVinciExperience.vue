@@ -1109,6 +1109,7 @@ onBeforeUnmount(() => {
       <div>
         listening: {{ voice.voiceDebug.value.stt }}<span v-if="debugLive.input"> · open now: {{ debugLive.input }}</span>
       </div>
+      <div v-for="(line, i) in voice.voiceDebug.value.sttLog" :key="i">&nbsp;&nbsp;{{ line }}</div>
       <div>state: {{ voice.state.value }} · hands-free {{ liveActive ? 'on' : 'off' }} · {{ messages.length }} messages</div>
       <div v-if="voiceRecoveryMessage || voice.micNotice.value">
         notice: {{ voiceRecoveryMessage || voice.micNotice.value?.text }}

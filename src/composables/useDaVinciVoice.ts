@@ -188,7 +188,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
       }
       recog.onerror = (e) => {
         if (active !== recog) return
-        noteDebug({ stt: `ended: ${e.error} (${heardOn})` })
+        noteDebug({ stt: `ended: ${e.error}${e.message ? ` — ${e.message}` : ''} (${heardOn})` })
         const code = mapRecognitionError(e.error)
         // Silence and aborts are normal outcomes, not failures
         if (code === 'no-speech' || e.error === 'aborted') {
@@ -198,6 +198,7 @@ function startListening(opts: StartListeningOptions): Promise<string> {
         settle(() => reject(new VoiceError(code, e.message)))
       }
       recog.onend = () => {
+        if (active === recog && !settled) noteDebug({ stt: 'closed with nothing heard' })
         if (active === recog) settle(() => resolve(finalText.trim()))
       }
 
@@ -290,10 +291,17 @@ export interface VoiceDebug {
   cloud: string
   /** What speech recognition last did, and on which microphone. */
   stt: string
+  /** The last few things speech recognition did, each with the second it happened: on a phone the order
+   *  and the gaps say whether the first start was refused or a restart came too soon after the last one. */
+  sttLog: string[]
 }
-const debugRef = ref<VoiceDebug>({ voices: 0, chosen: '—', lastEvent: '—', cloud: '—', stt: '—' })
+const debugRef = ref<VoiceDebug>({ voices: 0, chosen: '—', lastEvent: '—', cloud: '—', stt: '—', sttLog: [] })
+const STT_LOG_LINES = 8
 const noteDebug = (patch: Partial<VoiceDebug>) => {
-  debugRef.value = { ...debugRef.value, ...patch }
+  const sttLog = patch.stt
+    ? [...debugRef.value.sttLog, `${(performance.now() / 1000).toFixed(1)}s ${patch.stt}`].slice(-STT_LOG_LINES)
+    : debugRef.value.sttLog
+  debugRef.value = { ...debugRef.value, ...patch, sttLog }
 }
 /** Why the cloud voice last gave up, for the debug box. */
 let cloudWhy = ''
