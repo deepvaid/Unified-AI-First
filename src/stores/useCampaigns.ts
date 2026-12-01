@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import type { FlowNode, JourneySettings } from '@/stores/journeyFlowData'
 import { cloneFlowNodes, instantiateTemplate, seedJourneyFlows, templateById } from '@/stores/journeyFlowData'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { localDateKey } from '@/utils/localDate'
+import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 
 export interface CampaignMetrics {
   sent: number
@@ -126,8 +128,25 @@ export interface Journey {
   settings?: JourneySettings
 }
 
+/**
+ * The seeded campaigns, dated from today. They were written with fixed dates, so by December the
+ * newest send was in July, three were "scheduled" for the March before and two had been "sending"
+ * since then. A sent campaign keeps its month and day and is the latest one that has passed (Black
+ * Friday stays in late November), a scheduled one is the next to come, and one that is sending is
+ * sending today. A year in a campaign's name follows its date.
+ */
+function inSeason(seeded: Campaign[], today: Date = new Date()): Campaign[] {
+  return seeded.map((campaign) => {
+    if (!campaign.sentDate) return campaign
+    const sentDate = campaign.status === 'Scheduled' ? nextOccurrence(campaign.sentDate, today)
+      : campaign.status === 'Sending' ? localDateKey(today)
+        : lastOccurrence(campaign.sentDate, today)
+    return { ...campaign, sentDate, name: campaign.name.replace(/\b20\d\d\b/, sentDate.slice(0, 4)) }
+  })
+}
+
 export const useCampaignsStore = defineStore('campaigns', () => {
-  const campaigns = ref<Campaign[]>([
+  const campaigns = ref<Campaign[]>(inSeason([
     { id: 1, name: 'Black Friday 2025 — Early Access VIP', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-22', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 287, clicks: 134, unsubscribes: 2, revenue: 18420.50 } },
     { id: 2, name: 'Welcome Series #1 — Glad to Have You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2025-11-15', listName: 'Newsletter Opt-in', metrics: { sent: 4231, opens: 3812, clicks: 1921, unsubscribes: 12, revenue: 9231.00 } },
     { id: 3, name: 'Cyber Monday Flash Sale — 24 Hours Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-25', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 21432, clicks: 8912, unsubscribes: 234, revenue: 98432.75 } },
@@ -166,7 +185,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 31, name: 'Summer Commute Guide — Ride Smarter', folderId: 'cmp-newsletter', status: 'Sent', sentDate: '2026-06-16', listName: 'Newsletter Opt-in', metrics: { sent: 33750, opens: 14980, clicks: 3980, unsubscribes: 84, revenue: 27650.75 } },
     { id: 32, name: 'Fourth of July Flash — 4 Hours, 40% Off', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-07-03', listName: 'Master Subscriber List', metrics: { sent: 47910, opens: 22840, clicks: 8120, unsubscribes: 203, revenue: 79340.00 } },
     { id: 33, name: 'Back to School Ride — Student Deals', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-07-28', listName: 'Master Subscriber List', metrics: { sent: 41230, opens: 17920, clicks: 5610, unsubscribes: 142, revenue: 46180.50 } },
-  ])
+  ]))
 
 /** Applies the terminal status once the wizard's final action ("finalize") runs. */
   function applyFinalizeStatus(campaign: Campaign, input: CampaignDraftInput) {

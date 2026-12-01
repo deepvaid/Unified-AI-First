@@ -3254,3 +3254,27 @@ dashboards and 98.6% on the report.
   does (681,768 on both; it was 679,711).
 - Formatting: the dashboard's Recent orders read "$1180.00" (now "$1,180.00"); a contact's Lifetime
   Value could read "$1,234.5" (now always two decimals).
+
+## Demo readiness, batch A5: sample dates counted from today — 2026-12-01
+
+Sample records written with fixed dates made the account look abandoned by December. They are now
+dated from today, as commerce orders already were (`src/utils/sampleDates.ts`, pure, tested in
+`tests/sample/`, `npm run test:sample`).
+
+- **Campaigns** (`useCampaigns.ts`): three were "Scheduled" for the March before, two "Sending" since
+  then, and the newest send was in July (which Da Vinci repeated as the last campaign). A sent
+  campaign keeps its month and day and is the latest one that has passed, so the list now ends on
+  Cyber Monday and Black Friday; a scheduled one is the next to come; one that is sending is sending
+  today. **Renamed (data):** a year in a campaign's name follows its date ("Black Friday 2025 — Early
+  Access VIP" reads "Black Friday 2026 …" once this year's has passed).
+- **Tickets** (`useTickets.ts`): the newest inbox ticket was three months old, so Service showed no new
+  tickets. Inbox and spam each move by whole days so their newest ticket is from the last day.
+- **Notifications** (`useNotifications.ts`): all were from one week in August; the newest is from the
+  last day, and the dates quoted inside export titles move with them.
+- **Retail registers and staff** (`useRetail.ts`): an "online" register read "192d ago"; the newest
+  sighting is two minutes old.
+- **Transactional and Test Campaign Reports** (`useAnalytics.ts`): both opened empty on their default
+  "Last 30 days"; their rows now end today (11 and 7 rows shown).
+
+Not moved, for a later pass: segments' "last calculated", custom and recurring report dates, billing
+invoice history, merchandising "updated" stamps, landing page publish windows, Monthly Totals.

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { TicketFolder } from '@/service/model'
 import { moveView as moveSavedView } from '@/service/ticketFilters'
+import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 // ── Vocabulary (mirrors the production service desk) ─────────────────────────
 // Inboxes, ticket types, tags and agents are configured in Settings › Service
@@ -146,8 +147,14 @@ interface TicketSeed {
   linkedOrderId?: number
 }
 
+// The seeds carry fixed dates: the newest inbox ticket was three months old, so Service showed no new
+// tickets and "oldest 211d". Each set moves by whole days so its newest ticket is from the last day;
+// the time of day and the gaps between tickets stay. (Spam was seeded later than the inbox.)
+const INBOX_SHIFT = daysToNow('2026-08-31T08:25:00Z')
+const SPAM_SHIFT = daysToNow('2026-10-30T09:40:00Z')
+
 function seedTicket(seed: TicketSeed): Ticket {
-  const created = new Date(seed.createdAt)
+  const created = shiftDays(seed.createdAt, seed.folder === 'spam' ? SPAM_SHIFT : INBOX_SHIFT)
   const thread: TicketMessage[] = [
     {
       id: messageSeq++,

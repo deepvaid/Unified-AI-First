@@ -222,8 +222,12 @@ const staff: StaffMember[] = [
 
 export const useRetailStore = defineStore('retail', () => {
   const locationList = ref<RetailLocation[]>([...locations])
-  const registerList = ref<Register[]>([...registers])
-  const staffList = ref<StaffMember[]>([...staff])
+  // Registers and staff were last seen on one fixed day in May, so an "online" register read "192d ago".
+  // The newest sighting is two minutes old; the gaps between them stay.
+  const seenLag = Date.now() - Date.parse('2026-05-23T14:56:00Z') - 120_000
+  const recent = (stamp: string): string => new Date(Date.parse(stamp) + seenLag).toISOString()
+  const registerList = ref<Register[]>(registers.map((register) => ({ ...register, lastSeenAt: recent(register.lastSeenAt) })))
+  const staffList = ref<StaffMember[]>(staff.map((member) => ({ ...member, lastLoginAt: recent(member.lastLoginAt) })))
 
   /** `ALL_LOCATIONS` is the default scope: retail surfaces show the whole estate
    *  until the rail's location switcher narrows them to one store. */
