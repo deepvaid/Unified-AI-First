@@ -129,7 +129,7 @@ function performConfirm() {
             <MpMenuItem icon="pin" title="Pinning rule" @click="router.push(pinningRoute('new'))" />
             <MpMenuItem icon="sliders-horizontal" title="Merchandising rule" @click="router.push(ruleRoute('new'))" />
             <v-divider class="my-1" />
-            <MpMenuItem icon="tags" title="Promo card" subtitle="Coming soon" disabled />
+            <MpMenuItem icon="tags" title="Promo card" subtitle="Not available yet" disabled />
           </v-list>
         </v-menu>
       </template>
@@ -229,7 +229,7 @@ function performConfirm() {
     <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
         icon="tags"
-        title="Promo cards are coming soon"
+        title="Promo cards are not available yet"
         description="Create promotional messages within the product grid to highlight offers and drive users to key pages."
       />
     </v-card>

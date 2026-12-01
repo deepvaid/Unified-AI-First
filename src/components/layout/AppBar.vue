@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick, mergeProps, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { LANGUAGES, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
@@ -24,6 +24,22 @@ const mobileSearchOpen = ref(false)
 const toast = useToast()
 
 const router = useRouter()
+const route = useRoute()
+
+// The three "demo state" panels in the user menu are for whoever sets a demo up, not for the prospect
+// watching it: opened on a shared screen they read "Demo controls — not part of the product". They show
+// once the address has carried `?demo=1` (remembered for this tab) and go again with `?demo=0`.
+const DEMO_CONTROLS_KEY = 'mp.demo-controls'
+const demoControls = ref(false)
+watch(() => route.query.demo, (flag) => {
+  try {
+    if (flag === '1') sessionStorage.setItem(DEMO_CONTROLS_KEY, '1')
+    else if (flag === '0') sessionStorage.removeItem(DEMO_CONTROLS_KEY)
+    demoControls.value = sessionStorage.getItem(DEMO_CONTROLS_KEY) === '1'
+  } catch {
+    demoControls.value = flag === '1'
+  }
+}, { immediate: true })
 const accountsStore = useAccountsStore()
 const { mode, setMode } = useAppTheme()
 
@@ -852,6 +868,7 @@ function onSearchKeydown(event: KeyboardEvent) {
                     @update:model-value="(v) => { if (v) themeToggleValue = v as ThemeMode }"
                   />
                 </div>
+                <template v-if="demoControls">
                 <div class="um-item" role="group" aria-label="PLG demo state">
                   <v-icon class="um-item__icon" size="20">flask-conical</v-icon>
                   <div class="um-item__body">
@@ -921,6 +938,7 @@ function onSearchKeydown(event: KeyboardEvent) {
                 <div class="um-plg-demo">
                   <MaropayDemoControls class="flex-grow-1" />
                 </div>
+                </template>
                 <template v-if="trialLab.session">
                   <div class="um-divider" />
                   <div class="um-subheader">Trial Lab</div>

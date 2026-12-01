@@ -431,7 +431,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
               <v-card flat border rounded="lg" class="dc-card">
                 <MpSectionHeader title="Customer Engagement (Last 7 days)">
                   <template #actions>
-                    <v-btn variant="text" prepend-icon="list-filter" size="small">Filters</v-btn>
+                    <v-btn variant="text" prepend-icon="list-filter" size="small" @click="toast.info('Filters are not available yet.')">Filters</v-btn>
                   </template>
                 </MpSectionHeader>
 
@@ -485,7 +485,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 <!-- Orders / SMS engagement -->
                 <div v-else class="mb-5">
                   <div class="text-body-2 text-medium-emphasis pa-4 text-center">
-                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} — coming soon
+                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} is not available yet
                   </div>
                 </div>
 
@@ -545,7 +545,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                     </div>
                   </div>
                   <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none">Re-send Campaign</v-btn>
+                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending a campaign is not available yet.')">Re-send Campaign</v-btn>
                   <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
                 </v-card>
               </div>
@@ -562,7 +562,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                     </div>
                   </div>
                   <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none">Re-send</v-btn>
+                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending is not available yet.')">Re-send</v-btn>
                   <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
                 </v-card>
               </div>

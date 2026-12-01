@@ -631,7 +631,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
               <span v-if="importFileName" class="text-body-2">{{ importFileName }}</span>
               <span v-else class="text-body-2 text-medium-emphasis">No file chosen</span>
               <v-spacer />
-              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent>
+              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent="toast.info('The example file is not available yet.')">
                 Example file
               </v-btn>
             </div>

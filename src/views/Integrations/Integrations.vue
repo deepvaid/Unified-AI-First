@@ -4,7 +4,9 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { useToast } from '@/composables/useToast'
 
+const toast = useToast()
 const search = ref('')
 
 const apps = [
@@ -67,8 +69,8 @@ const filteredApps = computed(() => {
 
           <div class="app-card__foot d-flex align-center justify-space-between">
             <span class="mp-meta-label text-medium-emphasis">{{ app.category }}</span>
-            <v-btn v-if="app.connected" variant="text" size="small">Manage App</v-btn>
-            <v-btn v-else variant="outlined" color="primary" size="small">Connect</v-btn>
+            <v-btn v-if="app.connected" variant="text" size="small" @click="toast.info(`Managing ${app.name} is not available yet.`)">Manage App</v-btn>
+            <v-btn v-else variant="outlined" color="primary" size="small" @click="toast.info(`Connecting ${app.name} is not available yet.`)">Connect</v-btn>
           </div>
         </v-card>
       </v-col>

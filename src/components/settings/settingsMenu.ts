@@ -39,15 +39,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { slug: 'connections', label: 'Connections', routeName: 'SettingsConnections' },
       { slug: 'dns-setup', label: 'DNS Setup', routeName: 'SettingsDnsSetup' },
       { slug: 'integrations', label: 'Integrations', routeName: 'SettingsIntegrations' },
-      { slug: 'tracking-analytics', label: 'Tracking & Analytics', routeName: 'SettingsTrackingAnalytics' },
-      { slug: 'privacy-consent', label: 'Privacy & Consent', routeName: 'SettingsPrivacyConsent' },
-      { slug: 'security', label: 'Security', routeName: 'SettingsSecurity' },
     ],
   },
   {
     title: 'Store Setup',
     items: [
-      { slug: 'store-profile', label: 'Store Profile', routeName: 'SettingsStoreProfile' },
       { slug: 'payment-account', label: 'Payment Account', routeName: 'SettingsPaymentAccount' },
     ],
   },

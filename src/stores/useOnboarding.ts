@@ -135,7 +135,7 @@ export const ONBOARDING_PHASES: OnboardingPhase[] = [
         why: 'Surprise shipping costs are the #1 cause of abandoned carts.',
         minutes: 8,
         icon: 'truck',
-        routeName: 'SettingsSalesChannels',
+        routeName: 'SalesChannels',
         cta: 'Configure shipping',
         cloud: 'commerce',
       },

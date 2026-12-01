@@ -131,7 +131,7 @@ function doDelete() {
           variant="flat"
           class="text-none"
           prepend-icon="plus"
-          @click="toast.info('Create new rule — coming soon')"
+          @click="toast.info('Creating a rule is not available yet.')"
         >
           Create new rule
         </v-btn>
@@ -232,7 +232,7 @@ function doDelete() {
             description="Add a rule to normalize, rename, or translate product fields before they enter the search index."
             action-label="Create new rule"
             action-icon="plus"
-            @action="toast.info('Create new rule — coming soon')"
+            @action="toast.info('Creating a rule is not available yet.')"
           />
         </template>
       </v-data-table>

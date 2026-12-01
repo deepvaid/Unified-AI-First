@@ -3278,3 +3278,24 @@ dated from today, as commerce orders already were (`src/utils/sampleDates.ts`, p
 
 Not moved, for a later pass: segments' "last calculated", custom and recurring report dates, billing
 invoice history, merchandising "updated" stamps, landing page publish windows, Monthly Totals.
+
+## Demo readiness, batch B1: three small decisions — 2026-12-01
+
+Agreed with Deepak after the sweep.
+
+- **A small grey ".00" is not drawn.** On Sales Orders (row totals, line prices, line totals) and Order
+  Detail (the headline amount, the totals, line prices) the cents are left off when they are zero, so
+  a web order reads "$1,180" and an in-store one keeps "$124.30". Ross had read the small grey ".00"
+  as a font fault. `.mp-money__cents` itself is unchanged, and Maropay keeps its cents (payments).
+- **"Coming soon" pages are out of the menus:** Settings › Tracking & Analytics, Privacy & Consent,
+  Security and Store Profile; Retail › Hardware and Settings; Merchandising › Search › Preview. Their
+  addresses still open. Two links that led to one now go to a real page: Retail's "Pair a payment
+  terminal" opens Payments, and Get Started's "Configure shipping" opens Sales Channels.
+- **Buttons that did nothing say so.** App Store Connect / Manage App, Billing's Change Card / Edit /
+  Delete account, the contact import's Example file, and Filters / Re-send on a contact now show
+  "… is not available yet." The "coming soon" toasts and labels in Merchandising, Billing, SMS
+  campaigns and a contact's engagement tab use the same words.
+- **Demo controls are behind `?demo=1`.** The PLG, Catalog Co-Pilot and Maropay "demo state" panels in
+  the user menu read "Demo controls — not part of the product" to anyone watching a shared screen.
+  They show once the address has carried `?demo=1` (remembered for the tab, `sessionStorage`
+  `mp.demo-controls`) and go with `?demo=0`. The `?plg=`, `?catalog=` address switches are unchanged.
