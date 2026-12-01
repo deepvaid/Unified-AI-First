@@ -25,6 +25,7 @@ import type {
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { productSalesMix } from '@/stores/dashboards/productMix'
+import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
 
 function formatNumber(value: number, unit: DashboardMetricUnit): string {
@@ -464,7 +465,8 @@ export function useWidgetData(
           .map((order) => ({
             order: order.orderNumber,
             customer: order.customer.name,
-            total: `$${order.total}`,
+            // With the thousands separator, as Sales Orders writes it: this read "$1180.00".
+            total: formatCurrencyCents(Number(order.total)),
             status: order.status ?? 'Unknown',
           }))
         return buildTableData(
@@ -479,26 +481,22 @@ export function useWidgetData(
       }
       case 'marketing_open_rate': {
         const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.length
-          ? sentCampaigns.reduce((total, campaign) => total + (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100, 0) / sentCampaigns.length
-          : 0
+        const current = averageRate(sentCampaigns.map((campaign) => campaign.metrics), openRate)
         const kpi = buildKpiData(current, current - 1.8, 'percent', 'Average open rate across sent campaigns')
         const perCampaign = [...sentCampaigns]
           .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
-          .map((campaign) => (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100)
+          .map((campaign) => openRate(campaign.metrics))
         return { ...kpi, sparkline: perCampaign } as DashboardWidgetData
       }
       case 'marketing_click_rate': {
         const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.length
-          ? sentCampaigns.reduce((total, campaign) => total + (campaign.metrics.clicks / Math.max(campaign.metrics.opens, 1)) * 100, 0) / sentCampaigns.length
-          : 0
-        return buildKpiData(current, current - 1.2, 'percent', 'Average click-through rate across sent campaigns')
+        const current = averageRate(sentCampaigns.map((campaign) => campaign.metrics), clickRate)
+        return buildKpiData(current, current - 1.2, 'percent', 'Average click rate across sent campaigns')
       }
       case 'marketing_sends': {
-        const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.reduce((total, campaign) => total + campaign.metrics.sent, 0)
-        return buildKpiData(current, current * 0.92, 'count', 'Delivered campaign sends')
+        // Every campaign that has gone out, one still sending included: the same total as Email Campaigns.
+        const current = campaigns.campaigns.reduce((total, campaign) => total + campaign.metrics.sent, 0)
+        return buildKpiData(current, current * 0.92, 'count', 'Campaign sends')
       }
       case 'marketing_open_rate_over_time': {
         const sentCampaigns = [...campaigns.campaigns]
@@ -506,7 +504,7 @@ export function useWidgetData(
           .sort((left, right) => (left.sentDate ?? '').localeCompare(right.sentDate ?? ''))
           .slice(-7)
         const labels = sentCampaigns.map((campaign) => sendLabel(campaign.sentDate))
-        const values = sentCampaigns.map((campaign) => (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100)
+        const values = sentCampaigns.map((campaign) => openRate(campaign.metrics))
         return buildSeriesData(labels, values, 'percent', 'Open Rate')
       }
       case 'marketing_campaign_revenue': {
@@ -528,7 +526,7 @@ export function useWidgetData(
           .map((campaign) => ({
             campaign: campaign.name,
             status: campaign.status,
-            openRate: `${((campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100).toFixed(1)}%`,
+            openRate: formatRate(openRate(campaign.metrics)),
             revenue: formatNumber(campaign.metrics.revenue, 'currency'),
           }))
         // dimension 'table' (shadcn Overview seed) opts into a real table with a
@@ -697,7 +695,7 @@ export function useWidgetData(
           labels: sentCampaigns.map((c) => sendLabel(c.sentDate)),
           series: [
             { name: 'Sent', data: sentCampaigns.map((c) => c.metrics.sent) },
-            { name: 'Delivered', data: sentCampaigns.map((c) => Math.round(c.metrics.sent * 0.97)) },
+            { name: 'Delivered', data: sentCampaigns.map((c) => delivered(c.metrics.sent)) },
           ],
         }
       }
@@ -710,9 +708,9 @@ export function useWidgetData(
             campaign: c.name,
             status: c.status,
             sent: formatNumber(c.metrics.sent, 'count'),
-            delivered: formatNumber(Math.round(c.metrics.sent * 0.97), 'count'),
-            opens: `${((c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100).toFixed(0)}%`,
-            clicks: `${((c.metrics.clicks / Math.max(c.metrics.opens, 1)) * 100).toFixed(0)}%`,
+            delivered: formatNumber(delivered(c.metrics.sent), 'count'),
+            opens: formatRate(openRate(c.metrics)),
+            clicks: formatRate(clickRate(c.metrics)),
             revenue: formatNumber(c.metrics.revenue, 'currency'),
           }))
         return buildTableData(
@@ -1148,9 +1146,7 @@ export function useWidgetData(
           ['Social', 0.12], ['Organic', 0.10], ['Referral', 0.081],
         ]
         const sentCampaigns = campaigns.campaigns.filter((c) => c.status === 'Sent')
-        const openRate = sentCampaigns.length
-          ? sentCampaigns.reduce((sum, c) => sum + (c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100, 0) / sentCampaigns.length
-          : 0
+        const avgOpenRate = averageRate(sentCampaigns.map((c) => c.metrics), openRate)
         return {
           kind: 'donut',
           variant: 'ring',
@@ -1162,7 +1158,7 @@ export function useWidgetData(
           centerValue: formatNumber(total, 'currency'),
           centerCaption: 'attributed',
           footerStats: [
-            { label: 'Email open rate', value: `${openRate.toFixed(1)}%` },
+            { label: 'Email open rate', value: formatRate(avgOpenRate) },
             { label: 'Total contacts', value: formatNumber(contacts.contacts.length, 'count') },
           ],
         }
@@ -1323,7 +1319,7 @@ export function useWidgetData(
             name: c.name,
             revenue: formatNumber(c.metrics.revenue, 'currency'),
             pct: Math.round((c.metrics.revenue / maxRevenue) * 100),
-            meta: `${((c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100).toFixed(1)}% open rate · ${formatNumber(c.metrics.sent, 'count')} sent`,
+            meta: `${formatRate(openRate(c.metrics))} open rate · ${formatNumber(c.metrics.sent, 'count')} sent`,
           })),
           campaignsCaption: `Last ${days} days · by attributed revenue`,
         }

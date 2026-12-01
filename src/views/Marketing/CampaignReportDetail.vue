@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clickRate as clickRateOf, clickToOpenRate, delivered as deliveredOf, openRate as openRateOf } from '@/marketing/campaignRates'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -29,12 +30,12 @@ function money(n: number): string {
   return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 }
 
-// Delivered is derived: assume 98.6% of sent reached the inbox (bounces excluded).
-const delivered = computed(() => (campaign.value ? Math.round(campaign.value.metrics.sent * 0.986) : 0))
+// Delivered and the rates come from the one definition every page uses (src/marketing/campaignRates.ts).
+const delivered = computed(() => (campaign.value ? deliveredOf(campaign.value.metrics.sent) : 0))
 
-const openRate = computed(() => (campaign.value ? pct(campaign.value.metrics.opens, delivered.value) : 0))
-const clickRate = computed(() => (campaign.value ? pct(campaign.value.metrics.clicks, delivered.value) : 0))
-const ctor = computed(() => (campaign.value ? pct(campaign.value.metrics.clicks, campaign.value.metrics.opens) : 0))
+const openRate = computed(() => (campaign.value ? openRateOf(campaign.value.metrics) : 0))
+const clickRate = computed(() => (campaign.value ? clickRateOf(campaign.value.metrics) : 0))
+const ctor = computed(() => (campaign.value ? clickToOpenRate(campaign.value.metrics) : 0))
 const unsubRate = computed(() => (campaign.value ? pct(campaign.value.metrics.unsubscribes, delivered.value) : 0))
 
 // Funnel stages, derived from the campaign's stored metrics.
