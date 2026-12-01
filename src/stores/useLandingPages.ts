@@ -409,13 +409,13 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
     seed(7, 'Loyalty Tier Upgrade', 'mystore.com/loyalty/upgrade', 'dnd', 'Verified', 'published', '2026-02-02T07:30:00', '', '2026-02-26T09:14:00', '2026-01-22T15:20:00', 'lp-evergreen'),
     seed(8, 'Store Locator Signup', 'mystore.com/locator', 'wysiwyg', 'Unverified', 'draft', '', '', '2026-02-19T11:48:00', '2026-02-19T11:48:00', null),
     seed(9, 'Wholesale Enquiry', 'wholesale.mystore.com', 'dnd', 'Verified', 'published', '2025-11-14T09:00:00', '', '2026-01-09T08:32:00', '2025-11-10T16:05:00', 'lp-evergreen'),
-    seed(10, 'yg LP test', 'mystore.com/yg-lp-test', 'dnd', 'Unverified', 'draft', '', '', '2026-02-05T04:11:00', '2026-01-28T04:02:00', 'lp-harpreet'),
-    seed(11, 'landing page test', 'mystore.com/landing-page-test', 'wysiwyg', 'Unverified', 'draft', '', '', '2025-12-18T06:24:00', '2025-12-18T06:24:00', 'lp-harpreet'),
-    seed(12, '28feb_new_page', 'mystore.com/28feb-new-page', 'dnd_legacy', 'Unverified', 'draft', '2024-02-28T10:00:00', '', '2024-03-04T10:15:00', '2024-02-28T09:58:00', 'lp-manny'),
-    seed(13, 'avtest', 'mystore.com/avtest', 'dnd_legacy', 'Unverified', 'draft', '', '', '2023-09-12T05:40:00', '2023-09-12T05:40:00', 'lp-manny'),
-    seed(14, 'bb', 'mystore.com/bb', 'dnd_legacy', 'Unverified', 'draft', '', '', '2023-07-03T02:18:00', '2023-07-03T02:18:00', null),
-    seed(15, 'test-dnd-dupl', 'mystore.com/test-dnd-dupl', 'dnd_legacy', 'Unverified', 'draft', '', '', '2024-05-21T08:07:00', '2024-05-20T08:07:00', null),
-    seed(16, 'test-dnd-dupl copy', 'mystore.com/test-dnd-dupl-copy', 'dnd_legacy', 'Unverified', 'draft', '', '', '2024-05-21T08:09:00', '2024-05-21T08:09:00', null),
+    seed(10, 'Year-End Giveaway', 'mystore.com/year-end-giveaway', 'dnd', 'Unverified', 'draft', '', '', '2026-02-05T04:11:00', '2026-01-28T04:02:00', 'lp-harpreet'),
+    seed(11, 'Trade-In Offer', 'mystore.com/trade-in', 'wysiwyg', 'Unverified', 'draft', '', '', '2025-12-18T06:24:00', '2025-12-18T06:24:00', 'lp-harpreet'),
+    seed(12, 'Leap Day Flash Sale', 'mystore.com/leap-day-sale', 'dnd_legacy', 'Unverified', 'draft', '2024-02-28T10:00:00', '', '2024-03-04T10:15:00', '2024-02-28T09:58:00', 'lp-manny'),
+    seed(13, 'Accessories Lookbook', 'mystore.com/accessories-lookbook', 'dnd_legacy', 'Unverified', 'draft', '', '', '2023-09-12T05:40:00', '2023-09-12T05:40:00', 'lp-manny'),
+    seed(14, 'Battery Buying Guide', 'mystore.com/battery-guide', 'dnd_legacy', 'Unverified', 'draft', '', '', '2023-07-03T02:18:00', '2023-07-03T02:18:00', null),
+    seed(15, 'Service Booking', 'mystore.com/service-booking', 'dnd_legacy', 'Unverified', 'draft', '', '', '2024-05-21T08:07:00', '2024-05-20T08:07:00', null),
+    seed(16, 'Service Booking copy', 'mystore.com/service-booking-copy', 'dnd_legacy', 'Unverified', 'draft', '', '', '2024-05-21T08:09:00', '2024-05-21T08:09:00', null),
     seed(17, 'Summer Clearance 2025', 'mystore.com/summer-clearance', 'dnd_legacy', 'Unverified', 'published', '2025-06-01T00:00:00', '2025-08-31T23:59:00', '2025-08-31T23:59:00', '2025-05-18T11:22:00', 'lp-campaigns'),
     seed(18, 'Back In Stock Alerts', 'mystore.com/back-in-stock', 'dnd', 'Verified', 'published', '2026-01-12T09:00:00', '', '2026-03-02T14:36:00', '2026-01-08T13:41:00', 'lp-evergreen'),
     seed(19, 'Post-Purchase Survey', 'mystore.com/survey/post-purchase', 'wysiwyg', 'Verified', 'published', '2025-10-01T09:00:00', '', '2026-02-01T10:26:00', '2025-09-24T10:12:00', 'lp-evergreen'),
@@ -424,7 +424,7 @@ export const useLandingPagesStore = defineStore('landingPages', () => {
 
   /** Pages saved via "Save as template" from the editor overflow menu. */
   const savedTemplates = ref<LandingTemplateRecord[]>([
-    { id: 1, name: 'Rails-8-DnD', createdAt: '2025-07-07T04:52:00', updatedAt: '2025-08-21T02:58:00', folderId: null, blocks: defaultBlocks(), style: defaultLandingStyle() },
+    { id: 1, name: 'Product Launch — Two Column', createdAt: '2025-07-07T04:52:00', updatedAt: '2025-08-21T02:58:00', folderId: null, blocks: defaultBlocks(), style: defaultLandingStyle() },
     { id: 2, name: 'Campaign Hero — Brand Base', createdAt: '2025-11-02T09:30:00', updatedAt: '2026-01-16T15:11:00', folderId: 'lp-campaigns', blocks: defaultBlocks(), style: defaultLandingStyle({ accentColor: '#7E3AF2' }) },
     { id: 3, name: 'Evergreen Lead Capture', createdAt: '2026-01-05T08:14:00', updatedAt: '2026-02-22T12:47:00', folderId: 'lp-evergreen', blocks: defaultBlocks(), style: defaultLandingStyle() },
   ])

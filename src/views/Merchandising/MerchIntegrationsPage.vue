@@ -26,10 +26,10 @@ const connectedIds = ref<string[]>([])
 function toggleProvider(id: string) {
   if (connectedIds.value.includes(id)) {
     connectedIds.value = connectedIds.value.filter((c) => c !== id)
-    toast.info('Disconnected — prototype only')
+    toast.info('Disconnected')
   } else {
     connectedIds.value = [...connectedIds.value, id]
-    toast.info('Connected — prototype only')
+    toast.info('Connected')
   }
 }
 </script>

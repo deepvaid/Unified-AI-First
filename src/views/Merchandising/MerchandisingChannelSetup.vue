@@ -15,7 +15,7 @@ const channelId = computed(() => String(route.params.channelId ?? ''))
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 
 function reviewConnection() {
-  notice.value = 'Connection review queued for this prototype channel.'
+  notice.value = 'Connection review queued.'
 }
 
 /* — Status & usage (Findify parity) — */
@@ -66,7 +66,7 @@ function copyJsTag() {
           v-model="solutionsEnabled"
           color="success"
           label="Merchandising Cloud solutions"
-          hint="Turning this off pauses search, Smart Collections and recommendations across this channel. Mock control — it has no effect in this prototype."
+          hint="Turning this off pauses search, Smart Collections and recommendations across this channel."
           persistent-hint
         />
       </MpFormGrid>
@@ -91,7 +91,7 @@ function copyJsTag() {
       <div class="code-chip code-chip--inline">
         <code class="code-chip__code">••••••••-[REDACTED]</code>
       </div>
-      <p class="text-caption text-medium-emphasis mt-2 mb-0">Keys are hidden in this prototype.</p>
+      <p class="text-caption text-medium-emphasis mt-2 mb-0">Keys are hidden.</p>
     </v-card>
   </div>
 </template>

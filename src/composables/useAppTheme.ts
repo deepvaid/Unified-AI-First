@@ -329,7 +329,7 @@ export function useAppTheme() {
   function setMode(m: ThemeMode) {
     mode.value = m
     applyMode(m)
-    vuetifyTheme.global.name.value = m === 'dark' ? 'maropostDark' : 'maropostLight'
+    vuetifyTheme.change(m === 'dark' ? 'maropostDark' : 'maropostLight')
   }
 
   return {

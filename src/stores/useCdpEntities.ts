@@ -345,7 +345,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
    * pages 20 at a time on scroll and exposes no total. Seeded from account 116000.
    */
   const relationalTargets = ref<string[]>([
-    'api_event_table_testing', 'aug_sktable', 'av_test', 'benchmark_contacts',
+    'api_event_table', 'lapsed_buyers', 'vip_customers', 'benchmark_contacts',
     'customer_database', 'dev_test', 'email_table', 'har_table1', 'har_table2',
     'maropost_users', 'rt11754996906544', 'rt21754996906544', 'rt21759302244211',
     'r_table1751525262863', 'sendabletable', 'sk_table', 'table_multi_columns',
@@ -356,8 +356,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // names, the records mix of 0 / 1 / 3 / null, and one failed run so the Status
   // column has something to say beyond "Success".
   const queries = ref<SqlQuery[]>([
-    { id: 15, name: 'testsq', targets: ['av_test'], updateType: 'Overwrite', query: 'Select * from dev_test', records: 1, createdAt: '2026-01-05T02:42:46', updatedAt: '2026-01-05T02:42:46', failedAt: null },
-    { id: 14, name: 'query-test', targets: ['aug_sktable'], updateType: 'Overwrite', query: 'Select * From av_test', records: 0, createdAt: '2026-01-02T22:15:03', updatedAt: '2026-01-02T22:15:03', failedAt: null },
+    { id: 15, name: 'vip_customers', targets: ['vip_customers'], updateType: 'Overwrite', query: 'Select * from customers_vip', records: 1, createdAt: '2026-01-05T02:42:46', updatedAt: '2026-01-05T02:42:46', failedAt: null },
+    { id: 14, name: 'lapsed_buyers', targets: ['lapsed_buyers'], updateType: 'Overwrite', query: 'Select * From customers_lapsed', records: 0, createdAt: '2026-01-02T22:15:03', updatedAt: '2026-01-02T22:15:03', failedAt: null },
     { id: 12, name: 'cy_sql_qry1759302244211', targets: ['rt21759302244211'], updateType: 'Append', query: 'Select * from rt11759302244211', records: 0, createdAt: '2025-10-01T05:04:11', updatedAt: '2025-10-01T05:04:11', failedAt: null },
     { id: 8, name: 'cy_sql_qry1754996906544', targets: ['rt21754996906544'], updateType: 'Append', query: 'Select * from rt11754996906544', records: 0, createdAt: '2025-08-12T09:48:29', updatedAt: '2025-08-12T09:48:29', failedAt: null },
     { id: 7, name: 'cy_sql_qry1752578912307', targets: [], updateType: 'Append', query: 'Select * from rt11752578912307', records: 0, createdAt: '2025-07-15T11:28:34', updatedAt: '2025-07-15T11:28:34', failedAt: null },

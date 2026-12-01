@@ -130,7 +130,7 @@ export function useDaVinciCampaignOnboarding() {
         description: domainStatus === 'ready'
           ? 'Your setup guide marks the sending domain as authenticated.'
           : domainStatus === 'unknown'
-            ? 'This prototype cannot verify the domain yet. Check DNS setup before sending.'
+            ? 'The sending domain has not been checked yet. Check DNS setup before sending.'
             : 'Open DNS setup before sending so recipients can trust the message.',
         status: domainStatus,
         routeName: 'SettingsDnsSetup',

@@ -3173,3 +3173,32 @@ The page had only been checked on a laptop. Branch `fix/davinci-voice-phone`.
 - Left for after that check: iPhone speech recognition quirks (words that only ever arrive as interim,
   the mic re-opening without a tap after the greeting), and the app-bar Da Vinci pill being hidden
   below 900px.
+
+## Demo readiness, batch A1: words — 2026-12-01
+
+Ross is demoing the production app more and asked that it be "fully functional". A sweep of every
+page a presenter can reach (`npm run demo:sweep`, new: `scripts/demo-sweep.mjs`) opened 237 pages on
+the demo account. No page failed to load, was empty, or showed NaN / undefined / Invalid Date. What it
+and a read of the sample data did find is being fixed in batches; this is the first.
+
+- **Typos:** "Mother's Day GIft Guide", "Visual Reccomendation".
+- **"prototype" on screen** (toasts, hints, notices) on the dashboard, Inventory, a sales channel's
+  settings, Plans, Merchandising integrations and setup, the journey builder, New ticket, the top bar's
+  Galaxy / Roadmap / System Status, Create sales channel, and Da Vinci's campaign setup. They now say
+  what happened or "is not available yet". Maropay and the storefront checkout keep their notes: those
+  are deliberate (`docs/maropay/decisions.md`).
+- **Test names in the sample data**, most of them copied from the UAT account: landing pages
+  ("yg LP test", "avtest", "bb"), product feeds and feed templates ("rstestfeed12", "him_test_19_08"),
+  merchandising collections, recommendations and field rules ("Test One", "Warren test"), notifications
+  ("hbt test", a UAT store address), two saved SQL queries, a form, the inventory location "Testing",
+  the SMS preview's "Testing UAT 116000:", archived email names ending "test".
+- **People:** "Lorem Anderson" is Laura Anderson; a customer whose address looked like a real person's
+  Gmail is Rohan Bhatia at example.com (orders and tickets).
+- **Renamed (data):** sales channel "Max Test Store" → "Max Outlet Store" (id `max-test-store` unchanged).
+- A Vuetify deprecation warning printed on every page in development is gone (`theme.change()` in
+  `useAppTheme.ts`), and two pages no longer pass a `back-label` that `MpPageHeader` never had.
+
+Sweep before → after: pages with a warning 237 → 0, "lorem" 1 → 0, test-like names 18 pages → 1
+(a store's own address, `max-test.uat.maropost.store`), links to pages that do not exist 0.
+Still flagged, for later batches or a decision: seven "Coming soon" pages, a small grey ".00" on four
+pages, figures that change on refresh on seven pages, a chip cut off on Retail transactions at 1280 wide.

@@ -219,7 +219,7 @@ function openAiExperience() {
 }
 
 function openStub(label: string) {
-  showAppbarNotice(`${label} is represented as a prototype action.`)
+  showAppbarNotice(`${label} is not available yet.`)
 }
 
 // PLG demo state switcher — stakeholder-facing demo control, not product UI.
