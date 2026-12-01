@@ -43,6 +43,7 @@ output/playwright/
 
 # LiquidSky comparison (npm run qa:compare) — findings about the build stay off the public repo
 output/qa-compare/
+output/demo-sweep/
 .playwright-cli/
 
 # Editor directories and files

@@ -146,7 +146,7 @@ function doDelete() {
           v-model="form.imageLabel"
           label="Image label *"
           placeholder="Describes the banner artwork"
-          hint="Stands in for the artwork upload in this prototype"
+          hint="Describes the artwork for screen readers"
           persistent-hint
         />
         <v-text-field

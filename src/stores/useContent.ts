@@ -105,7 +105,7 @@ const LIBRARY: LibraryTemplate[] = [
 const EDITOR_TYPES: ContentEditorType[] = ['Drag & Drop', 'WYSIWYG', 'HTML Code Editor', 'Pull from URL']
 const CONTENT_FOLDERS = [null, 'cnt-templates', 'cnt-campaigns', 'cnt-holiday', 'cnt-automation', 'cnt-brendan', 'cnt-harpreet', 'cnt-sonakshi']
 const NAME_PREFIX = ['Newsletter', 'Welcome email', 'Holiday promo', 'Order confirmation', 'Abandoned cart', 'Gift guide', 'Flash sale', 'Product launch', 'Win-back', 'Survey invite', 'Restock alert', 'Shipping update']
-const NAME_SUFFIX = ['2026', 'v2', 'master', 'draft', 'storefront', 'AU', 'UK', 'mobile-first', 'final', 'test']
+const NAME_SUFFIX = ['2026', 'v2', 'master', 'draft', 'storefront', 'AU', 'UK', 'mobile-first', 'final', 'holiday']
 
 /**
  * The source's account holds 489 records; the volume is the point, because it is

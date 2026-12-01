@@ -227,13 +227,13 @@ export const useTicketsStore = defineStore('tickets', () => {
       body: 'You have been selected to receive a $1,000 gift card. Reply with your bank details to claim it today.',
     }),
     seedTicket({
-      id: 1524, subject: 'Need help cancelling my order', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1524, subject: 'Need help cancelling my order', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Low', channel: 'Email', assignee: 'Chris Parker', createdAt: '2026-08-31T08:25:00Z',
       body: 'need help to cancel order',
       linkedOrderId: 1, // #10000 — still processing, so it can be cancelled
     }),
     seedTicket({
-      id: 1523, subject: 'Where is my refund?', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1523, subject: 'Where is my refund?', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Medium', channel: 'Email', type: 'Payment', assignee: 'Chris Parker', tags: ['Refund'],
       linkedOrderId: 19, // #10018 — already refunded
       createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
@@ -243,17 +243,17 @@ export const useTicketsStore = defineStore('tickets', () => {
       ],
     }),
     seedTicket({
-      id: 1522, subject: 'Help with cancellation', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1522, subject: 'Help with cancellation', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Low', channel: 'Email', unread: true, createdAt: '2026-08-31T06:44:00Z',
       body: 'need help of cancellation',
     }),
     seedTicket({
-      id: 1521, subject: 'Need help with order cancellation', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1521, subject: 'Need help with order cancellation', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Medium', channel: 'Webstore', type: 'Customer Request', unread: true,
       createdAt: '2026-08-31T05:12:00Z', body: 'Need help with order cancellation — I ordered the wrong size.',
     }),
     seedTicket({
-      id: 1520, subject: 'Hello from Google Workspace', customer: 'Lorem Anderson', email: 'lorem@example.com',
+      id: 1520, subject: 'Hello from Google Workspace', customer: 'Laura Anderson', email: 'laura.anderson@example.com',
       status: 'New', priority: 'Low', channel: 'Email', inboxId: 'orders', unread: true, createdAt: '2026-08-30T10:31:00Z',
       body: 'Hello From Google — verifying our new support address works.',
     }),
@@ -268,18 +268,18 @@ export const useTicketsStore = defineStore('tickets', () => {
       body: 'Updates to our terms of use — Hello, you\'re receiving this email because we are updating the Microsoft Services Agreement.',
     }),
     seedTicket({
-      id: 1517, subject: 'Request regarding refund of product', customer: 'Lorem Anderson', email: 'lorem@example.com',
+      id: 1517, subject: 'Request regarding refund of product', customer: 'Laura Anderson', email: 'laura.anderson@example.com',
       status: 'New', priority: 'Medium', channel: 'Email', type: 'Payment', tags: ['Refund'],
       linkedOrderId: 22, // #10021 — completed, return requested
       createdAt: '2026-08-28T11:20:00Z', body: 'Request Regarding Refund Of Product — description attached.',
     }),
     seedTicket({
-      id: 1516, subject: 'Attachment test for shop account', customer: 'Lorem Anderson', email: 'lorem@example.com',
+      id: 1516, subject: 'Attachment for my shop account', customer: 'Laura Anderson', email: 'laura.anderson@example.com',
       status: 'New', priority: 'Low', channel: 'Webstore', inboxId: 'orders', createdAt: '2026-08-27T16:41:00Z',
-      body: 'Attachment test — please confirm you can open the file.',
+      body: 'Sending the attachment again — please confirm you can open the file.',
     }),
     seedTicket({
-      id: 1515, subject: 'New mail', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1515, subject: 'New mail', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Low', channel: 'Email', unread: true, createdAt: '2026-08-27T09:05:00Z',
       body: 'New mail',
     }),

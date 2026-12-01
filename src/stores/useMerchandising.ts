@@ -324,14 +324,14 @@ const pageRedirects: PageRedirect[] = withChannel<PageRedirect>(DEFAULT_CHANNEL_
 const collections: SmartCollection[] = withChannel<SmartCollection>(DEFAULT_CHANNEL_ID, [
   { id: 'c1', name: 'all', status: 'active', filterType: 'manual', updatedAt: 'Sep 15, 2025 at 5:39 PM' },
   { id: 'c2', name: 'collections/pinning-showcase', status: 'active', filterType: 'manual', updatedAt: 'Apr 18, 2025 at 3:48 PM' },
-  { id: 'c3', name: 'test 2', status: 'active', filterType: 'manual', updatedAt: 'Apr 17, 2026 at 3:23 PM' },
+  { id: 'c3', name: 'collections/featured', status: 'active', filterType: 'manual', updatedAt: 'Apr 17, 2026 at 3:23 PM' },
   { id: 'c4', name: 'collections/shoes', status: 'active', filterType: 'manual', updatedAt: 'Sep 16, 2024 at 3:56 PM' },
-  { id: 'c5', name: 'collection/test', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
+  { id: 'c5', name: 'collections/helmets', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
   { id: 'c6', name: 'collections/shirts', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
-  { id: 'c7', name: 'collections/created-on-old-md', status: 'active', filterType: 'manual', updatedAt: 'Jul 24, 2024 at 2:46 PM' },
-  { id: 'c8', name: 'collections/created-on-old-dashboard', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
-  { id: 'c9', name: 'testing', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
-  { id: 'c10', name: 'collections/new-test', status: 'active', filterType: 'synced', updatedAt: 'Feb 7, 2024 at 7:04 PM' },
+  { id: 'c7', name: 'collections/commuter', status: 'active', filterType: 'manual', updatedAt: 'Jul 24, 2024 at 2:46 PM' },
+  { id: 'c8', name: 'collections/weekend', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
+  { id: 'c9', name: 'collections/accessories', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
+  { id: 'c10', name: 'collections/new-arrivals', status: 'active', filterType: 'synced', updatedAt: 'Feb 7, 2024 at 7:04 PM' },
   { id: 'c11', name: 'collections/sale', status: 'active', filterType: 'synced', updatedAt: 'Aug 22, 2023 at 4:43 PM' },
   { id: 'c12', name: 'collections/dresses', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
   { id: 'c13', name: 'collections/men', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
@@ -399,7 +399,7 @@ const merchRules: MerchRule[] = withChannel<MerchRule>(DEFAULT_CHANNEL_ID, [
     updatedAt: 'May 14, 2026',
   },
   {
-    id: 'mr3', name: 'Hide full-price test', active: false, collectionIds: ['c11'], popularityWeight: 0,
+    id: 'mr3', name: 'Hide full-price items', active: false, collectionIds: ['c11'], popularityWeight: 0,
     conditions: [{ id: 'mc3', action: 'include', field: 'Discounted', values: ['Yes'] }],
     updatedAt: 'May 6, 2026',
   },
@@ -419,26 +419,26 @@ const merchRules: MerchRule[] = withChannel<MerchRule>(DEFAULT_CHANNEL_ID, [
 ])
 
 const recommendationEngines: RecommendationEngine[] = withChannel<RecommendationEngine>(DEFAULT_CHANNEL_ID, [
-  { id: 'product-mc-rec-94', name: 'Kristian reco', page: 'product', type: 'new_trending', status: 'active', updatedAt: 'May 19, 2026 at 4:10 PM' },
-  { id: 'home-mc-rec-93', name: 'Test', page: 'product', type: 'personalized', status: 'active', updatedAt: 'May 19, 2026 at 4:22 PM' },
-  { id: 'cart-mc-rec-92', name: 'My Widget', page: 'cart', type: 'personalized', status: 'active', updatedAt: 'May 8, 2026 at 8:22 PM' },
+  { id: 'product-mc-rec-94', name: 'New and trending', page: 'product', type: 'new_trending', status: 'active', updatedAt: 'May 19, 2026 at 4:10 PM' },
+  { id: 'home-mc-rec-93', name: 'Picked for you', page: 'product', type: 'personalized', status: 'active', updatedAt: 'May 19, 2026 at 4:22 PM' },
+  { id: 'cart-mc-rec-92', name: 'Cart picks', page: 'cart', type: 'personalized', status: 'active', updatedAt: 'May 8, 2026 at 8:22 PM' },
   { id: 'product-mc-rec-91', name: 'Popular Products', page: 'product', type: 'popular_products', status: 'active', updatedAt: 'Apr 27, 2026 at 11:41 AM' },
-  { id: 'product-mc-rec-90', name: 'Visual Reccomendation - Colour', page: 'product', type: 'visual_recommendations', status: 'active', updatedAt: 'Feb 24, 2026 at 9:05 PM' },
+  { id: 'product-mc-rec-90', name: 'Visual Recommendation — Color', page: 'product', type: 'visual_recommendations', status: 'active', updatedAt: 'Feb 24, 2026 at 9:05 PM' },
   { id: 'product-mc-rec-89', name: 'Size', page: 'product', type: 'visual_recommendations', status: 'active', updatedAt: 'Feb 3, 2026 at 2:36 AM' },
-  { id: 'product-mc-rec-88', name: 'test rec', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'May 14, 2026 at 9:55 PM' },
-  { id: 'home-mc-rec-87', name: 'hot sale', page: 'home', type: 'popular_products', status: 'active', updatedAt: 'Nov 24, 2025 at 12:25 PM' },
-  { id: 'product-mc-rec-86', name: 'Test demo', page: 'product', type: 'viewed_together', status: 'active', updatedAt: 'Oct 30, 2025 at 5:35 PM' },
-  { id: 'product-mc-rec-85', name: 'Test One', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Oct 30, 2025 at 1:33 AM' },
-  { id: 'product-mc-rec-84', name: 'Test Two', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Oct 30, 2025 at 1:33 AM' },
-  { id: 'product-mc-rec-83', name: 'test', page: 'product', type: 'recently_viewed', status: 'active', updatedAt: 'Aug 28, 2025 at 7:05 PM' },
-  { id: 'product-mc-rec-82', name: 'testing visual reco', page: 'product', type: 'visual_recommendations', status: 'active', updatedAt: 'Aug 25, 2025 at 6:18 PM' },
-  { id: 'home-mc-rec-81', name: 'Filters preview test', page: 'home', type: 'personalized', status: 'active', updatedAt: 'Aug 28, 2025 at 6:46 PM' },
-  { id: 'cart-mc-rec-80', name: 'cart-Freq', page: 'cart', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Jun 16, 2025 at 9:53 PM' },
+  { id: 'product-mc-rec-88', name: 'Bought together', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'May 14, 2026 at 9:55 PM' },
+  { id: 'home-mc-rec-87', name: 'Hot sale', page: 'home', type: 'popular_products', status: 'active', updatedAt: 'Nov 24, 2025 at 12:25 PM' },
+  { id: 'product-mc-rec-86', name: 'Viewed together', page: 'product', type: 'viewed_together', status: 'active', updatedAt: 'Oct 30, 2025 at 5:35 PM' },
+  { id: 'product-mc-rec-85', name: 'Bought together — accessories', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Oct 30, 2025 at 1:33 AM' },
+  { id: 'product-mc-rec-84', name: 'Bought together — parts', page: 'product', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Oct 30, 2025 at 1:33 AM' },
+  { id: 'product-mc-rec-83', name: 'Recently viewed', page: 'product', type: 'recently_viewed', status: 'active', updatedAt: 'Aug 28, 2025 at 7:05 PM' },
+  { id: 'product-mc-rec-82', name: 'Looks similar', page: 'product', type: 'visual_recommendations', status: 'active', updatedAt: 'Aug 25, 2025 at 6:18 PM' },
+  { id: 'home-mc-rec-81', name: 'Home — personalized', page: 'home', type: 'personalized', status: 'active', updatedAt: 'Aug 28, 2025 at 6:46 PM' },
+  { id: 'cart-mc-rec-80', name: 'Cart — bought together', page: 'cart', type: 'frequently_purchased_together', status: 'active', updatedAt: 'Jun 16, 2025 at 9:53 PM' },
 ])
 
 const fieldTransformations: FieldTransformation[] = withChannel<FieldTransformation>(DEFAULT_CHANNEL_ID, [
-  { id: 'ft1', name: 'Warren test', inputField: 'Material', outputField: 'ww_material', ruleType: 'field_manipulation', translations: ['EN', 'IT'], status: 'active', updatedAt: 'May 14, 2026' },
-  { id: 'ft2', name: 'Color rule test', inputField: 'Color', outputField: null, ruleType: 'field_manipulation', translations: ['EN'], status: 'active', updatedAt: 'May 12, 2026' },
+  { id: 'ft1', name: 'Material names', inputField: 'Material', outputField: 'material_name', ruleType: 'field_manipulation', translations: ['EN', 'IT'], status: 'active', updatedAt: 'May 14, 2026' },
+  { id: 'ft2', name: 'Color names', inputField: 'Color', outputField: null, ruleType: 'field_manipulation', translations: ['EN'], status: 'active', updatedAt: 'May 12, 2026' },
 ])
 
 /* Fashion Boutique (Shopify) — compact differentiated seed set */
@@ -639,9 +639,9 @@ const moduleAnalyticsByChannel: Record<string, MerchModuleAnalytics> = {
     recommendationsReport: {
       rows: [
         { engine: 'Popular Products', impressions: 64200, clicks: 5140, revenue: 48200 },
-        { engine: 'Kristian reco', impressions: 41800, clicks: 3020, revenue: 29600 },
-        { engine: 'hot sale', impressions: 28700, clicks: 2410, revenue: 21900 },
-        { engine: 'cart-Freq', impressions: 19300, clicks: 1780, revenue: 17400 },
+        { engine: 'New and trending', impressions: 41800, clicks: 3020, revenue: 29600 },
+        { engine: 'Hot sale', impressions: 28700, clicks: 2410, revenue: 21900 },
+        { engine: 'Cart — bought together', impressions: 19300, clicks: 1780, revenue: 17400 },
       ],
     },
   },

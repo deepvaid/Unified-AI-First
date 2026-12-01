@@ -700,7 +700,7 @@ function talkToSales() {
       </div>
       <div class="d-flex ga-2 flex-shrink-0">
         <v-btn color="primary" variant="flat" class="text-none" @click="talkToSales">Talk to sales</v-btn>
-        <v-btn variant="outlined" class="text-none" @click="toast.info('Prototype action')">Raise a ticket</v-btn>
+        <v-btn variant="outlined" class="text-none" @click="toast.info('Raising a ticket from here is not available yet.')">Raise a ticket</v-btn>
       </div>
     </v-card>
   </div>

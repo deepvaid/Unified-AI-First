@@ -403,7 +403,7 @@ function exportInventory() {
     <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar title="Stock imports" :total-count="store.inventoryImports.length">
         <template #actions>
-          <v-btn color="primary" variant="flat" prepend-icon="upload" class="text-none" @click="toast.success('CSV upload is not wired up in the prototype')">Upload CSV</v-btn>
+          <v-btn color="primary" variant="flat" prepend-icon="upload" class="text-none" @click="toast.info('CSV upload is not available yet.')">Upload CSV</v-btn>
         </template>
       </MpDataTableToolbar>
       <v-data-table

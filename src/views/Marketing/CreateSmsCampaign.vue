@@ -66,7 +66,7 @@ const segments = computed(() => {
 const segmentCap = computed(() => (charCount.value <= MAX_SINGLE ? MAX_SINGLE : segments.value * PER_MULTI))
 
 const previewText = computed(() => {
-  const parts = [`Testing UAT 116000: ${message.value.trim() || 'Your message preview appears here.'}`]
+  const parts = [`Scooter Village: ${message.value.trim() || 'Your message preview appears here.'}`]
   if (clickTrackingEnabled.value) parts.push('0.mpt1.co/x7Fh2')
   parts.push('Text STOP to opt-out')
   return parts.join(' ')

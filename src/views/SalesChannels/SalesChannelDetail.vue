@@ -970,7 +970,7 @@ function locationRoleText(locationId: string) {
               <div class="retail-widget-header__title">Business information</div>
               <div class="retail-widget-header__sub">Legal, contact, and channel details</div>
             </div>
-            <v-btn size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Business information edit prototype entry point.')">
+            <v-btn size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Editing business information is not available yet.')">
               Edit
             </v-btn>
           </div>
@@ -989,7 +989,7 @@ function locationRoleText(locationId: string) {
                 <strong>Favicon</strong>
                 <span>100 x 100 px, square · Not uploaded yet</span>
               </div>
-              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload prototype entry point.')">
+              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload is not available yet.')">
                 Upload
               </v-btn>
             </div>

@@ -150,7 +150,7 @@ function addNewContact() {
           v-model="form.description"
           label="Description *"
           rows="5"
-          hint="Plain text — rich formatting isn't part of this prototype"
+          hint="Plain text only"
           class="mp-form-grid__full"
         ></v-textarea>
         <div class="mp-form-grid__full">

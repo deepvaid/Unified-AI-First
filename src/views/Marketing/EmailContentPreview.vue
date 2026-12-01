@@ -57,7 +57,6 @@ function createCampaign() {
       :title="item?.name ?? 'Content preview'"
       :subtitle="item ? `Last updated ${formatDate(item.updatedAt)}` : undefined"
       :back-to="listPath"
-      back-label="Back to Email Content"
     >
       <template v-if="item" #actions>
         <v-btn-toggle v-model="device" mandatory density="compact" variant="outlined" divided>
