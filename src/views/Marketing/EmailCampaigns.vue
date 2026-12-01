@@ -126,11 +126,12 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
 const sentCampaigns = store.campaigns.filter(c => c.status === 'Sent')
-const rawAvgOpenRate = sentCampaigns.length ? sentCampaigns.reduce((a, c) => a + (c.metrics.opens / (c.metrics.sent || 1)) * 100, 0) / sentCampaigns.length : 0
-// The mock per-recipient rates run high (small VIP-list sends skew the raw average past 50%).
-// Normalize into the realistic 24–32% inbox-engagement band while still tracking the
-// underlying data — a stronger relative performance across campaigns nudges it higher.
-const avgOpenRate = Math.round(24 + (Math.min(rawAvgOpenRate, 100) / 100) * 8)
+// The average of the sent campaigns' own open rates, as the table below shows them and as Da Vinci
+// states it (useDaVinciContext). It used to be squeezed into a 24–32% band, which put the card below
+// every row of the table.
+const avgOpenRate = sentCampaigns.length
+  ? Math.round(sentCampaigns.reduce((a, c) => a + (c.metrics.sent ? c.metrics.opens / c.metrics.sent : 0) * 100, 0) / sentCampaigns.length)
+  : 0
 // The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
 // its sends and revenue are in the totals too.
 const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
