@@ -37,9 +37,12 @@ const headers = [
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
+// One entry a minute back from the current minute. Levels follow the entry number (mostly INFO, an
+// ERROR now and then): drawn at random, a third of the log read ERROR and the mix changed on refresh.
+const thisMinute = Math.floor(Date.now() / 60000) * 60000
 const logs = Array.from({ length: 50 }, (_, i) => ({
-  time: new Date(Date.now() - i * 60000).toISOString(),
-  level: ['INFO', 'WARNING', 'ERROR'][Math.floor(Math.random() * 3)],
+  time: new Date(thisMinute - i * 60000).toISOString(),
+  level: i % 11 === 4 ? 'ERROR' : i % 5 === 2 ? 'WARNING' : 'INFO',
   message: `System service execution log entry #${i + 1000}`
 }))
 

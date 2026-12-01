@@ -3216,3 +3216,21 @@ pages, figures that change on refresh on seven pages, a chip cut off on Retail t
 - **Retail setup checklist** read "Run a test transaction" as not done beside the store's sales. A
   paired register, an assigned receipt template and a sale are read from the account: 4 of 5 on the
   demo account ("Pair a payment terminal" still open).
+
+## Demo readiness, batch A3: figures that changed on every refresh — 2026-12-01
+
+Sample values drawn with `Math.random()` are now worked out from the record, so a page reads the same
+after a refresh and two pages agree:
+
+- **Products:** stock and variant counts (`useCommerce.ts`). Inventory's cards (9,248 units, 35 in
+  stock, 2 low, 3 out), the products list, the kit and draft-order pickers and Da Vinci's low-stock
+  answer are now fixed.
+- **Contacts:** phone, score, revenue, orders, last-active and created dates, seeded per contact with
+  the store's own `seededRandom` (`useContacts.ts`). The All Contacts table, a contact's page and the
+  dashboard's Contact Growth chart no longer redraw differently.
+- **Draft orders:** line prices.
+- **Log Inspector:** levels follow the entry number (mostly INFO; a third of the log used to read
+  ERROR), and times count back from the current minute.
+
+Left random on purpose: a tracking number or gift-card code made when someone clicks, and Live View.
+Sweep: pages whose figures differ after a refresh 7 → 0.
