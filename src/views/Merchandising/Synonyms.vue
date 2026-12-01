@@ -168,7 +168,7 @@ function doDelete() {
       :subtitle="`Boost recall by mapping equivalent search terms for ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn variant="outlined" class="text-none" prepend-icon="upload" @click="toast.info('Upload — coming soon')">
+        <v-btn variant="outlined" class="text-none" prepend-icon="upload" @click="toast.info('Uploading synonyms is not available yet.')">
           Upload
         </v-btn>
         <v-btn
@@ -176,7 +176,7 @@ function doDelete() {
           variant="flat"
           class="text-none"
           prepend-icon="plus"
-          @click="toast.info('Add new synonym — coming soon')"
+          @click="toast.info('Adding a synonym is not available yet.')"
         >
           Add new
         </v-btn>
@@ -332,7 +332,7 @@ function doDelete() {
             :description="search ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"
             :action-label="!search ? 'Add new' : undefined"
             action-icon="plus"
-            @action="toast.info('Add new synonym — coming soon')"
+            @action="toast.info('Adding a synonym is not available yet.')"
           />
         </template>
       </v-data-table>

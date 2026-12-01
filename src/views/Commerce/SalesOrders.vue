@@ -399,7 +399,7 @@ function exportOrders() {
         <!-- Total — .mp-money with demoted cents; struck through when no longer collected -->
         <template v-slot:item.total="{ item }">
           <span class="mp-money font-weight-semibold text-no-wrap" :class="{ 'mp-strike': isVoidedTotal(item) }">
-            {{ money(item.total).symbol }}{{ money(item.total).integer }}<span class="mp-money__cents">.{{ money(item.total).cents }}</span>
+            {{ money(item.total).symbol }}{{ money(item.total).integer }}<span v-if="money(item.total).cents !== '00'" class="mp-money__cents">.{{ money(item.total).cents }}</span>
           </span>
         </template>
 
@@ -526,10 +526,10 @@ function exportOrders() {
                         </td>
                         <td class="ord-num text-medium-emphasis">{{ li.qty }}</td>
                         <td class="ord-num text-medium-emphasis">
-                          <span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span class="mp-money__cents">.{{ money(li.price).cents }}</span></span>
+                          <span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span>
                         </td>
                         <td class="ord-num ord-exp__linetotal">
-                          <span class="mp-money">{{ lineTotal(li.qty, li.price).symbol }}{{ lineTotal(li.qty, li.price).integer }}<span class="mp-money__cents">.{{ lineTotal(li.qty, li.price).cents }}</span></span>
+                          <span class="mp-money">{{ lineTotal(li.qty, li.price).symbol }}{{ lineTotal(li.qty, li.price).integer }}<span v-if="lineTotal(li.qty, li.price).cents !== '00'" class="mp-money__cents">.{{ lineTotal(li.qty, li.price).cents }}</span></span>
                         </td>
                       </tr>
                     </tbody>
@@ -541,7 +541,7 @@ function exportOrders() {
                     <div class="ord-exp__total-line"><span>Shipping</span><span class="mp-money">${{ item.shipping }}</span></div>
                     <div class="ord-exp__total-line ord-exp__total-line--grand">
                       <span>Order total</span>
-                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total).symbol }}{{ money(item.total).integer }}<span class="mp-money__cents">.{{ money(item.total).cents }}</span></span>
+                      <span class="mp-money" :class="{ 'mp-strike': isVoidedTotal(item) }">{{ money(item.total).symbol }}{{ money(item.total).integer }}<span v-if="money(item.total).cents !== '00'" class="mp-money__cents">.{{ money(item.total).cents }}</span></span>
                     </div>
                   </div>
 
