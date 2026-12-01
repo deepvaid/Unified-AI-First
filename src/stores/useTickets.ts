@@ -245,8 +245,8 @@ export const useTicketsStore = defineStore('tickets', () => {
       linkedOrderId: 19, // #10018 — already refunded
       createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
       replies: [
-        { author: 'Chris Parker', body: 'Hi Rajan — your refund was issued today and should appear within 3–5 business days.' },
-        { author: 'Deepak Vaidya', body: 'Refund approved by finance on 30 Aug. Waiting on the bank, 5–7 days.', note: true, pinned: true },
+        { author: 'Chris Parker', body: 'Hi Rohan — your refund was issued today and should appear within 3–5 business days.' },
+        { author: 'Deepak Vaidya', body: 'Refund approved by finance yesterday. Waiting on the bank, 5–7 days.', note: true, pinned: true },
       ],
     }),
     seedTicket({
