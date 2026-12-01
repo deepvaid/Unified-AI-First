@@ -19,7 +19,6 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { formatMoneyParts } from '@/utils/formatMoneyParts'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -132,7 +131,13 @@ const rawAvgOpenRate = sentCampaigns.length ? sentCampaigns.reduce((a, c) => a +
 // Normalize into the realistic 24–32% inbox-engagement band while still tracking the
 // underlying data — a stronger relative performance across campaigns nudges it higher.
 const avgOpenRate = Math.round(24 + (Math.min(rawAvgOpenRate, 100) / 100) * 8)
-const revenueParts = formatMoneyParts(totalRevenue)
+// The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
+// its sends and revenue are in the totals too.
+const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
+const revenuePerCampaign = totalRevenue / delivered
+const sendsPerCampaign = Math.round(totalSent / delivered)
+const scheduledCount = store.campaigns.filter(c => c.status === 'Scheduled').length
+const sentSubStat = `Of ${store.campaigns.length} campaigns${scheduledCount ? ` · ${scheduledCount} scheduled` : ''}`
 
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
@@ -155,21 +160,19 @@ const openCreator = () => {
 
     <!-- Summary Stats -->
     <v-row class="mp-enter-stagger" dense>
-      <v-col cols="12" md="6">
-        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" emphasis="prominent">
-          <template #value>
-            <span class="mp-kpi-value--hero mp-money">{{ revenueParts.symbol }}{{ revenueParts.integer }}<span class="mp-money__cents">.{{ revenueParts.cents }}</span></span>
-          </template>
-        </MpKpiCard>
+      <!-- Four equal cards, every figure the same size. Revenue was a 48px figure with small grey cents beside
+           three 32px ones, and read as a font fault. Whole dollars: the total always ended ".00". -->
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(revenuePerCampaign)} per campaign`" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Sent" :value="store.campaigns.filter(c => c.status === 'Sent').length" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Sent" :value="sentCampaigns.length" :sub-stat="sentSubStat" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Avg. Open Rate" :value="`${avgOpenRate}%`" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Avg. Open Rate" :value="`${avgOpenRate}%`" :sub-stat="`Across ${sentCampaigns.length} sent campaigns`" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${sendsPerCampaign.toLocaleString()} per campaign`" />
       </v-col>
     </v-row>
 
