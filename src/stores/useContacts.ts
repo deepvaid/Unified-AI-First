@@ -134,21 +134,26 @@ export const useContactsStore = defineStore('contacts', () => {
     const lName = lastNames[i % lastNames.length]!
     const status = statuses[i % statuses.length]!
     const company = companies[i % companies.length] ?? null
+    // Seeded per contact: the same person has the same phone, score, revenue and dates on every load.
+    // They were drawn with Math.random(), so the table, a contact's page and the dashboard's Contact
+    // Growth chart read differently after each refresh.
+    const rng = seededRandom((i + 1) * 104729)
+    const digits = (low: number, span: number) => Math.floor(rng() * span) + low
     return {
       id: i + 1,
       firstName: fName,
       lastName: lName,
       email: `${fName.toLowerCase()}.${lName.toLowerCase()}@${['gmail.com', 'outlook.com', 'company.io', 'example.com', 'mail.com'][i % 5]}`,
-      phone: `+1 (${Math.floor(Math.random() * 900) + 100}) ${Math.floor(Math.random() * 900) + 100}-${Math.floor(Math.random() * 9000) + 1000}`,
+      phone: `+1 (${digits(100, 900)}) ${digits(100, 900)}-${digits(1000, 9000)}`,
       company,
       location: cities[i % cities.length]!,
       status,
-      score: Math.floor(Math.random() * 100),
+      score: Math.floor(rng() * 100),
       tags: tags[i % tags.length]!,
-      revenue: status === 'Subscribed' ? (Math.random() * 2000).toFixed(2) : '0.00',
-      orders: status === 'Subscribed' ? Math.floor(Math.random() * 15) : 0,
-      lastActive: new Date(Date.now() - (Math.random() * 7776000000)).toISOString().split('T')[0]!,
-      createdAt: new Date(Date.now() - (Math.random() * 31536000000)).toISOString().split('T')[0]!,
+      revenue: status === 'Subscribed' ? (rng() * 2000).toFixed(2) : '0.00',
+      orders: status === 'Subscribed' ? Math.floor(rng() * 15) : 0,
+      lastActive: new Date(Date.now() - (rng() * 7776000000)).toISOString().split('T')[0]!,
+      createdAt: new Date(Date.now() - (rng() * 31536000000)).toISOString().split('T')[0]!,
       avatarUrl: `https://i.pravatar.cc/96?u=contact-${i + 1}`,
     }
   }))

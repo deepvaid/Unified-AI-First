@@ -734,7 +734,9 @@ function buildPosOrders(): Order[] {
 
 export const useCommerceStore = defineStore('commerce', () => {
   const products = ref<Product[]>(productNames.map((name, i) => {
-    const inv = i < 3 ? 0 : Math.floor(Math.random() * 500) + 5
+    // Deterministic, like the price: stock was drawn with Math.random(), so Inventory's cards, the
+    // products list and Da Vinci's low-stock answer changed on every refresh.
+    const inv = i < 3 ? 0 : 5 + ((i * 7919) % 500)
     // Deterministic, so the storefront's product pages, cart and orders agree across reloads.
     const price = (15 + ((i * 7919) % 45000) / 100).toFixed(2)
     return {
@@ -748,7 +750,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       status: stockStatus(inv),
       vendor: VENDORS[i % VENDORS.length]!,
       images: 1,
-      variants: Math.floor(Math.random() * 4) + 1,
+      variants: 1 + ((i * 7) % 4),
       type: 'product',
       publishStatus: i === 0 ? 'Draft' : 'Published',
       collections: i % 3 === 0 ? [categories[i % categories.length]!] : [categories[i % categories.length]!, categories[(i + 1) % categories.length]!],
@@ -1497,7 +1499,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         id: j + 1,
         name: productNames[productIndex]!,
         sku: `SKU-${String(10000 + productIndex).padStart(5, '0')}`,
-        price: Math.round((Math.random() * 180 + 20) * 100) / 100,
+        price: 20 + ((i * 3719 + j * 911) % 18000) / 100,
         qty: (j % 2) + 1,
         custom: false,
       }
