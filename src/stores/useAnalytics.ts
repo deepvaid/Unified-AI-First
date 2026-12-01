@@ -1,5 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { daysToNow, shiftDateKey } from '@/utils/sampleDates'
+
+// Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
+// their default "Last 30 days". They move by whole days so the newest row is from the last day.
+const REPORT_SHIFT = daysToNow('2026-07-10T00:00:00')
 
 // --- Shared date-range presets (legacy "Select Date Range" parity) ---
 export type DateRangePreset = 'Last 7 days' | 'Last 30 days' | 'Last 90 days' | 'This month' | 'This year'
@@ -431,7 +436,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   ])
 
   // --- Transactional email reports (stable seed; was Math.random() inline) ---
-  const transactionalReports = ref<TransactionalReport[]>([
+  const transactionalReports = ref<TransactionalReport[]>(([
     { id: 1,  event: 'Order Confirmation',      type: 'Order',    triggerDate: '2026-07-10', sent: 4820, deliveryRate: 99.6 },
     { id: 2,  event: 'Shipping Notification',   type: 'Shipping', triggerDate: '2026-07-09', sent: 4210, deliveryRate: 99.2 },
     { id: 3,  event: 'Delivery Confirmation',   type: 'Shipping', triggerDate: '2026-07-08', sent: 3980, deliveryRate: 98.8 },
@@ -447,7 +452,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     { id: 13, event: 'Return Label Issued',     type: 'Shipping', triggerDate: '2026-06-06', sent: 540,  deliveryRate: 99.0 },
     { id: 14, event: 'Gift Card Delivery',      type: 'Account',  triggerDate: '2026-06-02', sent: 780,  deliveryRate: 99.8 },
     { id: 15, event: 'Two-Factor Code',         type: 'Account',  triggerDate: '2026-05-29', sent: 3410, deliveryRate: 99.9 },
-  ])
+  ] as TransactionalReport[]).map((row) => ({ ...row, triggerDate: shiftDateKey(row.triggerDate, REPORT_SHIFT) })))
 
   // --- Website page reports (stable seed; was Math.random() inline) ---
   const websiteReports = ref<WebsiteReport[]>([
@@ -469,7 +474,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   ])
 
   // --- Deliverability test-campaign reports (stable seed; was Math.random() inline) ---
-  const testCampaignReports = ref<TestCampaignReport[]>([
+  const testCampaignReports = ref<TestCampaignReport[]>(([
     { id: 1,  scenario: 'Promotions Tab Placement',  provider: 'Gmail',      scheduledDate: '2026-07-10', placement: 94, spamScore: 0.4 },
     { id: 2,  scenario: 'Focused Inbox Check',        provider: 'Outlook',    scheduledDate: '2026-07-08', placement: 88, spamScore: 0.9 },
     { id: 3,  scenario: 'Bulk Folder Test',           provider: 'Yahoo',      scheduledDate: '2026-07-05', placement: 91, spamScore: 0.6 },
@@ -480,7 +485,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     { id: 8,  scenario: 'Link Reputation Test',       provider: 'Gmail',      scheduledDate: '2026-06-09', placement: 90, spamScore: 0.7 },
     { id: 9,  scenario: 'Authentication (DKIM/SPF)',  provider: 'Apple Mail', scheduledDate: '2026-06-03', placement: 96, spamScore: 0.3 },
     { id: 10, scenario: 'Plain-Text Fallback',        provider: 'Outlook',    scheduledDate: '2026-05-28', placement: 93, spamScore: 0.5 },
-  ])
+  ] as TestCampaignReport[]).map((row) => ({ ...row, scheduledDate: shiftDateKey(row.scheduledDate, REPORT_SHIFT) })))
 
   // --- eRFM report ----------------------------------------------------------
   //
