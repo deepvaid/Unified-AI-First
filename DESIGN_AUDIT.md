@@ -3202,3 +3202,17 @@ Sweep before → after: pages with a warning 237 → 0, "lorem" 1 → 0, test-li
 (a store's own address, `max-test.uat.maropost.store`), links to pages that do not exist 0.
 Still flagged, for later batches or a decision: seven "Coming soon" pages, a small grey ".00" on four
 pages, figures that change on refresh on seven pages, a chip cut off on Retail transactions at 1280 wide.
+
+## Demo readiness, batch A2: links and checklists — 2026-12-01
+
+- Lead Ads "Go to Apps" pushed `/accounts/:id/integrations`, a page that does not exist, and landed on
+  the dashboard. It opens the App Store (`/app_store`).
+- Three sidebar links went through old redirect paths: Price Lists, Reservations and Landing Page
+  Templates now point at the pages themselves.
+- **Marketing setup card** read "Send a test campaign" and "Set up a welcome journey" as not done on an
+  account with 22 sent campaigns and an active welcome journey. Each step is now read from the account
+  (sending domain from the setup guide, as Da Vinci reads it; a contact list; a sent campaign; an
+  active welcome journey), and the card is not shown once all four are done.
+- **Retail setup checklist** read "Run a test transaction" as not done beside the store's sales. A
+  paired register, an assigned receipt template and a sale are read from the account: 4 of 5 on the
+  demo account ("Pair a payment terminal" still open).

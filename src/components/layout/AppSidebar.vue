@@ -123,8 +123,8 @@ function buildNavGroups(accountId: string): NavGroup[] {
         { title: 'Products', route: `/commerce/${accountId}/products` },
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
-        { title: 'Price Lists', route: `/commerce/${accountId}/products/price-lists` },
-        { title: 'Reservations', route: `/commerce/${accountId}/products/reservations` },
+        { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
+        { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
       ],
     },
     {
@@ -149,7 +149,7 @@ function buildNavGroups(accountId: string): NavGroup[] {
           items: [
             { title: 'Acquisition Forms', route: `/accounts/${accountId}/acquisition/forms` },
             { title: 'Landing Pages', route: `/accounts/${accountId}/landing_pages` },
-            { title: 'Landing Page Templates', route: `/accounts/${accountId}/landing_pages/templates` },
+            { title: 'Landing Page Templates', route: `/accounts/${accountId}/landing_pages/template` },
             { title: 'Lead Ads', route: `/accounts/${accountId}/lead_ads` },
           ],
         },
