@@ -15,6 +15,7 @@ import { useFormsStore } from '@/stores/useForms'
 import { useLandingPagesStore } from '@/stores/useLandingPages'
 import { useContentStore } from '@/stores/useContent'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { formatRate, openRate } from '@/marketing/campaignRates'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useContactsStore } from '@/stores/useContacts'
 
@@ -121,12 +122,11 @@ const recentActivity = computed<ActivityItem[]>(() => {
     .sort((a, b) => looseDateValue(b.sentDate!) - looseDateValue(a.sentDate!))
     .slice(0, 2)
   for (const c of sentCampaigns) {
-    const openRate = c.metrics.sent ? Math.floor((c.metrics.opens / c.metrics.sent) * 100) : 0
     entries.push({
       icon: 'mail', tag: 'email',
       eyebrow: fmtShortDate(c.sentDate!),
       title: `${c.name} sent to ${c.listName}`,
-      meta: `${openRate}% open`,
+      meta: `${formatRate(openRate(c.metrics))} open`,
       to: `${base.value}/campaigns/${c.id}/report`,
       sortKey: looseDateValue(c.sentDate!),
     })

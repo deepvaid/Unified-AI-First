@@ -3234,3 +3234,23 @@ after a refresh and two pages agree:
 
 Left random on purpose: a tracking number or gift-card code made when someone clicks, and Live View.
 Sweep: pages whose figures differ after a refresh 7 → 0.
+
+## Demo readiness, batch A4: one formula per campaign figure — 2026-12-01
+
+A campaign's rates were worked out in five places, three ways. Black Friday 2025 (VIP) read 91% open on
+the campaigns list and 93.2% on its own report; "click rate" was clicks ÷ opens on the list and the
+dashboards, ÷ delivered on the report and ÷ sent to Da Vinci; "delivered" was 97% of sent on the
+dashboards and 98.6% on the report.
+
+- New `src/marketing/campaignRates.ts` (pure, tested in `tests/marketing/`, `npm run test:marketing`):
+  `delivered`, `openRate` and `clickRate` (both of delivered), `clickToOpenRate`, `averageRate`,
+  `formatRate`. The report page's definitions were the right ones and are the ones kept.
+- Used by the campaigns list, a campaign's report, the Marketing landing page, eight dashboard widgets
+  (`useWidgetData.ts`) and Da Vinci's context (`useDaVinciContext.ts`).
+- **Changed on screen:** list rows read to one decimal and match the report (93.2%); the list's "Click
+  Rate" column is clicks ÷ delivered (it was click-to-open, so it drops, 46% → 43.5% for that
+  campaign); the average open rate is 51.6% on Email Campaigns and on the dashboard (it was 51% and
+  50.9%); the dashboard's "Campaign sends" counts a campaign that is still sending, as Email Campaigns
+  does (681,768 on both; it was 679,711).
+- Formatting: the dashboard's Recent orders read "$1180.00" (now "$1,180.00"); a contact's Lifetime
+  Value could read "$1,234.5" (now always two decimals).

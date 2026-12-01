@@ -10,6 +10,7 @@ import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { averageRate, clickRate, openRate } from '@/marketing/campaignRates'
 
 // Compact live-workspace context for the Gemini brain — the grounding block the
 // Amboras audit called out (docs/davinci-amboras-audit-2026-07.md, P0-3), extended
@@ -30,7 +31,6 @@ const LOW_STOCK_THRESHOLD = 20 // mirrors useCommerce's stockStatus() chip rule
 const money = (value: number) =>
   value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const count = (value: number) => value.toLocaleString('en-US')
-const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : 'n/a')
 
 export function useDaVinciContext() {
   const route = useRoute()
@@ -108,13 +108,12 @@ export function useDaVinciContext() {
     if (last) {
       const m = last.metrics
       lines.push(
-        `Last campaign: "${last.name}" sent ${last.sentDate} to ${last.listName} — ${count(m.sent)} sent, open rate ${pct(m.opens, m.sent)}, click rate ${pct(m.clicks, m.sent)}, revenue ${money(m.revenue)}`,
+        `Last campaign: "${last.name}" sent ${last.sentDate} to ${last.listName} — ${count(m.sent)} sent, open rate ${Math.round(openRate(m))}%, click rate ${Math.round(clickRate(m))}%, revenue ${money(m.revenue)}`,
       )
       if (sentCampaigns.length > 1) {
-        const avgOpen =
-          sentCampaigns.reduce((sum, c) => sum + (c.metrics.sent ? c.metrics.opens / c.metrics.sent : 0), 0) /
-          sentCampaigns.length
-        lines.push(`Campaign average open rate (${count(sentCampaigns.length)} sent): ${Math.round(avgOpen * 100)}%`)
+        // The same average the Email Campaigns page and the dashboards show (src/marketing/campaignRates.ts).
+        const avgOpen = averageRate(sentCampaigns.map((c) => c.metrics), openRate)
+        lines.push(`Campaign average open rate (${count(sentCampaigns.length)} sent): ${Math.round(avgOpen)}%`)
       }
     }
 
