@@ -22,6 +22,7 @@ import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
 import type { ProductSnapshot } from '@/composables/useCatalogGenerator'
+import { BRANDS as CATALOGUE_BRANDS, CATEGORIES as CATALOGUE_CATEGORIES } from '@/business/catalogue'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,9 +33,9 @@ const catalog = useCatalogCopilotStore()
 const LOCATIONS = ['testing', 'Oxford warehouse']
 
 // ── Option sources (mock / store-backed) ───────────────────────────────
-const CATEGORIES = ['Electronics', 'Apparel', 'Home & Kitchen', 'Sports & Outdoors', 'Beauty & Health', 'Tools & Garden']
+const CATEGORIES: string[] = [...CATALOGUE_CATEGORIES]
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
-const BRANDS = ['Acme Corp', 'Brand House', 'Global Goods', 'Prime Supplier', 'Local Artisan']
+const BRANDS: string[] = [...CATALOGUE_BRANDS]
 const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
 const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']

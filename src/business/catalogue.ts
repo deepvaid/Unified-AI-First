@@ -72,6 +72,9 @@ export const CATALOGUE: readonly CatalogueProduct[] = [
   product('Scooter Village Gift Card $50', 'Accessories', 'Scooter Village', 50, 15),
 ]
 
+/** The brands on the shelves, in the order they first appear. */
+export const BRANDS: readonly string[] = Array.from(new Set(CATALOGUE.map((item) => item.vendor)))
+
 /** A scooter or an e-bike: the one large item an order can hold. */
 export const isVehicle = (item: CatalogueProduct): boolean => item.category === 'Electric Scooters' || item.category === 'E-Bikes'
 

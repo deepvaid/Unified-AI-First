@@ -76,7 +76,7 @@ export const DOMAIN_ROWS = [
 // Open rate per last 7 sent campaigns (short labels for the chips).
 
 export const OPEN_RATE_TREND = {
-  labels: ['Jan', 'Val', 'Spring', 'Nike', 'Flash', 'Cyber', 'Guide'],
+  labels: ['Jan', 'Val', 'Spring', 'Launch', 'Flash', 'Cyber', 'Guide'],
   values: [37.4, 32.4, 41.2, 44.2, 69.6, 47.4, 41.8],
   max: 80,
   activeIndex: 4, // Flash Sale — the peak
@@ -117,7 +117,7 @@ export const CAMPAIGNS_TABLE: TableRowCampaign[] = [
   { name: 'Cyber Monday Flash Sale', status: { label: 'Sent', tone: 'pos' }, openRate: '47.4%', revenue: '$98,432.75' },
   { name: 'January Sale', status: { label: 'Sent', tone: 'pos' }, openRate: '37.4%', revenue: '$56,789.25' },
   { name: 'December Holiday Gift Guide', status: { label: 'Sent', tone: 'pos' }, openRate: '41.8%', revenue: '$45,234.50' },
-  { name: 'Product Launch: Nike Air Max 270', status: { label: 'Sent', tone: 'pos' }, openRate: '44.2%', revenue: '$34,521.00' },
+  { name: 'Product Launch: Boltline Commuter Max', status: { label: 'Sent', tone: 'pos' }, openRate: '44.2%', revenue: '$34,521.00' },
   { name: "Valentine's Day Gift Ideas", status: { label: 'Sent', tone: 'pos' }, openRate: '32.4%', revenue: '$29,871.00' },
 ]
 

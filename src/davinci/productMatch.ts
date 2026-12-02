@@ -1,12 +1,12 @@
 // Which catalogue product a request names. Pure — unit-tested under `node --test`
 // (tests/davinci/productMatch.test.ts).
 //
-// "Write a product description for the Nike Air Max 270" must find "Nike Air Max 270 - Black/White" in the
+// "Write a product description for the Halocap Kids Helmet" must find "Halocap Kids Helmet - Sky Blue" in the
 // catalogue: people say the product's name, not its variant suffix.
 
 const words = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
 
-/** "Nike Air Max 270 - Black/White" → "Nike Air Max 270": the name without its variant suffix. */
+/** "Halocap Kids Helmet - Sky Blue" → "Halocap Kids Helmet": the name without its variant suffix. */
 export const displayName = (name: string): string => name.split(/\s+[-–|]\s+/)[0]?.trim() || name
 
 /** How many of the name's leading words appear in the request, in order and together. */
@@ -22,7 +22,7 @@ function leadingRun(nameWords: string[], requestWords: string[]): number {
 
 /**
  * The catalogue name the request means, or null. A product is named when its whole display name is said,
- * or at least its first two words ("the Hydro Flask") — one shared word ("Sony") names a brand, not a product.
+ * or at least its first two words ("the Boltline Glide") — one shared word ("Boltline") names a brand, not a product.
  * The longest match wins; a tie names nothing.
  */
 export function matchProductName(text: string, names: string[]): string | null {

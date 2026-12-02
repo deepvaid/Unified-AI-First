@@ -308,7 +308,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     seedTicket({
       id: 1512, subject: 'Exchange for a different size', customer: 'Sofia Thompson', email: 'sofia.thompson@email.com',
       status: 'Closed', priority: 'Low', channel: 'Webstore', type: 'Customer Request', assignee: 'Chris Parker', tags: ['Order Issue'],
-      createdAt: '2026-05-21T10:00:00Z', body: 'I\'d like to exchange my jacket for a size M.',
+      createdAt: '2026-05-21T10:00:00Z', body: 'I\'d like to exchange my helmet for a size M.',
       replies: [{ author: 'Chris Parker', body: 'Exchange label sent — drop the parcel at any post office and the M ships on receipt.' }],
       linkedOrderId: 2, // #10001
     }),

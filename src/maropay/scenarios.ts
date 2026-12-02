@@ -581,9 +581,9 @@ export function buildScenario(key: MaropayScenarioKey, ctx: ScenarioContext): Ma
           channelId: primary.id,
           methodId: 'us_bank_account',
           flow: 'delayed',
-          amount: money(18_400, 'USD'),
+          amount: money(24_900, 'USD'),
           customer: { name: 'Harper Clark', email: 'harper.clark@email.com' },
-          lineItems: [{ product: 'Patagonia Better Sweater Fleece Vest', sku: 'SKU-10001', qty: 1, price: '184.00' }],
+          lineItems: [{ product: 'Boltline Spare Battery 36V 10Ah', sku: 'SKU-10026', qty: 1, price: '249.00' }],
         }, env(at, ctx))
         if (session.ok) confirmCheckoutSession(state, session.value.id, env(at, ctx))
       }

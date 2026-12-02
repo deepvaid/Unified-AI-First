@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, type Ref } from 'vue'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { BRANDS, CATALOGUE, CATEGORIES } from '@/business/catalogue'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -296,27 +297,27 @@ const stores: MerchStore[] = [
 ]
 
 const synonyms: Synonym[] = withChannel<Synonym>(DEFAULT_CHANNEL_ID, [
-  { id: 's1', status: 'active', type: 'one_way', queries: ['dress2'], leadsTo: ['shoes'], updatedAt: 'May 19, 2026' },
-  { id: 's2', status: 'active', type: 'one_way', queries: ['testkiki'], leadsTo: ['newtest'], updatedAt: 'May 18, 2026' },
-  { id: 's3', status: 'active', type: 'two_way', queries: ['tee', 'tshirt', 't-shirt'], leadsTo: [], updatedAt: 'May 14, 2026' },
-  { id: 's4', status: 'active', type: 'one_way', queries: ['funky shirt'], leadsTo: ['colourful shirt'], updatedAt: 'May 12, 2026' },
-  { id: 's5', status: 'active', type: 'one_way', queries: ['dog food'], leadsTo: ['brand'], updatedAt: 'May 10, 2026' },
-  { id: 's6', status: 'active', type: 'one_way', queries: ['tablet'], leadsTo: ['ipads'], updatedAt: 'May 8, 2026' },
-  { id: 's7', status: 'active', type: 'two_way', queries: ['couch', 'sofa'], leadsTo: [], updatedAt: 'May 7, 2026' },
-  { id: 's8', status: 'active', type: 'one_way', queries: ['tablets'], leadsTo: ['ipads'], updatedAt: 'May 5, 2026' },
-  { id: 's9', status: 'active', type: 'one_way', queries: ['vegan meal'], leadsTo: ['plant based'], updatedAt: 'May 3, 2026' },
-  { id: 's10', status: 'active', type: 'one_way', queries: ['cool socks'], leadsTo: ['colorful socks'], updatedAt: 'May 1, 2026' },
-  { id: 's11', status: 'active', type: 'one_way', queries: ['phone'], leadsTo: ['iphone', 'android'], updatedAt: 'Apr 28, 2026' },
-  { id: 's12', status: 'active', type: 'one_way', queries: ['apple'], leadsTo: ['computer', 'mac'], updatedAt: 'Apr 25, 2026' },
-  { id: 's13', status: 'active', type: 'one_way', queries: ['clock'], leadsTo: ['watch'], updatedAt: 'Apr 22, 2026' },
-  { id: 's14', status: 'active', type: 'one_way', queries: ['fruit'], leadsTo: ['banana', 'apple', 'grape', 'pineaple'], updatedAt: 'Apr 19, 2026' },
-  { id: 's15', status: 'inactive', type: 'two_way', queries: ['joggers', 'sweatpants'], leadsTo: [], updatedAt: 'Apr 15, 2026' },
-  { id: 's16', status: 'active', type: 'one_way', queries: ['sneakers'], leadsTo: ['kicks', 'trainers'], updatedAt: 'Apr 12, 2026' },
+  { id: 's1', status: 'active', type: 'two_way', queries: ['e-scooter', 'electric scooter', 'escooter'], leadsTo: [], updatedAt: 'May 19, 2026' },
+  { id: 's2', status: 'active', type: 'two_way', queries: ['e-bike', 'ebike', 'electric bike'], leadsTo: [], updatedAt: 'May 18, 2026' },
+  { id: 's3', status: 'active', type: 'two_way', queries: ['tyre', 'tire'], leadsTo: [], updatedAt: 'May 14, 2026' },
+  { id: 's4', status: 'active', type: 'one_way', queries: ['flat'], leadsTo: ['puncture repair', 'inner tube'], updatedAt: 'May 12, 2026' },
+  { id: 's5', status: 'active', type: 'one_way', queries: ['lid'], leadsTo: ['helmet'], updatedAt: 'May 10, 2026' },
+  { id: 's6', status: 'active', type: 'one_way', queries: ['headlight'], leadsTo: ['front light'], updatedAt: 'May 8, 2026' },
+  { id: 's7', status: 'active', type: 'two_way', queries: ['tail light', 'rear light'], leadsTo: [], updatedAt: 'May 7, 2026' },
+  { id: 's8', status: 'active', type: 'one_way', queries: ['hi-vis'], leadsTo: ['reflective vest'], updatedAt: 'May 5, 2026' },
+  { id: 's9', status: 'active', type: 'one_way', queries: ['power pack'], leadsTo: ['spare battery'], updatedAt: 'May 3, 2026' },
+  { id: 's10', status: 'active', type: 'one_way', queries: ['service'], leadsTo: ['tune-up'], updatedAt: 'May 1, 2026' },
+  { id: 's11', status: 'active', type: 'one_way', queries: ['phone holder'], leadsTo: ['phone mount'], updatedAt: 'Apr 28, 2026' },
+  { id: 's12', status: 'active', type: 'one_way', queries: ['kids'], leadsTo: ['junior', 'kids helmet'], updatedAt: 'Apr 25, 2026' },
+  { id: 's13', status: 'active', type: 'one_way', queries: ['chain lock'], leadsTo: ['folding lock', 'cable lock'], updatedAt: 'Apr 22, 2026' },
+  { id: 's14', status: 'active', type: 'one_way', queries: ['protection'], leadsTo: ['helmet', 'knee pads', 'wrist guards'], updatedAt: 'Apr 19, 2026' },
+  { id: 's15', status: 'inactive', type: 'two_way', queries: ['pannier', 'saddle bag'], leadsTo: [], updatedAt: 'Apr 15, 2026' },
+  { id: 's16', status: 'active', type: 'one_way', queries: ['commuter'], leadsTo: ['folding scooter', 'step-through'], updatedAt: 'Apr 12, 2026' },
 ])
 
 const pageRedirects: PageRedirect[] = withChannel<PageRedirect>(DEFAULT_CHANNEL_ID, [
-  { id: 'r1', queries: ['test', '1233', '23'], leadsTo: 'https://wer.com', updatedAt: 'May 12, 2026' },
-  { id: 'r2', queries: ['erwqfsdf', 'sdfsdf', 'sdfsdfdddd'], leadsTo: 'https://MyDemostore.com/pages/faq', updatedAt: 'May 8, 2026' },
+  { id: 'r1', queries: ['warranty', 'guarantee'], leadsTo: 'https://MyDemostore.com/pages/warranty', updatedAt: 'May 12, 2026' },
+  { id: 'r2', queries: ['track order', 'where is my order'], leadsTo: 'https://MyDemostore.com/pages/orders', updatedAt: 'May 8, 2026' },
   { id: 'r3', queries: ['help', 'customer service', 'why'], leadsTo: 'https://MyDemostore.com/pages/faq', updatedAt: 'May 1, 2026' },
   { id: 'r4', queries: ['help', 'faq', 'return policy'], leadsTo: 'https://MyDemostore.com/pages/faq', updatedAt: 'Apr 21, 2026' },
 ])
@@ -325,53 +326,42 @@ const collections: SmartCollection[] = withChannel<SmartCollection>(DEFAULT_CHAN
   { id: 'c1', name: 'all', status: 'active', filterType: 'manual', updatedAt: 'Sep 15, 2025 at 5:39 PM' },
   { id: 'c2', name: 'collections/pinning-showcase', status: 'active', filterType: 'manual', updatedAt: 'Apr 18, 2025 at 3:48 PM' },
   { id: 'c3', name: 'collections/featured', status: 'active', filterType: 'manual', updatedAt: 'Apr 17, 2026 at 3:23 PM' },
-  { id: 'c4', name: 'collections/shoes', status: 'active', filterType: 'manual', updatedAt: 'Sep 16, 2024 at 3:56 PM' },
+  { id: 'c4', name: 'collections/electric-scooters', status: 'active', filterType: 'manual', updatedAt: 'Sep 16, 2024 at 3:56 PM' },
   { id: 'c5', name: 'collections/helmets', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
-  { id: 'c6', name: 'collections/shirts', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
+  { id: 'c6', name: 'collections/e-bikes', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
   { id: 'c7', name: 'collections/commuter', status: 'active', filterType: 'manual', updatedAt: 'Jul 24, 2024 at 2:46 PM' },
-  { id: 'c8', name: 'collections/weekend', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
+  { id: 'c8', name: 'collections/kids', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
   { id: 'c9', name: 'collections/accessories', status: 'active', filterType: 'manual', updatedAt: 'May 19, 2026 at 2:29 PM' },
   { id: 'c10', name: 'collections/new-arrivals', status: 'active', filterType: 'synced', updatedAt: 'Feb 7, 2024 at 7:04 PM' },
   { id: 'c11', name: 'collections/sale', status: 'active', filterType: 'synced', updatedAt: 'Aug 22, 2023 at 4:43 PM' },
-  { id: 'c12', name: 'collections/dresses', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
-  { id: 'c13', name: 'collections/men', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
-  { id: 'c14', name: 'collections/women', status: 'active', filterType: 'manual', updatedAt: 'Aug 22, 2025 at 7:14 PM' },
+  { id: 'c12', name: 'collections/safety-lights', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
+  { id: 'c13', name: 'collections/parts-service', status: 'active', filterType: 'synced', updatedAt: 'Jun 8, 2023 at 4:43 PM' },
+  { id: 'c14', name: 'collections/best-sellers', status: 'active', filterType: 'manual', updatedAt: 'Aug 22, 2025 at 7:14 PM' },
 ])
 
 /* Default Merchandising sample data */
 
-const PRODUCT_NAMES = [
-  'Azur Bracelet in Blue Azurite', 'Boyfriend Jeans', 'Lane Bead Bracelet in Gold Brass', 'Salda Earrings',
-  '5 Pocket Jeans', 'Saul Necklace', 'Asymmetric Dress in Black', 'Border Dress in Black/Silver',
-  'Bean Dress', 'Napilla Dress', 'Taib Dress', 'Layered Contrast Dress in Cream',
-  'Neoprene Flower Dress', 'Graphic Dress', 'Elastic Waist Dress', 'Tie Neck Wool Dress',
-  'Tie Waist Dress in Black', 'Davi Dress', 'Sleeveless Hidden Pocket Dress', 'Sleeveless Fitted Dress',
-  'Cape Dress', 'Iranta Leather Dress', 'Rhesus Gown', 'Desna Dress',
-  'Surplice Dress', 'Linen Shirt in White', 'Italian Wool Jacket', 'Mens Chino Pants',
-  'Canvas Weekender Bag', 'Suede Ankle Boots', 'Merino Crew Sweater', 'Silk Scarf in Navy',
-  'Leather Belt in Tan', 'Classic Trench Coat', 'Pleated Midi Skirt', 'Cashmere Beanie',
-  'Aviator Sunglasses', 'Woven Tote Bag', 'Chelsea Boots in Black', 'Quilted Puffer Vest',
-]
-const MERCH_BRANDS = ['Atlas', 'Nordica', 'Verve', 'Kinfolk']
-const MERCH_COLORS = ['Black', 'White', 'Blue', 'Cream', 'Green', 'Gold']
+// The store's own catalogue (src/business/catalogue.ts): the products Merchandise Cloud pins, ranks
+// and recommends are the ones the shop sells. They used to be forty dresses and bracelets.
+const MERCH_BRANDS: string[] = [...BRANDS]
+const MERCH_COLORS = ['Black', 'White', 'Blue', 'Sand', 'Green', 'Red']
 const MERCH_SIZES = ['XS', 'S', 'M', 'L', 'XL']
-const MERCH_CATEGORIES = ["Women's Dresses", 'Jewelry', 'Denim', 'Tops', 'Accessories', 'Shoes']
+const MERCH_CATEGORIES: string[] = [...CATEGORIES]
 
-const merchProducts: MerchProduct[] = PRODUCT_NAMES.map((title, i) => {
-  const price = 39 + ((i * 37) % 560)
+const merchProducts: MerchProduct[] = CATALOGUE.map((item, i) => {
   const discounted = i % 3 === 0
   return {
     id: `p${i + 1}`,
     channelId: DEFAULT_CHANNEL_ID,
-    title,
+    title: item.name,
     image: `https://picsum.photos/seed/merch${i + 1}/400/500`,
-    price,
-    compareAt: discounted ? Math.round(price * 1.6) : undefined,
+    price: item.price,
+    compareAt: discounted ? Math.round(item.price * 1.2) : undefined,
     qty: 1 + ((i * 7) % 40),
-    brand: MERCH_BRANDS[i % MERCH_BRANDS.length]!,
+    brand: item.vendor,
     color: MERCH_COLORS[i % MERCH_COLORS.length]!,
     size: MERCH_SIZES[i % MERCH_SIZES.length]!,
-    category: MERCH_CATEGORIES[i % MERCH_CATEGORIES.length]!,
+    category: item.category,
     tags: i % 4 === 0 ? ['new'] : i % 5 === 0 ? ['sale'] : [],
     popularity: (i * 53) % 100,
     createdAt: new Date(Date.now() - i * 9 * 86400000).toISOString(),
@@ -379,17 +369,17 @@ const merchProducts: MerchProduct[] = PRODUCT_NAMES.map((title, i) => {
 })
 
 const pinningRules: PinningRule[] = withChannel<PinningRule>(DEFAULT_CHANNEL_ID, [
-  { id: 'pin1', collectionId: 'c14', pinnedProductIds: ['p1', 'p2', 'p3', 'p7'], updatedAt: 'May 19, 2026' },
+  { id: 'pin1', collectionId: 'c14', pinnedProductIds: ['p5', 'p4', 'p11', 'p32'], updatedAt: 'May 19, 2026' },
   { id: 'pin2', collectionId: 'c2', pinnedProductIds: ['p4', 'p5', 'p6', 'p8', 'p9', 'p10', 'p12', 'p15'], updatedAt: 'May 12, 2026' },
   { id: 'pin3', collectionId: 'c1', pinnedProductIds: ['p11', 'p13'], updatedAt: 'May 8, 2026' },
-  { id: 'pin4', collectionId: 'c4', pinnedProductIds: ['p30', 'p39'], updatedAt: 'Apr 30, 2026' },
-  { id: 'pin5', collectionId: 'c12', pinnedProductIds: ['p16', 'p17', 'p18', 'p20', 'p22'], updatedAt: 'Apr 22, 2026' },
+  { id: 'pin4', collectionId: 'c4', pinnedProductIds: ['p4', 'p5'], updatedAt: 'Apr 30, 2026' },
+  { id: 'pin5', collectionId: 'c12', pinnedProductIds: ['p16', 'p17', 'p18', 'p19', 'p20'], updatedAt: 'Apr 22, 2026' },
   { id: 'pin6', collectionId: 'c6', pinnedProductIds: [], updatedAt: 'Apr 10, 2026' },
 ])
 
 const merchRules: MerchRule[] = withChannel<MerchRule>(DEFAULT_CHANNEL_ID, [
   {
-    id: 'mr1', name: 'Dress Collection Rules', active: true, collectionIds: ['c12'], popularityWeight: 1,
+    id: 'mr1', name: 'Lights collection rules', active: true, collectionIds: ['c12'], popularityWeight: 1,
     conditions: [{ id: 'mc1', action: 'promote', weight: 90, field: 'Color', values: ['Black'] }],
     updatedAt: 'May 18, 2026',
   },
@@ -409,10 +399,10 @@ const merchRules: MerchRule[] = withChannel<MerchRule>(DEFAULT_CHANNEL_ID, [
     updatedAt: 'Apr 28, 2026',
   },
   {
-    id: 'mr5', name: 'Jewelry spotlight', active: true, collectionIds: ['c14', 'c2', 'c3', 'c5'], popularityWeight: 1,
+    id: 'mr5', name: 'Helmet spotlight', active: true, collectionIds: ['c14', 'c2', 'c3', 'c5'], popularityWeight: 1,
     conditions: [
-      { id: 'mc5', action: 'promote', weight: 40, field: 'Category', values: ['Jewelry'] },
-      { id: 'mc6', action: 'exclude', field: 'Brand', values: ['Verve'] },
+      { id: 'mc5', action: 'promote', weight: 40, field: 'Category', values: ['Helmets'] },
+      { id: 'mc6', action: 'exclude', field: 'Brand', values: ['Gripwell'] },
     ],
     updatedAt: 'Apr 15, 2026',
   },
@@ -493,22 +483,22 @@ const fashionFieldTransformations: FieldTransformation[] = withChannel<FieldTran
 /* New entity seeds (search pins, promos, banners, blacklists, sync) */
 
 const searchPins: SearchPin[] = [
-  { id: 'sp1', channelId: DEFAULT_CHANNEL_ID, query: 'parka', pinnedProductIds: ['p34', 'p40'], updatedAt: 'May 16, 2026' },
-  { id: 'sp2', channelId: DEFAULT_CHANNEL_ID, query: 'boots', pinnedProductIds: ['p30', 'p39'], updatedAt: 'May 13, 2026' },
-  { id: 'sp3', channelId: DEFAULT_CHANNEL_ID, query: 'tote', pinnedProductIds: ['p29', 'p38'], updatedAt: 'May 4, 2026' },
+  { id: 'sp1', channelId: DEFAULT_CHANNEL_ID, query: 'helmet', pinnedProductIds: ['p11', 'p13'], updatedAt: 'May 16, 2026' },
+  { id: 'sp2', channelId: DEFAULT_CHANNEL_ID, query: 'lock', pinnedProductIds: ['p30', 'p31'], updatedAt: 'May 13, 2026' },
+  { id: 'sp3', channelId: DEFAULT_CHANNEL_ID, query: 'lights', pinnedProductIds: ['p18', 'p16'], updatedAt: 'May 4, 2026' },
   { id: 'sp4', channelId: FASHION_CHANNEL_ID, query: 'dress', pinnedProductIds: ['fp1', 'fp3'], updatedAt: 'May 17, 2026' },
   { id: 'sp5', channelId: FASHION_CHANNEL_ID, query: 'blazer', pinnedProductIds: ['fp2'], updatedAt: 'May 8, 2026' },
 ]
 
 const searchRules: SearchRule[] = [
   {
-    id: 'srl1', channelId: DEFAULT_CHANNEL_ID, name: 'Boost denim on jeans searches', terms: ['jeans', 'denim'],
-    conditions: [{ id: 'srlc1', action: 'promote', weight: 70, field: 'Category', values: ['Denim'] }],
+    id: 'srl1', channelId: DEFAULT_CHANNEL_ID, name: 'Boost helmets on safety searches', terms: ['helmet', 'safety'],
+    conditions: [{ id: 'srlc1', action: 'promote', weight: 70, field: 'Category', values: ['Helmets'] }],
     status: 'active', updatedAt: 'May 15, 2026',
   },
   {
-    id: 'srl2', channelId: DEFAULT_CHANNEL_ID, name: 'Hide Verve on sale queries', terms: ['sale', 'clearance'],
-    conditions: [{ id: 'srlc2', action: 'exclude', field: 'Brand', values: ['Verve'] }],
+    id: 'srl2', channelId: DEFAULT_CHANNEL_ID, name: 'Hide Gripwell on sale queries', terms: ['sale', 'clearance'],
+    conditions: [{ id: 'srlc2', action: 'exclude', field: 'Brand', values: ['Gripwell'] }],
     status: 'inactive', updatedAt: 'May 2, 2026',
   },
   {
@@ -520,13 +510,13 @@ const searchRules: SearchRule[] = [
 
 const promoCards: PromoCard[] = [
   { id: 'promo1', channelId: DEFAULT_CHANNEL_ID, scope: 'search', title: 'Summer sale — up to 40% off', imageLabel: 'Summer sale hero', terms: ['sale', 'summer'], status: 'active', updatedAt: 'May 14, 2026' },
-  { id: 'promo2', channelId: DEFAULT_CHANNEL_ID, scope: 'collections', title: 'New denim drop', imageLabel: 'Denim lifestyle shot', terms: ['collections/new-arrivals'], status: 'inactive', updatedAt: 'Apr 29, 2026' },
+  { id: 'promo2', channelId: DEFAULT_CHANNEL_ID, scope: 'collections', title: 'New e-bike range', imageLabel: 'E-bike street shot', terms: ['collections/new-arrivals'], status: 'inactive', updatedAt: 'Apr 29, 2026' },
   { id: 'promo3', channelId: FASHION_CHANNEL_ID, scope: 'search', title: 'New season edit', imageLabel: 'Runway lookbook card', terms: ['new', 'dress'], status: 'active', updatedAt: 'May 18, 2026' },
   { id: 'promo4', channelId: FASHION_CHANNEL_ID, scope: 'collections', title: 'Outerwear event — 20% off', imageLabel: 'Trench coat street style', terms: ['collections/outerwear'], status: 'active', updatedAt: 'May 6, 2026' },
 ]
 
 const merchBanners: MerchBanner[] = [
-  { id: 'bn1', channelId: DEFAULT_CHANNEL_ID, scope: 'search', title: 'Free shipping over $75', imageLabel: 'Free shipping ribbon', targetUrl: 'https://MyDemostore.com/pages/shipping', terms: ['shipping', 'delivery'], status: 'active', updatedAt: 'May 12, 2026' },
+  { id: 'bn1', channelId: DEFAULT_CHANNEL_ID, scope: 'search', title: 'Free shipping over $150', imageLabel: 'Free shipping ribbon', targetUrl: 'https://MyDemostore.com/pages/shipping', terms: ['shipping', 'delivery'], status: 'active', updatedAt: 'May 12, 2026' },
   { id: 'bn2', channelId: DEFAULT_CHANNEL_ID, scope: 'collections', title: 'Members get early access', imageLabel: 'Loyalty banner', targetUrl: 'https://MyDemostore.com/pages/rewards', terms: ['collections/sale'], status: 'inactive', updatedAt: 'Apr 24, 2026' },
   { id: 'bn3', channelId: FASHION_CHANNEL_ID, scope: 'search', title: 'Spring lookbook is live', imageLabel: 'Spring lookbook banner', targetUrl: 'https://fashionboutique.com/pages/lookbook', terms: ['spring', 'lookbook'], status: 'active', updatedAt: 'May 15, 2026' },
 ]
@@ -613,27 +603,27 @@ const moduleAnalyticsByChannel: Record<string, MerchModuleAnalytics> = {
     snapshot: { revenue: 486200, mcRevenue: 214900, avgOrderValue: 196.05, productsSold: 6470, visits: 88400, uniqueVisitors: 61200 },
     searchReport: {
       queries: [
-        { term: 'dress', count: 4210, ctr: 38.2, conversion: 4.6 },
-        { term: 'jeans', count: 2980, ctr: 41.5, conversion: 5.1 },
-        { term: 'boots', count: 2140, ctr: 35.8, conversion: 3.9 },
-        { term: 'necklace', count: 1620, ctr: 29.4, conversion: 2.8 },
-        { term: 'jacket', count: 1480, ctr: 33.1, conversion: 3.4 },
-        { term: 'tote', count: 990, ctr: 27.6, conversion: 2.2 },
+        { term: 'electric scooter', count: 4210, ctr: 38.2, conversion: 4.6 },
+        { term: 'helmet', count: 2980, ctr: 41.5, conversion: 5.1 },
+        { term: 'e-bike', count: 2140, ctr: 35.8, conversion: 3.9 },
+        { term: 'lock', count: 1620, ctr: 29.4, conversion: 2.8 },
+        { term: 'charger', count: 1480, ctr: 33.1, conversion: 3.4 },
+        { term: 'lights', count: 990, ctr: 27.6, conversion: 2.2 },
       ],
       noResultQueries: [
-        { term: 'gift card', count: 312 },
-        { term: 'swimwear', count: 204 },
-        { term: 'kids', count: 158 },
-        { term: 'raincoat', count: 96 },
+        { term: 'hoverboard', count: 312 },
+        { term: 'skateboard', count: 204 },
+        { term: 'child seat', count: 158 },
+        { term: 'trailer', count: 96 },
       ],
     },
     collectionsReport: {
       rows: [
-        { collection: 'collections/women', views: 18400, revenue: 92300, conversion: 4.2 },
-        { collection: 'collections/dresses', views: 14100, revenue: 78600, conversion: 4.8 },
+        { collection: 'collections/best-sellers', views: 18400, revenue: 92300, conversion: 4.2 },
+        { collection: 'collections/electric-scooters', views: 14100, revenue: 78600, conversion: 4.8 },
         { collection: 'collections/sale', views: 12800, revenue: 54200, conversion: 5.6 },
-        { collection: 'collections/men', views: 9600, revenue: 41800, conversion: 3.1 },
-        { collection: 'collections/shoes', views: 7200, revenue: 36500, conversion: 3.7 },
+        { collection: 'collections/e-bikes', views: 9600, revenue: 41800, conversion: 3.1 },
+        { collection: 'collections/helmets', views: 7200, revenue: 36500, conversion: 3.7 },
       ],
     },
     recommendationsReport: {

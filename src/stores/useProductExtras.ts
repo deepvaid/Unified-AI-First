@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { BRANDS, CATEGORIES } from '@/business/catalogue'
 
 /**
  * Mock-persistent data for the Products satellite pages that don't live in the
@@ -17,7 +18,7 @@ export const CATALOG_SOURCES = [
 export type CatalogSource = (typeof CATALOG_SOURCES)[number]
 
 /** Categories a catalog product can be tagged with (Settings → Product Categories). */
-export const CATALOG_CATEGORIES = ['Balls', 'Cosmetic-Test', 'Cosmetics-Test', "Men's", 'Home', 'Outdoor']
+export const CATALOG_CATEGORIES: string[] = [...CATEGORIES]
 
 export interface CatalogProduct {
   itemId: string
@@ -46,8 +47,8 @@ export type FeedSort = (typeof FEED_SORTS)[number]
 
 export type CategoryFilterMode = 'all' | 'limit' | 'exclude'
 
-export const FEED_BRANDS = ['Apple', 'brand-29jul', 'brand-vishal1', 'john', 'Max Factor', 'StudioForm']
-export const FEED_STORES = ['jatinconnector.myshopify.com', 'demo-store-30-sep', 'uat-commerce-cloud']
+export const FEED_BRANDS: string[] = [...BRANDS]
+export const FEED_STORES = ['scooter-village.myshopify.com', 'demo-store-30-sep', 'uat-commerce-cloud']
 
 export interface ProductFeed {
   id: number
@@ -286,25 +287,27 @@ function nowIso(): string {
 
 export const useProductExtrasStore = defineStore('productExtras', () => {
   // ── Catalog ────────────────────────────────────────────────────────
+  // The shop's own products (src/business/catalogue.ts). A picture is the one Merchandising shows for
+  // the same product; a row without one is "incomplete", which the page is there to show.
   const catalog = ref<CatalogProduct[]>([
-    { itemId: '52559657828669', name: 'IGI-game', price: 2000, imageUrl: 'https://cdn.shopify.com/s/files/1/0664/4950/6621/files/IGI2.jpg', storeUrl: 'https://jatinconnector.myshopify.com/products/igi-game', source: 'Shopify', categories: [], description: 'IGI-game', createdAt: '2026-07-29T06:17:00Z', updatedAt: '2026-07-29T06:17:00Z' },
-    { itemId: '46512154706070', name: '29jul-shopify-title', price: 199, imageUrl: 'https://cdn.shopify.com/s/files/1/0664/4950/6621/files/coat.jpg', storeUrl: 'https://jatinconnector.myshopify.com/products/29jul', source: 'Shopify', categories: ["Men's"], description: 'Lightweight shell coat', createdAt: '2026-07-29T04:13:00Z', updatedAt: '2026-07-29T04:13:00Z' },
-    { itemId: '43625864134806', name: 'Black Mamba Bat', price: 0, imageUrl: 'https://cdn.shopify.com/s/files/1/0664/4950/6621/files/bat.jpg', storeUrl: 'https://jatinconnector.myshopify.com/products/black-mamba-bat', source: 'Shopify', categories: ['Balls'], description: 'Willow cricket bat', createdAt: '2025-11-20T07:33:00Z', updatedAt: '2026-07-20T03:36:00Z' },
-    { itemId: '45088858669373', name: 'Naturale Brightening Pomegranate Bodywash', price: 97, imageUrl: 'https://cdn.shopify.com/s/files/1/0664/4950/6621/files/wash.jpg', storeUrl: 'https://jatinconnector.myshopify.com/products/bodywash', source: 'Shopify', categories: ['Cosmetics-Test'], description: 'Pomegranate bodywash, 500ml', createdAt: '2025-11-24T07:29:00Z', updatedAt: '2026-07-13T08:30:00Z' },
-    { itemId: '45073012392253', name: 'Blue Eyelash', price: 45, imageUrl: 'https://cdn.shopify.com/s/files/1/0664/4950/6621/files/lash.jpg', storeUrl: 'https://jatinconnector.myshopify.com/products/blue-eyelash', source: 'Shopify', categories: ['Cosmetic-Test'], description: 'Reusable lashes', createdAt: '2025-11-24T07:32:00Z', updatedAt: '2026-07-10T05:20:00Z' },
-    { itemId: 'Table-Bel', name: 'Belmont 1.8 x 1.02m & Lux Teak/Steel', price: 2200, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/belmont', source: 'Default', categories: ['Outdoor'], description: 'Outdoor dining table', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'dresblk8', name: '', price: 169.15, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/dresblk8', source: 'Default', categories: [], description: '', createdAt: '2025-08-11T08:11:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'ring1', name: 'Ring 1', price: 14.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/ring1', source: 'Default', categories: [], description: 'Silver band', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'JEANS3-CRINK-XXL', name: 'Mid Rise Super Skinny', price: 89, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/jeans3', source: 'Magento', categories: ["Men's"], description: 'Mid-rise denim', createdAt: '2025-08-11T08:11:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'pbd', name: 'Prada Black Dress', price: 350, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/pbd', source: 'Woocommerce', categories: [], description: 'Evening dress', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'bbsm', name: 'Black Belt', price: 35, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/bbsm', source: 'Woocommerce', categories: ["Men's"], description: 'Leather belt', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'ser', name: 'Service:', price: 150, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/ser', source: 'Retail Express', categories: [], description: 'Bench service', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'repair', name: 'Repair:', price: 50, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/repair', source: 'Retail Express', categories: [], description: 'Repair labour', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: '1741', name: 'Tomy Megasketcher - Magnetic Drawing Board', price: 36.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/1741', source: 'Amazon', categories: [], description: 'Magnetic drawing board', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'trade-in', name: 'Trade In', price: -250, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/trade-in', source: 'Retail Express', categories: [], description: 'Trade-in credit', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
-    { itemId: 'SMP-1', name: 'Product1', price: 1100, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/product1', source: 'Commerce Cloud', categories: [], description: 'Sample product', createdAt: '2025-09-26T07:23:00Z', updatedAt: '2025-09-26T07:23:00Z' },
-    { itemId: 'GP-209-BK', name: "INITIO Parfums Can't Get Enough", price: 4151, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/initio', source: 'Keap', categories: ['Cosmetics-Test'], description: 'Eau de parfum, 90ml', createdAt: '2026-06-05T06:11:00Z', updatedAt: '2026-06-05T06:11:00Z' },
-    { itemId: 'A&CNOOKH-.5', name: 'Simple Sunglasses 445', price: 10, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/sunglasses', source: 'Unified', categories: [], description: 'UV400 sunglasses', createdAt: '2024-01-22T00:10:00Z', updatedAt: '2024-01-22T00:10:00Z' },
+    { itemId: 'SKU-10004', name: 'Boltline Commuter Max Electric Scooter', price: 699, imageUrl: 'https://picsum.photos/seed/merch5/400/500', storeUrl: 'https://demo-store.example.com/products/boltline-commuter-max-electric-scooter', source: 'Shopify', categories: ['Electric Scooters'], description: 'Commuter scooter, 40-mile range', createdAt: '2026-07-29T06:17:00Z', updatedAt: '2026-07-29T06:17:00Z' },
+    { itemId: 'SKU-10003', name: 'Boltline Glide 350 Electric Scooter', price: 449, imageUrl: 'https://picsum.photos/seed/merch4/400/500', storeUrl: 'https://demo-store.example.com/products/boltline-glide-350-electric-scooter', source: 'Shopify', categories: ['Electric Scooters'], description: 'Everyday scooter, 20-mile range', createdAt: '2026-07-29T04:13:00Z', updatedAt: '2026-07-29T04:13:00Z' },
+    { itemId: 'SKU-10010', name: 'Halocap Urban Helmet - Matte Black', price: 64.99, imageUrl: 'https://picsum.photos/seed/merch11/400/500', storeUrl: 'https://demo-store.example.com/products/halocap-urban-helmet-matte-black', source: 'Shopify', categories: ['Helmets'], description: 'Urban helmet, matte black', createdAt: '2025-11-20T07:33:00Z', updatedAt: '2026-07-20T03:36:00Z' },
+    { itemId: 'SKU-10012', name: 'Halocap Light-Up Commuter Helmet', price: 89.99, imageUrl: 'https://picsum.photos/seed/merch13/400/500', storeUrl: 'https://demo-store.example.com/products/halocap-light-up-commuter-helmet', source: 'Shopify', categories: ['Helmets'], description: 'Helmet with built-in rear light', createdAt: '2025-11-24T07:29:00Z', updatedAt: '2026-07-13T08:30:00Z' },
+    { itemId: 'SKU-10015', name: 'Brightbeam 800 Front Light', price: 44.99, imageUrl: 'https://picsum.photos/seed/merch16/400/500', storeUrl: 'https://demo-store.example.com/products/brightbeam-800-front-light', source: 'Shopify', categories: ['Safety & Lights'], description: '800-lumen front light', createdAt: '2025-11-24T07:32:00Z', updatedAt: '2026-07-10T05:20:00Z' },
+    { itemId: 'SKU-10007', name: 'Northlane Metro Step-Through E-Bike', price: 1499, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/northlane-metro-step-through-e-bike', source: 'Default', categories: ['E-Bikes'], description: 'Step-through e-bike for the city', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10005', name: 'Boltline City Lite Folding Scooter', price: 349, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/boltline-city-lite-folding-scooter', source: 'Default', categories: ['Electric Scooters'], description: 'Folding scooter, 28 lb', createdAt: '2025-08-11T08:11:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10021', name: 'Village Brass Handlebar Bell', price: 14.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-brass-handlebar-bell', source: 'Default', categories: ['Accessories'], description: 'Brass bell', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10029', name: 'Village Heavy-Duty Folding Lock', price: 54.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-heavy-duty-folding-lock', source: 'Magento', categories: ['Accessories'], description: 'Folding lock, hardened steel', createdAt: '2025-08-11T08:11:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10016', name: 'Brightbeam Rear Light with Brake Sensor', price: 29.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/brightbeam-rear-light-with-brake-sensor', source: 'Woocommerce', categories: ['Safety & Lights'], description: 'Rear light that brightens as you brake', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10031', name: 'Village Quick-Release Phone Mount', price: 26.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-quick-release-phone-mount', source: 'Woocommerce', categories: ['Accessories'], description: 'Phone mount, one-hand release', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10027', name: 'Village Tune-Up and Safety Check', price: 49, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-tune-up-and-safety-check', source: 'Retail Express', categories: ['Parts & Service'], description: 'Bench service', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10028', name: 'Village Puncture Repair', price: 25, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-puncture-repair', source: 'Retail Express', categories: ['Parts & Service'], description: 'Repair labour', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10017', name: 'Brightbeam Front and Rear Light Set', price: 59.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/brightbeam-front-and-rear-light-set', source: 'Amazon', categories: ['Safety & Lights'], description: 'Front and rear lights, USB-C', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'trade-in', name: 'Trade-in credit', price: -250, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/trade-in', source: 'Retail Express', categories: [], description: 'Trade-in credit', createdAt: '2025-08-11T08:12:00Z', updatedAt: '2026-08-21T03:12:00Z' },
+    { itemId: 'SKU-10009', name: 'Northlane Fold 20 Folding E-Bike', price: 1299, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/northlane-fold-20-folding-e-bike', source: 'Commerce Cloud', categories: ['E-Bikes'], description: 'Folding e-bike, 20-inch wheels', createdAt: '2025-09-26T07:23:00Z', updatedAt: '2025-09-26T07:23:00Z' },
+    { itemId: 'SKU-10025', name: 'Boltline 42V Fast Charger', price: 59.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/boltline-42v-fast-charger', source: 'Keap', categories: ['Parts & Service'], description: '42V charger, two-hour top-up', createdAt: '2026-06-05T06:11:00Z', updatedAt: '2026-06-05T06:11:00Z' },
+    { itemId: 'SKU-10036', name: 'Village Mini Floor Pump', price: 24.99, imageUrl: '', storeUrl: 'https://demo-store.example.com/products/village-mini-floor-pump', source: 'Unified', categories: ['Accessories'], description: 'Mini floor pump with gauge', createdAt: '2024-01-22T00:10:00Z', updatedAt: '2024-01-22T00:10:00Z' },
   ])
 
   function updateCatalogProduct(itemId: string, patch: { name: string; price: number; imageUrl: string; storeUrl: string; categories: string[]; description: string }): void {
@@ -335,15 +338,15 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
 
   // ── Product feeds ──────────────────────────────────────────────────
   const productFeeds = ref<ProductFeed[]>([
-    { id: 1, name: 'Best sellers — storefront', metric: 'Best Sellers', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Default', storeName: '', brands: ['Apple', 'brand-29jul', 'brand-vishal1'], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2026-08-27T02:41:00Z', updatedAt: '2026-08-27T02:41:00Z' },
-    { id: 2, name: 'Best sellers — all stock', metric: 'Best Sellers', activeOnly: true, inStockOnly: false, webstoreApprovedOnly: true, source: 'Shopify', storeName: 'jatinconnector.myshopify.com', brands: [], categoryMode: 'all', categories: [], period: 'Last 30 days', sortBy: 'Price Low to High', createdAt: '2026-04-27T06:27:00Z', updatedAt: '2026-04-27T06:27:00Z' },
-    { id: 3, name: 'Bought together — Commerce Cloud', metric: 'Bought Together', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: false, source: 'Commerce Cloud', storeName: 'uat-commerce-cloud', brands: [], categoryMode: 'limit', categories: ['Cosmetics-Test'], period: 'Last 15 days', sortBy: 'Random', createdAt: '2025-11-03T03:36:00Z', updatedAt: '2025-11-03T03:36:00Z' },
-    { id: 4, name: 'Best sellers — default', metric: 'Best Sellers', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Default', storeName: '', brands: ['StudioForm'], categoryMode: 'all', categories: [], period: 'Last 10 days', sortBy: 'Random', createdAt: '2025-10-09T08:39:00Z', updatedAt: '2025-10-10T05:59:00Z' },
+    { id: 1, name: 'Best sellers — storefront', metric: 'Best Sellers', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Default', storeName: '', brands: ['Boltline', 'Northlane'], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2026-08-27T02:41:00Z', updatedAt: '2026-08-27T02:41:00Z' },
+    { id: 2, name: 'Best sellers — all stock', metric: 'Best Sellers', activeOnly: true, inStockOnly: false, webstoreApprovedOnly: true, source: 'Shopify', storeName: 'scooter-village.myshopify.com', brands: [], categoryMode: 'all', categories: [], period: 'Last 30 days', sortBy: 'Price Low to High', createdAt: '2026-04-27T06:27:00Z', updatedAt: '2026-04-27T06:27:00Z' },
+    { id: 3, name: 'Bought together — Commerce Cloud', metric: 'Bought Together', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: false, source: 'Commerce Cloud', storeName: 'uat-commerce-cloud', brands: [], categoryMode: 'limit', categories: ['Helmets'], period: 'Last 15 days', sortBy: 'Random', createdAt: '2025-11-03T03:36:00Z', updatedAt: '2025-11-03T03:36:00Z' },
+    { id: 4, name: 'Best sellers — default', metric: 'Best Sellers', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Default', storeName: '', brands: ['Halocap'], categoryMode: 'all', categories: [], period: 'Last 10 days', sortBy: 'Random', createdAt: '2025-10-09T08:39:00Z', updatedAt: '2025-10-10T05:59:00Z' },
     { id: 5, name: 'New arrivals', metric: 'New Arrivals', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Unified', storeName: '', brands: [], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2025-09-19T06:28:00Z', updatedAt: '2025-09-19T06:28:00Z' },
-    { id: 6, name: 'Trending now', metric: 'Trending', activeOnly: false, inStockOnly: true, webstoreApprovedOnly: true, source: 'Unified', storeName: '', brands: [], categoryMode: 'exclude', categories: ['Balls'], period: 'Last 45 days', sortBy: 'Price High to Low', createdAt: '2025-06-18T02:56:00Z', updatedAt: '2025-09-19T06:28:00Z' },
+    { id: 6, name: 'Trending now', metric: 'Trending', activeOnly: false, inStockOnly: true, webstoreApprovedOnly: true, source: 'Unified', storeName: '', brands: [], categoryMode: 'exclude', categories: ['Parts & Service'], period: 'Last 45 days', sortBy: 'Price High to Low', createdAt: '2025-06-18T02:56:00Z', updatedAt: '2025-09-19T06:28:00Z' },
     { id: 7, name: 'Similar products — product page', metric: 'Similar Products', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Sk Test', storeName: '', brands: [], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2025-06-06T01:13:00Z', updatedAt: '2025-06-06T01:13:00Z' },
-    { id: 8, name: 'Similar products — cart', metric: 'Similar Products', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Magento', storeName: '', brands: ['Max Factor'], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2025-05-22T00:19:00Z', updatedAt: '2025-05-22T00:19:00Z' },
-    { id: 9, name: 'Similar products — Shopify cart', metric: 'Similar Products', activeOnly: true, inStockOnly: false, webstoreApprovedOnly: true, source: 'Shopify', storeName: 'jatinconnector.myshopify.com', brands: [], categoryMode: 'all', categories: [], period: 'Last 60 days', sortBy: 'Random', createdAt: '2025-05-13T09:02:00Z', updatedAt: '2025-05-13T09:02:00Z' },
+    { id: 8, name: 'Similar products — cart', metric: 'Similar Products', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Magento', storeName: '', brands: ['Brightbeam'], categoryMode: 'all', categories: [], period: 'Last 5 days', sortBy: 'Random', createdAt: '2025-05-22T00:19:00Z', updatedAt: '2025-05-22T00:19:00Z' },
+    { id: 9, name: 'Similar products — Shopify cart', metric: 'Similar Products', activeOnly: true, inStockOnly: false, webstoreApprovedOnly: true, source: 'Shopify', storeName: 'scooter-village.myshopify.com', brands: [], categoryMode: 'all', categories: [], period: 'Last 60 days', sortBy: 'Random', createdAt: '2025-05-13T09:02:00Z', updatedAt: '2025-05-13T09:02:00Z' },
     { id: 10, name: 'New arrivals — newsletter', metric: 'New Arrivals', activeOnly: true, inStockOnly: true, webstoreApprovedOnly: true, source: 'Keap', storeName: '', brands: [], categoryMode: 'all', categories: [], period: 'Last 30 days', sortBy: 'Price Low to High', createdAt: '2025-04-02T10:12:00Z', updatedAt: '2025-04-02T10:12:00Z' },
   ])
 
@@ -369,7 +372,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     { id: 1, name: 'Three across — best sellers', rows: 1, columns: 3, method: 'feed', feedId: 1, productItemIds: [], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-08-19T07:55:00Z', updatedAt: '2026-08-20T06:08:00Z' },
     { id: 2, name: 'Three across — all stock', rows: 1, columns: 3, method: 'feed', feedId: 2, productItemIds: [], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-08-18T04:02:00Z', updatedAt: '2026-08-18T04:02:00Z' },
     { id: 3, name: 'Three across — email footer', rows: 1, columns: 3, method: 'feed', feedId: 1, productItemIds: [], includeImage: true, includeName: true, includePrice: true, includeButton: false, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-08-17T10:10:00Z', updatedAt: '2026-08-17T10:10:00Z' },
-    { id: 4, name: 'Hand-picked trio', rows: 1, columns: 3, method: 'manual', feedId: null, productItemIds: ['ring1', 'pbd', 'bbsm'], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Shop Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#0073ABFF', archived: false, createdAt: '2026-06-04T11:00:00Z', updatedAt: '2026-08-17T09:13:00Z' },
+    { id: 4, name: 'Hand-picked trio', rows: 1, columns: 3, method: 'manual', feedId: null, productItemIds: ['SKU-10021', 'SKU-10016', 'SKU-10031'], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Shop Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#0073ABFF', archived: false, createdAt: '2026-06-04T11:00:00Z', updatedAt: '2026-08-17T09:13:00Z' },
     { id: 5, name: 'Three across — with price', rows: 1, columns: 3, method: 'feed', feedId: 4, productItemIds: [], includeImage: true, includeName: true, includePrice: false, includeButton: true, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-06-22T08:56:00Z', updatedAt: '2026-07-01T03:51:00Z' },
     { id: 6, name: 'Three across — with details', rows: 1, columns: 3, method: 'feed', feedId: 5, productItemIds: [], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-06-04T03:52:00Z', updatedAt: '2026-06-05T06:11:00Z' },
     { id: 7, name: 'Three across — trending', rows: 1, columns: 3, method: 'feed', feedId: 8, productItemIds: [], includeImage: true, includeName: true, includePrice: true, includeButton: true, buttonText: 'Buy Now', buttonTextColor: '#FFFFFFFF', buttonBgColor: '#000000FF', archived: false, createdAt: '2026-04-27T10:49:00Z', updatedAt: '2026-04-27T10:49:00Z' },
@@ -520,27 +523,27 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   }
 
   const collections = ref<Collection[]>([
-    seedCollection(1, 'TV Trays', 'Automated', '2026-05-18T04:45:00Z', 6),
-    seedCollection(2, 'Bed Parts', 'Automated', '2026-05-18T04:45:00Z', 4),
-    seedCollection(3, 'Coffee Tables', 'Automated', '2026-05-18T04:45:00Z', 9),
-    seedCollection(4, 'Storage Carts', 'Automated', '2026-05-18T04:45:00Z', 3),
-    seedCollection(5, 'Home Office Desk Chairs', 'Automated', '2026-05-18T04:45:00Z', 7),
-    seedCollection(6, 'Towel Rings', 'Automated', '2026-05-18T04:45:00Z', 5),
-    seedCollection(7, 'Over the Door Shoe Organizers', 'Automated', '2026-05-18T04:45:00Z', 2),
-    seedCollection(8, 'Chairs', 'Automated', '2026-05-18T04:45:00Z', 11),
-    seedCollection(9, 'Hampers', 'Automated', '2026-05-18T04:44:00Z', 4),
-    seedCollection(10, 'Free Standing Shoe Racks', 'Automated', '2026-05-18T04:44:00Z', 3),
-    seedCollection(11, 'Wall-Mounted Mirrors', 'Automated', '2026-05-18T04:44:00Z', 8),
-    seedCollection(12, 'Nightstands', 'Automated', '2026-05-18T04:44:00Z', 6),
-    seedCollection(13, 'Tables', 'Automated', '2026-05-18T04:44:00Z', 14),
-    seedCollection(14, 'End Tables', 'Automated', '2026-05-18T04:44:00Z', 5),
-    seedCollection(15, 'Folding Tables', 'Automated', '2026-05-18T04:44:00Z', 4),
-    seedCollection(16, 'TV Mounts', 'Automated', '2026-05-18T04:44:00Z', 7),
-    seedCollection(17, 'TV Wall & Ceiling Mounts', 'Automated', '2026-05-18T04:44:00Z', 6),
-    seedCollection(18, 'Toy Bags & Nets', 'Automated', '2026-05-18T04:44:00Z', 2),
-    seedCollection(19, 'Over-the-Toilet Storage', 'Automated', '2026-05-18T04:44:00Z', 3),
-    seedCollection(20, 'All Products', 'Automated', '2025-10-10T19:06:00Z', 45),
-    { ...seedCollection(21, 'Summer Feature Picks', 'Manual', '2026-07-12T09:15:00Z', 3), productItemIds: ['ring1', 'pbd', 'bbsm'], rules: [] },
+    seedCollection(1, 'Electric Scooters', 'Automated', '2026-05-18T04:45:00Z', 6),
+    seedCollection(2, 'E-Bikes', 'Automated', '2026-05-18T04:45:00Z', 4),
+    seedCollection(3, 'Helmets', 'Automated', '2026-05-18T04:45:00Z', 5),
+    seedCollection(4, 'Safety & Lights', 'Automated', '2026-05-18T04:45:00Z', 6),
+    seedCollection(5, 'Parts & Service', 'Automated', '2026-05-18T04:45:00Z', 8),
+    seedCollection(6, 'Accessories', 'Automated', '2026-05-18T04:45:00Z', 11),
+    seedCollection(7, 'Folding Scooters', 'Automated', '2026-05-18T04:45:00Z', 2),
+    seedCollection(8, 'Kids', 'Automated', '2026-05-18T04:45:00Z', 2),
+    seedCollection(9, 'Lights', 'Automated', '2026-05-18T04:44:00Z', 3),
+    seedCollection(10, 'Protective Pads', 'Automated', '2026-05-18T04:44:00Z', 2),
+    seedCollection(11, 'Locks', 'Automated', '2026-05-18T04:44:00Z', 2),
+    seedCollection(12, 'Tyres & Tubes', 'Automated', '2026-05-18T04:44:00Z', 3),
+    seedCollection(13, 'Chargers & Batteries', 'Automated', '2026-05-18T04:44:00Z', 2),
+    seedCollection(14, 'Workshop Services', 'Automated', '2026-05-18T04:44:00Z', 2),
+    seedCollection(15, 'Bags & Panniers', 'Automated', '2026-05-18T04:44:00Z', 2),
+    seedCollection(16, 'Boltline', 'Automated', '2026-05-18T04:44:00Z', 8),
+    seedCollection(17, 'Northlane', 'Automated', '2026-05-18T04:44:00Z', 4),
+    seedCollection(18, 'Halocap', 'Automated', '2026-05-18T04:44:00Z', 5),
+    seedCollection(19, 'Gift Cards', 'Automated', '2026-05-18T04:44:00Z', 1),
+    seedCollection(20, 'All Products', 'Automated', '2025-10-10T19:06:00Z', 40),
+    { ...seedCollection(21, 'Summer Feature Picks', 'Manual', '2026-07-12T09:15:00Z', 3), productItemIds: ['SKU-10021', 'SKU-10016', 'SKU-10031'], rules: [] },
     { ...seedCollection(22, 'Clearance — Inactive', 'Manual', '2026-03-02T11:00:00Z', 0, 'Inactive'), productItemIds: [], rules: [] },
   ])
 

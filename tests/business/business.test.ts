@@ -4,7 +4,7 @@ import { BUSINESS } from '../../src/business/profile.ts'
 import { CATALOGUE, CATEGORIES, GEAR_INDEXES, VEHICLE_INDEXES, isVehicle } from '../../src/business/catalogue.ts'
 import { ANCHOR_TOTALS, placedBy, webOrderFacts } from '../../src/business/orders.ts'
 import { CONTACT_COUNT, contactFact, contactFacts } from '../../src/business/contacts.ts'
-import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/series.ts'
+import { dailyTotals, monthlyTotals, productRevenue, windowTotal } from '../../src/business/series.ts'
 
 const facts = webOrderFacts()
 const days = dailyTotals(facts)
@@ -61,9 +61,26 @@ test('the 60 orders other records point at keep their id, number, day and total'
     assert.equal(order.number, `#${10000 + daysAgo}`)
     assert.equal(order.daysAgo, daysAgo)
     assert.equal(order.total, ANCHOR_TOTALS[daysAgo])
-    assert.equal(order.shipping, Math.round((4.99 + (daysAgo % 5) * 3) * 100) / 100)
     assert.equal(order.customer, null)
   })
+})
+
+test('an anchor order is catalogue products at their prices, and what is left of its total is delivery', () => {
+  for (const order of facts.filter((o) => o.anchor)) {
+    for (const line of order.lines) assert.equal(line.price, CATALOGUE[line.product]!.price, `${order.number}: a line at its catalogue price`)
+    assert.ok(order.lines.every((line) => line.qty <= 2), `${order.number}: no more than two of anything`)
+    assert.ok(isVehicle(CATALOGUE[order.lines[0]!.product]!), `${order.number}: starts with a scooter or an e-bike`)
+    assert.ok(order.shipping >= 4.99 && order.shipping < 19, `${order.number}: delivery of ${order.shipping}`)
+  }
+})
+
+test('the best sellers are counted from the order lines, and add up to what was taken', () => {
+  const rows = productRevenue(facts, 0, 30)
+  const lines = facts.filter((o) => o.daysAgo < 30).reduce((sum, o) => sum + o.subtotal, 0)
+  assert.ok(Math.abs(rows.reduce((sum, row) => sum + row.revenue, 0) - lines) < 1)
+  assert.ok(rows.every((row, i) => i === 0 || rows[i - 1]!.revenue >= row.revenue), 'best seller first')
+  assert.ok(isVehicle(CATALOGUE[rows[0]!.product]!), 'a scooter shop’s best seller by revenue is a scooter or an e-bike')
+  assert.ok(rows.every((row) => CATALOGUE[row.product]!.demand > 0), 'nothing that cannot be bought was sold')
 })
 
 test('ids and order numbers are unique, generated ones start after the anchors and stay under Maropay’s #20000', () => {

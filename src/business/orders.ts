@@ -107,26 +107,42 @@ function priced(lines: OrderLineFact[], next: () => number): Pick<OrderFact, 'li
   return { lines, subtotal, shipping, total: cents(subtotal + shipping) }
 }
 
+/** The least an anchor order paid for delivery; the most is this plus the cheapest product. */
+const ANCHOR_SHIPPING_FROM = 4.99
+
 /**
- * An anchor's lines: a basket whose prices are scaled so that, with its shipping, it comes to the
- * total it has always had. (The store used to do this for the few orders a ticket could open, and
- * left the rest not adding up.)
+ * An anchor's lines: a scooter or two and gear at their catalogue prices, filled until what is left of the
+ * total it has always had is a delivery charge. (Its lines used to be any products at any prices, and
+ * did not add up to the total.)
  */
 function anchorOrder(daysAgo: number): Pick<OrderFact, 'lines' | 'subtotal' | 'shipping' | 'total'> {
   const next = seeded(7001 + daysAgo * 31)
+  // The first number of nearby seeds is nearly the same; without this every anchor picks the same scooter.
+  next()
   const total = ANCHOR_TOTALS[daysAgo]!
-  // Shipping as these orders have always carried it.
-  const shipping = cents(4.99 + (daysAgo % 5) * 3)
-  const subtotal = cents(total - shipping)
-  const lines = [{ product: draw(VEHICLE_INDEXES, next), qty: 1, price: 0 }, { product: draw(GEAR_INDEXES, next), qty: 1, price: 0 }]
-  const list = lines.reduce((sum, line) => sum + CATALOGUE[line.product]!.price * line.qty, 0)
-  let left = subtotal
-  lines.forEach((line, i) => {
-    // The last line takes what is left, so the lines add up to the subtotal to the cent.
-    line.price = i === lines.length - 1 ? cents(left / line.qty) : cents((CATALOGUE[line.product]!.price * subtotal) / list)
-    left = cents(left - line.price * line.qty)
-  })
-  return { lines, subtotal, shipping, total }
+  const lines: OrderLineFact[] = []
+  let left = total
+  /** The dearest few of `indexes` that still fit, one of them picked. */
+  const add = (indexes: readonly number[], among: number): boolean => {
+    const fits = indexes
+      .filter((index) => CATALOGUE[index]!.price <= left - ANCHOR_SHIPPING_FROM)
+      // No more than two of anything: three spare batteries is a basket nobody places.
+      .filter((index) => (lines.find((line) => line.product === index)?.qty ?? 0) < 2)
+      .sort((x, y) => CATALOGUE[y]!.price - CATALOGUE[x]!.price)
+      .slice(0, among)
+    if (!fits.length) return false
+    const product = fits[Math.floor(next() * fits.length)]!
+    const held = lines.find((line) => line.product === product)
+    if (held) held.qty++
+    else lines.push({ product, qty: 1, price: CATALOGUE[product]!.price })
+    left = cents(left - CATALOGUE[product]!.price)
+    return true
+  }
+  add(VEHICLE_INDEXES, 4)
+  // A large order is two riders kitted out at once.
+  if (left > 420) add(VEHICLE_INDEXES, 2)
+  while (add(GEAR_INDEXES, 4)) { /* until nothing more fits */ }
+  return { lines, subtotal: cents(total - left), shipping: left, total }
 }
 
 let built: OrderFact[] | null = null

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -8,7 +9,7 @@ function seededRandom(seed: number) {
   return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646 }
 }
 
-function pick<T>(arr: T[], rng: () => number): T {
+function pick<T>(arr: readonly T[], rng: () => number): T {
   const ix = Math.floor(rng() * arr.length)
   return arr[ix] as T
 }
@@ -416,16 +417,15 @@ export const useContactsStore = defineStore('contacts', () => {
     })
 
     // Abandoned carts
-    const productNames = ['Wireless Headphones', 'Running Shoes', 'Organic Coffee Beans', 'Yoga Mat', 'Laptop Stand', 'Water Bottle', 'Backpack', 'Sunglasses']
+    // What a shopper leaves in a cart is the shop's own gear, at its prices (src/business/catalogue.ts).
     const cartCount = Math.floor(rng() * 3)
     const abandonedCarts = Array.from({ length: cartCount }, (_, i) => {
       const daysAgo = Math.floor(rng() * 60) + 1
       const numItems = Math.floor(rng() * 3) + 1
-      const items = Array.from({ length: numItems }, () => ({
-        name: pick(productNames, rng),
-        qty: Math.floor(rng() * 3) + 1,
-        price: parseFloat((rng() * 100 + 10).toFixed(2)),
-      }))
+      const items = Array.from({ length: numItems }, () => {
+        const product = CATALOGUE[pick(GEAR_INDEXES, rng)]!
+        return { name: product.name, qty: Math.floor(rng() * 2) + 1, price: product.price }
+      })
       return {
         id: `CART-${String(5000 + id * 10 + i).slice(-5)}`,
         date: new Date(Date.now() - daysAgo * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' }),

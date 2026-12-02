@@ -458,14 +458,14 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   const websiteReports = ref<WebsiteReport[]>([
     { id: 1,  path: '/',                              category: 'Landing',  views: 48210, visitors: 31200, avgTime: '2m 14s' },
     { id: 2,  path: '/products',                      category: 'Product',  views: 39840, visitors: 24100, avgTime: '1m 52s' },
-    { id: 3,  path: '/products/nike-air-max-270',     category: 'Product',  views: 28730, visitors: 18900, avgTime: '2m 41s' },
+    { id: 3,  path: '/products/boltline-commuter-max',category: 'Product',  views: 28730, visitors: 18900, avgTime: '2m 41s' },
     { id: 4,  path: '/collections/new-arrivals',      category: 'Product',  views: 21450, visitors: 15300, avgTime: '1m 38s' },
     { id: 5,  path: '/checkout',                      category: 'Checkout', views: 18920, visitors: 12800, avgTime: '3m 09s' },
     { id: 6,  path: '/cart',                          category: 'Checkout', views: 16540, visitors: 11200, avgTime: '1m 27s' },
     { id: 7,  path: '/pricing',                       category: 'Landing',  views: 14320, visitors: 9800,  avgTime: '2m 03s' },
-    { id: 8,  path: '/blog/summer-style-guide',       category: 'Content',  views: 12870, visitors: 9100,  avgTime: '4m 12s' },
+    { id: 8,  path: '/blog/summer-commute-guide',     category: 'Content',  views: 12870, visitors: 9100,  avgTime: '4m 12s' },
     { id: 9,  path: '/about',                         category: 'Content',  views: 9840,  visitors: 7200,  avgTime: '1m 09s' },
-    { id: 10, path: '/products/sony-wh-1000xm5',      category: 'Product',  views: 8730,  visitors: 6400,  avgTime: '2m 55s' },
+    { id: 10, path: '/products/halocap-urban-helmet', category: 'Product',  views: 8730,  visitors: 6400,  avgTime: '2m 55s' },
     { id: 11, path: '/support',                       category: 'Content',  views: 7210,  visitors: 5300,  avgTime: '2m 18s' },
     { id: 12, path: '/checkout/shipping',             category: 'Checkout', views: 6540,  visitors: 4900,  avgTime: '1m 44s' },
     { id: 13, path: '/blog/holiday-gift-guide',       category: 'Content',  views: 5890,  visitors: 4300,  avgTime: '3m 47s' },
@@ -591,7 +591,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       ],
     },
     {
-      id: 4, campaignId: 4, name: 'Back-in-Stock Alerts — Sneakers', occurrences: [
+      id: 4, campaignId: 4, name: 'Back-in-Stock Alerts — Scooters', occurrences: [
         { id: 1, campaignId: 4, sentAt: '2026-08-26T13:20:00', sent: 1245, delivered: 1238, opens: 812, clicks: 402, bounces: 7, revenue: 8231.0 },
         { id: 2, campaignId: 8, sentAt: '2026-08-19T13:20:00', sent: 1198, delivered: 1190, opens: 764, clicks: 371, bounces: 8, revenue: 7455.5 },
         { id: 3, campaignId: 9, sentAt: '2026-08-12T13:20:00', sent: 1152, delivered: 1149, opens: 745, clicks: 350, bounces: 3, revenue: 6980.0 },
