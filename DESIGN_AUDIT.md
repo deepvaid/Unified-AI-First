@@ -3299,3 +3299,23 @@ Agreed with Deepak after the sweep.
   the user menu read "Demo controls — not part of the product" to anyone watching a shared screen.
   They show once the address has carried `?demo=1` (remembered for the tab, `sessionStorage`
   `mp.demo-controls`) and go with `?demo=0`. The `?plg=`, `?catalog=` address switches are unchanged.
+
+## One business behind every number, stage 0: profile and generators — 2026-12-01
+
+The demo account's pages each stated a different size of business, and the scooter shop sold Nike and
+Dyson. Agreed with Deepak: Scooter Village is a scooter and e-bike shop taking about $480k a month,
+and every total is counted from generated rows (plan: seven stages, one pull request each).
+
+Stage 0 adds the source, used by no store yet, so nothing on screen changes:
+
+- `src/business/profile.ts` (the business stated once), `catalogue.ts` (40 products under made-up
+  brand names, in product-id order), `orders.ts` (60 days of web orders), `contacts.ts` (54,000
+  contacts, exactly 45,231 subscribed), `series.ts` (daily and monthly totals), `random.ts`.
+  Pure, tested in `tests/business/` (`npm run test:business`, 16 tests).
+- The 60 web orders that tickets, the fulfilment queue and Maropay point at keep their id, number,
+  day and total, and become each day's first order.
+- Generated: 2,038 web orders and $410,376 in the last 30 days ($201 an order), 1,956 and $377,075 in
+  the 30 before.
+- **Speed check (the gate for the later stages):** with 54,000 contacts and 4,016 orders loaded into
+  the running app's stores, the dashboard opens in about 2.7 s against about 3.0 s today, Sales Orders
+  in 0.44 s, and a contact search takes 0.10 s. No slowdown; the later stages go ahead.
