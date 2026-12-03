@@ -352,10 +352,8 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     deliverability: 99.4,
     monthlyEmailsSent: 1450200,
     monthlyLimit: 2000000,
-    activeContacts: 450000,
     revenueAttributed: 1250400.50,
     totalRevenue: 1250400,
-    activeSubscribers: 450000,
     avgOpenRate: 24.5,
     monthlySends: 1450000
   })

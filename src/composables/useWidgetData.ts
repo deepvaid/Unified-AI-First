@@ -344,6 +344,8 @@ export function useWidgetData(
     const filters = toValue(filtersRef)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
+    /** A contact who was already in the audience when the period on screen began. */
+    const joinedBeforeWindow = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt) < dateWindow.currentStart
 
     switch (widget.metricId) {
       // Revenue matrix: weekday rows × week columns, reshaped from the same
@@ -554,8 +556,11 @@ export function useWidgetData(
           'count',
           'Orders summarized in analytics',
         )
-      case 'analytics_active_subscribers':
-        return buildKpiData(analytics.accountMetrics.activeSubscribers, analytics.accountMetrics.activeSubscribers * 0.96, 'count', 'Current active audience')
+      case 'analytics_active_subscribers': {
+        // The subscribed contacts, counted (this card used to say 450,000 beside a list of 45,231).
+        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+        return buildKpiData(subscribed.length, subscribed.filter(joinedBeforeWindow).length, 'count', 'Current active audience')
+      }
       case 'analytics_sends_over_time':
         return buildSeriesData(
           analytics.chartData.map((point) => point.date),
@@ -563,18 +568,19 @@ export function useWidgetData(
           'count',
           'Sends',
         )
+      // Compared with the audience as it stood when the period began: the contacts who had joined by then.
       case 'contacts_total':
-        return buildKpiData(contacts.contacts.length, contacts.contacts.length * 0.94, 'count', 'Total audience records')
+        return buildKpiData(contacts.contacts.length, contacts.contacts.filter(joinedBeforeWindow).length, 'count', 'Total audience records')
       case 'contacts_subscribed': {
-        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
-        return buildKpiData(subscribed, subscribed * 0.93, 'count', 'Subscribed contacts in the audience')
+        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+        return buildKpiData(subscribed.length, subscribed.filter(joinedBeforeWindow).length, 'count', 'Subscribed contacts in the audience')
       }
       case 'contacts_growth': {
         // Audience size at the end of each day: everyone signed up before the window plus the
         // running total inside it. This used to plot the index 1…7 — a straight line whatever
         // the data said.
         const signedUp = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt)
-        const before = contacts.contacts.filter((contact) => signedUp(contact) < dateWindow.currentStart).length
+        const before = contacts.contacts.filter(joinedBeforeWindow).length
         const { cur } = bucketDaily(contacts.contacts, signedUp, () => 1, dateWindow)
         let running = before
         return buildSeriesData(

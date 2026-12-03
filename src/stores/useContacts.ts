@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
+import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
+import { localDateKey } from '@/utils/localDate'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -123,41 +125,29 @@ export interface Segment {
   rules?: SegmentRule[]
 }
 
-const firstNames = ['James', 'Sofia', 'Liam', 'Emma', 'Noah', 'Olivia', 'Ethan', 'Ava', 'Mason', 'Isabella', 'Logan', 'Mia', 'Lucas', 'Charlotte', 'Aiden', 'Amelia', 'Jackson', 'Harper', 'Sebastian', 'Evelyn', 'Mateo', 'Abigail', 'Jack', 'Emily', 'Owen', 'Ella', 'Theodore', 'Scarlett', 'Henry', 'Grace', 'Alexander', 'Chloe', 'Benjamin', 'Zoe', 'William', 'Penelope', 'Daniel', 'Lily', 'Michael', 'Victoria', 'David', 'Aurora', 'Joseph', 'Nora', 'Samuel', 'Hannah', 'Carter', 'Stella', 'Ryan', 'Leah']
-const lastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Williams', 'Brown', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Jackson', 'White', 'Harris', 'Martin', 'Garcia', 'Robinson', 'Clark', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'Hernandez', 'King', 'Wright', 'Lopez', 'Hill', 'Scott', 'Green', 'Adams', 'Baker', 'Gonzalez', 'Nelson', 'Carter', 'Mitchell', 'Perez', 'Roberts', 'Turner', 'Phillips', 'Campbell', 'Parker', 'Evans', 'Edwards', 'Collins', 'Stewart', 'Sanchez', 'Morris', 'Rogers']
-const companies = ['Acme Corp', 'TechFlow Inc', 'BlueSky Ventures', 'Meridian Solutions', 'Apex Digital', 'Horizon Media', 'Stellar Commerce', 'Orbit Labs', 'Nova Group', 'Peak Partners', 'Zenith Corp', 'Summit Digital', 'Atlas Ventures', 'Cascade Media', 'Ridge Analytics', null, null, null, null, null]
-const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ', 'Portland, OR', 'Atlanta, GA', 'Nashville, TN', 'Charlotte, NC', 'Minneapolis, MN']
-const statuses = ['Subscribed', 'Subscribed', 'Subscribed', 'Unsubscribed', 'Bounced', 'Spam', 'Subscribed', 'Subscribed', 'Unsubscribed', 'Subscribed']
-const tags = [['VIP', 'Loyal'], ['Newsletter'], ['Sale Buyer'], ['Referral'], ['High Value'], [], ['Re-engagement'], ['VIP'], ['Churned'], ['New']]
-
 export const useContactsStore = defineStore('contacts', () => {
-  const contacts = ref<Contact[]>(firstNames.map((fName, i) => {
-    const lName = lastNames[i % lastNames.length]!
-    const status = statuses[i % statuses.length]!
-    const company = companies[i % companies.length] ?? null
-    // Seeded per contact: the same person has the same phone, score, revenue and dates on every load.
-    // They were drawn with Math.random(), so the table, a contact's page and the dashboard's Contact
-    // Growth chart read differently after each refresh.
-    const rng = seededRandom((i + 1) * 104729)
-    const digits = (low: number, span: number) => Math.floor(rng() * span) + low
-    return {
-      id: i + 1,
-      firstName: fName,
-      lastName: lName,
-      email: `${fName.toLowerCase()}.${lName.toLowerCase()}@${['gmail.com', 'outlook.com', 'company.io', 'example.com', 'mail.com'][i % 5]}`,
-      phone: `+1 (${digits(100, 900)}) ${digits(100, 900)}-${digits(1000, 9000)}`,
-      company,
-      location: cities[i % cities.length]!,
-      status,
-      score: Math.floor(rng() * 100),
-      tags: tags[i % tags.length]!,
-      revenue: status === 'Subscribed' ? (rng() * 2000).toFixed(2) : '0.00',
-      orders: status === 'Subscribed' ? Math.floor(rng() * 15) : 0,
-      lastActive: new Date(Date.now() - (rng() * 7776000000)).toISOString().split('T')[0]!,
-      createdAt: new Date(Date.now() - (rng() * 31536000000)).toISOString().split('T')[0]!,
-      avatarUrl: `https://i.pravatar.cc/96?u=contact-${i + 1}`,
-    }
-  }))
+  // The people the shop knows: about 54,000, of whom exactly 45,231 are subscribed (who each one is,
+  // and what they have bought, is worked out in src/business/contacts.ts). There used to be 62 here
+  // beside lists that claimed 45,231 subscribers.
+  const seedNow = Date.now()
+  const dayKey = (daysAgo: number) => localDateKey(new Date(seedNow - daysAgo * 86_400_000))
+  const contacts = ref<Contact[]>(contactFacts().map((fact): Contact => ({
+    id: fact.id,
+    firstName: fact.firstName,
+    lastName: fact.lastName,
+    email: fact.email,
+    phone: fact.phone,
+    company: fact.company,
+    location: fact.location,
+    status: fact.status,
+    score: fact.score,
+    tags: [...fact.tags],
+    revenue: fact.revenue.toFixed(2),
+    orders: fact.orders,
+    lastActive: dayKey(fact.lastActiveDaysAgo),
+    createdAt: dayKey(fact.createdDaysAgo),
+    avatarUrl: `https://i.pravatar.cc/96?u=contact-${fact.id}`,
+  })))
 
   /** In-store loyalty members, previously a separate POS customer list. */
   const LOYALTY_SEED: Array<{
@@ -190,7 +180,8 @@ export const useContactsStore = defineStore('contacts', () => {
     ...LOYALTY_SEED.map((m, i): Contact => {
       const [firstName = m.name, ...rest] = m.name.split(' ')
       return {
-        id: 1000 + i,
+        // After the generated contacts, whose ids run from 1.
+        id: CONTACT_COUNT + 1 + i,
         firstName,
         lastName: rest.join(' '),
         email: m.email,
@@ -274,8 +265,11 @@ export const useContactsStore = defineStore('contacts', () => {
     { id: 12, name: 'Referral Program', description: 'Joined via referral link', count: 923, type: 'Static', status: 'Active', lastCalc: '2026-03-05' },
   ])
 
+  const statusCount = (status: string) => contacts.value.filter((c) => c.status === status).length
+
   const lists = ref([
-    { id: 1, name: 'Master Subscriber List', subscribers: 45231, bounced: 1243, unsubscribed: 2891, type: 'General', created: '2023-01-15' },
+    // Every subscribed contact, counted; its bounces and unsubscribes are the contacts in those states.
+    { id: 1, name: 'Master Subscriber List', subscribers: statusCount('Subscribed'), bounced: statusCount('Bounced'), unsubscribed: statusCount('Unsubscribed'), type: 'General', created: '2023-01-15' },
     { id: 2, name: 'Newsletter Opt-in', subscribers: 18432, bounced: 342, unsubscribed: 891, type: 'Newsletter', created: '2023-02-01' },
     { id: 3, name: 'VIP Customer Circle', subscribers: 312, bounced: 4, unsubscribed: 12, type: 'Premium', created: '2023-06-15' },
     { id: 4, name: 'Product Announcement', subscribers: 32891, bounced: 892, unsubscribed: 1432, type: 'Transactional', created: '2023-03-10' },
@@ -314,7 +308,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const contactLists = [...emailLists, ...smsLists]
 
     // Brands
-    const brandPool = ['Maropost', 'BlueSky Brand', 'Apex Store', 'Horizon Shop']
+    const brandPool = ['Scooter Village', 'Village Workshop', 'Village Rewards', 'Village Outlet']
     const brands = rng() > 0.4 ? pickN(brandPool, Math.floor(rng() * 2) + 1, rng) : []
 
     // eRFM

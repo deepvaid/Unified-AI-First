@@ -8,6 +8,7 @@
 // Pure, and imports by relative `.ts` path so node:test can load it (tests/business/).
 
 import { BUSINESS } from './profile.ts'
+import { webOrderFacts } from './orders.ts'
 import { seeded } from './random.ts'
 
 export type ContactStatus = 'Subscribed' | 'Unsubscribed' | 'Bounced' | 'Spam'
@@ -62,6 +63,37 @@ const CITIES = [
 const COMPANIES = ['Brightside Couriers', 'Harbor Coffee Co.', 'Pedal Post Delivery', 'Citywide Property Group', 'Greenline Tours', 'Campus Housing Office']
 const TAG_SETS: readonly string[][] = [['VIP', 'Loyal'], ['Newsletter'], ['Sale Buyer'], ['Referral'], ['High Value'], [], ['Re-engagement'], ['Commuter'], ['Churned'], ['New'], [], ['E-Bike Owner']]
 
+/**
+ * The 30 shoppers who placed the store's 60 original orders (the first order of the day `d` days ago
+ * is by shopper d % 30). They are the first 30 contacts, so an order, its ticket and its contact are
+ * one person. Sofia Thompson, Liam Martinez and Emma Johnson have support tickets under these names.
+ */
+export const FIRST_SHOPPERS: readonly (readonly [first: string, last: string])[] = [
+  ['James', 'Anderson'], ['Sofia', 'Thompson'], ['Liam', 'Martinez'], ['Emma', 'Johnson'], ['Noah', 'Williams'], ['Olivia', 'Brown'],
+  ['Ethan', 'Davis'], ['Ava', 'Miller'], ['Mason', 'Wilson'], ['Isabella', 'Moore'], ['Logan', 'Taylor'], ['Mia', 'Jackson'],
+  ['Lucas', 'White'], ['Charlotte', 'Harris'], ['Aiden', 'Martin'], ['Amelia', 'Garcia'], ['Jackson', 'Thompson'], ['Harper', 'Robinson'],
+  ['Sebastian', 'Clark'], ['Evelyn', 'Lewis'], ['Mateo', 'Lee'], ['Abigail', 'Walker'], ['Jack', 'Hall'], ['Emily', 'Allen'],
+  ['Owen', 'Young'], ['Ella', 'Hernandez'], ['Theodore', 'King'], ['Scarlett', 'Wright'], ['Henry', 'Lopez'], ['Grace', 'Hill'],
+]
+
+/**
+ * The contacts the app had before there were 54,000 of them, in the places they have always been
+ * (contact 1 is still James Anderson), then the three support-desk customers who were on no list.
+ */
+const KNOWN_PEOPLE: readonly (readonly [first: string, last: string, email?: string])[] = [
+  ...FIRST_SHOPPERS,
+  ['Alexander', 'Green'], ['Chloe', 'Adams'], ['Benjamin', 'Baker'], ['Zoe', 'Gonzalez'], ['William', 'Nelson'], ['Penelope', 'Carter'],
+  ['Daniel', 'Mitchell'], ['Lily', 'Perez'], ['Michael', 'Roberts'], ['Victoria', 'Turner'], ['David', 'Phillips'], ['Aurora', 'Campbell'],
+  ['Joseph', 'Parker'], ['Nora', 'Evans'], ['Samuel', 'Edwards'], ['Hannah', 'Collins'], ['Carter', 'Stewart'], ['Stella', 'Sanchez'],
+  ['Ryan', 'Morris'], ['Leah', 'Rogers'],
+  ['Rohan', 'Bhatia', 'rohan.bhatia@example.com'], ['Laura', 'Anderson', 'laura.anderson@example.com'], ['Abhinav', 'Marla', 'abhinav.marla@example.com'],
+]
+
+/** Of the contacts who are not subscribed: these many unsubscribed, these many bounced, the rest complained. */
+const UNSUBSCRIBED = 6900
+/** The "Bounced Emails" segment counts 1,243; this is those contacts. */
+const BOUNCED = 1243
+
 /** A step that visits every index once before repeating, so neighbours in the list do not look alike. */
 const SCATTER = 7919
 
@@ -90,11 +122,12 @@ export function contactFact(index: number): ContactFact {
   }
 
   const status: ContactStatus = slot < BUSINESS.subscribers ? 'Subscribed'
-    : slot < BUSINESS.subscribers + 5300 ? 'Unsubscribed'
-      : slot < BUSINESS.subscribers + 7500 ? 'Bounced' : 'Spam'
+    : slot < BUSINESS.subscribers + UNSUBSCRIBED ? 'Unsubscribed'
+      : slot < BUSINESS.subscribers + UNSUBSCRIBED + BOUNCED ? 'Bounced' : 'Spam'
 
   // More people joined recently than long ago: about four years of history, densest near today.
-  const createdDaysAgo = Math.floor(1460 * next() ** 1.15)
+  // (The power puts about 2,300 of them in the last 30 days, the size of "New Signups - 30 Days".)
+  const createdDaysAgo = Math.floor(1460 * next() ** 1.238)
   const active = status === 'Subscribed' ? next() ** 2 : 0.4 + next() * 0.6
   const lastActiveDaysAgo = Math.min(createdDaysAgo, Math.floor(createdDaysAgo * active))
 
@@ -103,11 +136,13 @@ export function contactFact(index: number): ContactFact {
   const orders = buyer ? 1 + Math.floor(next() ** 2.4 * 14) : 0
   const revenue = buyer ? Math.round(orders * (60 + next() * 260) * 100) / 100 : 0
 
+  const known = KNOWN_PEOPLE[index]
   return {
     id: index + 1,
-    firstName,
-    lastName,
-    email: `${firstName}.${lastName}${again ? again + 1 : ''}@${domain}`.toLowerCase(),
+    firstName: known?.[0] ?? firstName,
+    lastName: known?.[1] ?? lastName,
+    // A known person's address is the one their orders and tickets carry.
+    email: known ? (known[2] ?? `${known[0]}.${known[1]}@email.com`.toLowerCase()) : `${firstName}.${lastName}${again ? again + 1 : ''}@${domain}`.toLowerCase(),
     phone: `+1 (${200 + Math.floor(next() * 780)}) ${200 + Math.floor(next() * 780)}-${String(1000 + Math.floor(next() * 9000))}`,
     company: next() < 0.1 ? COMPANIES[Math.floor(next() * COMPANIES.length)]! : null,
     location: CITIES[Math.floor(next() * CITIES.length)]!,
@@ -121,9 +156,25 @@ export function contactFact(index: number): ContactFact {
   }
 }
 
-/** Every contact. Built once: about 54,000 small objects. */
+/**
+ * Every contact, with what their web orders of the last 60 days add to the history above: someone who
+ * ordered last week has at least that order, was active that day, and was a contact before it.
+ * Built once: about 54,000 small objects.
+ */
 let built: ContactFact[] | null = null
 export function contactFacts(): readonly ContactFact[] {
-  built ??= Array.from({ length: CONTACT_COUNT }, (_, index) => contactFact(index))
+  if (built) return built
+  const all = Array.from({ length: CONTACT_COUNT }, (_, index) => contactFact(index))
+  for (const order of webOrderFacts()) {
+    // The 60 original orders are by the first shoppers (and three by Rohan and one by Laura, by name
+    // in the store); the rest carry the contact who placed them.
+    const contact = all[order.customer ?? order.daysAgo % FIRST_SHOPPERS.length]
+    if (!contact) continue
+    contact.orders += 1
+    contact.revenue = Math.round((contact.revenue + order.total) * 100) / 100
+    contact.lastActiveDaysAgo = Math.min(contact.lastActiveDaysAgo, order.daysAgo)
+    contact.createdDaysAgo = Math.max(contact.createdDaysAgo, order.daysAgo)
+  }
+  built = all
   return built
 }

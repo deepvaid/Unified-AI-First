@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useContactsStore } from '@/stores/useContacts'
 
 // ── Contact Lists ──────────────────────────────────────────────────────────────
 
@@ -157,8 +158,11 @@ const today = () => new Date().toISOString().slice(0, 10)
 
 export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // ── Lists ────────────────────────────────────────────────────────────────────
+  // The Master list is every subscribed contact, counted (it said 125,000 beside a list of 45,231).
+  const masterSubscribers = useContactsStore().contacts.filter((c) => c.status === 'Subscribed').length
+
   const lists = ref<CdpList[]>([
-    { id: 1, name: 'Master Subscriber List', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Master Subscribers', description: 'Every opted-in subscriber.', postUrl: 'https://hooks.maropost.com/lists/master', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 125000, created: '2023-01-15' },
+    { id: 1, name: 'Master Subscriber List', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Master Subscribers', description: 'Every opted-in subscriber.', postUrl: 'https://hooks.maropost.com/lists/master', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: masterSubscribers, created: '2023-01-15' },
     { id: 2, name: 'Newsletter Subscribers', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Newsletter', description: 'Weekly newsletter opt-ins.', postUrl: '', fromName: 'Maropost News', fromEmail: 'news@maropost.com', replyTo: 'news@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 18432, created: '2023-02-01' },
     { id: 3, name: 'VIP Customer Circle', type: 'Normal', addToManageSubscription: false, brand: 'Village Rewards', displayName: 'VIP Circle', description: 'Top-tier loyalty members.', postUrl: '', fromName: 'Maropost VIP', fromEmail: 'vip@maropost.com', replyTo: 'vip@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 312, created: '2023-06-15' },
     { id: 4, name: 'Product Announcements', type: 'Normal', addToManageSubscription: false, brand: 'Scooter Village', displayName: 'Announcements', description: 'New product and feature news.', postUrl: '', fromName: 'Maropost', fromEmail: 'product@maropost.com', replyTo: 'product@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 32891, created: '2023-03-10' },
