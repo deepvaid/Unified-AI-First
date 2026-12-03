@@ -4,24 +4,9 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
 import type { MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { localDateKey } from '@/utils/localDate'
+import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
+import { webOrderFacts } from '@/business/orders'
 
-const productNames = [
-  'Nike Air Max 270 - Black/White', 'Patagonia Better Sweater Fleece Vest', 'Apple iPhone 15 Pro Case - Clear',
-  'Samsung 65" QLED 4K Smart TV', 'Levi\'s 501 Original Fit Jeans', 'Sony WH-1000XM5 Headphones',
-  'Instant Pot Duo 7-in-1 Pressure Cooker', 'Kindle Paperwhite 16GB', 'Hydro Flask 32oz Wide Mouth',
-  'Allbirds Tree Runners - Wool White', 'YETI Rambler 20oz Tumbler', 'Dyson V15 Detect Vacuum',
-  'TheraGun Pro Massage Device', 'Lululemon Align Leggings 25"', 'Stanley Adventure Quencher 40oz',
-  'GoPro HERO12 Black Action Camera', 'KitchenAid Stand Mixer 5Qt - Red', 'Vitamix 5200 Blender',
-  'Ember Smart Mug 2 - 14oz', 'Anker 65W USB-C Charging Hub', 'Bose QuietComfort Earbuds II',
-  'Away Carry-On Luggage - Bigger', 'Le Creuset Dutch Oven 5.5qt - Blue', 'Oura Ring Gen 3 - Gold',
-  'Sonos Era 300 Speaker', 'Purple Hybrid Premier 3 Mattress', 'Breville Espresso Machine Pro',
-  'Nespresso Vertuo Next Coffee Maker', 'Peloton Bike+ Guide Bundle', 'Anova Culinary Sous Vide Precision',
-  'Rtic 45 Qt Hard Cooler', 'Zojirushi Rice Cooker 5.5 Cup', 'Weber Genesis E-325s Gas Grill',
-  'Traeger Ranger Portable Pellet Grill', 'DEWALT 20V MAX Cordless Drill', 'Roomba j7+ Self-Emptying Robot',
-  'Philips Hue Starter Kit A19', 'Nest Learning Thermostat - 4th Gen', 'Ring Video Doorbell Pro 2',
-  'Tile Pro Bluetooth Tracker 4-Pack',
-]
-const categories = ['Electronics', 'Apparel', 'Home & Kitchen', 'Sports & Outdoors', 'Beauty & Health', 'Tools & Garden']
 const customerFirstNames = ['James', 'Sofia', 'Liam', 'Emma', 'Noah', 'Olivia', 'Ethan', 'Ava', 'Mason', 'Isabella', 'Logan', 'Mia', 'Lucas', 'Charlotte', 'Aiden', 'Amelia', 'Jackson', 'Harper', 'Sebastian', 'Evelyn', 'Mateo', 'Abigail', 'Jack', 'Emily', 'Owen', 'Ella', 'Theodore', 'Scarlett', 'Henry', 'Grace']
 const customerLastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Williams', 'Brown', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Jackson', 'White', 'Harris', 'Martin', 'Garcia', 'Thompson', 'Robinson', 'Clark', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'Hernandez', 'King', 'Wright', 'Lopez', 'Hill']
 /**
@@ -38,21 +23,15 @@ const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] =
   { index: 21, name: 'Laura Anderson', email: 'laura.anderson@example.com' },
 ]
 
-/** Every shopper who also has support tickets — their orders are read beside a ticket. */
-const SERVICE_DESK_SHOPPERS = new Set([
-  ...SERVICE_DESK_CUSTOMERS.map((c) => c.email),
-  'sofia.thompson@email.com',
-  'liam.martinez@email.com',
-  'emma.johnson@email.com',
-])
-
 const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ']
 // Real Maropost order status values
 const orderStatuses = ['Processing', 'Completed', 'Cancelled', 'Refunded', 'On Hold']
 const fulfillmentStatuses = ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved']
 const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888', 'Amex •••• 1234', 'PayPal', 'Shop Pay', 'Apple Pay']
 
-const VENDORS = ['Acme Corp', 'Brand House', 'Global Goods', 'Prime Supplier', 'Local Artisan']
+/** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
+const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
+
 /**
  * Canonical stocking locations. Ids match useRetail's location seed so stores
  * and warehouses share one keyspace — the same place, however it is reached.
@@ -733,29 +712,29 @@ function buildPosOrders(): Order[] {
 }
 
 export const useCommerceStore = defineStore('commerce', () => {
-  const products = ref<Product[]>(productNames.map((name, i) => {
+  // What the shop sells is stated once, in src/business/catalogue.ts: names, categories, brands, prices.
+  const products = ref<Product[]>(CATALOGUE.map((item, i) => {
     // Deterministic, like the price: stock was drawn with Math.random(), so Inventory's cards, the
     // products list and Da Vinci's low-stock answer changed on every refresh.
     const inv = i < 3 ? 0 : 5 + ((i * 7919) % 500)
-    // Deterministic, so the storefront's product pages, cart and orders agree across reloads.
-    const price = (15 + ((i * 7919) % 45000) / 100).toFixed(2)
+    const price = item.price.toFixed(2)
     return {
       id: 1000 + i,
-      name,
-      sku: `SKU-${String(10000 + i).padStart(5, '0')}`,
+      name: item.name,
+      sku: skuAt(i),
       price,
-      compareAtPrice: (parseFloat(price) * 1.2).toFixed(2),
+      compareAtPrice: (item.price * 1.2).toFixed(2),
       inventory: inv,
-      category: categories[i % categories.length]!,
+      category: item.category,
       status: stockStatus(inv),
-      vendor: VENDORS[i % VENDORS.length]!,
+      vendor: item.vendor,
       images: 1,
       variants: 1 + ((i * 7) % 4),
       type: 'product',
       publishStatus: i === 0 ? 'Draft' : 'Published',
-      collections: i % 3 === 0 ? [categories[i % categories.length]!] : [categories[i % categories.length]!, categories[(i + 1) % categories.length]!],
+      collections: [item.category],
       salesChannelNames: i % 4 === 0 ? [] : ['Online Store'],
-      productType: PRODUCT_TYPES[i % PRODUCT_TYPES.length]!,
+      productType: /Gift Card/.test(item.name) ? 'Digital' : /Tune-Up|Repair/.test(item.name) ? 'Service' : 'Physical',
     }
   }))
 
@@ -961,33 +940,21 @@ export const useCommerceStore = defineStore('commerce', () => {
     resyncTotals(item)
   }
 
-  // One web order per day, indexed by days-ago. First 30 values are the current
-  // 30-day window (index 0 = today), next 30 the previous window. Day-to-day
-  // steps stay gradual so the Overview trend chart reads smooth, while the
-  // week-level swings (strong week → dip → recovery) give the weekly stacked
-  // bars real shape instead of a flat ramp.
-  const WEB_DAILY_TOTALS = [
-    1180, 1040, 1120, 890, 760, 820, 940,
-    680, 590, 520, 610, 700, 640, 560,
-    620, 730, 850, 960, 1040, 900, 810,
-    720, 640, 560, 480, 520, 610, 680,
-    740, 820,
-    760, 700, 640, 580, 620, 690, 730,
-    660, 590, 540, 500, 560, 620, 580,
-    520, 480, 540, 610, 680, 720, 650,
-    590, 540, 490, 450, 500, 560, 610,
-    560, 520,
-  ]
+  // One web order per day, indexed by days-ago: the 60 orders tickets, the fulfilment queue and Maropay
+  // point at. What each was for and what it came to is in src/business/orders.ts (its anchors); the
+  // lines are catalogue products at their prices and add up, with delivery, to the total.
+  const webAnchors = webOrderFacts().filter((fact) => fact.anchor)
   const seedNow = Date.now()
 
   const orders = ref<Order[]>(Array.from({ length: 60 }, (_, i) => {
     const fName = customerFirstNames[i % customerFirstNames.length]!
     const lName = customerLastNames[i % customerLastNames.length]!
     const customerName = `${fName} ${lName}`
-    const itemCount = (i * 7) % 4 + 1
-    const shipping = (4.99 + (i % 5) * 3).toFixed(2)
-    const total = WEB_DAILY_TOTALS[i]!.toFixed(2)
-    const subtotal = (WEB_DAILY_TOTALS[i]! - parseFloat(shipping)).toFixed(2)
+    const fact = webAnchors[i]!
+    const itemCount = fact.lines.length
+    const shipping = fact.shipping.toFixed(2)
+    const total = fact.total.toFixed(2)
+    const subtotal = fact.subtotal.toFixed(2)
     const status = orderStatuses[i % orderStatuses.length]!
     const fulfillmentStatus = fulfillmentStatuses[i % fulfillmentStatuses.length]!
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
@@ -1026,14 +993,14 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: shipped ? trackingNum : null,
       courier: shipped ? ['UPS', 'FedEx', 'USPS', 'DHL'][i % 4]! : null,
       date,
-      lineItems: Array.from({ length: itemCount }, (_, j): OrderLineItem => ({
-        product: productNames[(i + j) % productNames.length]!,
-        sku: `SKU-${String(10000 + (i + j) % productNames.length).padStart(5, '0')}`,
-        qty: (i + j) % 3 + 1,
-        price: ((i + j) * 37 % 140 + 12).toFixed(2),
+      lineItems: fact.lines.map((line): OrderLineItem => ({
+        product: CATALOGUE[line.product]!.name,
+        sku: skuAt(line.product),
+        qty: line.qty,
+        price: line.price.toFixed(2),
         status: shipped ? 'Shipped' : status === 'Cancelled' ? 'Cancelled' : 'Processing',
-        coupon: (i + j) % 6 === 0 ? 'WELCOME20' : null,
-        discountPct: (i + j) % 6 === 0 ? 20 : 0,
+        coupon: null,
+        discountPct: 0,
       })),
       notes: i % 7 === 0 ? 'Customer requested gift wrapping.' : null,
       tags: pickOrderTags(i),
@@ -1062,22 +1029,6 @@ export const useCommerceStore = defineStore('commerce', () => {
     order.customer = { name, email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` }
     order.shippingAddress = { ...order.shippingAddress, name }
     order.billingAddress = { ...order.billingAddress, name }
-  }
-
-  // The generator draws totals (dashboard revenue) and line prices (product pool)
-  // independently, so an order's items don't add up to its subtotal. A support
-  // agent reads both side by side, so for the orders tickets show, the line
-  // prices are rescaled to the subtotal — totals stay exactly as generated.
-  for (const order of orders.value) {
-    if (!SERVICE_DESK_SHOPPERS.has(order.customer.email)) continue
-    const net = (li: OrderLineItem) => li.qty * (1 - li.discountPct / 100)
-    const weights = order.lineItems.map((li) => net(li) * parseFloat(li.price))
-    const sum = weights.reduce((a, b) => a + b, 0)
-    const subtotal = parseFloat(order.subtotal)
-    if (!sum || !subtotal) continue
-    order.lineItems.forEach((li, k) => {
-      li.price = ((weights[k]! / sum) * subtotal / net(li)).toFixed(2)
-    })
   }
 
   /** A shopper's orders, newest first — what a support ticket's Orders panel lists. */
@@ -1494,12 +1445,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     const lName = customerLastNames[(i + 15) % customerLastNames.length]!
     const customerName = `${fName} ${lName}`
     const lineItems: DraftLineItem[] = Array.from({ length: (i % 3) + 1 }, (_, j) => {
-      const productIndex = (i * 3 + j) % productNames.length
+      // Gear only: a draft is a phone order for parts and accessories, at the catalogue's prices.
+      const productIndex = GEAR_INDEXES[(i * 7 + j * 3) % GEAR_INDEXES.length]!
       return {
         id: j + 1,
-        name: productNames[productIndex]!,
-        sku: `SKU-${String(10000 + productIndex).padStart(5, '0')}`,
-        price: 20 + ((i * 3719 + j * 911) % 18000) / 100,
+        name: CATALOGUE[productIndex]!.name,
+        sku: skuAt(productIndex),
+        price: CATALOGUE[productIndex]!.price,
         qty: (j % 2) + 1,
         custom: false,
       }
@@ -1714,12 +1666,12 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   // Purchasable gift cards — gift-card products sold on the storefront
   const purchasableGiftCards = ref<PurchasableGiftCard[]>([
-    { id: 1, name: 'Digital Gift Card', slug: 'digital-gift-card', kind: 'Digital', denominations: [25, 50, 100, 200], sold: 1240, revenue: 86420, status: 'Active', created: '2025-11-02', taxCategory: 'Standard', brand: 'Acme Corp', tags: ['Featured'], collections: [] },
-    { id: 2, name: 'Birthday eGift Card', slug: 'birthday-egift-card', kind: 'Digital', denominations: [25, 50, 100], sold: 512, revenue: 28900, status: 'Active', created: '2026-01-15', taxCategory: 'Standard', brand: 'Acme Corp', tags: ['Seasonal'], collections: [] },
-    { id: 3, name: 'Holiday Gift Card', slug: 'holiday-gift-card', kind: 'Digital', denominations: [50, 100, 150, 250], sold: 2103, revenue: 174300, status: 'Active', created: '2025-10-20', taxCategory: 'Standard', brand: 'Brand House', tags: ['Seasonal', 'Sale'], collections: [] },
-    { id: 4, name: 'Physical Gift Card', slug: 'physical-gift-card', kind: 'Physical', denominations: [25, 50, 100], sold: 348, revenue: 21750, status: 'Active', created: '2025-09-08', taxCategory: 'Standard', brand: 'Acme Corp', tags: [], collections: [] },
-    { id: 5, name: 'Thank You Gift Card', slug: 'thank-you-gift-card', kind: 'Digital', denominations: [20, 40, 60], sold: 87, revenue: 3480, status: 'Draft', created: '2026-06-30', taxCategory: 'Standard', brand: 'Local Artisan', tags: [], collections: [] },
-    { id: 6, name: 'Corporate Bulk Gift Card', slug: 'corporate-bulk-gift-card', kind: 'Digital', denominations: [100, 250, 500, 1000], sold: 64, revenue: 41200, status: 'Archived', created: '2025-06-14', taxCategory: 'Standard', brand: 'Global Goods', tags: ['Clearance'], collections: [] },
+    { id: 1, name: 'Digital Gift Card', slug: 'digital-gift-card', kind: 'Digital', denominations: [25, 50, 100, 200], sold: 1240, revenue: 86420, status: 'Active', created: '2025-11-02', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Featured'], collections: [] },
+    { id: 2, name: 'Birthday eGift Card', slug: 'birthday-egift-card', kind: 'Digital', denominations: [25, 50, 100], sold: 512, revenue: 28900, status: 'Active', created: '2026-01-15', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Seasonal'], collections: [] },
+    { id: 3, name: 'Holiday Gift Card', slug: 'holiday-gift-card', kind: 'Digital', denominations: [50, 100, 150, 250], sold: 2103, revenue: 174300, status: 'Active', created: '2025-10-20', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Seasonal', 'Sale'], collections: [] },
+    { id: 4, name: 'Physical Gift Card', slug: 'physical-gift-card', kind: 'Physical', denominations: [25, 50, 100], sold: 348, revenue: 21750, status: 'Active', created: '2025-09-08', taxCategory: 'Standard', brand: 'Scooter Village', tags: [], collections: [] },
+    { id: 5, name: 'Thank You Gift Card', slug: 'thank-you-gift-card', kind: 'Digital', denominations: [20, 40, 60], sold: 87, revenue: 3480, status: 'Draft', created: '2026-06-30', taxCategory: 'Standard', brand: 'Scooter Village', tags: [], collections: [] },
+    { id: 6, name: 'Corporate Bulk Gift Card', slug: 'corporate-bulk-gift-card', kind: 'Digital', denominations: [100, 250, 500, 1000], sold: 64, revenue: 41200, status: 'Archived', created: '2025-06-14', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Clearance'], collections: [] },
   ])
 
   function nextPurchasableGiftCardId(): number {

@@ -3319,3 +3319,45 @@ Stage 0 adds the source, used by no store yet, so nothing on screen changes:
 - **Speed check (the gate for the later stages):** with 54,000 contacts and 4,016 orders loaded into
   the running app's stores, the dashboard opens in about 2.7 s against about 3.0 s today, Sales Orders
   in 0.44 s, and a contact search takes 0.10 s. No slowdown; the later stages go ahead.
+
+## One business behind every number, stage 1: the catalogue on screen — 2026-12-02
+
+Scooter Village now sells scooters. The 40 products, their categories, brands and prices come from
+`src/business/catalogue.ts`, and every other place a product was named follows it.
+
+- **Products** (`useCommerce.ts`): names, categories, brands and prices from the catalogue. Product
+  ids (1000–1039) and SKUs are unchanged. The tune-up and the repair are services, the gift card is
+  digital, the rest physical (types used to cycle by row).
+- **Order lines:** the 60 web orders keep their id, number, day, status, customer and total. Their
+  lines are now catalogue products at catalogue prices, and what is left of the total is the delivery
+  charge ($5 to $17), so every order adds up. The code that rescaled prices for the orders a ticket
+  opens is gone. Draft orders are gear at catalogue prices.
+- **Top sellers** (`dashboards/productMix.ts`): counted from the lines of the last 30 days of
+  generated orders (`productRevenue` in `src/business/series.ts`), not five typed-in names. The
+  dashboard widget and Da Vinci still read the one list.
+- **Merchandising** (the store's own channel): its 40 products are the catalogue; pins, rules, search
+  pins, synonyms, redirects, promo cards, the search report and collection names are a scooter
+  shop's. The "Free shipping" banner says $150, the figure the orders use. The second, fashion
+  channel is unchanged.
+- **Products › Collections and Product Recommendations:** collections are the shop's categories and
+  ranges with real counts; the recommendation catalogue, its feeds' brands and categories are the
+  shop's products. Five catalogue rows carry the picture Merchandising shows for the same product.
+- **Catalog Co-Pilot:** new product kinds (electric scooter, e-bike, helmet, ride light, lock) and
+  category cues for the shop's six categories; a kind filed under a category the catalogue does not
+  have is read off its name instead. All 40 products are suggested their own category. The four
+  starting points and the example in its "tell me more" reply are scooter-shop products.
+- **Elsewhere:** three campaign names and one blog campaign, two website report paths and a
+  back-in-stock alert name, four image file names, contacts' abandoned carts (catalogue gear at its
+  price), Maropay's bank-payment scenario ($249 spare battery, was a $184 fleece), list brands (the
+  shop's own, was Acer and H&M), Live View's top products, the product wizard's and gift cards' brand
+  and category options, gift card brands, the import wizard's samples, ticket 1512 (a helmet, was a
+  jacket, to match its order), the lab pages' sample names, and the run-sheet's product prompt
+  ("…for the Boltline Commuter Max").
+- Tests: `test:business` 18 (anchor lines at catalogue prices; best sellers counted from lines),
+  `test:davinci` (every product is found by the name people say), `test:maropay` updated.
+
+**Not changed, for a decision:** the web store's sales channel is still named "Atlas Outfitters" and
+its theme editor, menus and the register sell clothing (Retail was agreed to stay as it is; the web
+store's name was not discussed). Product pictures are still stand-in photos. In the side drawer,
+"write a description for <an existing product>" still opens a new-product draft and asks for more
+(the voice page answers it properly); it did the same before this change.

@@ -207,10 +207,10 @@ export interface ProductRow {
 
 // Names from the commerce store's product fixtures (shortened for display).
 export const TOP_PRODUCTS: ProductRow[] = [
-  { name: 'Nike Air Max 270', orders: 128, revenue: 19840 },
-  { name: 'Sony WH-1000XM5', orders: 96, revenue: 15230 },
-  { name: 'Dyson V15 Detect', orders: 71, revenue: 12480 },
-  { name: 'Kindle Paperwhite 16GB', orders: 64, revenue: 8890 },
+  { name: 'Boltline Commuter Max', orders: 128, revenue: 19840 },
+  { name: 'Boltline Glide 350', orders: 96, revenue: 15230 },
+  { name: 'Northlane Metro E-Bike', orders: 71, revenue: 12480 },
+  { name: 'Halocap Light-Up Helmet', orders: 64, revenue: 8890 },
 ]
 
 // ---- 11 · Top campaigns — progress rank list -------------------------------------
@@ -227,7 +227,7 @@ export const TOP_CAMPAIGNS: CampaignRow[] = [
   { name: 'Cyber Monday Flash Sale', revenue: 98432.75, openRate: 47.4 },
   { name: 'January Sale', revenue: 56789.25, openRate: 37.4 },
   { name: 'December Holiday Gift Guide', revenue: 45234.5, openRate: 41.8 },
-  { name: 'Product Launch: Nike Air Max 270', revenue: 34521, openRate: 44.2 },
+  { name: 'Product Launch: Boltline Commuter Max', revenue: 34521, openRate: 44.2 },
   { name: "Valentine's Day Gift Ideas", revenue: 29871, openRate: 32.4 },
 ]
 

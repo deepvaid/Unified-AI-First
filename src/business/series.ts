@@ -33,6 +33,21 @@ export function windowTotal(days: readonly DayTotal[], from: number, to: number)
 }
 
 /**
+ * What each product took over the days `from` (inclusive) to `to` (exclusive) days ago, counted from
+ * the order lines, best seller first: the catalogue index and its revenue.
+ */
+export function productRevenue(facts: readonly OrderFact[], from: number, to: number): Array<{ product: number; revenue: number }> {
+  const taken = new Map<number, number>()
+  for (const fact of facts) {
+    if (fact.daysAgo < from || fact.daysAgo >= to) continue
+    for (const line of fact.lines) taken.set(line.product, (taken.get(line.product) ?? 0) + line.price * line.qty)
+  }
+  return [...taken.entries()]
+    .map(([product, revenue]) => ({ product, revenue: Math.round(revenue * 100) / 100 }))
+    .sort((a, b) => b.revenue - a.revenue || a.product - b.product)
+}
+
+/**
  * How a scooter shop's year goes, January first (mean 1): quiet in the cold months, busiest from
  * spring to midsummer, with a second rise for the holidays.
  */

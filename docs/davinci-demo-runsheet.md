@@ -37,7 +37,7 @@ Say these in order. Each one is answered from the account's own data.
 | "Create a segment of customers who haven't purchased in 90 days" | The account already has it: "Lapsed 90 Days", 4,201 contacts. Try "60 days" to see a new one drafted with an estimate. |
 | "Draft a flash sale campaign for my VIP customers" | Straight to the readiness check for VIP Customer Circle. Say "yes, continue" for the draft, named "Flash Sale — Special offer". |
 | "Win back customers who haven't bought in 90 days" | The Lapsed Buyer journey template. Say "open it" to go to the journey wizard (this leaves the voice workspace). |
-| "Write a product description for the Nike Air Max 270" | A draft for that catalogue product, with a button to its editor. |
+| "Write a product description for the Boltline Commuter Max" | A draft for that catalogue product, with a button to its editor. |
 | "Thanks, that's all" | A short goodbye, and the mic closes. |
 
 The four prompts under the message box ("Try saying") are safe to read out or click.

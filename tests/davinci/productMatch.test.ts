@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { displayName, matchProductName } from '../../src/davinci/productMatch.ts'
+import { CATALOGUE as SHOP } from '../../src/business/catalogue.ts'
 
 const CATALOGUE = [
   'Nike Air Max 270 - Black/White',
@@ -31,4 +32,16 @@ test('a request names a catalogue product by its spoken name, not its variant su
 test('the display name drops the variant suffix', () => {
   assert.equal(displayName('Nike Air Max 270 - Black/White'), 'Nike Air Max 270')
   assert.equal(displayName('Kindle Paperwhite 16GB'), 'Kindle Paperwhite 16GB')
+})
+
+test('the demo shop’s products are found by the names people say, the run-sheet’s prompt among them', () => {
+  const names = SHOP.map((item) => item.name)
+  assert.equal(matchProductName('Write a product description for the Boltline Commuter Max', names), 'Boltline Commuter Max Electric Scooter')
+  assert.equal(matchProductName('Describe the Halocap Kids Helmet', names), 'Halocap Kids Helmet - Sky Blue')
+  // The Urban Helmet comes in two colours: its name alone does not say which.
+  assert.equal(matchProductName('Describe the Halocap Urban Helmet', names), null)
+  assert.equal(matchProductName('Describe the Halocap Urban Helmet in sand', names), null)
+  for (const name of names.filter((n) => !n.startsWith('Halocap Urban Helmet'))) {
+    assert.equal(matchProductName(`Write a description for the ${displayName(name)}`, names), name, name)
+  }
 })

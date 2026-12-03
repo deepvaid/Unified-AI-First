@@ -389,11 +389,11 @@ watch(topLocations, () => {
 }, { deep: true })
 
 const topProducts = computed(() => [
-  { name: 'Aurora Wireless Headphones', revenue: 1240 + rand(-80, 120) },
-  { name: 'Linen Crew Tee — Sand', revenue: 860 + rand(-60, 90) },
-  { name: 'Cedar Pour-Over Kettle', revenue: 720 + rand(-50, 70) },
-  { name: 'Trail Runner GTX', revenue: 540 + rand(-40, 60) },
-  { name: 'Minimal Leather Wallet', revenue: 320 + rand(-30, 40) },
+  { name: 'Boltline Commuter Max Electric Scooter', revenue: 1240 + rand(-80, 120) },
+  { name: 'Boltline Glide 350 Electric Scooter', revenue: 860 + rand(-60, 90) },
+  { name: 'Halocap Light-Up Commuter Helmet', revenue: 720 + rand(-50, 70) },
+  { name: 'Village Heavy-Duty Folding Lock', revenue: 540 + rand(-40, 60) },
+  { name: 'Brightbeam Front and Rear Light Set', revenue: 320 + rand(-30, 40) },
 ])
 
 const recentActivity = computed(() => [
