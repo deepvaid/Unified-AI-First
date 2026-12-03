@@ -234,7 +234,9 @@ function clearAllFilters() {
 
 // Table
 const headers = [
-  { title: 'Contact', key: 'contact', sortable: true },
+  // The cell draws the name and email itself; `value` is what a search and a sort on this column read.
+  // Without it a search by name or email found nobody.
+  { title: 'Contact', key: 'contact', sortable: true, value: (c: Contact) => `${c.firstName} ${c.lastName} ${c.email}` },
   { title: 'Company', key: 'company', hideBelow: 'lg' as const },
   { title: 'Tags', key: 'tags', sortable: false, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status' },

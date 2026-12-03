@@ -148,11 +148,12 @@ const plainLanguageSummary = computed(() => {
   return `Contacts who ${parts.join(ruleJoiner)}.`
 })
 
-/** Mock audience universe for the live estimate (largest seeded segment is ~18k). */
-const AUDIENCE_SIZE = 24816
+/** The audience a segment is cut from: the subscribed contacts, counted. (It was a typed-in 24,816.) */
+const audienceSize = computed(() => store.contacts.filter((c) => c.status === 'Subscribed').length)
 
 /** Deterministic mock match estimate so merchants get sizing feedback as they build. */
 const matchEstimate = computed(() => {
+  const AUDIENCE_SIZE = audienceSize.value
   if (matchLogic.value === 'active') return AUDIENCE_SIZE
   const narrowing = matchLogic.value === 'all' ? 0.45 : 0.72
   // Hash the rule contents (not the name) for a stable per-definition jitter (0.7–1.3).

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BUSINESS } from '../../src/business/profile.ts'
 import { CATALOGUE, CATEGORIES, GEAR_INDEXES, VEHICLE_INDEXES, isVehicle } from '../../src/business/catalogue.ts'
 import { ANCHOR_TOTALS, FULFILMENT_STATUSES, ORDER_STATUSES, webOrderFacts } from '../../src/business/orders.ts'
-import { CONTACT_COUNT, contactFact, contactFacts } from '../../src/business/contacts.ts'
+import { CONTACT_COUNT, FIRST_SHOPPERS, contactFact, contactFacts } from '../../src/business/contacts.ts'
 import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/series.ts'
 import { OTHER_PRODUCTS, productSales } from '../../src/stores/dashboards/productMix.ts'
 
@@ -152,9 +152,38 @@ test('every contact has its own id and its own email address', () => {
   assert.equal(all.at(-1)!.id, BUSINESS.contacts)
 })
 
-test('a contact is the same whenever it is built, alone or with the others', () => {
-  assert.deepEqual(contactFact(4321), contactFacts()[4321])
+test('a contact is the same person whenever it is built, alone or with the others', () => {
+  const who = (contact: ReturnType<typeof contactFact>) => [contact.id, contact.firstName, contact.lastName, contact.email, contact.phone, contact.status, contact.location]
+  for (const index of [0, 51, 4321, 53999]) assert.deepEqual(who(contactFact(index)), who(contactFacts()[index]!))
   assert.deepEqual(contactFact(4321), contactFact(4321))
+})
+
+test('the people the app has always had are the first contacts, under the addresses their orders and tickets carry', () => {
+  const all = contactFacts()
+  assert.deepEqual([all[0]!.firstName, all[0]!.lastName, all[0]!.email], ['James', 'Anderson', 'james.anderson@email.com'])
+  assert.equal(all[1]!.email, 'sofia.thompson@email.com')
+  FIRST_SHOPPERS.forEach(([first, last], i) => assert.deepEqual([all[i]!.firstName, all[i]!.lastName], [first, last]))
+  assert.equal(all[49]!.email, 'leah.rogers@email.com')
+  assert.deepEqual(all.slice(50, 53).map((contact) => contact.email), ['rohan.bhatia@example.com', 'laura.anderson@example.com', 'abhinav.marla@example.com'])
+})
+
+test('the contacts who bounced are the 1,243 the Bounced Emails segment counts', () => {
+  assert.equal(contactFacts().filter((contact) => contact.status === 'Bounced').length, 1243)
+})
+
+test('a contact’s history includes the web orders they placed in the last 60 days', () => {
+  const all = contactFacts()
+  const placed = new Map<number, { orders: number; oldest: number; newest: number }>()
+  for (const order of facts) {
+    const index = order.customer ?? order.daysAgo % FIRST_SHOPPERS.length
+    const seen = placed.get(index) ?? { orders: 0, oldest: 0, newest: 99 }
+    placed.set(index, { orders: seen.orders + 1, oldest: Math.max(seen.oldest, order.daysAgo), newest: Math.min(seen.newest, order.daysAgo) })
+  }
+  for (const [index, seen] of placed) {
+    const contact = all[index]!
+    assert.ok(contact.orders >= seen.orders && contact.revenue > 0, String(contact.id))
+    assert.ok(contact.lastActiveDaysAgo <= seen.newest && contact.createdDaysAgo >= seen.oldest, String(contact.id))
+  }
 })
 
 test('a contact was last active no earlier than it was created, and only buyers have spend', () => {
@@ -166,7 +195,8 @@ test('a contact was last active no earlier than it was created, and only buyers 
 
 test('a believable number of contacts joined in the last 30 days', () => {
   const joined = contactFacts().filter((contact) => contact.createdDaysAgo < 30).length
-  assert.ok(joined > 1000 && joined < 3000, `joined ${joined}`)
+  // The "New Signups - 30 Days" segment says 2,341.
+  assert.ok(joined > 2100 && joined < 2500, `joined ${joined}`)
 })
 
 // ── Further back than the orders go ──────────────────────────────────────────

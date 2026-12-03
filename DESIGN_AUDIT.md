@@ -3399,3 +3399,35 @@ orders adds up to the same business.
 
 **Still to come:** Sales Summary ($1.25M, 22,871 orders) and Merchandising are stage 4; the contact
 list (62) is stage 3; "Revenue by channel", "Customers over time" and the live feed are stage 5.
+
+## One business behind every number, stage 3: the contacts — 2026-12-04
+
+The contact list is the shop's real audience: 54,012 contacts, 45,243 of them subscribed (it held 62
+beside lists that claimed 45,231, 125,000, 128,430 or 450,000). Every page that states a contact
+total counts the same rows.
+
+- **Contacts** (`useContacts.ts`) come from `src/business/contacts.ts`: 54,000 generated people plus
+  the 12 in-store loyalty members (their ids now follow the generated ones; they were 1000–1011).
+  Exactly 1,243 have bounced, the size of the "Bounced Emails" segment; about 2,300 joined in the last
+  30 days, close to "New Signups - 30 Days".
+- **The people the app has always had are the first contacts**, where they were (contact 1 is still
+  James Anderson), under the address their orders and tickets carry (`first.last@email.com`). The 30
+  shoppers of the original orders are one list (`FIRST_SHOPPERS`) read by the orders and the
+  contacts. Rohan Bhatia, Laura Anderson and Abhinav Marla, who had tickets and orders but were on no
+  list, are contacts 51 to 53.
+- **A contact's orders include their web orders of the last 60 days:** someone who ordered last week
+  has that order and its revenue, was active that day, and was a contact before it.
+- **Master Subscriber List** is the subscribed contacts, counted, in both list stores (45,243; one
+  said 45,231 and the other 125,000). Its bounced and unsubscribed figures are counted too.
+- **Counted instead of typed:** Billing's contact usage (was 128,430), the segment builder's audience
+  (was 24,816; now the subscribed contacts), the dashboard's "Active subscribers" card (was 450,000).
+  The contact cards compare with the audience as it stood when the period began, not a fixed 94%.
+- **Contact search finds people.** The Contact column had no value to search or sort on, so a search
+  by name or email found nobody; it reads name and email now.
+- A contact's "brands" are the shop's own (`Scooter Village`, `Village Workshop`…).
+- Tests: `test:business` 22.
+
+**Left as it is:** the eRFM report's totals (46,120 on its base date, 48,250 on its comparison date
+three months ago) fit an audience of 54,000 today, so its balanced matrices were not touched; its
+dates are still fixed. Segment sizes stay typed-in. A contact's own page still generates its order
+list and lifetime value separately from the list's figures.

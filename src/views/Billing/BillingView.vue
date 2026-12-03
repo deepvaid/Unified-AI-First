@@ -20,11 +20,13 @@ import {
   type AddOnDef,
 } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
+import { useContactsStore } from '@/stores/useContacts'
 
 const route = useRoute()
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const plg = usePlgStore()
+const contacts = useContactsStore()
 const toast = useToast()
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -325,7 +327,7 @@ const usageRows = computed(() => {
     usageRow('SMS Sent', u.sms),
     usageRow('AI Tokens', u.aiTokens),
     usageRow('Chatbots', u.chatbots),
-    { label: 'Contacts', used: '128,430', limit: 'Unlimited', pct: 0, unlimited: true },
+    { label: 'Contacts', used: contacts.contacts.length.toLocaleString('en-US'), limit: 'Unlimited', pct: 0, unlimited: true },
     { label: 'Support Tickets', used: '847', limit: 'Unlimited', pct: 0, unlimited: true },
   ]
 })

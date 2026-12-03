@@ -6,10 +6,8 @@ import type { MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
-import { contactFact } from '@/business/contacts'
+import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
 
-const customerFirstNames = ['James', 'Sofia', 'Liam', 'Emma', 'Noah', 'Olivia', 'Ethan', 'Ava', 'Mason', 'Isabella', 'Logan', 'Mia', 'Lucas', 'Charlotte', 'Aiden', 'Amelia', 'Jackson', 'Harper', 'Sebastian', 'Evelyn', 'Mateo', 'Abigail', 'Jack', 'Emily', 'Owen', 'Ella', 'Theodore', 'Scarlett', 'Henry', 'Grace']
-const customerLastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Williams', 'Brown', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Jackson', 'White', 'Harris', 'Martin', 'Garcia', 'Thompson', 'Robinson', 'Clark', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'Hernandez', 'King', 'Wright', 'Lopez', 'Hill']
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
  * generated web orders, picked for the states their tickets talk about:
@@ -953,8 +951,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     // An anchor's details cycle by its day, as they always have; a generated order's by its id.
     const i = fact.anchor ? fact.daysAgo : fact.id
     const buyer = fact.customer === null ? null : contactFact(fact.customer)
-    const fName = buyer?.firstName ?? customerFirstNames[i % customerFirstNames.length]!
-    const lName = buyer?.lastName ?? customerLastNames[i % customerLastNames.length]!
+    // One of the 60 original orders is by one of the shop's first 30 contacts, in turn.
+    const [shopperFirst, shopperLast] = FIRST_SHOPPERS[i % FIRST_SHOPPERS.length]!
+    const fName = buyer?.firstName ?? shopperFirst
+    const lName = buyer?.lastName ?? shopperLast
     const customerName = `${fName} ${lName}`
     const itemCount = fact.lines.length
     const shipping = fact.shipping.toFixed(2)
@@ -1447,8 +1447,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   const draftOrders = ref<DraftOrder[]>(Array.from({ length: 8 }, (_, i) => {
-    const fName = customerFirstNames[(i + 15) % customerFirstNames.length]!
-    const lName = customerLastNames[(i + 15) % customerLastNames.length]!
+    const [fName, lName] = FIRST_SHOPPERS[(i + 15) % FIRST_SHOPPERS.length]!
     const customerName = `${fName} ${lName}`
     const lineItems: DraftLineItem[] = Array.from({ length: (i % 3) + 1 }, (_, j) => {
       // Gear only: a draft is a phone order for parts and accessories, at the catalogue's prices.
@@ -1468,7 +1467,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       id: i + 1,
       draftNumber: `D-${500 + i}`,
       customer: customerName,
-      email: `${fName.toLowerCase()}@example.com`,
+      email: `${fName}.${lName}@email.com`.toLowerCase(),
       phone: `+1 (${300 + (i * 17) % 600}) 555-${String(2000 + i * 53).slice(-4)}`,
       salesChannel: WEB_SEED_CHANNELS[i % WEB_SEED_CHANNELS.length]!,
       items: lineItems.length,
