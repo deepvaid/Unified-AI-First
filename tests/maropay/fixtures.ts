@@ -1,7 +1,8 @@
 /**
- * Synthetic Commerce data mirroring the seed rules in useCommerce (web order i:
- * status cycles Processing/Completed/Cancelled/Refunded/On Hold, channel mix,
- * payment method cycle, `pay_${910000 + i * 731}` references).
+ * Synthetic Commerce data mirroring the seed rules in useCommerce for the first order of each of
+ * the last 22 days (order id i + 1: status cycles Processing/Completed/Cancelled/Refunded/On Hold,
+ * channel mix, payment method cycle, `pay_${910000 + i * 731}` references). The order numbers here
+ * are labels: the store numbers its orders in the order they were placed.
  */
 import type { ScenarioChannel, ScenarioContext, ScenarioOrderRef } from '../../src/maropay/scenarios.ts'
 import type { AdapterEnv } from '../../src/services/maropay/mockAdapter.ts'

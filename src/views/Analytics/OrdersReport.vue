@@ -78,7 +78,7 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Sales by Order"
-      :subtitle="`${store.orders.length} orders`"
+      :subtitle="`${store.orders.length.toLocaleString('en-US')} orders in the last 60 days`"
     >
       <template #actions>
         <MpDateRangeSelect v-model="dateRange" />

@@ -24,7 +24,7 @@ import type {
 } from '@/stores/dashboards/types'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { parseLocalDateKey } from '@/utils/localDate'
-import { productSalesMix } from '@/stores/dashboards/productMix'
+import { productSales } from '@/stores/dashboards/productMix'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
 
@@ -1249,9 +1249,8 @@ export function useWidgetData(
       }
       case 'commerce_sales_by_product': {
         const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const revenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
-        // The mix is shared with Da Vinci's store snapshot (productMix.ts), so both name the same top sellers.
-        const rows = productSalesMix(revenue)
+        // The tally is shared with Da Vinci's store snapshot (productMix.ts), so both name the same top sellers.
+        const rows = productSales(ranges.current)
         const grandTotal = Math.max(1, rows.reduce((sum, row) => sum + row.value, 0))
         return {
           kind: 'stacked_bar',

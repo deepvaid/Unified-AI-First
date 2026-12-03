@@ -23,11 +23,19 @@ export interface OrderLineFact {
   price: number
 }
 
+export const ORDER_STATUSES = ['Processing', 'Completed', 'Cancelled', 'Refunded', 'On Hold'] as const
+export type OrderStatus = (typeof ORDER_STATUSES)[number]
+export const FULFILMENT_STATUSES = ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved'] as const
+export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number]
+
 export interface OrderFact {
   /** The order's id: 1–60 for the anchors (as they have always been), 61 upward for the rest. */
   id: number
-  /** "#10000" … */
+  /** "#10000" for the oldest order of the history, counting up in the order they were placed. */
   number: string
+  /** Where the order has got to, and its parcel. */
+  status: OrderStatus
+  fulfilment: FulfilmentStatus
   /** 0 is today. */
   daysAgo: number
   /** Minutes after midnight the order was placed. */
@@ -58,6 +66,9 @@ export const ANCHOR_TOTALS: readonly number[] = [
   590, 540, 490, 450, 500, 560, 610,
   560, 520,
 ]
+
+/** The number of the oldest order in the history. Checkout's own orders start at #20000 (Maropay). */
+const FIRST_ORDER_NUMBER = 10_000
 
 /** Orders over this are sent free; under it shipping is one of two flat rates. */
 const FREE_SHIPPING_FROM = 150
@@ -145,6 +156,24 @@ function anchorOrder(daysAgo: number): Pick<OrderFact, 'lines' | 'subtotal' | 's
   return { lines, subtotal: cents(total - left), shipping: left, total }
 }
 
+/**
+ * Where a generated order has got to. Nearly all are paid, packed and sent within two days; a few are
+ * cancelled, sent back or held. (The anchors cycle through every state instead, so each state has an
+ * order to show; tickets are written about particular ones.)
+ */
+function progress(id: number, daysAgo: number): Pick<OrderFact, 'status' | 'fulfilment'> {
+  const next = seeded(id * 7919 + 13)
+  next()
+  const fate = next()
+  if (fate < 0.025) return { status: 'Cancelled', fulfilment: 'Cancelled' }
+  // A refund follows a delivery, so nothing from the last few days has one yet.
+  if (fate < 0.055 && daysAgo >= 3) return { status: 'Refunded', fulfilment: next() < 0.4 ? 'Return Requested' : 'Shipped' }
+  if (fate < 0.065 && daysAgo <= 5) return { status: 'On Hold', fulfilment: 'Unapproved' }
+  const sent = daysAgo >= 3 || (daysAgo === 2 && next() < 0.85) || (daysAgo === 1 && next() < 0.5)
+  if (sent) return { status: 'Completed', fulfilment: 'Shipped' }
+  return { status: 'Processing', fulfilment: daysAgo === 0 && next() < 0.6 ? 'Not Ready' : 'Ready For Fulfillment' }
+}
+
 let built: OrderFact[] | null = null
 
 /** Every web order of the last 60 days, newest day first; within a day, the anchor then by time. */
@@ -156,7 +185,10 @@ export function webOrderFacts(): readonly OrderFact[] {
     const next = seeded(90001 + daysAgo * 977)
     // The anchor is the day's first order; it has always been order id daysAgo + 1, and the store dates it itself.
     const anchor: OrderFact = {
-      id: daysAgo + 1, number: `#${10000 + daysAgo}`, daysAgo, minute: 0, anchor: true, customer: null, ...anchorOrder(daysAgo),
+      id: daysAgo + 1, number: '', daysAgo, minute: 0, anchor: true, customer: null,
+      status: ORDER_STATUSES[daysAgo % ORDER_STATUSES.length]!,
+      fulfilment: FULFILMENT_STATUSES[daysAgo % FULFILMENT_STATUSES.length]!,
+      ...anchorOrder(daysAgo),
     }
     const day: OrderFact[] = []
     const target = webRevenueTarget(daysAgo)
@@ -168,7 +200,7 @@ export function webOrderFacts(): readonly OrderFact[] {
       if (taken + order.total / 2 > target) { misses++; continue }
       taken += order.total
       day.push({
-        id: 0, number: '', daysAgo, anchor: false,
+        id: 0, number: '', daysAgo, anchor: false, status: 'Completed', fulfilment: 'Shipped',
         // Trading runs from about 8 in the morning to 11 at night.
         minute: 8 * 60 + Math.floor(next() * 15 * 60),
         customer: next() < REGULAR_ORDER_SHARE ? Math.floor(next() * REGULARS) : Math.floor(next() * BUSINESS.contacts),
@@ -177,20 +209,15 @@ export function webOrderFacts(): readonly OrderFact[] {
     }
     day.sort((a, b) => a.minute - b.minute)
     for (const order of day) {
-      order.id = nextId
-      order.number = `#${10000 + nextId - 1}`
-      nextId++
+      order.id = nextId++
+      Object.assign(order, progress(order.id, daysAgo))
     }
     facts.push(anchor, ...day)
   }
+  // Order numbers count up in the order the orders were placed, as a shop's do: the oldest is #10000.
+  // (They used to follow the ids, so today's first order had the lowest number of all.)
+  const placed = [...facts].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute || a.id - b.id)
+  placed.forEach((order, i) => { order.number = `#${FIRST_ORDER_NUMBER + i}` })
   built = facts
   return facts
-}
-
-/**
- * The orders that exist at `minuteNow` today: an order placed later today has not happened yet.
- * (Earlier days are complete, and the anchors always exist: other records point at them.)
- */
-export function placedBy(facts: readonly OrderFact[], minuteNow: number): OrderFact[] {
-  return facts.filter((fact) => fact.anchor || fact.daysAgo > 0 || fact.minute <= minuteNow)
 }

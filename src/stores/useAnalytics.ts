@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { daysToNow, shiftDateKey } from '@/utils/sampleDates'
+import { parseLocalDateKey } from '@/utils/localDate'
 
 // Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
 // their default "Last 30 days". They move by whole days so the newest row is from the last day.
@@ -27,15 +28,20 @@ export const DEFAULT_DATE_RANGE: DateRangeValue = { preset: 'Last 30 days' }
 /**
  * True when an ISO date string falls within the given preset window (relative to now).
  * Null/blank/invalid dates are excluded so undated rows drop out of date-filtered reports.
+ *
+ * A window is whole calendar days in local time, today included: "Last 30 days" is today and the 29
+ * days before it, the same 30 days the dashboards count. (It used to compare instants, with a
+ * date-only string read as UTC midnight: east of UTC today's rows were left out until mid-morning,
+ * and a report's count disagreed with the dashboard's.)
  */
 export function isWithinPreset(date: string | null | undefined, preset: DateRangePreset): boolean {
   if (!date) return false
-  const d = new Date(date)
+  const d = parseLocalDateKey(date)
   if (Number.isNaN(d.getTime())) return false
+  d.setHours(0, 0, 0, 0)
   const now = new Date()
   const daysAgo = (n: number) => {
-    const from = new Date(now)
-    from.setDate(now.getDate() - n)
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1))
     return d >= from && d <= now
   }
   switch (preset) {
@@ -59,15 +65,15 @@ export function isWithinPreset(date: string | null | undefined, preset: DateRang
 export function isWithinRange(date: string | null | undefined, value: DateRangeValue): boolean {
   if (value.preset !== 'Custom') return isWithinPreset(date, value.preset)
   if (!date) return false
-  const d = new Date(date)
+  const d = parseLocalDateKey(date)
   if (Number.isNaN(d.getTime())) return false
   if (value.from) {
-    const from = new Date(value.from)
+    const from = parseLocalDateKey(value.from)
     from.setHours(0, 0, 0, 0)
     if (d < from) return false
   }
   if (value.to) {
-    const to = new Date(value.to)
+    const to = parseLocalDateKey(value.to)
     to.setHours(23, 59, 59, 999)
     if (d > to) return false
   }

@@ -44,7 +44,7 @@ Companion to the Maropay implementation plan, the internal product brief (not pu
 - **Upcoming payout is derived.** It is an estimate from the unpaid balance. Stored payout states are only *In transit*, *Sent to bank* (`paid`) and *Failed*. "Sent to bank" is never presented as proof the bank credited the merchant.
 - **Refunds.** Pending refunds count as committed, so they can't be over-refunded. Processing fees are not returned on refund. A disputed payment can't be refunded.
 - **Permissions.** These live in the Maropay store as the acting role (owner / finance / store operations), not in `rbacData.ts`. RBAC has no finance role and enforces nothing, and its `currentUserId` is fixed. The adapter enforces permissions as well as the UI.
-- **Persistence.** State is saved per account under `mp.maropay.v1:<accountId>`, and the trial lab's `cleanupAccount` removes it too. The following are never persisted:
+- **Persistence.** State is saved per account under `mp.maropay.v2:<accountId>`, and the trial lab's `cleanupAccount` removes it too. The following are never persisted:
   - step-up tokens
   - full bank numbers (only the last four digits are kept)
   - document contents (only name and status)
