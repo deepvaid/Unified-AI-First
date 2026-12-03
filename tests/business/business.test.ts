@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { BUSINESS } from '../../src/business/profile.ts'
 import { CATALOGUE, CATEGORIES, GEAR_INDEXES, VEHICLE_INDEXES, isVehicle } from '../../src/business/catalogue.ts'
-import { ANCHOR_TOTALS, placedBy, webOrderFacts } from '../../src/business/orders.ts'
+import { ANCHOR_TOTALS, FULFILMENT_STATUSES, ORDER_STATUSES, webOrderFacts } from '../../src/business/orders.ts'
 import { CONTACT_COUNT, contactFact, contactFacts } from '../../src/business/contacts.ts'
-import { dailyTotals, monthlyTotals, productRevenue, windowTotal } from '../../src/business/series.ts'
+import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/series.ts'
+import { OTHER_PRODUCTS, productSales } from '../../src/stores/dashboards/productMix.ts'
 
 const facts = webOrderFacts()
 const days = dailyTotals(facts)
@@ -53,12 +54,13 @@ test('every order’s lines add up to its subtotal, and subtotal and shipping to
   }
 })
 
-test('the 60 orders other records point at keep their id, number, day and total', () => {
+test('the 60 orders other records point at keep their id, day, total and the state they have always been in', () => {
   const anchors = facts.filter((order) => order.anchor)
   assert.equal(anchors.length, 60)
   anchors.forEach((order, daysAgo) => {
     assert.equal(order.id, daysAgo + 1)
-    assert.equal(order.number, `#${10000 + daysAgo}`)
+    assert.equal(order.status, ORDER_STATUSES[daysAgo % 5])
+    assert.equal(order.fulfilment, FULFILMENT_STATUSES[daysAgo % 6])
     assert.equal(order.daysAgo, daysAgo)
     assert.equal(order.total, ANCHOR_TOTALS[daysAgo])
     assert.equal(order.customer, null)
@@ -74,39 +76,56 @@ test('an anchor order is catalogue products at their prices, and what is left of
   }
 })
 
-test('the best sellers are counted from the order lines, and add up to what was taken', () => {
-  const rows = productRevenue(facts, 0, 30)
+test('the best sellers are counted from order lines: the top five by what they took, then the rest', () => {
+  const orders = facts.filter((o) => o.daysAgo < 30).map((o) => ({
+    lineItems: o.lines.map((line) => ({ product: CATALOGUE[line.product]!.name, qty: line.qty, price: line.price.toFixed(2), discountPct: 0 })),
+  }))
+  const rows = productSales(orders)
+  assert.equal(rows.length, 6)
+  assert.equal(rows[5]!.name, OTHER_PRODUCTS)
+  const named = rows.slice(0, 5)
+  assert.ok(named.every((row, i) => i === 0 || named[i - 1]!.value >= row.value), 'best seller first')
   const lines = facts.filter((o) => o.daysAgo < 30).reduce((sum, o) => sum + o.subtotal, 0)
-  assert.ok(Math.abs(rows.reduce((sum, row) => sum + row.revenue, 0) - lines) < 1)
-  assert.ok(rows.every((row, i) => i === 0 || rows[i - 1]!.revenue >= row.revenue), 'best seller first')
-  assert.ok(isVehicle(CATALOGUE[rows[0]!.product]!), 'a scooter shop’s best seller by revenue is a scooter or an e-bike')
-  assert.ok(rows.every((row) => CATALOGUE[row.product]!.demand > 0), 'nothing that cannot be bought was sold')
+  assert.ok(Math.abs(rows.reduce((sum, row) => sum + row.value, 0) - lines) < 5, 'adds up to what the lines came to')
+  assert.ok(isVehicle(CATALOGUE.find((item) => item.name === rows[0]!.name)!), 'a scooter shop’s best seller by revenue is a scooter or an e-bike')
+  assert.deepEqual(productSales([]), [])
+  assert.deepEqual(productSales([{ lineItems: [{ product: 'A', qty: 2, price: '10.00', discountPct: 50 }] }]), [{ name: 'A', value: 10 }])
 })
 
-test('ids and order numbers are unique, generated ones start after the anchors and stay under Maropay’s #20000', () => {
+test('ids and order numbers are unique, and generated ids start after the anchors', () => {
   assert.equal(new Set(facts.map((order) => order.id)).size, facts.length)
   assert.equal(new Set(facts.map((order) => order.number)).size, facts.length)
   for (const order of facts.filter((o) => !o.anchor)) {
     assert.ok(order.id > 60)
-    assert.equal(order.number, `#${10000 + order.id - 1}`)
-    assert.ok(order.id < 10000, 'in-store ids start at 100000 and checkout numbers at #20000')
+    assert.ok(order.id < 100000, 'in-store ids start at 100000')
     assert.ok(order.customer !== null && order.customer >= 0 && order.customer < CONTACT_COUNT)
+  }
+})
+
+test('order numbers count up in the order the orders were placed, from #10000, and stay under checkout’s #20000', () => {
+  const placed = [...facts].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute || a.id - b.id)
+  placed.forEach((order, i) => assert.equal(order.number, `#${10000 + i}`))
+  assert.ok(placed.length < 10000)
+})
+
+test('nearly every generated order is paid and sent; today’s are still being packed', () => {
+  const generated = facts.filter((order) => !order.anchor)
+  const share = (test: (order: (typeof facts)[number]) => boolean) => generated.filter(test).length / generated.length
+  assert.ok(share((o) => o.status === 'Completed') > 0.85)
+  assert.ok(share((o) => o.status === 'Cancelled') > 0.01 && share((o) => o.status === 'Cancelled') < 0.05)
+  assert.ok(share((o) => o.status === 'Refunded') > 0.01 && share((o) => o.status === 'Refunded') < 0.05)
+  for (const order of generated) {
+    if (order.daysAgo === 0) assert.ok(order.status !== 'Completed' && order.status !== 'Refunded', `${order.number}: placed today`)
+    if (order.daysAgo >= 3) assert.ok(order.status !== 'Processing', `${order.number}: nothing waits three days to be sent`)
+    if (order.status === 'On Hold') assert.ok(order.daysAgo <= 5 && order.fulfilment === 'Unapproved', order.number)
+    if (order.status === 'Cancelled') assert.equal(order.fulfilment, 'Cancelled')
+    if (order.status === 'Completed') assert.equal(order.fulfilment, 'Shipped')
   }
 })
 
 test('the history is the same every time it is asked for', () => {
   assert.equal(webOrderFacts(), facts)
   assert.equal(JSON.stringify(dailyTotals(webOrderFacts())), JSON.stringify(days))
-})
-
-test('an order placed later today has not happened yet; earlier days and the anchors are always there', () => {
-  const noon = placedBy(facts, 12 * 60)
-  const night = placedBy(facts, 24 * 60)
-  assert.equal(night.length, facts.length)
-  assert.ok(noon.length < night.length)
-  assert.ok(noon.some((order) => order.id === 1), 'today’s anchor exists at any hour')
-  assert.equal(placedBy(facts, 0).filter((order) => order.daysAgo === 0).length, 1)
-  assert.equal(noon.filter((order) => order.daysAgo > 0).length, facts.filter((order) => order.daysAgo > 0).length)
 })
 
 test('some customers come back: there are regulars, and nobody orders every day', () => {

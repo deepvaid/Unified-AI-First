@@ -6,6 +6,7 @@ import type { MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
+import { contactFact } from '@/business/contacts'
 
 const customerFirstNames = ['James', 'Sofia', 'Liam', 'Emma', 'Noah', 'Olivia', 'Ethan', 'Ava', 'Mason', 'Isabella', 'Logan', 'Mia', 'Lucas', 'Charlotte', 'Aiden', 'Amelia', 'Jackson', 'Harper', 'Sebastian', 'Evelyn', 'Mateo', 'Abigail', 'Jack', 'Emily', 'Owen', 'Ella', 'Theodore', 'Scarlett', 'Henry', 'Grace']
 const customerLastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Williams', 'Brown', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Jackson', 'White', 'Harris', 'Martin', 'Garcia', 'Thompson', 'Robinson', 'Clark', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'Hernandez', 'King', 'Wright', 'Lopez', 'Hill']
@@ -24,10 +25,10 @@ const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] =
 ]
 
 const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ']
-// Real Maropost order status values
-const orderStatuses = ['Processing', 'Completed', 'Cancelled', 'Refunded', 'On Hold']
-const fulfillmentStatuses = ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved']
 const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888', 'Amex •••• 1234', 'PayPal', 'Shop Pay', 'Apple Pay']
+
+/** In-store order ids start here: the web orders of 60 days run to about 4,100. (Checkout's own start at 900,000.) */
+const POS_ORDER_ID_BASE = 100_000
 
 /** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
 const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
@@ -574,8 +575,7 @@ function stockStatus(inv: number): string {
  * In-store orders, ported from the retail store's transaction seed.
  *
  * POS sales are Orders like any other — they simply carry register, location
- * and staff context. Ids start at 2000 so they never collide with the web seed
- * or with `convertDraftToOrder`'s max+1 allocation.
+ * and staff context. Their ids start at POS_ORDER_ID_BASE, clear of the web orders.
  */
 function buildPosOrders(): Order[] {
   const L = (sku: string, name: string, qty: number, price: number) => ({ sku, name, qty, price })
@@ -659,7 +659,7 @@ function buildPosOrders(): Order[] {
     if (t.status === 'suspended') timeline.push({ id: 5, kind: 'event', text: 'Sale suspended — parked at the register', date })
 
     return {
-      id: 2000 + i,
+      id: POS_ORDER_ID_BASE + i,
       orderNumber: `POS-${12048 - i}`,
       customer: { name, email: t.customerName ? `${t.customerName.split(' ')[0]!.toLowerCase()}@email.com` : '—', avatar: initials },
       city: '—',
@@ -940,26 +940,31 @@ export const useCommerceStore = defineStore('commerce', () => {
     resyncTotals(item)
   }
 
-  // One web order per day, indexed by days-ago: the 60 orders tickets, the fulfilment queue and Maropay
-  // point at. What each was for and what it came to is in src/business/orders.ts (its anchors); the
-  // lines are catalogue products at their prices and add up, with delivery, to the total.
-  const webAnchors = webOrderFacts().filter((fact) => fact.anchor)
+  // The web orders of the last 60 days, about eighty a day (src/business/orders.ts says what each was
+  // for, what it came to and where it has got to). The first order of each day is one of the 60 the
+  // app has always had: tickets, the fulfilment queue and Maropay point at those by id, so their id,
+  // day, total, state and customer are as they were. The rest are placed by the shop's contacts.
   const seedNow = Date.now()
+  // Newest first. Today counts as a full day at any hour: a chart that falls off a cliff at its last
+  // point, and totals that tick up between two pages, read as faults in a demo.
+  const webFacts = [...webOrderFacts()].sort((a, b) => a.daysAgo - b.daysAgo || b.minute - a.minute || b.id - a.id)
 
-  const orders = ref<Order[]>(Array.from({ length: 60 }, (_, i) => {
-    const fName = customerFirstNames[i % customerFirstNames.length]!
-    const lName = customerLastNames[i % customerLastNames.length]!
+  const orders = ref<Order[]>(webFacts.map((fact) => {
+    // An anchor's details cycle by its day, as they always have; a generated order's by its id.
+    const i = fact.anchor ? fact.daysAgo : fact.id
+    const buyer = fact.customer === null ? null : contactFact(fact.customer)
+    const fName = buyer?.firstName ?? customerFirstNames[i % customerFirstNames.length]!
+    const lName = buyer?.lastName ?? customerLastNames[i % customerLastNames.length]!
     const customerName = `${fName} ${lName}`
-    const fact = webAnchors[i]!
     const itemCount = fact.lines.length
     const shipping = fact.shipping.toFixed(2)
     const total = fact.total.toFixed(2)
     const subtotal = fact.subtotal.toFixed(2)
-    const status = orderStatuses[i % orderStatuses.length]!
-    const fulfillmentStatus = fulfillmentStatuses[i % fulfillmentStatuses.length]!
+    const status: string = fact.status
+    const fulfillmentStatus: string = fact.fulfilment
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
-    const city = cities[i % cities.length]!
-    const date = localDateKey(new Date(seedNow - i * 86400000))
+    const city = buyer?.location ?? cities[i % cities.length]!
+    const date = localDateKey(new Date(seedNow - fact.daysAgo * 86400000))
     const shipped = fulfillmentStatus === 'Shipped'
     const paymentStatus = status === 'Refunded' ? 'Refunded' : status === 'Cancelled' ? 'Voided' : 'Paid'
     // Map queue state onto the detail step indicator
@@ -976,9 +981,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (status === 'Refunded') timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued`, date })
 
     return {
-      id: i + 1,
-      orderNumber: `#${10000 + i}`,
-      customer: { name: customerName, email: `${fName.toLowerCase()}.${lName.toLowerCase()}@email.com`, avatar: `${fName[0]}${lName[0]}` },
+      id: fact.id,
+      orderNumber: fact.number,
+      customer: { name: customerName, email: buyer?.email ?? `${fName.toLowerCase()}.${lName.toLowerCase()}@email.com`, avatar: `${fName[0]}${lName[0]}` },
       city,
       itemCount,
       subtotal,
@@ -1002,13 +1007,13 @@ export const useCommerceStore = defineStore('commerce', () => {
         coupon: null,
         discountPct: 0,
       })),
-      notes: i % 7 === 0 ? 'Customer requested gift wrapping.' : null,
+      notes: i % (fact.anchor ? 7 : 23) === 0 ? 'Customer requested gift wrapping.' : null,
       tags: pickOrderTags(i),
       salesChannel: webChannelFor(i),
       currency: 'USD',
       region: city.split(', ')[1] ?? '—',
       country: 'United States',
-      phone: `+1 (${200 + (i * 13) % 700}) 555-${String(1000 + i * 41).slice(-4)}`,
+      phone: buyer?.phone ?? `+1 (${200 + (i * 13) % 700}) 555-${String(1000 + i * 41).slice(-4)}`,
       shippingAddress: buildAddress(customerName, city, i),
       billingAddress: buildAddress(customerName, city, i + 3),
       fulfillmentStage,
@@ -1023,7 +1028,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   // customer changes — totals, dates and statuses stay, so Sales and the
   // dashboards (which sum these orders) are untouched.
   for (const { index, name, email } of SERVICE_DESK_CUSTOMERS) {
-    const order = orders.value[index]
+    // The anchor of `index` days ago has id index + 1.
+    const order = orders.value.find((o) => o.id === index + 1)
     if (!order) continue
     const [first = '', last = ''] = name.split(' ')
     order.customer = { name, email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` }
@@ -1059,7 +1065,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     itemCount: number
     lines?: Array<{ sku: string; name: string; qty: number; price: number }>
   }): Order {
-    const nextId = orders.value.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_ORDER_ID_BASE - 1) + 1
     const name = payload.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
     const date = new Date().toISOString().split('T')[0]!
@@ -1538,7 +1544,10 @@ export const useCommerceStore = defineStore('commerce', () => {
   function convertDraftToOrder(id: number): Order | undefined {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return undefined
-    const orderId = orders.value.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    // The next web order: the id after the highest web id, the number after the highest web number.
+    const webOrders = orders.value.filter((o) => o.id < POS_ORDER_ID_BASE)
+    const orderId = webOrders.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    const orderNumber = webOrders.reduce((max, o) => Math.max(max, Number(o.orderNumber.slice(1)) || 0), 0) + 1
     const nameParts = draft.customer.trim().split(/\s+/)
     const avatar = `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}`
     const subtotal = draft.lineItems.reduce((sum, li) => sum + li.price * li.qty, 0)
@@ -1547,7 +1556,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const address = draft.shippingAddress ?? buildAddress(draft.customer, cities[orderId % cities.length]!, orderId)
     const order: Order = {
       id: orderId,
-      orderNumber: `#${10000 + orderId - 1}`,
+      orderNumber: `#${orderNumber}`,
       customer: { name: draft.customer, email: draft.email, avatar },
       city: `${address.city}, ${address.region}`,
       itemCount: draft.lineItems.length,

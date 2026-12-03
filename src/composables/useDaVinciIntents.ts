@@ -10,7 +10,7 @@ import { useContactsStore } from '@/stores/useContacts'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
-import { productSalesMix } from '@/stores/dashboards/productMix'
+import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
 import { templateSetupById } from '@/stores/journeyTemplateSetup'
@@ -242,8 +242,8 @@ export function useDaVinciIntents() {
     }
 
     // No product named: the best seller is the one most worth a fresh description.
-    const topName = productSalesMix(1)[0]?.name ?? ''
-    const bestSeller = commerce.products.find((entry) => entry.name.startsWith(topName)) ?? commerce.products[0]
+    const topName = productSales(commerce.orders)[0]?.name
+    const bestSeller = commerce.products.find((entry) => entry.name === topName) ?? commerce.products[0]
     if (bestSeller) {
       const title = displayName(bestSeller.name)
       return result(title, describe(bestSeller), `You didn’t name a product, so I drafted one for your best seller, “${title}”. Name another and I’ll write that instead.`, bestSeller.id)

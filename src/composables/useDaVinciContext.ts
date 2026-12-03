@@ -5,7 +5,7 @@ import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useDashboardsStore } from '@/stores/useDashboards'
-import { OTHER_PRODUCTS, productSalesMix } from '@/stores/dashboards/productMix'
+import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
@@ -76,10 +76,9 @@ export function useDaVinciContext() {
       `Orders needing action: ${count(awaitingFulfilment)} awaiting fulfilment, ${count(paymentIssues)} with payment pending, ${count(returns)} return requests`,
     )
 
-    // The same product mix and the same 30 days as the dashboard's "Sales by product name" widget — a tally
-    // of the generated line items named different top sellers from the dashboard behind the conversation.
+    // The same tally of order lines and the same 30 days as the dashboard's "Sales by product name" widget.
     if (last30.length) {
-      const topSellers = productSalesMix(total(last30)).filter((row) => row.name !== OTHER_PRODUCTS).slice(0, 3)
+      const topSellers = productSales(last30).filter((row) => row.name !== OTHER_PRODUCTS).slice(0, 3)
       lines.push(`Top sellers (30 days): ${topSellers.map((row) => `${row.name} ${money(row.value)}`).join(', ')}`)
     }
 

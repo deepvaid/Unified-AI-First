@@ -3361,3 +3361,41 @@ its theme editor, menus and the register sell clothing (Retail was agreed to sta
 store's name was not discussed). Product pictures are still stand-in photos. In the side drawer,
 "write a description for <an existing product>" still opens a new-product draft and asks for more
 (the voice page answers it properly); it did the same before this change.
+
+## One business behind every number, stage 2: the orders — 2026-12-04
+
+The store now holds the web orders of the last 60 days, about eighty a day, built from
+`src/business/orders.ts`: 4,016 orders with the 22 in-store ones (it held 82). Everything that reads
+orders adds up to the same business.
+
+- **Dashboard (last 30 days):** $412,176 from 2,051 orders, $201 an order, against $378,321 in the
+  30 days before. It read $24,530 from 43 orders. The comparison is the real previous period.
+- **Each order** is placed by one of the shop's contacts (name, email, city and phone from
+  `src/business/contacts.ts`), has lines that add up, and a state that fits its age: today's are being
+  packed, nearly all older ones are completed and shipped, about 2.5% cancelled, 3% refunded.
+- **The 60 original orders** are each day's first order and keep their id, day, total, state and
+  customer, so tickets, the fulfilment queue and Maropay still open the same orders.
+- **Order numbers count up in the order orders were placed** (#10000 is the oldest, today's are about
+  #13,900 to #13,990). They used to follow the ids, so today's order had the lowest number.
+  **Maropay's saved data moved to `mp.maropay.v2`** because a saved payment carries its order's number;
+  what a browser saved before is not read again.
+- **In-store order ids start at 100,000** (were 2000+, inside the web orders' range). A draft turned
+  into an order takes the next web id and number; a sale at the register takes the next in-store id.
+- **Today counts as a full day at any hour.** The generator can say what time each order was placed,
+  but a chart that falls to nothing at its last point and totals that tick up between two pages read
+  as faults in a demo. `placedBy` was removed.
+- **Top sellers** (`dashboards/productMix.ts`, now `productSales(orders)`): counted from the lines of
+  the orders in the period on screen, for the dashboard widget and Da Vinci alike.
+- **Report date windows** (`isWithinPreset` / `isWithinRange` in `useAnalytics.ts`): whole calendar
+  days in local time, today included, the same 30 days the dashboards count. They compared instants
+  with a date-only string read as UTC, so Sales by Order showed 2,019 orders beside the dashboard's
+  2,051 (and left today out until mid-morning east of UTC). Both read 2,051 now.
+- **Wording and counts:** Sales Orders says "4,016 orders in the last 60 days · $790,497" (was
+  "lifetime revenue"); tab counts and "records" totals print thousands separators
+  (`MpFilterTabs`, `MpDataTableToolbar`).
+- **KPI card footer** (`DashboardKpiWidget`): one line high; on a narrow card (Da Vinci drawer open)
+  "Peak" wraps out of sight instead of running into a six-figure "Prev. 30d".
+- Tests: `test:business` 19 (numbers in time order, states fit the order's age, top sellers add up).
+
+**Still to come:** Sales Summary ($1.25M, 22,871 orders) and Merchandising are stage 4; the contact
+list (62) is stage 3; "Revenue by channel", "Customers over time" and the live feed are stage 5.
