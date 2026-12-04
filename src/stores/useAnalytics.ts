@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { daysToNow, shiftDateKey } from '@/utils/sampleDates'
 import { parseLocalDateKey } from '@/utils/localDate'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useContactsStore } from '@/stores/useContacts'
+import { EMAIL_FLOOR, IN_STORE, SOURCES, emailShareByDay, sourceOf } from '@/business/attribution'
+import { monthlyTotals } from '@/business/series'
 
 // Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
 // their default "Last 30 days". They move by whole days so the newest row is from the last day.
@@ -101,7 +106,46 @@ export interface SalesChannel {
   revenue: number
   orders: number
   share: number   // % of total revenue
-  delta: number   // % change vs prior period
+  /** % change vs the period before; null when the orders do not go back far enough to say. */
+  delta: number | null
+}
+
+/** A period's sales, by where the orders came from. */
+export interface SalesBySource {
+  channels: SalesChannel[]
+  revenue: number
+  orders: number
+  /** The same length of time just before the period, when the orders cover it. */
+  prior: { revenue: number; orders: number } | null
+}
+
+/** One month of the Monthly Totals report. */
+export interface MonthlyRow {
+  /** "Nov 2026" */
+  date: string
+  revenue: number
+  orders: number
+  subscribers: number
+  sends: number
+}
+
+const SOURCE_ICONS: Record<string, string> = {
+  Email: 'mail', Direct: 'globe', 'Organic search': 'search', 'Paid search': 'mouse-pointer-click',
+  Social: 'share-2', Referral: 'users', [IN_STORE]: 'store',
+}
+
+const DAY_MS = 86_400_000
+
+/** Whole days from a local date key back from today: 0 is today. */
+function daysAgoOf(dateKey: string): number {
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  return Math.round((today - parseLocalDateKey(dateKey).getTime()) / DAY_MS)
+}
+
+/** The days a preset covers when the period before it can be compared, else null. */
+function comparableDays(range: DateRangeValue): number | null {
+  return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : null
 }
 
 export interface RfmSegment {
@@ -348,36 +392,105 @@ export interface AbCampaignReport extends ReportMetricCounts {
 }
 
 export const useAnalyticsStore = defineStore('analytics', () => {
-  const accountMetrics = ref({
-    deliverability: 99.4,
-    monthlyEmailsSent: 1450200,
-    monthlyLimit: 2000000,
-    revenueAttributed: 1250400.50,
-    totalRevenue: 1250400,
-    avgOpenRate: 24.5,
-    monthlySends: 1450000
+  const commerce = useCommerceStore()
+  const campaigns = useCampaignsStore()
+  const contacts = useContactsStore()
+
+  // --- Where each order came from --------------------------------------------
+  //
+  // Counted from the orders (src/business/attribution.ts): a sale at a register is "In store", a web
+  // order is credited to email in the two weeks after a campaign, as far as the campaign's revenue
+  // calls for, and otherwise to one of the ways shoppers find the site. Sales Summary used to show six
+  // typed-in channel totals that came to $1.25M beside a dashboard reading $24,530.
+  const orderSources = computed(() => {
+    const dayRevenue: number[] = []
+    for (const order of commerce.orders) {
+      if (order.channelType === 'offline_store') continue
+      const daysAgo = daysAgoOf(order.date)
+      if (daysAgo >= 0) dayRevenue[daysAgo] = (dayRevenue[daysAgo] ?? 0) + parseFloat(order.total)
+    }
+    const sends = campaigns.campaigns
+      .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+      .map((campaign) => ({ daysAgo: daysAgoOf(campaign.sentDate!), revenue: campaign.metrics.revenue }))
+      .filter((send) => send.daysAgo >= 0)
+    const emailShare = emailShareByDay(sends, Array.from(dayRevenue, (taken) => taken ?? 0))
+    const sources = new Map<number, string>()
+    for (const order of commerce.orders) {
+      sources.set(order.id, order.channelType === 'offline_store'
+        ? IN_STORE
+        : sourceOf(order.id, emailShare[daysAgoOf(order.date)] ?? EMAIL_FLOOR))
+    }
+    return sources
   })
 
-  // Mock robust chart data series
-  const chartData = ref([
-    { date: 'Jan', gets: 12000, revenue: 3000, orders: 120, subscribers: 450, sends: 12000 },
-    { date: 'Feb', gets: 19000, revenue: 4500, orders: 180, subscribers: 600, sends: 19000 },
-    { date: 'Mar', gets: 15000, revenue: 3200, orders: 130, subscribers: 480, sends: 15000 },
-    { date: 'Apr', gets: 22000, revenue: 5000, orders: 200, subscribers: 700, sends: 22000 },
-    { date: 'May', gets: 28000, revenue: 7500, orders: 300, subscribers: 950, sends: 28000 },
-    { date: 'Jun', gets: 14000, revenue: 2000, orders: 80, subscribers: 350, sends: 14000 },
-    { date: 'Jul', gets: 11000, revenue: 1500, orders: 60, subscribers: 280, sends: 11000 },
-  ])
+  /** Revenue and orders per source for the orders `inPeriod` accepts. */
+  function tallyBySource(inPeriod: (dateKey: string) => boolean): Map<string, { revenue: number; orders: number }> {
+    const tally = new Map<string, { revenue: number; orders: number }>()
+    for (const order of commerce.orders) {
+      if (!inPeriod(order.date)) continue
+      const source = orderSources.value.get(order.id) ?? 'Direct'
+      const row = tally.get(source) ?? { revenue: 0, orders: 0 }
+      row.revenue += parseFloat(order.total)
+      row.orders += 1
+      tally.set(source, row)
+    }
+    return tally
+  }
 
-  // --- Sales Summary: revenue attributed by channel (sums to accountMetrics.totalRevenue) ---
-  const salesChannels = ref<SalesChannel[]>([
-    { channel: 'Email Marketing', icon: 'mail',          revenue: 512664, orders: 8421, share: 41.0, delta: 12.4 },
-    { channel: 'Direct',          icon: 'globe',         revenue: 275088, orders: 5140, share: 22.0, delta: 4.1 },
-    { channel: 'Organic Search',  icon: 'search',        revenue: 187560, orders: 3980, share: 15.0, delta: 8.7 },
-    { channel: 'Paid Social',     icon: 'megaphone',     revenue: 137544, orders: 2610, share: 11.0, delta: -3.2 },
-    { channel: 'Referral',        icon: 'users',         revenue: 87528,  orders: 1740, share: 7.0,  delta: 1.9 },
-    { channel: 'Affiliate',       icon: 'link',          revenue: 50016,  orders: 980,  share: 4.0,  delta: 15.3 },
-  ])
+  /** Sales by source for a report's date range, best channel first, with the change on the period before. */
+  function salesBySource(range: DateRangeValue): SalesBySource {
+    const current = tallyBySource((dateKey) => isWithinRange(dateKey, range))
+    const days = comparableDays(range)
+    const before = days === null ? null : tallyBySource((dateKey) => {
+      const daysAgo = daysAgoOf(dateKey)
+      return daysAgo >= days && daysAgo < days * 2
+    })
+    const sum = (tally: Map<string, { revenue: number; orders: number }>) =>
+      [...tally.values()].reduce((total, row) => ({ revenue: total.revenue + row.revenue, orders: total.orders + row.orders }), { revenue: 0, orders: 0 })
+    const total = sum(current)
+    const channels = [...SOURCES, IN_STORE]
+      .map((source): SalesChannel => {
+        const row = current.get(source) ?? { revenue: 0, orders: 0 }
+        const was = before?.get(source)?.revenue ?? 0
+        return {
+          channel: source,
+          icon: SOURCE_ICONS[source] ?? 'circle',
+          revenue: Math.round(row.revenue),
+          orders: row.orders,
+          share: total.revenue ? Math.round((row.revenue / total.revenue) * 1000) / 10 : 0,
+          delta: before && was > 0 ? Math.round(((row.revenue - was) / was) * 1000) / 10 : null,
+        }
+      })
+      .filter((row) => row.orders > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+    const prior = before ? sum(before) : null
+    return { channels, revenue: Math.round(total.revenue), orders: total.orders, prior: prior && prior.orders ? prior : null }
+  }
+
+  // --- Monthly Totals: the twelve months before this one ----------------------
+  //
+  // A month the orders cover whole is added up from them; an earlier one is the business's usual
+  // month for the season (src/business/series.ts). Subscribers are the subscribed contacts who had
+  // joined by the end of the month, sends are the campaigns sent in it. It used to be seven typed-in
+  // rows, January to July, with revenue of a few thousand dollars.
+  const chartData = computed<MonthlyRow[]>(() => {
+    const firstOrderDay = commerce.orders.reduce((first, order) => (order.date < first ? order.date : first), '9999-12-31')
+    const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+    return monthlyTotals(new Date()).map((month) => {
+      const [year = 0, monthNumber = 1] = month.month.split('-').map(Number)
+      const monthEnd = `${month.month}-31`
+      const ordered = firstOrderDay <= `${month.month}-01` ? commerce.orders.filter((order) => order.date.startsWith(month.month)) : null
+      return {
+        date: new Date(year, monthNumber - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        revenue: ordered ? Math.round(ordered.reduce((sum, order) => sum + parseFloat(order.total), 0)) : month.revenue,
+        orders: ordered ? ordered.length : month.orders,
+        subscribers: subscribed.filter((contact) => contact.createdAt <= monthEnd).length,
+        sends: campaigns.campaigns
+          .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate?.startsWith(month.month))
+          .reduce((sum, campaign) => sum + campaign.metrics.sent, 0),
+      }
+    })
+  })
 
   // --- eRFM: recency / frequency / monetary segmentation ---
   const rfmAnalyzed = ref(48250)
@@ -746,11 +859,10 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   }
 
   return {
-    accountMetrics,
     chartData,
     recurringReports,
     abReports,
-    salesChannels,
+    salesBySource,
     rfmAnalyzed,
     rfmSegments,
     customReports,

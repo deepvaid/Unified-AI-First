@@ -547,8 +547,11 @@ export function useWidgetData(
           rows,
         )
       }
-      case 'analytics_total_revenue':
-        return buildKpiData(analytics.accountMetrics.totalRevenue, analytics.accountMetrics.totalRevenue * 0.89, 'currency', 'Attributed revenue from analytics')
+      case 'analytics_total_revenue': {
+        // The same figure as Sales Summary: the last 30 days of orders, against the 30 before.
+        const sales = analytics.salesBySource({ preset: 'Last 30 days' })
+        return buildKpiData(sales.revenue, sales.prior?.revenue ?? sales.revenue, 'currency', 'Attributed revenue from analytics')
+      }
       case 'analytics_total_orders':
         return buildKpiData(
           analytics.chartData.reduce((total, point) => total + point.orders, 0),

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAnalyticsStore, dateRangeLabel, type DateRangeValue } from '@/stores/useAnalytics'
-import { storeToRefs } from 'pinia'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
@@ -14,11 +13,26 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 const store = useAnalyticsStore()
-const { accountMetrics, salesChannels } = storeToRefs(store)
 const toast = useToast()
 
-// Channel attribution has no per-row date, so the range is a labelled reporting-window control.
+// The period's orders, by where they came from. A change on the period before is shown for the
+// last 7 and 30 days, which the 60 days of orders can compare.
 const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
+const sales = computed(() => store.salesBySource(dateRange.value))
+/** A period longer than the orders the account holds: say so, since the totals cover only those. */
+const reachesPastOrders = computed(() => dateRange.value.preset === 'Last 90 days' || dateRange.value.preset === 'This year')
+const salesChannels = computed(() => sales.value.channels)
+
+/** "+8.9%" against the period before, or nothing when there is none to compare. */
+function change(now: number, before: number | undefined): { trend?: string; positive?: boolean; period?: string } {
+  if (!before) return {}
+  const pct = ((now - before) / before) * 100
+  const days = dateRange.value.preset === 'Last 7 days' ? 7 : 30
+  return { trend: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`, positive: pct >= 0, period: `vs. prior ${days} days` }
+}
+const revenueChange = computed(() => change(sales.value.revenue, sales.value.prior?.revenue))
+const ordersChange = computed(() => change(sales.value.orders, sales.value.prior?.orders))
+const avgOrderChange = computed(() => change(avgOrderValue.value, sales.value.prior ? sales.value.prior.revenue / sales.value.prior.orders : undefined))
 
 function exportCsv() {
   downloadCsv('sales-summary', salesChannels.value, [
@@ -27,15 +41,13 @@ function exportCsv() {
     { title: 'Orders', value: 'orders' },
     { title: 'Avg Order', value: (c) => (c.orders ? Math.round(c.revenue / c.orders) : 0) },
     { title: 'Share', value: (c) => `${c.share.toFixed(1)}%` },
-    { title: 'vs. prior', value: (c) => `${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(1)}%` },
+    { title: 'vs. prior', value: (c) => (c.delta === null ? '' : `${c.delta >= 0 ? '+' : ''}${c.delta.toFixed(1)}%`) },
   ])
   toast.success(`Exported ${salesChannels.value.length} rows`)
 }
 
-const totalOrders = computed(() => salesChannels.value.reduce((sum, c) => sum + c.orders, 0))
-const avgOrderValue = computed(() =>
-  totalOrders.value ? accountMetrics.value.totalRevenue / totalOrders.value : 0,
-)
+const totalOrders = computed(() => sales.value.orders)
+const avgOrderValue = computed(() => (totalOrders.value ? sales.value.revenue / totalOrders.value : 0))
 const topChannel = computed(() => salesChannels.value[0])
 const maxRevenue = computed(() => Math.max(...salesChannels.value.map((c) => c.revenue), 1))
 
@@ -75,12 +87,12 @@ const { loading } = useInitialLoad()
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard
           label="Revenue Attributed"
-          :value="currency(accountMetrics.totalRevenue)"
+          :value="currency(sales.revenue)"
           icon="dollar-sign"
           color="primary"
-          trend="+8.3%"
-          :trend-positive="true"
-          period="vs. prior 30 days"
+          :trend="revenueChange.trend"
+          :trend-positive="revenueChange.positive"
+          :period="revenueChange.period"
         />
       </v-col>
       <v-col cols="12" sm="6" md="3">
@@ -88,9 +100,9 @@ const { loading } = useInitialLoad()
           label="Orders"
           :value="totalOrders.toLocaleString()"
           icon="shopping-bag"
-          trend="+5.1%"
-          :trend-positive="true"
-          period="vs. prior 30 days"
+          :trend="ordersChange.trend"
+          :trend-positive="ordersChange.positive"
+          :period="ordersChange.period"
         />
       </v-col>
       <v-col cols="12" sm="6" md="3">
@@ -98,9 +110,9 @@ const { loading } = useInitialLoad()
           label="Avg Order Value"
           :value="currency(avgOrderValue)"
           icon="receipt"
-          trend="+2.4%"
-          :trend-positive="true"
-          period="vs. prior 30 days"
+          :trend="avgOrderChange.trend"
+          :trend-positive="avgOrderChange.positive"
+          :period="avgOrderChange.period"
         />
       </v-col>
       <v-col cols="12" sm="6" md="3">
@@ -118,7 +130,7 @@ const { loading } = useInitialLoad()
       <div class="channel-head">
         <MpSectionHeader
           title="Revenue by Channel"
-          :description="`Attributed revenue, ${dateRangeLabel(dateRange).toLowerCase()}`"
+          :description="`Attributed revenue, ${dateRangeLabel(dateRange).toLowerCase()}${reachesPastOrders ? ' · the orders on record go back 60 days' : ''}`"
         />
       </div>
 
@@ -137,12 +149,14 @@ const { loading } = useInitialLoad()
           <div class="channel-row__value num">{{ currency(c.revenue) }}</div>
           <div class="channel-row__share text-medium-emphasis num">{{ c.share.toFixed(1) }}%</div>
           <div
+            v-if="c.delta !== null"
             class="channel-row__delta num"
             :class="c.delta >= 0 ? 'text-success' : 'text-error'"
           >
             <v-icon size="16">{{ c.delta >= 0 ? 'trending-up' : 'trending-down' }}</v-icon>
             {{ Math.abs(c.delta).toFixed(1) }}%
           </div>
+          <div v-else class="channel-row__delta num text-medium-emphasis">—</div>
         </div>
       </div>
 
@@ -175,9 +189,10 @@ const { loading } = useInitialLoad()
         <template #item.aov="{ item }">{{ currency(item.orders ? item.revenue / item.orders : 0) }}</template>
         <template #item.share="{ item }">{{ item.share.toFixed(1) }}%</template>
         <template #item.delta="{ item }">
-          <span :class="item.delta >= 0 ? 'text-success' : 'text-error'" class="font-weight-medium">
+          <span v-if="item.delta !== null" :class="item.delta >= 0 ? 'text-success' : 'text-error'" class="font-weight-medium">
             {{ item.delta >= 0 ? '+' : '' }}{{ item.delta.toFixed(1) }}%
           </span>
+          <span v-else class="text-medium-emphasis">—</span>
         </template>
       </v-data-table>
       </template>

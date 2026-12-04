@@ -3431,3 +3431,39 @@ total counts the same rows.
 three months ago) fit an audience of 54,000 today, so its balanced matrices were not touched; its
 dates are still fixed. Segment sizes stay typed-in. A contact's own page still generates its order
 list and lifetime value separately from the list's figures.
+
+## One business behind every number, stage 4: reports, Merchandising and channel pages — 2026-12-04
+
+The reports that still stated their own size of business are added up from the same orders,
+contacts and campaigns as everything else.
+
+- **Sales Summary** reads $412,176 from 2,051 orders for the last 30 days, the dashboard's figures
+  (it said $1,250,400 and 22,871). Each order has a source (`src/business/attribution.ts`): a sale at
+  a register is "In store"; a web order is credited to email at a steady share that rises for two
+  weeks after a campaign, up to a ceiling, and otherwise to Direct, Organic search, Paid search,
+  Social or Referral. Channel rows, shares and the change on the previous period are counted from
+  those orders. The date range now filters; the change is shown for the last 7 and 30 days, which the
+  60 days of orders can compare, and a longer range says the orders go back 60 days.
+- **Monthly Totals** is the twelve months before this one (it was seven typed-in rows, January to
+  July, with a few thousand dollars each). A month the orders cover whole is added up from them; an
+  earlier one is the business's usual month for the season (`monthlyTotals`). Subscribers are the
+  subscribed contacts who had joined by the month's end; sends are the campaigns sent in it. The
+  date-range control, which changed the title and nothing else, is gone.
+- **Three campaigns fill August to October** (End of Summer Clearance, Labor Day Ride Sale, Fall
+  Commuter Check); those months had no send at all.
+- **Merchandising** (the store's own channel): revenue, average order and products sold are the last
+  30 days of the store's own orders ($225,826, $201.45, 2,112); it said $486,200. Merchandising
+  Cloud's share of it is unchanged, visits are the business's 92,000, and collection and
+  recommendation revenue rows are scaled to the store's revenue. The fashion channel is unchanged.
+- **A web store's channel page** shows that same report (every web store, a draft one included, read
+  "$842K from 1,284 orders"); a store with no sales shows dashes.
+- **Da Vinci AI page:** "Dynamic Recommendations Revenue" is what Merchandising's recommendation
+  engines took.
+- The "Attributed revenue" dashboard card is Sales Summary's figure. The free-shipping promotion says
+  $150, like the banner and the orders.
+- Tests: `test:business` 24 (email's share and ceiling; an order's source is stable and the shares
+  come out as stated).
+
+**Known until stage 6:** November in Monthly Totals ($409,046) is web orders plus the few in-store
+ones on record, so it reads below October's usual month; in-store sales arrive in stage 6.
+`accountMetrics` and the typed `salesChannels` rows were removed from `useAnalytics`.

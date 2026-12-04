@@ -21,6 +21,7 @@ import {
   type ConnectedCloud,
 } from '@/stores/useSalesChannels'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -139,6 +140,7 @@ const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const retailStore = useRetailStore()
 const commerceStore = useCommerceStore()
+const merchandisingStore = useMerchandisingStore()
 const storeThemesStore = useStoreThemesStore()
 const toast = useToast()
 
@@ -251,11 +253,15 @@ const headerMeta = computed(() => {
 
 const kpiCards = computed<KpiCard[]>(() => {
   if (isWebStore.value) {
+    // The store's own report, the one its Merchandising pages show. (Every web store used to read the
+    // same typed-in revenue and orders, a store still in draft included.) A store with no sales shows none.
+    const sold = channel.value ? merchandisingStore.reportFor(channel.value.id)?.snapshot : undefined
+    const orders = sold?.avgOrderValue ? Math.round(sold.revenue / sold.avgOrderValue) : 0
     return [
-      { label: 'Revenue', value: '$842K', icon: 'trending-up', color: 'commerce', period: 'Last 30 days', trend: '+12%', trendPositive: true },
-      { label: 'Orders', value: '1,284', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days', trend: '+8%', trendPositive: true },
-      { label: 'Conversion', value: formatPercent(3.42), icon: 'mouse-pointer-click', color: 'analytics', period: 'Storefront sessions', trend: '+0.3%', trendPositive: true },
-      { label: 'Sessions', value: '37.6K', icon: 'users', color: 'contacts', period: 'Last 30 days', trend: '+4%', trendPositive: true },
+      { label: 'Revenue', value: sold ? formatCurrency(sold.revenue) : '—', icon: 'trending-up', color: 'commerce', period: 'Last 30 days' },
+      { label: 'Orders', value: sold ? orders.toLocaleString('en-US') : '—', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days' },
+      { label: 'Conversion', value: sold?.visits ? formatPercent((orders / sold.visits) * 100) : '—', icon: 'mouse-pointer-click', color: 'analytics', period: 'Orders per visit' },
+      { label: 'Sessions', value: sold ? sold.visits.toLocaleString('en-US') : '—', icon: 'users', color: 'contacts', period: 'Last 30 days' },
     ]
   }
 

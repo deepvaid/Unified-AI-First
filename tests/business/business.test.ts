@@ -6,6 +6,7 @@ import { ANCHOR_TOTALS, FULFILMENT_STATUSES, ORDER_STATUSES, webOrderFacts } fro
 import { CONTACT_COUNT, FIRST_SHOPPERS, contactFact, contactFacts } from '../../src/business/contacts.ts'
 import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/series.ts'
 import { OTHER_PRODUCTS, productSales } from '../../src/stores/dashboards/productMix.ts'
+import { SOURCES, emailShareByDay, sourceOf } from '../../src/business/attribution.ts'
 
 const facts = webOrderFacts()
 const days = dailyTotals(facts)
@@ -197,6 +198,32 @@ test('a believable number of contacts joined in the last 30 days', () => {
   const joined = contactFacts().filter((contact) => contact.createdDaysAgo < 30).length
   // The "New Signups - 30 Days" segment says 2,341.
   assert.ok(joined > 2100 && joined < 2500, `joined ${joined}`)
+})
+
+// ── Where orders come from ───────────────────────────────────────────────────
+
+test('email is credited with a steady share, and more for two weeks after a campaign, up to a ceiling', () => {
+  const dayRevenue = Array.from({ length: 30 }, () => 14_000)
+  const share = emailShareByDay([{ daysAgo: 10, revenue: 14 * 1_400 }], dayRevenue)
+  assert.equal(share.length, 30)
+  // 1,400 of a 14,000 day on top of the steady 16%, on the day of the send and the 13 after it.
+  for (let daysAgo = 0; daysAgo <= 10; daysAgo++) assert.ok(Math.abs(share[daysAgo]! - 0.26) < 1e-9, String(daysAgo))
+  assert.equal(share[11], 0.16)
+  assert.equal(emailShareByDay([{ daysAgo: 0, revenue: 14 * 100_000 }], [14_000])[0], 0.36, 'never more than the ceiling')
+  assert.equal(emailShareByDay([], [0])[0], 0.16)
+})
+
+test('an order’s source is always the same, and the shares come out as stated', () => {
+  assert.equal(sourceOf(4321, 0.2), sourceOf(4321, 0.2))
+  const tally = new Map<string, number>()
+  for (let id = 61; id < 20_061; id++) tally.set(sourceOf(id, 0.2), (tally.get(sourceOf(id, 0.2)) ?? 0) + 1)
+  assert.deepEqual([...tally.keys()].sort(), [...SOURCES].sort())
+  const share = (source: string) => tally.get(source)! / 20_000
+  assert.ok(near(share('Email'), 0.2, 0.06), `email ${share('Email')}`)
+  assert.ok(near(share('Direct'), 0.8 * 0.34, 0.06), `direct ${share('Direct')}`)
+  assert.ok(near(share('Referral'), 0.8 * 0.09, 0.1), `referral ${share('Referral')}`)
+  // With no email at all, nothing is credited to it.
+  for (let id = 61; id < 500; id++) assert.notEqual(sourceOf(id, 0), 'Email')
 })
 
 // ── Further back than the orders go ──────────────────────────────────────────

@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref, type Ref } from 'vue'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { BRANDS, CATALOGUE, CATEGORIES } from '@/business/catalogue'
+import { BUSINESS } from '@/business/profile'
+import { localDateKey } from '@/utils/localDate'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -737,9 +740,42 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     analyticsByChannel[activeChannelId.value] ?? analyticsByChannel[DEFAULT_CHANNEL_ID]!,
   )
 
-  const moduleAnalytics = computed<MerchModuleAnalytics>(() =>
-    moduleAnalyticsByChannel[activeChannelId.value] ?? moduleAnalyticsByChannel[DEFAULT_CHANNEL_ID]!,
-  )
+  // The store's own channel reports what the store sold: its revenue, average order and products sold
+  // are added up from the last 30 days of its orders (useCommerce), so they are the figures the
+  // channel's page and the dashboards show. Merchandising Cloud's part of it keeps the share it had,
+  // and the collection and recommendation rows are scaled to the store's revenue. (The snapshot was a
+  // typed-in $486,200.)
+  const commerce = useCommerceStore()
+  const ownChannelAnalytics = computed<MerchModuleAnalytics>(() => {
+    const written = moduleAnalyticsByChannel[DEFAULT_CHANNEL_ID]!
+    const now = new Date()
+    const from = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29))
+    const orders = commerce.orders.filter((order) => order.channelId === DEFAULT_CHANNEL_ID && order.date >= from)
+    const revenue = orders.reduce((sum, order) => sum + parseFloat(order.total), 0)
+    const scale = revenue / written.snapshot.revenue
+    const scaled = (amount: number) => Math.round((amount * scale) / 100) * 100
+    return {
+      snapshot: {
+        revenue: Math.round(revenue),
+        mcRevenue: Math.round(revenue * (written.snapshot.mcRevenue / written.snapshot.revenue)),
+        avgOrderValue: orders.length ? Math.round((revenue / orders.length) * 100) / 100 : 0,
+        productsSold: orders.reduce((sum, order) => sum + order.lineItems.reduce((n, line) => n + line.qty, 0), 0),
+        visits: BUSINESS.visits30d,
+        uniqueVisitors: Math.round(BUSINESS.visits30d * (written.snapshot.uniqueVisitors / written.snapshot.visits)),
+      },
+      searchReport: written.searchReport,
+      collectionsReport: { rows: written.collectionsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
+      recommendationsReport: { rows: written.recommendationsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
+    }
+  })
+
+  /** A channel's report, or null for a store that has none (a draft, a store still being set up). */
+  function reportFor(channelId: string): MerchModuleAnalytics | null {
+    if (channelId === DEFAULT_CHANNEL_ID) return ownChannelAnalytics.value
+    return moduleAnalyticsByChannel[channelId] ?? null
+  }
+
+  const moduleAnalytics = computed<MerchModuleAnalytics>(() => reportFor(activeChannelId.value) ?? ownChannelAnalytics.value)
 
   const syncInfo = computed<SyncInfo>(() =>
     syncInfoByChannel[activeChannelId.value] ?? syncInfoByChannel[DEFAULT_CHANNEL_ID]!,
@@ -1263,6 +1299,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     blacklistedProductList,
     analytics,
     moduleAnalytics,
+    reportFor,
+    ownStoreReport: ownChannelAnalytics,
     syncInfo,
     // computed
     activeStore,
