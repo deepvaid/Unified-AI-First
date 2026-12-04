@@ -3,7 +3,7 @@ import { computed, ref, type Ref } from 'vue'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { BRANDS, CATALOGUE, CATEGORIES } from '@/business/catalogue'
-import { BUSINESS } from '@/business/profile'
+import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
 
 /* ── Types ─────────────────────────────────────────────────────── */
@@ -597,7 +597,6 @@ function buildAnalytics(
 }
 
 const analyticsByChannel: Record<string, MerchAnalytics> = {
-  [DEFAULT_CHANNEL_ID]: buildAnalytics(),
   [FASHION_CHANNEL_ID]: buildAnalytics(0.4, 0.09, [11.2, 15.8, 2.1, 3.4]),
 }
 
@@ -737,7 +736,9 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const blacklistedProductList = channelView(allBlacklistedProducts)
 
   const analytics = computed<MerchAnalytics>(() =>
-    analyticsByChannel[activeChannelId.value] ?? analyticsByChannel[DEFAULT_CHANNEL_ID]!,
+    !activeChannelId.value || activeChannelId.value === DEFAULT_CHANNEL_ID
+      ? ownChannelTrend.value
+      : analyticsByChannel[activeChannelId.value] ?? ownChannelTrend.value,
   )
 
   // The store's own channel reports what the store sold: its revenue, average order and products sold
@@ -756,16 +757,70 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const scaled = (amount: number) => Math.round((amount * scale) / 100) * 100
     return {
       snapshot: {
-        revenue: Math.round(revenue),
-        mcRevenue: Math.round(revenue * (written.snapshot.mcRevenue / written.snapshot.revenue)),
+        // The same rounded totals the dashboard's cards show.
+        revenue: ownChannelTrend.value.totalRevenue,
+        mcRevenue: ownChannelTrend.value.merchCloudRevenue,
         avgOrderValue: orders.length ? Math.round((revenue / orders.length) * 100) / 100 : 0,
         productsSold: orders.reduce((sum, order) => sum + order.lineItems.reduce((n, line) => n + line.qty, 0), 0),
-        visits: BUSINESS.visits30d,
-        uniqueVisitors: Math.round(BUSINESS.visits30d * (written.snapshot.uniqueVisitors / written.snapshot.visits)),
+        visits: visitsBetween(0, 30),
+        uniqueVisitors: Math.round(visitsBetween(0, 30) * (written.snapshot.uniqueVisitors / written.snapshot.visits)),
       },
       searchReport: written.searchReport,
       collectionsReport: { rows: written.collectionsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
       recommendationsReport: { rows: written.recommendationsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
+    }
+  })
+
+  /**
+   * The same store's 30 days as the dashboard's Merchandising cards read them: a point a day, and each
+   * figure's change on the 30 days before, all from its orders. (They were a sine curve around $14,000
+   * a day with typed-in changes of +18.4% and +23.7%.)
+   */
+  const ownChannelTrend = computed<MerchAnalytics>(() => {
+    const written = moduleAnalyticsByChannel[DEFAULT_CHANNEL_ID]!.snapshot
+    const mcShareOn = (daysAgo: number) => written.mcRevenue / written.revenue + Math.sin(daysAgo / 5) * 0.03 - daysAgo * 0.0006
+    const now = new Date()
+    const dayKey = (daysAgo: number) => localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
+    const byDay = new Map<string, { revenue: number; orders: number }>()
+    for (const order of commerce.orders) {
+      if (order.channelId !== DEFAULT_CHANNEL_ID) continue
+      const day = byDay.get(order.date) ?? { revenue: 0, orders: 0 }
+      day.revenue += parseFloat(order.total)
+      day.orders += 1
+      byDay.set(order.date, day)
+    }
+    const span = (from: number) => {
+      let revenue = 0, orders = 0, merchCloud = 0
+      const points: MerchAnalytics['revenueTrend'] = []
+      for (let daysAgo = from + 29; daysAgo >= from; daysAgo--) {
+        const day = byDay.get(dayKey(daysAgo)) ?? { revenue: 0, orders: 0 }
+        const driven = day.revenue * mcShareOn(daysAgo)
+        revenue += day.revenue
+        orders += day.orders
+        merchCloud += driven
+        points.push({ date: dayKey(daysAgo), total: Math.round(day.revenue), merchCloud: Math.round(driven) })
+      }
+      return { revenue, orders, merchCloud, points }
+    }
+    const last = span(0)
+    const before = span(30)
+    const change = (current: number, was: number) => (was ? Math.round(((current - was) / was) * 1000) / 10 : 0)
+    const share = (period: typeof last) => (period.revenue ? (period.merchCloud / period.revenue) * 100 : 0)
+    const average = (period: typeof last) => (period.orders ? period.revenue / period.orders : 0)
+    return {
+      totalRevenue: Math.round(last.revenue),
+      merchCloudRevenue: Math.round(last.merchCloud),
+      merchCloudShare: Math.round(share(last) * 10) / 10,
+      avgOrderValue: Math.round(average(last) * 100) / 100,
+      totalRevenueTrend: change(last.revenue, before.revenue),
+      merchCloudRevenueTrend: change(last.merchCloud, before.merchCloud),
+      merchCloudShareTrend: Math.round((share(last) - share(before)) * 10) / 10,
+      avgOrderValueTrend: change(average(last), average(before)),
+      revenueTrend: last.points,
+      contribution: [
+        { label: 'MerchCloud-driven', value: Math.round(last.merchCloud) },
+        { label: 'Other channels', value: Math.round(last.revenue - last.merchCloud) },
+      ],
     }
   })
 

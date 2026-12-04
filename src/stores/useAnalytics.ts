@@ -423,6 +423,27 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     return sources
   })
 
+  /**
+   * The orders placed by someone who had bought before: an earlier order on record, or a history that
+   * began before the 60 days of orders the account holds (the contact has more orders than are on
+   * record). A register sale with no customer on it counts as a first purchase.
+   */
+  const returningOrderIds = computed(() => {
+    const onRecord = new Map<string, number>()
+    for (const order of commerce.orders) onRecord.set(order.customer.email, (onRecord.get(order.customer.email) ?? 0) + 1)
+    const lifetime = new Map(contacts.contacts.map((contact) => [contact.email, contact.orders]))
+    const seen = new Set<string>()
+    const returning = new Set<number>()
+    const oldestFirst = [...commerce.orders].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    for (const order of oldestFirst) {
+      const email = order.customer.email
+      if (!email.includes('@')) continue
+      if (seen.has(email) || (lifetime.get(email) ?? 0) > (onRecord.get(email) ?? 0)) returning.add(order.id)
+      seen.add(email)
+    }
+    return returning
+  })
+
   /** Revenue and orders per source for the orders `inPeriod` accepts. */
   function tallyBySource(inPeriod: (dateKey: string) => boolean): Map<string, { revenue: number; orders: number }> {
     const tally = new Map<string, { revenue: number; orders: number }>()
@@ -863,6 +884,8 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     recurringReports,
     abReports,
     salesBySource,
+    orderSources,
+    returningOrderIds,
     rfmAnalyzed,
     rfmSegments,
     customReports,
