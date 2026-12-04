@@ -3508,3 +3508,7 @@ campaigns and visits, and compare with the real period before.
 **Left:** the deliverability breakdown's complaint and unsubscribe rates are still fixture numbers
 (no send telemetry). Retail's cards are stage 6. Widget titles are saved with a dashboard, so
 "Revenue by channel" still says "Daily" under a weekly line.
+- **Demo sweep** (`scripts/demo-sweep.mjs`): it waits until a page's text has stopped changing before
+  reading it, names the lines that differ after a refresh, and no longer counts "Updated 37m ago"
+  stamps as figures. The dashboard had been flagged in each of the last three sweeps; the cause was
+  those stamps ticking over a minute between the two loads, not a figure changing.
