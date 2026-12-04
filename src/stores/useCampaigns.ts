@@ -185,6 +185,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 31, name: 'Summer Commute Guide — Ride Smarter', folderId: 'cmp-newsletter', status: 'Sent', sentDate: '2026-06-16', listName: 'Newsletter Opt-in', metrics: { sent: 33750, opens: 14980, clicks: 3980, unsubscribes: 84, revenue: 27650.75 } },
     { id: 32, name: 'Fourth of July Flash — 4 Hours, 40% Off', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-07-03', listName: 'Master Subscriber List', metrics: { sent: 47910, opens: 22840, clicks: 8120, unsubscribes: 203, revenue: 79340.00 } },
     { id: 33, name: 'Back to School Ride — Student Deals', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-07-28', listName: 'Master Subscriber List', metrics: { sent: 41230, opens: 17920, clicks: 5610, unsubscribes: 142, revenue: 46180.50 } },
+    // August to October had no send at all, so Monthly Totals showed three months of silence.
+    { id: 34, name: 'End of Summer Clearance — Last Chance', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-08-20', listName: 'Master Subscriber List', metrics: { sent: 44870, opens: 19240, clicks: 6130, unsubscribes: 168, revenue: 61240.00 } },
+    { id: 35, name: 'Labor Day Ride Sale — Weekend Only', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-09-04', listName: 'Master Subscriber List', metrics: { sent: 45010, opens: 20410, clicks: 6920, unsubscribes: 177, revenue: 72680.50 } },
+    { id: 36, name: 'Fall Commuter Check — Lights, Locks & Tune-Ups', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-14', listName: 'Newsletter Opt-in', metrics: { sent: 18432, opens: 8110, clicks: 2540, unsubscribes: 61, revenue: 24310.25 } },
   ]))
 
 /** Applies the terminal status once the wizard's final action ("finalize") runs. */

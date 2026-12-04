@@ -1315,7 +1315,7 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   const promotions = ref<Promotion[]>([
     { id: 1, title: 'Welcome offer', method: 'Order', mechanism: 'Code', code: 'WELCOME20', discountType: 'Percentage', value: 20, salesChannels: ['Online Store'], startDate: '2026-01-01', endDate: '2026-06-30', usage: 342, limit: 1000, status: 'Active' },
-    { id: 2, title: 'Free shipping over $75', description: 'Waives shipping on qualifying orders.', method: 'Order', mechanism: 'Automatic', discountType: 'Fixed', value: 0, salesChannels: ['Online Store', 'POS'], startDate: '2026-01-01', usage: 1204, limit: null, status: 'Active' },
+    { id: 2, title: 'Free shipping over $150', description: 'Waives shipping on qualifying orders.', method: 'Order', mechanism: 'Automatic', discountType: 'Fixed', value: 0, salesChannels: ['Online Store', 'POS'], startDate: '2026-01-01', usage: 1204, limit: null, status: 'Active' },
     { id: 3, title: 'Black Friday 50', method: 'Order', mechanism: 'Code', code: 'BLACKFRI50', discountType: 'Percentage', value: 50, salesChannels: ['Online Store'], startDate: '2025-11-01', endDate: '2025-11-30', usage: 8921, limit: 10000, status: 'Inactive' },
     { id: 4, title: 'Summer save 15', method: 'Product', mechanism: 'Automatic', discountType: 'Percentage', value: 15, salesChannels: ['Online Store', 'Instagram Shop'], startDate: '2026-06-01', endDate: '2026-08-31', usage: 567, limit: 500, status: 'Active' },
     { id: 5, title: 'VIP $30 off', method: 'Order', mechanism: 'Code', code: 'VIP30OFF', discountType: 'Fixed', value: 30, salesChannels: ['Online Store'], startDate: '2026-01-01', endDate: '2026-12-31', usage: 89, limit: 200, status: 'Active' },

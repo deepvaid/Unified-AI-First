@@ -10,6 +10,7 @@ import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { usePlgStore } from '@/stores/usePlg'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 
 const route = useRoute()
 const activeTab = ref<'get-started' | 'dashboard'>(
@@ -19,6 +20,7 @@ const activeTab = ref<'get-started' | 'dashboard'>(
 const accountsStore = useAccountsStore()
 const chatbotStore = useChatbotStore()
 const plg = usePlgStore()
+const merchandising = useMerchandisingStore()
 
 const hasDavinciAi = computed(() => plg.entitlements.davinciAi)
 const aiTokenUsage = computed(() => plg.active.usage.aiTokens)
@@ -108,11 +110,15 @@ const features = [
   },
 ]
 
-const metrics = [
+// What the store's recommendation engines took in the last 30 days, as Merchandising reports it.
+const recommendationsRevenue = computed(() =>
+  merchandising.ownStoreReport.recommendationsReport.rows.reduce((sum, row) => sum + row.revenue, 0))
+
+const metrics = computed(() => [
   { label: 'Avg. Lift via Smart Send', value: '+ 14.2%', color: 'primary', icon: 'trending-up' },
   { label: 'Orders Saved (Churn Prevention)', value: '1,402', color: 'success', icon: 'shopping-cart' },
-  { label: 'Dynamic Recommendations Revenue', value: '$84,300', color: 'info', icon: 'dollar-sign' },
-]
+  { label: 'Dynamic Recommendations Revenue', value: `$${recommendationsRevenue.value.toLocaleString('en-US')}`, color: 'info', icon: 'dollar-sign' },
+])
 </script>
 
 <template>
