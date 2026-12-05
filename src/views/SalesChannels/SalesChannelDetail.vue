@@ -22,6 +22,7 @@ import {
 } from '@/stores/useSalesChannels'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { localDateKey } from '@/utils/localDate'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -211,11 +212,23 @@ const offlineRegisterCount = computed(() => registers.value.filter((register) =>
 const pendingOfflineTransactions = computed(() => registers.value.reduce((sum, register) => sum + register.pendingOfflineTxns, 0))
 const totalRetailSalesToday = computed(() => locations.value.reduce((sum, location) => sum + location.todaysSales, 0))
 const activeStaffMemberCount = computed(() => staff.value.filter((staff) => staff.active).length)
-const averageBasket = computed(() => {
-  const completed = retailTransactions.value.filter((order) => parseFloat(order.total) > 0)
-  if (!completed.length) return 0
-  return completed.reduce((sum, order) => sum + parseFloat(order.total), 0) / completed.length
-})
+// Today's completed sales at these locations, and yesterday's to compare with. (The cards used to
+// count every sale on record as "today" beside typed-in changes.)
+function salesOn(daysAgo: number) {
+  const now = new Date()
+  const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
+  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed')
+  const total = completed.reduce((sum, order) => sum + parseFloat(order.total), 0)
+  return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
+}
+const salesToday = computed(() => salesOn(0))
+const salesYesterday = computed(() => salesOn(1))
+/** "+8.4%" on yesterday, or nothing when yesterday had none. */
+function onYesterday(now: number, was: number): { trend?: string; trendPositive?: boolean } {
+  if (!was) return {}
+  const pct = ((now - was) / was) * 100
+  return { trend: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`, trendPositive: pct >= 0 }
+}
 
 const primaryActionLabel = computed(() => {
   if (!channel.value) return ''
@@ -266,9 +279,9 @@ const kpiCards = computed<KpiCard[]>(() => {
   }
 
   return [
-    { label: 'Sales today', value: formatCurrency(totalRetailSalesToday.value), icon: 'trending-up', color: 'retail', period: 'Linked locations', trend: '+8.4%', trendPositive: true },
-    { label: 'Transactions', value: String(retailTransactions.value.length), icon: 'receipt', color: 'primary', period: 'Today', trend: '+5.2%', trendPositive: true },
-    { label: 'Average basket', value: formatCurrency(averageBasket.value), icon: 'shopping-bag', color: 'commerce', period: 'Per transaction', trend: '+3.1%', trendPositive: true },
+    { label: 'Sales today', value: formatCurrency(totalRetailSalesToday.value), icon: 'trending-up', color: 'retail', period: 'Linked locations · vs yesterday', ...onYesterday(salesToday.value.total, salesYesterday.value.total) },
+    { label: 'Transactions', value: String(salesToday.value.count), icon: 'receipt', color: 'primary', period: 'Today · vs yesterday', ...onYesterday(salesToday.value.count, salesYesterday.value.count) },
+    { label: 'Average basket', value: formatCurrency(salesToday.value.basket), icon: 'shopping-bag', color: 'commerce', period: 'Per transaction today', ...onYesterday(salesToday.value.basket, salesYesterday.value.basket) },
     {
       label: 'Registers online',
       value: `${onlineRegisterCount.value} / ${registers.value.length}`,

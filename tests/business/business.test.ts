@@ -8,6 +8,7 @@ import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/seri
 import { OTHER_PRODUCTS, productSales } from '../../src/stores/dashboards/productMix.ts'
 import { SOURCES, emailShareByDay, sourceOf } from '../../src/business/attribution.ts'
 import { visitsBetween, visitsBy, visitsOn } from '../../src/business/traffic.ts'
+import { STORES, STORE_PRODUCTS, STORE_TAX, saleTotal, storeSaleFacts } from '../../src/business/storeSales.ts'
 
 const facts = webOrderFacts()
 const days = dailyTotals(facts)
@@ -253,6 +254,41 @@ test('a split of visits adds up to the visits, in its stated proportions', () =>
   assert.deepEqual(visitsBy('source', 0, 30).map((part) => part.label).sort(), [...SOURCES].sort())
 })
 
+// ── In-store sales ───────────────────────────────────────────────────────────
+
+test('the stores ring up the business’s in-store revenue, a little less in the 30 days before', () => {
+  const sales = storeSaleFacts()
+  const total = (from: number, to: number) => sales.filter((sale) => sale.daysAgo >= from && sale.daysAgo < to).reduce((sum, sale) => sum + saleTotal(sale), 0)
+  assert.ok(near(total(0, 30), BUSINESS.storeRevenue30d, 0.05), `in store ${total(0, 30)}`)
+  assert.ok(total(30, 60) < total(0, 30))
+  assert.equal(storeSaleFacts(), sales)
+})
+
+test('every store has sales today and every day, in proportion to its size, at its own registers and by its own staff', () => {
+  const sales = storeSaleFacts()
+  assert.ok(near(STORES.reduce((sum, store) => sum + store.share, 0), 1, 0.001))
+  for (const store of STORES) {
+    const own = sales.filter((sale) => sale.locationId === store.id)
+    for (let daysAgo = 0; daysAgo < BUSINESS.historyDays; daysAgo++) assert.ok(own.some((sale) => sale.daysAgo === daysAgo), `${store.id} day ${daysAgo}`)
+    assert.ok(own.every((sale) => store.registers.includes(sale.registerId) && store.staff.includes(sale.staffId)), store.id)
+    assert.ok(own.every((sale) => sale.customerName === undefined || store.members.includes(sale.customerName)), store.id)
+    const taken = own.filter((sale) => sale.daysAgo < 30).reduce((sum, sale) => sum + saleTotal(sale), 0)
+    assert.ok(near(taken, BUSINESS.storeRevenue30d * store.share, 0.12), `${store.id} ${taken}`)
+  }
+})
+
+test('a sale is shelf prices less any markdown, plus tax; refunds and parked sales fall where they can', () => {
+  for (const sale of storeSaleFacts()) {
+    const shelf = sale.lines.reduce((sum, line) => sum + STORE_PRODUCTS[line.product]!.price * line.qty, 0)
+    assert.ok(Math.abs(sale.subtotal - shelf * (1 - sale.discountPct / 100)) < 0.006)
+    assert.ok(Math.abs(sale.gross - sale.subtotal * (1 + STORE_TAX)) < 0.006)
+    assert.ok([0, 10, 15, 20].includes(sale.discountPct))
+    if (sale.status === 'refunded' || sale.status === 'partial_refund') assert.ok(sale.daysAgo > 0)
+    if (sale.status === 'suspended') assert.equal(sale.daysAgo, 0)
+    assert.ok(sale.minute >= 9 * 60 && sale.minute < 20 * 60)
+  }
+})
+
 // ── Further back than the orders go ──────────────────────────────────────────
 
 test('the twelve months before this one end on last month and follow the season', () => {
@@ -262,5 +298,5 @@ test('the twelve months before this one end on last month and follow the season'
   assert.equal(months.at(-1)!.month, '2026-11')
   const byMonth = Object.fromEntries(months.map((m) => [m.month.slice(5), m.revenue]))
   assert.ok(byMonth['06']! > byMonth['01']!, 'midsummer beats January')
-  for (const month of months) assert.ok(near(month.revenue / month.orders, 480_000 / 2798, 0.05), month.month)
+  for (const month of months) assert.ok(near(month.revenue / month.orders, 480_000 / (2040 + 720), 0.05), month.month)
 })

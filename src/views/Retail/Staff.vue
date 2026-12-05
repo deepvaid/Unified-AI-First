@@ -13,10 +13,13 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import type { StaffMember, StaffRole } from '@/stores/useRetail'
 import { STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { formatAgo } from '@/composables/useRelativeTime'
+import { localDateKey } from '@/utils/localDate'
 import { useToast } from '@/composables/useToast'
 
 const store = useRetailStore()
 const commerce = useCommerceStore()
+/** Today's date as the orders hold it, for "Transactions today" (it counted every sale on record). */
+const todayKey = localDateKey(new Date())
 const toast = useToast()
 function showToast(message: string) { toast.info(message) }
 
@@ -263,7 +266,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
             Last login: {{ selectedStaff ? formatAgo(selectedStaff.lastLoginAt) : '—' }}
           </div>
           <div class="text-body-2 text-medium-emphasis">
-            Transactions today: {{ commerce.posOrders.filter((o) => o.pos?.staffId === selectedStaff?.id).length }}
+            Transactions today: {{ commerce.posOrders.filter((o) => o.pos?.staffId === selectedStaff?.id && o.date === todayKey).length }}
           </div>
         </div>
       </MpFormGrid>
