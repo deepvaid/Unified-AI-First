@@ -3467,3 +3467,48 @@ contacts and campaigns as everything else.
 **Known until stage 6:** November in Monthly Totals ($409,046) is web orders plus the few in-store
 ones on record, so it reads below October's usual month; in-store sales arrive in stage 6.
 `accountMetrics` and the typed `salesChannels` rows were removed from `useAnalytics`.
+
+## One business behind every number, stage 5: the dashboard widgets that were invented — 2026-12-05
+
+The dashboard cards that drew a formula or a typed-in list now read the account's orders, contacts,
+campaigns and visits, and compare with the real period before.
+
+- **Visits** (`src/business/traffic.ts`): the storefront's 92,000 visits in 30 days, spread over the
+  days like sales, and split by device, country and source in stated proportions that drift a little.
+  "Sessions by device" reads 92k with each device's real change (it was 1,340 a day, 40k, with
+  typed-in changes); "Sessions by country" is six real weeks (was four sine waves); "Traffic mix" is
+  the visits by source. Merchandising and the store's channel page read the same visits.
+- **Conversion** is the storefront's orders over its visits, 1.2%, on the card, in the metric
+  explorer (day by day) and on the store's channel page (1.22%). It was a fixed 2.6%.
+- **Revenue by channel** is revenue by where the order came from, a point a week, counted from orders
+  (was six sine waves). **Revenue attribution** is the same tally as Sales Summary (was six fixed
+  ratios). "Fastest growing" channel is worked out from the period before, for channels with real
+  volume (it said "Marketplace" whatever happened).
+- **New vs returning** and **Customers over time** use one rule (`returningOrderIds`): an order is a
+  returning customer's when its buyer had bought before it. 53% of the last 30 days' orders.
+  "Customers over time" was each day's revenue divided by $24.
+- **Campaign funnel:** the period's campaigns from send to order: sends, opens and clicks are the
+  campaigns' own, sessions the visits email brought, orders the ones credited to email ($110,163,
+  Sales Summary's Email row). It ended in 10 orders and $4,450.
+- **Live activity** (and the overview's Activity tab): the two newest orders, the last campaign sent,
+  the largest live segment and the busiest journey. It was five invented events.
+- **Needs attention:** orders on hold, products below 20 in stock, open return requests and the next
+  scheduled campaign, counted. It listed products the shop does not sell and an unverified sending
+  domain on an account whose domain is verified; its "View products" link pointed at a route that
+  does not exist.
+- **Da Vinci insights:** the best seller's share of product revenue, email's share of revenue, and
+  the share of orders from returning customers, each from the last 30 days.
+- **Merchandising cards** read the store's own 30 days and their real change ($225,825; they drew a
+  curve around $14,000 a day with typed-in +18.4% and +23.7%).
+- **Real comparisons:** average open and click rate and total sends compare with where they stood
+  when the period began; "Orders" in analytics is Sales Summary's. The revenue goal is the
+  business's monthly figure by the day ($480,000 for 30 days), not $1,000 a day.
+- Tests: `test:business` 26 (visits add up, splits add up and drift as stated).
+
+**Left:** the deliverability breakdown's complaint and unsubscribe rates are still fixture numbers
+(no send telemetry). Retail's cards are stage 6. Widget titles are saved with a dashboard, so
+"Revenue by channel" still says "Daily" under a weekly line.
+- **Demo sweep** (`scripts/demo-sweep.mjs`): it waits until a page's text has stopped changing before
+  reading it, names the lines that differ after a refresh, and no longer counts "Updated 37m ago"
+  stamps as figures. The dashboard had been flagged in each of the last three sweeps; the cause was
+  those stamps ticking over a minute between the two loads, not a figure changing.

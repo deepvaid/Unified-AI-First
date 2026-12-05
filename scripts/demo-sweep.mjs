@@ -66,6 +66,16 @@ async function open(url) {
   await page.goto(BASE + url, { waitUntil: 'load' })
   await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
   await page.waitForTimeout(700)
+  // A dashboard goes on drawing its charts for a few seconds after the network is quiet, and a chart's
+  // axis labels are figures: wait until the page's text has stopped changing (10 seconds at most), or a
+  // page read mid-draw is reported as "figures differ after a refresh".
+  let before = ''
+  for (let tries = 0; tries < 20; tries++) {
+    const now = await page.evaluate(() => (document.querySelector('main') ?? document.body).innerText).catch(() => '')
+    if (now && now === before) break
+    before = now
+    await page.waitForTimeout(500)
+  }
 }
 
 /** In the page: every route with a screen of its own, as a path with the sample ids filled in. */
@@ -111,7 +121,9 @@ function inspect() {
     empty: text.trim().length < 40,
     said,
     testNames: [...new Set([...text.matchAll(/[^\n]*\b(test\w*|lorem|tmp|asdf|qwerty)\b[^\n]*/gi)].map((m) => m[0].trim().slice(0, 70)))].slice(0, 8),
-    figures: (text.match(/[$€£]?\d[\d,]*(\.\d+)?%?/g) ?? []).join(' '),
+    // "Updated 37m ago" is a clock: it ticks between two loads without any figure having changed.
+    figures: (text.replace(/\b\d+\s?(?:s|sec|m|min|h|hr|d)\s+ago\b/g, '').match(/[$€£]?\d[\d,]*(\.\d+)?%?/g) ?? []).join(' '),
+    lines: text.split('\n').filter((line) => /\d/.test(line) && !/\b\d+\s?(?:s|sec|m|min|h|hr|d)\s+ago\b/.test(line)),
     past,
     pageScrollsSideways: document.scrollingElement.scrollWidth > width + 2,
     greyCents: [...main.querySelectorAll('.mp-money__cents')].filter((el) => /^\.?00$/.test(el.textContent.trim())).length,
@@ -159,7 +171,16 @@ for (let i = 0; i < queue.length; i++) {
   if (!LIVE.test(entry.url)) {
     try {
       await open(entry.url)
-      changedOnReload = (await page.evaluate(inspect)).figures !== seen.figures
+      const again = await page.evaluate(inspect)
+      if (again.figures !== seen.figures) {
+        // Say what changed: the first few lines with a figure that read differently on the two loads.
+        const was = seen.lines, now = again.lines
+        const pairs = []
+        for (let k = 0; k < Math.max(was.length, now.length) && pairs.length < 3; k++) {
+          if (was[k] !== now[k]) pairs.push(`“${(was[k] ?? '').slice(0, 50)}” → “${(now[k] ?? '').slice(0, 50)}”`)
+        }
+        changedOnReload = pairs.join(' · ') || true
+      }
     } catch { /* the first reading stands */ }
   }
   // A list's rows lead to detail pages the router could not name an id for.
@@ -168,7 +189,7 @@ for (let i = 0; i < queue.length; i++) {
     seenNames.add(link.route)
     queue.push({ url: link.href.split('#')[0], name: link.route, from: entry.url })
   }
-  const { links, figures, ...rest } = seen
+  const { links, figures, lines, ...rest } = seen
   pages.push({
     ...entry, ...rest, shot,
     landedElsewhere: seen.path !== entry.url.split('?')[0] ? seen.path : null,
@@ -197,7 +218,7 @@ flag('Words that should not be on screen', (p) => p.said && Object.keys(p.said).
 flag('Names that read as test data', (p) => p.testNames?.length, (p) => p.testNames.join(' · '))
 flag('Content past the right edge at 1280 wide', (p) => p.past?.length || p.pageScrollsSideways, (p) => (p.past ?? []).join(' | '))
 flag('A small grey ".00"', (p) => p.greyCents, (p) => `${p.greyCents}`)
-flag('Figures differ after a refresh', (p) => p.changedOnReload)
+flag('Figures differ after a refresh', (p) => p.changedOnReload, (p) => (p.changedOnReload === true ? '' : p.changedOnReload))
 flag('Links to pages that do not exist', (p) => p.deadLinks?.length, (p) => p.deadLinks.join(', '))
 console.log(`\nNot opened (no sample record and no list links to one): ${notVisited.length}`)
 for (const route of notVisited) console.log(`  ${route}`)

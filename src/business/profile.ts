@@ -22,7 +22,11 @@ export const BUSINESS = {
   /** Everyone the account knows, and how many of them can be emailed (the Master Subscriber List). */
   contacts: 54_000,
   subscribers: 45_231,
-  /** Storefront visits over the last 30 days; orders ÷ visits is the conversion rate (about 2.6%). */
+  /**
+   * Visits to the shop's own storefront over the last 30 days (src/business/traffic.ts spreads them
+   * over the days). The Online Store's orders ÷ visits is the conversion rate, about 1.2%: a little
+   * under half the web orders come through marketplaces, which have no storefront visit.
+   */
   visits30d: 92_000,
 } as const
 

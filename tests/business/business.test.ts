@@ -7,6 +7,7 @@ import { CONTACT_COUNT, FIRST_SHOPPERS, contactFact, contactFacts } from '../../
 import { dailyTotals, monthlyTotals, windowTotal } from '../../src/business/series.ts'
 import { OTHER_PRODUCTS, productSales } from '../../src/stores/dashboards/productMix.ts'
 import { SOURCES, emailShareByDay, sourceOf } from '../../src/business/attribution.ts'
+import { visitsBetween, visitsBy, visitsOn } from '../../src/business/traffic.ts'
 
 const facts = webOrderFacts()
 const days = dailyTotals(facts)
@@ -224,6 +225,32 @@ test('an order’s source is always the same, and the shares come out as stated'
   assert.ok(near(share('Referral'), 0.8 * 0.09, 0.1), `referral ${share('Referral')}`)
   // With no email at all, nothing is credited to it.
   for (let id = 61; id < 500; id++) assert.notEqual(sourceOf(id, 0), 'Email')
+})
+
+// ── Visits ───────────────────────────────────────────────────────────────────
+
+test('the last 30 days of visits come to the business’s figure, and the 30 before were a little fewer', () => {
+  const last = visitsBetween(0, 30)
+  const earlier = visitsBetween(30, 60)
+  assert.ok(Math.abs(last - BUSINESS.visits30d) <= 30, `visits ${last}`)
+  assert.ok(earlier < last && earlier > last * 0.9, `earlier ${earlier}`)
+  assert.equal(visitsOn(3), visitsOn(3))
+  assert.equal(visitsBetween(0, 7), [0, 1, 2, 3, 4, 5, 6].reduce((sum, d) => sum + visitsOn(d), 0))
+})
+
+test('a split of visits adds up to the visits, in its stated proportions', () => {
+  for (const split of ['device', 'country', 'source'] as const) {
+    const parts = visitsBy(split, 0, 30)
+    assert.ok(Math.abs(parts.reduce((sum, part) => sum + part.visits, 0) - visitsBetween(0, 30)) <= parts.length, split)
+  }
+  const device = visitsBy('device', 0, 30)
+  assert.equal(device[0]!.label, 'Mobile')
+  assert.ok(near(device[0]!.visits / visitsBetween(0, 30), 0.62, 0.05))
+  // Mobile's share is growing, desktop's shrinking.
+  const share = (label: string, from: number, to: number) => visitsBy('device', from, to).find((part) => part.label === label)!.visits / visitsBetween(from, to)
+  assert.ok(share('Mobile', 0, 30) > share('Mobile', 30, 60))
+  assert.ok(share('Desktop', 0, 30) < share('Desktop', 30, 60))
+  assert.deepEqual(visitsBy('source', 0, 30).map((part) => part.label).sort(), [...SOURCES].sort())
 })
 
 // ── Further back than the orders go ──────────────────────────────────────────
