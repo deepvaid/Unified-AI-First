@@ -45,13 +45,16 @@ export interface MonthTotal {
   orders: number
 }
 
+/** What an in-store sale comes to on average (src/business/storeSales.ts rings them up at about this). */
+const IN_STORE_SALE = 100
+
 /**
  * The twelve months up to and including the one before `today`'s, oldest first, for a report that
  * looks further back than the 60 days of orders the app holds. A month is the business's usual
  * revenue, shaped by the season and a little smaller the further back it is (the shop is growing).
  */
 export function monthlyTotals(today: Date, months = 12): MonthTotal[] {
-  const perOrder = REVENUE_30D / (BUSINESS.webRevenue30d / BUSINESS.averageWebOrder + BUSINESS.storeRevenue30d / 95)
+  const perOrder = REVENUE_30D / (BUSINESS.webRevenue30d / BUSINESS.averageWebOrder + BUSINESS.storeRevenue30d / IN_STORE_SALE)
   return Array.from({ length: months }, (_, i) => {
     const back = months - i
     const date = new Date(today.getFullYear(), today.getMonth() - back, 1)
