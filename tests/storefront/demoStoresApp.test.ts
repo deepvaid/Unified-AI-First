@@ -256,13 +256,13 @@ test('what the app before the registry saved in a browser is read under the same
   assert.deepEqual(app.chatbot.conversationsFor(101).filter((chat) => chat.id.startsWith('live-')).map((chat) => chat.id), ['live-1795102046839'])
   assert.equal(app.channels.channels.find((channel) => channel.id === VH)?.webStore?.merchandiseConnected, true)
   assert.ok(app.merch.searchRulesFor(VH).synonyms.some((synonym) => synonym.queries.includes('knackered')))
-  // The announcement saved without a store is Vitaheal's.
-  assert.ok(app.emails.campaigns.some((email) => email.id === 34))
+  // The announcement saved without a store is Vitaheal's. (Its id, 34, is also a sample campaign since master added three, so match the tag too.)
+  assert.ok(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG))
   assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), saved)
 
   assert.equal(app.demoStores.restore(VH), true)
   await settle()
-  assert.equal(app.emails.campaigns.some((email) => email.id === 34), false)
+  assert.equal(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG), false)
   assert.equal(app.commerce.products.find((product) => product.id === 2001)?.name, 'Unwind')
   assert.deepEqual(keptKeys(), [VH_SEED])
 })

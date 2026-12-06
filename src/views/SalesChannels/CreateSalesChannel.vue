@@ -336,7 +336,7 @@ const reviewRows = computed(() => {
     <MpWizardStepCard
       v-else
       title="Review sales channel"
-      description="Check the details, then create the channel."
+      description="Check the details below, then create the channel."
     >
       <dl class="mp-label-value">
         <div v-for="row in reviewRows" :key="row.label">

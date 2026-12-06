@@ -133,6 +133,48 @@ interface Kind {
 }
 
 const KINDS: Kind[] = [
+  // What the demo account's shop sells (src/business/catalogue.ts), ahead of the general kinds:
+  // a "helmet" or an "e-bike" is its own thing here, not a piece of outdoor gear.
+  {
+    id: 'e-scooter', code: 'SCT', noun: 'electric scooter',
+    test: /\b(?:electric|folding|kids|off-road)\s+scooters?\b|\be-?scooters?\b/i,
+    categories: ['Electric Scooters'], tag: 'Scooters',
+    purpose: 'made for getting across town without the traffic',
+    features: ['a motor with range for the daily commute', 'a frame that folds in seconds', 'front and rear lights built in'],
+    subtitle: 'Your commute, minus the traffic', typicalPrice: '449',
+  },
+  {
+    id: 'e-bike', code: 'EBK', noun: 'e-bike',
+    test: /\be-?bikes?\b|\belectric bi(?:ke|cycle)s?\b/i,
+    categories: ['E-Bikes'], tag: 'E-bikes',
+    purpose: 'made for longer rides with less effort',
+    features: ['pedal assist that flattens the hills', 'a removable battery you can charge indoors', 'hydraulic disc brakes'],
+    subtitle: 'Go further with less effort', typicalPrice: '1499',
+  },
+  {
+    id: 'helmet', code: 'HLM', noun: 'helmet',
+    test: /\bhelmets?\b/i,
+    categories: ['Helmets'], tag: 'Helmets', sizes: 'apparel',
+    purpose: 'made to be worn on every ride',
+    features: ['a light shell that absorbs impact', 'a dial that sets the fit in seconds', 'vents that keep you cool'],
+    subtitle: 'Protection you will want to wear', typicalPrice: '65',
+  },
+  {
+    id: 'ride-light', code: 'LGT', noun: 'light',
+    test: /\b(?:front|rear|tail|head|bike|scooter|brake)[- ]lights?\b|\blight sets?\b/i,
+    categories: ['Safety & Lights'], tag: 'Lights',
+    purpose: 'made to keep you seen after dark',
+    features: ['a beam drivers notice from a distance', 'a USB-C battery that lasts the week', 'a mount that fits any bar or post'],
+    subtitle: 'Be seen on every ride', typicalPrice: '45',
+  },
+  {
+    id: 'ride-lock', code: 'LCK', noun: 'lock',
+    test: /\b(?:folding|cable|chain|u|d)[- ]locks?\b/i,
+    categories: ['Accessories'], tag: 'Locks',
+    purpose: 'made to keep your ride where you left it',
+    features: ['hardened steel that resists cutting', 'a bracket that carries it on the frame', 'two keys in the box'],
+    subtitle: 'Security that travels with you', typicalPrice: '55',
+  },
   {
     id: 'trail-shoe', code: 'TRL', noun: 'trail running shoe',
     test: /\b(?:trail|hiking)\b[^.,;]*?\b(?:shoes?|runners?|sneakers?|boots?|trainers?)\b/i,
@@ -648,6 +690,13 @@ function normaliseCategories(preferred: string[], vocab: CatalogVocab): string[]
 
 /** When no product kind matches, a category can still be read off the name. Catalog names. */
 const CATEGORY_CUES: { category: string; test: RegExp }[] = [
+  // The scooter shop's own categories; a catalogue without them skips these (inferCategories).
+  { category: 'Electric Scooters', test: /\b(?:electric|folding|kids|off-road)\s+scooters?\b|\be-?scooters?\b/i },
+  { category: 'E-Bikes', test: /\be-?bikes?\b|\belectric bi(?:ke|cycle)s?\b/i },
+  { category: 'Helmets', test: /\bhelmets?\b/i },
+  { category: 'Parts & Service', test: /\b(?:tyres?|tires?|inner tubes?|brake pads?|chargers?|batter(?:y|ies)|tune-?up|repair|sealant)\b/i },
+  { category: 'Safety & Lights', test: /\b(?:lights?|reflective|hi-?vis|knee|elbow|wrist)\b/i },
+  { category: 'Accessories', test: /\b(?:locks?|bells?|mounts?|bags?|straps?|covers?|panniers?|pumps?|gloves|gift cards?)\b/i },
   { category: 'Electronics', test: /\b(?:phone|iphone|tv|qled|oled|laptop|tablet|kindle|camera|gopro|headphones?|earbuds?|speakers?|charger|charging|usb(?:-c)?|bluetooth|tracker|thermostat|doorbell|smart|hue|robot|roomba|monitor)\b/i },
   { category: 'Apparel', test: /\b(?:shoes?|sneakers?|trainers?|air max|runners?|boots?|jeans|leggings|pants|shorts|shirt|tee|sweater|hoodie|jacket|vest|fleece|dress|skirt|socks?|luggage|carry-on|backpack)\b/i },
   { category: 'Home & Kitchen', test: /\b(?:kitchen|mixer|blender|cooker|pot|oven|pan|skillet|knife|mug|tumbler|kettle|espresso|coffee|sous vide|vacuum|mattress|pillow|towel|candle|lamp|grill)\b/i },
@@ -658,11 +707,18 @@ const CATEGORY_CUES: { category: string; test: RegExp }[] = [
 
 /** The categories a product fits: its kind's, or — for a kind with none — what its name suggests. */
 function inferCategories(kind: Kind, text: string, vocab: CatalogVocab): string[] {
-  if (kind.categories.length) return normaliseCategories(kind.categories, vocab)
-  return CATEGORY_CUES
+  const fromName = (): string[] => CATEGORY_CUES
     .filter((cue) => cue.test.test(text) && (!vocab.categories.length || hasCategory(vocab.categories, cue.category)))
     .slice(0, 2)
     .map((cue) => normaliseCategories([cue.category], vocab)[0]!)
+  if (!kind.categories.length) return fromName()
+  // A kind filed where this catalogue has no category (a reflective vest is "Apparel", and a scooter
+  // shop has none) is read off its name instead, before a category the shop does not have is suggested.
+  if (vocab.categories.length && !kind.categories.some((c) => hasCategory(vocab.categories, c))) {
+    const named = fromName()
+    if (named.length) return named
+  }
+  return normaliseCategories(kind.categories, vocab)
 }
 
 function hasCategory(list: string[], name: string): boolean {
@@ -796,7 +852,7 @@ export function generateCreateDraft(brief: string, vocab: CatalogVocab): Catalog
     return {
       ok: false,
       code: 'unclear',
-      message: 'Say what the product is and what it’s called — for example “a ceramic mug called Morning Ritual, $24”.',
+      message: 'Say what the product is and what it’s called — for example “a commuter helmet called Halo Lite, $79”.',
       steps: CREATE_STEPS,
     }
   }
@@ -904,7 +960,7 @@ export function generateEnrichDraft(
     }
   }
 
-  // "Nike Air Max 270 - Black/White" reads better in copy as "Nike Air Max 270".
+  // "Halocap Kids Helmet - Sky Blue" reads better in copy as "Halocap Kids Helmet".
   const displayName = name.split(/\s+[-–|]\s+/)[0]?.trim() || name
   const matched = detectKind(snapshot.description) ?? detectKind(name)
   const kind = matched?.kind ?? GENERIC

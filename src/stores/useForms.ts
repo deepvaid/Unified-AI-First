@@ -306,7 +306,7 @@ export const useFormsStore = defineStore('forms', () => {
       subscriptionListIds: ['promo', 'newsletter'], domains: ['mystore.com'],
     }),
     mkForm({
-      id: 77, name: 'Logged-in opt-in test', type: 'Embedded', builderType: 'Drag and Drop',
+      id: 77, name: 'Logged-in opt-in', type: 'Embedded', builderType: 'Drag and Drop',
       status: 'Published', enabled: true, folderId: null,
       updated: '2025-12-19T04:16:00Z', createdAt: '2025-12-19T04:14:00Z', publishedAt: '2025-12-19T04:20:00Z',
       headline: 'Stay in the loop', buttonLabel: 'Sign up',

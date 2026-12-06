@@ -7,7 +7,7 @@
  * re-seeds on each load while this state persists, so the summary is
  * re-projected whenever an account activates.
  *
- * Persisted per account under `mp.maropay.v1:<accountId>`. Never persisted:
+ * Persisted per account under `mp.maropay.v2:<accountId>`. Never persisted:
  * step-up tokens, full bank numbers (only last four digits reach state),
  * document contents, and the reviewer's failure switches.
  */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -38,7 +38,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.salesToday),
       icon: 'trending-up',
       color: 'retail',
-      trend: `${k.salesTrend}% vs yesterday`,
+      trend: `${k.salesTrend >= 0 ? '+' : ''}${k.salesTrend}% vs yesterday`,
       trendPositive: k.salesTrend >= 0,
       period: store.isAllLocations ? 'All locations' : store.activeLocation.name,
     },
@@ -47,7 +47,7 @@ const kpis = computed(() => {
       value: String(k.txnCountToday),
       icon: 'receipt',
       color: 'primary',
-      trend: `${k.txnTrend}% vs yesterday`,
+      trend: `${k.txnTrend >= 0 ? '+' : ''}${k.txnTrend}% vs yesterday`,
       trendPositive: k.txnTrend >= 0,
       period: 'Completed today',
     },
@@ -56,7 +56,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.avgBasket),
       icon: 'shopping-bag',
       color: 'analytics',
-      trend: `${k.avgBasketTrend}% vs yesterday`,
+      trend: `${k.avgBasketTrend >= 0 ? '+' : ''}${k.avgBasketTrend}% vs yesterday`,
       trendPositive: k.avgBasketTrend >= 0,
       period: 'Per transaction',
     },
@@ -102,12 +102,13 @@ interface TodoItem {
   path: string
 }
 
-const todos = ref<TodoItem[]>([
-  { id: 't1', title: 'Pair your first register',     desc: 'Open the POS app on a tablet and follow the pairing flow', done: true,  path: '/registers' },
+// Read from the account where it can be: a store with sales has run its test transaction.
+const todos = computed<TodoItem[]>(() => [
+  { id: 't1', title: 'Pair your first register',     desc: 'Open the POS app on a tablet and follow the pairing flow', done: store.registerList.length > 0, path: '/registers' },
   { id: 't2', title: 'Add at least 1 staff member',   desc: 'Set up PIN-based sign-in for staff',                       done: true,  path: '/staff' },
-  { id: 't3', title: 'Choose a receipt template',     desc: 'Pick or customise what your receipts print',               done: false, path: '/receipts' },
-  { id: 't4', title: 'Pair a payment terminal',       desc: 'Connect Stripe Reader or enable Tap to Pay',               done: false, path: '/hardware' },
-  { id: 't5', title: 'Run a test transaction',        desc: 'Process a $0.01 sale to verify end-to-end',                done: false, path: '/pos-preview' },
+  { id: 't3', title: 'Choose a receipt template',     desc: 'Pick or customise what your receipts print',               done: Object.keys(store.receiptAssignments).length > 0, path: '/receipts' },
+  { id: 't4', title: 'Pair a payment terminal',       desc: 'Connect Stripe Reader or enable Tap to Pay',               done: false, path: '/payments' },
+  { id: 't5', title: 'Run a test transaction',        desc: 'Process a $0.01 sale to verify end-to-end',                done: commerce.posOrders.length > 0, path: '/pos-preview' },
 ])
 
 const todoProgress = computed(() => {
@@ -117,7 +118,7 @@ const todoProgress = computed(() => {
 
 function onTodoClick(todo: TodoItem) {
   if (todo.path) go(todo.path)
-  else toast.info('Coming soon')
+  else toast.info('Not available yet.')
 }
 
 /* ── Recent activity ────────────────────────────────────────── */

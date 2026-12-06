@@ -146,7 +146,7 @@ function doDelete() {
           v-model="form.imageLabel"
           label="Image label *"
           placeholder="Describes the banner artwork"
-          :hint="store.ownData ? 'A short name for the artwork, shown in this list' : 'Stands in for the artwork upload in this prototype'"
+          :hint="store.ownData ? 'A short name for the artwork, shown in this list' : 'Describes the artwork for screen readers'"
           persistent-hint
         />
         <v-text-field

@@ -28,6 +28,8 @@ import {
 } from '@/stores/useSalesChannels'
 import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { localDateKey } from '@/utils/localDate'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -156,6 +158,7 @@ const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const retailStore = useRetailStore()
 const commerceStore = useCommerceStore()
+const merchandisingStore = useMerchandisingStore()
 const storeThemesStore = useStoreThemesStore()
 const demoStores = useDemoStores()
 const toast = useToast()
@@ -278,11 +281,23 @@ const offlineRegisterCount = computed(() => registers.value.filter((register) =>
 const pendingOfflineTransactions = computed(() => registers.value.reduce((sum, register) => sum + register.pendingOfflineTxns, 0))
 const totalRetailSalesToday = computed(() => locations.value.reduce((sum, location) => sum + location.todaysSales, 0))
 const activeStaffMemberCount = computed(() => staff.value.filter((staff) => staff.active).length)
-const averageBasket = computed(() => {
-  const completed = retailTransactions.value.filter((order) => parseFloat(order.total) > 0)
-  if (!completed.length) return 0
-  return completed.reduce((sum, order) => sum + parseFloat(order.total), 0) / completed.length
-})
+// Today's completed sales at these locations, and yesterday's to compare with. (The cards used to
+// count every sale on record as "today" beside typed-in changes.)
+function salesOn(daysAgo: number) {
+  const now = new Date()
+  const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
+  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed')
+  const total = completed.reduce((sum, order) => sum + parseFloat(order.total), 0)
+  return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
+}
+const salesToday = computed(() => salesOn(0))
+const salesYesterday = computed(() => salesOn(1))
+/** "+8.4%" on yesterday, or nothing when yesterday had none. */
+function onYesterday(now: number, was: number): { trend?: string; trendPositive?: boolean } {
+  if (!was) return {}
+  const pct = ((now - was) / was) * 100
+  return { trend: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`, trendPositive: pct >= 0 }
+}
 
 const primaryActionLabel = computed(() => {
   if (!channel.value) return ''
@@ -332,18 +347,31 @@ const kpiCards = computed<KpiCard[]>(() => {
     ]
   }
   if (isWebStore.value) {
+    // The store's own report, the one its Merchandising pages show. (Every web store used to read the
+    // same typed-in revenue and orders, a store still in draft included.) A store with no sales shows none.
+    const sold = channel.value ? merchandisingStore.reportFor(channel.value.id)?.snapshot : undefined
+    const orders = sold?.avgOrderValue ? Math.round(sold.revenue / sold.avgOrderValue) : 0
+    if (!sold && demoFacts.value) {
+      // A demo store has no Merchandising report: it shows the figures a sales person quotes for it.
+      return [
+        { label: 'Revenue', value: demoFacts.value.revenue, icon: 'trending-up', color: 'commerce', period: 'Last 30 days', trend: '+12%', trendPositive: true },
+        { label: 'Orders', value: '1,284', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days', trend: '+8%', trendPositive: true },
+        { label: 'Conversion', value: formatPercent(3.42), icon: 'mouse-pointer-click', color: 'analytics', period: 'Storefront sessions', trend: '+0.3%', trendPositive: true },
+        { label: 'Sessions', value: '37.6K', icon: 'users', color: 'contacts', period: 'Last 30 days', trend: '+4%', trendPositive: true },
+      ]
+    }
     return [
-      { label: 'Revenue', value: demoFacts.value?.revenue ?? '$842K', icon: 'trending-up', color: 'commerce', period: 'Last 30 days', trend: '+12%', trendPositive: true },
-      { label: 'Orders', value: '1,284', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days', trend: '+8%', trendPositive: true },
-      { label: 'Conversion', value: formatPercent(3.42), icon: 'mouse-pointer-click', color: 'analytics', period: 'Storefront sessions', trend: '+0.3%', trendPositive: true },
-      { label: 'Sessions', value: '37.6K', icon: 'users', color: 'contacts', period: 'Last 30 days', trend: '+4%', trendPositive: true },
+      { label: 'Revenue', value: sold ? formatCurrency(sold.revenue) : '—', icon: 'trending-up', color: 'commerce', period: 'Last 30 days' },
+      { label: 'Orders', value: sold ? orders.toLocaleString('en-US') : '—', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days' },
+      { label: 'Conversion', value: sold?.visits ? formatPercent((orders / sold.visits) * 100) : '—', icon: 'mouse-pointer-click', color: 'analytics', period: 'Orders per visit' },
+      { label: 'Sessions', value: sold ? sold.visits.toLocaleString('en-US') : '—', icon: 'users', color: 'contacts', period: 'Last 30 days' },
     ]
   }
 
   return [
-    { label: 'Sales today', value: formatCurrency(totalRetailSalesToday.value), icon: 'trending-up', color: 'retail', period: 'Linked locations', trend: '+8.4%', trendPositive: true },
-    { label: 'Transactions', value: String(retailTransactions.value.length), icon: 'receipt', color: 'primary', period: 'Today', trend: '+5.2%', trendPositive: true },
-    { label: 'Average basket', value: formatCurrency(averageBasket.value), icon: 'shopping-bag', color: 'commerce', period: 'Per transaction', trend: '+3.1%', trendPositive: true },
+    { label: 'Sales today', value: formatCurrency(totalRetailSalesToday.value), icon: 'trending-up', color: 'retail', period: 'Linked locations · vs yesterday', ...onYesterday(salesToday.value.total, salesYesterday.value.total) },
+    { label: 'Transactions', value: String(salesToday.value.count), icon: 'receipt', color: 'primary', period: 'Today · vs yesterday', ...onYesterday(salesToday.value.count, salesYesterday.value.count) },
+    { label: 'Average basket', value: formatCurrency(salesToday.value.basket), icon: 'shopping-bag', color: 'commerce', period: 'Per transaction today', ...onYesterday(salesToday.value.basket, salesYesterday.value.basket) },
     {
       label: 'Registers online',
       value: `${onlineRegisterCount.value} / ${registers.value.length}`,
@@ -1197,7 +1225,7 @@ function locationRoleText(locationId: string) {
               <div class="retail-widget-header__title">Business information</div>
               <div class="retail-widget-header__sub">Legal, contact, and channel details</div>
             </div>
-            <v-btn v-if="!isDemoStore" size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Business information edit prototype entry point.')">
+            <v-btn v-if="!isDemoStore" size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Editing business information is not available yet.')">
               Edit
             </v-btn>
           </div>
@@ -1216,7 +1244,7 @@ function locationRoleText(locationId: string) {
                 <strong>Favicon</strong>
                 <span>100 x 100 px, square · Not uploaded yet</span>
               </div>
-              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload prototype entry point.')">
+              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload is not available yet.')">
                 Upload
               </v-btn>
             </div>

@@ -234,7 +234,9 @@ function clearAllFilters() {
 
 // Table
 const headers = [
-  { title: 'Contact', key: 'contact', sortable: true },
+  // The cell draws the name and email itself; `value` is what a search and a sort on this column read.
+  // Without it a search by name or email found nobody.
+  { title: 'Contact', key: 'contact', sortable: true, value: (c: Contact) => `${c.firstName} ${c.lastName} ${c.email}` },
   { title: 'Company', key: 'company', hideBelow: 'lg' as const },
   { title: 'Tags', key: 'tags', sortable: false, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status' },
@@ -631,7 +633,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
               <span v-if="importFileName" class="text-body-2">{{ importFileName }}</span>
               <span v-else class="text-body-2 text-medium-emphasis">No file chosen</span>
               <v-spacer />
-              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent>
+              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent="toast.info('The example file is not available yet.')">
                 Example file
               </v-btn>
             </div>

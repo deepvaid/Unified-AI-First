@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
+import { formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
@@ -422,7 +423,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                   </MpKpiCard>
                 </v-col>
                 <v-col cols="6" lg="3"><MpKpiCard label="Ideal Response Time" :value="detail.idealResponseTime" icon="clock" color="info" class="h-100" /></v-col>
-                <v-col cols="6" lg="3"><MpKpiCard label="Lifetime Value" :value="`$${detail.lifetimeValue.toLocaleString()}`" icon="banknote" color="success" sub-stat="vs. $310 average" class="h-100" /></v-col>
+                <v-col cols="6" lg="3"><MpKpiCard label="Lifetime Value" :value="formatCurrencyCents(detail.lifetimeValue)" icon="banknote" color="success" sub-stat="vs. $310 average" class="h-100" /></v-col>
                 <v-col cols="6" lg="3"><MpKpiCard label="Number of Orders" :value="contact.orders" icon="shopping-cart" color="secondary" :sub-stat="`vs. average ${detail.avgOrders} orders`" class="h-100" /></v-col>
               </v-row>
 
@@ -430,7 +431,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
               <v-card flat border rounded="lg" class="dc-card">
                 <MpSectionHeader title="Customer Engagement (Last 7 days)">
                   <template #actions>
-                    <v-btn variant="text" prepend-icon="list-filter" size="small">Filters</v-btn>
+                    <v-btn variant="text" prepend-icon="list-filter" size="small" @click="toast.info('Filters are not available yet.')">Filters</v-btn>
                   </template>
                 </MpSectionHeader>
 
@@ -484,7 +485,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 <!-- Orders / SMS engagement -->
                 <div v-else class="mb-5">
                   <div class="text-body-2 text-medium-emphasis pa-4 text-center">
-                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} — coming soon
+                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} is not available yet
                   </div>
                 </div>
 
@@ -544,7 +545,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                     </div>
                   </div>
                   <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none">Re-send Campaign</v-btn>
+                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending a campaign is not available yet.')">Re-send Campaign</v-btn>
                   <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
                 </v-card>
               </div>
@@ -561,7 +562,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                     </div>
                   </div>
                   <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none">Re-send</v-btn>
+                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending is not available yet.')">Re-send</v-btn>
                   <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
                 </v-card>
               </div>

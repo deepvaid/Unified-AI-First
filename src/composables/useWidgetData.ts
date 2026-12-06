@@ -16,6 +16,9 @@ import {
   TREND_PREVIOUS,
 } from '@/components/dashboards/dotted/dottedChartMath'
 import type {
+  DashboardActivityItem,
+  DashboardAttentionItem,
+  DashboardInsightItem,
   DashboardFilterState,
   DashboardMetricUnit,
   DashboardWidget,
@@ -23,6 +26,13 @@ import type {
   DashboardTableColumn,
 } from '@/stores/dashboards/types'
 import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
+import { parseLocalDateKey } from '@/utils/localDate'
+import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
+import { IN_STORE, SOURCES } from '@/business/attribution'
+import { REVENUE_30D } from '@/business/profile'
+import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
+import { STORE_PRODUCTS } from '@/business/storeSales'
+import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
 
 function formatNumber(value: number, unit: DashboardMetricUnit): string {
@@ -48,6 +58,9 @@ interface DateWindow {
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+/** Order dates are date-only local keys ("2026-09-29") — see parseLocalDateKey. */
+const orderDate = (order: { date?: string }): Date => parseLocalDateKey(order.date)
 
 function startOfDay(date: Date): Date {
   const next = new Date(date)
@@ -260,14 +273,6 @@ function bucketDaily<T>(
   return { cur, prev }
 }
 
-/** Deterministic series shaped like `template`, centered on `mid` (± spread/2). */
-function wobbleSeries(template: number[], mid: number, spread: number): number[] {
-  const mx = Math.max(...template)
-  const mn = Math.min(...template)
-  const d = mx - mn || 1
-  return template.map((v) => mid * (1 - spread / 2 + spread * ((v - mn) / d)))
-}
-
 function signedPct(current: number, previous: number): { text: string; positive: boolean } {
   if (!previous) return { text: 'New in range', positive: current >= 0 }
   const delta = ((current - previous) / previous) * 100
@@ -290,6 +295,12 @@ function comparisonVsLabels(filters: DashboardFilterState, days: number): { vsLa
 
 function shortDate(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+/** "Jul 28" for a campaign's send date ("07-28" read like an ID, with no year). */
+function sendLabel(sentDate: string | null | undefined): string {
+  const date = parseLocalDateKey(sentDate)
+  return Number.isNaN(date.getTime()) ? '--' : shortDate(date)
 }
 
 /** "12am" … "11pm" — the hourly axis for a one-day window. */
@@ -332,12 +343,90 @@ export function useWidgetData(
     const filters = toValue(filtersRef)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
+    /** A contact who was already in the audience when the period on screen began. */
+    const joinedBeforeWindow = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt) < dateWindow.currentStart
+    /** A campaign that had already gone out when the period on screen began. */
+    const sentBeforeWindow = (campaign: { sentDate: string | null }) => parseLocalDateKey(campaign.sentDate) < dateWindow.currentStart
+    const sentInWindow = (campaign: { sentDate: string | null }) => {
+      const sent = parseLocalDateKey(campaign.sentDate)
+      return sent >= dateWindow.currentStart && sent <= dateWindow.currentEnd
+    }
+
+    // The period on screen as days ago (0 is today), for what is kept by days ago and not as dated
+    // rows: visits (src/business/traffic.ts). The period before it starts where this one ends.
+    const windowFrom = Math.round((startOfDay(new Date()).getTime() - startOfDay(dateWindow.currentEnd).getTime()) / MS_PER_DAY)
+    const windowTo = windowFrom + days
+    /** Orders on the shop's own storefront: the ones a visit can become. */
+    const storefrontOrders = <T extends { channelType: string }>(orders: T[]): T[] => orders.filter((order) => order.channelType === 'web_store')
+    const conversion = (orders: number, visits: number): number => (visits ? (orders / visits) * 100 : 0)
+    /** Where an order came from (the one attribution, useAnalytics). */
+    const sourceOf = (order: { id: number }): string => analytics.orderSources.get(order.id) ?? 'Direct'
+    const SOURCE_ORDER: string[] = [...SOURCES, IN_STORE]
+    /** Revenue per source across `orders`. */
+    const revenueBySource = (orders: Array<{ id: number; total: string }>): Map<string, number> => {
+      const totals = new Map<string, number>()
+      orders.forEach((order) => totals.set(sourceOf(order), (totals.get(sourceOf(order)) ?? 0) + parseFloat(order.total)))
+      return totals
+    }
+
+    // Retail: the registers' sales in the stores in view (Retail's location switch), in the period on
+    // screen and the one before. The cards used to take every order, web ones included, times 0.42 or
+    // 1.6, under the label "Newmarket, AKL" whichever store was in view.
+    const retailLabel = retail.isAllLocations ? 'All stores' : retail.activeLocation.name
+    const retailSales = () => sliceRecordsByWindow(
+      commerce.posOrders.filter((order) => retail.scopedLocationIds.includes(order.pos?.locationId ?? '')),
+      orderDate,
+      dateWindow,
+    )
+    type Sale = (typeof commerce.orders)[number]
+    const completed = (sales: Sale[]) => sales.filter((sale) => sale.status === 'Completed')
+    const taken = (sales: Sale[]) => sales.reduce((sum, sale) => sum + parseFloat(sale.total), 0)
+    const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
+    const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
+    /** What the shop made on the completed sales: what each line sold for, less what it cost. */
+    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + sale.lineItems.reduce(
+      (lines, line) => lines + line.qty * (parseFloat(line.price) * (1 - line.discountPct / 100) - (costOf.get(line.sku) ?? 0)), 0), 0)
+    /** What markdowns at the till took off, and the shelf value they came off. */
+    const markdownsOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => {
+      sale.lineItems.forEach((line) => {
+        sum.shelf += line.qty * parseFloat(line.price)
+        sum.off += line.qty * parseFloat(line.price) * (line.discountPct / 100)
+      })
+      return sum
+    }, { shelf: 0, off: 0 })
+    const retailKpi = (current: number, previous: number, unit: DashboardMetricUnit, helper: string) =>
+      ({ ...buildKpiData(current, pickPreviousValue(filters, current, previous), unit, helper), location: retailLabel }) as DashboardWidgetData
+
+    /**
+     * What has just happened in the account, from its own records: the two newest orders, the last
+     * campaign sent, the largest live segment and the busiest journey. Only the "minutes ago" on the
+     * orders is a clock rather than data. (These were five invented events: "Spring Refresh", order
+     * "#A-29481", "Maya Lin".)
+     */
+    const liveActivity = (): DashboardActivityItem[] => {
+      const items: DashboardActivityItem[] = []
+      const [newest, second] = commerce.orders
+      const order = (id: string, placed: typeof newest, ago: string) => {
+        if (placed) items.push({ id, tag: 'order', icon: 'shopping-cart', eyebrow: `Order placed · ${ago}`, title: `${placed.orderNumber} · ${placed.customer.name}`, meta: formatCurrencyCents(parseFloat(placed.total)) })
+      }
+      order('a-order-1', newest, '2m ago')
+      const lastSent = campaigns.campaigns
+        .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+        .sort((a, b) => (b.sentDate ?? '').localeCompare(a.sentDate ?? ''))[0]
+      if (lastSent) items.push({ id: 'a-campaign', tag: 'email', icon: 'mail', eyebrow: `Campaign sent · ${sendLabel(lastSent.sentDate)}`, title: lastSent.name, meta: `${formatNumber(lastSent.metrics.sent, 'count')} recipients` })
+      order('a-order-2', second, '9m ago')
+      const segment = [...contacts.segments].filter((s) => s.type === 'Dynamic' && s.status === 'Active').sort((a, b) => b.count - a.count)[0]
+      if (segment) items.push({ id: 'a-segment', tag: 'audience', icon: 'users', eyebrow: 'Segment recalculated · today', title: segment.name, meta: `${formatNumber(segment.count, 'count')} contacts` })
+      const journey = [...campaigns.journeys].filter((j) => j.status === 'Active').sort((a, b) => (b.enrolled - b.completed) - (a.enrolled - a.completed))[0]
+      if (journey) items.push({ id: 'a-journey', tag: 'automation', icon: 'zap', eyebrow: 'Journey running', title: journey.name, meta: `${formatNumber(journey.enrolled - journey.completed, 'count')} in flow` })
+      return items
+    }
 
     switch (widget.metricId) {
       // Revenue matrix: weekday rows × week columns, reshaped from the same
       // daily buckets the revenue KPI sparkline uses.
       case 'commerce_revenue_heatmap': {
-        const { cur } = bucketDaily(commerce.orders, (order) => new Date(order.date ?? ''), (order) => parseFloat(order.total), dateWindow)
+        const { cur } = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
         const weekCount = Math.max(1, Math.ceil(days / 7))
         const rows = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         const cells = rows.map(() => new Array<number>(weekCount).fill(0))
@@ -387,21 +476,21 @@ export function useWidgetData(
         } as DashboardWidgetData
       }
       case 'commerce_revenue': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const currentRevenue = ranges.current.reduce((total, order) => total + parseFloat(order.total), 0)
         const previousRevenue = ranges.previous.reduce((total, order) => total + parseFloat(order.total), 0)
         const kpi = buildKpiData(currentRevenue, pickPreviousValue(filters, currentRevenue, previousRevenue), 'currency', 'Gross revenue in the selected period')
-        const { cur } = bucketDaily(commerce.orders, (order) => new Date(order.date ?? ''), (order) => parseFloat(order.total), dateWindow)
+        const { cur } = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
         return { ...kpi, sparkline: cur } as DashboardWidgetData
       }
       case 'commerce_orders': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const kpi = buildKpiData(ranges.current.length, pickPreviousValue(filters, ranges.current.length, ranges.previous.length), 'count', 'Orders placed in the selected period')
-        const { cur } = bucketDaily(commerce.orders, (order) => new Date(order.date ?? ''), () => 1, dateWindow)
+        const { cur } = bucketDaily(commerce.orders, orderDate, () => 1, dateWindow)
         return { ...kpi, sparkline: cur } as DashboardWidgetData
       }
       case 'commerce_aov': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const current = ranges.current.length
           ? ranges.current.reduce((total, order) => total + parseFloat(order.total), 0) / ranges.current.length
           : 0
@@ -409,7 +498,6 @@ export function useWidgetData(
           ? ranges.previous.reduce((total, order) => total + parseFloat(order.total), 0) / ranges.previous.length
           : 0
         const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Average order value for the current period')
-        const orderDate = (order: (typeof commerce.orders)[number]) => new Date(order.date ?? '')
         const revenueByDay = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow).cur
         const ordersByDay = bucketDaily(commerce.orders, orderDate, () => 1, dateWindow).cur
         return {
@@ -418,12 +506,14 @@ export function useWidgetData(
         } as DashboardWidgetData
       }
       case 'commerce_conversion_rate': {
-        // TODO(mock): replace with real sessions/conversion data when a traffic source exists.
-        return buildKpiData(2.6, pickPreviousValue(filters, 2.6, 2.42), 'percent', 'Sessions that converted to an order')
+        // The storefront's orders against its visits (it was a fixed 2.6% against 2.42%).
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
+        const current = conversion(storefrontOrders(ranges.current).length, visitsBetween(windowFrom, windowTo))
+        const previous = conversion(storefrontOrders(ranges.previous).length, visitsBetween(windowTo, windowTo + days))
+        return buildKpiData(current, pickPreviousValue(filters, current, previous), 'percent', 'Storefront visits that became an order')
       }
       case 'commerce_revenue_over_time': {
         // One point per calendar day (the old per-order points made the x-axis lie).
-        const orderDate = (order: (typeof commerce.orders)[number]) => new Date(order.date ?? '')
         const { cur, prev } = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
         const revenueSeries: DashboardWidgetData = {
           kind: 'series',
@@ -438,10 +528,12 @@ export function useWidgetData(
         return revenueSeries
       }
       case 'commerce_revenue_by_channel': {
+        // The order's real sales channel inside the dashboard's window — `id % channels.length`
+        // invented an even split and ignored the date range. Amazon / eBay read as "Marketplace".
         const channels = ['Online Store', 'Instagram Shop', 'Marketplace', 'POS']
         const totals = new Map<string, number>(channels.map((channel) => [channel, 0]))
-        commerce.orders.forEach((order) => {
-          const channel = channels[order.id % channels.length] ?? 'Online Store'
+        sliceRecordsByWindow(commerce.orders, orderDate, dateWindow).current.forEach((order) => {
+          const channel = channels.includes(order.salesChannel) ? order.salesChannel : 'Marketplace'
           totals.set(channel, (totals.get(channel) ?? 0) + parseFloat(order.total))
         })
         return buildSeriesData(channels, channels.map((channel) => totals.get(channel) ?? 0), 'currency', 'Revenue')
@@ -453,7 +545,8 @@ export function useWidgetData(
           .map((order) => ({
             order: order.orderNumber,
             customer: order.customer.name,
-            total: `$${order.total}`,
+            // With the thousands separator, as Sales Orders writes it: this read "$1180.00".
+            total: formatCurrencyCents(Number(order.total)),
             status: order.status ?? 'Unknown',
           }))
         return buildTableData(
@@ -468,34 +561,37 @@ export function useWidgetData(
       }
       case 'marketing_open_rate': {
         const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.length
-          ? sentCampaigns.reduce((total, campaign) => total + (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100, 0) / sentCampaigns.length
-          : 0
-        const kpi = buildKpiData(current, current - 1.8, 'percent', 'Average open rate across sent campaigns')
+        const current = averageRate(sentCampaigns.map((campaign) => campaign.metrics), openRate)
+        // Against the average as it stood when the period began (it was "current minus 1.8").
+        const before = sentCampaigns.filter(sentBeforeWindow)
+        const previous = before.length ? averageRate(before.map((campaign) => campaign.metrics), openRate) : current
+        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'percent', 'Average open rate across sent campaigns')
         const perCampaign = [...sentCampaigns]
           .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
-          .map((campaign) => (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100)
+          .map((campaign) => openRate(campaign.metrics))
         return { ...kpi, sparkline: perCampaign } as DashboardWidgetData
       }
       case 'marketing_click_rate': {
         const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.length
-          ? sentCampaigns.reduce((total, campaign) => total + (campaign.metrics.clicks / Math.max(campaign.metrics.opens, 1)) * 100, 0) / sentCampaigns.length
-          : 0
-        return buildKpiData(current, current - 1.2, 'percent', 'Average click-through rate across sent campaigns')
+        const current = averageRate(sentCampaigns.map((campaign) => campaign.metrics), clickRate)
+        const before = sentCampaigns.filter(sentBeforeWindow)
+        const previous = before.length ? averageRate(before.map((campaign) => campaign.metrics), clickRate) : current
+        return buildKpiData(current, pickPreviousValue(filters, current, previous), 'percent', 'Average click rate across sent campaigns')
       }
       case 'marketing_sends': {
-        const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent')
-        const current = sentCampaigns.reduce((total, campaign) => total + campaign.metrics.sent, 0)
-        return buildKpiData(current, current * 0.92, 'count', 'Delivered campaign sends')
+        // Every campaign that has gone out, one still sending included: the same total as Email Campaigns.
+        // Against what had gone out when the period began (it was a fixed 92%).
+        const current = campaigns.campaigns.reduce((total, campaign) => total + campaign.metrics.sent, 0)
+        const previous = campaigns.campaigns.filter((campaign) => campaign.sentDate && sentBeforeWindow(campaign)).reduce((total, campaign) => total + campaign.metrics.sent, 0)
+        return buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Campaign sends')
       }
       case 'marketing_open_rate_over_time': {
         const sentCampaigns = [...campaigns.campaigns]
           .filter((campaign) => campaign.status === 'Sent')
           .sort((left, right) => (left.sentDate ?? '').localeCompare(right.sentDate ?? ''))
           .slice(-7)
-        const labels = sentCampaigns.map((campaign) => campaign.sentDate?.slice(5) ?? '--')
-        const values = sentCampaigns.map((campaign) => (campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100)
+        const labels = sentCampaigns.map((campaign) => sendLabel(campaign.sentDate))
+        const values = sentCampaigns.map((campaign) => openRate(campaign.metrics))
         return buildSeriesData(labels, values, 'percent', 'Open Rate')
       }
       case 'marketing_campaign_revenue': {
@@ -517,7 +613,7 @@ export function useWidgetData(
           .map((campaign) => ({
             campaign: campaign.name,
             status: campaign.status,
-            openRate: `${((campaign.metrics.opens / Math.max(campaign.metrics.sent, 1)) * 100).toFixed(1)}%`,
+            openRate: formatRate(openRate(campaign.metrics)),
             revenue: formatNumber(campaign.metrics.revenue, 'currency'),
           }))
         // dimension 'table' (shadcn Overview seed) opts into a real table with a
@@ -536,17 +632,21 @@ export function useWidgetData(
           rows,
         )
       }
-      case 'analytics_total_revenue':
-        return buildKpiData(analytics.accountMetrics.totalRevenue, analytics.accountMetrics.totalRevenue * 0.89, 'currency', 'Attributed revenue from analytics')
-      case 'analytics_total_orders':
-        return buildKpiData(
-          analytics.chartData.reduce((total, point) => total + point.orders, 0),
-          analytics.chartData.reduce((total, point) => total + point.orders, 0) * 0.9,
-          'count',
-          'Orders summarized in analytics',
-        )
-      case 'analytics_active_subscribers':
-        return buildKpiData(analytics.accountMetrics.activeSubscribers, analytics.accountMetrics.activeSubscribers * 0.96, 'count', 'Current active audience')
+      case 'analytics_total_revenue': {
+        // The same figure as Sales Summary: the last 30 days of orders, against the 30 before.
+        const sales = analytics.salesBySource({ preset: 'Last 30 days' })
+        return buildKpiData(sales.revenue, sales.prior?.revenue ?? sales.revenue, 'currency', 'Attributed revenue from analytics')
+      }
+      case 'analytics_total_orders': {
+        // The same figure as Sales Summary: the last 30 days of orders, against the 30 before.
+        const sales = analytics.salesBySource({ preset: 'Last 30 days' })
+        return buildKpiData(sales.orders, sales.prior?.orders ?? sales.orders, 'count', 'Orders summarized in analytics')
+      }
+      case 'analytics_active_subscribers': {
+        // The subscribed contacts, counted (this card used to say 450,000 beside a list of 45,231).
+        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+        return buildKpiData(subscribed.length, subscribed.filter(joinedBeforeWindow).length, 'count', 'Current active audience')
+      }
       case 'analytics_sends_over_time':
         return buildSeriesData(
           analytics.chartData.map((point) => point.date),
@@ -554,20 +654,26 @@ export function useWidgetData(
           'count',
           'Sends',
         )
+      // Compared with the audience as it stood when the period began: the contacts who had joined by then.
       case 'contacts_total':
-        return buildKpiData(contacts.contacts.length, contacts.contacts.length * 0.94, 'count', 'Total audience records')
+        return buildKpiData(contacts.contacts.length, contacts.contacts.filter(joinedBeforeWindow).length, 'count', 'Total audience records')
       case 'contacts_subscribed': {
-        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
-        return buildKpiData(subscribed, subscribed * 0.93, 'count', 'Subscribed contacts in the audience')
+        const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+        return buildKpiData(subscribed.length, subscribed.filter(joinedBeforeWindow).length, 'count', 'Subscribed contacts in the audience')
       }
       case 'contacts_growth': {
-        const sorted = [...contacts.contacts].sort((left, right) => (left.createdAt ?? '').localeCompare(right.createdAt ?? ''))
-        const recent = sorted.slice(-7)
+        // Audience size at the end of each day: everyone signed up before the window plus the
+        // running total inside it. This used to plot the index 1…7 — a straight line whatever
+        // the data said.
+        const signedUp = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt)
+        const before = contacts.contacts.filter(joinedBeforeWindow).length
+        const { cur } = bucketDaily(contacts.contacts, signedUp, () => 1, dateWindow)
+        let running = before
         return buildSeriesData(
-          recent.map((contact) => (contact.createdAt ?? '').slice(5) || '--'),
-          recent.map((_contact, index) => index + 1),
+          windowPointLabels(dateWindow),
+          cur.map((added) => (running += added)),
           'count',
-          'Contacts',
+          'Total contacts',
         )
       }
       case 'contacts_top_segments': {
@@ -600,13 +706,10 @@ export function useWidgetData(
         return buildKpiData(rate, rate - 2.5, 'percent', 'Closed tickets as a share of total tickets')
       }
       case 'service_ticket_volume': {
-        const sorted = [...tickets.visibleTickets].sort((left, right) => (left.createdAt ?? '').localeCompare(right.createdAt ?? '')).slice(-7)
-        return buildSeriesData(
-          sorted.map((ticket) => new Date(ticket.createdAt ?? '').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
-          sorted.map((_ticket, index) => index + 1),
-          'count',
-          'Tickets',
-        )
+        // Tickets created per day inside the window (was the index 1…7, unrelated to the data).
+        const created = (ticket: { createdAt?: string }) => new Date(ticket.createdAt ?? '')
+        const { cur } = bucketDaily(tickets.visibleTickets, created, () => 1, dateWindow)
+        return buildSeriesData(windowPointLabels(dateWindow), cur, 'count', 'Tickets created')
       }
       case 'service_recent_tickets': {
         const rows = [...tickets.visibleTickets]
@@ -653,12 +756,14 @@ export function useWidgetData(
         } as DashboardWidgetData
       }
       case 'service_tickets_by_channel': {
-        const channels = ['Email', 'Inbound call', 'Walk in']
-        const counts = channels.map((_channel, i) => {
-          const base = tickets.visibleTickets.length
-          return Math.round(base * ([0.55, 0.3, 0.15][i] ?? 0))
+        // Tally the tickets' real channel — this used to split the ticket count 55/30/15.
+        const channelCounts = new Map<string, number>()
+        tickets.visibleTickets.forEach((t) => {
+          const channel = t.channel || 'Unspecified'
+          channelCounts.set(channel, (channelCounts.get(channel) ?? 0) + 1)
         })
-        return buildSeriesData(channels, counts, 'count', 'Tickets')
+        const labels = Array.from(channelCounts.keys())
+        return buildSeriesData(labels, labels.map((label) => channelCounts.get(label) ?? 0), 'count', 'Tickets')
       }
       case 'service_tickets_by_type': {
         const typeCounts = new Map<string, number>()
@@ -679,10 +784,10 @@ export function useWidgetData(
         return {
           kind: 'series',
           unit: 'count',
-          labels: sentCampaigns.map((c) => c.sentDate?.slice(5) ?? '--'),
+          labels: sentCampaigns.map((c) => sendLabel(c.sentDate)),
           series: [
             { name: 'Sent', data: sentCampaigns.map((c) => c.metrics.sent) },
-            { name: 'Delivered', data: sentCampaigns.map((c) => Math.round(c.metrics.sent * 0.97)) },
+            { name: 'Delivered', data: sentCampaigns.map((c) => delivered(c.metrics.sent)) },
           ],
         }
       }
@@ -695,9 +800,9 @@ export function useWidgetData(
             campaign: c.name,
             status: c.status,
             sent: formatNumber(c.metrics.sent, 'count'),
-            delivered: formatNumber(Math.round(c.metrics.sent * 0.97), 'count'),
-            opens: `${((c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100).toFixed(0)}%`,
-            clicks: `${((c.metrics.clicks / Math.max(c.metrics.opens, 1)) * 100).toFixed(0)}%`,
+            delivered: formatNumber(delivered(c.metrics.sent), 'count'),
+            opens: formatRate(openRate(c.metrics)),
+            clicks: formatRate(clickRate(c.metrics)),
             revenue: formatNumber(c.metrics.revenue, 'currency'),
           }))
         return buildTableData(
@@ -718,7 +823,7 @@ export function useWidgetData(
           .filter((c) => c.status === 'Sent')
           .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))
           .slice(-7)
-        const labels = sentCampaigns.map((c) => c.sentDate?.slice(5) ?? '--')
+        const labels = sentCampaigns.map((c) => sendLabel(c.sentDate))
         const values = sentCampaigns.map((c) => c.metrics.revenue)
         return buildSeriesData(labels, values, 'currency', 'Revenue')
       }
@@ -801,104 +906,70 @@ export function useWidgetData(
           ],
         )
       }
-      case 'marketing_live_activity': {
-        return {
-          kind: 'activity',
-          items: [
-            { id: 'a1', tag: 'email', icon: 'mail', eyebrow: 'Campaign sent · 2m ago', title: 'Spring Refresh — Segment A', meta: '12,408 recipients' },
-            { id: 'a2', tag: 'order', icon: 'shopping-cart', eyebrow: 'Order placed · 6m ago', title: '#A-29481 · Maya Lin', meta: '$248.00' },
-            { id: 'a3', tag: 'audience', icon: 'users', eyebrow: 'Segment updated · 14m ago', title: 'VIP repeat buyers', meta: '+312 contacts' },
-            { id: 'a4', tag: 'automation', icon: 'zap', eyebrow: 'Automation triggered · 22m ago', title: 'Cart abandoned — Step 2', meta: '84 in flow' },
-            { id: 'a5', tag: 'order', icon: 'shopping-cart', eyebrow: 'Order placed · 31m ago', title: '#A-29479 · Theo Park', meta: '$1,120.00' },
-          ],
-        }
-      }
+      case 'marketing_live_activity':
+        return { kind: 'activity', items: liveActivity() }
       case 'retail_revenue': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Retail revenue from POS')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(taken(sales.current), taken(sales.previous), 'currency', 'Retail revenue from POS')
       }
       case 'retail_sale_count': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const current = Math.round(ranges.current.length * 1.6)
-        const previous = Math.round(ranges.previous.length * 1.6)
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Completed POS sales')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(completed(sales.current).length, completed(sales.previous).length, 'count', 'Completed POS sales')
       }
       case 'retail_customer_count': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const uniqueCustomers = new Set(ranges.current.map((o) => o.customer.name)).size
-        const previousUnique = new Set(ranges.previous.map((o) => o.customer.name)).size
-        const current = Math.max(uniqueCustomers, 1) * 2
-        const previous = Math.max(previousUnique, 1) * 2
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Unique retail customers')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        // Customers the register knows by name; a walk-in is not counted.
+        const named = (list: Sale[]) => new Set(list.filter((sale) => sale.customer.name !== 'Walk-in customer').map((sale) => sale.customer.name)).size
+        const sales = retailSales()
+        return retailKpi(named(sales.current), named(sales.previous), 'count', 'Named retail customers')
       }
       case 'retail_gross_profit': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.36 * 0.42
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.36 * 0.42
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Revenue minus COGS')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(profitOn(sales.current), profitOn(sales.previous), 'currency', 'Revenue minus COGS')
       }
       case 'retail_discounted': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.034
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.034
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Discount value applied')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(markdownsOn(sales.current).off, markdownsOn(sales.previous).off, 'currency', 'Discount value applied')
       }
       case 'retail_discounted_pct': {
-        const current = 3.33
-        const previous = 1.78
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'percent', 'Share of revenue lost to discounts')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const share = (list: Sale[]) => { const m = markdownsOn(list); return m.shelf ? (m.off / m.shelf) * 100 : 0 }
+        return retailKpi(share(sales.current), share(sales.previous), 'percent', 'Share of revenue lost to discounts')
       }
       case 'retail_avg_sale_value': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (o) => new Date(o.date ?? ''), dateWindow)
-        const totalCurrent = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const saleCountCurrent = Math.max(Math.round(ranges.current.length * 1.6), 1)
-        const totalPrevious = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const saleCountPrevious = Math.max(Math.round(ranges.previous.length * 1.6), 1)
-        const current = totalCurrent / saleCountCurrent
-        const previous = totalPrevious / saleCountPrevious
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Average basket value')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const average = (list: Sale[]) => (completed(list).length ? taken(completed(list)) / completed(list).length : 0)
+        return retailKpi(average(sales.current), average(sales.previous), 'currency', 'Average basket value')
       }
       case 'retail_avg_items_per_sale': {
-        const current = 1.95
-        const previous = 1.0
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Average items per sale')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const average = (list: Sale[]) => (completed(list).length ? itemsIn(completed(list)) / completed(list).length : 0)
+        return retailKpi(average(sales.current), average(sales.previous), 'count', 'Average items per sale')
       }
       case 'retail_sales_today': {
         const k = retail.kpis
-        return buildKpiData(k.salesToday, pickPreviousValue(filters, k.salesToday, k.salesYesterday), 'currency', 'Sales today across all stores')
+        return buildKpiData(k.salesToday, pickPreviousValue(filters, k.salesToday, k.salesYesterday), 'currency', `Sales today · ${retailLabel.toLowerCase()}`)
       }
       case 'retail_avg_basket': {
         const k = retail.kpis
         const previous = k.avgBasket / (1 + k.avgBasketTrend / 100)
-        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, previous), 'currency', 'Average basket per transaction')
+        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, previous), 'currency', 'Average basket per transaction today')
       }
       case 'retail_returns_today': {
         const k = retail.kpis
-        return buildKpiData(k.returnsToday, pickPreviousValue(filters, k.returnsToday, Math.round(k.returnsToday * 0.85)), 'count', 'Refunds and partial refunds today')
+        return buildKpiData(k.returnsToday, pickPreviousValue(filters, k.returnsToday, k.returnsYesterday), 'count', 'Refunds and partial refunds today')
       }
       case 'retail_sales_by_location': {
+        // The stores that sell, in the period on screen (it added up every sale on record).
+        const inPeriod = completed(sliceRecordsByWindow(commerce.posOrders, orderDate, dateWindow).current)
         const rows = retail.locationList
-          .map((loc) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.locationId === loc.id && o.status === 'Completed')
-            return { label: loc.name, value: sales.reduce((s, o) => s + parseFloat(o.total), 0) }
-          })
+          .map((loc) => ({ label: loc.name, value: taken(inPeriod.filter((o) => o.pos?.locationId === loc.id)) }))
+          .filter((row) => row.value > 0)
           .sort((a, b) => b.value - a.value)
-        return buildSeriesData(rows.map((r) => r.label), rows.map((r) => r.value), 'currency', 'Revenue')
+        return buildSeriesData(rows.map((r) => r.label), rows.map((r) => Math.round(r.value)), 'currency', 'Revenue')
       }
       case 'retail_top_skus': {
         const tally = new Map<string, { count: number; revenue: number }>()
-        commerce.posOrders.forEach((o) => {
-          if (o.status !== 'Completed') return
+        completed(retailSales().current).forEach((o) => {
           o.lineItems.forEach((li) => {
             const row = tally.get(li.sku) ?? { count: 0, revenue: 0 }
             row.count += li.qty
@@ -920,9 +991,10 @@ export function useWidgetData(
         )
       }
       case 'retail_top_associates': {
+        const inPeriod = completed(retailSales().current)
         const rows = retail.staffList
           .map((a) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.staffId === a.id && o.status === 'Completed')
+            const sales = inPeriod.filter((o) => o.pos?.staffId === a.id)
             return {
               staff: a.name,
               role: STAFF_ROLE_LABELS[a.role],
@@ -987,59 +1059,52 @@ export function useWidgetData(
         return buildSeriesData(data.map((d) => d.label), data.map((d) => d.value), 'currency', 'Revenue')
       }
       case 'demo_channel_trend': {
-        // Deterministic multi-series demo (6 channels) — exercises all palette colors + a legend.
-        const points = Math.min(Math.max(days, 6), 12)
-        const labels = Array.from({ length: points }, (_, i) => `W${i + 1}`)
-        const channels = [
-          { name: 'Direct', base: 8200, amp: 900, phase: 0 },
-          { name: 'Email', base: 6400, amp: 1200, phase: 1 },
-          { name: 'Paid Search', base: 5200, amp: 800, phase: 2 },
-          { name: 'Social', base: 3800, amp: 1400, phase: 3 },
-          { name: 'Organic', base: 4600, amp: 700, phase: 4 },
-          { name: 'Referral', base: 2400, amp: 600, phase: 5 },
-        ]
-        const channelSeries = channels.map((c) => ({
-          name: c.name,
-          data: labels.map((_, i) => Math.round(c.base + c.amp * Math.sin((i + c.phase) * 0.6) + i * 60)),
-        }))
-        // "Compare" view (widget.type === 'bar'): one total bar per channel,
-        // summed from the same generated points so both views always agree.
+        // Revenue by where the order came from, a point a week (a day for a short period), counted
+        // from the orders. It was six sine waves around typed-in bases.
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
+        const online = ranges.current.filter((order) => order.channelType !== 'offline_store')
+        // "Compare" view (widget.type === 'bar'): one bar per source for the whole period.
         if (widget.type === 'bar') {
+          const totals = revenueBySource(online)
           return {
             kind: 'series',
             unit: 'currency',
-            labels: channelSeries.map((s) => s.name),
-            series: [{ name: 'Revenue', data: channelSeries.map((s) => s.data.reduce((total, value) => total + value, 0)) }],
+            labels: [...SOURCES],
+            series: [{ name: 'Revenue', data: SOURCES.map((source) => Math.round(totals.get(source) ?? 0)) }],
           }
         }
+        // Whole weeks ending today; a part week at the start is left out, or the line would open on a dip.
+        const span = days >= 14 ? 7 : 1
+        const points = Math.floor(days / span)
+        const firstDay = dateWindow.currentEnd.getTime() - (points * span - 1) * MS_PER_DAY
+        const series = SOURCES.map((source) => ({ name: source as string, data: new Array<number>(points).fill(0) }))
+        online.forEach((order) => {
+          const index = Math.floor((startOfDay(orderDate(order)).getTime() - startOfDay(new Date(firstDay)).getTime()) / (span * MS_PER_DAY))
+          const line = series[SOURCES.indexOf(sourceOf(order) as (typeof SOURCES)[number])]
+          if (line && index >= 0 && index < points) line.data[index] = (line.data[index] ?? 0) + parseFloat(order.total)
+        })
+        series.forEach((line) => { line.data = line.data.map((value) => Math.round(value)) })
         return {
           kind: 'series',
           unit: 'currency',
-          labels,
-          series: channelSeries,
+          labels: Array.from({ length: points }, (_, index) => shortDate(new Date(firstDay + index * span * MS_PER_DAY))),
+          series,
         }
       }
       case 'demo_channel_mix': {
-        // Single-series 6-slice donut — every slice recolors with the palette.
-        const mix = [
-          { label: 'Direct', value: 31 },
-          { label: 'Email', value: 24 },
-          { label: 'Paid Search', value: 17 },
-          { label: 'Social', value: 12 },
-          { label: 'Organic', value: 10 },
-          { label: 'Referral', value: 6 },
-        ]
+        // Where the storefront's visits come from in the period (src/business/traffic.ts), as shares.
+        const visits = visitsBy('source', windowFrom, windowTo)
+        const total = visits.reduce((sum, part) => sum + part.visits, 0) || 1
         return {
           kind: 'series',
           unit: 'percent',
-          labels: mix.map((m) => m.label),
-          series: [{ name: 'Share', data: mix.map((m) => m.value) }],
+          labels: visits.map((part) => part.label),
+          series: [{ name: 'Share', data: visits.map((part) => Math.round((part.visits / total) * 1000) / 10) }],
         }
       }
       case 'overview_metric_explorer': {
         // Composite KPI-strip + chart payload. Always daily buckets (grain is
         // intentionally ignored, like the standalone KPI widgets).
-        const orderDate = (order: (typeof commerce.orders)[number]) => new Date(order.date ?? '')
         const revenue = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
         const orderCounts = bucketDaily(commerce.orders, orderDate, () => 1, dateWindow)
         const compareOff = filters.comparison === 'none'
@@ -1052,9 +1117,13 @@ export function useWidgetData(
         const aovPrev = orderPrevTotal ? revPrevTotal / orderPrevTotal : 0
         const aovSeries = (rev: number[], counts: number[], fallback: number) =>
           rev.map((value, index) => ((counts[index] ?? 0) > 0 ? value / (counts[index] ?? 1) : fallback))
-        // TODO(mock): conversion pair mirrors commerce_conversion_rate until a traffic source exists.
-        const conv = 2.6
-        const convPrev = 2.42
+        // The same conversion as the standalone card: storefront orders against visits, day by day.
+        const storeCounts = bucketDaily(storefrontOrders(commerce.orders), orderDate, () => 1, dateWindow)
+        const conv = conversion(storeCounts.cur.reduce((a, b) => a + b, 0), visitsBetween(windowFrom, windowTo))
+        const convPrev = conversion(storeCounts.prev.reduce((a, b) => a + b, 0), visitsBetween(windowTo, windowTo + days))
+        // One point a day, oldest first; a single day is drawn by the hour, where the day's rate is all there is.
+        const convSeries = (counts: number[], lastDayAgo: number, whole: number) =>
+          counts.length === days ? counts.map((orders, index) => conversion(orders, visitsOn(lastDayAgo + days - 1 - index))) : counts.map(() => whole)
 
         const deltaOf = (current: number, previous: number) => {
           if (compareOff) return { text: '', positive: true }
@@ -1062,7 +1131,7 @@ export function useWidgetData(
         }
         const convDelta = compareOff
           ? { text: '', positive: true }
-          : { text: `${conv >= convPrev ? '+' : '−'}${Math.abs(conv - convPrev).toFixed(1)} pp`, positive: conv >= convPrev }
+          : { text: `${conv >= convPrev ? '+' : '−'}${Math.abs(conv - convPrev).toFixed(2)} pp`, positive: conv >= convPrev }
 
         return {
           kind: 'metric_explorer',
@@ -1090,24 +1159,42 @@ export function useWidgetData(
             },
             {
               key: 'conv', label: 'Conversion rate', sub: 'Visit-to-order conversion', unit: 'percent',
-              value: conv, formattedValue: `${conv.toFixed(1)}%`,
+              value: conv, formattedValue: formatNumber(conv, 'percent'),
               delta: convDelta.text, deltaPositive: convDelta.positive,
-              cur: wobbleSeries(revenue.cur, conv, 0.5), prev: wobbleSeries(revenue.prev, convPrev, 0.5), zeroBased: false,
+              cur: convSeries(storeCounts.cur, windowFrom, conv), prev: convSeries(storeCounts.prev, windowTo, convPrev), zeroBased: false,
             },
           ],
         }
       }
       case 'overview_campaign_funnel': {
-        // TODO(mock): fixture stage counts until cross-cloud funnel data exists.
+        // The period's campaigns, from send to order: sends, opens and clicks are the campaigns' own;
+        // sessions are the visits email brought, orders the ones credited to email, carts what that
+        // many orders imply. (It was six fixture numbers ending in 10 orders and $4,450.)
+        const sentCampaigns = campaigns.campaigns.filter((campaign) => campaign.status === 'Sent' && sentInWindow(campaign))
+        const add = (pick: (metrics: (typeof sentCampaigns)[number]['metrics']) => number) => sentCampaigns.reduce((sum, campaign) => sum + pick(campaign.metrics), 0)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
+        const emailOrders = ranges.current.filter((order) => sourceOf(order) === 'Email')
+        const emailRevenue = emailOrders.reduce((sum, order) => sum + parseFloat(order.total), 0)
+        const storeRevenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
+        const clicked = add((m) => m.clicks)
+        const sessions = Math.min(clicked, visitsBy('source', windowFrom, windowTo).find((part) => part.label === 'Email')?.visits ?? 0)
+        const orders = Math.min(emailOrders.length, sessions)
+        const carts = Math.min(sessions, Math.round(orders / CART_TO_ORDER))
         const stages = [
-          { label: 'Emails sent', value: 9840 },
-          { label: 'Opened', value: 5370 },
-          { label: 'Clicked through', value: 1150 },
-          { label: 'Store sessions', value: 870 },
-          { label: 'Added to cart', value: 248 },
-          { label: 'Orders placed', value: 10 },
+          { label: 'Emails sent', value: add((m) => m.sent) },
+          { label: 'Opened', value: add((m) => m.opens) },
+          { label: 'Clicked through', value: clicked },
+          { label: 'Store sessions', value: sessions },
+          { label: 'Added to cart', value: carts },
+          { label: 'Orders placed', value: orders },
         ]
-        const first = stages[0]?.value ?? 1
+        const first = stages[0]?.value || 1
+        // The step that loses the largest share of the people who reached it.
+        const drops = stages.slice(1).map((stage, index) => ({
+          from: stages[index]!.label, to: stage.label,
+          lost: stages[index]!.value ? 1 - stage.value / stages[index]!.value : 0,
+        }))
+        const worst = drops.reduce((a, b) => (b.lost > a.lost ? b : a), drops[0]!)
         return {
           kind: 'funnel',
           stages: stages.map((stage, index) => ({
@@ -1118,45 +1205,42 @@ export function useWidgetData(
             accent: index === stages.length - 1,
           })),
           footerStats: [
-            { label: 'Attributed revenue', value: '$4,450' },
-            { label: 'Share of store revenue', value: '21.9%' },
-            { label: 'Cart to order', value: '4.0%' },
+            { label: 'Attributed revenue', value: formatNumber(emailRevenue, 'currency') },
+            { label: 'Share of store revenue', value: `${(storeRevenue ? (emailRevenue / storeRevenue) * 100 : 0).toFixed(1)}%` },
+            { label: 'Cart to order', value: `${(carts ? (orders / carts) * 100 : 0).toFixed(1)}%` },
           ],
-          warning: 'Biggest drop-off: opened → clicked, 78.6% lost',
+          warning: `Biggest drop-off: ${worst.from.toLowerCase()} → ${worst.to.toLowerCase()}, ${(worst.lost * 100).toFixed(1)}% lost`,
         }
       }
       case 'commerce_revenue_attribution': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        // Revenue by where each order came from, counted from the period's orders (it was six fixed ratios).
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const total = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
-        // TODO(mock): fixed channel ratios until attribution data exists (demo_channel_mix precedent).
-        const channels: Array<[string, number]> = [
-          ['Direct', 0.31], ['Email', 0.219], ['Paid search', 0.17],
-          ['Social', 0.12], ['Organic', 0.10], ['Referral', 0.081],
-        ]
+        const bySource = revenueBySource(ranges.current)
         const sentCampaigns = campaigns.campaigns.filter((c) => c.status === 'Sent')
-        const openRate = sentCampaigns.length
-          ? sentCampaigns.reduce((sum, c) => sum + (c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100, 0) / sentCampaigns.length
-          : 0
+        const avgOpenRate = averageRate(sentCampaigns.map((c) => c.metrics), openRate)
         return {
           kind: 'donut',
           variant: 'ring',
-          segments: channels.map(([label, share]) => ({
-            label,
-            value: total * share,
-            formattedValue: `${formatNumber(total * share, 'currency')} · ${(share * 100).toFixed(share * 100 % 1 ? 1 : 0)}%`,
-          })),
+          segments: SOURCE_ORDER
+            .map((label) => ({ label, value: bySource.get(label) ?? 0 }))
+            .filter((segment) => segment.value > 0)
+            .sort((a, b) => b.value - a.value)
+            .map((segment) => ({
+              ...segment,
+              formattedValue: `${formatNumber(segment.value, 'currency')} · ${(total ? (segment.value / total) * 100 : 0).toFixed(1)}%`,
+            })),
           centerValue: formatNumber(total, 'currency'),
           centerCaption: 'attributed',
           footerStats: [
-            { label: 'Email open rate', value: `${openRate.toFixed(1)}%` },
+            { label: 'Email open rate', value: formatRate(avgOpenRate) },
             { label: 'Total contacts', value: formatNumber(contacts.contacts.length, 'count') },
           ],
         }
       }
       case 'commerce_orders_by_channel': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const channels = ['Online store', 'POS retail', 'Marketplace', 'Social shop']
-        const counts = channels.map(() => 0)
         // Bucket by the order's actual sales channel — `id % channels.length`
         // produced a synthetic even split that hid the real mix.
         const channelIndex = (order: { salesChannel?: string }): number => {
@@ -1165,10 +1249,19 @@ export function useWidgetData(
           if (order.salesChannel === 'Instagram Shop') return 3
           return 2
         }
-        ranges.current.forEach((order) => {
-          const index = channelIndex(order)
-          counts[index] = (counts[index] ?? 0) + 1
-        })
+        const tally = (orders: Array<{ salesChannel?: string }>) => {
+          const counts = channels.map(() => 0)
+          orders.forEach((order) => { counts[channelIndex(order)]! += 1 })
+          return counts
+        }
+        const counts = tally(ranges.current)
+        const before = tally(ranges.previous)
+        // The channel whose order count grew most on the period before (it said "Marketplace" whatever the orders did).
+        const growth = channels
+          // A channel with a handful of orders doubles on one good week; only a real volume counts.
+          .map((label, index) => ({ label, change: before[index]! >= 50 ? (counts[index]! - before[index]!) / before[index]! : null }))
+          .filter((row): row is { label: string; change: number } => row.change !== null)
+          .sort((a, b) => b.change - a.change)[0]
         const revenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
         const aov = ranges.current.length ? revenue / ranges.current.length : 0
         return {
@@ -1180,21 +1273,15 @@ export function useWidgetData(
             formattedValue: formatNumber(counts[index] ?? 0, 'count'),
           })),
           footerStats: [
-            { label: 'Fastest growing', value: 'Marketplace' },
+            { label: 'Fastest growing', value: growth ? growth.label : '—' },
             { label: 'Average order value', value: formatNumber(aov, 'currency') },
           ],
         }
       }
       case 'commerce_new_vs_returning': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
-        // "Returning" = repeat buyer (more than one order on record) — the mock
-        // orders all sit inside one window, so a strictly-before-window check
-        // would always yield zero.
-        const orderCounts = new Map<string, number>()
-        commerce.orders.forEach((order) => {
-          orderCounts.set(order.customer.name, (orderCounts.get(order.customer.name) ?? 0) + 1)
-        })
-        const returning = ranges.current.filter((order) => (orderCounts.get(order.customer.name) ?? 0) > 1).length
+        // An order is "returning" when its buyer had bought before it (useAnalytics.returningOrderIds).
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
+        const returning = ranges.current.filter((order) => analytics.returningOrderIds.has(order.id)).length
         const firstTime = ranges.current.length - returning
         const returningPct = ranges.current.length ? Math.round((returning / ranges.current.length) * 100) : 0
         return {
@@ -1209,24 +1296,11 @@ export function useWidgetData(
         }
       }
       case 'commerce_customers_over_time': {
-        // Buyers per day split by whether they had bought before. The mock
-        // storefront books ~1 order/day, which would plot as a 0/1/2 staircase —
-        // so the per-day *shape* comes from real daily revenue (the same
-        // deterministic series Revenue over time draws) converted to a buyer
-        // count, with the recurring share ramping across the window the way a
-        // maturing store's does. Same window ⇒ same chart, no randomness.
-        const orderDate = (order: (typeof commerce.orders)[number]) => new Date(order.date ?? '')
-        const { cur } = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
-        const REVENUE_PER_CUSTOMER = 24
-        const firstTime: number[] = []
-        const recurring: number[] = []
-        cur.forEach((revenue, index) => {
-          const customers = Math.max(4, Math.round(revenue / REVENUE_PER_CUSTOMER))
-          const recurringShare = 0.3 + 0.14 * (index / Math.max(1, cur.length - 1))
-          const repeat = Math.round(customers * recurringShare)
-          recurring.push(repeat)
-          firstTime.push(customers - repeat)
-        })
+        // Orders a day from first-time buyers and from buyers who had bought before, counted from the
+        // orders. (It was each day's revenue divided by $24, with a returning share that rose by itself.)
+        const isReturning = (order: { id: number }) => analytics.returningOrderIds.has(order.id)
+        const recurring = bucketDaily(commerce.orders.filter(isReturning), orderDate, () => 1, dateWindow).cur
+        const firstTime = bucketDaily(commerce.orders.filter((order) => !isReturning(order)), orderDate, () => 1, dateWindow).cur
         return {
           kind: 'series',
           unit: 'count',
@@ -1239,20 +1313,9 @@ export function useWidgetData(
         }
       }
       case 'commerce_sales_by_product': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
-        const revenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
-        // TODO(mock): fixed product mix. The generated line items cycle evenly
-        // through 40 SKUs, so a real top-5 tally would leave "Other" at ~80% of
-        // the bar; the shares below keep the window's real revenue total.
-        const MIX = [
-          { name: 'Nike Air Max 270', share: 0.28 },
-          { name: 'Sony WH-1000XM5', share: 0.21 },
-          { name: 'Hydro Flask 32oz', share: 0.16 },
-          { name: 'YETI Rambler 20oz', share: 0.12 },
-          { name: 'Kindle Paperwhite', share: 0.09 },
-          { name: 'Other products', share: 0.14 },
-        ]
-        const rows = MIX.map((entry) => ({ name: entry.name, value: Math.round(revenue * entry.share) }))
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
+        // The tally is shared with Da Vinci's store snapshot (productMix.ts), so both name the same top sellers.
+        const rows = productSales(ranges.current)
         const grandTotal = Math.max(1, rows.reduce((sum, row) => sum + row.value, 0))
         return {
           kind: 'stacked_bar',
@@ -1274,10 +1337,11 @@ export function useWidgetData(
         }
       }
       case 'commerce_revenue_goal': {
-        const ranges = sliceRecordsByWindow(commerce.orders, (order) => new Date(order.date ?? ''), dateWindow)
+        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const revenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
-        // TODO(mock): $1,000/day goal until goals are configurable.
-        const goal = days * 1000
+        // The business's own monthly figure, by the day (src/business/profile.ts), until goals can be set.
+        // It was $1,000 a day, which a shop taking $14,000 a day met many times over.
+        const goal = Math.round((days * REVENUE_30D) / 30)
         const pct = Math.min(100, Math.round((revenue / goal) * 100))
         const daysLeft = Math.max(1, Math.round(days * 0.15))
         return {
@@ -1309,18 +1373,12 @@ export function useWidgetData(
         return {
           kind: 'tabs',
           orders: orderRows,
-          activity: [
-            { id: 'a1', tag: 'email', icon: 'send', eyebrow: '2m ago', title: 'Spring Refresh — Segment A sent', meta: '2,400 recipients' },
-            { id: 'a2', tag: 'order', icon: 'shopping-bag', eyebrow: '6m ago', title: 'Order #A-29481 placed by Maya Lin', meta: '$248.00 · paid' },
-            { id: 'a3', tag: 'audience', icon: 'users', eyebrow: '14m ago', title: 'Segment ‘VIP repeat buyers’ updated', meta: '+312 contacts' },
-            { id: 'a4', tag: 'automation', icon: 'zap', eyebrow: '22m ago', title: 'Automation ‘Cart abandoned — Step 2’ triggered', meta: '84 contacts in flow' },
-            { id: 'a5', tag: 'order', icon: 'shopping-bag', eyebrow: '31m ago', title: 'Order #A-29479 placed by Theo Park', meta: '$96.40 · paid' },
-          ],
+          activity: liveActivity(),
           campaigns: sentCampaigns.map((c) => ({
             name: c.name,
             revenue: formatNumber(c.metrics.revenue, 'currency'),
             pct: Math.round((c.metrics.revenue / maxRevenue) * 100),
-            meta: `${((c.metrics.opens / Math.max(c.metrics.sent, 1)) * 100).toFixed(1)}% open rate · ${formatNumber(c.metrics.sent, 'count')} sent`,
+            meta: `${formatRate(openRate(c.metrics))} open rate · ${formatNumber(c.metrics.sent, 'count')} sent`,
           })),
           campaignsCaption: `Last ${days} days · by attributed revenue`,
         }
@@ -1354,13 +1412,12 @@ export function useWidgetData(
       case 'retail_today_breakdown': {
         const k = retail.kpis
         const delta = signedPct(k.salesToday, k.salesYesterday)
+        // Each store's sales today, the figure its own page shows (it added up every sale on record).
         const rows = retail.locationList
-          .map((loc) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.locationId === loc.id && o.status === 'Completed')
-            return { label: loc.name, value: sales.reduce((sum, o) => sum + parseFloat(o.total), 0) }
-          })
+          .filter((loc) => retail.scopedLocationIds.includes(loc.id))
+          .map((loc) => ({ label: loc.name, value: loc.todaysSales }))
           .sort((a, b) => b.value - a.value)
-          .slice(0, 4)
+          .slice(0, 5)
         const max = Math.max(...rows.map((r) => r.value), 1)
         return {
           kind: 'bar_list',
@@ -1469,7 +1526,7 @@ export function useWidgetData(
           totals: SERIES.map(() => 0),
         }))
         commerce.orders.forEach((order) => {
-          const time = new Date(order.date ?? '').getTime()
+          const time = orderDate(order).getTime()
           if (Number.isNaN(time)) return
           const weekIndex = Math.floor((todayStart - time) / (7 * dayMs))
           if (weekIndex < 0 || weekIndex >= WEEKS) return
@@ -1501,26 +1558,23 @@ export function useWidgetData(
         }
       }
       case 'analytics_sessions_by_device': {
-        // TODO(mock): closed-form until a traffic source exists. Deterministic
-        // by construction — the only input is the window length.
-        const total = 1340 * days
-        const DEVICES = [
-          { label: 'Mobile', share: 0.62, delta: 5.2 },
-          { label: 'Desktop', share: 0.29, delta: -2.1 },
-          { label: 'Tablet', share: 0.06, delta: 1.4 },
-          { label: 'Other', share: 0.03, delta: 8.3 },
-        ]
+        // The storefront's visits in the period by device, each against the period before
+        // (src/business/traffic.ts). It was 1,340 sessions a day with typed-in changes.
+        const now = visitsBy('device', windowFrom, windowTo)
+        const before = visitsBy('device', windowTo, windowTo + days)
+        const total = now.reduce((sum, part) => sum + part.visits, 0)
         return {
           kind: 'donut',
           variant: 'ring',
-          segments: DEVICES.map((device) => {
-            const value = Math.round(total * device.share)
+          segments: now.map((part, index) => {
+            const was = before[index]?.visits ?? 0
+            const delta = was ? ((part.visits - was) / was) * 100 : 0
             return {
-              label: device.label,
-              value,
-              formattedValue: formatCompactCount(value),
-              delta: `${device.delta >= 0 ? '↗' : '↘'} ${Math.abs(device.delta).toFixed(1)}%`,
-              deltaPositive: device.delta >= 0,
+              label: part.label,
+              value: part.visits,
+              formattedValue: formatCompactCount(part.visits),
+              delta: `${delta >= 0 ? '↗' : '↘'} ${Math.abs(delta).toFixed(1)}%`,
+              deltaPositive: delta >= 0,
             }
           }),
           centerValue: formatCompactCount(total),
@@ -1528,27 +1582,19 @@ export function useWidgetData(
         }
       }
       case 'analytics_sessions_by_country': {
-        // TODO(mock): closed-form until a traffic source exists — a fixed sine
-        // per market so the stack has real shape and never moves between runs.
+        // Visits a week by market for the six weeks ending with the period (it was four sine waves).
         const WEEKS = 6
-        const MARKETS = [
-          { name: 'United States', base: 4200, amp: 620, phase: 0 },
-          { name: 'Canada', base: 2400, amp: 380, phase: 1.4 },
-          { name: 'United Kingdom', base: 1700, amp: 300, phase: 2.6 },
-          { name: 'France', base: 900, amp: 210, phase: 3.9 },
-        ]
-        const labels = Array.from({ length: WEEKS }, (_, index) =>
-          shortDate(new Date(dateWindow.currentEnd.getTime() - (WEEKS - 1 - index) * 7 * MS_PER_DAY)),
-        )
+        const weeks = Array.from({ length: WEEKS }, (_, index) => {
+          const from = windowFrom + (WEEKS - 1 - index) * 7
+          return { from, parts: visitsBy('country', from, from + 7) }
+        })
         return {
           kind: 'series',
           unit: 'count',
-          labels,
-          series: MARKETS.map((market) => ({
-            name: market.name,
-            data: labels.map((_, index) =>
-              Math.round(market.base + market.amp * Math.sin((index + market.phase) * 0.7) + index * 55),
-            ),
+          labels: weeks.map((week) => shortDate(new Date(dateWindow.currentEnd.getTime() - (week.from - windowFrom) * MS_PER_DAY))),
+          series: (weeks[0]?.parts ?? []).map((market, index) => ({
+            name: market.label,
+            data: weeks.map((week) => week.parts[index]?.visits ?? 0),
           })),
         }
       }
@@ -1568,85 +1614,93 @@ export function useWidgetData(
         }
       }
       case 'overview_attention': {
+        // What is waiting on someone, counted from the account's own records. (It was four typed-in
+        // alerts: failed payments, low stock on products the shop does not sell, a campaign that does
+        // not exist, and an unverified sending domain on an account whose domain is verified.)
         const now = Date.now()
         const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString()
-        return {
-          kind: 'attention',
-          items: [
-            {
-              id: 'att-payments',
-              severity: 'critical',
-              title: '3 payments failed in the last 24h',
-              context: 'Retry or contact the customers before the orders auto-cancel.',
-              occurredAt: hoursAgo(2),
-              actionLabel: 'Review',
-              dataSource: 'commerce',
-              routeName: 'SalesOrders',
-              icon: 'credit-card',
-            },
-            {
-              id: 'att-stock',
-              severity: 'warning',
-              title: 'Low stock: 2 of your top 10 sellers',
-              context: 'Trail Runner XT and Canvas Tote are below their reorder point.',
-              occurredAt: hoursAgo(5),
-              actionLabel: 'View products',
-              dataSource: 'commerce',
-              routeName: 'ProductsList',
-              icon: 'package',
-            },
-            {
-              id: 'att-approval',
-              severity: 'info',
-              title: 'Campaign ‘Spring Refresh’ pending approval',
-              context: 'Scheduled to send tomorrow at 9:00 AM once approved.',
-              occurredAt: hoursAgo(26),
-              actionLabel: 'Approve',
-              dataSource: 'marketing',
-              routeName: 'EmailCampaigns',
-              icon: 'mail',
-            },
-            {
-              id: 'att-dns',
-              severity: 'warning',
-              title: 'Sending domain DNS not verified',
-              context: 'Unverified DKIM records hurt deliverability on every send.',
-              occurredAt: hoursAgo(72),
-              actionLabel: 'Fix',
-              dataSource: 'marketing',
-              routeName: 'CampaignReports',
-              icon: 'shield-alert',
-            },
-          ],
+        const items: DashboardAttentionItem[] = []
+        const onHold = commerce.orders.filter((order) => order.status === 'On Hold')
+        if (onHold.length) {
+          items.push({
+            id: 'att-on-hold', severity: 'critical', icon: 'credit-card', dataSource: 'commerce', routeName: 'SalesOrders', actionLabel: 'Review',
+            title: `${formatNumber(onHold.length, 'count')} orders are on hold`,
+            context: 'Approve or cancel them before the customers ask where their order is.',
+            occurredAt: hoursAgo(2),
+          })
         }
+        const lowStock = commerce.products.filter((product) => product.inventory > 0 && product.inventory < 20)
+        if (lowStock.length) {
+          items.push({
+            id: 'att-stock', severity: 'warning', icon: 'package', dataSource: 'commerce', routeName: 'Products', actionLabel: 'View products',
+            title: `Low stock: ${lowStock.length} product${lowStock.length === 1 ? '' : 's'}`,
+            context: `${lowStock.slice(0, 2).map((product) => product.name).join(' and ')} ${lowStock.length > 2 ? `and ${lowStock.length - 2} more are` : lowStock.length === 1 ? 'is' : 'are'} below 20 in stock.`,
+            occurredAt: hoursAgo(5),
+          })
+        }
+        const returns = commerce.orders.filter((order) => order.fulfillmentStatus === 'Return Requested')
+        if (returns.length) {
+          items.push({
+            id: 'att-returns', severity: 'warning', icon: 'undo-2', dataSource: 'commerce', routeName: 'SalesOrders', actionLabel: 'Review',
+            title: `${formatNumber(returns.length, 'count')} return requests are open`,
+            context: 'Each one needs a label sent or a refund issued.',
+            occurredAt: hoursAgo(26),
+          })
+        }
+        const scheduled = campaigns.campaigns
+          .filter((campaign) => campaign.status === 'Scheduled' && campaign.sentDate)
+          .sort((a, b) => (a.sentDate ?? '').localeCompare(b.sentDate ?? ''))[0]
+        if (scheduled) {
+          items.push({
+            id: 'att-scheduled', severity: 'info', icon: 'mail', dataSource: 'marketing', routeName: 'EmailCampaigns', actionLabel: 'Open',
+            title: `‘${scheduled.name}’ is the next campaign to send`,
+            context: `Scheduled for ${sendLabel(scheduled.sentDate)} to ${scheduled.listName}.`,
+            occurredAt: hoursAgo(72),
+          })
+        }
+        return { kind: 'attention', items }
       }
       case 'davinci_insights': {
-        return {
-          kind: 'insights',
-          items: [
-            {
-              id: 'ins-carts',
-              observation: 'Cart abandonment is up 14% on mobile since Tuesday',
-              stat: '312 carts, $8.4k est. value',
-              actionLabel: 'Investigate',
-              routeName: 'OrdersReport',
-            },
-            {
-              id: 'ins-subject',
-              observation: 'Campaigns with question-style subject lines opened 9% more this month',
-              stat: '6 of your last 20 sends, avg 31.2% open rate',
-              actionLabel: 'View campaigns',
-              routeName: 'CampaignReports',
-            },
-            {
-              id: 'ins-vip',
-              observation: 'Your VIP repeat buyers segment grew twice as fast as the overall list',
-              stat: '+312 contacts in 30 days',
-              actionLabel: 'View segment',
-              routeName: 'Segments',
-            },
-          ],
+        // Three things the last 30 days of the account's own data say. (They were typed in: a 31.2%
+        // open rate on an account averaging over 50%, and a segment that had "grown by" its own size.)
+        const from = new Date(startOfDay(new Date()).getTime() - 29 * MS_PER_DAY)
+        const recent = commerce.orders.filter((order) => orderDate(order) >= from)
+        const items: DashboardInsightItem[] = []
+        const products = productSales(recent)
+        const lines = products.reduce((sum, row) => sum + row.value, 0)
+        const top = products.find((row) => row.name !== OTHER_PRODUCTS)
+        if (top && lines) {
+          items.push({
+            id: 'ins-top-seller',
+            observation: `${top.name} is your best seller: ${Math.round((top.value / lines) * 100)}% of product revenue in the last 30 days`,
+            stat: `${formatNumber(top.value, 'currency')} of ${formatNumber(lines, 'currency')}`,
+            actionLabel: 'View products',
+            routeName: 'Products',
+          })
         }
+        const sales = analytics.salesBySource({ preset: 'Last 30 days' })
+        const email = sales.channels.find((row) => row.channel === 'Email')
+        if (email) {
+          const leads = sales.channels[0]?.channel === 'Email'
+          items.push({
+            id: 'ins-email',
+            observation: `Email brought ${email.share.toFixed(1)}% of revenue in the last 30 days${leads ? ', more than any other channel' : ''}`,
+            stat: `${formatNumber(email.revenue, 'currency')} from ${formatNumber(email.orders, 'count')} orders`,
+            actionLabel: 'View sales summary',
+            routeName: 'SalesSummary',
+          })
+        }
+        const returning = recent.filter((order) => analytics.returningOrderIds.has(order.id)).length
+        if (recent.length) {
+          items.push({
+            id: 'ins-returning',
+            observation: `${Math.round((returning / recent.length) * 100)}% of orders in the last 30 days came from customers who had bought before`,
+            stat: `${formatNumber(returning, 'count')} of ${formatNumber(recent.length, 'count')} orders`,
+            actionLabel: 'View orders',
+            routeName: 'SalesOrders',
+          })
+        }
+        return { kind: 'insights', items }
       }
       default:
         return buildKpiData(0, 0, 'count', 'No data available for this widget')

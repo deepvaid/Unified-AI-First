@@ -92,7 +92,6 @@ function previewContent(item: ContentItem) {
       title="Archives"
       subtitle="Archived records stay out of your working lists, and can be restored at any time"
       :back-to="listPath"
-      back-label="Back to Email Content"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">

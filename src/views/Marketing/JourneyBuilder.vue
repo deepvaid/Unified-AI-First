@@ -341,7 +341,7 @@ function runFieldAction(f: ConfigField) {
     toast.success(`Test email sent to ${to}`)
     return
   }
-  toast.info(`${f.label} — not available in this prototype`)
+  toast.info(`${f.label} is not available yet`)
 }
 
 function saveNode() {

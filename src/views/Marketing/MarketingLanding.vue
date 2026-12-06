@@ -15,6 +15,9 @@ import { useFormsStore } from '@/stores/useForms'
 import { useLandingPagesStore } from '@/stores/useLandingPages'
 import { useContentStore } from '@/stores/useContent'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { formatRate, openRate } from '@/marketing/campaignRates'
+import { useOnboardingStore } from '@/stores/useOnboarding'
+import { useContactsStore } from '@/stores/useContacts'
 
 const route = useRoute()
 const accountId = computed(() => (route.params.accountId as string) ?? '1')
@@ -22,6 +25,8 @@ const accountId = computed(() => (route.params.accountId as string) ?? '1')
 const base = computed(() => `/accounts/${accountId.value}`)
 
 const campaignsStore = useCampaignsStore()
+const onboarding = useOnboardingStore()
+const contactsStore = useContactsStore()
 const formsStore = useFormsStore()
 const landingPagesStore = useLandingPagesStore()
 const contentStore = useContentStore()
@@ -117,12 +122,11 @@ const recentActivity = computed<ActivityItem[]>(() => {
     .sort((a, b) => looseDateValue(b.sentDate!) - looseDateValue(a.sentDate!))
     .slice(0, 2)
   for (const c of sentCampaigns) {
-    const openRate = c.metrics.sent ? Math.floor((c.metrics.opens / c.metrics.sent) * 100) : 0
     entries.push({
       icon: 'mail', tag: 'email',
       eyebrow: fmtShortDate(c.sentDate!),
       title: `${c.name} sent to ${c.listName}`,
-      meta: `${openRate}% open`,
+      meta: `${formatRate(openRate(c.metrics))} open`,
       to: `${base.value}/campaigns/${c.id}/report`,
       sortKey: looseDateValue(c.sentDate!),
     })
@@ -170,18 +174,24 @@ const recentActivity = computed<ActivityItem[]>(() => {
   return entries.sort((a, b) => b.sortKey - a.sortKey).slice(0, 5)
 })
 
-const setupCard = computed<SetupCardConfig>(() => ({
-  title: 'Marketing setup',
-  description: 'Finish these to send your first campaign with confidence.',
-  items: [
-    { label: 'Verify sending domain (DKIM, SPF)', complete: true },
-    { label: 'Connect a contact list', complete: true },
-    { label: 'Send a test campaign', complete: false, to: `${base.value}/campaigns/new` },
-    { label: 'Set up a welcome journey', complete: false, to: `${base.value}/journeys` },
-  ],
-  ctaLabel: 'New Campaign',
-  ctaTo: `${base.value}/campaigns/new`,
-}))
+// Each step is read from the account, so the card cannot say "send a test campaign" beside 22 sent ones.
+// With every step done the card goes: there is nothing left to set up.
+const setupCard = computed<SetupCardConfig | null>(() => {
+  const items = [
+    { label: 'Verify sending domain (DKIM, SPF)', complete: !!onboarding.completed['sending-domain'], to: `${base.value}/settings/dns-setup` },
+    { label: 'Connect a contact list', complete: contactsStore.lists.length > 0, to: `${base.value}/lists` },
+    { label: 'Send a test campaign', complete: campaignsStore.campaigns.some(c => c.status === 'Sent'), to: `${base.value}/campaigns/new` },
+    { label: 'Set up a welcome journey', complete: campaignsStore.journeys.some(j => j.status === 'Active' && /welcome/i.test(j.name)), to: `${base.value}/journeys` },
+  ]
+  if (items.every(item => item.complete)) return null
+  return {
+    title: 'Marketing setup',
+    description: 'Finish these to send your first campaign with confidence.',
+    items,
+    ctaLabel: 'New Campaign',
+    ctaTo: `${base.value}/campaigns/new`,
+  }
+})
 
 const daVinciCard = computed<DaVinciCardConfig>(() => ({
   title: 'Da Vinci AI · Marketing',

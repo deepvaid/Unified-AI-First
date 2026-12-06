@@ -48,7 +48,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── components/            ← components and their co-located stories (see Component Inventory); a few Product parts have no story yet (DESIGN_AUDIT.md)
 │   │   ├── Mp*.vue / ModuleLandingPage.vue ← 30 top-level design-system components
 │   │   ├── layout/            ← AppBar (top bar) + AppSidebar (left nav, collapsible rail)
-│   │   ├── copilot/           ← 22 Dv* Da Vinci surfaces (4 Catalog Co-Pilot) + voice/ (7 orbit voice components)
+│   │   ├── copilot/           ← 21 Dv* Da Vinci surfaces (4 Catalog Co-Pilot) + voice/ (7 orbit voice components)
 │   │   ├── dashboards/        ← 7 dashboard containers + widgets/ (5) + wizard/ (2)
 │   │   ├── marketing/         ← Journey flow column, mini preview, add-step menu
 │   │   ├── maropay/           ← 23 Maropay* product surfaces (Product/Maropay stories), incl. the Maropay card a store's Payments page sells from, the overview's money panel and the setup timeline
@@ -56,7 +56,9 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── merchandising/     ← MerchProductCard
 │   │   ├── products/          ← ProductMediaField — a product's pictures on the product forms; SwatchHexField, VariantGrid and ProductSizeGuideCard (a product's colours, variants and size chart); SizeChartTable and SizeChartDrawer (Products › Size charts); VehicleFitmentCard and VehicleFitmentDrawer (the vehicles an auto part fits) (Product/Products stories)
 │   │   └── settings/          ← SettingsSection, SettingsPlaceholder, settingsMenu (rail = MpSectionRail)
+│   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
 │   ├── maropay/               ← Maropay domain logic — pure TS, node:test-importable (see docs/maropay/)
+│   ├── davinci/               ← Da Vinci rules — pure TS, node:test-importable (prompt routing, chart-request resolution, follow-ups, history; tests/davinci/)
 │   ├── services/maropay/      ← Deterministic mock adapter for the payments partner
 │   ├── commerce/              ← Order fulfillment rules — pure TS, node:test-importable: the steps a fulfillment takes (pack, pick carrier, ship, deliver), what each shows on its order, carriers and tracking numbers (`fulfillment.ts`)
 │   ├── subscriptions/         ← Subscription rules — pure TS, node:test-importable: plans (price per delivery, display rounding, charge dates, purchase options; a plan of one fixed delivery, or one with delivery options that each have a discount) and the subscriptions shoppers hold on them (`contracts.ts`: skip, pause, change plan, cancel, renewals)
@@ -117,7 +119,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ### Feedback
 
-- **MpAlert** — `tone?` ('info'|'success'|'warning'|'error'), `title?`, `live?` ('off'|'polite'|'assertive', auto by tone), `dismissible?`, `icon?` (string|false) · emits `dismiss` · slots default (body), `#actions`. **The one in-page feedback block** — rounded, borderless soft fill on the semantic container pairs, enforced role/aria-live. **Never a raw `v-alert` in new code.** Transient = `useToast`; frame-wide = `MpBanner`; whole-surface failure = `MpErrorState`.
+- **MpAlert** — `tone?` ('info'|'success'|'warning'|'error'), `title?`, `live?` ('off'|'polite'|'assertive', auto by tone), `dismissible?`, `icon?` (string|false) · emits `dismiss` · slots default (body), `#actions`. **The one in-page feedback block** — rounded, borderless soft fill on the semantic container pairs, enforced role/aria-live (`live="off"` = a plain block: no role, no live region — for static furniture or an alert inside an already-live region such as the Da Vinci transcript). **Never a raw `v-alert` in new code.** Transient = `useToast`; frame-wide = `MpBanner`; whole-surface failure = `MpErrorState`.
 - **MpBanner** — `tone?` (same 4), `message?` (or default slot), `icon?` (string|false), `dismissible?`, `dismissLabel?` · emits `dismiss` · slot `#actions`. **The full-width edge strip** (square, bottom hairline, `component.banner.minHeight` 44) — mounts at the top of `<v-main>` or a page region. PlgTrialBanner composes it. Alert = in-page block · banner = edge strip; don't swap.
 - **MpChatBubble** — `side?` ('start'|'end'), `tone?` ('neutral'|'accent'|'solid'), `author?`, `time?`, `loading?` · slots `#avatar`, default (pre-wrap body), `#footer`, `#actions` (a per-message ⋯ menu at the end of the meta row). **The one transcript message** on `component.bubble.*`; side and tone are independent axes (the Tickets thread left-aligns both roles, tint carries the role). Re-skin via the `--mp-bubble-*` custom-prop seam, never `:deep`. Merchant-chrome simulations (chatbot widget preview, SMS phone mock) and the flagship Da Vinci bot stay bespoke.
 - **MpEmptyState** — `title`, `icon?`, `description?`, `actionLabel?`, `actionIcon?`, `headingLevel?`, `variant?` ('stack'|'launcher'), `emphasis?` ('default'|'prominent'), `illustration?`, `tone?` ('neutral'|'error') · emits `action`. Every table/list MUST have one (empty = nothing to show).
@@ -161,7 +163,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ### AI
 
-- **MpDaVinciBot** — `initialChatMode?`, `initialMessages?`, `subtitle?`, `headerless?` · emits `close`, `expand`. Da Vinci copilot surface hosting the `copilot/` Dv* components.
+- **MpDaVinciBot** — `initialChatMode?`, `initialMessages?`, `subtitle?`, `headerless?`, `visible?` (default true — the drawer hides without unmounting, so its host says when it is on screen; hidden = no speech, mic or toasts, but a reply in flight still lands) · emits `close`, `expand`. Da Vinci copilot surface hosting the `copilot/` Dv* components. The conversation, its open clarification and its history live in `useCopilotStore`; both surfaces (this and `DaVinciExperience`) answer through `useDaVinciResponder`.
 
 ---
 
@@ -428,6 +430,8 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run qa:export` | QA reference for LiquidSky: screenshots + computed-CSS spec per mapped story → `public/qa-reference/` (needs `build-storybook` first) |
 | `npm run qa:compare` | Design vs LiquidSky build: side-by-side screenshots + a plain list of differences → `output/qa-compare/` (git-ignored; needs `LIQUIDSKY_STORYBOOK` in `.env.local`) |
 | `npm run test:maropay` | Maropay domain + adapter tests (`node:test` over `tests/maropay/`) |
+| `npm run test:business` | The demo business's generators in `src/business/` — orders, in-store sales and contacts come to the stated revenue and counts, lines add up, order sources and visits split as stated (`node:test` over `tests/business/`) |
+| `npm run test:davinci` | Da Vinci routing, chart-request, history and conversation tests, and what a segment, campaign or product request means (`node:test` over `tests/davinci/`) |
 | `npm run test:catalog` | Da Vinci Catalog Co-Pilot draft-generator tests (`node:test` over `tests/davinci-catalog/`) |
 | `npm run test:commerce` | Order fulfillment: the steps in `src/commerce/fulfillment.ts`, and fulfillments as the app keeps them (a fulfillment per store order, what the order and the shopper show, a reload, two tabs) (`node:test` over `tests/commerce/`) |
 | `npm run test:chatbot` | Chatbot brand-colour contrast, the builder-preview responder, and the store assistant that answers shoppers on the Vitaheal (demo) storefront (`src/chatbot/storeAssistant.ts`: orders, subscriptions, a product for a wellness need, store questions), the apparel assistant on the Northfold (demo) and Aurora Outdoor (demo) storefronts (`src/chatbot/clothingAnswers.ts`: size and fit from the size chart, fabric and care, and for outdoor wear waterproofing, warmth, layering and boot sizes), the auto-parts assistant on the Torqline (demo) storefront (`src/chatbot/partsAnswers.ts`: whether a part fits a vehicle, setting the shopper's vehicle, part numbers, a mechanic for safety work), the home assistant on the Lumos Home (demo) storefront (`src/chatbot/homeAnswers.ts`: sizes and whether a piece fits a space, materials, care, assembly, warranty, delivery), and the supplements assistant on the Daybloom (demo) storefront (the wellness answers with that store's goals and subscription pages) (`node:test` over `tests/chatbot/`) |
@@ -506,6 +510,13 @@ Example: `[feat]: add MpDateRangePicker component with story`
   `mp.store-builder.created-stores.v1` and can be deleted from their Settings tab. A store made there opens on its setup steps, then has a
   "Launch your store" checklist on its overview (`src/storefront/storeLaunch.ts`). How it all works, the keys, and how to
   add another store: `demo-stores.md`; the QA checklist: `demo-stores-qa.md`.
+- **`src/davinci/`** — the Da Vinci copilot's rules, in the same pure-module shape: which lane answers a
+  prompt (`promptRouting`), which metric and view a chart request means and what to tell the merchant when
+  it can't be drawn as asked (`widgetRequest`), clarification slots, follow-up chips, conversation history
+  records and their caps (`history`), which segment a request describes and how many contacts it holds
+  (`segmentRequest`), the occasion and goal a campaign request states (`campaignBrief`), and which catalogue
+  product a request names (`productMatch`). Add a row to `tests/davinci/` for any misroute. The audit that started
+  it is `docs/davinci-copilot-audit-2026-09.md`; the change log is in `DESIGN_AUDIT.md`.
 - **`docs/davinci-catalog/decisions.md`** — Da Vinci Catalog Co-Pilot in the Products module
   (PRD: Da Vinci Catalog Management): decisions, PRD → prototype map, demo guide with the
   `?catalog=` entitlement scenarios, analytics, limitations. Da Vinci drafts, Apply fills the form

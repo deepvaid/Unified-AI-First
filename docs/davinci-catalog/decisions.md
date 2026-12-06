@@ -99,7 +99,7 @@ Measured at 1100px with the drawer docked, at 375px, and in dark mode.
 
 Created products live in memory like the rest of the prototype catalog. Navigate in-app rather than reloading.
 
-**Entitlement scenarios.** Add `?catalog=<key>` to any URL, or use *Catalog Co-Pilot demo* in the user menu. Reset returns the account to live.
+**Entitlement scenarios.** Add `?catalog=<key>` to any URL, or use *Catalog Co-Pilot demo* in the user menu (shown once the address has carried `?demo=1`). Reset returns the account to live.
 
 | Key | What you see |
 |---|---|

@@ -1966,6 +1966,203 @@ fixed here:
   Featured Collections; the builder preview lays collection cards in the section's columns.
 
 
+## Da Vinci flow + graph generation — 2026-09-29
+
+Per CLAUDE.md → "Log every rename or breaking change in the session changelog". Branch
+`claude/davinci-flow-ui-bugs-3ef6c2`, eleven commits. A merchant-facing bug pass on the copilot flow, chiefly
+chart generation: a drafted chart usually could not be added, the requested chart type was ignored, every
+preview was sample art, the in-chat revenue chart had a fake axis and dead buttons, and the full-page
+experience had no chart path. Routing, request resolution, history and conversation rules live in pure
+modules (`src/davinci/`, `npm run test:davinci` — 290 `node:test` tests, also run under
+`TZ=America/Los_Angeles`); the audit that started it is `docs/davinci-copilot-audit-2026-09.md`.
+
+### Fixed
+
+- **Routing** — `src/davinci/promptRouting.ts` picks one of `widget | widget-hint | intent | gemini`. An
+  explicit chart request no longer loses to a keyword intent ("Create a revenue by channel widget" was the
+  canned revenue card); questions ("Which of my products should I put on sale?", "Explain this chart") go to
+  Gemini instead of a canned card; one engine question no longer traps every later prompt (the clarification
+  slot moved into the copilot store, only claims a reply that answers it, and New chat clears it).
+- **Chart requests** — `src/davinci/widgetRequest.ts` resolves a prompt to a metric and a view the catalog can
+  really draw. "Line chart of orders" is a KPI *plus a note saying so*, not a silent KPI; a pie of top products
+  is the ranked list plus a note; variants are always explicit ("Line" no longer renders as an area).
+- **Adding a draft** — Refine offers only the views the metric supports; a full dashboard (24 widgets) or an
+  account without the cloud disables Add with a visible error instead of failing silently; one "Widget added"
+  toast; "Added" persists on the message and clears if the widget is deleted.
+- **Live previews** — draft cards, Refine and Expand render the real `DashboardWidgetCard` on live data
+  (Orders 43, not 14,326). `DvDraftPreview` is deleted.
+- **Data behind the charts** — orders parse as local days (`parseLocalDateKey`; they were a day early west of
+  UTC), contact growth / ticket volume / revenue by channel are real series, per-send widgets say "Last N
+  sends" / "Most recent" / "All time" instead of a range they ignore, and charts re-measure when the docked
+  drawer changes their width.
+- **In-chat revenue chart** — `DvChartCard` composes `DashboardChartWidget` (currency axis, legend, tooltips,
+  dark mode), draws the prior week dashed, and its Save / Download CSV / Enlarge buttons work.
+- **Full-page experience** — the same responder as the drawer (`useDaVinciResponder`): widget drafts, tool
+  steps, Gemini with workspace context and a Stop, a generation token so a reply can't land after New chat or
+  leaving, no listeners or mic after leaving mid-greeting, Esc closes a dialog before it exits.
+- **Gemini reliability** — 9 s upstream timeout, 12 s client timeout, "Advisor busy" vs "Advisor offline",
+  and a truncated model reply is salvaged or rejected, never shown (or read aloud) as raw JSON.
+- **Guided flows** — only a session the merchant *started* answers typed text; visiting a screen or a
+  `?source=davinci` link never creates one; "never mind" pauses the wizard; an explicit campaign ask resumes a
+  paused one. Onboarding stays guide-only (see below).
+- **Drawer lifecycle** — the full-page copilot no longer mounts a second visible drawer; below 960px the
+  drawer no longer closes on every navigation (and drops the reply); hiding keeps a reply in flight; the app
+  bar's "Ask Da Vinci about X" opens on X; the read-aloud menu reflects the voice-onboarding flag.
+- **Honest actions** — Save segment dedupes by name and shows "Saved"; the content card copies then opens the
+  page it names and reports a blocked clipboard; journey offers describe the template the wizard opens;
+  there is no fake "Done" toast.
+- **History** — `davinci-history-v2` records every conversation (was: only widget drafts) with its transcript
+  (40 messages · 30 conversations · ~600 KB, oldest dropped first). Choosing a row restores it on every surface
+  and via `/da-vinci/copilot/:conversationId`; deleting the open conversation clears the screen; Delete all
+  clears the thread.
+- **Accessibility / layout** — transcript is a `role="log"`; closed history overlay is `inert`; history rows
+  are select + sibling delete buttons; Stop sits beside Send; IME Enter no longer sends; the full-page
+  copilot is bounded to the viewport (the composer used to sit thousands of pixels below the fold).
+- **Colour pairing** — `DvInsightCard` is an `MpAlert` (container fill + paired ink, 9.0–11.7:1 in dark);
+  toasts carry a tone with its own icon and pair, so a failure no longer wears the green check.
+
+### Review pass (same day)
+
+An independent review of the finished branch — run against ~150 realistic merchant prompts and a 40k-prompt
+fuzz of the pure modules — found regressions in the routing rules themselves. All fixed, each with a row in
+`tests/davinci/`:
+
+- **Cadence and "by X" words no longer steal actions into the widget lane.** "Send a weekly newsletter to VIP
+  customers", "Build a segment by country" and "Send a weekly digest" drafted charts. `visualAsk` now
+  distinguishes an explicit chart ask from a breakdown-only one; the latter yields to an action intent, and to
+  delivery verbs. Text in quotes is a merchant-authored name — `Review my data journey "Weekly Sales Report"`
+  is no longer a request for a weekly chart (the journey and theme builders' hand-offs quote their names).
+- **A bare metric is only its name.** "boost sales", "sales are slow", "thanks for the orders" drafted a
+  Revenue KPI on a dashboard; `namesOnlyMetric` requires every word to belong to the metric's vocabulary (plus
+  filler, a range, a number, or "by <measure>": "Top campaigns by revenue" stays a widget).
+- **Questions and ideas never launch a wizard.** "What time should I send my campaign?", "I need ideas for a
+  campaign", "Where do I add a product?" started the campaign wizard (and engaged a session) or returned the
+  product card; questions, ideas/subject-line asks and leading negations ("Don't send…") now reach the advisor.
+- **A generic "chart" of a KPI-only metric says so** ("Orders can only be shown as a KPI tile…"), and the
+  over-time note no longer claims a metric "isn't tracked over time" (the tile has a sparkline).
+- **Clarification slots** ("which engine?", "what should the journey do?") only take a bare engine/page name or a
+  short "what about…" — "show revenue trend", "latest orders", "who are my leaders" are other questions.
+- **Gemini context** used the setup session of whichever account the store was last pointed at; it now uses
+  `isEngagedFor(account.id)`.
+- **A queued follow-up is routed when its turn comes** (the reply ahead of it may have started a wizard, and it
+  is that wizard's next answer); Gemini history no longer includes turns queued *after* the one being answered;
+  a stale request can no longer null a newer request's abort controller.
+- **Leaving mid-reply** (the full-page copilot or the experience) no longer strands the question: the answer
+  lands in the shared thread, silently. A reply for a thread that was swapped (New chat, History) is still dropped.
+- **History robustness** — only a full storage (quota) drops the oldest conversation (a blocked storage used
+  to empty the list), one huge message can't evict the others (recorded text is capped), other tabs' changes are
+  adopted (`storage` event) instead of overwritten, and quick-reply chips are no longer restored (they belong to
+  the live moment). `persistList` / `isQuotaError` live in `src/davinci/history.ts` and are tested.
+- **Trial banner vs the full-page copilot** — the expiring-trial banner (53px) sits above the page in the flow, so
+  the bounded copilot page ended 53px past the viewport and its composer was cut off. `PlgTrialBanner` now
+  publishes its height as `--mp-banner-offset` on `<html>` (`useBannerOffset`, released when it is dismissed or
+  gone) and the page subtracts it.
+- **Wizard goal sentence** — "to VIP customers" typed as the objective read "the goal is to to vip customers";
+  a merchant's own words are quoted, the quick replies read as before ("the goal is to promote an offer").
+- **Accessibility / rules** — the draft card's alerts stay quiet inside the transcript (a live log; refined
+  below), and the literals the review flagged are now a computed container threshold (KPI row), the
+  `widgetHeight.lg` token (enlarged chart) and one declared card measure (experience). 2px focus rings and 1px
+  hairlines stay off the scale by the Phase 4 decision.
+
+A second independent review of those fixes (about a thousand prompts, old and new sources side by side) found
+that several of them were too broad. Corrected, with rows in `tests/davinci/` (290 tests now) and a
+~13,000-prompt metric × lead-in × tail differential against the pre-review code — every remaining lane change
+is intended:
+
+- **A bare metric may be put politely.** "Can you show me my open rate", "Give me orders", "today's orders",
+  "orders since Monday", "top campaigns by open rate" went to the advisor; lead-in words (polite frames,
+  discourse words, request verbs incl. create/build/make), trailing date qualifiers and figure words, and a run of
+  measures after "by" are now allowed. "boost sales", "thanks for the orders" and forecasts still are not.
+- **Read asks and metric names are not wizards.** "I want to see campaign revenue by folder" started the campaign
+  wizard; `want`/`need` only count as making something when nothing is being looked at, and "campaign revenue" /
+  "campaign performance" are metric names, not the thing to create.
+- **An errand needs a deliverable.** "Run a report on revenue by channel" and "Show revenue by day since launch"
+  were downgraded because they contain `run` / `launch`; only send/schedule/launch/run + a newsletter, email,
+  campaign, digest… is an errand.
+- **A brief may contain ideas, a subject line or a quoted name.** "Send a newsletter with holiday gift ideas",
+  `Create a campaign with the subject line "Summer sale"`, "Don't forget to send a newsletter", `Send "Summer
+  Newsletter" to VIP customers` went to the advisor; only a request FOR ideas or a subject line does. Quoted
+  spans are ignored only after a naming cue (journey, theme, segment, called…), not everywhere.
+- **`isQuestion` ignores casing and a greeting.** "How many carts were abandoned" (typed or dictated: capital,
+  no "?") was taken as a journey goal, and "Hey Da Vinci, can you create a campaign?" as a question.
+- **Engine follow-ups strip their lead-in first** ("What about", "and", "let's go with", "yes"), then must still be
+  only an engine or page name — "What about cart abandonment rate?" is not one, "Frequently Purchased Together"
+  is.
+- **Restored conversations** keep the chips that are just prompts ("Try one of these:") and drop only the ones
+  bound to a live wizard or clarification (`IntentCardsProps.bound`); a storage too full for even the live
+  conversation no longer evicts the others from memory.
+- **Accessibility** — the toast stack is back to a persistent polite live region with per-toast roles, the
+  repo's own standard (`MpToastStack`); removing it risked silent toasts. The draft card's alerts are quiet only
+  where the host is a live log (`hostAnnounces`), and announce themselves in the voice surface.
+- **Wizard** — the "welcome back" sentence uses the same goal phrase as the acknowledgement.
+
+### API added
+
+- **`src/davinci/`** (pure, relative `.ts` imports, `import type` only): `widgetRequest`, `promptRouting`,
+  `pendingSlot`, `phrases`, `followUps`, `conversation`, `history`. Also `src/utils/localDate.ts`,
+  `src/utils/escapeHtml.ts`, `src/stores/dashboards/rangeLabels.ts`.
+- **Composables** — `useDaVinciResponder` (flows → plan → reply, shared by both surfaces), `useDaVinciTarget`
+  (one account/dashboard resolution); `askGeminiResult` beside `askGemini`; `isEngagedFor` on both onboarding
+  stores.
+- **`useCopilotStore`** — `pendingSlot`, `threadEpoch`, `ensureConversationId`, `markDraftAdded`,
+  `markChartSaved`, `restoreConversation`, `deleteConversation`, `deleteAllConversations`;
+  `DraftSetProps` gained `dashboardName`, `notes`, `added`.
+- **Components** — `MpDaVinciBot` `visible`; `DvOrbitVoiceSurface` `name`, `draftNote`, `draftAdded`;
+  `DvWidgetDraftCard` `note`, `added`, `filters`; `DvRefineDialog` / `DvExpandDialog` `error`;
+  `DvSegmentCard` `savedSegmentId`; `DaVinciToastInput.tone`; `MpAlert` `live="off"` semantics (below).
+- **`useDashboards.addWidgetBlocker`** — why a draft can't be added (missing dashboard, 24-widget cap,
+  unsupported cloud); metric catalog `timeBasis`.
+
+### Renames and breaking changes
+
+- `DvDraftPreview` (+ story) **deleted** — a live `DashboardWidgetCard` replaces it.
+- `DvChartCard` props `bars` / `seriesNames` → `labels`, `series`, `unit`, `saveMetricId`, `savedTo`; it is an
+  Apex chart now, not CSS. The `'insight'` chat-component type is removed (an insight is an `intentCards` card).
+- `DvSegmentCard` emit `preview` → `open` (offered once saved); `DvContentCard` emit `edit` removed and
+  "Use in Campaign" → "Open product editor" / "Open email content".
+- `useDaVinciIntents`: `performCardAction` is async; `pending` lives in the copilot store; `buildAiWidgetDraft`
+  is gone from `useDashboards` (`resolveWidgetRequest` + `addWidgetBlocker`).
+- **`MpAlert live="off"`** now drops the role as well as `aria-live` — `status` / `alert` are live-region
+  roles, so omitting only `aria-live` never turned announcements off. The seven pre-existing call sites
+  (Maropay ×3, Landing block settings, Order detail ×2, DNS setup) are all static blocks, so they now read as
+  plain content; the two new ones are alerts inside the live transcript.
+- `DvInsightCard` composes `MpAlert`; its action button is a flat `surface` button, not a tonal severity one.
+- localStorage: `davinci-history-v1` → `davinci-history-v2` (old title-only history is dropped on load);
+  `davinci-active-conversation-v1` (never written) removed.
+
+### Token added
+
+- `component.preview.widgetHeight.{sm,md,lg}` (200 / 384 / 480) — the definite-height frame a live
+  `DashboardWidgetCard` needs (a chart card is its chrome plus a 240px plot floor).
+
+### Deliberate visual changes
+
+- Seeded dashboards change: contact-growth and ticket-volume charts now vary, revenue by channel splits by
+  real channel, and subtitles say "Last 7 sends" / "Most recent" / "All time" where the widget ignores the range.
+- The revenue chart in chat is the dashboard's chart, with its prior-week comparison.
+- Insight cards recolour to the semantic container pairs; toasts show tone icons; history rows are buttons;
+  the history overlay starts at the 48px header, not 56px.
+
+### Deliberately unchanged
+
+- While an engaged setup / campaign session is active, other requests keep redirecting to the current step
+  (guide-only) — decided with the merchant-facing owner; only account scoping, never-started takeover and
+  wizard exits were fixed.
+- The wizards' use / change / different verbs and setup's "explore" words.
+
+### Follow-ups this opens
+
+- Per-widget date ranges: Da Vinci states the dashboard's range rather than honouring one from the prompt.
+- History and read-aloud keys are global, not account-scoped (restoring a conversation from another demo
+  account shows what was said then). Weekly grain isn't honoured by the widget data.
+- `WidgetWizardDrawer` is silent at the 24-widget cap (the Da Vinci path now says why); marketing KPI deltas
+  are still fabricated.
+- `generateJourneyDraft` (`useJourneyGenerator`) is no longer used by the copilot — the wizard never received
+  its draft. Wire it to Build with AI or delete it.
+- Other viewport-height shells (store editor, retail) still ignore the expiring-trial banner; they can subtract
+  `--mp-banner-offset` the way the copilot page now does.
+- The app-bar Co-pilot entry on the copilot page itself; the header subtitle ellipsis; the px sweep outside
+  touched files; a real-browser check that the mic prompt doesn't appear on a plain dashboard load.
 ## Storefront checkout — 2026-10-05
 
 The merchant's checkout choices (Store › Payments) now show on the store itself. Decisions F1–F4 in
@@ -3751,3 +3948,575 @@ independent checker. The other four demo stores' storefronts were pixel-identica
 - "Words on the left" (Lumos's banner layout) can still be added without a photo; `photoFromBanner` would fix it the
   same way.
 - A "New…" row lists the collection in its own order, not strictly newest first.
+## Da Vinci demo readiness — 2026-11-23
+
+A QA pass on the Da Vinci voice workspace and copilot ahead of a prospect demo, on
+`fix/davinci-demo-readiness`. Two parts.
+
+### 1. The September fix set, brought up to master
+
+`claude/davinci-flow-ui-bugs-3ef6c2` (the "Da Vinci flow + graph generation — 2026-09-29" entry above,
+PR 2) was never merged, so master still had what it fixed: the voice workspace sent Gemini no store
+data (it invented products and campaigns), an open clarification swallowed the next question, chips
+routed to the wrong lane, history did not restore, draft previews were sample art. Master is merged
+into it here. Merge decisions:
+
+- `MpDaVinciBot.vue`: the September reply path (`useDaVinciResponder`: flows → plan → reply, queued
+  turns, thread epochs) with the Catalog Co-Pilot lane from master inside `runGeneration`. A live
+  catalog context makes the guided flows stand aside; a reply that answers an open clarification never
+  opens the catalog. Composer pills are the derived follow-ups (none under a catalog reply).
+- `component.preview`: master removed `preview.viewport.mobile`; the group now holds only
+  `widgetHeight.{sm,md,lg}` (the live draft preview frames). **Token change:** `component.preview.viewport.mobile` is gone.
+- `ChatComponent.type` no longer has `'insight'` (insights are cards inside `intentCards`); the three
+  catalog types are added.
+- `useWidgetData`: the September ticket fixes (real per-day volume, real channel tally) on master's `visibleTickets`.
+- Stories: master's conventions (`overlayDocs`, `isolateStorage`, scenario names, no re-render shells)
+  on the September component APIs. `DvRefineDialog`: `SingleView`, `TableDraft`, `DashboardFull`;
+  `DvExpandDialog`: `KpiDraft`, `AlreadyAdded`; `MpDaVinciBot`: `AdvisorBusy` kept.
+
+### 2. Fixes found in this pass
+
+- **Segments answer the request** (`src/davinci/segmentRequest.ts`). "Customers who haven't purchased
+  in 90 days" returned a canned "High-intent shoppers" card. A request now maps to the segment it
+  describes (lapsed, inactive, cart, new, repeat, VIP, high-value, engaged) with its window; a segment
+  the account already has is shown with its real count instead of drafted again; a new window is
+  estimated from its nearest relative. `segmentVariants` in `dvIntentData.ts` is no longer read at runtime.
+- **Campaigns keep the occasion** (`src/davinci/campaignBrief.ts`). "Draft a Black Friday campaign for
+  my VIPs" was asked for its goal, then drafted as "First campaign — Special offer". A request that
+  names its goal and audience goes straight to the readiness card; the draft is "Black Friday — Special
+  offer". "First campaign" naming and the `Onboarding` tag are only for an account that has not sent one.
+  `CampaignBrief.topic` is new. Fixed on the way: "Share a newsletter" was filed as an announcement
+  (`new` matched `newsletter`).
+- **Campaign wizard lets go.** A finished draft no longer answers the next message with "Campaign setup
+  is paused"; a request for a segment, journey or engine mid-wizard pauses it instead of becoming its
+  goal; New chat ends a brief that began in passing (the voice workspace used to show the first-campaign
+  welcome screen).
+- **Product descriptions use the catalogue** (`src/davinci/productMatch.ts`). The voice workspace
+  alternated two invented products. It now drafts for the catalogue product named, for whatever was
+  described, or for the best seller; "Open product editor" opens that product. `DvContentCard` gains
+  `productId?`.
+- **One product mix** (`src/stores/dashboards/productMix.ts`): the dashboard's "Sales by product name"
+  widget and the store snapshot Da Vinci answers from read the same list, so "top sellers" agree to the dollar.
+- **Router:** an explicit request to make a segment is a segment whatever goal it describes ("Build a
+  segment of lapsed customers" was a win-back journey). 63,525 generated prompts compared old vs new:
+  3,150 changed, all `journey → segment` with a segment as the verb's object.
+- **Voice workspace (`DaVinciExperience.vue`):**
+  - Typing over a spoken reply interrupts it. Send was disabled until Da Vinci finished talking.
+  - Starter prompts ("Try saying") show until the conversation begins, mic live or not. They appeared only while the text field had focus.
+  - The spoken line is a sentence-case caption on a surface wash, and the greeting is captioned. It was spaced-out capitals, unreadable across the orb's ring.
+  - The "Da Vinci" label above each reply was invisible in both themes: it used `--dv-muted`, a surface colour, as text. Now `--dv-text-secondary`.
+  - A blocked mic always says so under the mic (the first auto-listen failed silently); an unclassified recognition error says the mic stopped.
+  - A thread carried over from the drawer no longer keeps the mic closed after the greeting.
+  - "Thanks, that's all" / "Goodbye" ends a hands-free session with a short reply (`isSignOff` in `phrases.ts`).
+  - Esc in the message box clears it, then blurs; it no longer leaves the page.
+  - A new message scrolls to its start, not its end, so a tall reply shows its own sentence.
+- **Speech stream** (`useDaVinciVoice.ts`): a streamed reply that goes quiet for 8s after it has started
+  ends there instead of hanging the hands-free loop; Interrupt and End abort a reply that is still arriving.
+- **Chrome heard nothing while Safari worked** (`useDaVinciVoice.ts`). Two causes, both fixed:
+  - Chrome and Edge record from the microphone chosen in their own settings. When that one is dead (a
+    laptop's built-in mic delivering digital silence while the merchant speaks into a headset), the
+    session sat on "Listening…" for good. The first capture now checks the chosen microphone; if it is
+    silent and the system's input is another, live device, recognition restarts on that track
+    (`SpeechRecognition.start(track)`) and a line under the mic says so. With nothing better to use, the
+    line names the silent microphone. `micNotice` is new on the voice composable; a `devicechange` resets the check.
+  - A listen that another tab cut short came back empty at once, and the hands-free loop re-armed
+    immediately: over a thousand restarts a second, a frozen page, and the other tab cut off just as
+    often. The loop now waits longer after each cut-short listen and stops after four with "Voice input
+    keeps being cut off — it may be in use in another tab or window."
+  - The disabled-mic tooltip said voice needs "Chrome or Edge"; Safari supports it too.
+- **Voice debug box** (`?debug=1` on the voice page). It reported only the browser's backup voice, so a
+  working session and a silent one both read as two dashes. It now names the browser and system
+  (`src/davinci/browserName.ts`), the build loaded, whether voice is off, what became of the greeting,
+  whether the browser lets sound play, what the cloud voice last did ("no sound came out" when sound is
+  held back until a click), microphone permission, and what recognition last did and on which microphone.
+  `VoiceDebug` gains `cloud` and `stt`; the voice composable gains `diagnostics()`. The box moved under
+  the top bar (it covered the wordmark) and wraps.
+- **"Voice off" was invisible.** The setting is remembered between visits and silences the greeting and
+  every reply, and the top-right button's label ("Voice on") reads like something to press. A line under
+  the mic now says voice is off and where to switch it on.
+- **A shared link was silent with no clear way forward.** No browser lets a page speak before one click.
+  The page waited 2.4 seconds, then showed "CLICK ANYWHERE TO BEGIN" in 11px capitals under the mic, and
+  not at all in a browser without voice input. It now checks at once whether sound can play, and when it
+  cannot, a primary **Start Da Vinci** button takes the mic's place with one line saying why; the
+  greeting plays from that click. The mic's `--invite` pulse state is removed (the button replaces it).
+- **Three first-open experiences to compare** (`?start=muted | welcome | orb` on the voice page; naming
+  one also shows it when sound is already allowed). "Start Da Vinci" read as a "click to start" step and
+  added a button to a page that already had many. *Muted start* (the default) keeps the page as it is,
+  writes the greeting out under the mic and adds one "Sound is off · tap anywhere" chip; the mic, a
+  prompt or a typed message also count as the click. *Begin conversation* reuses the onboarding welcome
+  card ("Meet Da Vinci", **Begin conversation**, **Type instead**). *The orb is the button* shows only the
+  dimmed orb and "Tap the orb to talk to Da Vinci". Tab, Escape and modifier keys no longer start the
+  greeting, and neither does the top bar. **Once one is chosen, delete the other two and the switch.**
+- **The orb did not move with Da Vinci's voice.** The voice composable has always handed the orb the
+  loudness of the audio being played (`OrbAudioFrame.speakEnergy`), but the shared engine
+  (`public/dv-orb/dv-orb-engine.js`) never read it: while speaking it ran one made-up pulse whatever was
+  said, and the shader keeps the ring's inner edge a fixed circle, so nothing visible changed. Measured
+  on the greeting: the ring's radius varied by 0.5px while speaking, the same as at rest. Now the
+  engine's speaking energy follows the frame (`nextSpeakEnergy`, tested in
+  `tests/davinci/orbSpeakEnergy.test.ts`) and the membrane shader scales the ring by it (7% at full
+  voice, 40% of that under reduced motion): the ring swells on each word and settles in the pauses
+  (about 9px between a loud word and a pause on a 600px ring; radius tracks loudness at r = 0.93). With
+  no audio source (landing and login pages) nothing changes. While a reply is still being fetched the
+  orb now waits calmly where it used to pulse as if already talking.
+- **The orb shimmers with the low end of the voice, like grains on a speaker.** After the swell, the
+  ring still moved as one piece. The voice composable now cuts the orb's 16 bands from the range a voice
+  lives in (up to 4 kHz; over the full range speech filled only the first few) and flags them
+  (`OrbAudioFrame.voiceActive`). While Da Vinci speaks, every ring particle hops a hair off the ring with
+  the voice's first three bands (`uVoiceBass`), each at its own rate, and each quarter of the ring leans
+  out or in a little with its own band (`VOICE_RING`, `voiceRingOffsets`, tested; `uVoice`,
+  `uVoiceShape`): broad and slow, so the outline stays calm (1.7px out of round while speaking, 1.2px at
+  rest). Two stronger versions were tried and dropped: the bands fed to the particle physics (the dust
+  across the page went dark enough to sit on the text), and a deep per-area wave (read as too strong).
+  Under reduced motion the particles do not hop.
+- **Greeting.** "I'm Da Vinci, your guide." → "I'm Da Vinci, how can I help you?" The clip
+  (`public/davinci/greeting.wav`) is re-recorded in the same voice (`scripts/bake-greeting.mjs`); the
+  clip is keyed by the exact words, so the two must change together.
+- **Closing the voice page goes to the dashboard.** The × and Esc went to the Da Vinci landing page
+  (`DaVinciAI`), a second Da Vinci screen to get out of. They now go to `Dashboard`.
+- **Voice page top bar.** *Breaking:* the **Classic UI** button is removed (Esc and × still exit). The
+  voice switch is an icon button (speaker / speaker crossed out) with a tooltip and `aria-pressed`,
+  where it was a labelled pill whose label ("Voice on") read like something to press.
+- **Advisor:** temperature 0.7 → 0.3 (the same question gets the same answer); the written reply uses
+  digits and symbols, the spoken one rounds for the ear.
+- Tab title: "Da vinci experience" → "Da Vinci experience" (`titleFromRouteName`).
+
+### Not done (needs a decision)
+
+- **Cached voice lines.** `public/davinci/lines/` holds 22 lines; none but the greeting is spoken any
+  more, so every reply streams (about 1.5–2.5s to first audio). Re-baking the lines the app now says
+  (campaign wizard, goodbye, offline) needs a run of `scripts/bake-lines.mjs` against the paid TTS key,
+  after `listCannedSpeech()` is updated.
+- The live draft preview's x-axis labels overlap in the 400px drawer for a by-category column chart.
+- Follow-up chips under an advisor answer are the same four every time.
+- On a 13-inch laptop the thread shows about 370px; a smaller mic while a conversation is open would give it more.
+- A real-microphone pass on the fixed build (the test browser cannot grant the mic).
+
+## Da Vinci voice page on a phone — 2026-11-30
+
+Ross, 29–30 Nov: the voice page "doesn't seem to work on the phone", and "the X isn't really clear".
+The page had only been checked on a laptop. Branch `fix/davinci-voice-phone`.
+
+### Why a phone stayed silent
+
+- **"Tap anywhere" listened for `pointerdown`.** A browser takes a touch as leave to play sound only when
+  the finger lifts (`touchend`, `click`); `pointerdown` counts for a mouse alone. The first tap began a
+  greeting that could not sound and took the "Sound is off" line away, so there was no second chance.
+- **Sound was switched on after a wait**, never inside the tap. An iPhone wants it inside the tap.
+- **A ready-made clip that never sounded was reported as played**, so the browser's backup voice never
+  took over, and the page opened the mic as if Da Vinci had spoken.
+- Only a `suspended` sound context was resumed. An iPhone also parks it as `interrupted` after a call or Siri.
+- Android opened a second microphone stream (for the orb's level) beside speech recognition; Android
+  gives the microphone to one listener at a time.
+
+### Fixed
+
+- `useDaVinciVoice.unlockAudio()`: switches sound on from inside a tap or key press (resume, one silent
+  sample, the backup voice's first word). The voice page calls it on every `touchend`, `click` and
+  `keydown`, so the mic, Send and the starters are heard too, and sound comes back after a phone call.
+- "Tap anywhere" listens for `touchend` / `click` / `keydown`. A tap the browser does not count keeps
+  the "Sound is off" line and waits for the next one.
+- A held-back clip now reports `unavailable`, and the backup voice speaks that line.
+- Any state but `running` is resumed.
+- Phones (Apple WebKit and Android) listen with speech recognition only; the orb still moves with Da
+  Vinci's own voice.
+- iPhone ring switch: the page asks for `playback` sound while Da Vinci speaks and goes back to `auto`
+  before the mic opens (`navigator.audioSession`), on an iPhone or iPad only. Safari on a Mac offers
+  `audioSession` too and is left alone: voice already works there.
+- `?debug=1` adds a "device" line: touch screen or not, and the sound mode.
+- The "Sound is off" chip is `component.control.height` (40) tall.
+- 375×553 (a small iPhone with the browser's bars showing): the last starter was cut off with no way to
+  reach it. Below 560px the centre column now starts under the top bar and scrolls.
+- A browser with no voice input says so under the mic ("Voice input is not available in this browser.
+  Type below."); the reason used to sit in a tooltip a phone never shows.
+
+### Exit button
+
+- **Breaking (UI):** the × at the top right of the voice page is now a labelled pill, **Go to dashboard**
+  (`layout-dashboard` icon, same style as New chat). Same action (`exitExperience()` → Dashboard); Esc
+  is unchanged. The label stays on phones; New chat still drops to its icon there
+  (`.dvx__ghost-btn--icon-on-phone`).
+
+### Checked, and not checked
+
+- Checked in the browser pane at 375×812, 375×667, 375×553 and laptop size: one click greets and then
+  listens; a click with sound held back (stubbed) keeps the Start line and the next one greets; the
+  top bar fits with all three buttons; Go to dashboard and Esc land on the Dashboard; no console errors.
+  `type-check`, `test:davinci` (313) and `build` pass.
+- **Android, real phone (Chrome 158, 360×642, 2026-11-30):** one tap plays the greeting, the microphone
+  is granted, two phrases were heard and answered, and hands-free listening restarted on its own. A
+  first try on the earlier preview said the microphone was not accessible; that did not come back and
+  its cause was not found. `?debug=1` now lists the last eight microphone events with their timing.
+- **Not checked: an iPhone.** This Mac has no iOS Simulator. The ring switch and the microphone on an
+  iPhone are unproven until someone opens the page there with `?debug=1`.
+- Left for after that check: iPhone speech recognition quirks (words that only ever arrive as interim,
+  the mic re-opening without a tap after the greeting), and the app-bar Da Vinci pill being hidden
+  below 900px.
+
+## Demo readiness, batch A1: words — 2026-12-01
+
+Ross is demoing the production app more and asked that it be "fully functional". A sweep of every
+page a presenter can reach (`npm run demo:sweep`, new: `scripts/demo-sweep.mjs`) opened 237 pages on
+the demo account. No page failed to load, was empty, or showed NaN / undefined / Invalid Date. What it
+and a read of the sample data did find is being fixed in batches; this is the first.
+
+- **Typos:** "Mother's Day GIft Guide", "Visual Reccomendation".
+- **"prototype" on screen** (toasts, hints, notices) on the dashboard, Inventory, a sales channel's
+  settings, Plans, Merchandising integrations and setup, the journey builder, New ticket, the top bar's
+  Galaxy / Roadmap / System Status, Create sales channel, and Da Vinci's campaign setup. They now say
+  what happened or "is not available yet". Maropay and the storefront checkout keep their notes: those
+  are deliberate (`docs/maropay/decisions.md`).
+- **Test names in the sample data**, most of them copied from the UAT account: landing pages
+  ("yg LP test", "avtest", "bb"), product feeds and feed templates ("rstestfeed12", "him_test_19_08"),
+  merchandising collections, recommendations and field rules ("Test One", "Warren test"), notifications
+  ("hbt test", a UAT store address), two saved SQL queries, a form, the inventory location "Testing",
+  the SMS preview's "Testing UAT 116000:", archived email names ending "test".
+- **People:** "Lorem Anderson" is Laura Anderson; a customer whose address looked like a real person's
+  Gmail is Rohan Bhatia at example.com (orders and tickets).
+- **Renamed (data):** sales channel "Max Test Store" → "Max Outlet Store" (id `max-test-store` unchanged).
+- A Vuetify deprecation warning printed on every page in development is gone (`theme.change()` in
+  `useAppTheme.ts`), and two pages no longer pass a `back-label` that `MpPageHeader` never had.
+
+Sweep before → after: pages with a warning 237 → 0, "lorem" 1 → 0, test-like names 18 pages → 1
+(a store's own address, `max-test.uat.maropost.store`), links to pages that do not exist 0.
+Still flagged, for later batches or a decision: seven "Coming soon" pages, a small grey ".00" on four
+pages, figures that change on refresh on seven pages, a chip cut off on Retail transactions at 1280 wide.
+
+## Demo readiness, batch A2: links and checklists — 2026-12-01
+
+- Lead Ads "Go to Apps" pushed `/accounts/:id/integrations`, a page that does not exist, and landed on
+  the dashboard. It opens the App Store (`/app_store`).
+- Three sidebar links went through old redirect paths: Price Lists, Reservations and Landing Page
+  Templates now point at the pages themselves.
+- **Marketing setup card** read "Send a test campaign" and "Set up a welcome journey" as not done on an
+  account with 22 sent campaigns and an active welcome journey. Each step is now read from the account
+  (sending domain from the setup guide, as Da Vinci reads it; a contact list; a sent campaign; an
+  active welcome journey), and the card is not shown once all four are done.
+- **Retail setup checklist** read "Run a test transaction" as not done beside the store's sales. A
+  paired register, an assigned receipt template and a sale are read from the account: 4 of 5 on the
+  demo account ("Pair a payment terminal" still open).
+
+## Demo readiness, batch A3: figures that changed on every refresh — 2026-12-01
+
+Sample values drawn with `Math.random()` are now worked out from the record, so a page reads the same
+after a refresh and two pages agree:
+
+- **Products:** stock and variant counts (`useCommerce.ts`). Inventory's cards (9,248 units, 35 in
+  stock, 2 low, 3 out), the products list, the kit and draft-order pickers and Da Vinci's low-stock
+  answer are now fixed.
+- **Contacts:** phone, score, revenue, orders, last-active and created dates, seeded per contact with
+  the store's own `seededRandom` (`useContacts.ts`). The All Contacts table, a contact's page and the
+  dashboard's Contact Growth chart no longer redraw differently.
+- **Draft orders:** line prices.
+- **Log Inspector:** levels follow the entry number (mostly INFO; a third of the log used to read
+  ERROR), and times count back from the current minute.
+
+Left random on purpose: a tracking number or gift-card code made when someone clicks, and Live View.
+Sweep: pages whose figures differ after a refresh 7 → 0.
+
+## Demo readiness, batch A4: one formula per campaign figure — 2026-12-01
+
+A campaign's rates were worked out in five places, three ways. Black Friday 2025 (VIP) read 91% open on
+the campaigns list and 93.2% on its own report; "click rate" was clicks ÷ opens on the list and the
+dashboards, ÷ delivered on the report and ÷ sent to Da Vinci; "delivered" was 97% of sent on the
+dashboards and 98.6% on the report.
+
+- New `src/marketing/campaignRates.ts` (pure, tested in `tests/marketing/`, `npm run test:marketing`):
+  `delivered`, `openRate` and `clickRate` (both of delivered), `clickToOpenRate`, `averageRate`,
+  `formatRate`. The report page's definitions were the right ones and are the ones kept.
+- Used by the campaigns list, a campaign's report, the Marketing landing page, eight dashboard widgets
+  (`useWidgetData.ts`) and Da Vinci's context (`useDaVinciContext.ts`).
+- **Changed on screen:** list rows read to one decimal and match the report (93.2%); the list's "Click
+  Rate" column is clicks ÷ delivered (it was click-to-open, so it drops, 46% → 43.5% for that
+  campaign); the average open rate is 51.6% on Email Campaigns and on the dashboard (it was 51% and
+  50.9%); the dashboard's "Campaign sends" counts a campaign that is still sending, as Email Campaigns
+  does (681,768 on both; it was 679,711).
+- Formatting: the dashboard's Recent orders read "$1180.00" (now "$1,180.00"); a contact's Lifetime
+  Value could read "$1,234.5" (now always two decimals).
+
+## Demo readiness, batch A5: sample dates counted from today — 2026-12-01
+
+Sample records written with fixed dates made the account look abandoned by December. They are now
+dated from today, as commerce orders already were (`src/utils/sampleDates.ts`, pure, tested in
+`tests/sample/`, `npm run test:sample`).
+
+- **Campaigns** (`useCampaigns.ts`): three were "Scheduled" for the March before, two "Sending" since
+  then, and the newest send was in July (which Da Vinci repeated as the last campaign). A sent
+  campaign keeps its month and day and is the latest one that has passed, so the list now ends on
+  Cyber Monday and Black Friday; a scheduled one is the next to come; one that is sending is sending
+  today. **Renamed (data):** a year in a campaign's name follows its date ("Black Friday 2025 — Early
+  Access VIP" reads "Black Friday 2026 …" once this year's has passed).
+- **Tickets** (`useTickets.ts`): the newest inbox ticket was three months old, so Service showed no new
+  tickets. Inbox and spam each move by whole days so their newest ticket is from the last day.
+- **Notifications** (`useNotifications.ts`): all were from one week in August; the newest is from the
+  last day, and the dates quoted inside export titles move with them.
+- **Retail registers and staff** (`useRetail.ts`): an "online" register read "192d ago"; the newest
+  sighting is two minutes old.
+- **Transactional and Test Campaign Reports** (`useAnalytics.ts`): both opened empty on their default
+  "Last 30 days"; their rows now end today (11 and 7 rows shown).
+
+Not moved, for a later pass: segments' "last calculated", custom and recurring report dates, billing
+invoice history, merchandising "updated" stamps, landing page publish windows, Monthly Totals.
+
+## Demo readiness, batch B1: three small decisions — 2026-12-01
+
+Agreed with Deepak after the sweep.
+
+- **A small grey ".00" is not drawn.** On Sales Orders (row totals, line prices, line totals) and Order
+  Detail (the headline amount, the totals, line prices) the cents are left off when they are zero, so
+  a web order reads "$1,180" and an in-store one keeps "$124.30". Ross had read the small grey ".00"
+  as a font fault. `.mp-money__cents` itself is unchanged, and Maropay keeps its cents (payments).
+- **"Coming soon" pages are out of the menus:** Settings › Tracking & Analytics, Privacy & Consent,
+  Security and Store Profile; Retail › Hardware and Settings; Merchandising › Search › Preview. Their
+  addresses still open. Two links that led to one now go to a real page: Retail's "Pair a payment
+  terminal" opens Payments, and Get Started's "Configure shipping" opens Sales Channels.
+- **Buttons that did nothing say so.** App Store Connect / Manage App, Billing's Change Card / Edit /
+  Delete account, the contact import's Example file, and Filters / Re-send on a contact now show
+  "… is not available yet." The "coming soon" toasts and labels in Merchandising, Billing, SMS
+  campaigns and a contact's engagement tab use the same words.
+- **Demo controls are behind `?demo=1`.** The PLG, Catalog Co-Pilot and Maropay "demo state" panels in
+  the user menu read "Demo controls — not part of the product" to anyone watching a shared screen.
+  They show once the address has carried `?demo=1` (remembered for the tab, `sessionStorage`
+  `mp.demo-controls`) and go with `?demo=0`. The `?plg=`, `?catalog=` address switches are unchanged.
+
+## One business behind every number, stage 0: profile and generators — 2026-12-01
+
+The demo account's pages each stated a different size of business, and the scooter shop sold Nike and
+Dyson. Agreed with Deepak: Scooter Village is a scooter and e-bike shop taking about $480k a month,
+and every total is counted from generated rows (plan: seven stages, one pull request each).
+
+Stage 0 adds the source, used by no store yet, so nothing on screen changes:
+
+- `src/business/profile.ts` (the business stated once), `catalogue.ts` (40 products under made-up
+  brand names, in product-id order), `orders.ts` (60 days of web orders), `contacts.ts` (54,000
+  contacts, exactly 45,231 subscribed), `series.ts` (daily and monthly totals), `random.ts`.
+  Pure, tested in `tests/business/` (`npm run test:business`, 16 tests).
+- The 60 web orders that tickets, the fulfilment queue and Maropay point at keep their id, number,
+  day and total, and become each day's first order.
+- Generated: 2,038 web orders and $410,376 in the last 30 days ($201 an order), 1,956 and $377,075 in
+  the 30 before.
+- **Speed check (the gate for the later stages):** with 54,000 contacts and 4,016 orders loaded into
+  the running app's stores, the dashboard opens in about 2.7 s against about 3.0 s today, Sales Orders
+  in 0.44 s, and a contact search takes 0.10 s. No slowdown; the later stages go ahead.
+
+## One business behind every number, stage 1: the catalogue on screen — 2026-12-02
+
+Scooter Village now sells scooters. The 40 products, their categories, brands and prices come from
+`src/business/catalogue.ts`, and every other place a product was named follows it.
+
+- **Products** (`useCommerce.ts`): names, categories, brands and prices from the catalogue. Product
+  ids (1000–1039) and SKUs are unchanged. The tune-up and the repair are services, the gift card is
+  digital, the rest physical (types used to cycle by row).
+- **Order lines:** the 60 web orders keep their id, number, day, status, customer and total. Their
+  lines are now catalogue products at catalogue prices, and what is left of the total is the delivery
+  charge ($5 to $17), so every order adds up. The code that rescaled prices for the orders a ticket
+  opens is gone. Draft orders are gear at catalogue prices.
+- **Top sellers** (`dashboards/productMix.ts`): counted from the lines of the last 30 days of
+  generated orders (`productRevenue` in `src/business/series.ts`), not five typed-in names. The
+  dashboard widget and Da Vinci still read the one list.
+- **Merchandising** (the store's own channel): its 40 products are the catalogue; pins, rules, search
+  pins, synonyms, redirects, promo cards, the search report and collection names are a scooter
+  shop's. The "Free shipping" banner says $150, the figure the orders use. The second, fashion
+  channel is unchanged.
+- **Products › Collections and Product Recommendations:** collections are the shop's categories and
+  ranges with real counts; the recommendation catalogue, its feeds' brands and categories are the
+  shop's products. Five catalogue rows carry the picture Merchandising shows for the same product.
+- **Catalog Co-Pilot:** new product kinds (electric scooter, e-bike, helmet, ride light, lock) and
+  category cues for the shop's six categories; a kind filed under a category the catalogue does not
+  have is read off its name instead. All 40 products are suggested their own category. The four
+  starting points and the example in its "tell me more" reply are scooter-shop products.
+- **Elsewhere:** three campaign names and one blog campaign, two website report paths and a
+  back-in-stock alert name, four image file names, contacts' abandoned carts (catalogue gear at its
+  price), Maropay's bank-payment scenario ($249 spare battery, was a $184 fleece), list brands (the
+  shop's own, was Acer and H&M), Live View's top products, the product wizard's and gift cards' brand
+  and category options, gift card brands, the import wizard's samples, ticket 1512 (a helmet, was a
+  jacket, to match its order), the lab pages' sample names, and the run-sheet's product prompt
+  ("…for the Boltline Commuter Max").
+- Tests: `test:business` 18 (anchor lines at catalogue prices; best sellers counted from lines),
+  `test:davinci` (every product is found by the name people say), `test:maropay` updated.
+
+**Not changed, for a decision:** the web store's sales channel is still named "Atlas Outfitters" and
+its theme editor, menus and the register sell clothing (Retail was agreed to stay as it is; the web
+store's name was not discussed). Product pictures are still stand-in photos. In the side drawer,
+"write a description for <an existing product>" still opens a new-product draft and asks for more
+(the voice page answers it properly); it did the same before this change.
+
+## One business behind every number, stage 2: the orders — 2026-12-04
+
+The store now holds the web orders of the last 60 days, about eighty a day, built from
+`src/business/orders.ts`: 4,016 orders with the 22 in-store ones (it held 82). Everything that reads
+orders adds up to the same business.
+
+- **Dashboard (last 30 days):** $412,176 from 2,051 orders, $201 an order, against $378,321 in the
+  30 days before. It read $24,530 from 43 orders. The comparison is the real previous period.
+- **Each order** is placed by one of the shop's contacts (name, email, city and phone from
+  `src/business/contacts.ts`), has lines that add up, and a state that fits its age: today's are being
+  packed, nearly all older ones are completed and shipped, about 2.5% cancelled, 3% refunded.
+- **The 60 original orders** are each day's first order and keep their id, day, total, state and
+  customer, so tickets, the fulfilment queue and Maropay still open the same orders.
+- **Order numbers count up in the order orders were placed** (#10000 is the oldest, today's are about
+  #13,900 to #13,990). They used to follow the ids, so today's order had the lowest number.
+  **Maropay's saved data moved to `mp.maropay.v2`** because a saved payment carries its order's number;
+  what a browser saved before is not read again.
+- **In-store order ids start at 100,000** (were 2000+, inside the web orders' range). A draft turned
+  into an order takes the next web id and number; a sale at the register takes the next in-store id.
+- **Today counts as a full day at any hour.** The generator can say what time each order was placed,
+  but a chart that falls to nothing at its last point and totals that tick up between two pages read
+  as faults in a demo. `placedBy` was removed.
+- **Top sellers** (`dashboards/productMix.ts`, now `productSales(orders)`): counted from the lines of
+  the orders in the period on screen, for the dashboard widget and Da Vinci alike.
+- **Report date windows** (`isWithinPreset` / `isWithinRange` in `useAnalytics.ts`): whole calendar
+  days in local time, today included, the same 30 days the dashboards count. They compared instants
+  with a date-only string read as UTC, so Sales by Order showed 2,019 orders beside the dashboard's
+  2,051 (and left today out until mid-morning east of UTC). Both read 2,051 now.
+- **Wording and counts:** Sales Orders says "4,016 orders in the last 60 days · $790,497" (was
+  "lifetime revenue"); tab counts and "records" totals print thousands separators
+  (`MpFilterTabs`, `MpDataTableToolbar`).
+- **KPI card footer** (`DashboardKpiWidget`): one line high; on a narrow card (Da Vinci drawer open)
+  "Peak" wraps out of sight instead of running into a six-figure "Prev. 30d".
+- Tests: `test:business` 19 (numbers in time order, states fit the order's age, top sellers add up).
+
+**Still to come:** Sales Summary ($1.25M, 22,871 orders) and Merchandising are stage 4; the contact
+list (62) is stage 3; "Revenue by channel", "Customers over time" and the live feed are stage 5.
+
+## One business behind every number, stage 3: the contacts — 2026-12-04
+
+The contact list is the shop's real audience: 54,012 contacts, 45,243 of them subscribed (it held 62
+beside lists that claimed 45,231, 125,000, 128,430 or 450,000). Every page that states a contact
+total counts the same rows.
+
+- **Contacts** (`useContacts.ts`) come from `src/business/contacts.ts`: 54,000 generated people plus
+  the 12 in-store loyalty members (their ids now follow the generated ones; they were 1000–1011).
+  Exactly 1,243 have bounced, the size of the "Bounced Emails" segment; about 2,300 joined in the last
+  30 days, close to "New Signups - 30 Days".
+- **The people the app has always had are the first contacts**, where they were (contact 1 is still
+  James Anderson), under the address their orders and tickets carry (`first.last@email.com`). The 30
+  shoppers of the original orders are one list (`FIRST_SHOPPERS`) read by the orders and the
+  contacts. Rohan Bhatia, Laura Anderson and Abhinav Marla, who had tickets and orders but were on no
+  list, are contacts 51 to 53.
+- **A contact's orders include their web orders of the last 60 days:** someone who ordered last week
+  has that order and its revenue, was active that day, and was a contact before it.
+- **Master Subscriber List** is the subscribed contacts, counted, in both list stores (45,243; one
+  said 45,231 and the other 125,000). Its bounced and unsubscribed figures are counted too.
+- **Counted instead of typed:** Billing's contact usage (was 128,430), the segment builder's audience
+  (was 24,816; now the subscribed contacts), the dashboard's "Active subscribers" card (was 450,000).
+  The contact cards compare with the audience as it stood when the period began, not a fixed 94%.
+- **Contact search finds people.** The Contact column had no value to search or sort on, so a search
+  by name or email found nobody; it reads name and email now.
+- A contact's "brands" are the shop's own (`Scooter Village`, `Village Workshop`…).
+- Tests: `test:business` 22.
+
+**Left as it is:** the eRFM report's totals (46,120 on its base date, 48,250 on its comparison date
+three months ago) fit an audience of 54,000 today, so its balanced matrices were not touched; its
+dates are still fixed. Segment sizes stay typed-in. A contact's own page still generates its order
+list and lifetime value separately from the list's figures.
+
+## One business behind every number, stage 4: reports, Merchandising and channel pages — 2026-12-04
+
+The reports that still stated their own size of business are added up from the same orders,
+contacts and campaigns as everything else.
+
+- **Sales Summary** reads $412,176 from 2,051 orders for the last 30 days, the dashboard's figures
+  (it said $1,250,400 and 22,871). Each order has a source (`src/business/attribution.ts`): a sale at
+  a register is "In store"; a web order is credited to email at a steady share that rises for two
+  weeks after a campaign, up to a ceiling, and otherwise to Direct, Organic search, Paid search,
+  Social or Referral. Channel rows, shares and the change on the previous period are counted from
+  those orders. The date range now filters; the change is shown for the last 7 and 30 days, which the
+  60 days of orders can compare, and a longer range says the orders go back 60 days.
+- **Monthly Totals** is the twelve months before this one (it was seven typed-in rows, January to
+  July, with a few thousand dollars each). A month the orders cover whole is added up from them; an
+  earlier one is the business's usual month for the season (`monthlyTotals`). Subscribers are the
+  subscribed contacts who had joined by the month's end; sends are the campaigns sent in it. The
+  date-range control, which changed the title and nothing else, is gone.
+- **Three campaigns fill August to October** (End of Summer Clearance, Labor Day Ride Sale, Fall
+  Commuter Check); those months had no send at all.
+- **Merchandising** (the store's own channel): revenue, average order and products sold are the last
+  30 days of the store's own orders ($225,826, $201.45, 2,112); it said $486,200. Merchandising
+  Cloud's share of it is unchanged, visits are the business's 92,000, and collection and
+  recommendation revenue rows are scaled to the store's revenue. The fashion channel is unchanged.
+- **A web store's channel page** shows that same report (every web store, a draft one included, read
+  "$842K from 1,284 orders"); a store with no sales shows dashes.
+- **Da Vinci AI page:** "Dynamic Recommendations Revenue" is what Merchandising's recommendation
+  engines took.
+- The "Attributed revenue" dashboard card is Sales Summary's figure. The free-shipping promotion says
+  $150, like the banner and the orders.
+- Tests: `test:business` 24 (email's share and ceiling; an order's source is stable and the shares
+  come out as stated).
+
+**Known until stage 6:** November in Monthly Totals ($409,046) is web orders plus the few in-store
+ones on record, so it reads below October's usual month; in-store sales arrive in stage 6.
+`accountMetrics` and the typed `salesChannels` rows were removed from `useAnalytics`.
+
+## One business behind every number, stage 5: the dashboard widgets that were invented — 2026-12-05
+
+The dashboard cards that drew a formula or a typed-in list now read the account's orders, contacts,
+campaigns and visits, and compare with the real period before.
+
+- **Visits** (`src/business/traffic.ts`): the storefront's 92,000 visits in 30 days, spread over the
+  days like sales, and split by device, country and source in stated proportions that drift a little.
+  "Sessions by device" reads 92k with each device's real change (it was 1,340 a day, 40k, with
+  typed-in changes); "Sessions by country" is six real weeks (was four sine waves); "Traffic mix" is
+  the visits by source. Merchandising and the store's channel page read the same visits.
+- **Conversion** is the storefront's orders over its visits, 1.2%, on the card, in the metric
+  explorer (day by day) and on the store's channel page (1.22%). It was a fixed 2.6%.
+- **Revenue by channel** is revenue by where the order came from, a point a week, counted from orders
+  (was six sine waves). **Revenue attribution** is the same tally as Sales Summary (was six fixed
+  ratios). "Fastest growing" channel is worked out from the period before, for channels with real
+  volume (it said "Marketplace" whatever happened).
+- **New vs returning** and **Customers over time** use one rule (`returningOrderIds`): an order is a
+  returning customer's when its buyer had bought before it. 53% of the last 30 days' orders.
+  "Customers over time" was each day's revenue divided by $24.
+- **Campaign funnel:** the period's campaigns from send to order: sends, opens and clicks are the
+  campaigns' own, sessions the visits email brought, orders the ones credited to email ($110,163,
+  Sales Summary's Email row). It ended in 10 orders and $4,450.
+- **Live activity** (and the overview's Activity tab): the two newest orders, the last campaign sent,
+  the largest live segment and the busiest journey. It was five invented events.
+- **Needs attention:** orders on hold, products below 20 in stock, open return requests and the next
+  scheduled campaign, counted. It listed products the shop does not sell and an unverified sending
+  domain on an account whose domain is verified; its "View products" link pointed at a route that
+  does not exist.
+- **Da Vinci insights:** the best seller's share of product revenue, email's share of revenue, and
+  the share of orders from returning customers, each from the last 30 days.
+- **Merchandising cards** read the store's own 30 days and their real change ($225,825; they drew a
+  curve around $14,000 a day with typed-in +18.4% and +23.7%).
+- **Real comparisons:** average open and click rate and total sends compare with where they stood
+  when the period began; "Orders" in analytics is Sales Summary's. The revenue goal is the
+  business's monthly figure by the day ($480,000 for 30 days), not $1,000 a day.
+- Tests: `test:business` 26 (visits add up, splits add up and drift as stated).
+
+**Left:** the deliverability breakdown's complaint and unsubscribe rates are still fixture numbers
+(no send telemetry). Retail's cards are stage 6. Widget titles are saved with a dashboard, so
+"Revenue by channel" still says "Daily" under a weekly line.
+- **Demo sweep** (`scripts/demo-sweep.mjs`): it waits until a page's text has stopped changing before
+  reading it, names the lines that differ after a refresh, and no longer counts "Updated 37m ago"
+  stamps as figures. The dashboard had been flagged in each of the last three sweeps; the cause was
+  those stamps ticking over a minute between the two loads, not a figure changing.
+
+## One business behind every number, stage 6: Retail — 2026-12-05
+
+The five stores ring up real sales, and every Retail figure counts them. This is the last stage: the
+whole account now describes one business taking about $480,000 a month.
+
+- **In-store sales** (`src/business/storeSales.ts`): about nineteen sales a day between the five
+  stores over the last 60 days, from the register's clothing range at the price list's prices and
+  costs, with tax, an occasional markdown, and a few refunds, voids and parked sales. 683 completed
+  sales and $73,818 in the last 30 days. The app held 22 sales spread over two months. The 22 are
+  still there; receipt numbers count up in the order sales were rung up.
+- **"Today" is today.** Retail's home, the channel page and the dashboard cards read today's
+  completed sales against yesterday's ($2,664, 27 sales, a $99 basket). They added up every sale on
+  record and called it today, with yesterday as 92% of it and typed-in changes. A store's "today"
+  on its own page is what its registers rang up today (the eight locations carried typed-in figures
+  that came to $35,000 a day), and follows a sale made at the register.
+- **Retail dashboard cards** (revenue, sales, customers, gross profit, discounts, average sale, items
+  per sale): counted from the stores' sales in the period, for the store in view. They took every
+  order, web ones included, times 0.42 or 1.6, under "Newmarket, AKL" whichever store was in view;
+  the discount share and items per sale were typed in. Gross profit is price less the price list's
+  cost. Sales by location, top SKUs and top staff follow the period on screen.
+- **The whole account, last 30 days:** $484,195 from 2,752 orders, $176 an order; in store is 15.2%
+  of it on Sales Summary; November in Monthly Totals is $479,953; the revenue goal reads 100%.
+- The staff panel's "Transactions today" counts today's. A loyalty note no longer cites a receipt
+  number.
+- `CLAUDE.md` describes `src/business/` and `npm run test:business`.
+- Tests: `test:business` 29 (in-store revenue and each store's share, sales every day, a sale's sums).
+
+**As agreed, not changed:** the stores sell clothing and are in Sydney, Melbourne, Auckland,
+Vancouver and New York, while the web shop sells scooters.

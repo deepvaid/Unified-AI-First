@@ -924,7 +924,9 @@ export function emptyState(accountId: string, now: number, currency = 'USD'): Ma
 
 // ── Persistence helpers ───────────────────────────────────────────────────
 
-export const STORAGE_PREFIX = 'mp.maropay.v1'
+// v2: the store's web orders were renumbered in the order they were placed (2026-12), and a saved
+// payment carries its order's number. What was saved under v1 is not read again.
+export const STORAGE_PREFIX = 'mp.maropay.v2'
 
 export function storageKey(accountId: string): string {
   return `${STORAGE_PREFIX}:${accountId}`

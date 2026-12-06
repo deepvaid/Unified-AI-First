@@ -6,7 +6,7 @@ const meta = {
   title: 'Product/Maropay/MaropayDemoControls',
   component: MaropayDemoControls,
   tags: ['autodocs'],
-  // Loading a scenario or switching role saves `mp.maropay.v1:<account>`; put it back on unmount.
+  // Loading a scenario or switching role saves `mp.maropay.v2:<account>`; put it back on unmount.
   decorators: [surfaceFrame({ width: '360px' }), isolateStorage],
   parameters: {
     docs: {

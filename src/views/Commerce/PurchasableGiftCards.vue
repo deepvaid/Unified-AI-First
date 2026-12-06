@@ -19,6 +19,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
+import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
 
 const store = useCommerceStore()
 const search = ref('')
@@ -29,7 +30,7 @@ const money = (n: number) => `$${n.toLocaleString('en-US')}`
 
 // Organise option sets (small static sets, mirrors product organise).
 const TAX_CATEGORIES = ['Standard', 'Reduced', 'Zero-rated', 'Exempt']
-const BRANDS = ['Acme Corp', 'Brand House', 'Global Goods', 'Prime Supplier', 'Local Artisan']
+const BRANDS: string[] = [...CATALOGUE_BRANDS]
 const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
 const COLLECTIONS = ['Gifts', 'Best Sellers', 'Holiday', 'Corporate']
 const KIND_ITEMS = [

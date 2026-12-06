@@ -44,7 +44,7 @@ Companion to the Maropay implementation plan, the internal product brief (not pu
 - **Upcoming payout is derived.** It is an estimate from the unpaid balance. Stored payout states are only *In transit*, *Sent to bank* (`paid`) and *Failed*. "Sent to bank" is never presented as proof the bank credited the merchant.
 - **Refunds.** Pending refunds count as committed, so they can't be over-refunded. Processing fees are not returned on refund. A disputed payment can't be refunded.
 - **Permissions.** These live in the Maropay store as the acting role (owner / finance / store operations), not in `rbacData.ts`. RBAC has no finance role and enforces nothing, and its `currentUserId` is fixed. The adapter enforces permissions as well as the UI.
-- **Persistence.** State is saved per account under `mp.maropay.v1:<accountId>`, and the trial lab's `cleanupAccount` removes it too. The following are never persisted:
+- **Persistence.** State is saved per account under `mp.maropay.v2:<accountId>`, and the trial lab's `cleanupAccount` removes it too. The following are never persisted:
   - step-up tokens
   - full bank numbers (only the last four digits are kept)
   - document contents (only name and status)
@@ -92,7 +92,7 @@ Companion to the Maropay implementation plan, the internal product brief (not pu
 - **Settings splits verified from public details.** Legal details were verified, so a change is a request that waits on review; the current value stays in use until it's approved. Statement descriptor and support contacts aren't verified, so they save straight away. Address, registration country and representative changes need new documents, so they go through support in this prototype.
 - **Stopping isn't closing.** Stop on all stores changes where new checkouts go and nothing else, and it can be undone store by store. Closing is final: it waits until nothing is left in flight (no live store, open dispute, payout on the way or balance), then needs a confirm and a step-up. A closed account keeps its history readable, and every page says it's closed instead of offering a next step.
 - **Notifications carry their fix.** A notification pushed with a route is a link. Following it from the app-bar panel closes the panel. Notifications without a route stay plain buttons that mark themselves read.
-- **Lists can fail, once.** A list's load is simulated, and the reviewer's "Next request times out" switch (user menu, or a payment's demo card) makes the next one fail. The list then shows its error state with **Try again**, and hides counts and export until it loads. The same one-shot switch covers actions: the next refund or capture times out, and retrying is safe.
+- **Lists can fail, once.** A list's load is simulated, and the reviewer's "Next request times out" switch (user menu after `?demo=1`, or a payment's demo card) makes the next one fail. The list then shows its error state with **Try again**, and hides counts and export until it loads. The same one-shot switch covers actions: the next refund or capture times out, and retrying is safe.
 - **Tab counts follow the filters.** Every filter except the tab (store, provider, method, payout, search) applies to the tab counts too, so a filtered list never shows "All 13" above "1 record".
 - **Tests.** `npm run test:maropay` runs `node:test` over `tests/maropay/`. Modules under `src/maropay/` and `src/services/maropay/` import each other by relative `.ts` path, because Node doesn't resolve the Vite `@/` alias.
 

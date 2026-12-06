@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { localDateKey } from '@/utils/localDate'
 import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChannels'
 import {
   RECEIPT_LIBRARY, copyName, copyTemplate, isReceiptTemplate, libraryTemplate, resolveTemplate, section, uniqueName,
@@ -98,7 +99,7 @@ const locations: RetailLocation[] = [
     kind: 'store',
     registerCount: 3,
     staffCount: 5,
-    todaysSales: 8423.45,
+    todaysSales: 0,
     status: 'open',
   },
   {
@@ -112,7 +113,7 @@ const locations: RetailLocation[] = [
     kind: 'store',
     registerCount: 2,
     staffCount: 4,
-    todaysSales: 6210.20,
+    todaysSales: 0,
     status: 'open',
   },
   {
@@ -125,7 +126,7 @@ const locations: RetailLocation[] = [
     kind: 'store',
     registerCount: 2,
     staffCount: 3,
-    todaysSales: 3120.0,
+    todaysSales: 0,
     status: 'open',
   },
   {
@@ -139,7 +140,7 @@ const locations: RetailLocation[] = [
     kind: 'store',
     registerCount: 2,
     staffCount: 3,
-    todaysSales: 4385.75,
+    todaysSales: 0,
     status: 'open',
   },
   {
@@ -152,7 +153,7 @@ const locations: RetailLocation[] = [
     kind: 'store',
     registerCount: 4,
     staffCount: 6,
-    todaysSales: 12830.55,
+    todaysSales: 0,
     status: 'open',
   },
   {
@@ -222,8 +223,12 @@ const staff: StaffMember[] = [
 
 export const useRetailStore = defineStore('retail', () => {
   const locationList = ref<RetailLocation[]>([...locations])
-  const registerList = ref<Register[]>([...registers])
-  const staffList = ref<StaffMember[]>([...staff])
+  // Registers and staff were last seen on one fixed day in May, so an "online" register read "192d ago".
+  // The newest sighting is two minutes old; the gaps between them stay.
+  const seenLag = Date.now() - Date.parse('2026-05-23T14:56:00Z') - 120_000
+  const recent = (stamp: string): string => new Date(Date.parse(stamp) + seenLag).toISOString()
+  const registerList = ref<Register[]>(registers.map((register) => ({ ...register, lastSeenAt: recent(register.lastSeenAt) })))
+  const staffList = ref<StaffMember[]>(staff.map((member) => ({ ...member, lastLoginAt: recent(member.lastLoginAt) })))
 
   /** `ALL_LOCATIONS` is the default scope: retail surfaces show the whole estate
    *  until the rail's location switcher narrows them to one store. */
@@ -427,33 +432,63 @@ export const useRetailStore = defineStore('retail', () => {
   }
 
   /* KPIs — scoped to the active location, or the whole estate when scoped to "all".
-     Sales live in the shared order store; retail supplies only the scope. */
+     Sales live in the shared order store; retail supplies only the scope.
+
+     "Today" is today's sales and the comparisons are with yesterday's, counted. (It used to add up
+     every sale on record and call it today, with yesterday as 92% of it and typed-in changes.) */
   const kpis = computed(() => {
     const commerce = useCommerceStore()
     const scope = scopedLocationIds.value
-    const txns = commerce.posOrders.filter((o) => scope.includes(o.pos?.locationId ?? ''))
-    const todayTxns = txns.filter((o) => o.status === 'Completed')
-    const refunds = txns.filter((o) => o.paymentStatus === 'Refunded' || o.paymentStatus === 'Partially Refunded')
-    const salesToday = todayTxns.reduce((sum, o) => sum + parseFloat(o.total), 0)
-    const txnCountToday = todayTxns.length
-    const avgBasket = txnCountToday > 0 ? salesToday / txnCountToday : 0
+    const now = new Date()
+    const dayKey = (daysAgo: number) => localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
+    const on = (date: string) => commerce.posOrders.filter((o) => o.date === date && scope.includes(o.pos?.locationId ?? ''))
+    const day = (date: string) => {
+      const txns = on(date)
+      const completed = txns.filter((o) => o.status === 'Completed')
+      const sales = completed.reduce((sum, o) => sum + parseFloat(o.total), 0)
+      return {
+        sales,
+        count: completed.length,
+        basket: completed.length ? sales / completed.length : 0,
+        refunds: txns.filter((o) => o.paymentStatus === 'Refunded' || o.paymentStatus === 'Partially Refunded').length,
+      }
+    }
+    const today = day(dayKey(0))
+    const yesterday = day(dayKey(1))
+    const change = (current: number, was: number) => (was ? Math.round(((current - was) / was) * 1000) / 10 : 0)
     const locRegs = registerList.value.filter((r) => scope.includes(r.locationId))
     const onlineRegs = locRegs.filter((r) => r.status === 'online').length
     const offlinePending = locRegs.reduce((s, r) => s + r.pendingOfflineTxns, 0)
     return {
-      salesToday,
-      salesYesterday: salesToday * 0.92,
-      salesTrend: 8.4,
-      txnCountToday,
-      txnCountYesterday: Math.round(txnCountToday * 0.95),
-      txnTrend: 5.2,
-      avgBasket,
-      avgBasketTrend: 3.1,
-      returnsToday: refunds.length,
+      salesToday: today.sales,
+      salesYesterday: yesterday.sales,
+      salesTrend: change(today.sales, yesterday.sales),
+      txnCountToday: today.count,
+      txnCountYesterday: yesterday.count,
+      txnTrend: change(today.count, yesterday.count),
+      avgBasket: today.basket,
+      avgBasketTrend: change(today.basket, yesterday.basket),
+      returnsToday: today.refunds,
+      returnsYesterday: yesterday.refunds,
       registersOnline: onlineRegs,
       registersTotal: locRegs.length,
       offlineTxnsPending: offlinePending,
     }
+  })
+
+  // A location's "today" is what its registers have rung up today, kept in step with the orders (a
+  // sale rung up at the register now adds to it). The eight locations used to carry typed-in figures
+  // that came to $35,000 a day.
+  watchEffect(() => {
+    const commerce = useCommerceStore()
+    const now = new Date()
+    const today = localDateKey(now)
+    const byLocation = new Map<string, number>()
+    for (const order of commerce.posOrders) {
+      if (order.date !== today || order.status !== 'Completed' || !order.pos) continue
+      byLocation.set(order.pos.locationId, (byLocation.get(order.pos.locationId) ?? 0) + parseFloat(order.total))
+    }
+    for (const location of locationList.value) location.todaysSales = Math.round((byLocation.get(location.id) ?? 0) * 100) / 100
   })
 
   /* Actions */

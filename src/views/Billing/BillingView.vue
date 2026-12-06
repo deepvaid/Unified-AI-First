@@ -20,11 +20,13 @@ import {
   type AddOnDef,
 } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
+import { useContactsStore } from '@/stores/useContacts'
 
 const route = useRoute()
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const plg = usePlgStore()
+const contacts = useContactsStore()
 const toast = useToast()
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -100,11 +102,11 @@ function daysSince(iso: string): number {
 }
 
 function updatePayment() {
-  notify('Payment method update — coming soon.')
+  notify('Updating the payment method is not available yet.')
 }
 
 function resumeSubscription() {
-  notify('Resuming your subscription — coming soon.')
+  notify('Resuming your subscription is not available yet.')
 }
 
 const statusStrip = computed(() => {
@@ -325,7 +327,7 @@ const usageRows = computed(() => {
     usageRow('SMS Sent', u.sms),
     usageRow('AI Tokens', u.aiTokens),
     usageRow('Chatbots', u.chatbots),
-    { label: 'Contacts', used: '128,430', limit: 'Unlimited', pct: 0, unlimited: true },
+    { label: 'Contacts', used: contacts.contacts.length.toLocaleString('en-US'), limit: 'Unlimited', pct: 0, unlimited: true },
     { label: 'Support Tickets', used: '847', limit: 'Unlimited', pct: 0, unlimited: true },
   ]
 })
@@ -448,7 +450,7 @@ const usageRows = computed(() => {
             <div class="billing-row__name">Visa ending in 4242</div>
             <div class="billing-row__meta">Expires 12/2028</div>
           </div>
-          <v-btn variant="outlined" size="small" color="primary">Change Card</v-btn>
+          <v-btn variant="outlined" size="small" color="primary" @click="notify('Changing the card is not available yet.')">Change Card</v-btn>
         </div>
       </v-card>
     </section>
@@ -477,7 +479,7 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Company Information</h2>
-          <v-btn variant="outlined" size="small" color="primary">Edit</v-btn>
+          <v-btn variant="outlined" size="small" color="primary" @click="notify('Editing billing details is not available yet.')">Edit</v-btn>
         </div>
         <dl class="mp-label-value company-info">
           <div v-for="c in company" :key="c.label">
@@ -558,7 +560,7 @@ const usageRows = computed(() => {
         </p>
         <div class="d-flex flex-wrap ga-2">
           <v-btn variant="outlined" color="error" @click="openCancelDrawer">Cancel subscription</v-btn>
-          <v-btn variant="flat" color="error">Delete account</v-btn>
+          <v-btn variant="flat" color="error" @click="notify('Deleting the account is not available yet.')">Delete account</v-btn>
         </div>
       </v-card>
     </section>

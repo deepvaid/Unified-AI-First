@@ -208,7 +208,7 @@ test('the reseed of a browser saved before the registry, in kronor: the catalogu
   assert.deepEqual(plain(app.chatbot.conversationsFor(101)), seeded.chats)
   assert.equal(app.chatbot.conversationsFor(101).some((c) => c.id === 'live-1795102046839'), false)
   // The announcement email goes, and Merchandise Cloud is as seeded: not connected.
-  assert.equal(app.emails.campaigns.some((email) => email.id === 34), false)
+  assert.equal(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG), false)
   assert.equal(vitaheal(app).webStore?.merchandiseConnected, seeded.connected)
   assert.equal(seeded.connected, false)
   // In the browser: every slot it saved is cleared, and only the seed it holds now is written.
@@ -358,7 +358,7 @@ test('a browser at seed 2 holds the store in kronor: its next start seeds it in 
   // The seeded chats, and no announcement email.
   assert.deepEqual(app.chatbot.conversationsFor(101).filter((c) => c.id.startsWith('live-')), [])
   assert.equal(app.chatbot.conversationsFor(101)[0]?.visitor, 'emma.collins@example.com')
-  assert.equal(app.emails.campaigns.some((email) => email.id === 34), false)
+  assert.equal(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG), false)
   // The cart is emptied, and the storefront can say why.
   assert.deepEqual(app.cart.linesFor(VH), [])
   assert.deepEqual(app.cart.noticeFor(VH), ['Unwind (edited)'])

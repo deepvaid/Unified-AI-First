@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 /**
  * Mirrors the real UAT notification centre: plain messages with absolute
@@ -30,65 +31,71 @@ export function formatNotificationTime(date: Date): string {
   return `${DATE_LABEL.format(date)} at ${TIME_LABEL.format(date)}`
 }
 
+// The seeded notifications carry fixed times from one week in August, so the bell showed nothing newer
+// than three months. They move by whole days so the newest is from the last day; the gaps stay.
+const SEED_SHIFT = daysToNow('2026-08-31T02:54:00')
+const at = (stamp: string): string => formatNotificationTime(shiftDays(stamp, SEED_SHIFT))
+const day = (stamp: string): string => DATE_LABEL.format(shiftDays(stamp, SEED_SHIFT))
+
 const SEED: AppNotification[] = [
   {
     id: 'n-1',
-    title: "Import 10000 contacts to 'HB list 1' started. Emails imported: 9,988",
-    time: 'Aug 31, 2026 at 02:54 AM',
+    title: "Import 10,000 contacts to 'Newsletter Opt-in' started. Emails imported: 9,988",
+    time: at('2026-08-31T02:54:00'),
     read: false,
   },
   {
     id: 'n-2',
-    title: 'Custom report 116000 — Recurring SMS Message generated for 14 campaigns',
-    time: 'Aug 26, 2026 at 11:46 AM',
+    title: 'Custom report Recurring SMS messages generated for 14 campaigns',
+    time: at('2026-08-26T11:46:00'),
     read: false,
     downloadable: true,
   },
   {
     id: 'n-3',
-    title: 'Store 116000-9.uat.maropost.store has been provisioned — welcome aboard',
-    time: 'Aug 26, 2026 at 04:19 AM',
+    title: 'Your web store has been provisioned — welcome aboard',
+    time: at('2026-08-26T04:19:00'),
     read: true,
   },
   {
     id: 'n-4',
-    title: 'Custom report hbt test generated for 22 campaigns',
-    time: 'Aug 26, 2026 at 02:40 AM',
+    title: 'Custom report Holiday campaigns generated for 22 campaigns',
+    time: at('2026-08-26T02:40:00'),
     read: false,
     downloadable: true,
   },
   {
     id: 'n-5',
-    title: "Export report from Aug 26, 2026 to Aug 26, 2026 for 'dfv__2026' campaigns",
-    time: 'Aug 26, 2026 at 02:40 AM',
+    title: `Export report from ${day('2026-08-26T00:00:00')} to ${day('2026-08-26T00:00:00')} for 'Promotions' campaigns`,
+    time: at('2026-08-26T02:40:00'),
     read: false,
     downloadable: true,
   },
   {
     id: 'n-6',
-    title: 'Custom report allfin generated for 206 campaigns',
-    time: 'Aug 26, 2026 at 02:33 AM',
+    title: 'Custom report All campaigns generated for 206 campaigns',
+    time: at('2026-08-26T02:33:00'),
     read: false,
     downloadable: true,
   },
   {
     id: 'n-7',
-    title: "Export report from Aug 26, 2026 to Aug 26, 2026 for 'Uday Bhoutik' campaigns",
-    time: 'Aug 26, 2026 at 02:32 AM',
+    title: `Export report from ${day('2026-08-26T00:00:00')} to ${day('2026-08-26T00:00:00')} for 'Seasonal' campaigns`,
+    time: at('2026-08-26T02:32:00'),
     read: false,
     downloadable: true,
   },
   {
     id: 'n-8',
-    title: "Export report from Aug 26, 2026 to Aug 26, 2026 for 'transab' campaigns",
-    time: 'Aug 26, 2026 at 02:31 AM',
+    title: `Export report from ${day('2026-08-26T00:00:00')} to ${day('2026-08-26T00:00:00')} for 'Transactional' campaigns`,
+    time: at('2026-08-26T02:31:00'),
     read: true,
     downloadable: true,
   },
   {
     id: 'n-9',
     title: "Import 2,400 contacts to 'POS walk-ins' completed. Emails imported: 2,377",
-    time: 'Aug 25, 2026 at 09:12 PM',
+    time: at('2026-08-25T21:12:00'),
     read: true,
   },
 ]
