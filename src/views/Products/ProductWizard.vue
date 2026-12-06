@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   useCommerceStore,
@@ -9,14 +9,24 @@ import {
   type ProductDraftInput,
   type PublishStatus,
 } from '@/stores/useCommerce'
-import { useProductExtrasStore } from '@/stores/useProductExtras'
+import { useProductExtrasStore, INVENTORY_LOCATIONS } from '@/stores/useProductExtras'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpFormField from '@/components/MpFormField.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
+import ProductMediaField from '@/components/products/ProductMediaField.vue'
+import SwatchHexField from '@/components/products/SwatchHexField.vue'
+import { isPlaceholderImage } from '@/components/products/productMedia'
+import { guessSwatch } from '@/components/products/swatchGuess'
+import { lowestPrice, totalStock, withPrimaryCollection } from '@/storefront/catalog'
+import { buildVariants, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
+import { useStoreThemesStore } from '@/stores/useStoreThemes'
+import { useProductStores } from '@/composables/useProductStores'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
@@ -30,7 +40,8 @@ const store = useCommerceStore()
 const extras = useProductExtrasStore()
 const catalog = useCatalogCopilotStore()
 
-const LOCATIONS = ['testing', 'Oxford warehouse']
+// The same names the rest of the admin keeps stock under, so an edit never loses a count.
+const LOCATIONS = INVENTORY_LOCATIONS
 
 // ── Option sources (mock / store-backed) ───────────────────────────────
 const CATEGORIES: string[] = [...CATALOGUE_CATEGORIES]
@@ -40,11 +51,25 @@ const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
 const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 const taxCategoryOptions = computed(() => extras.taxCategories.map(c => c.name))
-const collectionOptions = computed(() => extras.collections.map(c => c.title))
 
 const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
+})
+
+// Stores that sell their own products join the sales channels. Picking one puts
+// the product in that store, in its currency and among its collections.
+const productStores = useProductStores(accountId)
+const salesChannelOptions = computed(() => [...SALES_CHANNELS, ...productStores.stores.value.map(s => s.name)])
+const pickedStoreNames = computed(() => productStores.stores.value.filter(s => salesChannels.value.includes(s.name)).map(s => s.name))
+const priceAffix = computed(() => productStores.affixFor(salesChannels.value))
+const collectionOptions = computed(() => {
+  const storeIds = productStores.channelIds(salesChannels.value)
+  const offered = storeIds.length
+    ? extras.collections.filter(c => c.salesChannels.some(id => storeIds.includes(id)))
+    : extras.collections
+  // What the product is already in stays selectable, whatever the list offers.
+  return [...new Set([...offered.map(c => c.title), ...collections.value])]
 })
 
 const productsRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
@@ -69,6 +94,8 @@ const subtitle = ref('')
 const url = ref('')
 const description = ref('')
 const hasVariants = ref(false)
+/** The product's pictures, the first one leading. */
+const images = ref<string[]>([])
 
 // ── Step 1 — Search engine listing ──────────────────────────────────────
 const seoTitle = ref('')
@@ -85,7 +112,8 @@ const taxCategory = ref('')
 const material = ref('')
 const brand = ref('')
 const tag = ref('')
-const collection = ref('')
+/** Every collection the product is in; the first one leads (breadcrumbs, Da Vinci). */
+const collections = ref<string[]>([])
 const categories = ref<string[]>([])
 // A category Da Vinci filed the product under that the list doesn't have yet stays selectable.
 const categoryOptions = computed(() => [...CATEGORIES, ...categories.value.filter(c => !CATEGORIES.includes(c))])
@@ -100,13 +128,18 @@ const discountable = ref(true)
 const salesChannels = ref<string[]>(['Online Store'])
 
 // ── Step 3 — Variants ───────────────────────────────────────────────────
-let variantSeq = 0
+// A variant keeps its id for good, so carts and orders that name it still find it.
+// A new one has a draft id below 0 until Save numbers it from the product's id
+// (numberVariants in src/storefront/variants.ts).
+let draftSeq = 0
 function emptyStock(): Record<string, number> {
   return Object.fromEntries(LOCATIONS.map(l => [l, 0]))
 }
 function makeVariant(vtitle: string, seed?: Partial<ProductVariant>): ProductVariant {
   return {
-    id: ++variantSeq,
+    // Fields not edited here (compare-at price, weight, option values) come with the seed, so an edit never loses them.
+    ...seed,
+    id: seed?.id ?? --draftSeq,
     title: vtitle,
     sku: seed?.sku ?? '',
     manageInventory: seed?.manageInventory ?? true,
@@ -124,26 +157,73 @@ const defaultVariant = ref<ProductVariant>(makeVariant('Default variant'))
 function addOption() {
   options.value.push({ name: '', values: [] })
 }
+
 function removeOption(index: number) {
   options.value.splice(index, 1)
   regenerateVariants()
 }
 
+// How the product page offers an option's values: buttons with the value's name,
+// or round colour swatches. An option shows as swatches once it has a colour per
+// value, and a new option named Color or Colour starts out that way.
+const DISPLAY_ITEMS = [{ value: 'buttons', label: 'Buttons' }, { value: 'swatches', label: 'Swatches' }]
+
+function displayOf(option: ProductOption): OptionDisplay {
+  return option.display ?? (Object.keys(option.swatches ?? {}).length ? 'swatches' : 'buttons')
+}
+
+/** Every value of a swatch option gets a colour, guessed from its name until the merchant picks one. */
+function fillSwatches(option: ProductOption) {
+  if (displayOf(option) !== 'swatches') return
+  const missing = option.values.filter(value => !option.swatches?.[value])
+  if (missing.length) option.swatches = { ...option.swatches, ...Object.fromEntries(missing.map(value => [value, guessSwatch(value)])) }
+}
+
+function setDisplay(option: ProductOption, display: string | null) {
+  if (display !== 'buttons' && display !== 'swatches') return
+  option.display = display
+  fillSwatches(option)
+}
+
+function setOptionName(option: ProductOption, name: string | null) {
+  option.name = name ?? ''
+  // Only a new option, not one the merchant already chose a look for.
+  if (!option.display && !Object.keys(option.swatches ?? {}).length && optionKind({ name: option.name }) === 'color') setDisplay(option, 'swatches')
+}
+
+function setOptionValues(option: ProductOption, values: unknown) {
+  option.values = Array.isArray(values) ? values.map(String) : []
+  fillSwatches(option)
+}
+
+function setSwatch(option: ProductOption, value: string, hex: string) {
+  option.swatches = { ...option.swatches, [value]: hex }
+}
+
+/** Swatch fields whose text is not a colour ("<option index>|<value>"): saving refuses while any is. */
+const badSwatches = ref<string[]>([])
+function setSwatchInvalid(index: number, value: string, invalid: boolean) {
+  const key = `${index}|${value}`
+  const rest = badSwatches.value.filter((k) => k !== key)
+  badSwatches.value = invalid ? [...rest, key] : rest
+}
+/** "Fix the colour for Black" after a save was refused over a swatch that is not a colour. */
+const swatchProblem = computed(() => {
+  if (!submitted.value || !badSwatches.value.length) return null
+  const values = badSwatches.value.map((key) => key.slice(key.indexOf('|') + 1))
+  return `Fix the colour for ${values.join(' and ')}: use a hex colour, like #C8B89A.`
+})
+
+// The swatch preview sits on the page colour of the store the product is in.
+const themes = useStoreThemesStore()
+const swatchBackground = computed(() => {
+  const storeId = productStores.channelIds(salesChannels.value)[0]
+  return storeId ? themes.themeForChannel(storeId)?.styles.background : undefined
+})
+
+/** One variant per combination of option values; a combination that was already there keeps its variant. */
 function regenerateVariants() {
-  const valid = options.value.filter(o => o.name.trim() && o.values.length)
-  if (!valid.length) {
-    generatedVariants.value = []
-    return
-  }
-  let combos: string[][] = [[]]
-  for (const opt of valid) {
-    combos = combos.flatMap(c => opt.values.map(v => [...c, v]))
-  }
-  const prev = new Map(generatedVariants.value.map(v => [v.title, v]))
-  generatedVariants.value = combos.map(combo => {
-    const vtitle = combo.join(' / ')
-    return prev.get(vtitle) ?? makeVariant(vtitle)
-  })
+  generatedVariants.value = buildVariants(options.value, generatedVariants.value, title => makeVariant(title))
 }
 
 watch(options, regenerateVariants, { deep: true })
@@ -166,6 +246,25 @@ function nextStep() {
 }
 
 // ── Persistence ─────────────────────────────────────────────────────────
+/** The edited product's detail as loaded: what this form does not edit (its size chart, the vehicles it fits) is saved as it was. */
+let loadedDetail: Partial<ProductDetail> = {}
+/** The variant ids the edited product had when the form opened: a variant added now never takes the id of one removed now. */
+let loadedVariantIds: number[] = []
+
+/** An option as saved: its name, values, and how the storefront offers them (display, swatches). */
+function copyOption(o: ProductOption): ProductOption {
+  return { ...o, values: [...o.values], ...(o.swatches ? { swatches: { ...o.swatches } } : {}) }
+}
+
+/** The option as saved, without the colours of values it no longer has. */
+function savedOption(o: ProductOption): ProductOption {
+  const option = { ...copyOption(o), name: o.name.trim() }
+  if (option.swatches && Object.keys(option.swatches).some(value => !option.values.includes(value))) {
+    option.swatches = Object.fromEntries(Object.entries(option.swatches).filter(([value]) => option.values.includes(value)))
+  }
+  return option
+}
+
 function buildSeo(): ProductDetail['seo'] {
   const seo = {
     title: seoTitle.value.trim(),
@@ -178,17 +277,18 @@ function buildSeo(): ProductDetail['seo'] {
 
 function buildDetail(): ProductDetail {
   return {
+    ...loadedDetail,
     subtitle: subtitle.value.trim(),
     url: url.value.trim(),
     description: description.value.trim(),
     hasVariants: hasVariants.value,
-    options: hasVariants.value ? options.value.filter(o => o.name.trim()).map(o => ({ name: o.name.trim(), values: [...o.values] })) : [],
+    options: hasVariants.value ? options.value.filter(o => o.name.trim()).map(savedOption) : [],
     variantsList: activeVariants.value.map(v => ({ ...v, stock: { ...v.stock } })),
     taxCategory: taxCategory.value,
     material: material.value,
     brand: brand.value,
     tag: tag.value,
-    collection: collection.value,
+    collection: collections.value[0] ?? '',
     categories: [...categories.value],
     width: width.value,
     length: length.value,
@@ -203,23 +303,38 @@ function buildDetail(): ProductDetail {
   }
 }
 
-function totalInventory(): number {
-  return activeVariants.value.reduce(
-    (sum, v) => sum + LOCATIONS.reduce((s, l) => s + (Number(v.stock[l]) || 0), 0),
-    0,
-  )
+/** The lowest variant price: what lists and storefront cards show for the product. */
+function representativePrice(): string {
+  return Number(lowestPrice({ publishStatus: 'Draft', price: '0', detail: { variantsList: activeVariants.value } })).toFixed(2)
 }
 
-function representativePrice(): string {
-  const first = activeVariants.value[0]
-  return Number(first?.price || 0).toFixed(2)
+/** A store product's crossed-out "was" price: that of the variant at the lowest price, as the stores seed it; none when it has none. */
+function storeCompareAtPrice(): string {
+  const price = representativePrice()
+  return activeVariants.value.find(v => Number(v.price).toFixed(2) === price)?.compareAtPrice ?? ''
 }
+
+/** What a shopper would trip over if this were published now. Shown on the last step. */
+const sellWarnings = computed(() => {
+  const variants = activeVariants.value
+  if (!variants.length) return []
+  const notes: string[] = []
+  if (variants.some(v => !(Number(v.price) > 0))) {
+    notes.push(variants.length > 1 ? 'Some variants have no price yet.' : 'There is no price yet.')
+  }
+  if (variants.every(v => v.manageInventory && !v.allowBackorder) && totalStock(variants) === 0) {
+    notes.push('There is no stock, so shoppers will see this product as sold out.')
+  }
+  return notes
+})
 
 function formSnapshot() {
   return JSON.stringify({
     title: title.value,
     sku: sku.value,
     detail: buildDetail(),
+    collections: collections.value,
+    images: images.value,
   })
 }
 const savedSnapshot = ref('')
@@ -236,34 +351,58 @@ const {
   message: 'You have unsaved changes. Leaving now will discard them.',
 })
 
+/**
+ * The input with every variant's id as saved: kept where it has one, numbered from
+ * the product's id where new, past every id the product had when the form opened.
+ */
+function withVariantIds(input: ProductDraftInput, productId: number): ProductDraftInput {
+  if (!input.detail) return input
+  return { ...input, detail: { ...input.detail, variantsList: numberVariants(input.detail.variantsList, productId, loadedVariantIds) } }
+}
+
 function save(publishStatus: PublishStatus) {
   submitted.value = true
   if (!titleValid.value) {
     step.value = 1
     return
   }
+  // A swatch typed as something that is not a colour is never saved over in silence.
+  if (badSwatches.value.length) {
+    step.value = 3
+    void nextTick(() => document.querySelector<HTMLInputElement>('.shf[data-invalid] input')?.focus())
+    return
+  }
   const detail = buildDetail()
+  const channelIds = productStores.channelIds(salesChannels.value)
   const input: ProductDraftInput = {
     name: title.value.trim(),
     sku: sku.value.trim(),
     category: categories.value[0] ?? 'Uncategorised',
     vendor: brand.value || '—',
     price: representativePrice(),
-    inventory: totalInventory(),
+    inventory: totalStock(activeVariants.value),
     variants: activeVariants.value.length,
     type: 'product',
     publishStatus,
     detail,
+    collections: [...collections.value],
+    channelIds,
+    // A store product never goes out without a picture: it gets a drawn pack until one is added.
+    imageUrls: images.value.length ? [...images.value] : productStores.placeholdersFor(salesChannels.value, title.value.trim()),
+    // A store shows this price crossed out, so it is never made up for a store product.
+    ...(channelIds.length ? { compareAtPrice: storeCompareAtPrice() } : {}),
   }
   allowNextLeave()
   if (isEdit.value && editingId.value !== null) {
-    store.updateProductDraft(editingId.value, input)
+    store.updateProductDraft(editingId.value, withVariantIds(input, editingId.value))
     trackSave(publishStatus, editingId.value)
-    router.push({ ...productsRoute.value, query: { flash: 'product-updated' } })
+    router.push({ ...productsRoute.value, query: { flash: 'product-updated', product: String(editingId.value) } })
   } else {
     const created = store.createProduct(input)
+    // New variants are numbered from the product's id, which exists only now.
+    store.updateProductDraft(created.id, withVariantIds(input, created.id))
     trackSave(publishStatus, created.id)
-    router.push({ ...productsRoute.value, query: { flash: publishStatus === 'Draft' ? 'product-draft' : 'product-published' } })
+    router.push({ ...productsRoute.value, query: { flash: publishStatus === 'Draft' ? 'product-draft' : 'product-published', product: String(created.id) } })
   }
 }
 
@@ -292,7 +431,7 @@ function buildSnapshot(): ProductSnapshot {
     brand: brand.value ?? '',
     tag: tag.value ?? '',
     categories: [...categories.value],
-    collection: collection.value ?? '',
+    collection: collections.value[0] ?? '',
     options: hasVariants.value
       ? options.value.filter(o => o.name.trim() && o.values.length).map(o => ({ name: o.name, values: [...o.values] }))
       : [],
@@ -322,7 +461,7 @@ function hydrateFromDraft(payload: CatalogApplyPayload) {
   if (f.brand !== undefined) brand.value = f.brand
   if (f.tag !== undefined) tag.value = f.tag
   if (f.categories !== undefined) categories.value = [...f.categories]
-  if (f.collection !== undefined) collection.value = f.collection
+  if (f.collection !== undefined) collections.value = withPrimaryCollection(collections.value, f.collection)
   if (f.seoTitle !== undefined) seoTitle.value = f.seoTitle
   if (f.seoMetaDescription !== undefined) seoMetaDescription.value = f.seoMetaDescription
   if (f.options?.length) {
@@ -389,18 +528,21 @@ onMounted(() => {
       loadedStatus.value = product.publishStatus
       title.value = product.name
       sku.value = product.sku
+      collections.value = [...product.collections]
+      images.value = (product.imageUrls ?? []).filter(url => !isPlaceholderImage(url))
       const d = product.detail
       if (d) {
+        loadedDetail = d
+        loadedVariantIds = d.variantsList.map(v => v.id)
         subtitle.value = d.subtitle
         url.value = d.url
         description.value = d.description
         hasVariants.value = d.hasVariants
-        options.value = d.options.length ? d.options.map(o => ({ name: o.name, values: [...o.values] })) : [{ name: '', values: [] }]
+        options.value = d.options.length ? d.options.map(copyOption) : [{ name: '', values: [] }]
         taxCategory.value = d.taxCategory
         material.value = d.material
         brand.value = d.brand
         tag.value = d.tag
-        collection.value = d.collection
         categories.value = [...d.categories]
         width.value = d.width
         length.value = d.length
@@ -418,7 +560,8 @@ onMounted(() => {
           seoSocial.value = { ogTitle: d.seo.ogTitle, ogDescription: d.seo.ogDescription }
         }
         if (d.hasVariants) {
-          generatedVariants.value = d.variantsList.map(v => makeVariant(v.title, v))
+          // Built here rather than by the options watcher, so the form starts out unchanged.
+          generatedVariants.value = buildVariants(options.value, d.variantsList.map(v => makeVariant(v.title, v)), title => makeVariant(title))
         } else {
           defaultVariant.value = d.variantsList[0] ? makeVariant(d.variantsList[0].title, d.variantsList[0]) : makeVariant('Default variant')
         }
@@ -434,6 +577,10 @@ onMounted(() => {
       }
       unlockAll()
     }
+  } else {
+    // Opened from a store ("Add product"): the product starts in that store.
+    const preset = productStores.stores.value.find(s => s.id === route.query.store)
+    if (preset) salesChannels.value = [preset.name]
   }
   savedSnapshot.value = formSnapshot()
   // After the snapshot, so an applied draft counts as unsaved (Cancel and leave prompt).
@@ -500,12 +647,7 @@ onMounted(() => {
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Media" description="Add images that show off this product." :heading-level="3">
-            <div class="pw-dropzone">
-              <v-icon size="40" color="primary" class="mb-2">image-plus</v-icon>
-              <div class="text-body-1 font-weight-medium mb-1">Drag and Drop</div>
-              <div class="text-caption text-medium-emphasis mb-3">up to 20MB — PNG, JPG, GIF, JPEG, WEBP</div>
-              <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="upload">Add Media</v-btn>
-            </div>
+            <ProductMediaField v-model="images" />
           </MpWizardStepCard>
 
           <MpWizardStepCard title="Search engine listing" description="How this product appears in search results and shared links." :heading-level="3">
@@ -552,7 +694,7 @@ onMounted(() => {
               <v-select v-model="material" :items="MATERIALS" label="Material" clearable />
               <v-combobox v-model="brand" :items="BRANDS" label="Brand" clearable />
               <v-combobox v-model="tag" :items="TAGS" label="Tag" clearable />
-              <v-select v-model="collection" :items="collectionOptions" label="Collection" clearable />
+              <v-select v-model="collections" :items="collectionOptions" label="Collections" multiple chips closable-chips />
               <div class="pw-field-action">
                 <v-select v-model="categories" :items="categoryOptions" label="Categories" multiple chips closable-chips />
                 <DvCatalogCta
@@ -587,13 +729,26 @@ onMounted(() => {
                 hint="Allow discounts and promotions on this product."
                 persistent-hint
               />
-              <v-select v-model="salesChannels" :items="SALES_CHANNELS" label="Sales Channels" multiple chips closable-chips />
+              <v-select
+                v-model="salesChannels"
+                :items="salesChannelOptions"
+                label="Sales Channels"
+                multiple
+                chips
+                closable-chips
+                :hint="pickedStoreNames.length ? `Shoppers will find this product in ${pickedStoreNames.join(' and ')}.` : undefined"
+                persistent-hint
+              />
             </MpFormGrid>
           </v-card>
         </template>
 
         <!-- Step 3 — Variants -->
         <template v-else>
+          <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
+            {{ sellWarnings.join(' ') }}
+          </MpAlert>
+
           <!-- With variants: options builder -->
           <template v-if="hasVariants">
             <MpWizardStepCard title="Options" description="Add an option name (e.g. Size) and its values. Variants are generated automatically.">
@@ -601,25 +756,53 @@ onMounted(() => {
                 <v-btn variant="text" color="primary" size="small" class="text-none ml-auto" prepend-icon="plus" @click="addOption">Add option</v-btn>
               </template>
               <MpFormGrid>
-                <div v-for="(opt, i) in options" :key="i" class="mp-form-grid__trailing">
-                  <MpFormGrid :cols="2">
-                    <v-text-field v-model="opt.name" label="Option name" placeholder="Size" />
-                    <v-combobox
-                      v-model="opt.values"
-                      label="Values"
-                      hint="Type a value and press Enter"
-                      persistent-hint
-                      multiple
-                      chips
-                      closable-chips
+                <MpAlert v-if="swatchProblem" tone="error">{{ swatchProblem }}</MpAlert>
+                <MpFormGrid v-for="(opt, i) in options" :key="i" class="pw-option">
+                  <div class="mp-form-grid__trailing">
+                    <MpFormGrid :cols="2">
+                      <v-text-field :model-value="opt.name" label="Option name" placeholder="Size" @update:model-value="setOptionName(opt, $event)" />
+                      <v-combobox
+                        :model-value="opt.values"
+                        label="Values"
+                        hint="Type a value and press Enter"
+                        persistent-hint
+                        multiple
+                        chips
+                        closable-chips
+                        @update:model-value="setOptionValues(opt, $event)"
+                      />
+                    </MpFormGrid>
+                    <v-tooltip text="Remove option" location="top">
+                      <template #activator="{ props: tip }">
+                        <v-btn v-bind="tip" icon="trash-2" variant="text" size="small" class="text-medium-emphasis" aria-label="Remove option" :disabled="options.length === 1" @click="removeOption(i)" />
+                      </template>
+                    </v-tooltip>
+                  </div>
+                  <MpFormField
+                    label="Show as"
+                    :hint="displayOf(opt) === 'swatches' ? 'Shoppers pick from round colour swatches on the product page.' : 'Shoppers pick from buttons with each value\'s name.'"
+                  >
+                    <MpSegmentedControl
+                      :model-value="displayOf(opt)"
+                      :items="DISPLAY_ITEMS"
+                      size="sm"
+                      :ariaLabel="`Show ${opt.name.trim() || 'this option'} as`"
+                      class="align-self-start"
+                      @update:model-value="setDisplay(opt, $event)"
+                    />
+                  </MpFormField>
+                  <MpFormGrid v-if="displayOf(opt) === 'swatches' && opt.values.length" :cols="2">
+                    <SwatchHexField
+                      v-for="value in opt.values"
+                      :key="value"
+                      :label="value"
+                      :model-value="opt.swatches?.[value] ?? ''"
+                      :background="swatchBackground"
+                      @update:model-value="setSwatch(opt, value, $event)"
+                      @update:invalid="setSwatchInvalid(i, value, $event)"
                     />
                   </MpFormGrid>
-                  <v-tooltip text="Remove option" location="top">
-                    <template #activator="{ props: tip }">
-                      <v-btn v-bind="tip" icon="trash-2" variant="text" size="small" class="text-medium-emphasis" aria-label="Remove option" :disabled="options.length === 1" @click="removeOption(i)" />
-                    </template>
-                  </v-tooltip>
-                </div>
+                </MpFormGrid>
               </MpFormGrid>
             </MpWizardStepCard>
 
@@ -633,8 +816,8 @@ onMounted(() => {
                   <MpFormGrid :cols="2">
                     <MpFormSection :title="variant.title" />
                     <v-text-field v-model="variant.sku" label="SKU" class="mp-form-grid__full" />
-                    <v-text-field v-model="variant.costPrice" label="Cost Price" prefix="$" type="number" />
-                    <v-text-field v-model="variant.price" label="Price" prefix="$" type="number" />
+                    <v-text-field v-model="variant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" />
+                    <v-text-field v-model="variant.price" label="Price" v-bind="priceAffix" type="number" />
                     <v-switch v-model="variant.manageInventory" label="Manage Inventory" />
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
                     <template v-if="variant.manageInventory">
@@ -657,8 +840,8 @@ onMounted(() => {
           <MpWizardStepCard v-else title="Default Variant" description="This product has no variants, so pricing and stock are set on a single default variant.">
             <MpFormGrid :cols="2">
               <v-text-field v-model="defaultVariant.sku" label="SKU" class="mp-form-grid__full" />
-              <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" prefix="$" type="number" />
-              <v-text-field v-model="defaultVariant.price" label="Price" prefix="$" type="number" />
+              <v-text-field v-model="defaultVariant.costPrice" label="Cost Price" v-bind="priceAffix" type="number" />
+              <v-text-field v-model="defaultVariant.price" label="Price" v-bind="priceAffix" type="number" />
               <v-switch v-model="defaultVariant.manageInventory" label="Manage Inventory" />
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
               <template v-if="defaultVariant.manageInventory">
@@ -721,18 +904,8 @@ onMounted(() => {
   z-index: 1;
 }
 
-.pw-dropzone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: var(--mp-space-32) var(--mp-space-16);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--mp-radius-12);
-}
-
-.pw-variant {
+.pw-variant,
+.pw-option {
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-radius-12);
   padding: var(--mp-space-16);

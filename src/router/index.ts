@@ -3,10 +3,13 @@ import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { scrollBehavior } from './scroll'
 
 declare module 'vue-router' {
   interface RouteMeta {
     fullPage?: boolean
+    /** A shopper-facing page (a store's storefront): no admin surface, the Da Vinci drawer included, shows on it. */
+    shopper?: boolean
     /** Builder/wizard chrome: real AppBar + rail-collapsed sidebar + rounded content frame. */
     builderShell?: boolean
     flush?: boolean
@@ -116,6 +119,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/products/collections', name: 'Collections', component: () => import('@/views/Products/Collections.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/collections/new', name: 'CollectionNew', component: () => import('@/views/Products/CollectionEditor.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/collections/:collectionId', name: 'CollectionEdit', component: () => import('@/views/Products/CollectionEditor.vue'), meta: sharedCommerceGate },
+  // The measurements a product's size guide shows; query: store (a sales channel id) to open on one store's charts.
+  { path: '/commerce/:accountId/products/size_charts', name: 'SizeCharts', component: () => import('@/views/Products/SizeCharts.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/inventory', name: 'Inventory', component: () => import('@/views/Products/Inventory.vue'), meta: sharedCommerceGate },
   // Price lists and reservations sit on their UAT paths; the previous sandbox
   // paths redirect so older links and bookmarks keep working.
@@ -132,7 +137,14 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/orders/drafts/new', name: 'CreateDraftOrder', component: () => import('@/views/Commerce/CreateDraftOrder.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/orders/drafts/:draftId(\\d+)', name: 'EditDraftOrder', component: () => import('@/views/Commerce/CreateDraftOrder.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/orders/:orderId(\\d+)', name: 'OrderDetail', component: () => import('@/views/Commerce/OrderDetail.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/plans', name: 'SubscriptionPlans', component: () => import('@/views/Commerce/SubscriptionPlans.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/plans/new', name: 'SubscriptionPlanNew', component: () => import('@/views/Commerce/SubscriptionPlanEditor.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/plans/:planId', name: 'SubscriptionPlanEdit', component: () => import('@/views/Commerce/SubscriptionPlanEditor.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/subscribers', name: 'Subscribers', component: () => import('@/views/Commerce/Subscribers.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/subscribers/:subscriptionId', name: 'SubscriptionDetail', component: () => import('@/views/Commerce/SubscriptionDetail.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions', redirect: (to) => `/commerce/${to.params.accountId}/subscriptions/subscribers` },
   { path: '/commerce/:accountId/fulfillments', name: 'Fulfillments', component: () => import('@/views/Commerce/Fulfillments.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/fulfillments/:fulfillmentId(\\d+)', name: 'FulfillmentDetail', component: () => import('@/views/Commerce/FulfillmentDetail.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/coupons', name: 'Coupons', component: () => import('@/views/Commerce/Coupons.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/promotions', name: 'Promotions', component: () => import('@/views/Commerce/Coupons.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/promotions/new', name: 'CreatePromotion', component: () => import('@/views/Commerce/CreatePromotion.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
@@ -277,15 +289,22 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/accounts/:accountId/sales_channels/:channelId/storefront',
     component: () => import('@/views/Storefront/StorefrontLayout.vue'),
-    meta: { ...commerceGate, fullPage: true },
+    meta: { ...commerceGate, fullPage: true, shopper: true },
     children: [
       { path: '', name: 'StorefrontHome', component: () => import('@/views/Storefront/StorefrontHome.vue') },
       { path: 'page/:handle', name: 'StorefrontPage', component: () => import('@/views/Storefront/StorefrontContent.vue'), meta: { contentKind: 'page' } },
       { path: 'policies/:handle', name: 'StorefrontPolicy', component: () => import('@/views/Storefront/StorefrontContent.vue'), meta: { contentKind: 'policy' } },
       { path: 'collections/:handle', name: 'StorefrontCollection', component: () => import('@/views/Storefront/StorefrontCollection.vue') },
       { path: 'products/:handle', name: 'StorefrontProduct', component: () => import('@/views/Storefront/StorefrontProduct.vue') },
+      { path: 'search', name: 'StorefrontSearch', component: () => import('@/views/Storefront/StorefrontSearch.vue') },
       { path: 'cart-page', name: 'StorefrontCart', component: () => import('@/views/Storefront/StorefrontCart.vue') },
-      // Takes the payment through the store's Maropay setup; query: buy/qty (express buy-now), express, session.
+      // The products the shopper saved with a heart, on a store whose theme has a wishlist (Lumos); the store's 404 elsewhere.
+      { path: 'wishlist', name: 'StorefrontWishlist', component: () => import('@/views/Storefront/StorefrontWishlist.vue') },
+      // The shopper's own page: sign in (mocked), then their subscriptions (on a store that sells them) and orders.
+      { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
+      // One of the signed-in shopper's orders on this store, by its number without the "#".
+      { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },
+      // Takes the payment through the store's Maropay setup; query: buy/qty/variant (express buy-now), express, session.
       { path: 'checkout', name: 'StorefrontCheckout', component: () => import('@/views/Storefront/StorefrontCheckout.vue'), meta: { minimalChrome: true } },
       { path: ':pathMatch(.*)*', name: 'StorefrontNotFound', component: () => import('@/views/Storefront/StorefrontNotFound.vue') },
     ],
@@ -513,6 +532,7 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+  scrollBehavior,
 })
 
 router.beforeEach((to) => {
@@ -543,6 +563,18 @@ router.beforeEach((to) => {
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
 router.afterEach((to) => {
   setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+})
+
+// A page left open while a new version went live asks for a screen whose file no
+// longer exists, and the click does nothing. Load the wanted page afresh instead,
+// which brings the new version with it. Once per address, so a screen that is
+// really broken cannot reload for ever.
+router.onError((error, to) => {
+  if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
+  const key = 'mp.reloadedFor'
+  if (sessionStorage.getItem(key) === to.fullPath) return
+  sessionStorage.setItem(key, to.fullPath)
+  window.location.assign(to.fullPath)
 })
 
 export default router

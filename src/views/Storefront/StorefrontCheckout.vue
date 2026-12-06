@@ -1,19 +1,31 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatMoney, sum } from '@/maropay/money'
-import type { CheckoutLineItem } from '@/maropay/model'
+import { sum } from '@/maropay/money'
+import type { CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
 import { isEmail } from '@/maropay/onboarding'
 import { MAROPAY_STORE_ROUTE } from '@/maropay/readiness'
 import { cardErrors, cardLabel, flowForMethod, payButtonText } from '@/maropay/storefront'
 import type { CardInput, ShopperMethod } from '@/maropay/storefront'
+import { lineProduct } from '@/storefront/cart'
+import type { SnapshotCheckout } from '@/storefront/demoStores'
+import { lineVehicle } from '@/storefront/fitment'
+import { lineDetailText, lineImage, lineProductQuery, orderParam, withQuery } from '@/storefront/shopperOrders'
+import { variantAvailable } from '@/storefront/variants'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
+import { purchaseOptionsSettings } from '@/storefront/themeSections'
+import { deliverySummary, nextChargeDate, recurringCharges } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import StorefrontCheckoutSheet from './StorefrontCheckoutSheet.vue'
+import StorefrontDiscountCode from './StorefrontDiscountCode.vue'
+import { useStorefrontDiscount } from './storefrontDiscount'
 import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
+import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPayButton from './StorefrontPayButton.vue'
 import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
 import StorefrontReceipt from './StorefrontReceipt.vue'
@@ -34,11 +46,25 @@ const storefront = inject(STOREFRONT)!
 const maropay = useMaropayStore()
 const commerce = useCommerceStore()
 const cart = useStorefrontCartStore()
+const shopper = useStorefrontShopperStore()
 
 const channelId = computed(() => storefront.channel.value.id)
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 const currency = computed(() => storefront.currency.value)
+/** Every amount here is what is charged, to the last cent, written the store's way ("585,90 kr"). */
+const formatMoney = storefront.formatExact
+/**
+ * Where the store delivers and who the form is filled in with. A demo store's own
+ * checkout (src/storefront/demoStores) also says whether it offers Click & collect
+ * and keeps the address typed here on the order.
+ */
+const profile: SnapshotCheckout = useDemoStores().snapshotOf(channelId.value)?.checkout ?? storefront.checkout.value
+/** Click & collect is offered unless the store says it has no counter to collect from. */
+const pickupOffered = profile.pickup !== false
 const storeName = computed(() => storefront.chrome.value.wordmark)
+// What the store's theme says about its subscriptions (the product page's purchase options
+// block): its promise and its terms are one press away from the consent they belong to.
+const subscriptionPolicy = computed(() => purchaseOptionsSettings(storefront.theme.value))
 
 function query(key: string): string | null {
   const value = route.query[key]
@@ -50,16 +76,51 @@ function delay(ms: number): Promise<void> {
 }
 
 // ── What's being bought ─────────────────────────────────────────────
-// Express "buy now" on a product page buys that item alone; otherwise the cart.
+// Express "buy now" on a product page buys that item alone, in the variant chosen
+// there (`?buy=<productId>&variant=<variantId>`); otherwise the cart.
 
 const buyNow = computed(() => {
   const product = commerce.products.find((p) => p.id === Number(query('buy')) && p.publishStatus === 'Published')
-  return product ? { product, qty: Math.min(MAX_QTY, Math.max(1, Math.floor(Number(query('qty')) || 1))) } : null
+  if (!product) return null
+  // A variant counts only where the product has a choice to make, as in the cart.
+  const variant = product.detail?.options.length ? product.detail.variantsList.find((v) => String(v.id) === query('variant')) : undefined
+  return { product, variant, qty: Math.min(MAX_QTY, Math.max(1, Math.floor(Number(query('qty')) || 1))) }
 })
 
-const lineItems = computed<CheckoutLineItem[]>(() => (buyNow.value
-  ? [{ product: buyNow.value.product.name, sku: buyNow.value.product.sku, qty: buyNow.value.qty, price: buyNow.value.product.price }]
-  : cart.linesFor(channelId.value).map((l) => ({ product: l.name, sku: l.sku, qty: l.qty, price: l.price }))))
+/**
+ * On the sections drawing the product page always names a variant in stock: a buy-now
+ * link that names none, or one sold out, has nothing to buy (never an order for an
+ * unknown size, and never the cart instead).
+ */
+const unbuyable = computed(() => {
+  const now = buyNow.value
+  return !!now && storefront.sectionsDrawing.value && !!now.product.detail?.options.length && (!now.variant || !variantAvailable(now.variant))
+})
+
+/** The vehicle a buy-now part names, as a cart line does: the shopper's, when the choice bought fits it. */
+const buyNowVehicle = computed(() => (buyNow.value ? lineVehicle(buyNow.value.product, buyNow.value.variant, storefront.vehicle.value) : undefined))
+
+const lineItems = computed<CheckoutLineItem[]>(() => (unbuyable.value ? [] : buyNow.value
+  ? [{
+      product: buyNow.value.product.name,
+      sku: buyNow.value.variant?.sku || buyNow.value.product.sku,
+      qty: buyNow.value.qty,
+      price: buyNow.value.variant?.price || buyNow.value.product.price,
+      productId: buyNow.value.product.id,
+      ...(buyNow.value.variant ? { variantId: buyNow.value.variant.id, variantTitle: buyNow.value.variant.title } : {}),
+      ...(buyNowVehicle.value ? { vehicle: buyNowVehicle.value } : {}),
+    }]
+  : cart.linesFor(channelId.value).map((l) => ({
+      product: l.name,
+      sku: l.sku,
+      qty: l.qty,
+      price: l.price,
+      productId: l.productId,
+      ...(l.variantId !== undefined ? { variantId: l.variantId } : {}),
+      ...(l.variantTitle ? { variantTitle: l.variantTitle } : {}),
+      ...(l.vehicle ? { vehicle: l.vehicle } : {}),
+      ...(l.plan ? { plan: l.plan } : {}),
+    }))))
 
 // ── The payment under way (persisted, so a reload resumes it) ──────
 
@@ -72,24 +133,72 @@ const done = computed(() => session.value?.state === 'complete' || session.value
 
 /** After the order is placed the summary shows what was bought, not the (now empty) cart. */
 const shownLines = computed(() => (done.value && session.value ? session.value.lineItems : lineItems.value))
-const total = computed(() => sum(shownLines.value.map((l) => lineTotal(l, currency.value)), currency.value))
+const subtotal = computed(() => sum(shownLines.value.map((l) => lineTotal(l, currency.value)), currency.value))
+
+// ── Discount code ────────────────────────────────────────────────────
+// A campaign's code lowers this order: the total, the pay button and what is
+// charged. Each covered line carries the code, so the order in the admin shows it.
+const code = useStorefrontDiscount(() => lineItems.value, () => subtotal.value)
+const total = computed(() => code.payable.value)
+/** The lines as they are paid for: covered ones say which code took what off. */
+const paidLines = computed<CheckoutLineItem[]>(() => {
+  const discount = code.discount.value
+  if (!discount) return lineItems.value
+  return lineItems.value.map((line, index) => (discount.covers[index] ? { ...line, coupon: discount.code, discountPct: discount.discountPct } : line))
+})
 const itemCount = computed(() => shownLines.value.reduce((n, l) => n + l.qty, 0))
 const offer = computed(() => storefront.offerFor(total.value))
 
+// ── Subscriptions ────────────────────────────────────────────────────
+// A line bought on a plan is charged again each interval, so the shopper has to
+// agree to that here. Express buttons skip this form, so they are not offered.
+
+/** What is charged again, and how often. */
+const recurring = computed(() => recurringCharges(shownLines.value, (line) => lineTotal(line, currency.value)))
+const recurringText = computed(() => recurring.value.map((c) => `${formatMoney(c.amount)} ${c.interval}`).join(' and '))
+const consent = ref(false)
+const expressMethods = computed(() => (recurring.value.length ? [] : offer.value.express))
+/** The next charge of the soonest plan, for the confirmation. */
+const nextCharge = computed(() => {
+  const s = session.value
+  if (!s?.order) return null
+  const dates = s.lineItems.flatMap((l) => (l.plan ? [nextChargeDate(s.order!.date, l.plan)] : [])).sort()
+  // The way the store writes dates: "December 24, 2026", or "24 December 2026" for a store that writes amounts its own way.
+  return dates[0] ? new Date(`${dates[0]}T00:00:00`).toLocaleDateString(storefront.ownMoneyFormat.value ? 'en-GB' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : null
+})
+
 function iconFor(line: CheckoutLineItem): string {
-  const category = commerce.products.find((p) => p.sku === line.sku)?.category
+  const category = lineProduct(commerce.products, line)?.category
   return (category && CATEGORY_ICONS[category]) || 'package'
 }
 
-const editHref = computed(() => (buyNow.value ? `/products/${productHandle(buyNow.value.product)}` : '/cart-page'))
+/** The line's picture: the chosen colour's own photo, else the product's first. */
+function imageFor(line: CheckoutLineItem): string | undefined {
+  return lineImage(lineProduct(commerce.products, line), line)
+}
+
+/** "Size M · Sand", or "Front · Part # TQ-BRK-4471 · Fits 2019 Ford F-150" on a store that sells parts, under the line's name. */
+function variantText(line: CheckoutLineItem): string {
+  return lineDetailText(lineProduct(commerce.products, line), line, { partNumber: storefront.sellsParts.value })
+}
+
+/** Back to what is being bought: the product page on the variant chosen, or the cart. */
+const editHref = computed(() => {
+  const now = buyNow.value
+  if (!now) return '/cart-page'
+  if (unbuyable.value) return `/products/${productHandle(now.product)}`
+  const line = lineItems.value[0]!
+  return withQuery(`/products/${productHandle(now.product)}`, lineProductQuery(now.product, line))
+})
 
 // ── Form ─────────────────────────────────────────────────────────────
-// A sample shopper is filled in so a test payment is one press away.
+// A sample shopper is filled in so a test payment is one press away. Who that is and
+// where the store delivers follow the store (src/storefront/checkoutProfile.ts).
 
-const contact = reactive({ email: 'ava.brown@example.com', news: false })
+const { email: sampleEmail, ...sampleAddress } = profile.shopper
+const contact = reactive({ email: sampleEmail, news: false })
 const delivery = ref<'ship' | 'pickup'>('ship')
-const address = reactive({ firstName: 'Ava', lastName: 'Brown', address1: '200 Market Street', city: 'San Francisco', region: 'CA', postcode: '94105', country: 'United States' })
-const COUNTRIES = ['United States', 'Canada', 'Australia', 'New Zealand', 'United Kingdom']
+const address = reactive({ ...sampleAddress })
 const card = ref<CardInput>({ number: '4242 4242 4242 4242', expiry: '12 / 30', cvc: '123' })
 
 /** Every provider's methods, in the store's lineup order — Maropay's beside the merchant's own and the manual ones. */
@@ -116,14 +225,29 @@ const errors = computed<Record<string, string>>(() => {
   if (isCard.value) {
     for (const [key, message] of Object.entries(cardErrors(card.value, Date.now()))) e[`card.${key}`] = message
   }
+  if (recurring.value.length && !consent.value) e.consent = 'Tick the box to agree to the repeat charges.'
   return e
 })
 function errorFor(key: string): string | null {
   return attempted.value ? errors.value[key] ?? null : null
 }
 
+/** A US address has a ZIP code. Said so on the sections drawing; every other theme keeps "Postcode". */
+const postcodeLabel = computed(() => (storefront.sectionsDrawing.value && address.country === 'United States' ? 'ZIP code' : 'Postcode'))
+
 const shipTo = computed(() => (delivery.value === 'pickup' ? 'Collect in store' : `${address.address1}, ${address.city}`))
-const customer = computed(() => ({ name: `${address.firstName} ${address.lastName}`.trim(), email: contact.email.trim() }))
+/** The address goes with the order for a store that keeps it; "Collect in store" stands in for the street on a pickup. */
+const customer = computed<CheckoutCustomer>(() => ({
+  name: `${address.firstName} ${address.lastName}`.trim(),
+  email: contact.email.trim(),
+  ...(profile.keepsAddress
+    ? {
+        address: delivery.value === 'pickup'
+          ? { line1: 'Collect in store', city: '', region: '', postalCode: '', country: address.country }
+          : { line1: address.address1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postcode.trim(), country: address.country },
+      }
+    : {}),
+}))
 
 // ── Paying ───────────────────────────────────────────────────────────
 
@@ -181,7 +305,7 @@ async function submit(): Promise<void> {
 /** Express buttons skip the form: the wallet or PayPal supplies the shopper's details. */
 async function express(id: string): Promise<void> {
   if (busy.value) return
-  const chosen = offer.value.express.find((m) => m.id === id)
+  const chosen = expressMethods.value.find((m) => m.id === id)
   if (!chosen) return
   problem.value = null
   if (chosen.redirects) await pay(chosen)
@@ -197,7 +321,7 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     flow: flowForMethod(chosen, card.value.number),
     amount: total.value,
     customer: customer.value,
-    lineItems: lineItems.value,
+    lineItems: paidLines.value,
     cardLabel: chosen.category === 'cards' ? cardLabel(card.value.number) : null,
   })
   if (!started.ok) {
@@ -247,10 +371,16 @@ watch(sheet, async (now, before) => {
   else payButton.value?.focus()
 })
 
-watch(done, async (isDone) => {
+watch(done, async (isDone, wasDone) => {
   if (!isDone) return
   if (!buyNow.value) cart.clear(channelId.value)
+  // On a store with an account page, whoever just paid is signed in: "Manage your subscription" opens
+  // without asking who they are, and the store's chatbot can find the order they just placed.
+  if (session.value && storefront.chrome.value.accountHref) shopper.signIn(channelId.value, session.value.customer.email)
   await nextTick()
+  // The receipt replaces the long form on the same address: it opens at its top, as a new page would.
+  // Not on a reload of the receipt, where the router puts the shopper back where they were.
+  if (wasDone === false) window.scrollTo({ top: 0 })
   receipt.value?.focus()
 }, { immediate: true })
 
@@ -260,6 +390,12 @@ onMounted(() => {
 })
 
 // ── After the order ──────────────────────────────────────────────────
+
+/** The order's page in the account, where the shopper is signed in by now; only on a demo store with an account page (the others' accounts list no orders). */
+const orderHref = computed(() => {
+  const number = session.value?.order?.orderNumber
+  return number && storefront.demo.value && storefront.chrome.value.accountHref ? `/account/orders/${orderParam(number)}` : null
+})
 
 /** A manual method's instructions, from the offer the shopper paid through. */
 const instructions = computed(() => (session.value ? offer.value.methods.find((m) => m.id === session.value!.methodId)?.instructions ?? null : null))
@@ -276,7 +412,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
 </script>
 
 <template>
-  <div class="sf-co">
+  <div class="sf-co" :class="{ 'sf-co--sections': storefront.sectionsDrawing.value }">
     <!-- ── Order placed ─────────────────────────────────────────── -->
     <section v-if="done && session" class="sf-co__done" aria-labelledby="sf-co-done">
       <StorefrontReceipt
@@ -286,18 +422,41 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
         :instructions="instructions"
         :store-name="storefront.chrome.value.wordmark"
         :home-href="storefront.link('/')"
+        :auto-return="!storefront.demo.value"
+        :order-href="orderHref"
       />
+      <p v-if="nextCharge" class="sf-co__subscribed">
+        <v-icon size="18">repeat</v-icon>
+        <span>
+          Your subscription has started. The next charge is on {{ nextCharge }}.
+          <StorefrontAnchor href="/account" class="sf-co__manage">Manage your subscription</StorefrontAnchor>
+        </span>
+      </p>
       <p v-if="adminLinks" class="sf-co__demo">
-        <strong>Prototype</strong> — what the merchant sees:
-        <a :href="adminLinks.order" target="_blank" rel="noopener">the order in Commerce</a> ·
-        <a :href="adminLinks.payment" target="_blank" rel="noopener">the payment in Maropay</a>
+        <strong>{{ storefront.demo.value ? 'What the merchant sees:' : 'Prototype' }}</strong>
+        {{ storefront.demo.value ? '' : '— what the merchant sees:' }}
+        <a :href="adminLinks.order" target="_blank" rel="noopener">the order in Commerce</a>
+        <!-- A store shown to prospects links to Maropay only for a payment Maropay took. -->
+        <template v-if="!storefront.demo.value || payment?.provider === 'maropay'">
+          · <a :href="adminLinks.payment" target="_blank" rel="noopener">the payment in Maropay</a>
+        </template>
       </p>
     </section>
 
     <!-- ── Nothing to buy ───────────────────────────────────────── -->
     <section v-else-if="!lineItems.length" class="sf-co__empty">
-      <h1 class="sf-page-title">Your Shopping Cart is Empty!</h1>
-      <StorefrontAnchor href="/" class="sf-button">Start Shopping!</StorefrontAnchor>
+      <template v-if="unbuyable">
+        <h1 class="sf-page-title">Choose a {{ buyNow!.product.detail!.options.map((o) => o.name.toLowerCase()).join(' and ') }} first</h1>
+        <StorefrontAnchor :href="editHref" class="sf-button">Back to {{ buyNow!.product.name }}</StorefrontAnchor>
+      </template>
+      <template v-else-if="storefront.sectionsDrawing.value">
+        <h1 class="sf-page-title">Your cart is empty</h1>
+        <StorefrontAnchor href="/collections/all" class="sf-button">Start shopping</StorefrontAnchor>
+      </template>
+      <template v-else>
+        <h1 class="sf-page-title">Your Shopping Cart is Empty!</h1>
+        <StorefrontAnchor href="/" class="sf-button">Start Shopping!</StorefrontAnchor>
+      </template>
     </section>
 
     <!-- ── Checkout ─────────────────────────────────────────────── -->
@@ -305,9 +464,9 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
       <h1 class="sr-only">Checkout</h1>
       <div class="sf-co__layout">
         <form class="sf-co__form" novalidate @submit.prevent="submit">
-          <section v-if="offer.express.length" class="sf-co__express" aria-labelledby="sf-co-express">
+          <section v-if="expressMethods.length" class="sf-co__express" aria-labelledby="sf-co-express">
             <h2 id="sf-co-express" class="sf-co__express-title">Express checkout</h2>
-            <StorefrontExpressButtons :methods="offer.express" :disabled="busy" @pick="express" />
+            <StorefrontExpressButtons :methods="expressMethods" :disabled="busy" @pick="express" />
             <p class="sf-or">OR</p>
           </section>
 
@@ -326,7 +485,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
 
           <section class="sf-co__step" aria-labelledby="sf-co-delivery">
             <h2 id="sf-co-delivery" class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">2</span> Delivery</h2>
-            <div class="sf-co__choices" role="radiogroup" aria-label="Delivery">
+            <div v-if="pickupOffered" class="sf-co__choices" role="radiogroup" aria-label="Delivery">
               <label class="sf-co__choice" :class="{ 'is-selected': delivery === 'ship' }">
                 <input v-model="delivery" type="radio" name="sf-co-delivery" value="ship">
                 <v-icon size="20">truck</v-icon>
@@ -338,6 +497,11 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 <span><strong>Click &amp; collect</strong><span class="sf-muted">Collect from the store · Free</span></span>
               </label>
             </div>
+            <!-- A store without a counter ships every order: one way, nothing to choose. -->
+            <p v-else class="sf-co__choice sf-co__choice--only">
+              <v-icon size="20" aria-hidden="true">truck</v-icon>
+              <span><strong>Home delivery</strong><span class="sf-muted">3–5 business days · Free</span></span>
+            </p>
             <div class="sf-co__grid">
               <div class="sf-field">
                 <label for="sf-co-first">First name</label>
@@ -353,7 +517,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 <label class="sf-field sf-co__full">
                   Country
                   <select v-model="address.country" class="sf-input" autocomplete="country-name">
-                    <option v-for="country in COUNTRIES" :key="country">{{ country }}</option>
+                    <option v-for="country in profile.countries" :key="country">{{ country }}</option>
                   </select>
                 </label>
                 <div class="sf-field sf-co__full">
@@ -366,13 +530,13 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                   <input id="sf-co-city" v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!errorFor('city')" :aria-describedby="errorFor('city') ? 'sf-co-city-err' : undefined">
                   <span v-if="errorFor('city')" id="sf-co-city-err" class="sf-field__error">{{ errorFor('city') }}</span>
                 </div>
-                <div class="sf-co__pair">
-                  <label class="sf-field">
-                    State
+                <div :class="{ 'sf-co__pair': profile.regionLabel }">
+                  <label v-if="profile.regionLabel" class="sf-field">
+                    {{ profile.regionLabel }}
                     <input v-model="address.region" class="sf-input" autocomplete="address-level1">
                   </label>
                   <div class="sf-field">
-                    <label for="sf-co-post">Postcode</label>
+                    <label for="sf-co-post">{{ postcodeLabel }}</label>
                     <input id="sf-co-post" v-model="address.postcode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!errorFor('postcode')" :aria-describedby="errorFor('postcode') ? 'sf-co-post-err' : undefined">
                     <span v-if="errorFor('postcode')" id="sf-co-post-err" class="sf-field__error">{{ errorFor('postcode') }}</span>
                   </div>
@@ -399,21 +563,47 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             <div v-else class="sf-co__none">
               <p><strong>{{ storeName }} isn’t taking online payments yet.</strong></p>
               <p class="sf-muted sf-co__none-note">
-                Prototype: connect a provider or activate Maropay on the store’s
+                <template v-if="!storefront.demo.value">Prototype: connect</template><template v-else>Connect</template> a provider or activate Maropay on the store’s
                 <a :href="storePaymentsHref" target="_blank" rel="noopener">Payments page</a> and this checkout follows.
               </p>
             </div>
           </fieldset>
+
+          <div v-if="recurring.length" class="sf-co__consent">
+            <label class="sf-co__check sf-co__check--top">
+              <input
+                id="sf-co-consent"
+                v-model="consent"
+                type="checkbox"
+                :aria-invalid="!!errorFor('consent')"
+                :aria-describedby="errorFor('consent') ? 'sf-co-consent-err' : undefined"
+              >
+              <span>
+                I agree that {{ storeName }} charges my payment method {{ recurringText }} until I cancel.
+                My payment method is saved for these charges.
+              </span>
+            </label>
+            <span v-if="errorFor('consent')" id="sf-co-consent-err" class="sf-field__error">{{ errorFor('consent') }}</span>
+            <!-- A new tab, so what is typed here stays. -->
+            <p v-if="subscriptionPolicy?.policyText || subscriptionPolicy?.termsLink" class="sf-co__terms">
+              {{ subscriptionPolicy.policyText }}
+              <a v-if="subscriptionPolicy.termsLink" :href="router.resolve(storefront.link(subscriptionPolicy.termsLink)).href" target="_blank" rel="noopener">
+                Subscription terms<span class="sf-co__hidden"> (opens in a new tab)</span>
+              </a>
+            </p>
+          </div>
 
           <div v-if="message" class="sf-co__alert" role="alert">
             <v-icon size="18">circle-alert</v-icon>
             <span>{{ message }}</span>
           </div>
 
+          <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover the pay button (StorefrontChat). -->
           <StorefrontPayButton
             v-if="options.length"
             ref="payButton"
-            :label="busy ? 'Processing…' : payButtonText(method, offer.payButton, total)"
+            data-sf-clear
+            :label="busy ? 'Processing…' : payButtonText(method, offer.payButton, total, formatMoney)"
             :busy="busy"
             :secured="method?.providerId === 'maropay'"
           />
@@ -426,20 +616,43 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             <StorefrontAnchor :href="editHref" class="sf-co__edit">{{ buyNow ? 'Edit' : 'Edit cart' }}</StorefrontAnchor>
           </div>
           <ul class="sf-co__lines">
-            <li v-for="line in shownLines" :key="line.sku">
+            <li v-for="line in shownLines" :key="line.sku + (line.plan?.id ?? '')">
               <span class="sf-co__thumb" aria-hidden="true">
-                <v-icon size="22">{{ iconFor(line) }}</v-icon>
+                <img v-if="imageFor(line)" :src="imageFor(line)" alt="" class="sf-co__thumb-image">
+                <v-icon v-else size="22">{{ iconFor(line) }}</v-icon>
                 <span class="sf-co__qty">{{ line.qty }}</span>
               </span>
-              <span class="sf-co__line-name">{{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span></span>
+              <span class="sf-co__line-name">
+                {{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span>
+                <StorefrontLineText v-if="variantText(line)" :text="variantText(line)" :unbroken="storefront.sellsParts.value" class="sf-co__line-plan" :class="{ 'sf-co__line-part': storefront.sellsParts.value }" />
+                <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
+              </span>
               <span>{{ formatMoney(lineTotal(line, currency)) }}</span>
             </li>
           </ul>
           <dl class="sf-co__sums">
-            <div><dt>Subtotal · {{ itemCount }} {{ itemCount === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(total) }}</dd></div>
+            <div><dt>Subtotal · {{ itemCount }} {{ itemCount === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(subtotal) }}</dd></div>
             <div><dt>Shipping</dt><dd>Free</dd></div>
-            <div class="sf-co__grand"><dt>Total</dt><dd><span class="sf-muted sf-co__currency">{{ currency }}</span> {{ formatMoney(total) }}</dd></div>
+            <div v-if="code.discount.value" class="sf-co__discount">
+              <dt>Discount · {{ code.discount.value.code }}, {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd>
+            </div>
+            <div class="sf-co__grand"><dt>Total</dt><dd><span v-if="!storefront.ownMoneyFormat.value" class="sf-muted sf-co__currency">{{ currency }}</span> {{ formatMoney(total) }}</dd></div>
+            <div v-for="charge in recurring" :key="charge.interval" class="sf-co__recurring">
+              <dt>Then {{ charge.interval }}</dt><dd>{{ formatMoney(charge.amount) }}</dd>
+            </div>
           </dl>
+          <StorefrontDiscountCode
+            v-if="code.offered.value || code.applied.value"
+            v-model:typed="code.typed.value"
+            id-prefix="sf-co"
+            class="sf-co__code"
+            :applied="code.discount.value ? code.applied.value : ''"
+            :problem="code.notice.value"
+            :saving="code.discount.value ? formatMoney(code.discount.value.amount) : ''"
+            @apply="code.apply"
+            @remove="code.remove"
+          />
+          <p v-if="code.discount.value && recurring.length" class="sf-co__code-note sf-muted">The code lowers this order. Later deliveries are charged at the plan’s price.</p>
         </aside>
       </div>
     </template>
@@ -563,7 +776,7 @@ legend.sf-co__step-title {
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--sf-input-border, #c9c9c9);
-  border-radius: 8px;
+  border-radius: var(--sf-corner, 8px);
   cursor: pointer;
 }
 
@@ -572,6 +785,12 @@ legend.sf-co__step-title {
   flex-direction: column;
   gap: 2px;
   font-size: 14px;
+}
+
+/* The one way a store without a counter delivers: said, not chosen. */
+.sf-co__choice--only {
+  margin: 0;
+  cursor: default;
 }
 
 .sf-co__choice.is-selected {
@@ -613,7 +832,7 @@ legend.sf-co__step-title {
 
 .sf-co__choice input:focus-visible,
 .sf-co__check input:focus-visible {
-  outline: 2px solid var(--sf-accent, #2563eb);
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
   outline-offset: 2px;
 }
 
@@ -622,7 +841,7 @@ legend.sf-co__step-title {
   align-items: flex-start;
   gap: 10px;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--sf-corner, 8px);
   background: #fdecea;
   color: #8a1c13;
   font-size: 14px;
@@ -645,9 +864,17 @@ legend.sf-co__step-title {
   flex-direction: column;
   gap: 16px;
   padding: 24px;
-  border-radius: 8px;
-  background: #f7f7f5;
+  border-radius: var(--sf-corner, 8px);
+  background: var(--sf-surface, #f7f7f5);
 }
+
+/* A theme on the sections drawing sets its headings' weight and case (a serif at its
+   own weight); every other theme keeps the bold title it always had. */
+.sf-page-title {
+  font-weight: var(--sf-heading-weight, 700);
+  text-transform: var(--sf-heading-case, none);
+}
+
 
 .sf-co__summary-head {
   display: flex;
@@ -683,6 +910,13 @@ legend.sf-co__step-title {
   font-size: 14px;
 }
 
+.sf-co__thumb-image {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .sf-co__thumb {
   position: relative;
   display: flex;
@@ -691,7 +925,7 @@ legend.sf-co__step-title {
   width: 56px;
   aspect-ratio: 1;
   border: 1px solid #e3e3e0;
-  border-radius: 6px;
+  border-radius: var(--sf-corner, 6px);
   background: #ffffff;
   color: #8a8780;
 }
@@ -725,10 +959,13 @@ legend.sf-co__step-title {
 .sf-co__sums div {
   display: flex;
   justify-content: space-between;
+  gap: 16px;
 }
 
+/* An amount stays whole: "−$19.60", never "−" over "$19.60". */
 .sf-co__sums dd {
   margin: 0;
+  white-space: nowrap;
 }
 
 .sf-co__grand {
@@ -741,6 +978,72 @@ legend.sf-co__step-title {
 .sf-co__currency {
   font-size: 12px;
   font-weight: 500;
+}
+
+/* A line bought on a plan says so under its name. */
+.sf-co__line-plan {
+  display: block;
+  font-size: 12px;
+  color: var(--sf-muted, #5f5f5f);
+}
+
+/* A part's number reads in even figures. */
+.sf-co__line-part {
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-co__recurring {
+  color: var(--sf-muted, #5f5f5f);
+}
+
+.sf-co__consent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Under the consent, level with its words: the box is 18px and its gap is the label's. */
+.sf-co__terms {
+  margin: 0;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sf-co__terms a {
+  color: var(--sf-text, #121011);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sf-co__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A label of several lines keeps its box level with the first one. */
+.sf-co__check--top {
+  align-items: flex-start;
+}
+
+.sf-co__check--top input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--sf-brand, #121011);
+}
+
+.sf-co__subscribed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
 }
 
 .sf-co__done,
@@ -757,7 +1060,7 @@ legend.sf-co__step-title {
 .sf-co__none {
   padding: 16px 20px;
   border: 1px dashed #b6b6b6;
-  border-radius: 8px;
+  border-radius: var(--sf-corner, 8px);
   font-size: 14px;
 }
 
@@ -774,16 +1077,109 @@ legend.sf-co__step-title {
   text-decoration: underline;
 }
 
+.sf-co__discount {
+  font-weight: 600;
+}
+
+.sf-co__code {
+  margin-top: 16px;
+}
+
+.sf-co__code-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.sf-co__manage {
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .sf-co__demo {
   margin: 16px 0 0;
   padding: 12px 16px;
   border: 1px dashed #b6b6b6;
-  border-radius: 8px;
+  border-radius: var(--sf-corner, 8px);
   font-size: 13px;
 }
 
 .sf-co__demo a {
   text-decoration: underline;
+}
+
+/* ── The sections drawing ─────────────────────────────────────────
+   The store's own measure, so the form lines up with the logo and every other page;
+   headings in the theme's heading type; the payment options, the card form and the
+   card's tile drawn in the theme's colours and corners instead of the app's. */
+.sf-co--sections {
+  max-width: var(--sf-measure, 1200px);
+  padding-inline: var(--sf-gutter, 24px);
+}
+
+.sf-co--sections .sf-co__step-title,
+.sf-co--sections .sf-co__summary-title,
+.sf-co--sections .sf-co__express-title {
+  font-family: var(--sf-heading-font, system-ui), Georgia, serif;
+  font-weight: var(--sf-heading-weight, 700);
+  text-transform: var(--sf-heading-case, none);
+  letter-spacing: 0;
+}
+
+.sf-co--sections .sf-co__step-title {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.sf-co--sections .sf-co__summary-title {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.sf-co--sections .sf-co__express-title {
+  font-size: 20px;
+}
+
+.sf-co--sections .sf-co__num {
+  border-radius: var(--sf-corner, 50%);
+  font-family: var(--sf-body-font, system-ui), system-ui, sans-serif;
+}
+
+.sf-co--sections .sf-co__thumb {
+  border-color: var(--sf-divider, #e3e3e0);
+  background: var(--sf-surface, #ffffff);
+  color: var(--sf-muted, #8a8780);
+}
+
+.sf-co--sections .sf-co__sums,
+.sf-co--sections .sf-co__grand {
+  border-top-color: var(--sf-divider, #e3e3e0);
+}
+
+.sf-co--sections :deep(.sf-co__option) {
+  border-radius: var(--sf-corner, 8px);
+}
+
+.sf-co--sections :deep(.sf-co__card) {
+  border-radius: var(--sf-corner, 8px);
+  background: var(--sf-surface, #f7f7f5);
+}
+
+.sf-co--sections :deep(.sf-co__testcards button) {
+  border-radius: var(--sf-corner, 4px);
+  background: var(--sf-bg, #ffffff);
+}
+
+/* Each option's lead tile takes the theme's corners; a card option's (and Maropay's) also
+   wears the theme's colours, not the app's slate and blue. Brand tiles keep their colours. */
+.sf-co--sections :deep(.sf-co__option-head > .maropay-mark) {
+  border-radius: var(--sf-corner, 6px);
+}
+
+.sf-co--sections :deep(.sf-co__option-head > .maropay-mark--card),
+.sf-co--sections :deep(.sf-co__option-head > .maropay-mark--maropay) {
+  background: var(--sf-surface, #f7f7f5);
+  color: var(--sf-text, #121011);
+  box-shadow: inset 0 0 0 1px var(--sf-divider, #e3e3e0);
 }
 
 @media (max-width: 900px) {

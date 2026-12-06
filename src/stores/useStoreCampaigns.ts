@@ -1,5 +1,12 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { keepPerChannel } from '@/stores/demoKeep'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { demoChannelRecord, demoSnapshotOf } from '@/stores/useSalesChannels'
+import { campaignStatus, findByCode } from '@/storefront/campaigns'
+import type { CampaignScheduleStatus, StoreCampaign } from '@/storefront/campaigns'
+import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
+import type { InstallChannel } from '@/storefront/demoStores/install'
 
 // Storefront campaigns (store editor ▸ Campaigns — "Campaign Settings").
 // Legacy parity notes (sandbox crawl 2026-07-10, docs/uat-parity/parity-tracker.md A06b):
@@ -7,31 +14,14 @@ import { defineStore } from 'pinia'
 // small modal: Name*, Targets dropdown, Start Date+Time, End Date+Time. Status is
 // derived from the schedule window. Target options weren't enumerable in the crawl —
 // modeled as storefront collections (coherent with useStoreNavigation's catalog).
+//
+// A campaign can also carry an offer (a message for the store and a discount code):
+// the rules, and what the storefront does with them, are in src/storefront/campaigns.ts.
+// A demo store's campaigns (Vitaheal (demo)) are seeded from the theme it runs
+// (src/storefront/demoStores/) and kept in the browser with the rest of that store's data.
 
-export interface StoreCampaign {
-  id: string
-  channelId: string
-  name: string
-  /** Collection ids from useStoreNavigation's LINK_RESOURCES.collection catalog. */
-  targets: string[]
-  /** ISO date (yyyy-mm-dd). */
-  startDate: string
-  /** 24h time (HH:mm). */
-  startTime: string
-  endDate: string
-  endTime: string
-  updatedAt: string
-}
-
-export type CampaignScheduleStatus = 'Scheduled' | 'Active' | 'Ended'
-
-export function campaignStatus(campaign: StoreCampaign, now = new Date()): CampaignScheduleStatus {
-  const start = new Date(`${campaign.startDate}T${campaign.startTime || '00:00'}`)
-  const end = new Date(`${campaign.endDate}T${campaign.endTime || '23:59'}`)
-  if (now < start) return 'Scheduled'
-  if (now > end) return 'Ended'
-  return 'Active'
-}
+export { campaignStatus }
+export type { CampaignScheduleStatus, StoreCampaign }
 
 let campaignIdCounter = 0
 
@@ -88,8 +78,41 @@ function seedCampaigns(): StoreCampaign[] {
   ]
 }
 
+/** Saved campaigns are only read back when they still look like campaigns. */
+function isCampaignList(value: unknown): value is StoreCampaign[] {
+  return Array.isArray(value) && value.every((c: Partial<StoreCampaign> | null) =>
+    !!c && typeof c.id === 'string' && typeof c.channelId === 'string' && typeof c.name === 'string'
+    && Array.isArray(c.targets) && typeof c.startDate === 'string' && typeof c.endDate === 'string')
+}
+
+/** A store's campaigns as the theme it runs now seeds them; none for a store that started blank. */
+const seededCampaigns = (channel: InstallChannel | undefined): StoreCampaign[] => demoSnapshotOf(channel)?.campaigns ?? []
+
 export const useStoreCampaignsStore = defineStore('storeCampaigns', () => {
   const campaigns = ref<StoreCampaign[]>(seedCampaigns())
+  /** A store's campaigns in place of the ones it had, so other stores' keep their order; a store's first ones lead the list. */
+  const setStoreCampaigns = (channelId: string, list: StoreCampaign[]): void => {
+    const at = Math.max(0, campaigns.value.findIndex((c) => c.channelId === channelId))
+    const others = campaigns.value.filter((c) => c.channelId !== channelId)
+    campaigns.value = [...others.slice(0, at), ...list, ...others.slice(at)]
+  }
+  const kept = keepPerChannel('campaigns', 1, isCampaignList, {
+    read: (channelId) => campaigns.value.filter((c) => c.channelId === channelId),
+    take: (channelId, saved) => setStoreCampaigns(channelId, saved ?? seededCampaigns(demoChannelRecord(channelId))),
+  })
+
+  /** The stores whose campaigns are seeded and kept (attachStore): each only once. */
+  const attached = new Set<string>()
+
+  /** Seeds a store's campaigns as the theme it runs now has them, then keeps them: what this browser saved is read, never cleared. */
+  function attachStore(channel: InstallChannel): void {
+    if (attached.has(channel.id)) return
+    attached.add(channel.id)
+    setStoreCampaigns(channel.id, seededCampaigns(channel))
+    kept.attach(channel.id)
+  }
+  // The demo stores' campaigns: saved ones if this browser has any, else the seed.
+  for (const channel of DEMO_STORES.map((blueprint) => blueprint.homeChannel)) attachStore(channel)
 
   function campaignsForChannel(channelId: string): StoreCampaign[] {
     return campaigns.value.filter((campaign) => campaign.channelId === channelId)
@@ -112,5 +135,47 @@ export const useStoreCampaignsStore = defineStore('storeCampaigns', () => {
     campaigns.value = campaigns.value.filter((campaign) => campaign.id !== campaignId)
   }
 
-  return { campaigns, campaignsForChannel, saveCampaign, deleteCampaign }
+  /** An order was placed with a campaign's code: count it, with what it came to (smallest currency unit). */
+  function recordUse(channelId: string, code: string, amount: number): void {
+    const campaign = findByCode(campaigns.value, channelId, code)
+    if (!campaign) return
+    campaign.orders = (campaign.orders ?? 0) + 1
+    campaign.revenue = (campaign.revenue ?? 0) + amount
+  }
+
+  /** Remembers the Marketing email that announces a campaign, and marks the email as that store's. */
+  function setEmailCampaign(campaignId: string, emailCampaignId: number): void {
+    const campaign = campaigns.value.find((c) => c.id === campaignId)
+    if (!campaign) return
+    campaign.emailCampaignId = emailCampaignId
+    useCampaignsStore().markAnnouncement(emailCampaignId, campaign.channelId)
+  }
+
+  /**
+   * Puts a store's campaigns back as the theme it runs now seeds them, on restore
+   * and when a theme is applied (src/stores/useDemoStores.ts). Other stores'
+   * campaigns stay. Does nothing for a store that cannot take a theme.
+   */
+  function reseedDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (!channel || !canApplyTheme(channel)) return
+    kept.clear(channelId)
+    setStoreCampaigns(channelId, seededCampaigns(channel))
+    kept.attach(channelId)
+    kept.adopt(channelId)
+    attached.add(channelId)
+  }
+
+  /**
+   * Brings a store that can take a theme in with what this browser saved for it,
+   * as the app starts (a store made from a theme; src/stores/useDemoStores.ts).
+   * Nothing saved is cleared. Does nothing a second time, or for a store that
+   * cannot take a theme.
+   */
+  function attachDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (channel && canApplyTheme(channel)) attachStore(channel)
+  }
+
+  return { campaigns, campaignsForChannel, saveCampaign, deleteCampaign, recordUse, setEmailCampaign, attachDemo, reseedDemo }
 })

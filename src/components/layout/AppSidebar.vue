@@ -122,6 +122,7 @@ function buildNavGroups(accountId: string): NavGroup[] {
         { title: 'Product Recommendations', route: `/commerce/${accountId}/product_recommendations`, requires: 'commerce' },
         { title: 'Products', route: `/commerce/${accountId}/products` },
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
+        { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
         { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
         { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
@@ -179,6 +180,14 @@ function buildNavGroups(accountId: string): NavGroup[] {
             { title: 'Sales Orders', route: `/commerce/${accountId}/orders` },
             { title: 'Draft Orders', route: `/commerce/${accountId}/orders/drafts` },
             { title: 'Fulfillment', route: `/commerce/${accountId}/fulfillments` },
+          ],
+        },
+        {
+          title: 'Subscriptions',
+          isSubGroup: true,
+          items: [
+            { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
+            { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
           ],
         },
         {
@@ -862,7 +871,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               :key="item.title"
               type="button"
               class="rail-flyout-item"
-              :class="{ 'rail-flyout-item--active': ('route' in item) && route.path.startsWith(item.route) }"
+              :class="{ 'rail-flyout-item--active': ('route' in item) && routeMatches(item.route) }"
               @click="('route' in item) && activateNavItem(item as NavItem)"
             ><span>{{ ('route' in item) ? item.title : '' }}</span>
               <Crown v-if="isLocked(group)" :size="12" :stroke-width="1.75" />
@@ -941,7 +950,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 :key="child.title"
                 type="button"
                 class="rail-flyout-item"
-                :class="{ 'rail-flyout-item--active': route.path.startsWith(child.route) }"
+                :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
                 @click="goTo(child.route)"
               ><span>{{ child.title }}</span>
                 <Crown v-if="isLocked(group)" :size="12" :stroke-width="1.75" />

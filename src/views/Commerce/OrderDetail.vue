@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress } from '@/stores/useCommerce'
+import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -19,6 +19,10 @@ import { formatMoney, isPositive } from '@/maropay/money'
 import { PROVIDER_LABELS } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
+import { deliverySummary } from '@/subscriptions/plans'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { fulfillmentNumber, shownFulfillment } from '@/commerce/fulfillment'
+import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 
 const route = useRoute()
@@ -158,6 +162,13 @@ function lineTotal(qty: number, price: string, discountPct: number): string {
   return (qty * parseFloat(price) * (1 - discountPct / 100)).toFixed(2)
 }
 
+/** The subscription this order started or renewed, for the link on its line. */
+const subscription = computed(() => (order.value ? useSubscriptionsStore().contractOfOrder(order.value.id) : undefined))
+
+// The lines read as on the fulfillment page (./orderLines.ts).
+const variantLine = (li: OrderLineItem): string => variantOf(store.products, li)
+const lineImage = (li: OrderLineItem): string | undefined => imageOf(store.products, li)
+
 // ── Money formatting (symbol / integer / demoted cents) ───────────
 function money(value: string) {
   return formatMoneyParts(parseFloat(value || '0'), order.value?.currency ?? 'USD')
@@ -165,8 +176,10 @@ function money(value: string) {
 const heroMoney = computed(() => money(order.value?.total ?? '0'))
 
 // ── Fulfillment stepper ───────────────────────────────────────────
-const stageIndex = computed(() => order.value ? FULFILLMENT_STAGES.indexOf(order.value.fulfillmentStage) + 1 : 1)
 const linkedFulfillment = computed(() => order.value ? store.fulfillments.find(f => f.orderId === order.value!.id) : undefined)
+/** The order reads as its fulfillment does where it has one (Picked, as FF-x is); only the display follows. */
+const shown = computed(() => order.value ? shownFulfillment(order.value, linkedFulfillment.value) : undefined)
+const stageIndex = computed(() => shown.value ? FULFILLMENT_STAGES.indexOf(shown.value.stage) + 1 : 1)
 
 // ── Tags ──────────────────────────────────────────────────────────
 const tagSuggestions = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
@@ -199,7 +212,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 </script>
 
 <template>
-  <div v-if="order" class="d-flex flex-column gap-4">
+  <div v-if="order && shown" class="d-flex flex-column gap-4">
     <!-- Header: back + order # + inline status chips -->
     <MpPageHeader :title="`Order ${order.orderNumber}`" eyebrow="Commerce · Orders" :back-to="ordersListRoute">
       <template #actions>
@@ -211,7 +224,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <div class="d-flex align-center gap-2 flex-wrap mt-1">
           <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
-          <MpStatusChip :status="order.fulfillmentStatus" type="fulfillment" size="sm" show-icon />
+          <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
           <span class="text-caption text-medium-emphasis">Placed {{ formatDate(order.date) }} · {{ order.salesChannel }}</span>
         </div>
       </template>
@@ -256,7 +269,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                 <dt>Address</dt>
                 <dd>
                   {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).line1 }}<br>
-                  {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).city }}, {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).region }} {{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).postalCode }}
+                  {{ placeLine(kind === 'shipping' ? order.shippingAddress : order.billingAddress) }}
                 </dd>
               </div>
               <div>
@@ -283,12 +296,35 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="li in order.lineItems" :key="li.sku + li.product">
+              <tr v-for="li in order.lineItems" :key="li.sku + li.product + (li.plan?.id ?? '')">
                 <td>
-                  <div class="text-body-2 font-weight-medium">{{ li.product }}</div>
-                  <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
+                  <div class="d-flex align-center ga-3">
+                    <v-avatar v-if="lineImage(li)" :size="36" rounded="lg" class="border flex-shrink-0">
+                      <v-img :src="lineImage(li)" alt="" cover />
+                    </v-avatar>
+                    <div>
+                      <div class="text-body-2 font-weight-medium">{{ li.product }}</div>
+                      <div v-if="variantLine(li)" class="text-body-2">{{ variantLine(li) }}</div>
+                      <div v-if="li.vehicle" class="text-caption d-flex align-center ga-1">
+                        <v-icon size="12">car</v-icon>
+                        Fits {{ li.vehicle }}
+                      </div>
+                      <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
+                      <div v-if="li.plan" class="text-caption d-flex align-center ga-1">
+                        <v-icon size="12">repeat</v-icon>
+                        Subscription: {{ li.plan.name }} ({{ deliverySummary(li.plan) }})
+                      </div>
+                      <RouterLink
+                        v-if="li.plan && subscription && subscription.sku === li.sku"
+                        :to="{ name: 'SubscriptionDetail', params: { accountId, subscriptionId: subscription.id } }"
+                        class="mp-link text-caption"
+                      >
+                        View subscription {{ subscription.number }}
+                      </RouterLink>
+                    </div>
+                  </div>
                 </td>
-                <td><MpStatusChip :status="li.status" type="fulfillment" size="sm" /></td>
+                <td><MpStatusChip :status="shown.lineStatus ?? li.status" type="fulfillment" size="sm" /></td>
                 <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
                 <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
                 <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
@@ -298,8 +334,8 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </tbody>
           </v-table>
           <div class="pa-5 pt-4 d-flex flex-column gap-2 od-totals">
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Subtotal</span><span class="mp-money">${{ order.subtotal }}</span></div>
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Shipping</span><span class="mp-money">${{ order.shipping }}</span></div>
+            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Subtotal</span><span class="mp-money">{{ money(order.subtotal).formatted }}</span></div>
+            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Shipping</span><span class="mp-money">{{ money(order.shipping).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
               <span class="text-body-2 text-medium-emphasis">Net payable</span>
               <span class="od-total-amount mp-money">{{ money(order.total).symbol }}{{ money(order.total).integer }}<span v-if="money(order.total).cents !== '00'" class="mp-money__cents">.{{ money(order.total).cents }}</span></span>
@@ -364,7 +400,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card flat border rounded="lg" class="pa-5">
           <MpSectionHeader icon="package-check" title="Fulfillment">
             <template #actions>
-              <MpStatusChip :status="order.fulfillmentStatus" type="fulfillment" size="sm" show-icon />
+              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
             </template>
           </MpSectionHeader>
           <div class="my-5">
@@ -377,11 +413,15 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div v-if="linkedFulfillment">
               <dt>Fulfillment</dt>
-              <dd>FF-{{ String(linkedFulfillment.id).padStart(4, '0') }}</dd>
+              <dd>
+                <RouterLink :to="{ name: 'FulfillmentDetail', params: { accountId, fulfillmentId: linkedFulfillment.id } }" class="mp-link">
+                  {{ fulfillmentNumber(linkedFulfillment.id) }}
+                </RouterLink>
+              </dd>
             </div>
-            <div v-if="order.trackingNumber">
+            <div v-if="shown.tracking">
               <dt>Tracking</dt>
-              <dd>{{ order.courier }} · {{ order.trackingNumber }}</dd>
+              <dd>{{ shown.tracking.courier }} · {{ shown.tracking.number }}</dd>
             </div>
           </dl>
         </v-card>
@@ -404,7 +444,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">Fulfillment</span>
-              <MpStatusChip :status="order.fulfillmentStatus" type="fulfillment" size="sm" />
+              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" />
             </div>
           </div>
         </v-card>
@@ -544,6 +584,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
   gap: 20px;
   align-items: start;
 }
+/* A column is as wide as the page, never its widest content: the line-items table scrolls in its own card. */
+.order-detail-layout > * {
+  min-width: 0;
+}
 
 .od-sidebar {
   position: sticky;
@@ -552,7 +596,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
 @media (max-width: 1100px) {
   .order-detail-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .od-sidebar {
     position: static;

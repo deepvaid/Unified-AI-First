@@ -1,26 +1,46 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { formatMoney } from '@/maropay/money'
+import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { purchaseOptionsSettings } from '@/storefront/themeSections'
+import { hasPriceRange, lowestPrice } from '@/storefront/catalog'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, inStock, priceOf, productHandle } from './storefrontCatalog'
 
-// A product in a grid (home, collections, "You may also like").
+// A product in a grid (home, collections, "You may also like"). A product with
+// pictures shows its first, and its second while the card is hovered or focused;
+// one whose variants differ in price shows the lowest after "From". Products
+// without either look as they always did. A product on a subscription plan says
+// "Subscribe available" when the store's theme asks for that (its purchase options block).
 
 const props = defineProps<{ product: Product }>()
 const storefront = inject(STOREFRONT)!
-const price = computed(() => formatMoney(priceOf(props.product, storefront.currency.value)))
+const priceRange = computed(() => hasPriceRange(props.product))
+const price = computed(() => {
+  const currency = storefront.currency.value
+  return storefront.formatMoney(parseDecimal(lowestPrice(props.product), currency) ?? priceOf(props.product, currency))
+})
+const image = computed(() => props.product.imageUrls?.[0])
+const secondImage = computed(() => props.product.imageUrls?.[1])
+const subtitle = computed(() => props.product.detail?.subtitle.trim())
+const subscribable = computed(() => !!purchaseOptionsSettings(storefront.theme.value)?.cardBadge
+  && useSubscriptionsStore().offeredFor(storefront.channel.value.id, props.product.id).length > 0)
 </script>
 
 <template>
   <StorefrontAnchor :href="`/products/${productHandle(product)}`" class="sf-card">
     <span class="sf-card__media" aria-hidden="true">
-      <v-icon size="44">{{ CATEGORY_ICONS[product.category] ?? 'package' }}</v-icon>
+      <img v-if="image" :src="image" alt="" class="sf-card__image" loading="lazy">
+      <img v-if="image && secondImage" :src="secondImage" alt="" class="sf-card__image sf-card__image--second" loading="lazy">
+      <v-icon v-else size="44">{{ CATEGORY_ICONS[product.category] ?? 'package' }}</v-icon>
       <span v-if="!inStock(product)" class="sf-card__tag">Sold out</span>
+      <span v-else-if="subscribable" class="sf-card__tag sf-card__tag--subscribe">Subscribe available</span>
     </span>
+    <span v-if="subtitle" class="sf-card__subtitle">{{ subtitle }}</span>
     <span class="sf-card__name">{{ product.name }}</span>
-    <span class="sf-card__price">{{ price }}</span>
+    <span class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
   </StorefrontAnchor>
 </template>
 
@@ -60,10 +80,48 @@ const price = computed(() => formatMoney(priceOf(props.product, storefront.curre
   left: 10px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #121011;
-  color: #ffffff;
+  background: var(--sf-badge-sold-out, #121011);
+  color: var(--sf-on-badge-sold-out, #ffffff);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* The merchant's own badge colours, as for "New" or "Bestseller". */
+.sf-card__tag--subscribe {
+  z-index: 1;
+  background: var(--sf-badge-custom, #f0f0f0);
+  color: var(--sf-on-badge-custom, #121011);
+}
+
+.sf-card__image {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.sf-card__image--second {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.sf-card:hover .sf-card__image--second,
+.sf-card:focus-visible .sf-card__image--second {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-card__image--second {
+    transition: none;
+  }
+}
+
+.sf-card__subtitle {
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .sf-card__name {

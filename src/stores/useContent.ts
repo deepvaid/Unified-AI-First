@@ -19,6 +19,19 @@ export const EDITOR_SLUGS: Record<ContentEditorType, string> = {
 /** Templates are authored in a narrower set — the source's template chooser offers only two. */
 export type TemplateEditorType = 'Drag & Drop' | 'WYSIWYG' | 'Drag & Drop (Legacy)'
 
+/** The email content a Vitaheal store campaign is announced with. */
+export const VITAHEAL_CAMPAIGN_CONTENT_ID = 9001
+/** The email content a Northfold store campaign is announced with. */
+export const NORTHFOLD_CAMPAIGN_CONTENT_ID = 9002
+/** The email content a Torqline store campaign is announced with. */
+export const TORQLINE_CAMPAIGN_CONTENT_ID = 9003
+/** The Lumos Home (demo) store's campaign announcement (src/storefront/demoStores/lumos.ts). */
+export const LUMOS_CAMPAIGN_CONTENT_ID = 9004
+/** The Aurora Outdoor (demo) store's campaign announcement (src/storefront/demoStores/aurora.ts). */
+export const AURORA_CAMPAIGN_CONTENT_ID = 9005
+/** The email content a Daybloom store campaign is announced with (9005 is kept for Aurora Outdoor). */
+export const DAYBLOOM_CAMPAIGN_CONTENT_ID = 9006
+
 export interface ContentItem {
   id: number
   name: string
@@ -149,6 +162,72 @@ function seedContent(): ContentItem[] {
       usedByCampaigns: scramble(i, 11) % 6 === 0 ? (scramble(i, 12) % 4) + 1 : 0,
     })
   }
+  // The email the Vitaheal (demo) store sends to announce one of its campaigns, newest so it lists first.
+  out.push({
+    id: VITAHEAL_CAMPAIGN_CONTENT_ID,
+    name: 'Vitaheal: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Northfold (demo) store's, just after it.
+  out.push({
+    id: NORTHFOLD_CAMPAIGN_CONTENT_ID,
+    name: 'Northfold: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Torqline Auto Parts (demo) store's, just after that.
+  out.push({
+    id: TORQLINE_CAMPAIGN_CONTENT_ID,
+    name: 'Torqline: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
+    updatedAt: new Date(Date.now() - 120_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Lumos Home (demo) store's, just after that.
+  out.push({
+    id: LUMOS_CAMPAIGN_CONTENT_ID,
+    name: 'Lumos Home: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
+    updatedAt: new Date(Date.now() - 180_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Aurora Outdoor (demo) store's, just after that.
+  out.push({
+    id: AURORA_CAMPAIGN_CONTENT_ID,
+    name: 'Aurora Outdoor: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
+    updatedAt: new Date(Date.now() - 240_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Daybloom (demo) store's, after that.
+  out.push({
+    id: DAYBLOOM_CAMPAIGN_CONTENT_ID,
+    name: 'Daybloom: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 21_600_000).toISOString(),
+    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
   return out.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 }
 

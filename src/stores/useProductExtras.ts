@@ -1,5 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { toHandle } from '@/storefront/handles'
+import { canApplyTheme } from '@/storefront/demoStores'
+import type { StoreSnapshot } from '@/storefront/demoStores'
+import type { InstallChannel } from '@/storefront/demoStores/install'
+import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from './useSalesChannels'
 import { BRANDS, CATEGORIES } from '@/business/catalogue'
 
 /**
@@ -263,14 +268,8 @@ export interface TaxCategory {
   description: string
 }
 
-/** Slugify a title into a URL handle (lowercase, hyphenated). */
-export function toHandle(title: string): string {
-  return title
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
+// The handle rule lives with the storefront's pure modules; it is still exported from here.
+export { toHandle }
 
 /** `2026-08-29` → `Aug 29, 2026 at 04:45 AM`, the format every UAT table uses. */
 export function formatStamp(iso: string): string {
@@ -547,6 +546,41 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     { ...seedCollection(22, 'Clearance — Inactive', 'Manual', '2026-03-02T11:00:00Z', 0, 'Inactive'), productItemIds: [], rules: [] },
   ])
 
+  /** A demo store's collections, as the theme it runs has them. */
+  function demoCollections(channelId: string, snapshot: StoreSnapshot | null): Collection[] {
+    return (snapshot?.collections ?? []).map((c) => ({ ...seedCollection(c.id, c.title, 'Manual', c.updatedAt, c.productCount), description: c.description ?? '', salesChannels: [channelId] }))
+  }
+
+  /** The stores whose collections are seeded (attachStore): each only once. */
+  const attached = new Set<string>()
+
+  /** Puts a store's collections in place as the theme it runs now has them. Collections are not kept in the browser. */
+  function attachStore(channel: InstallChannel): void {
+    if (attached.has(channel.id)) return
+    attached.add(channel.id)
+    collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channel.id), demoCollections(channel.id, demoSnapshotOf(channel)))
+  }
+  // The demo stores' collections (Vitaheal's are 23-28), after the others. Their storefronts read them from the products' own `collections`.
+  for (const channel of SEEDED_DEMO_CHANNELS) attachStore(channel)
+
+  /**
+   * Brings a store that can take a theme in as the app starts (a store made from a
+   * theme; src/stores/useDemoStores.ts): it gets the collections of the theme it
+   * runs. Does nothing a second time, or for a store that cannot take a theme.
+   */
+  function attachDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (channel && canApplyTheme(channel)) attachStore(channel)
+  }
+
+  /** Puts the store's collections back as the theme it runs now has them (contract: reseedDemo). Other collections stay. */
+  function reseedDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (!canApplyTheme(channel)) return
+    attached.add(channelId)
+    collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channelId), demoCollections(channelId, demoSnapshotOf(channel)))
+  }
+
   function nextCollectionId(): number {
     return collections.value.reduce((max, c) => Math.max(max, c.id), 0) + 1
   }
@@ -578,6 +612,8 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     const collection = collections.value.find((c) => c.id === id)
     if (!collection) return
     const handle = input.seo.urlHandle || toHandle(input.title)
+    // A store's collection gets its products from their own Collections field, so its count stays.
+    const picked = input.type === 'Manual' && !collection.salesChannels.length
     Object.assign(collection, {
       title: input.title,
       handle,
@@ -588,7 +624,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
       matchMode: input.matchMode,
       rules: input.rules,
       productItemIds: input.productItemIds,
-      productCount: input.type === 'Manual' ? input.productItemIds.length : collection.productCount,
+      productCount: picked ? input.productItemIds.length : collection.productCount,
       seo: { ...input.seo, urlHandle: handle },
       imageName: input.imageName,
       updatedAt: nowIso(),
@@ -650,6 +686,8 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     reservations, reservableVariants, addReservation, updateReservation, deleteReservation,
     taxCategories, addTaxCategory, updateTaxCategory, deleteTaxCategory,
     collections, addCollection, updateCollection, deleteCollection, deleteCollections, setCollectionsStatus,
+    attachDemo,
+    reseedDemo,
     toHandle,
   }
 })

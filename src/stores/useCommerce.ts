@@ -2,7 +2,23 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
-import type { MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
+import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useDemoStores } from '@/stores/useDemoStores'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
+import { FULFILLMENT_STATUSES, canFulfill, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, startProgress } from '@/commerce/fulfillment'
+import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel } from '@/commerce/fulfillment'
+import { slotAt } from '@/storefront/demoStorage'
+import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
+import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
+import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import type { InstallChannel } from '@/storefront/demoStores/install'
+import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
+import type { LinePlan } from '@/subscriptions/plans'
+import type { Fitment, FitmentRow } from '@/storefront/fitment'
+import { numberVariants } from '@/storefront/variants'
+import { VITAHEAL_CHANNEL_ID } from '@/storefront/vitahealDemo'
 import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
@@ -45,19 +61,33 @@ export type PublishStatus = 'Draft' | 'Published'
 export interface ProductOption {
   name: string
   values: string[]
+  /** How the storefront offers the values. Absent: the store's default picker. */
+  display?: 'buttons' | 'swatches'
+  /** Swatch colour (hex) per value, for `display: 'swatches'`. */
+  swatches?: Record<string, string>
 }
 
 export interface ProductVariant {
   id: number
   title: string
+  /** The variant's value for each option, in the order of `detail.options`. Absent: read from `title` ("M / Sand"). */
+  optionValues?: string[]
   sku: string
   manageInventory: boolean
   allowBackorder: boolean
   costPrice: string
   price: string
+  /** The crossed-out "was" price, when this variant is on offer. */
+  compareAtPrice?: string
+  /** Shipping weight in kg. */
+  weight?: string
   /** Per-location on-hand counts, keyed by location name. */
   stock: Record<string, number>
 }
+
+/** The vehicles a part fits: every vehicle when `universal`, else the rows (src/storefront/fitment.ts). */
+export type ProductFitment = Fitment
+export type { FitmentRow }
 
 export interface KitComponent {
   productId: number
@@ -100,6 +130,28 @@ export interface ProductDetail {
     ogTitle: string
     ogDescription: string
   }
+  /** The store's size chart this product shows in its size guide (SizeChart.id). */
+  sizeChartId?: string
+  /** The vehicles this part fits (auto-parts stores). */
+  fitment?: ProductFitment
+  /**
+   * Photos per value of the product's Color option ("Sand" → its photos, in gallery
+   * order), for a product photographed in every colour. `imageUrls` keeps them all, in
+   * the default order; a colour without photos of its own shows `imageUrls`.
+   */
+  imagesByColor?: Record<string, string[]>
+  /** How it fits, for the product page, its size guide and the chat: "Relaxed fit. Model is 6'1" and wears M." */
+  fitNote?: string
+  /** How to wash and look after it; the product page shows it under "Fabric and care", after `material`. */
+  care?: string
+  /**
+   * The part's own facts, for the product page's Specifications table, in order:
+   * { label: 'Friction material', value: 'Ceramic' }. Never a vehicle-specific value:
+   * what fits which vehicle is `fitment`.
+   */
+  specs?: { label: string; value: string }[]
+  /** What the maker covers, for the product page's Warranty row: "Limited lifetime warranty". */
+  warranty?: string
 }
 
 export interface Product {
@@ -120,6 +172,14 @@ export interface Product {
   collections: string[]
   /** Storefront channels the product is published to. */
   salesChannelNames: string[]
+  /**
+   * Sales channel ids this product is assigned to. A store with assigned products
+   * sells only those; a product without assignments is in the shared catalogue
+   * (src/storefront/catalog.ts).
+   */
+  channelIds?: string[]
+  /** Product pictures, first one leading. Without any, the storefront and lists draw a placeholder. */
+  imageUrls?: string[]
   /** Merchandising type used by the Products filter drawer. */
   productType: string
   detail?: ProductDetail
@@ -158,6 +218,14 @@ export interface ProductDraftInput {
   publishStatus: PublishStatus
   detail?: ProductDetail
   components?: KitComponent[]
+  /** Every collection the product is in, the first one leading. Absent: unchanged (on create, `detail.collection` alone). */
+  collections?: string[]
+  /** The stores with their own catalogue that sell it (src/storefront/catalog.ts). Empty: the shared catalogue. Absent: unchanged. */
+  channelIds?: string[]
+  /** Product pictures, the first one leading. Absent: unchanged. */
+  imageUrls?: string[]
+  /** The crossed-out "was" price a store shows ('' for none). Absent: a list price 20% above `price`, as the shared catalogue has. */
+  compareAtPrice?: string
 }
 
 export interface InventoryItem {
@@ -349,10 +417,11 @@ const STREET_NAMES = ['Market St', 'Main St', 'Broadway', 'Oak Ave', 'Elm St', '
 /** Order-detail fulfillment step indicators (legacy: Picked → Pack → Carrier → Shipped). */
 export const FULFILLMENT_STAGES = ['Picked', 'Pack', 'Carrier', 'Shipped'] as const
 export type FulfillmentStage = typeof FULFILLMENT_STAGES[number]
-/** Fulfillment-queue statuses (legacy list statuses). */
-export const FULFILLMENT_QUEUE_STATUSES = ['Picked', 'Packed', 'Label Created', 'Shipped'] as const
-export type FulfillmentQueueStatus = typeof FULFILLMENT_QUEUE_STATUSES[number]
-const WAREHOUSE_LOCATIONS = ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX']
+/** Fulfillment-queue statuses, in the order a fulfillment moves through them (src/commerce/fulfillment.ts). */
+export const FULFILLMENT_QUEUE_STATUSES = FULFILLMENT_STATUSES
+export type FulfillmentQueueStatus = FulfillmentStatus
+/** The account's warehouses, by name: where stock is kept and orders ship from. */
+export const WAREHOUSE_LOCATIONS = ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX']
 
 export interface OrderAddress {
   name: string
@@ -371,7 +440,20 @@ export interface OrderLineItem {
   status: string
   coupon: string | null
   discountPct: number
+  /** The subscription plan the line was bought on; `price` is then the price of one delivery. */
+  plan?: LinePlan
+  /** The product bought, for a store's own product (a SKU can repeat across stores). */
+  productId?: number
+  /** The variant bought (ProductVariant.id). */
+  variantId?: number
+  /** The variant's title as it was at checkout ("M / Sand"). */
+  variantTitle?: string
+  /** The shopper's vehicle as it was at checkout ("2019 Ford F-150"). */
+  vehicle?: string
 }
+
+/** What a checkout line may carry beyond product, SKU, quantity and price. */
+type CheckoutLineRefs = Pick<OrderLineItem, 'productId' | 'variantId' | 'variantTitle' | 'vehicle'>
 
 export interface OrderTimelineEvent {
   id: number
@@ -469,8 +551,12 @@ export interface CheckoutOrderInput {
   orderNumber: string
   date: string
   channelId: string
-  customer: { name: string; email: string }
-  lineItems: Array<{ product: string; sku: string; qty: number; price: string }>
+  /** The store's own name, for a store with products of its own. Absent: "Online Store", the shared catalogue's channel. */
+  salesChannel?: string
+  /** A renewal: the subscription's number. The order is tagged Renewal and starts no subscription. */
+  renewalOf?: string
+  customer: CheckoutCustomer
+  lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
   total: string
   currency: string
@@ -532,8 +618,16 @@ export interface FulfillmentQueueItem {
   salesChannel: string
   productQty: number
   total: string
+  /** The order's currency, for its total. */
+  currency: string
   createdAt: string
-  trackingNumber: string | null
+  /** The carrier, service and tracking number, once a label exists. */
+  parcel: Parcel | null
+  shippedAt: string | null
+  deliveredAt: string | null
+  events: FulfillmentEvent[]
+  /** For an order placed at a store's checkout: the key its progress is kept under in the browser. */
+  savedAs?: string
 }
 
 function buildAddress(name: string, cityState: string, seed: number): OrderAddress {
@@ -744,6 +838,52 @@ function buildPosOrders(): Order[] {
   return [...rungUp].reverse().map((entry) => orders[entry.index]!)
 }
 
+/** Saved demo products are only read back when they still look like products. */
+function isProductList(value: unknown): value is Product[] {
+  return Array.isArray(value) && value.every((p: Partial<Product> | null) =>
+    !!p && typeof p.id === 'number' && typeof p.name === 'string' && typeof p.price === 'string'
+    && Array.isArray(p.collections) && Array.isArray(p.channelIds))
+}
+
+const inChannel = (channelId: string) => (product: Product): boolean => !!product.channelIds?.includes(channelId)
+
+/** `product` taken out of one store (`channelId`, named `storeName`), staying in the others it is in. */
+function leavingStore(product: Product, channelId: string, storeName: string | undefined): Product {
+  const without = (names: string[]): string[] => names.filter((name) => name !== storeName)
+  return {
+    ...product,
+    channelIds: product.channelIds!.filter((id) => id !== channelId),
+    salesChannelNames: without(product.salesChannelNames),
+    ...(product.detail ? { detail: { ...product.detail, salesChannels: without(product.detail.salesChannels) } } : {}),
+  }
+}
+
+/**
+ * The product list with one demo store's products in place of the ones it had:
+ * the ones a sales person added lead it, as they did when they were created, and
+ * its seeded ones (`seeded`) go back where they were (the first time, after
+ * everything else), so nothing else shifts, another demo store's products included.
+ * A product the store had that is also in another store stays, in the others only;
+ * `storeName` is asked for only then.
+ */
+function withChannelProducts(all: Product[], channelId: string, list: Product[], seeded: ReadonlySet<number>, storeName: () => string | undefined): Product[] {
+  const incoming = new Set(list.map((p) => p.id))
+  const rest: Product[] = []
+  /** Where in `rest` the store's seeded products were. */
+  let at = -1
+  for (const p of all) {
+    if (at < 0 && seeded.has(p.id)) at = rest.length
+    if (incoming.has(p.id)) continue
+    if (!p.channelIds?.includes(channelId)) rest.push(p)
+    else if (p.channelIds.length > 1) rest.push(leavingStore(p, channelId, storeName()))
+  }
+  const place = at < 0 ? rest.length : at
+  return [...list.filter((p) => !seeded.has(p.id)), ...rest.slice(0, place), ...list.filter((p) => seeded.has(p.id)), ...rest.slice(place)]
+}
+
+/** The day a demo store's seed is built for: today, in local time. */
+const today = (): string => localDateKey(new Date())
+
 export const useCommerceStore = defineStore('commerce', () => {
   // What the shop sells is stated once, in src/business/catalogue.ts: names, categories, brands, prices.
   const products = ref<Product[]>(CATALOGUE.map((item, i) => {
@@ -771,9 +911,103 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
   }))
 
+  // ── The demo stores' products: kept per store, followed across tabs, reseeded ──
+  // What a demo store sells is kept in this browser, so a sales person's changes
+  // survive a reload and reach the storefront tab (src/storefront/demoStorage.ts).
+  // Vitaheal's stay under mp.vitaheal-demo.products.v1.
+
+  /** Per store, the ids of the products its seed gave it (they follow the shared catalogue). */
+  const seededIds = new Map<string, ReadonlySet<number>>()
+
+  /** What a store sells as the theme it runs now seeds it; nothing for a store that started blank. */
+  function seededProducts(channel: InstallChannel): Product[] {
+    const blueprintId = currentBlueprintId(channel, browserStorage())
+    const list = blueprintId
+      ? snapshotFor(channel, blueprintId, today()).products.map((p): Product => ({ ...p, status: stockStatus(p.inventory) }))
+      : []
+    seededIds.set(channel.id, new Set(list.map((p) => p.id)))
+    return list
+  }
+
+  /** A demo store's name: a seeded one's from its blueprint, so setting this store up reads no other. */
+  const storeName = (channelId: string): string | undefined =>
+    homeBlueprintOf(channelId)?.homeChannel.name ?? useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.name
+
+  function setChannelProducts(channelId: string, list: Product[]): void {
+    products.value = withChannelProducts(products.value, channelId, list, seededIds.get(channelId) ?? new Set<number>(), () => storeName(channelId))
+  }
+
+  /**
+   * A store a theme can be applied to: its live record, or the one its blueprint
+   * seeds while the live one cannot take a theme yet. Undefined for any other store.
+   */
+  function demoChannel(channelId: string): InstallChannel | undefined {
+    const live = useSalesChannelsStore().channels.find((channel) => channel.id === channelId)
+    return canApplyTheme(live) ? live : homeBlueprintOf(channelId)?.homeChannel
+  }
+
+  const keptProducts = keepPerChannel('products', 1, isProductList, {
+    read: (channelId) => products.value.filter(inChannel(channelId)),
+    take: (channelId, saved) => {
+      if (saved) {
+        setChannelProducts(channelId, saved)
+        return
+      }
+      // Nothing saved any more: another tab restored the store or applied a theme. Its cart goes too.
+      const channel = demoChannel(channelId)
+      if (!channel) return
+      setChannelProducts(channelId, seededProducts(channel))
+      useStorefrontCartStore().storeChanged(channelId)
+    },
+  })
+  /** The stores whose products are seeded and kept (attachStore): each only once. */
+  const attached = new Set<string>()
+
+  /** Seeds a store's products as the theme it runs now has them, then keeps them: what this browser saved is read, never cleared. */
+  function attachStore(channel: InstallChannel): void {
+    if (attached.has(channel.id)) return
+    attached.add(channel.id)
+    setChannelProducts(channel.id, seededProducts(channel))
+    keptProducts.attach(channel.id)
+  }
+  // The seeded demo stores (pure: no other store is read while this one sets up).
+  for (const channel of DEMO_STORES.map((blueprint) => blueprint.homeChannel)) attachStore(channel)
+
+  /**
+   * Brings a store that can take a theme in with what this browser saved for it,
+   * as the app starts (a store made from a theme; src/stores/useDemoStores.ts).
+   * Nothing saved is cleared. Does nothing a second time, or for a store that
+   * cannot take a theme.
+   */
+  function attachDemo(channelId: string): void {
+    const channel = demoChannel(channelId)
+    if (channel) attachStore(channel)
+  }
+
+  /**
+   * Puts a store's products back as the theme it runs now seeds them, on restore
+   * and when a theme is applied (src/stores/useDemoStores.ts). Other stores'
+   * products and every order stay. Does nothing for a store that cannot take a theme.
+   */
+  function reseedDemo(channelId: string): void {
+    const channel = demoChannel(channelId)
+    if (!channel) return
+    keptProducts.clear(channelId)
+    setChannelProducts(channelId, seededProducts(channel))
+    keptProducts.attach(channelId)
+    keptProducts.adopt(channelId)
+    attached.add(channelId)
+  }
+
+  /** Puts a demo store back as it started (src/stores/useDemoStores.ts). Orders already placed stay. */
+  function restoreDemoStore(channelId: string = VITAHEAL_CHANNEL_ID): void {
+    useDemoStores().restore(channelId)
+  }
+
   // ── Product CRUD (mock-persistent) ───────────────────────────────
+  /** A product a merchant creates gets an id past every one so far, never inside a demo store's block. */
   function nextProductId(): number {
-    return products.value.reduce((max, p) => Math.max(max, p.id), 999) + 1
+    return nextMerchantProductId(products.value.map((p) => p.id))
   }
 
   /** Create a product or kit from a full-page wizard payload. */
@@ -790,15 +1024,17 @@ export const useCommerceStore = defineStore('commerce', () => {
       category: input.category,
       status: stockStatus(input.inventory),
       vendor: input.vendor || '—',
-      images: 1,
+      images: input.imageUrls?.length || 1,
       variants: input.variants,
       type: input.type,
       publishStatus: input.publishStatus,
-      collections: input.detail?.collection ? [input.detail.collection] : [],
+      collections: input.collections ?? (input.detail?.collection ? [input.detail.collection] : []),
       salesChannelNames: input.detail?.salesChannels ?? [],
       productType: PRODUCT_TYPES[0]!,
       detail: input.detail,
       components: input.components,
+      ...(input.channelIds?.length ? { channelIds: input.channelIds } : {}),
+      ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
     }
     products.value.unshift(product)
     useOnboardingStore().complete('first-product')
@@ -814,15 +1050,18 @@ export const useCommerceStore = defineStore('commerce', () => {
     product.category = input.category
     product.vendor = input.vendor || '—'
     product.price = input.price || '0.00'
-    product.compareAtPrice = (parseFloat(input.price || '0') * 1.2).toFixed(2)
+    product.compareAtPrice = input.compareAtPrice ?? (parseFloat(input.price || '0') * 1.2).toFixed(2)
     product.inventory = input.inventory
     product.status = stockStatus(input.inventory)
     product.variants = input.variants
     product.type = input.type
     product.publishStatus = input.publishStatus
-    if (input.detail) {
-      product.collections = input.detail.collection ? [input.detail.collection] : product.collections
-      product.salesChannelNames = input.detail.salesChannels
+    if (input.detail) product.salesChannelNames = input.detail.salesChannels
+    if (input.collections) product.collections = input.collections
+    if (input.channelIds) product.channelIds = input.channelIds.length ? input.channelIds : undefined
+    if (input.imageUrls) {
+      product.imageUrls = input.imageUrls.length ? input.imageUrls : undefined
+      product.images = input.imageUrls.length || 1
     }
     product.detail = input.detail
     product.components = input.components
@@ -869,8 +1108,10 @@ export const useCommerceStore = defineStore('commerce', () => {
   function duplicateProduct(id: number): Product | undefined {
     const source = products.value.find((p) => p.id === id)
     if (!source) return undefined
-    const newId = products.value.reduce((max, p) => Math.max(max, p.id), 999) + 1
+    const newId = nextProductId()
     const clone: Product = { ...source, id: newId, name: `${source.name} (Copy)`, sku: `${source.sku}-COPY` }
+    // The copy's variants get ids in its own block (src/storefront/variants.ts).
+    if (source.detail) clone.detail = { ...source.detail, variantsList: numberVariants(source.detail.variantsList.map((v) => ({ ...v, id: 0 })), newId) }
     const index = products.value.findIndex((p) => p.id === id)
     products.value.splice(index + 1, 0, clone)
     return clone
@@ -1267,6 +1508,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   function clearPaymentSummary(orderId: number): void {
     if (checkoutOrderIds.has(orderId)) {
       orders.value = orders.value.filter((o) => o.id !== orderId)
+      fulfillments.value = fulfillments.value.filter((f) => f.orderId !== orderId)
+      fulfillmentTimelineIds.delete(orderId)
       checkoutOrderIds.delete(orderId)
       return
     }
@@ -1283,13 +1526,32 @@ export const useCommerceStore = defineStore('commerce', () => {
     maropayTimelineIds.delete(orderId)
   }
 
+  /**
+   * Where a store's own product is stocked, by one of its SKUs (within the line's
+   * product when it names one, since a SKU can repeat across stores): an order for
+   * it ships from there. Products of the shared catalogue have no answer, and
+   * their orders keep a location picked by order number, as before.
+   */
+  function stockedAt(line: { sku: string; productId?: number } | undefined): string | undefined {
+    if (!line) return undefined
+    const variant = products.value
+      .filter((p) => p.channelIds?.length && (line.productId === undefined || p.id === line.productId))
+      .flatMap((p) => p.detail?.variantsList ?? [])
+      .find((v) => v.sku === line.sku)
+    return Object.keys(variant?.stock ?? {})[0]
+  }
+
   /** Idempotent by id, so Maropay can rebuild its checkout orders after a reload. */
   function createCheckoutOrder(input: CheckoutOrderInput): Order {
     const existing = getOrderById(input.id)
     if (existing) return existing
-    const city = cities[input.id % cities.length]!
-    const address = buildAddress(input.customer.name, city, input.id)
+    // The address typed at checkout when the store keeps it; otherwise a made-up one, as for seeded orders.
+    const typed = input.customer.address
+    const city = typed ? [typed.city, typed.region].filter(Boolean).join(', ') || '—' : cities[input.id % cities.length]!
+    const address: OrderAddress = typed ? { name: input.customer.name, ...typed } : buildAddress(input.customer.name, city, input.id)
     const nameParts = input.customer.name.trim().split(/\s+/)
+    const subscribed = input.lineItems.filter((li): li is typeof li & { plan: LinePlan } => !!li.plan)
+    const discounted = input.lineItems.find((li) => li.coupon && li.discountPct)
     const order: Order = {
       id: input.id,
       orderNumber: input.orderNumber,
@@ -1310,10 +1572,12 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: null,
       courier: null,
       date: input.date,
-      lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: null, discountPct: 0 })),
+      // A line bought with a campaign's code keeps the code and what it took off.
+      lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
       notes: null,
-      tags: [],
-      salesChannel: 'Online Store',
+      // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
+      tags: subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : [],
+      salesChannel: input.salesChannel ?? 'Online Store',
       currency: input.currency,
       region: address.region || '—',
       country: address.country,
@@ -1321,19 +1585,45 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingAddress: address,
       billingAddress: { ...address },
       fulfillmentStage: 'Picked',
-      fulfilledFromLocation: WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!,
-      timeline: input.timeline.map((e, i): OrderTimelineEvent => ({ id: i + 1, kind: 'event', text: e.text, date: e.date })),
+      // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
+      fulfilledFromLocation: shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      timeline: [
+        ...input.timeline,
+        ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
+        // The first order records what was agreed. A renewal's own line is already in `input.timeline`.
+        ...(input.renewalOf ? [] : subscribed).map((li) => ({
+          text: `Subscription started: ${li.product}, ${li.plan.name} (${deliverySummary(li.plan)}). Payment method saved; next charge ${new Date(`${nextChargeDate(input.date, li.plan)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+          date: input.date,
+        })),
+      ].map((e, i): OrderTimelineEvent => ({ id: i + 1, kind: 'event', text: e.text, date: e.date })),
       channelType: 'web_store',
       channelId: input.channelId,
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
+    // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
+    const savedAs = `${useAccountsStore().activeId}:${order.id}`
+    const progress = progressByOrder.value[savedAs] ?? startProgress(order.fulfilledFromLocation, input.date)
+    // It goes by the order's own number (order #20001 is fulfillment FF-20001), which no seeded fulfillment has.
+    const queueId = Number(input.orderNumber.replace(/\D/g, '')) || order.id
+    // The order takes the progress first, so the queue row is made from the order as it now stands (Completed, once delivered).
+    const placed = getOrderById(order.id)!
+    showOnOrder(placed, progress)
+    // Store orders lead the queue, the newest first, in whatever order they are rebuilt after a reload.
+    const before = fulfillments.value.findIndex((f) => !f.savedAs || f.id < queueId)
+    fulfillments.value.splice(before < 0 ? fulfillments.value.length : before, 0, queueItem(queueId, placed, placed.fulfilledFromLocation, input.date, progress, savedAs))
     return order
   }
 
   function markOrderFulfilled(id: number): void {
     const order = getOrderById(id)
     if (!order || order.fulfillmentStatus === 'Shipped') return
+    // An order with a fulfillment ships through it, so the two cannot disagree.
+    const item = fulfillments.value.find((f) => f.orderId === id)
+    if (item) {
+      markShipped([item.id])
+      return
+    }
     order.fulfillmentStatus = 'Shipped'
     order.fulfillmentStage = 'Shipped'
     order.lineItems.forEach((li) => { li.status = 'Shipped' })
@@ -1431,55 +1721,141 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   // Fulfillment queue — one entry per order being fulfilled (orderId links to `orders`)
+  function queueItem(id: number, order: Order, location: string, createdAt: string, progress: FulfillmentProgress, savedAs?: string): FulfillmentQueueItem {
+    return {
+      id,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      customer: order.customer.name,
+      location,
+      paymentStatus: order.paymentStatus,
+      orderStatus: order.status,
+      salesChannel: order.salesChannel,
+      productQty: order.lineItems.reduce((sum, li) => sum + li.qty, 0),
+      total: order.total,
+      currency: order.currency,
+      createdAt,
+      ...progress,
+      ...(savedAs ? { savedAs } : {}),
+    }
+  }
+
+  /** The seeded queue: nothing in it has been delivered yet. */
+  const SEED_STATUSES = FULFILLMENT_QUEUE_STATUSES.slice(0, 4)
   const fulfillments = ref<FulfillmentQueueItem[]>(Array.from({ length: 18 }, (_, i) => {
     const orderId = (i % 30) + 1
     const source = orders.value.find((o) => o.id === orderId)!
-    return {
-      id: i + 1,
-      orderId,
-      orderNumber: source.orderNumber,
-      customer: source.customer.name,
-      location: WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!,
-      status: FULFILLMENT_QUEUE_STATUSES[i % FULFILLMENT_QUEUE_STATUSES.length]!,
-      paymentStatus: source.paymentStatus,
-      orderStatus: source.status,
-      salesChannel: source.salesChannel,
-      productQty: source.lineItems.reduce((sum, li) => sum + li.qty, 0),
-      total: source.total,
-      createdAt: new Date(Date.now() - (i * 43200000)).toISOString().split('T')[0]!,
-      trackingNumber: i % FULFILLMENT_QUEUE_STATUSES.length === 3 ? source.trackingNumber : null,
-    }
+    const location = WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!
+    const status = SEED_STATUSES[i % SEED_STATUSES.length]!
+    const createdAt = new Date(Date.now() - (i * 43200000)).toISOString().split('T')[0]!
+    const labelled = status === 'Label Created' || status === 'Shipped'
+    return queueItem(i + 1, source, location, createdAt, {
+      ...startProgress(location, createdAt),
+      status,
+      parcel: labelled ? defaultParcel(source.country, orderId, source.trackingNumber ?? undefined) : null,
+      shippedAt: status === 'Shipped' ? createdAt : null,
+    })
   }))
 
-  // ── Fulfillment actions (mock-persistent) ────────────────────────
-  /** Move a fulfillment one stage forward: Picked → Packed → Label Created → Shipped. */
-  function advanceFulfillment(id: number): void {
-    const item = fulfillments.value.find((f) => f.id === id)
-    if (!item) return
-    const index = FULFILLMENT_QUEUE_STATUSES.indexOf(item.status)
-    if (index < 0 || index >= FULFILLMENT_QUEUE_STATUSES.length - 1) return
-    const next = FULFILLMENT_QUEUE_STATUSES[index + 1]!
-    item.status = next
-    if (next === 'Shipped') markShipped([id])
+  // ── Fulfillment actions ──────────────────────────────────────────
+  // The steps and what they mean for the order are rules in src/commerce/fulfillment.ts.
+
+  /**
+   * What the merchant has done to the fulfillments of store orders, by
+   * `<account>:<order id>`. Kept in the browser, so it survives a reload and
+   * reaches the storefront tab, where the shopper's order page follows it.
+   */
+  const progressSlot = slotAt('mp.commerce.fulfillments.v1', browserStorage(), isProgressMap)
+  const progressByOrder = ref<Record<string, FulfillmentProgress>>(progressSlot.load() ?? {})
+  /** The timeline entries a fulfillment added to its order, so they can be taken back. */
+  const fulfillmentTimelineIds = new Map<number, number[]>()
+
+  function fulfillmentById(id: number): FulfillmentQueueItem | undefined {
+    return fulfillments.value.find((f) => f.id === id)
   }
 
-  /** Mark fulfillments shipped (with optional tracking number) and sync their orders. */
+  function progressOf(item: FulfillmentQueueItem): FulfillmentProgress {
+    return { status: item.status, parcel: item.parcel, shippedAt: item.shippedAt, deliveredAt: item.deliveredAt, events: item.events }
+  }
+
+  /**
+   * Puts a fulfillment's progress on its order: status, step, tracking and one
+   * timeline entry per step taken. A cancelled or refunded order is left alone.
+   */
+  function showOnOrder(order: Order, progress: FulfillmentProgress): void {
+    if (!canFulfill(order.status)) return
+    const view = orderView(progress)
+    order.fulfillmentStatus = view.fulfillmentStatus
+    order.fulfillmentStage = view.fulfillmentStage
+    order.trackingNumber = view.trackingNumber
+    order.courier = view.courier
+    order.lineItems.forEach((li) => { li.status = view.lineStatus })
+    if (view.completed && order.status === 'Processing') order.status = 'Completed'
+    else if (!view.completed && order.status === 'Completed') order.status = 'Processing'
+
+    // The first event is the fulfillment's own creation; the steps after it belong on the order too.
+    const steps = progress.events.slice(1)
+    let logged = fulfillmentTimelineIds.get(order.id) ?? []
+    if (steps.length < logged.length) {
+      const gone = new Set(logged)
+      order.timeline = order.timeline.filter((e) => !gone.has(e.id))
+      logged = []
+    }
+    for (const step of steps.slice(logged.length)) {
+      const id = order.timeline.reduce((max, e) => Math.max(max, e.id), 0) + 1
+      order.timeline.push({ id, kind: 'event', text: step.text, date: step.at.split('T')[0]! })
+      logged = [...logged, id]
+    }
+    fulfillmentTimelineIds.set(order.id, logged)
+  }
+
+  function setProgress(item: FulfillmentQueueItem, progress: FulfillmentProgress): void {
+    Object.assign(item, progress)
+    const order = getOrderById(item.orderId)
+    if (!order) return
+    showOnOrder(order, progress)
+    item.orderStatus = order.status
+  }
+
+  /** Takes one step on a fulfillment. False when the step is not the next one, or the order is cancelled or refunded. */
+  function moveFulfillment(id: number, step: (progress: FulfillmentProgress, at: string) => FulfillmentProgress | null): boolean {
+    const item = fulfillmentById(id)
+    const order = item ? getOrderById(item.orderId) : undefined
+    if (!item || (order && !canFulfill(order.status))) return false
+    const next = step(progressOf(item), new Date().toISOString())
+    if (!next) return false
+    setProgress(item, next)
+    if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: next }
+    return true
+  }
+
+  const packFulfillment = (id: number): boolean => moveFulfillment(id, pack)
+  const pickFulfillmentCarrier = (id: number, parcel: Parcel): boolean => moveFulfillment(id, (p, at) => pickCarrier(p, parcel, at))
+  const shipFulfillment = (id: number): boolean => moveFulfillment(id, ship)
+  const deliverFulfillment = (id: number): boolean => moveFulfillment(id, deliver)
+
+  /** Mark fulfillments shipped from wherever they stand (with an optional tracking number) and sync their orders. */
   function markShipped(ids: number[], trackingNumber?: string): void {
     for (const id of ids) {
-      const item = fulfillments.value.find((f) => f.id === id)
+      const item = fulfillmentById(id)
       if (!item) continue
-      item.status = 'Shipped'
-      if (trackingNumber) item.trackingNumber = trackingNumber
-      const order = getOrderById(item.orderId)
-      if (order && order.fulfillmentStatus !== 'Shipped') {
-        order.fulfillmentStatus = 'Shipped'
-        order.fulfillmentStage = 'Shipped'
-        if (trackingNumber) order.trackingNumber = trackingNumber
-        logOrderEvent(order, `Shipped from ${item.location}${trackingNumber ? ` — tracking ${trackingNumber}` : ''}`)
-      }
-      if (!item.trackingNumber) item.trackingNumber = order?.trackingNumber ?? null
+      const country = getOrderById(item.orderId)?.country ?? ''
+      moveFulfillment(id, (p, at) => shipNow(p, defaultParcel(country, item.orderId, trackingNumber), at))
     }
   }
+
+  /** The store's orders of an account are gone (a payments reset): so is what was done to their fulfillments. */
+  function forgetCheckoutFulfillments(accountId: string): void {
+    progressByOrder.value = Object.fromEntries(Object.entries(progressByOrder.value).filter(([key]) => !key.startsWith(`${accountId}:`)))
+  }
+
+  keepInBrowser(progressSlot, () => progressByOrder.value, (saved) => {
+    // Another tab worked a fulfillment (the admin, beside an open storefront): follow it.
+    progressByOrder.value = saved ?? {}
+    for (const item of fulfillments.value) {
+      if (item.savedAs) setProgress(item, progressByOrder.value[item.savedAs] ?? startProgress(item.location, item.createdAt))
+    }
+  })
 
   const draftOrders = ref<DraftOrder[]>(Array.from({ length: 8 }, (_, i) => {
     const [fName, lName] = FIRST_SHOPPERS[(i + 15) % FIRST_SHOPPERS.length]!
@@ -1780,7 +2156,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     inventory,
-    createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts,
+    createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
     adjustStock, transferStock, inventoryImports,
@@ -1788,7 +2164,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
-    advanceFulfillment, markShipped,
+    fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,
     createPromotion, updatePromotion, duplicatePromotion, setPromotionStatus, deletePromotion, deletePromotions,
     issueGiftCard, updateGiftCard, disableGiftCard, deleteGiftCards,

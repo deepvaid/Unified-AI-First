@@ -140,7 +140,7 @@ function doDelete() {
           v-model="form.imageLabel"
           label="Image label *"
           placeholder="Describes the card artwork"
-          hint="Describes the artwork for screen readers"
+          :hint="store.ownData ? 'A short name for the artwork, shown in this list' : 'Describes the artwork for screen readers'"
           persistent-hint
         />
         <v-combobox

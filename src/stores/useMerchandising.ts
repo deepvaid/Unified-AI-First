@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref, type Ref } from 'vue'
-import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { parseDecimal } from '@/maropay/money'
+import { keepPerChannel } from '@/stores/demoKeep'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { demoChannelRecord, demoSnapshotOf, useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
+import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
+import type { InstallChannel } from '@/storefront/demoStores/install'
+import { formatStorePrice } from '@/storefront/price'
+import type { SearchRules } from '@/storefront/search'
+import { roundForDisplay } from '@/subscriptions/plans'
 import { BRANDS, CATALOGUE, CATEGORIES } from '@/business/catalogue'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
@@ -70,6 +78,9 @@ export interface MerchProduct {
   image: string
   price: number
   compareAt?: number
+  /** The prices as the product's own store writes them ("399 kr"). Absent: dollars. */
+  priceLabel?: string
+  compareAtLabel?: string
   qty: number
   brand: string
   color: string
@@ -675,6 +686,19 @@ const moduleAnalyticsByChannel: Record<string, MerchModuleAnalytics> = {
   },
 }
 
+/** A demo store's rows by list name, as saved in the browser. */
+type KeptRows = Record<string, unknown[]>
+
+function isRowLists(value: unknown): value is KeptRows {
+  return !!value && typeof value === 'object' && Object.values(value).every(Array.isArray)
+}
+
+/** Saved rows are read back only when every row is that store's. */
+function isKeptRows(channelId: string, value: unknown): value is KeptRows {
+  return isRowLists(value) && Object.values(value).every((list) =>
+    list.every((row) => (row as { channelId?: unknown } | null)?.channelId === channelId))
+}
+
 /* ── Store ────────────────────────────────────────────────────── */
 
 export const useMerchandisingStore = defineStore('merchandising', () => {
@@ -692,12 +716,56 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** Channel stamped onto newly created rows. */
   const seedChannelId = () => activeChannelId.value || DEFAULT_CHANNEL_ID
 
-  /** Channel-filtered view; falls back to all rows when unscoped or the channel has no data. */
+  const commerce = useCommerceStore()
+  const salesChannelsStore = useSalesChannelsStore()
+
+  /**
+   * A store with products of its own (Vitaheal (demo)) has its own merchandising
+   * too: its lists hold only what was made for it, and its products are its
+   * Commerce products. The others share the sample data below.
+   */
+  const ownData = computed(() => storesWithOwnCatalogue(commerce.products).includes(activeChannelId.value))
+
+  /**
+   * Channel-filtered view; falls back to all rows when unscoped or the channel has
+   * no data. A store with its own data never borrows: an empty list is empty.
+   */
   function channelView<T extends { channelId: string }>(rows: Ref<T[]>) {
     return computed(() => {
       if (!activeChannelId.value) return rows.value
       const filtered = rows.value.filter((row) => row.channelId === activeChannelId.value)
-      return filtered.length > 0 ? filtered : rows.value
+      return filtered.length > 0 || ownData.value ? filtered : rows.value
+    })
+  }
+
+  /** A store's Commerce products as Merchandising lists them, in the store's order and with its prices. */
+  function catalogueProducts(channelId: string): MerchProduct[] {
+    const store = salesChannelsStore.channels.find((c) => c.id === channelId)?.webStore
+    const label = (decimal: string): string | undefined => {
+      const amount = parseDecimal(decimal, store?.currency ?? 'USD')
+      return amount ? formatStorePrice(roundForDisplay(amount), store?.locale) : undefined
+    }
+    return catalogFor(commerce.products, channelId, canApplyTheme(salesChannelsStore.channels.find((c) => c.id === channelId))).map((product, index, all) => {
+      const price = lowestPrice(product)
+      const compareAt = Number.parseFloat(product.compareAtPrice) > Number.parseFloat(price) ? product.compareAtPrice : ''
+      return {
+        id: String(product.id),
+        channelId,
+        title: product.name,
+        image: product.imageUrls?.[0] ?? '',
+        price: Number.parseFloat(price) || 0,
+        priceLabel: label(price),
+        ...(compareAt ? { compareAt: Number.parseFloat(compareAt), compareAtLabel: label(compareAt) } : {}),
+        qty: product.inventory,
+        brand: product.vendor,
+        color: '',
+        size: '',
+        category: product.collections[0] ?? product.category,
+        tags: [...product.collections],
+        // The store's own order stands for popularity, and a later product has a higher number.
+        popularity: all.length - index,
+        createdAt: String(product.id).padStart(10, '0'),
+      }
     })
   }
 
@@ -723,7 +791,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const synonymList = channelView(allSynonyms)
   const redirectList = channelView(allRedirects)
   const collectionList = channelView(allCollections)
-  const merchProductList = channelView(allMerchProducts)
+  const sampleProductList = channelView(allMerchProducts)
+  const merchProductList = computed(() => (ownData.value ? catalogueProducts(activeChannelId.value) : sampleProductList.value))
   const pinningRuleList = channelView(allPinningRules)
   const merchRuleList = channelView(allMerchRules)
   const engineList = channelView(allEngines)
@@ -746,7 +815,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   // channel's page and the dashboards show. Merchandising Cloud's part of it keeps the share it had,
   // and the collection and recommendation rows are scaled to the store's revenue. (The snapshot was a
   // typed-in $486,200.)
-  const commerce = useCommerceStore()
   const ownChannelAnalytics = computed<MerchModuleAnalytics>(() => {
     const written = moduleAnalyticsByChannel[DEFAULT_CHANNEL_ID]!
     const now = new Date()
@@ -832,14 +900,116 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
 
   const moduleAnalytics = computed<MerchModuleAnalytics>(() => reportFor(activeChannelId.value) ?? ownChannelAnalytics.value)
 
-  const syncInfo = computed<SyncInfo>(() =>
-    syncInfoByChannel[activeChannelId.value] ?? syncInfoByChannel[DEFAULT_CHANNEL_ID]!,
-  )
+  const syncInfo = computed<SyncInfo>(() => {
+    if (!ownData.value) return syncInfoByChannel[activeChannelId.value] ?? syncInfoByChannel[DEFAULT_CHANNEL_ID]!
+    // Its sync is the one that ran when the store was connected.
+    const at = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)?.merchandising?.lastSyncAt
+    const when = at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'
+    return { channelId: activeChannelId.value, catalogCount: catalogFor(commerce.products, activeChannelId.value, canApplyTheme(salesChannelsStore.channels.find((c) => c.id === activeChannelId.value))).length, lastFullSync: when, lastDeltaSync: when, feedStatus: 'healthy' }
+  })
+
+  // ── What a connected store's storefront reads ─────────────────────────
+  /** The store's search rules, for its search page and the Search preview (src/storefront/search.ts). */
+  function searchRulesFor(channelId: string): SearchRules {
+    const mine = <T extends { channelId: string }>(rows: T[]): T[] => rows.filter((row) => row.channelId === channelId)
+    return {
+      synonyms: mine(allSynonyms.value),
+      redirects: mine(allRedirects.value),
+      pins: mine(allSearchPins.value),
+      hiddenProductIds: mine(allBlacklistedProducts.value).filter((row) => row.active).map((row) => row.productId),
+    }
+  }
+
+  /** The engine that fills the row under a product: the store's first active one for product pages. */
+  function productEngineFor(channelId: string): RecommendationEngine | undefined {
+    return allEngines.value.find((engine) => engine.channelId === channelId && engine.page === 'product' && engine.status === 'active')
+  }
+
+  // ── The demo stores' rows, kept in the browser ───────────────────────
+  // Everything made for a demo store (Vitaheal (demo)) in this workspace survives
+  // a reload and reaches the storefront tab, like the rest of that store's data.
+  // Each store has its own slot; Vitaheal's is still mp.vitaheal-demo.merchandising.v1.
+  function demoRows<T extends { channelId: string }>(rows: Ref<T[]>) {
+    return {
+      read: (channelId: string): T[] => rows.value.filter((row) => row.channelId === channelId),
+      put: (channelId: string, mine: unknown[]): void => {
+        rows.value = [...rows.value.filter((row) => row.channelId !== channelId), ...(mine as T[])]
+      },
+    }
+  }
+  const demoLists = {
+    synonyms: demoRows(allSynonyms),
+    redirects: demoRows(allRedirects),
+    searchPins: demoRows(allSearchPins),
+    engines: demoRows(allEngines),
+    collections: demoRows(allCollections),
+    pinningRules: demoRows(allPinningRules),
+    merchRules: demoRows(allMerchRules),
+    fields: demoRows(allFields),
+    searchRules: demoRows(allSearchRules),
+    promoCards: demoRows(allPromoCards),
+    banners: demoRows(allBanners),
+    blacklistTerms: demoRows(allBlacklistTerms),
+    blacklistedProducts: demoRows(allBlacklistedProducts),
+  }
+
+  /** What a store's lists start from: the search rules and engines of the theme it runs now (none for a blank store). */
+  function seededRows(channel: InstallChannel | undefined): KeptRows {
+    const seed = demoSnapshotOf(channel)?.merchandising
+    return { synonyms: seed?.synonyms ?? [], redirects: seed?.redirects ?? [], searchPins: seed?.searchPins ?? [], engines: seed?.engines ?? [] }
+  }
+
+  /** Puts a store's lists in place: the saved ones, else (list by list) its seed. */
+  function putRows(channelId: string, saved: KeptRows | null, seed: () => KeptRows): void {
+    let seeded: KeptRows | undefined
+    for (const [name, list] of Object.entries(demoLists)) list.put(channelId, saved?.[name] ?? (seeded ??= seed())[name] ?? [])
+  }
+
+  const keptRows = keepPerChannel('merchandising', 1, isRowLists, {
+    read: (channelId) => Object.fromEntries(Object.entries(demoLists).map(([name, list]) => [name, list.read(channelId)])),
+    take: (channelId, saved) => putRows(channelId, isKeptRows(channelId, saved) ? saved : null, () => seededRows(demoChannelRecord(channelId))),
+  })
+  /** The stores whose lists are seeded and kept (attachStore): each only once. */
+  const attached = new Set<string>()
+
+  /** Seeds a store's lists as the theme it runs now has them, then keeps them: what this browser saved is read, never cleared. */
+  function attachStore(channel: InstallChannel): void {
+    if (attached.has(channel.id)) return
+    attached.add(channel.id)
+    putRows(channel.id, null, () => seededRows(channel))
+    keptRows.attach(channel.id)
+  }
+  // The seeded demo stores (pure: no other store is read for them while this one sets up).
+  for (const channel of DEMO_STORES.map((blueprint) => blueprint.homeChannel)) attachStore(channel)
+
+  /**
+   * Brings a store that can take a theme in with what this browser saved for it,
+   * as the app starts (a store made from a theme; src/stores/useDemoStores.ts).
+   * Nothing saved is cleared. Does nothing a second time, or for a store that
+   * cannot take a theme.
+   */
+  function attachDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (channel && canApplyTheme(channel)) attachStore(channel)
+  }
+
+  /**
+   * Puts a store's merchandising back as the theme it runs now seeds it, on restore
+   * and when a theme is applied (src/stores/useDemoStores.ts). Other stores' rows
+   * stay. Does nothing for a store that cannot take a theme.
+   */
+  function reseedDemo(channelId: string): void {
+    const channel = demoChannelRecord(channelId)
+    if (!channel || !canApplyTheme(channel)) return
+    keptRows.clear(channelId)
+    putRows(channelId, null, () => seededRows(channel))
+    keptRows.attach(channelId)
+    keptRows.adopt(channelId)
+    attached.add(channelId)
+  }
 
   // When a sales channel is active (channel-scoped workspace), activeStore
   // mirrors that channel so view subtitles show the right domain/platform.
-  const salesChannelsStore = useSalesChannelsStore()
-
   const activeStore = computed<MerchStore>(() => {
     const base = merchStores.value.find((s) => s.id === activeStoreId.value) ?? merchStores.value[0]!
     if (!activeChannelId.value) return base
@@ -881,6 +1051,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     row.queries = [...payload.queries]
     row.leadsTo = [...payload.leadsTo]
     row.updatedAt = todayLabel()
+  }
+
+  function createSynonym(payload: { type: SynonymType; queries: string[]; leadsTo: string[] }): Synonym {
+    const row: Synonym = { id: `s${Date.now()}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
+    allSynonyms.value.unshift(row)
+    return row
   }
 
   function duplicateSynonym(id: string): Synonym | undefined {
@@ -1337,6 +1513,12 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     merchStores,
     activeStoreId,
     activeChannelId,
+    ownData,
+    createSynonym,
+    searchRulesFor,
+    productEngineFor,
+    attachDemo,
+    reseedDemo,
     // channel-scoped list views
     synonymList,
     redirectList,

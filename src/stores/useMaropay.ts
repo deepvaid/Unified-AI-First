@@ -20,6 +20,8 @@ import type { OrderPaymentSummary } from '@/stores/useCommerce'
 import { useNotifications } from '@/stores/useNotifications'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { formatMoney, parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import {
@@ -85,6 +87,7 @@ import type { ChannelFacts, MaropayTarget, PaymentFilter } from '@/maropay/readi
 import { isManualKind, storeProvidersFor as providersOf } from '@/maropay/providers'
 import type { ManualMethodSettings, OwnProviderKind, ProviderKind } from '@/maropay/providers'
 import { storefrontOffer } from '@/maropay/storefront'
+import { storesWithOwnCatalogue } from '@/storefront/catalog'
 import type { StorefrontOfferOptions } from '@/maropay/storefront'
 import type { BankAccountInput, OnboardingPatch } from '@/maropay/onboarding'
 import { deriveRequirements, rulesForState } from '@/maropay/requirements'
@@ -187,10 +190,13 @@ export const useMaropayStore = defineStore('maropay', () => {
     commerce.createCheckoutOrder({
       ...session.order,
       channelId: session.channelId,
+      // A store with products of its own is its own channel on the order; the rest sell the shared "Online Store" catalogue.
+      ...(storesWithOwnCatalogue(commerce.products).includes(session.channelId) ? { salesChannel: channelName(session.channelId) } : {}),
       currency: payment.amount.currency,
       payment: orderSummary(payment),
+      ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
       timeline: [
-        { text: `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
+        { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
         { text: paymentLine(payment), date: session.order.date },
       ],
     })
@@ -230,6 +236,21 @@ export const useMaropayStore = defineStore('maropay', () => {
   }
 
   watch(() => accounts.activeId, (id) => activateAccount(id), { immediate: true, flush: 'sync' })
+
+  // Another tab took or changed a payment (the storefront, beside an open admin):
+  // follow it, so its order is here without a reload. A removed record is a reset.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      const accountId = activeAccountId.value
+      if (!accountId || event.key !== storageKey(accountId)) return
+      const stored = readStored(accountId)
+      if (!stored) unproject()
+      hasExplicitState.value = stored !== null
+      now.value = Date.now()
+      state.value = stored ?? emptyState(accountId, now.value)
+      project()
+    })
+  }
 
   // ── Running adapter operations ──────────────────────────────────────
 
@@ -616,7 +637,14 @@ export const useMaropayStore = defineStore('maropay', () => {
   // ── Shopper checkout ────────────────────────────────────────────────
 
   function applyCheckoutStep(step: CheckoutStep, hadFirstPayment: boolean): void {
-    if (step.createdOrder && step.payment) ensureCheckoutOrder(step.session, step.payment)
+    if (step.createdOrder && step.payment) {
+      ensureCheckoutOrder(step.session, step.payment)
+      // A line bought on a plan starts a subscription. Once, here: not when orders are rebuilt on a reload.
+      if (!step.session.renewalOf) useSubscriptionsStore().startFromCheckout(step.session, step.payment)
+      // An order placed with a campaign's code counts on that campaign.
+      const coupon = step.session.lineItems.find((line) => line.coupon)?.coupon
+      if (coupon) useStoreCampaignsStore().recordUse(step.session.channelId, coupon, step.session.amount.amount)
+    }
     const first = state.value.milestones.firstPaymentId
     if (!hadFirstPayment && first) {
       const payment = paymentById(first)
@@ -799,6 +827,8 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function applyScenario(key: MaropayScenarioKey): void {
     unproject()
+    // The scenario's own orders take the numbers of the ones just removed, so nothing done to those may stay.
+    commerce.forgetCheckoutFulfillments(state.value.accountId)
     now.value = Date.now()
     stepUp.value = { challenge: null, token: null }
     lastError.value = null
@@ -812,6 +842,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   /** Clears only this account's Maropay state; other demo state (PLG, onboarding) is untouched. */
   function resetScenario(): void {
     unproject()
+    commerce.forgetCheckoutFulfillments(state.value.accountId)
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.removeItem(storageKey(state.value.accountId))

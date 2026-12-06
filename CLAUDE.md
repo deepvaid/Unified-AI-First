@@ -54,11 +54,15 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── maropay/           ← 23 Maropay* product surfaces (Product/Maropay stories), incl. the Maropay card a store's Payments page sells from, the overview's money panel and the setup timeline
 │   │   ├── chatbot/           ← ChatbotSiteCrawl — the Knowledge base's website source: find pages, pick, extract (Product/Chatbot story)
 │   │   ├── merchandising/     ← MerchProductCard
+│   │   ├── products/          ← ProductMediaField — a product's pictures on the product forms; SwatchHexField, VariantGrid and ProductSizeGuideCard (a product's colours, variants and size chart); SizeChartTable and SizeChartDrawer (Products › Size charts); VehicleFitmentCard and VehicleFitmentDrawer (the vehicles an auto part fits) (Product/Products stories)
 │   │   └── settings/          ← SettingsSection, SettingsPlaceholder, settingsMenu (rail = MpSectionRail)
 │   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
 │   ├── maropay/               ← Maropay domain logic — pure TS, node:test-importable (see docs/maropay/)
 │   ├── davinci/               ← Da Vinci rules — pure TS, node:test-importable (prompt routing, chart-request resolution, follow-ups, history; tests/davinci/)
 │   ├── services/maropay/      ← Deterministic mock adapter for the payments partner
+│   ├── commerce/              ← Order fulfillment rules — pure TS, node:test-importable: the steps a fulfillment takes (pack, pick carrier, ship, deliver), what each shows on its order, carriers and tracking numbers (`fulfillment.ts`)
+│   ├── subscriptions/         ← Subscription rules — pure TS, node:test-importable: plans (price per delivery, display rounding, charge dates, purchase options; a plan of one fixed delivery, or one with delivery options that each have a discount) and the subscriptions shoppers hold on them (`contracts.ts`: skip, pause, change plan, cancel, renewals)
+│   ├── storefront/            ← Storefront rules — pure TS, node:test-importable: store catalogue and product form rules, cart lines, price format, which countries and sample shopper a store's checkout has (`checkoutProfile.ts`), a store's campaigns and what their discount code takes off (`campaigns.ts`), what a connected store's search finds and what a product page recommends (`search.ts`), whether a store can be searched yet, shared by the storefront and the admin previews (`storeSearch.ts`), pack-shot art, what the demo store keeps in the browser (`demoStorage.ts`), collection filters and sort (`facets.ts`), list cards (`listing.ts`), the product page's choice, gallery and rows (`productPage.ts`), the shopper's orders (`shopperOrders.ts`), size chart editing (`sizeChartForm.ts`), whether a piece is for women or men and which size-chart columns it reads (`audience.ts`), which vehicles a part fits and the shopper's vehicle (`fitment.ts`, `vehicles.ts`) and the admin fitment form's rules (`fitmentForm.ts`), the demo store registry (`demoStores/`, with what Apply and Restore say in `demoStores/summary.ts`), the stores made with Create sales channel (`createdStores.ts`), the shopper's wishlist (`wishlist.ts`), a new store's setup steps and its "Launch your store" checklist (`storeLaunch.ts`), and the Vitaheal (demo), Northfold (demo), Torqline (demo), Lumos Home (demo), Aurora Outdoor (demo) and Daybloom (demo) store seeds, whose photos are in `public/storefront/<store>/` (see docs/store-builder/)
 │   ├── design-tokens/
 │   │   ├── tokens.json        ← SOURCE OF TRUTH for all design values
 │   │   ├── build.mjs          ← Generates SCSS/CSS/TS from tokens.json
@@ -68,20 +72,21 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │       └── tokens.ts
 │   ├── views/                 ← 80+ page views across 10 modules
 │   │   ├── Analytics/         ← 13 report views
-│   │   ├── Commerce/          ← SalesOrders, DraftOrders, Fulfillments, Coupons, StoreSetup
+│   │   ├── Commerce/          ← SalesOrders, DraftOrders, Fulfillments, FulfillmentDetail, Coupons, StoreSetup, SubscriptionPlans, SubscriptionPlanEditor (a plan with delivery options, on its own page), Subscribers, SubscriptionDetail
 │   │   ├── Contacts/          ← AllContacts, Lists, Segments, Fields, Tags, SQL, etc.
 │   │   ├── DaVinci/           ← AI dashboard + studio
 │   │   ├── Integrations/
 │   │   ├── Maropay/           ← Payments prototype: overview, setup, transactions, payouts, disputes, settings
 │   │   ├── Marketing/         ← Campaigns, Journeys, JourneyBuilder, Forms, Content, etc.
-│   │   ├── Products/          ← ProductsList, Inventory, Recommendations, TaxCategories
+│   │   ├── Products/          ← ProductsList, Inventory, Recommendations, TaxCategories, SizeCharts
 │   │   ├── Service/           ← Tickets
 │   │   ├── Settings/          ← Settings, Billing, Users, Profile
-│   │   ├── Storefront/        ← Shopper storefront of a web store: home, collections, product, cart, checkout (P4-8, out of system)
+│   │   ├── Storefront/        ← Shopper storefront of a web store: home, collections, product, search (once the store is connected to Merchandise Cloud), cart, checkout, account (the shopper's subscriptions and orders) and an order page, and the store's chatbot widget (`StorefrontChat.vue`); a theme with `drawing: 'sections'` (Vitaheal, Northfold, Torqline, Lumos, Aurora) also gets `StorefrontHeader`/`StorefrontFooter`, home sections (`sections/`), the product page (`product/`, with `StorefrontPurchaseOptions` for a store on plans), filters, quick add, `StorefrontVariantPicker` and `StorefrontSizeGuide`, the wishlist (`StorefrontWishlist.vue`, `src/stores/useStorefrontWishlist.ts`) when the header has its tool, and on a store that sells parts the vehicle selector (`StorefrontVehicleSelector`/`StorefrontVehicleDrawer`, the shopper's vehicle in `src/stores/useStorefrontVehicle.ts`) and `StorefrontFitBanner`; on either drawing, menu links that carry a panel (Vitaheal, Daybloom) open a mega menu (`StorefrontMegaPanel`) in `StorefrontHeader`; a store on the classic drawing (Daybloom) also gets an icon row on its home page and collapsible rows on its product page (Product/Storefront stories) (P4-8, out of system)
 │   │   └── Templates/         ← /templates page-archetype gallery (engineer reference, placeholder data)
 │   ├── stores/                ← 6 Pinia stores with mock data
 │   ├── plugins/vuetify.ts     ← Vuetify theme (light + dark) + global defaults
 │   ├── router/index.ts        ← All routes (90+)
+│   ├── router/scroll.ts       ← Where the window scrolls after a navigation: a storefront page opened from another starts at its top, Back and Forward return to the saved place, a filter, sort or product choice keeps it, admin pages as before (`tests/storefront/scroll.test.ts`)
 │   └── styles/
 │       ├── global.scss        ← Global overrides, utilities, hover effects
 │       └── app-styles.ts      ← Shared stylesheet manifest (app + Storybook)
@@ -105,7 +110,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 ### Data display
 
 - **MpKpiCard** — `label`, `value`, `icon?`, `color?`, `trend?`, `trendPositive?`, `subStat?`, `period?` · slot `#sparkline`. Dashboard metric cards, 4-column row.
-- **MpStatusChip** — `status`, `type?` ('order'|'fulfillment'|'payment'|'payout'|'dispute'|'method'|'readiness'|'campaign'|'contact'|'ticket'|'coupon'|'priority'|'connection'|'stock'|'report'|'general'), `size?` ('sm'|'md'|'lg'), `variant?` ('tonal'|'flat'|'outlined'), `showIcon?`. Workflow states in tables; color maps are automatic per type. Use `size="sm"` in data tables. `readiness` is Maropay's one map for its account/store state dimensions (Submitted ≠ Verified ≠ Ready to activate ≠ Live).
+- **MpStatusChip** — `status`, `type?` ('order'|'fulfillment'|'payment'|'payout'|'dispute'|'method'|'readiness'|'campaign'|'contact'|'ticket'|'coupon'|'subscription'|'priority'|'connection'|'stock'|'report'|'general'), `size?` ('sm'|'md'|'lg'), `variant?` ('tonal'|'flat'|'outlined'), `showIcon?`. Workflow states in tables; color maps are automatic per type. Use `size="sm"` in data tables. `readiness` is Maropay's one map for its account/store state dimensions (Submitted ≠ Verified ≠ Ready to activate ≠ Live).
 - **MpSourceCloudChip** — `dataSource`, `size?` ('sm'|'md'|'lg'), `iconOnly?`. Identifies a widget/KPI's source cloud.
 - **MpTagChip** — `name`, `color` (`TagColor`: sky|green|slate|amber|violet|blue|orange|red), `size?` ('sm'|'md'), `removable?` · emits `remove`. A user-defined tag (service desk tags): soft pill on the theme-flipping `--tag-<hue>-container` / `--tag-<hue>-on-container` aliases (`mp-theme-aliases.css`, from the `color.{light,dark}.tag.<hue>` pairs), long names truncate with a `title`, the remove button is named "Remove tag <name>". Categorical, not a state — states stay `MpStatusChip`.
 - **MpListRow** — `title?`, `subtitle?`, `eyebrow?`, `meta?`, `variant?` ('plain'|'divided'|'boxed'), `emphasis?`, `density?`, `to?`/`href?`/`clickable?` · slots `#lead`, default, `#title`, `#subtitle`, `#trailing`. The one list-row geometry — activity feeds, checklists, suggestion menus. `subtitle` makes a two-line row (14 title that wraps + muted 13 line); `#title`/`#subtitle` take rich content and keep the styling. Resolves its own tag from whichever target prop is set. Never hand-roll a repeating row, or its title/subtitle spans.
@@ -428,8 +433,13 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run test:business` | The demo business's generators in `src/business/` — orders, in-store sales and contacts come to the stated revenue and counts, lines add up, order sources and visits split as stated (`node:test` over `tests/business/`) |
 | `npm run test:davinci` | Da Vinci routing, chart-request, history and conversation tests, and what a segment, campaign or product request means (`node:test` over `tests/davinci/`) |
 | `npm run test:catalog` | Da Vinci Catalog Co-Pilot draft-generator tests (`node:test` over `tests/davinci-catalog/`) |
-| `npm run test:chatbot` | Chatbot brand-colour contrast + builder-preview responder tests (`node:test` over `tests/chatbot/`) |
+| `npm run test:commerce` | Order fulfillment: the steps in `src/commerce/fulfillment.ts`, and fulfillments as the app keeps them (a fulfillment per store order, what the order and the shopper show, a reload, two tabs) (`node:test` over `tests/commerce/`) |
+| `npm run test:chatbot` | Chatbot brand-colour contrast, the builder-preview responder, and the store assistant that answers shoppers on the Vitaheal (demo) storefront (`src/chatbot/storeAssistant.ts`: orders, subscriptions, a product for a wellness need, store questions), the apparel assistant on the Northfold (demo) and Aurora Outdoor (demo) storefronts (`src/chatbot/clothingAnswers.ts`: size and fit from the size chart, fabric and care, and for outdoor wear waterproofing, warmth, layering and boot sizes), the auto-parts assistant on the Torqline (demo) storefront (`src/chatbot/partsAnswers.ts`: whether a part fits a vehicle, setting the shopper's vehicle, part numbers, a mechanic for safety work), the home assistant on the Lumos Home (demo) storefront (`src/chatbot/homeAnswers.ts`: sizes and whether a piece fits a space, materials, care, assembly, warranty, delivery), and the supplements assistant on the Daybloom (demo) storefront (the wellness answers with that store's goals and subscription pages) (`node:test` over `tests/chatbot/`) |
 | `npm run test:plg` | PLG promotion tests — coupon maths and code validation in `src/plg/promo.ts` (`node:test` over `tests/plg/`) |
+| `npm run test:subscriptions` | Subscription rules in `src/subscriptions/` — plans (price per delivery, display rounding, charge dates, what a shopper is offered) and subscriptions (skip, pause, change plan, cancel, renewals) — and the Vitaheal (demo) plans and subscribers (`node:test` over `tests/subscriptions/`) |
+| `npm run test:storefront` | Storefront rules — which products a store sells, the product form's stock and collection rules, cart lines, store price formatting, a store's checkout countries and sample shopper, store campaigns and discount codes, store search (pins, synonyms, redirects, blacklisted products) and product recommendations, what the demo store keeps in the browser, collection filters and sort, list cards, the product page, the shopper's orders, size charts, vehicle fitment and part numbers, theme variables, the theme library (every theme applied to every store and restored, stores made from a theme and deleted, theme copies, the store's own plans paused, what the dialogs say), the wishlist, a new store's setup steps and launch checklist — and the Vitaheal (demo), Northfold (demo), Torqline (demo), Lumos Home (demo), Aurora Outdoor (demo) and Daybloom (demo) seeds checked against their reference tables (`node:test` over `tests/storefront/`) |
+| `npm run themes:thumbnails` | The theme library's pictures: serves a build, opens each demo store's storefront in Chrome and writes `public/storefront/<store>/theme.jpg` (`scripts/theme-thumbnails.mjs`; run `npm run build` first) |
+| `npm run demo:video` | The sales film of the Vitaheal (demo) store: builds the app, drives the demo in Chrome and writes `output/demo-video/vitaheal-demo.mp4` (git-ignored). Scenes are in `scripts/demo-video/record.mjs`; the live script is `docs/store-builder/vitaheal-demo-script.md` |
 | `npm run tokens:watch` | Watch tokens.json and regenerate on save |
 | `npm run type-check` | Run vue-tsc type checking |
 | `npm run preview` | Preview production build locally |
@@ -469,6 +479,37 @@ Example: `[feat]: add MpDateRangePicker component with story`
   production gaps) and `implementation-report.md` (review entry point, M01–M15 scenarios, results).
   Pure modules under `src/maropay/` and `src/services/maropay/` import each other by relative
   `.ts` path so Node can run the tests without the Vite `@/` alias.
+- **`docs/store-builder/`** — the BKM Health build: `bkm-health-requirements.md` (requirements and gap
+  report for the real MCC; never edit its statuses), `bkm-build-prompt.md` (the slice-by-slice build
+  prompt) and `bkm-build-tracker.md` (prototype progress per slice and requirement). The demo store is
+  sales channel `vitaheal-demo` ("Vitaheal", a fictional brand that stands in for BKM so sales can show it to any
+  prospect), seeded from `src/storefront/vitahealDemo.ts`: sixteen supplements (2001-2016) in six goals, eight of them on its two plans. Its seed version is 3, so a browser that saved the store at seed 1 or 2 (in kronor) is seeded again on its next start, in dollars. Its products, subscription plans, subscribers, campaigns, chatbot settings and chats, and its Merchandise Cloud connection and rules, are kept in this browser
+  (`mp.vitaheal-demo.*` in localStorage) and put back from the store's Settings tab ("Restore original store").
+  Since 2026-11-25 it is a Swedish brand's US store: it sells in US dollars ("$39.99", and "$58.77" where an amount is
+  charged), with the US checkout, and stays "Made in Sweden"; the kronor rules ("399 kr", "585,90 kr", the Swedish
+  checkout) stay for any store set to SEK. The store carries `webStore.demo`: its checkout uses plain words where another
+  store shows a prototype note.
+  A second demo store, `northfold-demo` (Northfold, women's and men's clothing, US dollars, no subscriptions), is
+  seeded from `src/storefront/northfoldDemo.ts`, keeps its data under `mp.demo-store.northfold-demo.*`, and has its
+  walkthrough in `northfold-demo-script.md`. A third, `torqline-demo` (Torqline Auto Parts, everyday maintenance parts for ten
+  popular US vehicles, US dollars, no subscriptions), is seeded from `src/storefront/torqlineDemo.ts`, keeps its data under
+  `mp.demo-store.torqline-demo.*` (the shopper's chosen vehicle lives for the tab in sessionStorage), and has its
+  walkthrough in `torqline-demo-script.md`. A fourth, `lumos-demo` (Lumos Home, furniture and home, US dollars, no
+  subscriptions), is rebuilt from the live UAT theme Lumos with the look of the Lumos Figma style guide, is seeded from
+  `src/storefront/lumosDemo.ts`, keeps its data under `mp.demo-store.lumos-demo.*` (the shopper's wishlist under
+  `mp.storefront.wishlist.v1`), and has its walkthrough in `lumos-demo-script.md`. A fifth, `aurora-demo` (Aurora Outdoor,
+  outdoor clothing and footwear for women and men, US dollars, no subscriptions), is rebuilt from the live UAT theme Aurora
+  (its own header and footer, with a real serif for headings), is seeded from `src/storefront/auroraDemo.ts`, keeps its data
+  under `mp.demo-store.aurora-demo.*`, and has its walkthrough in `aurora-demo-script.md`. A sixth, `daybloom-demo` (Daybloom, a US supplements store on the look of the
+  Aurora theme: a mega menu by goal and format, supplement facts on every product, and one "Subscribe and save" plan with a
+  delivery every 1, 2 or 3 months), is seeded from `src/storefront/daybloomDemo.ts`, keeps its data under
+  `mp.demo-store.daybloom-demo.*`, and has its walkthrough in `daybloom-demo-script.md`. Each demo store is also a theme in the store's **Themes** page library:
+  applying one makes the store a copy of that demo store (orders and subscribers stay; the store's own plans are paused),
+  and "Restore original store" puts everything back, its theme included. Theme edits, copies and drafts are kept in the
+  browser (`themes.v1`). Create sales channel can start a Store Builder store from a theme; such stores are kept in
+  `mp.store-builder.created-stores.v1` and can be deleted from their Settings tab. A store made there opens on its setup steps, then has a
+  "Launch your store" checklist on its overview (`src/storefront/storeLaunch.ts`). How it all works, the keys, and how to
+  add another store: `demo-stores.md`; the QA checklist: `demo-stores-qa.md`.
 - **`src/davinci/`** — the Da Vinci copilot's rules, in the same pure-module shape: which lane answers a
   prompt (`promptRouting`), which metric and view a chart request means and what to tell the merchant when
   it can't be drawn as asked (`widgetRequest`), clarification slots, follow-up chips, conversation history
