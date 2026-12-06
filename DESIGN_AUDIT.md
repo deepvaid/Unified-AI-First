@@ -3512,3 +3512,33 @@ campaigns and visits, and compare with the real period before.
   reading it, names the lines that differ after a refresh, and no longer counts "Updated 37m ago"
   stamps as figures. The dashboard had been flagged in each of the last three sweeps; the cause was
   those stamps ticking over a minute between the two loads, not a figure changing.
+
+## One business behind every number, stage 6: Retail — 2026-12-05
+
+The five stores ring up real sales, and every Retail figure counts them. This is the last stage: the
+whole account now describes one business taking about $480,000 a month.
+
+- **In-store sales** (`src/business/storeSales.ts`): about nineteen sales a day between the five
+  stores over the last 60 days, from the register's clothing range at the price list's prices and
+  costs, with tax, an occasional markdown, and a few refunds, voids and parked sales. 683 completed
+  sales and $73,818 in the last 30 days. The app held 22 sales spread over two months. The 22 are
+  still there; receipt numbers count up in the order sales were rung up.
+- **"Today" is today.** Retail's home, the channel page and the dashboard cards read today's
+  completed sales against yesterday's ($2,664, 27 sales, a $99 basket). They added up every sale on
+  record and called it today, with yesterday as 92% of it and typed-in changes. A store's "today"
+  on its own page is what its registers rang up today (the eight locations carried typed-in figures
+  that came to $35,000 a day), and follows a sale made at the register.
+- **Retail dashboard cards** (revenue, sales, customers, gross profit, discounts, average sale, items
+  per sale): counted from the stores' sales in the period, for the store in view. They took every
+  order, web ones included, times 0.42 or 1.6, under "Newmarket, AKL" whichever store was in view;
+  the discount share and items per sale were typed in. Gross profit is price less the price list's
+  cost. Sales by location, top SKUs and top staff follow the period on screen.
+- **The whole account, last 30 days:** $484,195 from 2,752 orders, $176 an order; in store is 15.2%
+  of it on Sales Summary; November in Monthly Totals is $479,953; the revenue goal reads 100%.
+- The staff panel's "Transactions today" counts today's. A loyalty note no longer cites a receipt
+  number.
+- `CLAUDE.md` describes `src/business/` and `npm run test:business`.
+- Tests: `test:business` 29 (in-store revenue and each store's share, sales every day, a sale's sums).
+
+**As agreed, not changed:** the stores sell clothing and are in Sydney, Melbourne, Auckland,
+Vancouver and New York, while the web shop sells scooters.

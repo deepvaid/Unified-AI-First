@@ -31,6 +31,7 @@ import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { IN_STORE, SOURCES } from '@/business/attribution'
 import { REVENUE_30D } from '@/business/profile'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
+import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
 import { formatCompactValue, formatNumber as formatGroupedNumber, formatPercent } from '@/utils/formatNumber'
 
@@ -367,6 +368,34 @@ export function useWidgetData(
       orders.forEach((order) => totals.set(sourceOf(order), (totals.get(sourceOf(order)) ?? 0) + parseFloat(order.total)))
       return totals
     }
+
+    // Retail: the registers' sales in the stores in view (Retail's location switch), in the period on
+    // screen and the one before. The cards used to take every order, web ones included, times 0.42 or
+    // 1.6, under the label "Newmarket, AKL" whichever store was in view.
+    const retailLabel = retail.isAllLocations ? 'All stores' : retail.activeLocation.name
+    const retailSales = () => sliceRecordsByWindow(
+      commerce.posOrders.filter((order) => retail.scopedLocationIds.includes(order.pos?.locationId ?? '')),
+      orderDate,
+      dateWindow,
+    )
+    type Sale = (typeof commerce.orders)[number]
+    const completed = (sales: Sale[]) => sales.filter((sale) => sale.status === 'Completed')
+    const taken = (sales: Sale[]) => sales.reduce((sum, sale) => sum + parseFloat(sale.total), 0)
+    const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
+    const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
+    /** What the shop made on the completed sales: what each line sold for, less what it cost. */
+    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + sale.lineItems.reduce(
+      (lines, line) => lines + line.qty * (parseFloat(line.price) * (1 - line.discountPct / 100) - (costOf.get(line.sku) ?? 0)), 0), 0)
+    /** What markdowns at the till took off, and the shelf value they came off. */
+    const markdownsOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => {
+      sale.lineItems.forEach((line) => {
+        sum.shelf += line.qty * parseFloat(line.price)
+        sum.off += line.qty * parseFloat(line.price) * (line.discountPct / 100)
+      })
+      return sum
+    }, { shelf: 0, off: 0 })
+    const retailKpi = (current: number, previous: number, unit: DashboardMetricUnit, helper: string) =>
+      ({ ...buildKpiData(current, pickPreviousValue(filters, current, previous), unit, helper), location: retailLabel }) as DashboardWidgetData
 
     /**
      * What has just happened in the account, from its own records: the two newest orders, the last
@@ -880,91 +909,67 @@ export function useWidgetData(
       case 'marketing_live_activity':
         return { kind: 'activity', items: liveActivity() }
       case 'retail_revenue': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Retail revenue from POS')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(taken(sales.current), taken(sales.previous), 'currency', 'Retail revenue from POS')
       }
       case 'retail_sale_count': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const current = Math.round(ranges.current.length * 1.6)
-        const previous = Math.round(ranges.previous.length * 1.6)
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Completed POS sales')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(completed(sales.current).length, completed(sales.previous).length, 'count', 'Completed POS sales')
       }
       case 'retail_customer_count': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const uniqueCustomers = new Set(ranges.current.map((o) => o.customer.name)).size
-        const previousUnique = new Set(ranges.previous.map((o) => o.customer.name)).size
-        const current = Math.max(uniqueCustomers, 1) * 2
-        const previous = Math.max(previousUnique, 1) * 2
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Unique retail customers')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        // Customers the register knows by name; a walk-in is not counted.
+        const named = (list: Sale[]) => new Set(list.filter((sale) => sale.customer.name !== 'Walk-in customer').map((sale) => sale.customer.name)).size
+        const sales = retailSales()
+        return retailKpi(named(sales.current), named(sales.previous), 'count', 'Named retail customers')
       }
       case 'retail_gross_profit': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.36 * 0.42
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.36 * 0.42
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Revenue minus COGS')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(profitOn(sales.current), profitOn(sales.previous), 'currency', 'Revenue minus COGS')
       }
       case 'retail_discounted': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const current = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.034
-        const previous = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.034
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Discount value applied')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        return retailKpi(markdownsOn(sales.current).off, markdownsOn(sales.previous).off, 'currency', 'Discount value applied')
       }
       case 'retail_discounted_pct': {
-        const current = 3.33
-        const previous = 1.78
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'percent', 'Share of revenue lost to discounts')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const share = (list: Sale[]) => { const m = markdownsOn(list); return m.shelf ? (m.off / m.shelf) * 100 : 0 }
+        return retailKpi(share(sales.current), share(sales.previous), 'percent', 'Share of revenue lost to discounts')
       }
       case 'retail_avg_sale_value': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const totalCurrent = ranges.current.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const saleCountCurrent = Math.max(Math.round(ranges.current.length * 1.6), 1)
-        const totalPrevious = ranges.previous.reduce((t, o) => t + parseFloat(o.total), 0) * 0.42
-        const saleCountPrevious = Math.max(Math.round(ranges.previous.length * 1.6), 1)
-        const current = totalCurrent / saleCountCurrent
-        const previous = totalPrevious / saleCountPrevious
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'currency', 'Average basket value')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const average = (list: Sale[]) => (completed(list).length ? taken(completed(list)) / completed(list).length : 0)
+        return retailKpi(average(sales.current), average(sales.previous), 'currency', 'Average basket value')
       }
       case 'retail_avg_items_per_sale': {
-        const current = 1.95
-        const previous = 1.0
-        const kpi = buildKpiData(current, pickPreviousValue(filters, current, previous), 'count', 'Average items per sale')
-        return { ...kpi, location: 'Newmarket, AKL' } as DashboardWidgetData
+        const sales = retailSales()
+        const average = (list: Sale[]) => (completed(list).length ? itemsIn(completed(list)) / completed(list).length : 0)
+        return retailKpi(average(sales.current), average(sales.previous), 'count', 'Average items per sale')
       }
       case 'retail_sales_today': {
         const k = retail.kpis
-        return buildKpiData(k.salesToday, pickPreviousValue(filters, k.salesToday, k.salesYesterday), 'currency', 'Sales today across all stores')
+        return buildKpiData(k.salesToday, pickPreviousValue(filters, k.salesToday, k.salesYesterday), 'currency', `Sales today · ${retailLabel.toLowerCase()}`)
       }
       case 'retail_avg_basket': {
         const k = retail.kpis
         const previous = k.avgBasket / (1 + k.avgBasketTrend / 100)
-        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, previous), 'currency', 'Average basket per transaction')
+        return buildKpiData(k.avgBasket, pickPreviousValue(filters, k.avgBasket, previous), 'currency', 'Average basket per transaction today')
       }
       case 'retail_returns_today': {
         const k = retail.kpis
-        return buildKpiData(k.returnsToday, pickPreviousValue(filters, k.returnsToday, Math.round(k.returnsToday * 0.85)), 'count', 'Refunds and partial refunds today')
+        return buildKpiData(k.returnsToday, pickPreviousValue(filters, k.returnsToday, k.returnsYesterday), 'count', 'Refunds and partial refunds today')
       }
       case 'retail_sales_by_location': {
+        // The stores that sell, in the period on screen (it added up every sale on record).
+        const inPeriod = completed(sliceRecordsByWindow(commerce.posOrders, orderDate, dateWindow).current)
         const rows = retail.locationList
-          .map((loc) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.locationId === loc.id && o.status === 'Completed')
-            return { label: loc.name, value: sales.reduce((s, o) => s + parseFloat(o.total), 0) }
-          })
+          .map((loc) => ({ label: loc.name, value: taken(inPeriod.filter((o) => o.pos?.locationId === loc.id)) }))
+          .filter((row) => row.value > 0)
           .sort((a, b) => b.value - a.value)
-        return buildSeriesData(rows.map((r) => r.label), rows.map((r) => r.value), 'currency', 'Revenue')
+        return buildSeriesData(rows.map((r) => r.label), rows.map((r) => Math.round(r.value)), 'currency', 'Revenue')
       }
       case 'retail_top_skus': {
         const tally = new Map<string, { count: number; revenue: number }>()
-        commerce.posOrders.forEach((o) => {
-          if (o.status !== 'Completed') return
+        completed(retailSales().current).forEach((o) => {
           o.lineItems.forEach((li) => {
             const row = tally.get(li.sku) ?? { count: 0, revenue: 0 }
             row.count += li.qty
@@ -986,9 +991,10 @@ export function useWidgetData(
         )
       }
       case 'retail_top_associates': {
+        const inPeriod = completed(retailSales().current)
         const rows = retail.staffList
           .map((a) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.staffId === a.id && o.status === 'Completed')
+            const sales = inPeriod.filter((o) => o.pos?.staffId === a.id)
             return {
               staff: a.name,
               role: STAFF_ROLE_LABELS[a.role],
@@ -1406,13 +1412,12 @@ export function useWidgetData(
       case 'retail_today_breakdown': {
         const k = retail.kpis
         const delta = signedPct(k.salesToday, k.salesYesterday)
+        // Each store's sales today, the figure its own page shows (it added up every sale on record).
         const rows = retail.locationList
-          .map((loc) => {
-            const sales = commerce.posOrders.filter((o) => o.pos?.locationId === loc.id && o.status === 'Completed')
-            return { label: loc.name, value: sales.reduce((sum, o) => sum + parseFloat(o.total), 0) }
-          })
+          .filter((loc) => retail.scopedLocationIds.includes(loc.id))
+          .map((loc) => ({ label: loc.name, value: loc.todaysSales }))
           .sort((a, b) => b.value - a.value)
-          .slice(0, 4)
+          .slice(0, 5)
         const max = Math.max(...rows.map((r) => r.value), 1)
         return {
           kind: 'bar_list',

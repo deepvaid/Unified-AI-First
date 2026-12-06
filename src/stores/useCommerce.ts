@@ -7,6 +7,7 @@ import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
+import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
 
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
@@ -598,6 +599,10 @@ function buildPosOrders(): Order[] {
     hasReceipt: boolean
     daysAgo: number
     lines: Array<{ sku: string; name: string; qty: number; price: number }>
+    /** A markdown at the till on the whole sale, in percent. */
+    discountPct?: number
+    /** Minutes after midnight it was rung up (a generated sale; the 22 original ones are timed from now). */
+    minute?: number
   }
 
   const seed: PosSeed[] = [
@@ -634,13 +639,41 @@ function buildPosOrders(): Order[] {
     suspended:      { status: 'On Hold',   paymentStatus: 'Pending',             fulfillmentStatus: 'Not Ready', stage: 'Pack' },
   }
 
+  // The 22 sales the app has always had, then what the five stores rang up over the last 60 days
+  // (src/business/storeSales.ts): about nineteen sales a day between them. There used to be only the 22,
+  // so "Sales today" had one sale in it.
+  const generated: PosSeed[] = storeSaleFacts().map((sale) => ({
+    locationId: sale.locationId,
+    registerId: sale.registerId,
+    staffId: sale.staffId,
+    customerName: sale.customerName,
+    tender: sale.tender,
+    status: sale.status,
+    // One refund in three is for something bought online and brought back to a store.
+    origin: sale.status === 'refunded' && sale.minute % 3 === 0 ? 'boris' : 'in_store',
+    hasReceipt: sale.status !== 'voided' && sale.status !== 'suspended',
+    daysAgo: sale.daysAgo,
+    minute: sale.minute,
+    discountPct: sale.discountPct,
+    lines: sale.lines.map((line) => {
+      const product = STORE_PRODUCTS[line.product]!
+      return L(product.sku, product.name, line.qty, product.price)
+    }),
+  }))
+  const all = [...seed, ...generated]
+  // Receipt numbers count up in the order the sales were rung up; the newest is POS-12048.
+  const rungUp = all
+    .map((sale, index) => ({ index, at: sale.daysAgo * 1440 - (sale.minute ?? 13 * 60) }))
+    .sort((a, b) => b.at - a.at || a.index - b.index)
+  const receiptNumber = new Map(rungUp.map((entry, rank) => [entry.index, 12048 - (all.length - 1) + rank]))
+
   const now = Date.now()
-  return seed.map((t, i) => {
-    const subtotalNum = t.lines.reduce((sum, l) => sum + l.price * l.qty, 0)
-    const gross = Math.round(subtotalNum * 1.1 * 100) / 100
+  const orders = all.map((t, i): Order => {
+    const subtotalNum = Math.round(t.lines.reduce((sum, l) => sum + l.price * l.qty, 0) * (1 - (t.discountPct ?? 0) / 100) * 100) / 100
+    const gross = Math.round(subtotalNum * (1 + STORE_TAX) * 100) / 100
     const totalNum = t.status === 'voided' ? 0 : t.status === 'refunded' ? -gross : gross
     const map = STATUS_MAP[t.status]
-    const at = new Date(now - t.daysAgo * 86_400_000 - (i * 7 + 25) * 60_000)
+    const at = new Date(now - t.daysAgo * 86_400_000 - (t.minute === undefined ? (i * 7 + 25) * 60_000 : 0))
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -658,7 +691,7 @@ function buildPosOrders(): Order[] {
 
     return {
       id: POS_ORDER_ID_BASE + i,
-      orderNumber: `POS-${12048 - i}`,
+      orderNumber: `POS-${receiptNumber.get(i)}`,
       customer: { name, email: t.customerName ? `${t.customerName.split(' ')[0]!.toLowerCase()}@email.com` : '—', avatar: initials },
       city: '—',
       itemCount: t.lines.reduce((sum, l) => sum + l.qty, 0),
@@ -681,7 +714,7 @@ function buildPosOrders(): Order[] {
         price: l.price.toFixed(2),
         status: t.status === 'voided' ? 'Cancelled' : 'Shipped',
         coupon: null,
-        discountPct: 0,
+        discountPct: t.discountPct ?? 0,
       })),
       notes: null,
       tags: [],
@@ -707,6 +740,8 @@ function buildPosOrders(): Order[] {
       tenders: [{ type: t.tender, amount: totalNum }],
     }
   })
+  // Newest first, like the web orders.
+  return [...rungUp].reverse().map((entry) => orders[entry.index]!)
 }
 
 export const useCommerceStore = defineStore('commerce', () => {

@@ -55,6 +55,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── chatbot/           ← ChatbotSiteCrawl — the Knowledge base's website source: find pages, pick, extract (Product/Chatbot story)
 │   │   ├── merchandising/     ← MerchProductCard
 │   │   └── settings/          ← SettingsSection, SettingsPlaceholder, settingsMenu (rail = MpSectionRail)
+│   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
 │   ├── maropay/               ← Maropay domain logic — pure TS, node:test-importable (see docs/maropay/)
 │   ├── davinci/               ← Da Vinci rules — pure TS, node:test-importable (prompt routing, chart-request resolution, follow-ups, history; tests/davinci/)
 │   ├── services/maropay/      ← Deterministic mock adapter for the payments partner
@@ -424,6 +425,7 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run qa:export` | QA reference for LiquidSky: screenshots + computed-CSS spec per mapped story → `public/qa-reference/` (needs `build-storybook` first) |
 | `npm run qa:compare` | Design vs LiquidSky build: side-by-side screenshots + a plain list of differences → `output/qa-compare/` (git-ignored; needs `LIQUIDSKY_STORYBOOK` in `.env.local`) |
 | `npm run test:maropay` | Maropay domain + adapter tests (`node:test` over `tests/maropay/`) |
+| `npm run test:business` | The demo business's generators in `src/business/` — orders, in-store sales and contacts come to the stated revenue and counts, lines add up, order sources and visits split as stated (`node:test` over `tests/business/`) |
 | `npm run test:davinci` | Da Vinci routing, chart-request, history and conversation tests, and what a segment, campaign or product request means (`node:test` over `tests/davinci/`) |
 | `npm run test:catalog` | Da Vinci Catalog Co-Pilot draft-generator tests (`node:test` over `tests/davinci-catalog/`) |
 | `npm run test:chatbot` | Chatbot brand-colour contrast + builder-preview responder tests (`node:test` over `tests/chatbot/`) |
