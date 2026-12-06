@@ -64,6 +64,7 @@ const currentAccountId = computed(() => accountsStore.activeId)
 const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
 const billingRoute = computed(() => ({ name: 'Billing' as const, params: { accountId: currentAccountId.value } }))
 const profileRoute = computed(() => ({ name: 'SettingsGeneral' as const, params: { accountId: currentAccountId.value } }))
+const whatsNewRoute = computed(() => ({ name: 'WhatsNew' as const, params: { accountId: currentAccountId.value } }))
 const appsRoute = computed(() => ({ name: 'AppStore' as const, params: { accountId: currentAccountId.value } }))
 
 // While a Trial Lab session is active the switcher shows only that trial
@@ -814,6 +815,10 @@ function onSearchKeydown(event: KeyboardEvent) {
                 <button type="button" class="um-item" @click="openStub('Galaxy'); closeUserMenu()">
                   <v-icon class="um-item__icon" size="20">target</v-icon>
                   <div class="um-item__body"><div class="um-item__title">Galaxy</div><div class="um-item__sub">Cross-product workspace</div></div>
+                </button>
+                <button type="button" class="um-item" @click="$router.push(whatsNewRoute); closeUserMenu()">
+                  <v-icon class="um-item__icon" size="20">megaphone</v-icon>
+                  <div class="um-item__body"><div class="um-item__title">What's new</div><div class="um-item__sub">Recent changes to this prototype</div></div>
                 </button>
                 <button type="button" class="um-item" @click="openStub('Roadmap'); closeUserMenu()">
                   <v-icon class="um-item__icon" size="20">route</v-icon>

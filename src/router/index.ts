@@ -473,6 +473,9 @@ const routes: RouteRecordRaw[] = [
   // Notifications — the bell's "See all" page (mirrors the real product's URL shape)
   { path: '/accounts/:accountId/notifications', name: 'Notifications', component: () => import('@/views/Notifications/NotificationsView.vue') },
 
+  // What's new — change notes for people who demo the prototype (user menu › What's new)
+  { path: '/accounts/:accountId/whats-new', name: 'WhatsNew', component: () => import('@/views/WhatsNew/WhatsNew.vue') },
+
   // PLG — trial signup, plan selection, mock hosted checkout
   // The orb / one-question-at-a-time signup, kept for comparison. `/signup` is now the real trial journey (trialLabRoutes).
   { path: '/signup-legacy', name: 'SignupLegacy', component: () => import('@/views/Plg/SignupView.vue'), meta: { fullPage: true } },

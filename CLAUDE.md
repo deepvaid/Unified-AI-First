@@ -60,6 +60,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── services/maropay/      ← Deterministic mock adapter for the payments partner
 │   ├── subscriptions/         ← Subscription rules — pure TS, node:test-importable: plans (price per delivery, display rounding, charge dates, purchase options) and the subscriptions shoppers hold on them (`contracts.ts`: skip, pause, change plan, cancel, renewals)
 │   ├── storefront/            ← Storefront rules — pure TS, node:test-importable: store catalogue and product form rules, cart lines, price format, which countries and sample shopper a store's checkout has (`checkoutProfile.ts`), a store's campaigns and what their discount code takes off (`campaigns.ts`), what a connected store's search finds and what a product page recommends (`search.ts`), pack-shot art, what the demo store keeps in the browser (`demoStorage.ts`), collection filters and sort (`facets.ts`), list cards (`listing.ts`), the product page's choice, gallery and rows (`productPage.ts`), the shopper's orders (`shopperOrders.ts`), size chart editing (`sizeChartForm.ts`), whether a piece is for women or men and which size-chart columns it reads (`audience.ts`), which vehicles a part fits and the shopper's vehicle (`fitment.ts`, `vehicles.ts`) and the admin fitment form's rules (`fitmentForm.ts`), the demo store registry (`demoStores/`, with what Apply and Restore say in `demoStores/summary.ts`), the stores made with Create sales channel (`createdStores.ts`), the shopper's wishlist (`wishlist.ts`), and the Vitaheal (demo), Northfold (demo), Torqline (demo), Lumos Home (demo) and Aurora Outdoor (demo) store seeds, whose photos are in `public/storefront/<store>/` (see docs/store-builder/)
+│   ├── changeNotes/           ← Change notes — one typed list (`notes.ts`) behind the What's new page (user menu › What's new)
 │   ├── design-tokens/
 │   │   ├── tokens.json        ← SOURCE OF TRUTH for all design values
 │   │   ├── build.mjs          ← Generates SCSS/CSS/TS from tokens.json
@@ -302,6 +303,9 @@ Always use `MpStatusChip` for status columns. Pass the correct `type` prop:
 - Orders table: `type="order"` for order status, `type="fulfillment"` for fulfillment, `type="payment"` for payment
 - Campaigns table: `type="campaign"`
 - Tickets: `type="ticket"`
+
+### Change notes
+Every change a viewer of the prototype would notice adds an entry to `src/changeNotes/notes.ts`.
 
 ---
 
