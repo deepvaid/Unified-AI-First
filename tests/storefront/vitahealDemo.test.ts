@@ -6,6 +6,7 @@ import {
   VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealProducts,
 } from '../../src/storefront/vitahealDemo.ts'
 import { catalogFor, hasPriceRange } from '../../src/storefront/catalog.ts'
+import { CHANGE_NOTES } from '../../src/changeNotes/notes.ts'
 
 // The seed against the reference tables in docs/store-builder/bkm-build-prompt.md, section 6.
 
@@ -120,9 +121,16 @@ test('the store carries a fictional brand: nothing in the seed names the real on
   const seed = JSON.stringify([
     VITAHEAL_CHANNEL, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS, VITAHEAL_CONTENT, VITAHEAL_MENUS, VITAHEAL_BLOG_SEO,
     products.map((p) => ({ ...p, imageUrls: p.imageUrls!.map(decodeURIComponent) })),
+    // Nor does the What's new page, which any prospect may be shown.
+    CHANGE_NOTES.map((n) => [n.title, n.body]),
   ])
   const realNames = /bkm|tranquil|ultra focused|life nad|glow\+|harmonized|elderflower|swedish berries/i
   assert.equal(seed.match(realNames)?.[0], undefined)
+})
+
+test('the store promises no subscription email: the prototype sends none, so the pages and reviews do not speak of one', () => {
+  const copy = JSON.stringify([VITAHEAL_CONTENT, products])
+  assert.equal(copy.match(/email you before|reminder email/i)?.[0], undefined)
 })
 
 test('the header offers no tool whose page does not exist yet: only the account, at its own page', () => {

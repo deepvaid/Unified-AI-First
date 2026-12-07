@@ -4055,3 +4055,49 @@ What the review of slice D confirmed, fixed on `feature/commerce-fast-track`.
   `StoreFacts` gains optional `tradeOnly` and `tradeBuyers`; `RestoreFacts` gains optional `accessBack`.
   No saved-data slot moved.
 - **Not done here:** nothing was checked in a browser.
+
+## Whole-branch review fixes (commerce fast track, step 5) — 2026-12-07
+
+What the review of the whole `feature/commerce-fast-track` branch confirmed, fixed in the working tree.
+
+- **Maropay follows other tabs:** `useMaropay` listens for its account's record being saved in
+  another tab and takes it (then projects again; checkout orders are made once). An admin tab opened
+  before the storefront's checkout no longer gives Charge now the checkout's order id and number, nor
+  writes its older record over the storefront's checkouts, and it lists the store's new orders without
+  a reload. A removed record (a reset in another tab) is left alone. Tested in
+  `tests/subscriptions/adminTabOrdersApp.test.ts`.
+- **Change plan quotes what it charges:** `unitPriceOf(product, variantId, currency)` in
+  `src/subscriptions/plans.ts` (the variant the subscriber holds, else the lowest price) is what
+  `changePlan` charges and what the shopper's card and the merchant's drawer quote.
+- **Drafts marked as paid** take ids from 800001 and numbers from #30001, clear of the web seed,
+  Vitaheal's subscription orders, the registers and checkouts (`DRAFT_ORDER_ID_BASE` in
+  `useCommerce.ts`); before, they could take a seeded order's number or a later renewal's id.
+- **Copy:** the What's new note on subscriptions no longer names the prospect (a seed test now reads
+  the change notes too); the Subscribe and save explainer no longer opens by promising cancelling at
+  any time when a plan has a minimum; Vitaheal's FAQ, Terms and two reviews no longer promise a
+  reminder email; Hallonvik's FAQ sends a pallet request to the trade desk, since an order has no
+  field for it; the film says nine products sync.
+- **Candy chat:** "Which candy is vegan?" asked on a product page suggests vegan candy instead of
+  answering about that product.
+- **Trade-only and trade buyers:** a subscription card shows no price and no Order now, Try again,
+  Change plan or quantity while the store hides prices from the shopper; the account page does not
+  send such a shopper to subscribe. The chat offers no "Choose a plan" on a kit to a shopper offered
+  no plan (a trade buyer).
+- **Gating:** CDP › Wholesale Applications needs Commerce (crown and Upgrade to unlock without it, no
+  count), and its two routes have the commerce gate. What's new links a note about a store only in an
+  account that has the store. An order's subscription card shows only on an order with a line on a plan.
+- **Breaking (saved browser data):** the per-store `themes` slot moved from `.v1` to `.v2` and
+  `chatbot` from `.v2` to `.v3`, so a theme or chatbot saved before Vitaheal's home text and knowledge
+  base named the 3-month minimum and free shipping is not read again. Every store's saved themes and
+  chatbot settings reset once. `vitaheal-saved-head.json`'s chatbot key moved to `.v3`.
+- **Renames:** none in code. New export `unitPriceOf` (plans.ts).
+- **Not done here:** nothing was checked in a browser.
+
+### MpListRow links keep their href (2026-12-07)
+
+- **Bug (predates this branch):** `MpListRow` with `to` passed `href: undefined` along with `to`. Vue
+  lets fallthrough attributes win, so that `undefined` replaced the `href` the RouterLink renders: every
+  linked row in the app was an `<a>` with no `href`. A click still navigated (the RouterLink's handler),
+  but the row was not in the tab order and had no link role. Found on the What's new page.
+- **Fix:** `linkAttrs` passes only what the tag needs (`to`, or `href`, or `type="button"`).
+- **Checked in a browser:** What's new rows now carry their `href` (seven linked notes).

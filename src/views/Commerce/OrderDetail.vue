@@ -168,9 +168,11 @@ function lineTotal(qty: number, price: string, discountPct: number): string {
 
 // ── Subscriptions ─────────────────────────────────────────────────
 // Every subscription this order started or renewed (one per line bought on a plan),
-// found by the order on its history: its product may have changed since.
+// found by the order on its history: its product may have changed since. Only on an
+// order with a line on a plan: checkout ids start again at a Maropay scenario reset,
+// so a one-time order can take an old subscription order's id.
 const subscriptions = useSubscriptionsStore()
-const orderSubscriptions = computed(() => (order.value ? subscriptions.contractsOfOrder(order.value.id) : []))
+const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => li.plan) ? subscriptions.contractsOfOrder(order.value.id) : []))
 
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null

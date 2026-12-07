@@ -234,7 +234,9 @@ export function candyAnswer(message: string, ctx: AssistantContext, state: Assis
   const asked = factsAsked(withoutNames(text, named))
   if (asked.length) {
     const page = [ctx.currentProductId, state.productId].map((id) => ctx.products.find((p) => p.id === id)).find(Boolean)
-    const products = named.length ? named : page ? [page] : []
+    // "Which candy is vegan?" asks for suggestions even on a product page; "Is it vegan?" is about the page.
+    const browsing = asked.every((fact) => fact === 'dietary') && /\b(which|do you (have|sell|make|carry))\b/.test(text) && !/\b(it|this|that|them|these|those)\b/.test(text)
+    const products = named.length ? named : page && !browsing ? [page] : []
     // A dietary need with no product in mind ("Do you have vegan candy?") asks for suggestions.
     if (!products.length && asked.every((fact) => fact === 'dietary')) return null
     if (!products.length) {

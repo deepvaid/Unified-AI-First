@@ -95,8 +95,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/secure_lists', name: 'SecureLists', component: () => import('@/views/Contacts/SecureLists.vue') },
   { path: '/accounts/:accountId/web_tracking', name: 'WebTracking', component: () => import('@/views/Contacts/WebTracking.vue') },
   // Trade account applications businesses send from a store's storefront: the queue, and one application.
-  { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue') },
-  { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue') },
+  { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
 
   // Commerce Cloud landing (shown when active account is not subscribed to commerce)
   { path: '/accounts/:accountId/commerce-cloud', name: 'CommerceCloudLanding', component: () => import('@/views/Commerce/CommerceCloudLanding.vue') },

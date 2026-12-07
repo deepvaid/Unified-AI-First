@@ -5,9 +5,11 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import { CHANGE_NOTES, type ChangeNote } from '@/changeNotes/notes'
 import { formatOrderDate } from '@/service/orderSummary'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 
 const route = useRoute()
 const router = useRouter()
+const salesChannels = useSalesChannelsStore()
 
 // Newest first whatever order the file is in; notes of one day keep the order they have there.
 const notes = [...CHANGE_NOTES].sort((a, b) => b.date.localeCompare(a.date))
@@ -15,9 +17,12 @@ const notes = [...CHANGE_NOTES].sort((a, b) => b.date.localeCompare(a.date))
 /**
  * Where a note points, in the account being looked at. A note whose page has since been
  * renamed or removed shows as plain text: a link that cannot be resolved would take the row down.
+ * So does a note about a store this account does not have (the demo stores are one account's).
  */
 function target(note: ChangeNote): RouteLocationRaw | undefined {
   if (!note.to) return undefined
+  const channelId = note.to.params?.channelId
+  if (channelId && !salesChannels.channelsForAccount(String(route.params.accountId)).some((channel) => channel.id === channelId)) return undefined
   const to = { ...note.to, params: { ...note.to.params, accountId: route.params.accountId } }
   try {
     router.resolve(to)

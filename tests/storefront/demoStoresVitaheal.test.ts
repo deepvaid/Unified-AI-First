@@ -37,6 +37,10 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // home text and the chatbot now names that; the subscribers gained the kit, a renewal held for stock
 // and their failed tries (contracts.ts recordFailure). The Sleep and Subscription counts went up by
 // the kit. Nothing else in those parts moved, and every other part still agrees with the copy above.
+// After review the same day the store stopped promising an email before each renewal, which the
+// prototype never sends: that sentence left the FAQ page and the Terms of service in `content`, and
+// two reviews in `products` that spoke of a reminder email now speak of the account page. Those four
+// strings were changed by hand to the blueprint's; nothing else moved.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

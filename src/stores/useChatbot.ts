@@ -414,7 +414,9 @@ export const useChatbotStore = defineStore('chatbot', () => {
   const seededFor = (channelId: string): KeptChatbot => seededChatbot(demoChannelRecord(channelId)!)
   // v2: Vitaheal's knowledge base speaks of US dollars and US delivery (2026-11-26). Every store's slot
   // moves: a store that took Vitaheal as its theme saved the kronor one under its own key.
-  const keptChatbot = keepPerChannel<KeptChatbot>('chatbot', 2, isKeptChatbot, {
+  // v3: Vitaheal's knowledge base says when the 3-month supply can be cancelled and that shipping is free
+  // on every order (2026-12-07), so settings saved before are not read again; every store's slot moves.
+  const keptChatbot = keepPerChannel<KeptChatbot>('chatbot', 3, isKeptChatbot, {
     // A store back to blank has no chatbot: nothing to save, nothing to take.
     read: (channelId) => {
       const bot = demoBot(channelId)

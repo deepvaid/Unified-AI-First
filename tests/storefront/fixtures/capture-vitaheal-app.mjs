@@ -39,6 +39,11 @@
 // (`failure.product`); that one field was added to the two failures in `fresh.contracts`, here and
 // in vitaheal-seed.json, as the seed now makes it. The saved browser's products key moved to v4 in
 // vitaheal-saved-head.json (the kit and refills); its value was left as saved.
+// Later still, two reviews in `fresh.products` that spoke of a reminder email the prototype never
+// sends were changed by hand to the seed's (they now speak of the account page). The themes slot
+// moved to v2 and the chatbot's to v3 (the home text and the knowledge base now say when the 3-month
+// supply can be cancelled); the saved browser's chatbot key moved to v3 in vitaheal-saved-head.json,
+// its value left as saved, as with the keys above.
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'

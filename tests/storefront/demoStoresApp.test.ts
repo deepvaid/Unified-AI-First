@@ -67,10 +67,12 @@ const ACCOUNT = '2000290'
  * Vitaheal's products took supplement facts, directions, warnings, questions, badges and reviews
  * (2026-12-07), so products saved without them are not read again. Plans moved to v2 and
  * subscriptions to v3 the same day (subscriptions for BKM: renewal rules, minimum orders, failed
- * renewals), so plans and subscriptions saved before are not read again. Every store's slot moved
- * each time: a store that took Vitaheal as its theme saved the old seed under its own key.
+ * renewals), so plans and subscriptions saved before are not read again. Themes moved to v2 and the
+ * chatbot to v3 the same day: the home text and the knowledge base say when the 3-month supply can be
+ * cancelled and that shipping is free on every order. Every store's slot moved each time: a store that
+ * took Vitaheal as its theme saved the old seed under its own key.
  */
-const SLOT_VERSIONS: Record<string, number> = { campaigns: 2, chatbot: 2, conversations: 2, plans: 2, subscriptions: 3, products: 4 }
+const SLOT_VERSIONS: Record<string, number> = { campaigns: 2, chatbot: 3, conversations: 2, plans: 2, subscriptions: 3, products: 4, themes: 2 }
 /** The key a part is kept under: `prefix` names the store, as channelStoragePrefix does. */
 const keyOf = (prefix: string, name: string): string => `${prefix}${name}.v${SLOT_VERSIONS[name] ?? 1}`
 /** Every key a store keeps for Vitaheal. The names are what browsers already hold: never rename one without meaning to drop what it holds. */
@@ -182,7 +184,7 @@ test('Restore original store puts back everything it started with, its theme inc
   await settle()
   assert.notDeepEqual(catalogueOf(app), seeded)
   assert.notDeepEqual(lookOf(app), seededLook)
-  assert.ok(keptKeys().includes('mp.vitaheal-demo.themes.v1'), keptKeys().join())
+  assert.ok(keptKeys().includes(keyOf('mp.vitaheal-demo.', 'themes')), keptKeys().join())
   assert.equal(app.demoStores.restore(VH), true)
   await settle()
   assert.deepEqual(catalogueOf(app), seeded)
@@ -264,7 +266,7 @@ test('what a browser kept before the registry is read under the same keys, and n
   await settle()
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
   // The keys browsers already hold, and since the theme library (part 4) the theme's edits.
-  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')), [...VITAHEAL_KEYS, 'mp.vitaheal-demo.themes.v1'])
+  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')), [...VITAHEAL_KEYS, keyOf('mp.vitaheal-demo.', 'themes')])
 
   const second = startApp(saved)
   await settle()
@@ -480,6 +482,28 @@ test('plans and subscriptions a browser saved before renewal rules (the plans v1
   const contracts = app.subscriptions.contracts.filter((contract) => contract.channelId === VH)
   assert.ok(!contracts.some((contract) => contract.customer.name === 'Linnea Berg'))
   assert.ok(contracts.some((contract) => contract.plan.renewsAs))
+  // The old keys stay as they were, and nothing is written back.
+  assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
+})
+
+test('a theme or chatbot a browser saved before the 3-month minimum (the themes v1 and chatbot v2 slots) is not read again, nor written back', async () => {
+  // Vitaheal's theme and chatbot, each edited and saved.
+  const first = startApp()
+  first.themes.updateSection('theme-vitaheal', 'home', 'vitaheal-home-banner', { hidden: true })
+  first.chatbot.getByChannel(VH)!.config.welcomeMessage = 'Hello (edited)'
+  await settle()
+  const before = {
+    'mp.vitaheal-demo.themes.v1': memory.get(keyOf('mp.vitaheal-demo.', 'themes'))!,
+    'mp.vitaheal-demo.chatbot.v2': memory.get(keyOf('mp.vitaheal-demo.', 'chatbot'))!,
+  }
+  assert.ok(before['mp.vitaheal-demo.themes.v1'].includes('"hidden":true'))
+  assert.ok(before['mp.vitaheal-demo.chatbot.v2'].includes('Hello (edited)'))
+
+  const app = startApp(before)
+  await settle()
+  // The seed, which says when the 3-month supply can be cancelled, not the saved edits.
+  assert.deepEqual(plain(app.themes.themes.find((theme) => theme.id === 'theme-vitaheal')), fixture.theme)
+  assert.notEqual(app.chatbot.getByChannel(VH)!.config.welcomeMessage, 'Hello (edited)')
   // The old keys stay as they were, and nothing is written back.
   assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
 })

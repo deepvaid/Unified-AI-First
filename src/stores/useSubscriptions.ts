@@ -4,16 +4,14 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord } from '@/stores/useSalesChannels'
-import { parseDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 import type { CheckoutSession, Payment } from '@/maropay/model'
-import { lowestPrice } from '@/storefront/catalog'
 import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
 import { currentBlueprintId, historyFor, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/subscriptions/contracts'
 import type { ContractActor, ContractAddress, ContractOrder, SubscriptionContract } from '@/subscriptions/contracts'
-import { planForProduct, plansForProduct, renewalStep, renewalStepOf } from '@/subscriptions/plans'
+import { planForProduct, plansForProduct, renewalStep, renewalStepOf, unitPriceOf } from '@/subscriptions/plans'
 import type { PlanInput, PlanStatus, RenewalStep, SubscriptionPlan } from '@/subscriptions/plans'
 import { DEFAULT_SELF_SERVICE, copySelfService, isSelfServiceSettings, shopperActions as shopperActionsFor } from '@/subscriptions/settings'
 import type { SelfServiceSettings } from '@/subscriptions/settings'
@@ -357,8 +355,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     const contract = contractById(id)
     const found = plans.value.find((p) => p.id === planId)
     const product = useCommerceStore().products.find((p) => p.id === contract?.productId)
-    const variant = product?.detail?.variantsList.find((v) => v.id === contract?.variantId)
-    const unit = contract && product ? parseDecimal(variant?.price ?? lowestPrice(product), contract.currency) : null
+    const unit = contract && product ? unitPriceOf(product, contract.variantId, contract.currency) : null
     if (!contract || !found || !product || !unit) return false
     const plan = planForProduct(found, product.id)
     const renewal = renewalStep(plan, product.id, storeProducts(contract.channelId), contract.currency)

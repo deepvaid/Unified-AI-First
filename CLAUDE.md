@@ -506,7 +506,7 @@ Example: `[feat]: add MpDateRangePicker component with story`
   (`blueprint.industry`, `THEME_INDUSTRY_LABELS`: health, clothing, auto parts, home, outdoor, food and drink) that the library's tabs filter by:
   applying one makes the store a copy of that demo store (orders and subscribers stay; the store's own plans are paused),
   and "Restore original store" puts everything back, its theme included. Theme edits, copies and drafts are kept in the
-  browser (`themes.v1`). Create sales channel can start a Store Builder store from a theme; such stores are kept in
+  browser (`themes.v2`). Create sales channel can start a Store Builder store from a theme; such stores are kept in
   `mp.store-builder.created-stores.v1` and can be deleted from their Settings tab. How it all works, the keys, and how to
   add a store: `demo-stores.md`; the QA checklist: `demo-stores-qa.md`.
 - **`docs/davinci-catalog/decisions.md`** — Da Vinci Catalog Co-Pilot in the Products module

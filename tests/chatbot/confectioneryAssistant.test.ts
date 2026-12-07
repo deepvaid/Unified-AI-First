@@ -101,6 +101,12 @@ test('a fact asked of no product in particular gets the store\'s own words; a di
   assert.ok(vegan.kind === 'products' && vegan.productIds.length > 0 && vegan.productIds.every((id) => veganIds.has(id)))
   const sour = first('Do you have sour candy?')
   assert.ok(sour.kind === 'products' && sour.productIds.every((id) => home.products.find((p) => p.id === id)!.collections.includes('Sour')))
+  // On a product page too, the quick prompt asks for vegan candy; "Is it vegan?" is about the page.
+  const page = { ...ctx, currentProductId: productIdOf('Milk Chocolate Toffee Bites, 2 kg tub') }
+  const onPage = first('Which candy is vegan?', page)
+  assert.equal(onPage.kind, 'products')
+  assert.ok(onPage.kind === 'products' && onPage.productIds.length > 0 && onPage.productIds.every((id) => veganIds.has(id)))
+  assert.equal(textOf('Is it vegan?', page), 'Milk Chocolate Toffee Bites: Gelatin-free. It isn’t vegan. It contains palm oil.')
 })
 
 test('the minimum order and how to open a trade account come from the store\'s trade settings', () => {

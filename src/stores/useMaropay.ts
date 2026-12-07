@@ -239,6 +239,21 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   watch(() => accounts.activeId, (id) => activateAccount(id), { immediate: true, flush: 'sync' })
 
+  // Another tab saved this account's record (the storefront's checkout beside the admin, say):
+  // take it, so this tab's next save does not write its older copy over that tab's work. A
+  // removed record is left alone. Projecting again is safe: checkout orders are made once.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      const id = activeAccountId.value
+      if (!id || event.key !== storageKey(id) || event.newValue === null) return
+      const stored = readStored(id)
+      if (!stored) return
+      state.value = stored
+      hasExplicitState.value = true
+      project()
+    })
+  }
+
   // ── Running adapter operations ──────────────────────────────────────
 
   function env(): AdapterEnv {

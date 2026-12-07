@@ -251,7 +251,9 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
   // A store that can take a theme keeps its themes in this browser, with each one's last
   // published state: edits, copies and drafts survive a reload, and Discard still goes back.
   // Applying a theme keeps the drafts; a restore removes them.
-  const keptThemes = keepPerChannel('themes', 1, isKeptThemes, {
+  // v2: Vitaheal's home text says when the 3-month supply can be cancelled and that shipping is free on
+  // every order (2026-12-07), so themes saved before are not read again; every store's slot moves.
+  const keptThemes = keepPerChannel('themes', 2, isKeptThemes, {
     read: (channelId) => {
       const list = themesForChannel(channelId)
       return { themes: list, published: list.map((theme) => baselines.get(theme.id)).filter((theme): theme is StoreTheme => !!theme) }

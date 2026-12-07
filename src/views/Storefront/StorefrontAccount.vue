@@ -61,9 +61,10 @@ const mine = computed(() => (email.value ? subscriptions.contractsOf(channelId.v
 const withOrders = computed(() => storefront.demo.value)
 /**
  * A store that sells subscriptions, or a shopper who still holds one here (the store's plans were switched off since).
- * An approved trade buyer is offered no plans (plansOfferedTo), so without a subscription they are not asked to find one.
+ * An approved trade buyer is offered no plans (plansOfferedTo), so without a subscription they are not asked to find one;
+ * nor is a shopper the store shows no prices to (it shows approved trade buyers only).
  */
-const showSubscriptions = computed(() => mine.value.length > 0 || (!storefront.trade.buyer.value
+const showSubscriptions = computed(() => mine.value.length > 0 || (!storefront.trade.buyer.value && storefront.trade.pricesShown.value
   && (!withOrders.value || subscriptions.plans.some((p) => p.channelId === channelId.value && p.status === 'Active'))))
 
 /** Where "find a subscription" leads: the store's Subscription collection when it has one. */

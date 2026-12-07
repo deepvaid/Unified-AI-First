@@ -8,6 +8,7 @@ import {
 import {
   ONE_TIME, cancelTermsText, defaultOptionId, deliverySummary, fullPricePerDelivery, intervalLabel, linePlan, minimumText, nextChargeDate,
   planErrors, planForProduct, plansForProduct, pricePerDelivery, purchaseOptions, recurringCharges, renewalStep, renewsAsLine, roundForDisplay,
+  unitPriceOf,
 } from '../../src/subscriptions/plans.ts'
 import type { PlanInput, SubscriptionPlan } from '../../src/subscriptions/plans.ts'
 
@@ -72,8 +73,9 @@ test('the cancel terms are the store’s wording while a plan is active, and not
 
 test('a plan with a minimum number of orders says when cancelling opens on it', () => {
   // The store's two plans: monthly cancels any time, the 3-month supply after its third delivery.
+  // The first sentence promises no cancelling at any time: it would read as true of the 3-month supply too.
   assert.equal(cancelTermsText(VITAHEAL_PLANS),
-    'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date. On the 3-month supply, you can cancel any time after your third delivery.')
+    'You can skip a delivery or pause at any time from your account page, before the next charge date. On the 3-month supply, you can cancel any time after your third delivery. On every other plan, you can cancel at any time.')
   // Every active plan with a minimum: the first sentence no longer promises cancelling at any time.
   assert.equal(cancelTermsText([THREE_MONTH, { ...MONTHLY, status: 'Paused' }]),
     'You can skip a delivery or pause at any time from your account page, before the next charge date. On the 3-month supply, you can cancel any time after your third delivery.')
@@ -134,6 +136,17 @@ test('every option is priced from the chosen variant: Electrolytes in Lemon & Gi
   assert.deepEqual(purchaseOptions(usd(lemon.price), plans, unitOf).map((o) => toDecimal(o.price)), ['58.77', '22.39', '27.99'])
   assert.deepEqual(purchaseOptions(usd(starter.price), plans, unitOf).map((o) => toDecimal(o.price)), ['104.97', '39.99', '49.99'])
   assert.deepEqual(purchaseOptions(usd(starter.price), plans, unitOf).map((o) => o.compareAt && toDecimal(o.compareAt)), ['149.97', '49.99', null])
+})
+
+test('a change of plan is priced from the variant the subscriber holds, not the cheapest one', () => {
+  const electrolytes = vitahealProducts().find((p) => p.id === ELECTROLYTES)!
+  const starter = electrolytes.detail!.variantsList.find((v) => v.title.startsWith('Starter'))!
+  // The Starter Pack on the 3-month supply is 3 × (49.99 less 30%), not 3 × (27.99 less 30%) = 58.77.
+  assert.equal(toDecimal(pricePerDelivery(unitPriceOf(electrolytes, starter.id, 'USD')!, THREE_MONTH)), '104.97')
+  assert.equal(toDecimal(pricePerDelivery(unitPriceOf(electrolytes, starter.id, 'USD')!, MONTHLY)), '39.99')
+  // No variant held, or one the product no longer has: its lowest price, as before.
+  assert.equal(toDecimal(unitPriceOf(electrolytes, undefined, 'USD')!), '27.99')
+  assert.equal(toDecimal(unitPriceOf(electrolytes, -1, 'USD')!), '27.99')
 })
 
 test('a plan tied to one variant is priced from that variant, whatever the shopper chose; the others follow the choice', () => {

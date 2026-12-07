@@ -715,12 +715,15 @@ function stockStatus(inv: number): string {
   return inv === 0 ? 'Out of Stock' : inv < 20 ? 'Low Stock' : 'In Stock'
 }
 
+/** A draft marked as paid becomes an order numbered after this (`convertDraftToOrder`). */
+const DRAFT_ORDER_ID_BASE = 800_000
+
 /**
  * In-store orders, ported from the retail store's transaction seed.
  *
  * POS sales are Orders like any other — they simply carry register, location
  * and staff context. Ids start at 2000 so they never collide with the web seed
- * or with `convertDraftToOrder`'s max+1 allocation.
+ * or with the orders drafts become (`DRAFT_ORDER_ID_BASE`).
  */
 function buildPosOrders(): Order[] {
   const L = (sku: string, name: string, qty: number, price: number) => ({ sku, name, qty, price })
@@ -1899,7 +1902,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   function convertDraftToOrder(id: number): Order | undefined {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return undefined
-    const orderId = orders.value.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    // Ids and numbers of their own (800001-, #30001-), clear of the web seed (#10000-), Vitaheal's
+    // subscription orders (3001-, #13001-), the registers (2000-) and checkouts (900001-, #20001-).
+    const orderId = orders.value.reduce((max, o) => (o.id > DRAFT_ORDER_ID_BASE && o.id < 900_000 ? Math.max(max, o.id) : max), DRAFT_ORDER_ID_BASE) + 1
     const nameParts = draft.customer.trim().split(/\s+/)
     const avatar = `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}`
     const subtotal = draft.lineItems.reduce((sum, li) => sum + li.price * li.qty, 0)
@@ -1911,7 +1916,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
     const order: Order = {
       id: orderId,
-      orderNumber: `#${10000 + orderId - 1}`,
+      orderNumber: `#${30_000 + orderId - DRAFT_ORDER_ID_BASE}`,
       customer: { name: draft.customer, email: draft.email, avatar },
       city: `${address.city}, ${address.region}`,
       itemCount: draft.lineItems.length,

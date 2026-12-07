@@ -122,7 +122,7 @@ Vitaheal first.
 | 4.6 | Neelam-Store › Themes. | One info alert says library themes can be applied only to the demo stores and stores made with Create sales channel. Every card offers Preview only. The current theme is still Aurora, with the Lumos draft. |
 | 4.7 | Themes installed: the row menu on a published theme. | "Actions for {name}": Edit theme and Duplicate, no Delete. |
 | 4.8 | **Duplicate**. | Toast "Copy of Vitaheal added as a draft". The copy is a Draft, right after the original. |
-| 4.9 | Reload. | The copy is still there (`mp.vitaheal-demo.themes.v1`). |
+| 4.9 | Reload. | The copy is still there (`mp.vitaheal-demo.themes.v2`). |
 | 4.10 | The copy's menu › **Delete draft**, confirm. | Dialog "Delete Copy of Vitaheal?", "The draft is removed from this store. The published theme stays." The copy is gone, with a toast. |
 
 ### Apply

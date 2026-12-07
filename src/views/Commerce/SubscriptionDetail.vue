@@ -5,14 +5,12 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
-import { parseDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
-import { lowestPrice } from '@/storefront/catalog'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, failureText, ordersPlaced, rescheduleError } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
-import { deliverySummary, nextChargeDate, ordinal, pricePerDelivery, stepLabel } from '@/subscriptions/plans'
+import { deliverySummary, nextChargeDate, ordinal, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -162,7 +160,8 @@ const planDrawer = ref(false)
 const newPlanId = ref('')
 const otherPlans = computed(() => (contract.value ? subscriptions.plansToChangeTo(contract.value) : []))
 const planOptions = computed(() => otherPlans.value.map((plan) => {
-  const unit = product.value && contract.value ? parseDecimal(lowestPrice(product.value), contract.value.currency) : null
+  // The variant they hold, as changePlan charges it.
+  const unit = product.value && contract.value ? unitPriceOf(product.value, contract.value.variantId, contract.value.currency) : null
   const each = unit ? formatStorePrice(pricePerDelivery(unit, plan), store.value?.webStore?.locale) : null
   return { title: plan.name, value: plan.id, subtitle: each ? `${deliverySummary(plan)} · ${each} per delivery` : deliverySummary(plan) }
 }))

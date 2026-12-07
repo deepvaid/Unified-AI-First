@@ -11,15 +11,13 @@ export type SubscriptionQuestion =
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { localDateKey } from '@/maropay/model'
-import { parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
-import { lowestPrice } from '@/storefront/catalog'
 import { cancelOpensOn, chargeAmount, dayLabel, failureText, ordersPlaced, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
-import { deliverySummary, minimumText, ordinal, pricePerDelivery, stepLabel } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, ordinal, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { changesClosed } from '@/subscriptions/settings'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -70,8 +68,13 @@ const productHref = computed(() => {
 
 const settings = computed(() => subscriptions.selfServiceFor(c.value.channelId))
 const actions = computed(() => subscriptions.shopperActions(c.value))
+/** A store that shows prices to approved trade buyers only shows this shopper none, and no way to order (storefrontContext). */
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
+/** The actions that name a price or place an order. */
+const PRICED: ContractAction[] = ['charge', 'retry', 'changePlan', 'quantity']
 function can(action: ContractAction): boolean {
   return actions.value.includes(action) && (action !== 'changePlan' || subscriptions.plansToChangeTo(c.value).length > 0)
+    && (pricesShown.value || !PRICED.includes(action))
 }
 
 /** The next three charge dates while it runs; any one can be skipped. */
@@ -110,9 +113,9 @@ const alert = computed(() => {
   }
 })
 
-/** What another plan would cost per delivery, at the product's price today. */
+/** What another plan would cost per delivery, at today's price of the variant they hold: what changePlan charges. */
 function priceOn(plan: SubscriptionPlan): Money | null {
-  const unit = product.value ? parseDecimal(lowestPrice(product.value), c.value.currency) : null
+  const unit = product.value ? unitPriceOf(product.value, c.value.variantId, c.value.currency) : null
   return unit ? pricePerDelivery(unit, plan) : null
 }
 
@@ -266,7 +269,7 @@ function cancel(): void {
       <div v-else-if="c.status === 'Paused'"><dt>Next delivery</dt><dd>Paused</dd></div>
       <div v-else-if="c.status === 'Payment failed'"><dt>{{ c.failure && c.failure.reason !== 'payment' ? 'Delivery due' : 'Payment due' }}</dt><dd>{{ dayLabel(c.nextChargeOn!) }}</dd></div>
       <div v-else><dt>Ended</dt><dd>{{ dayLabel(c.history[0]!.date) }}</dd></div>
-      <div><dt>Per delivery</dt><dd>{{ formatMoney(chargeAmount(c)) }}</dd></div>
+      <div v-if="pricesShown"><dt>Per delivery</dt><dd>{{ formatMoney(chargeAmount(c)) }}</dd></div>
       <div v-if="c.plan.renewsAs"><dt>Renews as</dt><dd>{{ stepLabel(c.plan.renewsAs) }}</dd></div>
       <div><dt>Paid with</dt><dd>{{ c.paymentMethod }}</dd></div>
       <div><dt>Subscription</dt><dd>{{ c.number }}</dd></div>

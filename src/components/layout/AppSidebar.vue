@@ -107,7 +107,7 @@ function buildNavGroups(accountId: string, pendingApplications: number): NavGrou
         { title: 'Segments', route: `/accounts/${accountId}/segments` },
         { title: 'Contact Fields', route: `/accounts/${accountId}/contact_fields` },
         { title: 'Contact Tags', route: `/accounts/${accountId}/tags` },
-        { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, badge: pendingApplications ? String(pendingApplications) : undefined },
+        { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
         { title: 'Relational Tables', route: `/accounts/${accountId}/relational_tables` },
         { title: 'SQL Queries', route: `/accounts/${accountId}/sql_queries` },
         { title: 'Secure Lists', route: `/accounts/${accountId}/secure_lists` },
@@ -350,7 +350,8 @@ const resolvedAccountId = computed(() => {
 // Reading the count also starts the trade accounts store in the admin tab, which is what
 // raises the bell's notification when a business applies in the storefront tab.
 const tradeAccounts = useTradeAccountsStore()
-const navGroups = computed(() => buildNavGroups(resolvedAccountId.value, tradeAccounts.pendingCount))
+// An account without Commerce has no store to take applications: its item is locked, with no count.
+const navGroups = computed(() => buildNavGroups(resolvedAccountId.value, accountsStore.hasSubscription('commerce') ? tradeAccounts.pendingCount : 0))
 const flyoutGroup = computed(() =>
   flyoutGroupTitle.value
     ? navGroups.value.find((group) => group.title === flyoutGroupTitle.value) ?? null

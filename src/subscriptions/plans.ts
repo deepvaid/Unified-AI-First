@@ -136,6 +136,8 @@ const hasMinimum = (plan: Pick<SubscriptionPlan, 'minOrders'>): boolean => (plan
  * Subscribe and save explainer), from the store's active plans. Empty when none
  * is active. A plan with a minimum number of orders adds when cancelling opens on
  * it: "On the 3-month supply, you can cancel any time after your third delivery."
+ * Then the other plans, if any: "On every other plan, you can cancel at any time."
+ * So nothing promises cancelling at any time above a plan that does not allow it.
  * The one place this wording lives.
  */
 export function cancelTermsText(plans: Pick<SubscriptionPlan, 'status' | 'name' | 'minOrders'>[]): string {
@@ -143,10 +145,11 @@ export function cancelTermsText(plans: Pick<SubscriptionPlan, 'status' | 'name' 
   if (!active.length) return ''
   const bound = active.filter(hasMinimum)
   if (!bound.length) return 'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.'
-  const first = bound.length < active.length
-    ? 'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.'
-    : 'You can skip a delivery or pause at any time from your account page, before the next charge date.'
-  return [first, ...bound.map((p) => `On the ${p.name}, you can cancel any time after your ${ordinal(p.minOrders!)} delivery.`)].join(' ')
+  return [
+    'You can skip a delivery or pause at any time from your account page, before the next charge date.',
+    ...bound.map((p) => `On the ${p.name}, you can cancel any time after your ${ordinal(p.minOrders!)} delivery.`),
+    ...(bound.length < active.length ? ['On every other plan, you can cancel at any time.'] : []),
+  ].join(' ')
 }
 
 /** A plan's minimum orders as a line under it on the product page: "3 deliveries minimum, then cancel any time". Empty without one. */
@@ -294,6 +297,16 @@ export interface RenewalProduct extends CatalogProduct {
   name: string
   sku: string
   detail?: { options?: unknown[]; variantsList: { id: number; title: string; sku: string; price: string }[] }
+}
+
+/**
+ * One unit of a subscription's product at today's price: the variant it holds,
+ * else the product's lowest price. A change of plan charges it, so the plans a
+ * subscriber can change to are quoted from it too.
+ */
+export function unitPriceOf(product: RenewalProduct, variantId: number | undefined, currency: string): Money | null {
+  const variant = product.detail?.variantsList.find((v) => v.id === variantId)
+  return parseDecimal(variant?.price ?? lowestPrice(product), currency)
 }
 
 /**

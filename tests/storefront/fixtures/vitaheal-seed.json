@@ -424,7 +424,7 @@
           "rating": 5,
           "date": "2026-10-08",
           "title": "Arrived quickly",
-          "text": "Ordered on a Monday and it was here on Thursday. The reminder email came a few days before my next delivery."
+          "text": "Ordered on a Monday and it was here on Thursday. I can see my next three deliveries on my account page."
         }
       ]
     },
@@ -1566,7 +1566,7 @@
           "rating": 5,
           "date": "2026-10-30",
           "title": "Simple to set up",
-          "text": "I picked the kit once and the refill bags now arrive every three months. The reminder email came a week before."
+          "text": "I picked the kit once and the refill bags now arrive every three months. My account page shows when the next one comes."
         },
         {
           "author": "Lena F.",
@@ -2756,7 +2756,7 @@
       "kind": "page",
       "title": "FAQ",
       "handle": "faq",
-      "body": "<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once. We email you before each renewal.</p><p><strong>Can I skip, pause or cancel?</strong> You can skip a delivery or pause at any time from your <a href=\"/account\">account page</a>, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href=\"/policies/refund-policy\">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href=\"/page/money-back-guarantee\">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href=\"/page/quality\">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>",
+      "body": "<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once.</p><p><strong>Can I skip, pause or cancel?</strong> You can skip a delivery or pause at any time from your <a href=\"/account\">account page</a>, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href=\"/policies/refund-policy\">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href=\"/page/money-back-guarantee\">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href=\"/page/quality\">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>",
       "status": "Active",
       "template": "Default",
       "seoTitle": "FAQ | Vitaheal",
@@ -2801,7 +2801,7 @@
       "kind": "policy",
       "title": "Terms of service",
       "handle": "terms-of-service",
-      "body": "<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. We email you before each renewal. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>",
+      "body": "<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>",
       "status": "Active",
       "template": "Default",
       "seoTitle": "Terms of service | Vitaheal",

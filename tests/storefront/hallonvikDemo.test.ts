@@ -145,6 +145,9 @@ test('pick and mix is sold loose in tubs of 2 to 3 kg; bags in cases of 12 to 24
   assert.ok(page('faq').includes(range), range)
   assert.ok(entry('Case packs and pallets').text.startsWith(range))
   assert.ok(page('faq').includes('A pallet holds 48 tubs or 120 cases'))
+  // An order has no field for a pallet (only a PO number), so the buyer asks the trade desk for one.
+  assert.ok(page('faq').includes('Write to our <a href="/page/contact">trade desk</a> and we pack it as one pallet.'))
+  assert.ok(!/on your order/i.test(page('faq')))
 })
 
 /** Major allergens an ingredient list names in capitals, as the label convention has it. */

@@ -22,6 +22,7 @@ import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
 import { cardPriceText, inStock, productFromHandle, productHandle, storefrontProducts } from './storefrontCatalog'
+import { plansOfferedTo } from './storefrontTrade'
 
 // The store's chatbot, as its shoppers meet it: a launcher in the corner and a
 // chat panel. How it looks and what it opens with come from the chatbot's own
@@ -323,6 +324,11 @@ function choiceNeeded(product: Product): string | null {
   return kinds.length ? 'Choose options' : null
 }
 
+/** Whether this shopper can buy it at all: a product sold only on a plan cannot be bought by someone offered no plan (an approved trade buyer, plansOfferedTo). */
+function buyable(product: Product): boolean {
+  return product.purchaseOption !== 'subscription' || plansOfferedTo(channelId.value, product.id).length > 0
+}
+
 const added = ref<number[]>([])
 async function addToCart(product: Product): Promise<void> {
   // On a parts store the line carries the shopper's vehicle when the part fits it, as every other Add to cart does.
@@ -546,8 +552,9 @@ watch(() => route.fullPath, track, { flush: 'post' })
                   <StorefrontAnchor :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn sf-chat__btn--quiet" @click="followed">
                     View<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
                   </StorefrontAnchor>
-                  <!-- No way to buy here while the store shows prices to approved trade buyers only and this shopper is not one. -->
-                  <template v-if="storefront.trade.pricesShown.value">
+                  <!-- No way to buy here while the store shows prices to approved trade buyers only and this shopper is not one,
+                       nor for a product this shopper cannot buy (a starter kit, to a trade buyer): View only. -->
+                  <template v-if="storefront.trade.pricesShown.value && buyable(productById(id)!)">
                     <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
                       {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
                     </StorefrontAnchor>
