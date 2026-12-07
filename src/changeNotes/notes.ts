@@ -23,6 +23,29 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'store-orders-without-reload',
+    date: '2026-12-07',
+    title: 'Orders placed on a store show in the admin straight away',
+    body: 'An order placed on a demo store’s checkout now appears in Commerce › Orders in an admin tab that is already open, without reloading it, and Charge now on a subscription no longer clashes with it. Draft orders marked as paid are numbered from #30001, so they never share a number with a store order.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'subscription-wording-and-prices',
+    date: '2026-12-07',
+    title: 'Subscription prices and promises match what is charged',
+    body: 'Changing a subscriber’s plan now quotes the price of their own flavour or size, which is what they are charged. The Vitaheal store no longer promises cancelling at any time on the 3-month supply, or reminder emails before a charge, because the prototype does neither.',
+    area: 'Subscriptions',
+    to: { name: 'Subscribers' },
+  },
+  {
+    id: 'list-rows-are-links',
+    date: '2026-12-07',
+    title: 'Linked rows in lists work with the keyboard',
+    body: 'Rows that open another page, such as the notes on this page, activity lists and setup checklists, are real links again: they can be reached with Tab, opened in a new tab, and are read out as links.',
+    area: 'Platform',
+  },
+  {
     id: 'candy-wholesale-store',
     date: '2026-12-07',
     title: 'A sixth demo store: Hallonvik, a candy wholesaler',
