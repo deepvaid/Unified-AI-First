@@ -2,10 +2,10 @@
 
 For developers working on the demo stores, the theme library, Apply, Restore, Start from a theme
 and Delete store. It says where each piece lives, what the browser keeps, and how to add a store.
-QA checks are in [demo-stores-qa.md](demo-stores-qa.md). The walkthroughs for sales are the five
+QA checks are in [demo-stores-qa.md](demo-stores-qa.md). The walkthroughs for sales are the six
 demo scripts listed below.
 
-## The five demo stores
+## The six demo stores
 
 Each demo store is a web store on account `2000290`, seeded when the app starts. Each one is also a
 theme in the library, named after the store.
@@ -17,6 +17,7 @@ theme in the library, named after the store.
 | Torqline Auto Parts (demo) | `torqline-demo` | 14 | Torqline | Auto parts with vehicle fitment | USD | [torqline-demo-script.md](torqline-demo-script.md) |
 | Lumos Home (demo) | `lumos-demo` | 15 | Lumos | Furniture, lighting and decor, in fabrics and finishes | USD | [lumos-demo-script.md](lumos-demo-script.md) |
 | Aurora Outdoor (demo) | `aurora-demo` | 16 | Aurora | Outdoor clothing and footwear for women and men, packs and accessories | USD | [aurora-demo-script.md](aurora-demo-script.md) |
+| Hallonvik Candy (demo) | `hallonvik-demo` | 17 | Hallonvik | Pick and mix tubs and cases of bagged candy, to retailers only: prices for approved trade buyers | USD | [hallonvik-demo-script.md](hallonvik-demo-script.md) |
 
 | Store | Blueprint id | Slot | Products (home ids) | Photos | Fonts | Drawing | Chatbot profile |
 |---|---|---|---|---|---|---|---|
@@ -25,6 +26,7 @@ theme in the library, named after the store.
 | Torqline | `torqline` | 4 | 21 (4001-4021) | `public/storefront/torqline/` | Barlow Condensed, Barlow | sections | `auto-parts` |
 | Lumos | `lumos` | 5 | 20 (5001-5020) | `public/storefront/lumos/` | Inter | sections | `home` |
 | Aurora | `aurora` | 6 | 20 (6001-6020) | `public/storefront/aurora/` | Source Serif 4, system-ui | sections | `apparel` |
+| Hallonvik | `hallonvik` | 7 | 18 (7001-7018) | `public/storefront/hallonvik/` (drawn SVG banners; products are drawn pack shots) | Space Grotesk, Figtree | sections | `confectionery` |
 
 "Drawing" is how the storefront draws the theme. A theme whose styles say `drawing: 'sections'`
 gets the richer storefront: header and footer settings, page templates, filters, quick add, the
@@ -70,8 +72,8 @@ seed (not of the showcase store as it is now):
 - its campaigns, search rules (synonyms, redirects, pinned results) and recommendation engines;
 - its chatbot settings and the assistant profile the chatbot answers with;
 - its subscription plans, size charts and checkout profile;
-- its trade account settings and the price lists that give a customer group its prices (Vitaheal
-  only so far: `StoreSnapshot.trade`);
+- its trade account settings and the price lists that give a customer group its prices (Vitaheal,
+  and Hallonvik, which has settings and no price list: `StoreSnapshot.trade`);
 - its currency and locale.
 
 Do not confuse the library with the store's own themes. The **Themes installed** table on a
@@ -83,11 +85,11 @@ any drafts or copies made from it.
 
 | File | What it holds |
 |---|---|
-| [demoStores/types.ts](../../src/storefront/demoStores/types.ts) | The types: `DemoStoreId`, `DemoStoreBlueprint`, `StoreSnapshot`, `StoreHistory`, `StoreBlueprintRef`, `InstallContext`, `ThemeCard`, `StoreCapabilities`, `AdminFacts`, `SizeChart`. |
-| [demoStores/index.ts](../../src/storefront/demoStores/index.ts) | `DEMO_STORES` (the library, in order), `isDemoStoreId`, `demoStoreFor(id)`, `homeBlueprintOf(channelId)`, `isDemoChannelId`, `canApplyTheme(channel)`. |
+| [demoStores/types.ts](../../src/storefront/demoStores/types.ts) | The types: `DemoStoreId`, `DemoStoreBlueprint`, `StoreSnapshot`, `StoreHistory`, `StoreBlueprintRef`, `InstallContext`, `ThemeCard`, `ThemeIndustry`, `StoreCapabilities`, `AdminFacts`, `SizeChart`. |
+| [demoStores/index.ts](../../src/storefront/demoStores/index.ts) | `DEMO_STORES` (the library, in order), `THEME_INDUSTRY_LABELS` and `industriesOf` (the library's industry filter), `isDemoStoreId`, `demoStoreFor(id)`, `homeBlueprintOf(channelId)`, `isDemoChannelId`, `canApplyTheme(channel)`. |
 | [demoStores/install.ts](../../src/storefront/demoStores/install.ts) | The id blocks (`contextFor`, `INSTALL_ID_FLOOR`, `MERCHANT_PRODUCT_ID_FLOOR`, `nextMerchantProductId`), `snapshotFor(channel, blueprintId, today)`, `historyFor`, the `installed` record (`installedSlot`, `readInstalled`, `writeInstalled`, `clearInstalled`), `currentBlueprintId` and `isSeedStale`. |
 | [demoStores/summary.ts](../../src/storefront/demoStores/summary.ts) | The words every screen uses: `applySummary`, `restoreSummary`, `restoreParts`, `startSummary`, `themeFacts`, `currencyName`, `countWord`. |
-| [demoStores/vitaheal.ts](../../src/storefront/demoStores/vitaheal.ts), [northfold.ts](../../src/storefront/demoStores/northfold.ts), [torqline.ts](../../src/storefront/demoStores/torqline.ts) | The three blueprints. Their data is in [vitahealDemo.ts](../../src/storefront/vitahealDemo.ts), [northfoldDemo.ts](../../src/storefront/northfoldDemo.ts) and [torqlineDemo.ts](../../src/storefront/torqlineDemo.ts). |
+| [demoStores/vitaheal.ts](../../src/storefront/demoStores/vitaheal.ts), [northfold.ts](../../src/storefront/demoStores/northfold.ts), [torqline.ts](../../src/storefront/demoStores/torqline.ts), [lumos.ts](../../src/storefront/demoStores/lumos.ts), [aurora.ts](../../src/storefront/demoStores/aurora.ts), [hallonvik.ts](../../src/storefront/demoStores/hallonvik.ts) | The six blueprints. Their data is in [vitahealDemo.ts](../../src/storefront/vitahealDemo.ts), [northfoldDemo.ts](../../src/storefront/northfoldDemo.ts), [torqlineDemo.ts](../../src/storefront/torqlineDemo.ts), [lumosDemo.ts](../../src/storefront/lumosDemo.ts), [auroraDemo.ts](../../src/storefront/auroraDemo.ts) and [hallonvikDemo.ts](../../src/storefront/hallonvikDemo.ts). |
 | [createdStores.ts](../../src/storefront/createdStores.ts) | Stores made with Create sales channel: `CREATED_STORES_KEY`, `FIRST_CREATED_SLOT`, `MAX_STORE_SLOT`, `readCreatedStores`, `writeCreatedStores`, `nextStoreSlot`, `storeKeys`. |
 | [demoStorage.ts](../../src/storefront/demoStorage.ts) | Storage keys: `DEMO_STORAGE_PREFIX`, `channelStoragePrefix`, `demoSlot`, `demoSlotFor`, `StorageLike`. |
 | [demoKeep.ts](../../src/stores/demoKeep.ts) | How a Pinia store keeps its part in the browser: `browserStorage`, `keepInBrowser`, `keepPerChannel`. |
@@ -102,15 +104,16 @@ Everything under `src/storefront/` is pure TypeScript with relative `.ts` import
 
 | Field | What it is |
 |---|---|
-| `id` | `'vitaheal'`, `'northfold'` or `'torqline'` (`DemoStoreId`). |
+| `id` | `'vitaheal'`, `'northfold'`, `'torqline'`, `'lumos'`, `'aurora'` or `'hallonvik'` (`DemoStoreId`). |
 | `slot` | The home channel's slot (2-9). It is also the blueprint's digit in installed ids. |
 | `seedVersion` | Bump it when the seed changes. A browser that saved data from an older seed then reseeds that store on the next start (`isSeedStale`, `reseedStale`). |
 | `homeChannel` | The showcase store: the seeded `SalesChannel`, with `webStore.blueprint` set. |
 | `admin` | What the store's own admin page says: revenue, the theme name, business facts, the audience list and email a campaign is announced with, the time zone. Never cloned. |
 | `photoDir` | Where the photos are, as the browser asks for them: `/storefront/<slug>`. |
-| `capabilities` | `subscriptions`, `variantPicker`, `sizeGuide`, `vehicleFitment`. For docs, tests and the theme card: features switch on from the data itself. All five stores have `variantPicker`; only Vitaheal has `subscriptions`. |
+| `capabilities` | `subscriptions`, `variantPicker`, `sizeGuide`, `vehicleFitment`. For docs, tests and the theme card: features switch on from the data itself. All but Hallonvik (one pack, one variant per product) have `variantPicker`; only Vitaheal has `subscriptions`. |
 | `card` | How the theme shows in the library: `name`, `version`, `kind`, `description`, `thumbnail` (`<photoDir>/theme.jpg`). |
-| `packShot` | The drawing a product saved without photos gets (`garment`, `box`). Absent: a can. |
+| `industry` | The industry the theme library's filter files it under (`ThemeIndustry`: `health`, `apparel`, `automotive`, `home`, `outdoor`, `food`; `THEME_INDUSTRY_LABELS` in index.ts names each). `card.kind` stays the line the card prints. |
+| `packShot` | The drawing a product saved without photos gets (`garment`, `box`, `furniture`, `bag`). Absent: a can. Hallonvik's own products are drawn pack shots too: a `tub` for pick and mix, a `bag` for a case of bags. |
 | `legacyHomeIds` | Vitaheal only: the variant and collection ids it had before the id blocks existed. |
 | `build(ctx)` | Returns the `StoreSnapshot` for one store: theme, market, products, collections, chrome, menus, content, blog settings, campaigns, merchandising, chatbot, plans, size charts and checkout, and `trade` (trade account settings and price lists) for a store that takes trade accounts. |
 | `history(ctx)` | What happened before the demo: subscriptions, earlier chats and trade account applications. Seeded on the home channel only, never cloned. |
@@ -126,8 +129,8 @@ blank. `slot` numbers the store in the id blocks.
 
 | Slot | Store |
 |---|---|
-| 2, 3, 4, 5, 6 | Vitaheal, Northfold, Torqline, Lumos, Aurora (their home channels) |
-| 7-9 | Kept free for the demo stores added later |
+| 2, 3, 4, 5, 6, 7 | Vitaheal, Northfold, Torqline, Lumos, Aurora, Hallonvik (their home channels) |
+| 8-9 | Kept free for the demo stores added later |
 | 10-99 | Stores made with Create sales channel and Store Builder on (`FIRST_CREATED_SLOT` to `MAX_STORE_SLOT`, given by `nextStoreSlot`) |
 
 Every other store has no `webStore.blueprint` and never gets one. These must never change, whatever
@@ -158,7 +161,7 @@ Ids are unique by construction: one block per store and blueprint
 | Where | Products | Variants | Collections |
 |---|---|---|---|
 | Vitaheal on its home channel | 2001-2011 | `productId * 10 + n` (20011...) | 23-27 |
-| Northfold, Torqline, Lumos, Aurora on their home channel | `slot * 1000 + n` (3001..., 4001..., 5001..., 6001...) | `productId * 100 + n` | `slot * 1000 + 900 + n` (3901..., 4901..., 5901..., 6901...) |
+| Northfold, Torqline, Lumos, Aurora, Hallonvik on their home channel | `slot * 1000 + n` (3001..., 4001..., 5001..., 6001..., 7001...) | `productId * 100 + n` | `slot * 1000 + 900 + n` (3901..., 4901..., 5901..., 6901..., 7901...) |
 | A blueprint installed on store slot 2-9 | `storeSlot * 10000 + blueprintSlot * 1000 + n` (Torqline on Vitaheal: 42001...) | `productId * 100 + n` | product base `+ 900 + n` |
 | A blueprint installed on store slot 10-99 | the same, plus 1,000,000 | `productId * 100 + n` | the same, plus 1,000,000 |
 | A product a merchant creates | 100001 and up (`nextMerchantProductId`) | | |
@@ -206,7 +209,7 @@ writes nothing and keeps following its seed.
 | `subscriptions.v3` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold, each with the renewal step and minimum it was bought with, deliveries skipped ahead, and why a renewal failed. | Kept | Back as seeded |
 | `subscription-settings.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | What the store lets subscribers do themselves: skip, pause (and for how many deliveries), change plan or quantity, the cutoff before a charge, the cancel reasons. Starts as the defaults. | Back to the defaults | Back to the defaults |
 | `price-lists.v1` | [useProductExtras.ts](../../src/stores/useProductExtras.ts) | The store's price lists (Products › Price lists): the ones the theme seeds, which name the store by id, and any made for its sales channel by name. Other channels' price lists are not kept. | Replaced | Replaced |
-| `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
+| `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, who can see prices and order (`access`; settings saved without it read as everyone), default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
 | `trade-applications.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them. | Kept | Back as seeded |
 
 Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
@@ -274,6 +277,14 @@ plain prices, not trade prices. The same holds on a store that switches "Take tr
 applications" off: that switch stops new applications and removes the apply links, not the access
 of buyers already approved. Restore brings everything back.
 
+"Who can see prices and order" (`TradeSettings.access`) can be set to approved trade buyers only,
+for a wholesale-only store. Then anyone who is not an approved buyer signed in on that store sees
+the catalogue without a price, a price filter or sort, Add to cart, express buttons or payment
+marks, and is asked to sign in or apply instead; the cart and checkout show the same note. One rule
+decides it, `pricesShownTo` in [settings.ts](../../src/b2b/settings.ts), read by every storefront
+page through `storefront.trade.pricesShown`. Every demo store shows its prices to everyone but
+Hallonvik, which sells to the trade only; a store that takes Hallonvik as its theme does the same.
+
 `applyPreview(channelId, blueprintId)` lists what Apply does, for the confirm dialog
 (`applySummary`). Applying Northfold to Vitaheal reads:
 
@@ -290,16 +301,21 @@ of buyers already approved. Restore brings everything back.
 
 On a store that runs no theme (made blank) the lines say what is added instead. They also say when
 the store's size charts go, when plans an earlier theme brought are removed, and when search needs
-Merchandise Cloud (part numbers included, on a parts theme). Restore's dialog (`restorePreview`,
-`restoreSummary` and `restoreMessage`) names the theme it goes back to, a currency that changes back,
-plans an applied theme brought, and a Merchandise Cloud connection that goes back.
+Merchandise Cloud (part numbers included, on a parts theme). Applying Hallonvik to a store that shows
+its prices to everyone also says that only approved trade buyers who are signed in will see prices
+and order and, since trade applications stay with the store, whether the store has an approved buyer
+yet; a theme that shows prices to everyone, applied to a trade-only store, says every shopper will
+see them. Restore's dialog (`restorePreview`, `restoreSummary` and `restoreMessage`) names the theme
+it goes back to, a currency that changes back, who sees prices when that changes back, plans an
+applied theme brought, and a Merchandise Cloud connection that goes back. Create sales channel's
+summary of a Hallonvik copy (`startSummary`) says its prices are for approved trade buyers only.
 
 ## Restore
 
 `useDemoStores().restore(channelId)` puts the store back as it started: it clears the `installed`
 record, reseeds every part, then puts back what only a restore touches (`restoreHistory`):
 
-- the Merchandise Cloud connection as seeded (Vitaheal disconnected, Northfold and Torqline
+- the Merchandise Cloud connection as seeded (Vitaheal disconnected, the other demo stores
   connected, a created store as it was made);
 - the theme as seeded, with its drafts and copies removed;
 - the chatbot's settings, with its storefront chats removed;
@@ -328,9 +344,12 @@ bottom:
 
 1. **Current theme**: the theme the store runs. While another theme is applied it says when it was
    copied (`readInstalled(...).appliedAt`) and offers **Restore original store**.
-2. **Theme library**: one card per `DEMO_STORES` entry
+2. **Theme library**: tabs that filter it by industry (**All** first, then one per industry the
+   library has, with its count: `industriesOf`, `THEME_INDUSTRY_LABELS`), then one card per
+   `DEMO_STORES` entry
    ([ThemeLibraryCard.vue](../../src/components/saleschannels/ThemeLibraryCard.vue)) with its
-   thumbnail, name and version, kind, description and showcase store. A card is **Current**, or
+   thumbnail, name and version, kind, description and showcase store. The card that offers
+   **Restore original store** stays in every tab, so a filter never hides it. A card is **Current**, or
    offers **Restore original store** (the store's original theme while another runs), or **Apply**.
    **Preview** opens the showcase store's storefront in a new tab; it is unavailable while the
    showcase store itself runs another theme. On a store that cannot take a theme, one info alert
@@ -389,7 +408,7 @@ change:
 
 ```sh
 npm run build
-npm run themes:thumbnails                  # all three, from dist/
+npm run themes:thumbnails                  # every demo store, from dist/
 npm run themes:thumbnails -- --only=torqline
 npm run themes:thumbnails -- --dist=<dir>  # another build
 ```
@@ -415,22 +434,24 @@ thumbnail and that the file exists.
 | [themeSwap.test.ts](../../tests/storefront/themeSwap.test.ts) | Apply, Restore, created stores, Delete store, theme copies, plans and the cart, across tabs and reloads. |
 | [themeSummary.test.ts](../../tests/storefront/themeSummary.test.ts) | The words of the Apply and Restore dialogs and the Review step. |
 | [createdStores.test.ts](../../tests/storefront/createdStores.test.ts) | The created-stores key, slots and `storeKeys`. |
-| [northfoldDemo.test.ts](../../tests/storefront/northfoldDemo.test.ts), [torqlineDemo.test.ts](../../tests/storefront/torqlineDemo.test.ts) | Each store's reference tables: prices, sold-out sizes, size charts, fitment. |
+| [northfoldDemo.test.ts](../../tests/storefront/northfoldDemo.test.ts), [torqlineDemo.test.ts](../../tests/storefront/torqlineDemo.test.ts), [lumosDemo.test.ts](../../tests/storefront/lumosDemo.test.ts), [auroraDemo.test.ts](../../tests/storefront/auroraDemo.test.ts), [hallonvikDemo.test.ts](../../tests/storefront/hallonvikDemo.test.ts) | Each store's reference tables: prices, sold-out sizes, size charts, fitment; for Hallonvik its GTINs and their check digits, case packs, and the same allergen facts in every row, description and chat. |
 
 Trade accounts have their own suite, `npm run test:b2b`:
 [tradeAccountsApp.test.ts](../../tests/b2b/tradeAccountsApp.test.ts) checks the three keys above
 across tabs, Apply and Restore, [vitahealTrade.test.ts](../../tests/b2b/vitahealTrade.test.ts)
-checks Vitaheal's trade seed at home and in a copy, and
+and [hallonvikTrade.test.ts](../../tests/b2b/hallonvikTrade.test.ts) check Vitaheal's and
+Hallonvik's trade seeds at home and in a copy, [access.test.ts](../../tests/b2b/access.test.ts) who
+sees prices, and
 [tradeStorefrontApp.test.ts](../../tests/b2b/tradeStorefrontApp.test.ts) checks the shopper's side:
 who is shown trade prices, the cart following them, and the Wholesale tag and PO number on an
 order, in the tab that placed it and after a reload.
 
-## Add a fourth store in six steps
+## Add a store in six steps
 
 1. **Write its data and blueprint.** Copy [northfoldDemo.ts](../../src/storefront/northfoldDemo.ts)
    and [demoStores/northfold.ts](../../src/storefront/demoStores/northfold.ts). Build every id from
    `ctx.ids`, every string id from `ctx.prefix` and every link from the products the blueprint
-   creates, so it installs cleanly on any store. Give it the next free slot (5; blueprint slots
+   creates, so it installs cleanly on any store. Give it the next free slot (8; blueprint slots
    run 2-9, and created stores start at 10, so they never clash) and a `seedVersion` of 1.
 2. **Add photos and credits.** Put them in `public/storefront/<slug>/` with a `CREDITS.md` that
    names every file (File | Used for | Photographer | Source). Free licenses only, no real brand
@@ -447,12 +468,19 @@ order, in the tab that placed it and after a reload.
    [themeSections.ts](../../src/storefront/themeSections.ts) and to the Google Fonts import in
    [global.scss](../../src/styles/global.scss).
 5. **Test it and capture its thumbnail.** The shared suites pick the new blueprint up from
-   `DEMO_STORES`. Add a `<slug>Demo.test.ts` for its own reference tables. Add the store to `STORES`
-   in [theme-thumbnails.mjs](../../scripts/theme-thumbnails.mjs), then `npm run build` and
+   `DEMO_STORES`. Add a `<slug>Demo.test.ts` for its own reference tables. Some tests name the
+   stores one by one, so update them too: take the new store's slot out of the store slots in
+   "ids never repeat" in [demoStoresInstall.test.ts](../../tests/storefront/demoStoresInstall.test.ts),
+   add a new chatbot profile's id to the list in
+   [assistantProfiles.test.ts](../../tests/chatbot/assistantProfiles.test.ts), add the home channel
+   to `STORES` in [themeSwap.test.ts](../../tests/storefront/themeSwap.test.ts), and its industry to
+   the list in [demoStores.test.ts](../../tests/storefront/demoStores.test.ts). A store with trade
+   accounts also changes the counts in [tradeAccountsApp.test.ts](../../tests/b2b/tradeAccountsApp.test.ts).
+   Add the store to `STORES` in [theme-thumbnails.mjs](../../scripts/theme-thumbnails.mjs), then `npm run build` and
    `npm run themes:thumbnails -- --only=<slug>`, and look at the picture.
 6. **Write its script.** Add `docs/store-builder/<slug>-demo-script.md` in the Steps-table format of
-   the other three, with a theme-swap step, then add the store to the tables in this guide and a
-   section to [demo-stores-qa.md](demo-stores-qa.md).
+   the others, with a theme-swap step, then add the store to the tables in this guide, a
+   section to [demo-stores-qa.md](demo-stores-qa.md) and a changelog entry to `DESIGN_AUDIT.md`.
 
 ## Lumos: what it added to the sections drawing
 
@@ -509,3 +537,57 @@ by the sections drawing:
 - **Chat:** the apparel profile answers outdoor wear too: waterproofing, warmth for a temperature, layering, and boot, sock
   and hat sizes, from the product's own rows and charts.
 
+
+## Hallonvik: what it added
+
+Hallonvik is a made-up Swedish candy maker selling to retailers in the US and Canada from a US office,
+in US dollars. Its structure follows how a candy wholesaler's trade catalogue is organised (pick and
+mix tubs and bagged candy, filtered by candy type, flavor and dietary need, spec sheets, no consumer
+ordering, an export team for every other country), never a real company's names, pictures or text.
+The working name Sockerlund was dropped before use: Sockerbit is a Swedish candy brand sold in the
+US, and the two names are too close.
+
+- **Trade only:** its trade settings say `access: 'approved'`, so the catalogue and spec sheets are
+  public and prices, Add to cart and checkout are for its approved trade buyers alone. The catalogue
+  prices are the trade prices, so `trade.priceLists` is empty, no discount applies and no card or page
+  says "Trade price". Minimum order $500, bank transfer, a phone number and tax ID asked for, 30 days
+  before a turned-down business can apply again. Five applications: a grocery chain's central
+  warehouse and a convenience store group waiting, a cinema chain asked a question, a pick and mix
+  shop approved (`clara.holm@example.com`) and an importer sent to the export team.
+- **Products:** 18, each one pack with one variant: nine pick and mix tubs (2 to 3 kg, sold loose by
+  weight) and nine cases of bags (16 to 24 bags of 80 to 120 g). Each has `detail.specs` rows for
+  article number, GTIN, case pack, net weight, flavor, dietary, allergens, may contain, ingredients
+  (a major allergen in capitals), nutrition per 100 g, shelf life, storage, cases per pallet and where
+  it is made; its description ends with the same allergen sentence. The GTIN-13s are in the GS1
+  restricted-circulation range (prefix 27), so none can be a real product's barcode. The product page
+  shows them in two open rows under the description: **Allergens and ingredients** (allergens, may
+  contain, ingredients, dietary) and **Specifications** (the rest).
+- **Filters:** `facets: 'category,flavor,dietary,price'`. Candy type is `detail.tag`, so the Category
+  filter offers Gummies, Licorice, Foam, Sour, Chocolate and Sugar-free; Flavor and Dietary read the
+  Flavor and Dietary spec rows. The price filter and the sorts by price go while prices are hidden and
+  come back for an approved buyer. Pick and mix and Bags are collections, in the menu and footer, and
+  so are Vegan, Gelatin-free and Palm-oil-free, which hold exactly what the Dietary filter finds.
+- **Sections drawing:** two additions, both driven by data, so the other stores look as before.
+  [facets.ts](../../src/storefront/facets.ts) has two more filter groups, `flavor` (a product's Flavor
+  or Flavour spec row, its values A to Z) and `dietary` (its Dietary spec row, a list such as "Vegan,
+  gelatin-free and palm-oil-free", one value each); a product without those rows is in neither. A
+  `collapsible-row` with source `specs` can take a `labels` setting, set in the theme only
+  ("Allergens, May contain, Ingredients, Dietary"): that row shows those spec rows in that order, and
+  a specifications row without `labels` shows the rest (`productRows` in
+  [productPage.ts](../../src/storefront/productPage.ts)).
+- **Ids and keys:** channel `hallonvik-demo`, store #17, blueprint `hallonvik` in slot 7. On its home
+  channel the products are 7001-7018 (variants `productId * 100 + 1`), the collections 7901-7911 and
+  the trade applications `ta-7001` to `ta-7005`; its CDP list is 907 and its campaign email content
+  9006. The browser keeps its parts under `mp.demo-store.hallonvik-demo.` (the table above), its trade
+  settings and applications included.
+- **Pictures:** the products are drawn pack shots, made from their names in the store's colours: a
+  new `tub` shape in [packShot.ts](../../src/storefront/packShot.ts) for pick and mix, the `bag` for a
+  case of bags. The home banner and three collection tiles are flat SVG drawings made for this
+  prototype (`public/storefront/hallonvik/`). `theme.jpg` was captured with
+  `npm run themes:thumbnails -- --only=hallonvik`.
+- **Chat:** the `confectionery` profile ([candyAnswers.ts](../../src/chatbot/candyAnswers.ts)) reads a
+  product's rows for its allergens, ingredients, dietary facts, nutrition, case pack, shelf life and
+  article number, and the store's trade settings (handed in as `AssistantContext.trade`) for the
+  minimum order and how to open a trade account. Every allergen answer ends with "Always check the
+  label on the case". A visitor who cannot see prices is told that prices are for approved trade
+  buyers, never a price.

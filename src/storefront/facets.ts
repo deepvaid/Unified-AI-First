@@ -5,7 +5,9 @@
 //   ?category=knitwear&size=m,l&color=black&price=50-100&brand=graymoor&fits=0&sort=price-asc
 //
 // Several values of one filter are comma-separated and either one may match;
-// different filters must all match. A product matches Size and Color when one
+// different filters must all match. Flavor and Dietary read a product's
+// specification rows: its "Flavor" (or "Flavour") row is one value, its "Dietary"
+// row a list ("Vegan, gelatin-free and palm-oil-free"). A product matches Size and Color when one
 // variant that is in stock has a chosen size and a chosen colour, so "M in
 // Black" never lists a shirt whose black M is sold out. A product sold out in
 // every variant stays listed (it is still there to look at) but goes last.
@@ -44,14 +46,16 @@ export interface ListingProduct {
     /** The product's category ("Knitwear", "Brakes"). */
     tag?: string
     brand?: string
+    /** Its specification rows; the Flavor and Dietary filters read theirs. */
+    specs?: { label: string; value: string }[]
   }
 }
 
 // ── The filters ──────────────────────────────────────────────────────────────
 
 /** A group of values a list can be filtered by, in the order the filter panel shows them. */
-export type FacetKey = 'category' | 'size' | 'color' | 'price' | 'brand'
-export const FACET_KEYS: readonly FacetKey[] = ['category', 'size', 'color', 'price', 'brand']
+export type FacetKey = 'category' | 'flavor' | 'dietary' | 'size' | 'color' | 'price' | 'brand'
+export const FACET_KEYS: readonly FacetKey[] = ['category', 'flavor', 'dietary', 'size', 'color', 'price', 'brand']
 
 export type ListingSort = 'featured' | 'newest' | 'price-asc' | 'price-desc' | 'name'
 
@@ -62,6 +66,8 @@ export type ListingSort = 'featured' | 'newest' | 'price-asc' | 'price-desc' | '
  */
 export interface ListingFilters {
   category: string[]
+  flavor: string[]
+  dietary: string[]
   size: string[]
   color: string[]
   price: string[]
@@ -75,7 +81,7 @@ export interface ListingFilters {
 }
 
 export function emptyFilters(sort: ListingSort = 'featured'): ListingFilters {
-  return { category: [], size: [], color: [], price: [], brand: [], fits: true, sort }
+  return { category: [], flavor: [], dietary: [], size: [], color: [], price: [], brand: [], fits: true, sort }
 }
 
 /** Every query key these rules own; a page's other keys (the search's `q`) are left alone. */
@@ -89,9 +95,22 @@ export const LISTING_SORTS: readonly { value: ListingSort; label: string }[] = [
   { value: 'name', label: 'Name, A to Z' },
 ]
 
-/** The sorts a list offers. On search results the given order is the best match, and says so. */
-export function listingSorts(page: 'collection' | 'search' = 'collection'): { value: ListingSort; label: string }[] {
-  return LISTING_SORTS.map((sort) => (page === 'search' && sort.value === 'featured' ? { ...sort, label: 'Most relevant' } : { ...sort }))
+const PRICE_SORTS: readonly ListingSort[] = ['price-asc', 'price-desc']
+
+/**
+ * The sorts a list offers. On search results the given order is the best match, and says so.
+ * A list whose prices are hidden (`prices: false`: a store that shows them to approved trade
+ * buyers only) offers no sort by price.
+ */
+export function listingSorts(page: 'collection' | 'search' = 'collection', { prices = true }: { prices?: boolean } = {}): { value: ListingSort; label: string }[] {
+  return LISTING_SORTS
+    .filter((sort) => prices || !PRICE_SORTS.includes(sort.value))
+    .map((sort) => (page === 'search' && sort.value === 'featured' ? { ...sort, label: 'Most relevant' } : { ...sort }))
+}
+
+/** The filters as a list whose prices are hidden reads them: no price filter, and a sort by price is the list's own order. */
+export function withoutPrices(filters: ListingFilters): ListingFilters {
+  return { ...filters, price: [], sort: PRICE_SORTS.includes(filters.sort) ? 'featured' : filters.sort }
 }
 
 function isSort(value: unknown): value is ListingSort {
@@ -144,7 +163,7 @@ export function parsePriceRange(value: string): PriceRange | null {
  */
 export function parseListingQuery(query: Readonly<Record<string, unknown>>): ListingFilters {
   const filters = emptyFilters()
-  for (const key of ['category', 'size', 'color', 'brand'] as const) filters[key] = unique(rawValues(query[key]).map(optionKey).filter(Boolean))
+  for (const key of ['category', 'flavor', 'dietary', 'size', 'color', 'brand'] as const) filters[key] = unique(rawValues(query[key]).map(optionKey).filter(Boolean))
   filters.price = unique(rawValues(query.price).flatMap((value) => {
     const range = parsePriceRange(value)
     return range ? [priceKey(range)] : []
@@ -253,6 +272,8 @@ interface Facts<P> {
   listPrice: number
   category?: { key: string; label: string }
   brand?: { key: string; label: string }
+  flavor?: { key: string; label: string }
+  dietary: { key: string; label: string }[]
   variants: VariantFacts[]
   /** Size and colour values as written, by query key; colours with their swatch. */
   sizes: Map<string, string>
@@ -267,6 +288,16 @@ const toNumber = (value: string | number | undefined): number => {
 /** The product's category: its own (`detail.tag`), else its first collection, else its product type. */
 function categoryOf(product: ListingProduct): string {
   return product.detail?.tag?.trim() || product.collections?.[0]?.trim() || product.productType?.trim() || ''
+}
+
+/** A specification row's value, by its label in any case ("flavor" or "flavour"); empty when it has none. */
+function specOf(product: ListingProduct, labels: readonly string[]): string {
+  return product.detail?.specs?.find((spec) => labels.includes(spec.label.trim().toLowerCase()))?.value.trim() ?? ''
+}
+
+/** A value as a filter lists it: its query key, and its words with a capital first. */
+function valueOf(text: string): { key: string; label: string } {
+  return { key: optionKey(text), label: text.charAt(0).toUpperCase() + text.slice(1) }
 }
 
 function factsOf<P extends ListingProduct>(product: P, index: number): Facts<P> {
@@ -290,6 +321,9 @@ function factsOf<P extends ListingProduct>(product: P, index: number): Facts<P> 
   const listPrice = pool.length ? Math.min(...pool.map((v) => v.price)) : toNumber(product.price)
   const category = categoryOf(product)
   const brand = (product.detail?.brand || product.vendor || '').trim()
+  const flavor = specOf(product, ['flavor', 'flavour'])
+  // "Vegan, gelatin-free and palm-oil-free": one value each.
+  const dietary = specOf(product, ['dietary']).split(/,\s*|\s+and\s+/).map((need) => need.trim()).filter(Boolean)
   return {
     product,
     index,
@@ -297,6 +331,8 @@ function factsOf<P extends ListingProduct>(product: P, index: number): Facts<P> 
     listPrice,
     category: category ? { key: optionKey(category), label: category } : undefined,
     brand: brand ? { key: optionKey(brand), label: brand } : undefined,
+    flavor: flavor ? valueOf(flavor) : undefined,
+    dietary: dietary.map(valueOf),
     variants: facts,
     sizes,
     colors,
@@ -312,6 +348,8 @@ function inRange(price: number, key: string): boolean {
 function matches<P extends ListingProduct>(facts: Facts<P>, filters: ListingFilters, options: ListingOptions<P>): boolean {
   if (filters.category.length && !(facts.category && filters.category.includes(facts.category.key))) return false
   if (filters.brand.length && !(facts.brand && filters.brand.includes(facts.brand.key))) return false
+  if (filters.flavor.length && !(facts.flavor && filters.flavor.includes(facts.flavor.key))) return false
+  if (filters.dietary.length && !facts.dietary.some((need) => filters.dietary.includes(need.key))) return false
   if (filters.price.length && !filters.price.some((key) => inRange(facts.listPrice, key))) return false
   if (filters.fits && options.fits && !options.fits(facts.product)) return false
   if (!filters.size.length && !filters.color.length) return true
@@ -378,6 +416,8 @@ export interface FacetGroup {
 
 export const FACET_LABELS: Readonly<Record<FacetKey, string>> = {
   category: 'Category',
+  flavor: 'Flavor',
+  dietary: 'Dietary',
   size: 'Size',
   color: 'Color',
   price: 'Price',
@@ -478,11 +518,13 @@ function labelFromKey(key: string): string {
 /** Every value each group has across `products`, labelled, in the order the panel lists them. */
 function valuesOf<P extends ListingProduct>(all: Facts<P>[], money: MoneyLabel): Record<FacetKey, Map<string, { label: string; swatch?: string }>> {
   const groups: Record<FacetKey, Map<string, { label: string; swatch?: string }>> = {
-    category: new Map(), size: new Map(), color: new Map(), price: new Map(), brand: new Map(),
+    category: new Map(), flavor: new Map(), dietary: new Map(), size: new Map(), color: new Map(), price: new Map(), brand: new Map(),
   }
   for (const facts of all) {
     if (facts.category && !groups.category.has(facts.category.key)) groups.category.set(facts.category.key, { label: facts.category.label })
     if (facts.brand && !groups.brand.has(facts.brand.key)) groups.brand.set(facts.brand.key, { label: facts.brand.label })
+    if (facts.flavor && !groups.flavor.has(facts.flavor.key)) groups.flavor.set(facts.flavor.key, { label: facts.flavor.label })
+    for (const need of facts.dietary) if (!groups.dietary.has(need.key)) groups.dietary.set(need.key, { label: need.label })
     for (const [key, label] of facts.sizes) if (!groups.size.has(key)) groups.size.set(key, { label })
     for (const [key, color] of facts.colors) {
       const known = groups.color.get(key)
@@ -491,12 +533,14 @@ function valuesOf<P extends ListingProduct>(all: Facts<P>[], money: MoneyLabel):
     }
   }
   groups.size = new Map([...groups.size].sort(([, a], [, b]) => compareSizes(a.label, b.label)))
+  // Flavors read A to Z: a long list a shopper scans for one word.
+  groups.flavor = new Map([...groups.flavor].sort(([, a], [, b]) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' })))
   for (const key of priceRanges(all.map((facts) => facts.listPrice))) groups.price.set(key, { label: priceRangeLabel(key, money) })
   return groups
 }
 
 /**
- * The filter panel for a list: Category, Size, Color, Price and Brand (or the
+ * The filter panel for a list: Category, Flavor, Dietary, Size, Color, Price and Brand (or the
  * groups `options.facets` names, in its order), each with every value the
  * products have and how many products each would list with the other filters as
  * they are (choosing it within its own group adds to the list, so its count

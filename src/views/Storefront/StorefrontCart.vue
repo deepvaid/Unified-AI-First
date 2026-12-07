@@ -11,6 +11,7 @@ import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontDiscountCode from './StorefrontDiscountCode.vue'
 import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
+import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import { useStorefrontDiscount } from './storefrontDiscount'
 import { STOREFRONT } from './storefrontContext'
@@ -32,6 +33,9 @@ import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
 // Checkout waits. After "Order again", a note names what could not be put back.
 // A line on a plan that renews as another product (a starter kit, then refills) says
 // what each later delivery sends and costs; "Then every 3 months" charges that.
+// On a store that shows prices to approved trade buyers only, everyone else gets a short
+// note in place of the cart, asking them to sign in or apply (StorefrontPricesHidden);
+// the lines stay kept, for when they sign in as an approved buyer.
 
 const router = useRouter()
 const storefront = inject(STOREFRONT)!
@@ -50,6 +54,8 @@ const offer = computed(() => storefront.offerFor(total.value))
 const recurring = computed(() => recurringCharges(lines.value, (line) => lineTotal(line, currency.value)))
 
 const formatMoney = storefront.formatMoney
+/** False on a store that shows prices to approved trade buyers only, for everyone else. */
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
 
 // ── Trade ────────────────────────────────────────────────────────────
 const minOrder = computed(() => (storefront.trade.buyer.value ? storefront.trade.settings.value.minOrder : 0))
@@ -142,16 +148,18 @@ function checkout(express?: string): void {
 
     <StorefrontStoreChanged @dismissed="dismissChanged" />
 
-    <p v-if="unavailable.length" class="sf-cart__note" role="status">
+    <StorefrontPricesHidden v-if="!pricesShown" centered class="sf-cart__hidden" />
+
+    <p v-if="pricesShown && unavailable.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
       <span>{{ unavailable.length === 1 ? 'One item from that order is' : 'Some items from that order are' }} no longer available, so we left {{ unavailable.length === 1 ? 'it' : 'them' }} out: {{ unavailable.join(', ') }}.</span>
     </p>
-    <p v-if="planOnly.length" class="sf-cart__note" role="status">
+    <p v-if="pricesShown && planOnly.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
       <span>{{ planOnly.join(', ') }} {{ planOnly.length === 1 ? 'is' : 'are' }} sold on a subscription only, so {{ planOnly.length === 1 ? 'it' : 'they' }} can’t be bought with a trade account; we took {{ planOnly.length === 1 ? 'it' : 'them' }} out of your cart.</span>
     </p>
 
-    <div v-if="!lines.length" class="sf-cart__empty">
+    <div v-if="pricesShown && !lines.length" class="sf-cart__empty">
       <template v-if="storefront.sectionsDrawing.value">
         <p class="sf-cart__empty-title">Your cart is empty</p>
         <StorefrontAnchor href="/collections/all" class="sf-button">Start shopping</StorefrontAnchor>
@@ -162,7 +170,7 @@ function checkout(express?: string): void {
       </template>
     </div>
 
-    <div v-else class="sf-cart__layout">
+    <div v-else-if="pricesShown" class="sf-cart__layout">
       <section class="sf-cart__lines" aria-label="Items in your cart">
         <ul>
           <li v-for="(line, index) in lines" :key="lineKey(line)" class="sf-cart__line">
@@ -283,6 +291,11 @@ function checkout(express?: string): void {
   flex-direction: column;
   align-items: center;
   gap: 20px;
+  padding: 40px 0;
+}
+
+/* In place of the cart, on the empty cart's spacing. */
+.sf-cart__hidden {
   padding: 40px 0;
 }
 

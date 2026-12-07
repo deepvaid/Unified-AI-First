@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   activeFilters, applyFilters, clearFilters, compareSizes, emptyFilters, facetGroups, hasActiveFilters, listProducts,
   listingSorts, noFitText, onlyFacets, parseFacets, parseListingQuery, parsePriceRange, priceRangeLabel, priceRanges, removeFilter,
-  resultCountText, sortProducts, toListingQuery, toggleFilter, withListingQuery,
+  resultCountText, sortProducts, toListingQuery, toggleFilter, withListingQuery, withoutPrices,
 } from '../../src/storefront/facets.ts'
 import type { ListingFilters, ListingProduct } from '../../src/storefront/facets.ts'
 import { vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
@@ -67,7 +67,7 @@ const group = (key: string, list = STORE, f = filters()) => facetGroups(list, f)
 
 test('the URL holds the filters: comma-separated values, written the query way, unknown parts dropped', () => {
   assert.deepEqual(parseListingQuery({ size: 'M,l', color: ['Black', 'heather-gray'], price: '50-100', category: 'Knitwear', sort: 'price-asc' }), {
-    category: ['knitwear'], size: ['m', 'l'], color: ['black', 'heather-gray'], price: ['50-100'], brand: [], fits: true, sort: 'price-asc',
+    category: ['knitwear'], flavor: [], dietary: [], size: ['m', 'l'], color: ['black', 'heather-gray'], price: ['50-100'], brand: [], fits: true, sort: 'price-asc',
   })
   assert.deepEqual(parseListingQuery({}), emptyFilters())
   // A hand-edited URL never breaks the page.
@@ -290,6 +290,9 @@ test('editing the filters', () => {
 test('the sorts on offer, and the result count', () => {
   assert.deepEqual(listingSorts().map((s) => s.label), ['Featured', 'Newest', 'Price, low to high', 'Price, high to low', 'Name, A to Z'])
   assert.equal(listingSorts('search')[0]!.label, 'Most relevant')
+  // Prices hidden (a store that shows them to approved trade buyers only): no sort by price.
+  assert.deepEqual(listingSorts('collection', { prices: false }).map((s) => s.value), ['featured', 'newest', 'name'])
+  assert.deepEqual(listingSorts('search', { prices: false }).map((s) => s.label), ['Most relevant', 'Newest', 'Name, A to Z'])
   const styles = { one: 'style', other: 'styles' }
   assert.equal(resultCountText(20, 20, styles), '20 styles')
   assert.equal(resultCountText(1, 1, styles), '1 style')
@@ -303,4 +306,44 @@ test('a commerce product fits the rules as it is: Vitaheal\'s seed lists in its 
   const products: ListingProduct[] = vitahealProducts()
   assert.deepEqual(ids(listProducts(products, emptyFilters())), ids(products))
   assert.deepEqual(facetGroups(products, emptyFilters()).map((g) => g.key).filter((key) => key === 'size' || key === 'color'), [])
+})
+
+test('a list whose prices are hidden reads no price filter, and a sort by price as the list\'s own order', () => {
+  const asked = parseListingQuery({ size: 'm', price: '50-100', sort: 'price-desc' })
+  assert.deepEqual(withoutPrices(asked), { ...asked, price: [], sort: 'featured' })
+  // Any other sort, and every other filter, stay as they are.
+  const byName = parseListingQuery({ color: 'black', price: '0-50', sort: 'name' })
+  assert.deepEqual(withoutPrices(byName), { ...byName, price: [] })
+  assert.deepEqual(withoutPrices(emptyFilters('newest')), emptyFilters('newest'))
+})
+
+test('Flavor and Dietary read the specification rows: one flavor, a list of dietary needs', () => {
+  const candy = (id: number, flavor: string, dietary: string): ListingProduct => ({
+    id, name: `Candy ${id}`, price: '30.00', inventory: 10,
+    detail: { options: [], variantsList: [], tag: 'Sour', specs: [{ label: 'Flavor', value: flavor }, { label: 'Dietary', value: dietary }] },
+  })
+  const list = [
+    candy(1, 'Raspberry', 'Vegan, gelatin-free and palm-oil-free'),
+    candy(2, 'Strawberry and cream', 'Palm-oil-free'),
+    candy(3, 'Cola', 'Gelatin-free and palm-oil-free'),
+    { ...candy(4, 'Raspberry', ''), detail: { options: [], variantsList: [], specs: [{ label: 'flavour', value: 'Raspberry' }] } },
+  ]
+  const groups = facetGroups(list, emptyFilters(), { facets: parseFacets('category,flavor,dietary') })
+  // Category has one value, so it says nothing; flavors run A to Z, a flavor's own "and" kept whole.
+  assert.deepEqual(groups.map((g) => [g.label, g.values.map((v) => `${v.label} ${v.count}`)]), [
+    ['Flavor', ['Cola 1', 'Raspberry 2', 'Strawberry and cream 1']],
+    ['Dietary', ['Vegan 1', 'Gelatin-free 2', 'Palm-oil-free 3']],
+  ])
+  assert.deepEqual(ids(applyFilters(list, filters({ flavor: ['raspberry'] }))), [1, 4])
+  assert.deepEqual(ids(applyFilters(list, filters({ dietary: ['gelatin-free'] }))), [1, 3])
+  // Either chosen need may match, as in every group; a product without a Dietary row matches none.
+  assert.deepEqual(ids(applyFilters(list, filters({ dietary: ['vegan', 'gelatin-free'] }))), [1, 3])
+  assert.deepEqual(ids(applyFilters(list, filters({ flavor: ['raspberry'], dietary: ['palm-oil-free'] }))), [1])
+  // In the URL, and as chips.
+  const asked = parseListingQuery({ flavor: 'Strawberry and cream', dietary: 'Palm-oil-free' })
+  assert.deepEqual([asked.flavor, asked.dietary], [['strawberry-and-cream'], ['palm-oil-free']])
+  assert.deepEqual(toListingQuery(asked), { flavor: 'strawberry-and-cream', dietary: 'palm-oil-free' })
+  assert.deepEqual(activeFilters(list, asked).map((chip) => chip.removeLabel), ['Remove filter Strawberry and cream', 'Remove filter Palm-oil-free'])
+  // A store whose products have no such rows shows neither group.
+  assert.deepEqual(facetGroups(STORE, emptyFilters()).map((g) => g.key).filter((key) => key === 'flavor' || key === 'dietary'), [])
 })

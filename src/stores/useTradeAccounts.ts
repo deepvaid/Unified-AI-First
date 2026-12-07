@@ -11,7 +11,7 @@ import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/b2b/applications'
 import type { ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
-import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings } from '@/b2b/settings'
+import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
 import type { TradeSettings } from '@/b2b/settings'
 
 // Trade accounts: each store's settings, and the applications businesses sent it.
@@ -64,7 +64,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   const keptSettings = keepPerChannel('trade-settings', 1, isTradeSettings, {
     read: settingsFor,
     take: (channelId, saved) => {
-      settings.value[channelId] = saved ?? seededSettings(demoChannelRecord(channelId))
+      settings.value[channelId] = saved ? savedSettings(saved) : seededSettings(demoChannelRecord(channelId))
     },
   })
   const keptApplications = keepPerChannel('trade-applications', 1, rules.isApplicationList, {

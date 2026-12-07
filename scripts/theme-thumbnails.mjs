@@ -36,6 +36,7 @@ const STORES = [
   { slug: 'torqline', accountId: '2000290', channelId: 'torqline-demo' },
   { slug: 'lumos', accountId: '2000290', channelId: 'lumos-demo' },
   { slug: 'aurora', accountId: '2000290', channelId: 'aurora-demo' },
+  { slug: 'hallonvik', accountId: '2000290', channelId: 'hallonvik-demo' },
 ].filter((store) => !ONLY || ONLY.includes(store.slug))
 
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {

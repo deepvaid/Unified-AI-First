@@ -18,6 +18,7 @@ import StorefrontAnchor from '../StorefrontAnchor.vue'
 import StorefrontDrawer from '../StorefrontDrawer.vue'
 import StorefrontFitBanner from '../StorefrontFitBanner.vue'
 import StorefrontPayMark from '../StorefrontPayMark.vue'
+import StorefrontPricesHidden from '../StorefrontPricesHidden.vue'
 import StorefrontSizeGuide from '../StorefrontSizeGuide.vue'
 import StorefrontVariantPicker from '../StorefrontVariantPicker.vue'
 import { chromeSettings, flag } from '../sections/sectionSettings'
@@ -54,6 +55,11 @@ import StorefrontProductRows from './StorefrontProductRows.vue'
 // On a store with a wishlist (Lumos) a heart beside Add to cart saves the product: a toggle
 // button (`aria-pressed`) with one name, and what it did is said politely.
 //
+// On a store that shows prices to approved trade buyers only, everyone else gets the buy
+// box without its price, Add to cart, Buy now or payment marks: StorefrontPricesHidden asks
+// them to sign in or apply instead (the wishlist heart stays beside it), with "Sold out"
+// above it when the choice cannot be bought.
+//
 // Section settings: galleryLayout ('Stacked' | 'Thumbnails'), imageRatio ('Portrait' |
 // 'Square' | 'Landscape'), sizeGuide (true unless false), fitment (false unless true).
 
@@ -69,6 +75,8 @@ const storefront = inject(STOREFRONT)!
 const cart = useStorefrontCartStore()
 
 const channelId = computed(() => storefront.channel.value.id)
+/** False on a store that shows prices to approved trade buyers only, for everyone else. */
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
 const options = computed(() => props.product.detail?.options ?? [])
 const settings = computed(() => props.section.settings)
 const galleryLayout = computed(() => (settings.value.galleryLayout === 'Stacked' ? 'Stacked' : 'Thumbnails'))
@@ -277,7 +285,7 @@ watch(stickyHeader, placeInfo)
 
       <StorefrontFitBanner v-if="showFit" :state="fit" :vehicle="storefront.vehicle.value" :detail="fitRows" />
 
-      <div class="sf-pm__price">
+      <div v-if="pricesShown" class="sf-pm__price">
         <StorefrontProductPrice
           v-if="usualPrice"
           :price="storefront.formatMoney(asMoney(price.price))"
@@ -323,8 +331,12 @@ watch(stickyHeader, placeInfo)
       </p>
 
       <div class="sf-pm__actions" data-sf-clear>
+        <!-- Without Add to cart, the one place this buy box says the choice cannot be bought. -->
+        <p v-if="!pricesShown && soldOut" class="sf-pm__soldout">Sold out</p>
         <div class="sf-pm__buy">
+          <StorefrontPricesHidden v-if="!pricesShown" class="sf-pm__hidden" />
           <button
+            v-else
             type="button"
             class="sf-button sf-button--block sf-pm__add"
             :class="{ 'is-sold-out': soldOut }"
@@ -346,7 +358,7 @@ watch(stickyHeader, placeInfo)
             <v-icon size="20" aria-hidden="true">heart</v-icon>
           </button>
         </div>
-        <button v-if="!soldOut" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
+        <button v-if="!soldOut && pricesShown" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
           Buy now
         </button>
       </div>
@@ -357,7 +369,7 @@ watch(stickyHeader, placeInfo)
         <StorefrontAnchor href="/cart-page" class="sf-pm__view-cart">View cart ({{ cart.count(channelId) }})</StorefrontAnchor>
       </div>
 
-      <div v-if="offer.acceptedMarks.length" class="sf-pm__trust">
+      <div v-if="offer.acceptedMarks.length && pricesShown" class="sf-pm__trust">
         <p class="sf-pm__secure">
           <v-icon size="16" aria-hidden="true">lock</v-icon>
           {{ offer.cardsVia === 'maropay' ? 'Secure checkout with Maropay' : 'Secure checkout' }}
@@ -509,13 +521,20 @@ watch(stickyHeader, placeInfo)
   cursor: not-allowed;
 }
 
+.sf-pm__soldout {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* Add to cart, with the wishlist heart beside it on a store that has one. */
 .sf-pm__buy {
   display: flex;
   gap: 10px;
 }
 
-.sf-pm__buy .sf-pm__add {
+.sf-pm__buy .sf-pm__add,
+.sf-pm__buy .sf-pm__hidden {
   flex: 1 1 auto;
   min-width: 0;
 }

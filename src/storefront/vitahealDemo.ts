@@ -979,6 +979,8 @@ export function vitahealSubscriptionOrders(today: string): Order[] {
 
 export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
   enabled: true,
+  // A shop for everyone that also sells to trade: every shopper sees prices.
+  access: 'everyone',
   defaultGroup: WHOLESALE_GROUP,
   requiredFields: ['phone', 'taxId'],
   terms: {

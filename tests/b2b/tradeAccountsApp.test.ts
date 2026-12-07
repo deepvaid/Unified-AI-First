@@ -100,7 +100,8 @@ test('on load Vitaheal has trade accounts on, five applications and its price li
   await settle()
   assert.deepEqual(plain(app.trade.settingsFor(VH)), plain(VITAHEAL_TRADE_SETTINGS))
   assert.deepEqual(app.trade.applicationsFor(VH).map((a) => a.status), ['Pending', 'Pending', 'Info requested', 'Approved', 'Rejected'])
-  assert.equal(app.trade.pendingCount, 2)
+  // Vitaheal's two, and the two the candy wholesaler Hallonvik is seeded with.
+  assert.equal(app.trade.pendingCount, 4)
   assert.equal(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)?.customerGroup, 'Wholesale')
   assert.equal(app.trade.buyerFor(VH, 'ava.brown@example.com'), undefined)
   // The other stores: off, with no applications.
@@ -129,7 +130,7 @@ test('an application sent on the storefront is saved for the store; the same ema
   assert.equal(sent.application.termsVersion, '2026-12')
   assert.match(sent.application.id, /^ta-[a-z0-9]+-\d+$/)
   assert.equal(shop.trade.applicationsFor(VH)[0]?.id, sent.application.id)
-  assert.equal(shop.trade.pendingCount, 3)
+  assert.equal(shop.trade.pendingCount, 5)
   await settle()
   assert.deepEqual(keptKeys(), [APPLICATIONS_KEY])
   // The tab it was sent in is told too (an admin testing the form in its own tab).
@@ -162,7 +163,7 @@ test('the admin tab hears of an application sent in the storefront tab, and its 
   fromAnotherTab(APPLICATIONS_KEY, saved)
   await settle()
   assert.equal(admin.trade.applicationById(sent.application.id)?.status, 'Pending')
-  assert.equal(admin.trade.pendingCount, 3)
+  assert.equal(admin.trade.pendingCount, 5)
   assert.deepEqual(plain(tradeNotes(admin).map(({ id, title, to, read }) => ({ id, title, to, read }))), [{
     id: `trade-app-${sent.application.id}`,
     title: 'New trade account application from Summit Yoga Studio LLC on Vitaheal (demo)',
@@ -206,7 +207,7 @@ test('the merchant\'s actions carry the name of who is signed in, and reach the 
   const gymNow = admin.trade.applicationById(gym)!
   assert.deepEqual(gymNow.timeline.slice(0, 3).map((e) => [e.by, e.actor]), [[name, 'merchant'], [name, 'merchant'], [name, 'merchant']])
   assert.deepEqual([gymNow.status, gymNow.reviewer, gymNow.internalNotes[0]?.by], ['Info requested', 'Maja Lindqvist', name])
-  assert.equal(admin.trade.pendingCount, 1, 'the reopened pharmacy')
+  assert.equal(admin.trade.pendingCount, 3, 'the reopened pharmacy, and Hallonvik\'s two')
   await settle()
   const saved = memory.get(APPLICATIONS_KEY)!
 
@@ -273,7 +274,8 @@ test('contacts follow the saved applications: the seeded buyer has one on load, 
   await settle()
   assert.deepEqual(facts(later, 'marcus.reed@example.com'), ['Marcus', 'Reed', 'Riverbend Strength', ['Wholesale']])
   assert.deepEqual(facts(later, VITAHEAL_TRADE_BUYER_EMAIL)?.[3], ['Wholesale'])
-  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 2)
+  // With Hallonvik's seeded buyer.
+  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 3)
 
   // Another tab revokes one: this tab hears of it and the tag comes off; the contact stays.
   const other = startApp(saved)

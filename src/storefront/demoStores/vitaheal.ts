@@ -198,6 +198,7 @@ export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
     description: 'Navy on white with Figtree. A supplements store priced in US dollars, with subscribe-and-save plans, stories and shop-by-goal tiles.',
     thumbnail: `${VITAHEAL_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'health',
   build(ctx) {
     const home = homeSnapshot(ctx)
     return ctx.home ? home : rehome(home, ctx)

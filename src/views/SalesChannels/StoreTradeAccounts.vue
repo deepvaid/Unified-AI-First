@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, copySettings } from '@/b2b/settings'
+import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, copySettings } from '@/b2b/settings'
 import type { OptionalTradeField, TradeSettings } from '@/b2b/settings'
 import { canApplyTheme } from '@/storefront/demoStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -17,7 +17,9 @@ import MpFormSection from '@/components/MpFormSection.vue'
 // store at trade prices, what the application asks, and what an approved buyer
 // gets. The applications themselves are reviewed in CDP › Wholesale
 // Applications; the prices come from a price list that targets the customer group.
-// The rules are in src/b2b/settings.ts.
+// "Who can see prices and order" makes a wholesale-only store: everyone else sees the
+// catalogue without prices and is asked to sign in or apply. The rules are in
+// src/b2b/settings.ts.
 
 const route = useRoute()
 const toast = useToast()
@@ -48,6 +50,10 @@ watch(channelId, (id) => {
 }, { immediate: true })
 
 const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.defaultGroup])])
+/** What shoppers see with the choice made. */
+const accessHint = computed(() => (form.value.access === 'approved'
+  ? 'Shoppers see your products, pictures and descriptions without prices, and are asked to sign in or apply for a trade account. Only approved trade buyers who are signed in see prices and can order.'
+  : 'Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices.'))
 
 const wholeNumber = (value: unknown, least: number): boolean => Number.isInteger(Number(value)) && String(value).trim() !== '' && Number(value) >= least
 const errors = computed(() => {
@@ -163,6 +169,13 @@ function save(): void {
         />
 
         <MpFormSection title="Approved buyers" :heading-level="2" />
+        <MpFormField label="Who can see prices and order" :hint="accessHint" class="mp-form-grid__full">
+          <template #default="{ labelId, descriptionId }">
+            <v-radio-group v-model="form.access" :aria-labelledby="labelId" :aria-describedby="descriptionId">
+              <v-radio v-for="option in TRADE_ACCESS_OPTIONS" :key="option.value" :value="option.value" :label="option.label" />
+            </v-radio-group>
+          </template>
+        </MpFormField>
         <v-select
           v-model="form.defaultGroup"
           :items="groupOptions"

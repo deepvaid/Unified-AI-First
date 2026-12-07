@@ -27,6 +27,13 @@ export interface StorefrontTrade {
   discount: ComputedRef<number>
   /** The buyer may pay by bank transfer: the store's setting is on. False for everyone else. */
   bankTransfer: ComputedRef<boolean>
+  /**
+   * The shopper sees prices and can order (./storefrontTrade.ts pricesShownOn): true unless the
+   * store shows them to approved trade buyers only and this shopper is not one. While false, no
+   * page shows a price, an add to cart, a price filter or sort, an express button or a payment
+   * mark; StorefrontPricesHidden asks the shopper to sign in or apply instead.
+   */
+  pricesShown: ComputedRef<boolean>
 }
 
 /** What StorefrontLayout shares with the storefront pages it frames. */

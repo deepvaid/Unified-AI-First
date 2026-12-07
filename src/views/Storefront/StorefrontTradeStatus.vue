@@ -159,7 +159,9 @@ watch(() => props.application.status, () => {
     <!-- ── Trade access taken back ────────────────────────────── -->
     <template v-else-if="status.key === 'closed'">
       <p class="sf-trade__text">
-        Trade prices are off. Your trade account was closed on {{ day(application.revoked!.at) }}, so you now see the store’s usual prices.
+        <!-- A store that shows prices to approved trade buyers only shows this shopper none now. -->
+        <template v-if="settings.access === 'approved'">Your trade account was closed on {{ day(application.revoked!.at) }}, so this store no longer shows you its prices.</template>
+        <template v-else>Trade prices are off. Your trade account was closed on {{ day(application.revoked!.at) }}, so you now see the store’s usual prices.</template>
       </p>
     </template>
 

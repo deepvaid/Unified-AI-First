@@ -21,7 +21,7 @@ import type { PackShape } from '../packShot.ts'
 import type { TemplateType, ThemeSection, ThemeStyles } from '../themeSections.ts'
 
 /** The demo stores, each also a theme in the library. A new one is added here and to DEMO_STORES. */
-export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora'
+export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'hallonvik'
 
 /**
  * Set on a web store that can take a theme from the library: the three demo
@@ -36,7 +36,7 @@ export interface StoreBlueprintRef {
 }
 
 /** The chatbot knowledge a store's assistant answers with (src/chatbot/assistantProfiles.ts). */
-export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home'
+export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home' | 'confectionery'
 
 /** What a store sells and shows, for docs, tests and the theme card. Features switch on from the data itself. */
 export interface StoreCapabilities {
@@ -177,6 +177,9 @@ export interface AdminFacts {
   timezone: string
 }
 
+/** The industry a theme is for: what the theme library filters by (THEME_INDUSTRY_LABELS in index.ts names each). */
+export type ThemeIndustry = 'health' | 'apparel' | 'automotive' | 'home' | 'outdoor' | 'food'
+
 /** How the theme shows in the library. */
 export interface ThemeCard {
   name: string
@@ -201,6 +204,8 @@ export interface DemoStoreBlueprint {
   photoDir: string
   capabilities: StoreCapabilities
   card: ThemeCard
+  /** The industry the theme library files it under; `card.kind` stays the line its card prints. */
+  industry: ThemeIndustry
   /** The drawing a product saved without photos gets in this store. Absent: a can (Vitaheal's supplements). */
   packShot?: { shape: PackShape }
   /** Vitaheal only: the ids it was seeded with before the id blocks existed, kept on its home channel. */

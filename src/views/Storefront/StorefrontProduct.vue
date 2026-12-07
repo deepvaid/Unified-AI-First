@@ -16,6 +16,7 @@ import StorefrontClaimBadges from './StorefrontClaimBadges.vue'
 import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontNotFound from './StorefrontNotFound.vue'
 import StorefrontPayMark from './StorefrontPayMark.vue'
+import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontProductCard from './StorefrontProductCard.vue'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
 import StorefrontRating from './StorefrontRating.vue'
@@ -58,6 +59,10 @@ import StorefrontProductRows from './product/StorefrontProductRows.vue'
 // follow the template's "Show reviews" setting. A kit (a product with components)
 // lists what is in it under the stock line, with what it saves against buying the
 // parts one by one when their prices add up to more.
+//
+// On a store that shows prices to approved trade buyers only, everyone else sees the
+// pictures, the description, the rows and the reviews, but no price, plan, Add to cart,
+// express button or payment mark: StorefrontPricesHidden asks them to sign in or apply.
 
 const route = useRoute()
 const router = useRouter()
@@ -67,6 +72,8 @@ const commerce = useCommerceStore()
 const cart = useStorefrontCartStore()
 
 const channelId = computed(() => storefront.channel.value.id)
+/** False on a store that shows prices to approved trade buyers only, for everyone else. */
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
 const product = computed(() => productFromHandle(commerce.products, channelId.value, String(route.params.handle ?? '')))
 const currency = computed(() => storefront.currency.value)
 const asMoney = (decimal: string) => parseDecimal(decimal, currency.value)
@@ -284,28 +291,30 @@ function buyNow(methodId: string): void {
         <p v-if="subtitle" class="sf-pdp__subtitle">{{ subtitle }}</p>
         <StorefrontRating v-if="rating" class="sf-pdp__rating" :average="rating.average" :count="rating.count" />
         <StorefrontClaimBadges v-if="badges.length" :badges="badges" :label="`${product.name} badges`" />
-        <p v-if="usual" class="sf-pdp__price">
-          <span class="sf-pdp__trade">Trade price</span>
-          {{ shownPrice?.from ? 'from ' : '' }}{{ formatMoney(unit) }}
-          <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
-        </p>
-        <p v-else-if="was" class="sf-pdp__price">
-          <span class="sf-pdp__sr">Sale price </span>{{ formatMoney(unit) }}
-          <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(was) }}</s>
-        </p>
-        <p v-else class="sf-pdp__price"><template v-if="shownPrice?.from">From </template>{{ formatMoney(unit) }}</p>
+        <template v-if="pricesShown">
+          <p v-if="usual" class="sf-pdp__price">
+            <span class="sf-pdp__trade">Trade price</span>
+            {{ shownPrice?.from ? 'from ' : '' }}{{ formatMoney(unit) }}
+            <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
+          </p>
+          <p v-else-if="was" class="sf-pdp__price">
+            <span class="sf-pdp__sr">Sale price </span>{{ formatMoney(unit) }}
+            <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(was) }}</s>
+          </p>
+          <p v-else class="sf-pdp__price"><template v-if="shownPrice?.from">From </template>{{ formatMoney(unit) }}</p>
 
-        <p v-if="offer.payIn4.labels.length" class="sf-pdp__instalments">
-          <span>or 4 interest-free payments of <strong>{{ formatMoney(offer.payIn4.amount) }}</strong> with</span>
-          <template v-for="(label, index) in offer.payIn4.labels" :key="label">
-            <span v-if="index" class="sf-muted">or</span>
-            <StorefrontPayMark :mark="label" />
-          </template>
-        </p>
-        <p v-if="offer.monthly.labels.length" class="sf-pdp__instalments">
-          <span>or from <strong>{{ formatMoney(offer.monthly.amount) }}/mo</strong> with</span>
-          <StorefrontPayMark v-for="label in offer.monthly.labels" :key="label" :mark="label" />
-        </p>
+          <p v-if="offer.payIn4.labels.length" class="sf-pdp__instalments">
+            <span>or 4 interest-free payments of <strong>{{ formatMoney(offer.payIn4.amount) }}</strong> with</span>
+            <template v-for="(label, index) in offer.payIn4.labels" :key="label">
+              <span v-if="index" class="sf-muted">or</span>
+              <StorefrontPayMark :mark="label" />
+            </template>
+          </p>
+          <p v-if="offer.monthly.labels.length" class="sf-pdp__instalments">
+            <span>or from <strong>{{ formatMoney(offer.monthly.amount) }}/mo</strong> with</span>
+            <StorefrontPayMark v-for="label in offer.monthly.labels" :key="label" :mark="label" />
+          </p>
+        </template>
 
         <p class="sf-pdp__stock" :class="{ 'sf-pdp__stock--out': !available }">
           <span class="sf-pdp__dot" aria-hidden="true" />
@@ -317,50 +326,53 @@ function buyNow(methodId: string): void {
           <ul class="sf-pdp__kit-list">
             <li v-for="part in kitParts" :key="part.productId">{{ kitPartLabel(part) }}</li>
           </ul>
-          <p v-if="kitSave" class="sf-pdp__kit-save">You save {{ formatMoney(kitSave) }} compared with buying each one on its own.</p>
+          <p v-if="kitSave && pricesShown" class="sf-pdp__kit-save">You save {{ formatMoney(kitSave) }} compared with buying each one on its own.</p>
         </section>
 
         <StorefrontVariantPicker v-if="hasChoice && !tied" :key="product.id" ref="picker" v-model="selection" :product="product" />
         <p v-else-if="tied" class="sf-pdp__tied">On this plan: {{ tied.title }}</p>
 
-        <StorefrontPurchaseOptions v-if="options.some((o) => o.plan)" v-model="optionId" :options="options" :format-money="formatMoney" :renewals="renewals" />
+        <StorefrontPricesHidden v-if="!pricesShown" />
+        <template v-else>
+          <StorefrontPurchaseOptions v-if="options.some((o) => o.plan)" v-model="optionId" :options="options" :format-money="formatMoney" :renewals="renewals" />
 
-        <p v-if="planOnly" class="sf-pdp__plan-only">
-          <v-icon size="18" aria-hidden="true">info</v-icon>
-          <span>{{ product.name }} {{ planOnlyText }}</span>
-        </p>
-        <div v-else class="sf-pdp__buy">
-          <div class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
-            <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || !available" @click="qty--">
-              <v-icon size="16">minus</v-icon>
-            </button>
-            <input v-model.number="qty" type="number" inputmode="numeric" min="1" :max="MAX_QTY" aria-label="Quantity" :disabled="!available">
-            <button type="button" aria-label="Increase quantity" :disabled="qty >= MAX_QTY || !available" @click="qty++">
-              <v-icon size="16">plus</v-icon>
+          <p v-if="planOnly" class="sf-pdp__plan-only">
+            <v-icon size="18" aria-hidden="true">info</v-icon>
+            <span>{{ product.name }} {{ planOnlyText }}</span>
+          </p>
+          <div v-else class="sf-pdp__buy">
+            <div class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
+              <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || !available" @click="qty--">
+                <v-icon size="16">minus</v-icon>
+              </button>
+              <input v-model.number="qty" type="number" inputmode="numeric" min="1" :max="MAX_QTY" aria-label="Quantity" :disabled="!available">
+              <button type="button" aria-label="Increase quantity" :disabled="qty >= MAX_QTY || !available" @click="qty++">
+                <v-icon size="16">plus</v-icon>
+              </button>
+            </div>
+            <button type="button" class="sf-button sf-pdp__add" :disabled="!available" @click="addToCart">
+              {{ !available ? 'Sold out' : option?.plan ? 'Add subscription to cart' : 'Add to cart' }}
             </button>
           </div>
-          <button type="button" class="sf-button sf-pdp__add" :disabled="!available" @click="addToCart">
-            {{ !available ? 'Sold out' : option?.plan ? 'Add subscription to cart' : 'Add to cart' }}
-          </button>
-        </div>
-        <p v-if="added" class="sf-pdp__added" role="status">
-          <v-icon size="18">circle-check</v-icon>
-          <span>Added to your cart.</span>
-          <StorefrontAnchor href="/cart-page">View cart ({{ cart.count(channelId) }})</StorefrontAnchor>
-        </p>
+          <p v-if="added" class="sf-pdp__added" role="status">
+            <v-icon size="18">circle-check</v-icon>
+            <span>Added to your cart.</span>
+            <StorefrontAnchor href="/cart-page">View cart ({{ cart.count(channelId) }})</StorefrontAnchor>
+          </p>
 
-        <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
-        <div v-if="offer.express.length && available && !option?.plan && !planOnly" class="sf-pdp__express">
-          <p class="sf-or">or buy now with</p>
-          <StorefrontExpressButtons :methods="offer.express" @pick="buyNow" />
-        </div>
+          <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
+          <div v-if="offer.express.length && available && !option?.plan && !planOnly" class="sf-pdp__express">
+            <p class="sf-or">or buy now with</p>
+            <StorefrontExpressButtons :methods="offer.express" @pick="buyNow" />
+          </div>
 
-        <div v-if="offer.methods.length" class="sf-pdp__trust">
-          <p class="sf-pdp__secure"><v-icon size="16">lock</v-icon> {{ offer.cardsVia === 'maropay' ? 'Secure checkout with Maropay' : 'Secure checkout' }}</p>
-          <ul class="sf-marks" aria-label="Ways to pay">
-            <li v-for="mark in offer.acceptedMarks" :key="mark"><StorefrontPayMark :mark="mark" /></li>
-          </ul>
-        </div>
+          <div v-if="offer.methods.length" class="sf-pdp__trust">
+            <p class="sf-pdp__secure"><v-icon size="16">lock</v-icon> {{ offer.cardsVia === 'maropay' ? 'Secure checkout with Maropay' : 'Secure checkout' }}</p>
+            <ul class="sf-marks" aria-label="Ways to pay">
+              <li v-for="mark in offer.acceptedMarks" :key="mark"><StorefrontPayMark :mark="mark" /></li>
+            </ul>
+          </div>
+        </template>
 
         <template v-if="showsRows">
           <StorefrontProductRows :rows="rows" />

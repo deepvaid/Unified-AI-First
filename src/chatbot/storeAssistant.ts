@@ -16,7 +16,9 @@
  * (partsAnswers.ts); a furniture and home store's adds a piece's size against the
  * shopper's space, materials, care, assembly, warranty and delivery (homeAnswers.ts).
  * A product whose page lists supplement facts and directions is also asked what is in
- * it and how to take it (supplementAnswers.ts).
+ * it and how to take it (supplementAnswers.ts). A candy wholesaler's adds a product's
+ * allergens, ingredients, case pack and shelf life, the minimum order and how to open a
+ * trade account (candyAnswers.ts).
  *
  * Pure, with relative `.ts` imports only, so `npm run test:chatbot` runs a whole
  * conversation in Node. The builder's preview keeps its own stand-in
@@ -41,6 +43,7 @@ import type { HomeTurn } from './homeAnswers.ts'
 import { partsAnswer, partsCaution, withoutPartWords } from './partsAnswers.ts'
 import type { PartsTurn } from './partsAnswers.ts'
 import { supplementAnswer } from './supplementAnswers.ts'
+import { candyAnswer } from './candyAnswers.ts'
 import { bestEntry, hits, keywords } from './previewResponder.ts'
 import type { PreviewEntry } from './previewResponder.ts'
 
@@ -198,6 +201,16 @@ export function assistantProduct(product: StoreProductFields, url?: string): Ass
   }
 }
 
+/**
+ * A product as the assistant reads it on a store that shows prices to approved trade
+ * buyers only, for everyone else: without its price or its variants' prices, so no
+ * answer names one (a price limit then leaves it in, as a product without a price).
+ */
+export function withoutPrice(product: AssistantProduct): AssistantProduct {
+  const { price: _price, variants, ...rest } = product
+  return variants ? { ...rest, variants: variants.map(({ price: _variantPrice, ...variant }) => variant) } : rest
+}
+
 export interface AssistantOrder {
   id: number
   /** "#20007" */
@@ -266,6 +279,13 @@ export interface AssistantContext {
   vehicle?: Vehicle | null
   /** How the store writes a price (54.99 → "$54.99"). Unset: US dollars. */
   formatPrice?: (amount: number) => string
+  /**
+   * The store's trade accounts, as a candy wholesaler's assistant answers about them: the
+   * least a trade order must come to, as the store writes it ("$500.00"; null: no minimum),
+   * whether it takes applications, whether the shopper is an approved trade buyer, and
+   * whether they see the store's prices. Unset: the store says nothing about trade accounts.
+   */
+  trade?: { minOrder: string | null; applying: boolean; approved: boolean; pricesShown: boolean }
 }
 
 /** A question waiting for the shopper to say who they are. */
@@ -660,6 +680,13 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
     const elsewhere = ORDER.test(text) || SUBSCRIPTION.test(text) || PROMOTION.test(text) || HUMAN.test(text)
     const answer = partsAnswer(message, ctx, state, profile, elsewhere)
     if (answer) return fitted(answer)
+  }
+
+  // ── A candy wholesaler: the minimum order, a trade account, a hidden price, and what a product's label says ──
+  // Delivery, returns and payment are the store's pages' to answer.
+  if (profile.confectionery && !POLICY.test(text)) {
+    const answer = candyAnswer(message, ctx, state, profile.confectionery)
+    if (answer) return turn(answer.replies, answer.productId ? { productId: answer.productId } : {})
   }
 
   // ── A store that sells no subscriptions says so, and "next delivery" is an order ──

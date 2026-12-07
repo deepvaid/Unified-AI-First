@@ -23,6 +23,7 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { announce } from './storefrontAnnouncer'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
 import type { StorefrontContext } from './storefrontContext'
+import { storefrontTrade } from './storefrontTrade'
 import { northfold } from './storefrontStoryFixtures'
 
 // The product-list stories (StorefrontProductListing, its card, filters and quick add)
@@ -85,6 +86,8 @@ const context = {
   fitOf: () => 'unknown',
   chooseVehicle: () => {},
   wishlist: computed(() => false),
+  // As the layout reads them: the store's trade accounts, and nobody signed in unless the story signs someone in.
+  trade: storefrontTrade(() => CHANNEL.id),
 } as unknown as StorefrontContext
 
 /**
@@ -146,6 +149,7 @@ function torqlineContext(vehicle: Vehicle | null): StorefrontContext {
     fitOf: (product: FitmentProduct) => fitState(product, vehicle),
     // The layout's vehicle drawer is not drawn here; the header and product stories show it.
     chooseVehicle: () => announce('The vehicle selector opens here.'),
+    trade: storefrontTrade(() => TORQLINE_CHANNEL.id),
   } as unknown as StorefrontContext
 }
 
@@ -218,6 +222,7 @@ const lumosContext = {
   link: (href: string) => (/^[a-z][a-z0-9+.-]*:/i.test(href) ? href : href === '/' ? LUMOS_BASE : `${LUMOS_BASE}${href.startsWith('/') ? '' : '/'}${href}`),
   sizeCharts: computed(() => []),
   wishlist: computed(() => true),
+  trade: storefrontTrade(() => LUMOS_CHANNEL.id),
 } as unknown as StorefrontContext
 
 /** Lumos's page around a story: its theme's colours, fonts, corners and controls, as StorefrontLayout gives them. */

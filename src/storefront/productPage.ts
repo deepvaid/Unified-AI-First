@@ -377,6 +377,16 @@ export function supplementFactsOf(facts: SupplementFacts | undefined): Supplemen
   return { servingSize: facts.servingSize.trim(), servingsPerContainer: facts.servingsPerContainer.trim(), rows, footnote: facts.footnote.trim() }
 }
 
+/**
+ * The specification labels a specifications row names for itself, in its order: its
+ * `labels` setting, comma-separated ("Allergens, May contain, Ingredients"). None when it
+ * names none. Compared without case.
+ */
+function specLabelsOf(block: RowBlock): string[] {
+  const value = block.settings.labels
+  return typeof value === 'string' ? value.split(',').map((label) => label.trim().toLowerCase()).filter(Boolean) : []
+}
+
 /** Questions with their answers, trimmed; one without either is left out. */
 function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
   return (faq ?? [])
@@ -391,6 +401,11 @@ function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
  * a facts panel, say). A product-detail section without rows gets the description,
  * then a supplement's facts, ingredients, directions, warnings and FAQ, each only when
  * the product has it. `vehicle` marks the shopper's rows in a part's compatibility table.
+ *
+ * A specifications row shows every spec, unless the template splits them: a row whose
+ * `labels` setting names some ("Allergens, May contain") shows those, in that order, and
+ * a specifications row without `labels` shows the rest (Hallonvik puts the allergens in
+ * a row of their own this way).
  */
 export function productRows(
   blocks: readonly RowBlock[] | undefined,
@@ -400,6 +415,7 @@ export function productRows(
   const rows = (blocks ?? []).filter((block) => block.kind === 'collapsible-row')
   const wanted: RowBlock[] = rows.length ? rows : DEFAULT_ROWS
   const detail = product.detail ?? {}
+  const claimed = new Set(wanted.filter((block) => rowSource(block.settings.source ?? block.settings.content) === 'specs').flatMap(specLabelsOf))
   return wanted.flatMap((block): ProductRow[] => {
     const source = rowSource(block.settings.source ?? block.settings.content)
     const written = typeof block.settings.title === 'string' ? block.settings.title.trim() : ''
@@ -431,11 +447,16 @@ export function productRows(
           { label: 'Made in', value: detail.countryOfOrigin?.trim() ?? '' },
         ].filter((fact) => fact.value)
         break
-      case 'specs':
-        row.specs = (detail.specs ?? [])
+      case 'specs': {
+        const specs = (detail.specs ?? [])
           .map((spec) => ({ label: spec.label.trim(), value: spec.value.trim() }))
           .filter((spec) => spec.label && spec.value)
+        const own = specLabelsOf(block)
+        row.specs = own.length
+          ? own.flatMap((label) => specs.filter((spec) => spec.label.toLowerCase() === label))
+          : specs.filter((spec) => !claimed.has(spec.label.toLowerCase()))
         break
+      }
       case 'fitment':
         if (detail.fitment?.universal) row.paragraphs = [UNIVERSAL_FIT_TEXT]
         else row.fitment = fitmentTable(detail.fitment, opts.vehicle)

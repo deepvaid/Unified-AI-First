@@ -28,13 +28,14 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 // A store that takes trade accounts adds "Trade accounts" (the apply page) beside the
 // copyright in every drawing, and "Quick order" for an approved trade buyer. They come
 // from the store's trade settings, not its chrome, so a store without them shows nothing.
+// A store that shows prices to approved trade buyers only shows everyone else no ways to pay.
 
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
 
 const chrome = computed(() => storefront.chrome.value)
 const minimal = computed(() => route.meta.minimalChrome === true)
-const footerMarks = computed(() => storefront.offerFor(money(0, storefront.currency.value)).acceptedMarks)
+const footerMarks = computed(() => (storefront.trade.pricesShown.value ? storefront.offerFor(money(0, storefront.currency.value)).acceptedMarks : []))
 /** The store's trade links: the apply page while trade accounts are on, and quick order for an approved buyer. */
 const tradeLinks = computed(() => [
   ...(storefront.trade.settings.value.enabled ? [{ label: 'Trade accounts', href: '/trade/apply' }] : []),

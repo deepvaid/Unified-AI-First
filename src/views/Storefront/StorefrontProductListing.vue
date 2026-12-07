@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { Product } from '@/stores/useCommerce'
 import {
   activeFilters, clearFilters, emptyFilters, facetGroups, listProducts, listingSorts, noFitText, onlyFacets, parseListingQuery,
-  resultCountText, toListingQuery, toggleFilter, withListingQuery,
+  resultCountText, toListingQuery, toggleFilter, withListingQuery, withoutPrices,
 } from '@/storefront/facets'
 import type { ActiveFilter, FacetKey, ListingFilters, ListingSort } from '@/storefront/facets'
 import { vehicleLabel } from '@/storefront/fitment'
@@ -34,6 +34,9 @@ import { STOREFRONT } from './storefrontContext'
 // parts that fit", on until the URL says `fits=0`; without a vehicle it asks for
 // one. When the vehicle leaves nothing, the list says so ("No parts fit your 2015
 // Honda Civic in Brakes") and offers every part there, or another vehicle.
+//
+// On a store that shows prices to approved trade buyers only, everyone else gets no
+// price filter and no sort by price (withoutPrices), and cards without prices.
 
 const props = withDefaults(defineProps<{
   /** Everything the page lists, in its own order (the collection's, or the search's best match first). */
@@ -64,16 +67,20 @@ const uid = useId()
 
 const money = computed(() => ({ currency: storefront.currency.value, locale: storefront.channel.value.webStore?.locale }))
 const noun = computed(() => listingNoun(props.products))
-const sorts = computed(() => listingSorts(props.page))
+/** False on a store that shows prices to approved trade buyers only, for everyone else: no price filter or sort then. */
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
+const sorts = computed(() => listingSorts(props.page, { prices: pricesShown.value }))
 
 /**
  * The filters and sort the URL asks for; the ones the template turns off are not read (the fits
- * switch always is), nor a filter whose group the template leaves out (`facets`).
+ * switch always is), nor a filter whose group the template leaves out (`facets`), nor a price
+ * filter or sort while prices are hidden.
  */
 const filters = computed<ListingFilters>(() => {
   const asked = parseListingQuery(route.query)
   const kept = props.settings.filters ? onlyFacets(asked, props.settings.facets) : { ...emptyFilters(asked.sort), fits: asked.fits }
-  return props.settings.sort ? kept : { ...kept, sort: 'featured' }
+  const sorted: ListingFilters = props.settings.sort ? kept : { ...kept, sort: 'featured' }
+  return pricesShown.value ? sorted : withoutPrices(sorted)
 })
 
 // ── The shopper's vehicle (a store that sells parts) ──────────────────────
@@ -95,7 +102,7 @@ const shown = computed(() => listProducts(props.products, filters.value, listOpt
 // A group none of whose values would list anything with the other filters (sizes, once only
 // accessories are chosen) says nothing, unless something in it is chosen.
 // The groups the template names (`facets`), in its order; all of them when it names none.
-const groups = computed(() => (props.settings.filters ? facetGroups(props.products, filters.value, { ...listOptions.value, facets: props.settings.facets }) : [])
+const groups = computed(() => (props.settings.filters ? facetGroups(props.products, filters.value, { ...listOptions.value, facets: props.settings.facets, omit: pricesShown.value ? [] : ['price'] }) : [])
   .filter((group) => group.selected > 0 || group.values.some((value) => value.count > 0)))
 const chips = computed(() => activeFilters(props.products, filters.value, { ...money.value, facets: props.settings.facets }))
 const countText = computed(() => resultCountText(shown.value.length, props.products.length, noun.value))

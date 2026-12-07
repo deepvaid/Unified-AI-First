@@ -38,6 +38,7 @@ export const NORTHFOLD_BLUEPRINT: DemoStoreBlueprint = {
     description: 'A calm, editorial theme for clothing: serif headings, square corners and black buttons, with color swatches, size buttons, a size guide and filters for size, color and price.',
     thumbnail: `${NORTHFOLD_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'apparel',
   packShot: { shape: 'garment' },
   build(ctx) {
     const currency = NORTHFOLD_CHANNEL.webStore!.currency!

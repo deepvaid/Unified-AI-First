@@ -44,6 +44,7 @@ const { DEMO_STORES } = await import('@/storefront/demoStores')
 type DemoStoreId = import('@/storefront/demoStores').DemoStoreId
 const { snapshotFor } = await import('@/storefront/demoStores/install')
 const { CREATED_STORES_KEY } = await import('@/storefront/createdStores')
+const { DEFAULT_TRADE_SETTINGS } = await import('@/b2b/settings')
 const { localDateKey } = await import('@/maropay/model')
 
 const ACCOUNT = '2000290'
@@ -52,6 +53,7 @@ const NF = 'northfold-demo'
 const TQ = 'torqline-demo'
 const LM = 'lumos-demo'
 const AU = 'aurora-demo'
+const HV = 'hallonvik-demo'
 const GARAGE = 'test-garage'
 const today = () => localDateKey(Date.now())
 
@@ -97,14 +99,14 @@ function storeOf(app: App, channelId: string) {
   })
 }
 
-const STORES = [VH, NF, TQ, LM, AU]
+const STORES = [VH, NF, TQ, LM, AU, HV]
 const everyStoreOf = (app: App, ids = STORES) => Object.fromEntries(ids.map((id) => [id, storeOf(app, id)]))
 
 function createGarage(app: App, theme: DemoStoreId | null = 'torqline', merchandiseConnected = false) {
   return app.demoStores.create(ACCOUNT, { name: 'Test Garage', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected, theme })
 }
 
-/** The store runs `blueprintId` as its snapshot has it: its products, theme, currency and chatbot. */
+/** The store runs `blueprintId` as its snapshot has it: its products, theme, currency, chatbot and trade settings (who sees prices). */
 function assertRuns(app: App, channelId: string, blueprintId: DemoStoreId) {
   const channel = app.channels.channels.find((c) => c.id === channelId)!
   const snapshot = snapshotFor(channel, blueprintId, today())
@@ -114,6 +116,7 @@ function assertRuns(app: App, channelId: string, blueprintId: DemoStoreId) {
   assert.equal(app.themes.themeForChannel(channelId)?.status, 'Published')
   assert.equal(channel.webStore?.currency, snapshot.market.currency)
   assert.equal(app.chatbot.getByChannel(channelId)?.config.assistantProfile, snapshot.chatbot.assistantProfile)
+  assert.deepEqual(plain(app.trade.settingsFor(channelId)), plain(snapshot.trade?.settings ?? DEFAULT_TRADE_SETTINGS), `${channelId} has ${blueprintId}'s trade settings`)
   assert.equal(app.demoStores.blueprintOf(channelId)?.id, blueprintId)
 }
 
@@ -441,6 +444,26 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   app.channels.connectMerchandising(ACCOUNT, VH)
   assert.ok(app.demoStores.restorePreview(VH)?.lines.includes('Merchandise Cloud is disconnected again, as it was when the store started.'))
   assert.ok(!app.demoStores.applyPreview(VH, 'northfold').some((line) => line.startsWith('Search')))
+})
+
+test('the Apply dialog says Hallonvik shows prices to approved trade buyers only, and whether the store has one; Restore says who sees them again', async () => {
+  const app = startApp()
+  const ONLY_TRADE = 'Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.'
+  const NO_BUYER = 'This store has no approved trade buyer yet, so no one can order until it approves an application.'
+  // Trade applications stay with the store: Torqline has none, Vitaheal an approved buyer of its own.
+  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(ONLY_TRADE))
+  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(NO_BUYER))
+  assert.ok(app.demoStores.applyPreview(VH, 'hallonvik').includes(ONLY_TRADE))
+  assert.ok(!app.demoStores.applyPreview(VH, 'hallonvik').includes(NO_BUYER))
+
+  app.demoStores.apply(TQ, 'hallonvik')
+  await settle()
+  assert.ok(app.demoStores.restorePreview(TQ)?.lines.includes('Every shopper sees prices and can order again.'))
+  assert.ok(app.demoStores.applyPreview(TQ, 'northfold').includes('Every shopper sees prices and can order.'))
+  app.demoStores.apply(HV, 'northfold')
+  await settle()
+  assert.ok(app.demoStores.restorePreview(HV)?.lines.includes('Prices and ordering go back to approved trade buyers only.'))
+  assert.ok(!app.demoStores.restorePreview(VH)?.lines.some((line) => line.includes('see prices') || line.includes('sees prices') || line.startsWith('Prices and ordering')))
 })
 
 // ── The shopper's cart ───────────────────────────────────────────────────────

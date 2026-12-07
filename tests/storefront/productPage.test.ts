@@ -234,6 +234,27 @@ test('a part’s rows: specifications, vehicle fit and warranty', () => {
   assert.deepEqual(rows[2]!.paragraphs, ['Limited lifetime warranty.', 'Keep your receipt.'])
 })
 
+test('a template can split the specifications: a row with `labels` shows those, in its order, and a row without shows the rest', () => {
+  const candy = { detail: { specs: [
+    { label: 'Article number', value: 'HV-31108' }, { label: 'Dietary', value: 'Gelatin-free' }, { label: 'Allergens', value: 'Milk and soy' },
+    { label: 'May contain', value: 'Hazelnuts' }, { label: 'Shelf life', value: '9 months' },
+  ] } }
+  const split = [
+    { id: 'allergens', kind: 'collapsible-row', settings: { title: 'Allergens and ingredients', source: 'specs', labels: 'Allergens, may contain ,Dietary, Ingredients' } },
+    { id: 'specs', kind: 'collapsible-row', settings: { source: 'specs' } },
+  ]
+  const rows = productRows(split, candy, { sizeGuide: false })
+  assert.deepEqual(rows.map((r) => [r.title, r.specs.map((s) => s.label)]), [
+    // A label the product has no row for (Ingredients) is skipped; labels match without case.
+    ['Allergens and ingredients', ['Allergens', 'May contain', 'Dietary']],
+    ['Specifications', ['Article number', 'Shelf life']],
+  ])
+  // A row that names only labels the product lacks is left out, as an empty row always is.
+  assert.deepEqual(productRows([{ id: 'x', kind: 'collapsible-row', settings: { source: 'specs', labels: 'Flavor' } }], candy, { sizeGuide: false }), [])
+  // Without `labels` anywhere, the one specifications row shows every spec, as before.
+  assert.deepEqual(productRows(partRows, candy, { sizeGuide: false })[0]!.specs.map((s) => s.label), candy.detail.specs.map((s) => s.label))
+})
+
 test('without a vehicle no row is the shopper’s; a universal part says so in one line', () => {
   assert.ok(productRows(partRows, pads, { sizeGuide: false }).find((r) => r.source === 'fitment')!.fitment.every((r) => !r.yours))
   assert.ok(fitmentTable(pads.detail.fitment, { year: 2019, make: 'Toyota', model: 'Tacoma' })[2]!.yours)

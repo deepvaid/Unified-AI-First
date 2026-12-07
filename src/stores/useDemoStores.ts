@@ -225,6 +225,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     const applied = running && running.id !== channel.webStore?.blueprint?.original ? running : undefined
     const brought = new Set(applied ? snapshotFor(channel, applied.id, today()).plans.map((plan) => plan.id) : [])
     const plans = subscriptions.plans.filter((plan) => plan.channelId === channel.id)
+    const trade = useTradeAccountsStore()
     return {
       name: channel.name,
       blank: !running,
@@ -237,6 +238,8 @@ export const useDemoStores = defineStore('demoStores', () => {
       searchConnected: !!channel.webStore?.merchandiseConnected,
       wishlist: showsWishlist(channel),
       subscribers: subscriptions.contracts.filter((contract) => contract.channelId === channel.id).length,
+      tradeOnly: trade.settingsFor(channel.id).access === 'approved',
+      tradeBuyers: trade.applicationsFor(channel.id).filter((app) => app.status === 'Approved' && !app.revoked).length,
     }
   }
 
@@ -262,6 +265,9 @@ export const useDemoStores = defineStore('demoStores', () => {
     const appliedPlans = running && running !== original ? snapshotFor(channel, running, today()).plans.length : 0
     const started = salesChannels.startedConnected(channelId)
     const connected = !!channel.webStore?.merchandiseConnected
+    // Who saw prices before: the store's own theme's trade settings, or (blank) everyone.
+    const accessBefore = seed?.trade?.settings.access ?? 'everyone'
+    const accessNow = useTradeAccountsStore().settingsFor(channelId).access
     return {
       original: original ? demoStoreFor(original).card.name : null,
       applied: running && running !== original ? demoStoreFor(running).card.name : null,
@@ -274,6 +280,7 @@ export const useDemoStores = defineStore('demoStores', () => {
       ...(appliedPlans ? { appliedPlans } : {}),
       ...(showsWishlist(channel) ? { wishlist: true } : {}),
       ...(started !== connected ? { connectionBack: started ? 'connected' as const : 'disconnected' as const } : {}),
+      ...(accessBefore !== accessNow ? { accessBack: accessBefore } : {}),
     }
   }
 

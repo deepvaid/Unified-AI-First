@@ -45,6 +45,10 @@ import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 // and a full-width Add to cart at the card's foot (straight in, or quick add when there
 // is a choice to make, as Boxed). No heart: Aurora's card scheme has the wishlist off,
 // and the product page keeps its own heart.
+//
+// On a store that shows prices to approved trade buyers only, everyone else gets each
+// card without its price, its sale mark or its Add to cart (storefront.trade.pricesShown),
+// so quick add never opens either.
 
 const props = withDefaults(defineProps<{
   product: Product
@@ -74,6 +78,9 @@ const emit = defineEmits<{
 }>()
 
 const storefront = inject(STOREFRONT)!
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
+/** Add to cart (or the "+") is on the card: the list offers quick add, the product can be bought, and this shopper sees prices. */
+const canAdd = computed(() => props.quickAdd && !out.value && pricesShown.value)
 
 /**
  * The card's price. A product at an approved trade buyer's price (storefrontProducts)
@@ -95,7 +102,7 @@ const href = computed(() => `/products/${productHandle(props.product)}${color.va
 /** One mark on the photo: sold out, else the saving, else new. */
 const badge = computed<{ kind: 'sold-out' | 'sale' | 'new'; text: string } | null>(() => {
   if (out.value) return { kind: 'sold-out', text: 'Sold out' }
-  if (price.value.salePercent) return { kind: 'sale', text: `−${price.value.salePercent}%` }
+  if (price.value.salePercent && pricesShown.value) return { kind: 'sale', text: `−${price.value.salePercent}%` }
   if (props.showNew && isNewArrival(props.product)) return { kind: 'new', text: 'New' }
   return null
 })
@@ -149,7 +156,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-fcard__name">
       <StorefrontAnchor :href="href" class="sf-fcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
-    <p class="sf-fcard__price">
+    <p v-if="pricesShown" class="sf-fcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
         <span v-else class="sf-fcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
@@ -170,7 +177,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-fcard__add"
       :class="{ 'is-added': added }"
@@ -187,7 +194,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-bcard__name">
       <StorefrontAnchor :href="href" class="sf-bcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
-    <p class="sf-bcard__price">
+    <p v-if="pricesShown" class="sf-bcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
         <span v-else class="sf-bcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
@@ -219,7 +226,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-bcard__add"
       :class="{ 'is-added': added }"
@@ -244,7 +251,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       <span aria-hidden="true">{{ fit.shown }}</span>
     </p>
     <p class="sf-dcard__stock" :class="`sf-dcard__stock--${stock.level}`">{{ stock.text }}</p>
-    <p class="sf-dcard__price">
+    <p v-if="pricesShown" class="sf-dcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
         <span v-else class="sf-dcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
@@ -260,7 +267,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-dcard__add"
       :class="{ 'is-added': added }"
@@ -278,7 +285,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       <StorefrontAnchor :href="href" class="sf-lcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
 
-    <p class="sf-lcard__price">
+    <p v-if="pricesShown" class="sf-lcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
         <span v-else class="sf-lcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
@@ -308,7 +315,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       <v-icon v-else size="44" class="sf-lcard__placeholder" aria-hidden="true">{{ CATEGORY_ICONS[product.category] ?? 'shirt' }}</v-icon>
       <span v-if="badge" class="sf-lcard__badge" :class="`sf-lcard__badge--${badge.kind}`" :aria-hidden="badge.kind === 'sale' ? 'true' : undefined">{{ badge.text }}</span>
       <button
-        v-if="quickAdd && !out"
+        v-if="canAdd"
         type="button"
         class="sf-lcard__quick"
         :class="{ 'is-added': added }"

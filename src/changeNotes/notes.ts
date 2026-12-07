@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'candy-wholesale-store',
+    date: '2026-12-07',
+    title: 'A sixth demo store: Hallonvik, a candy wholesaler',
+    body: 'Hallonvik Candy is a made-up Swedish candy maker built like a trade catalogue: anyone can browse its pick and mix tubs and cases of bagged candy, but prices and ordering appear only once a business is approved and signs in. Each product has a spec sheet with its GTIN, case pack, allergens, ingredients and nutrition; the collection pages filter by candy type, flavor and dietary needs, and an approved buyer orders by the case on Quick order. Its theme is in the theme library, under Food and drink.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'hallonvik-demo' } },
+  },
+  {
+    id: 'themes-by-industry',
+    date: '2026-12-07',
+    title: 'The theme library can be filtered by industry',
+    body: 'Each demo store theme is now tagged with the industry it suits: health and wellness, clothing, auto parts, home and furniture, outdoor, or food and drink. Tabs on a store’s Themes page show one industry at a time, and the store’s own theme stays in view while it can be restored.',
+    area: 'Themes',
+    to: { name: 'StoreThemes', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'trade-only-prices',
+    date: '2026-12-07',
+    title: 'A store can show prices to approved trade buyers only',
+    body: 'On a store’s Trade accounts page, “Who can see prices and order” can be set to approved trade buyers only, for a store that sells wholesale only. Everyone else sees the products without prices or Add to cart and is asked to sign in or apply for a trade account; prices come back as soon as an approved buyer signs in. The new Hallonvik demo store sells this way; every other store shows prices to everyone until this is changed.',
+    area: 'Commerce',
+    to: { name: 'StoreTradeAccounts', params: { channelId: 'hallonvik-demo' } },
+  },
+  {
     id: 'subscriptions-for-bkm',
     date: '2026-12-07',
     title: 'Subscriptions do what BKM needs on day one',

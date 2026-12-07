@@ -24,9 +24,12 @@ import { CATEGORY_ICONS, inStock, priceOf, productHandle } from './storefrontCat
 // wrapper around the two is no box at all (display: contents) and the card is the
 // grid's item as before. A kit (a product with components) says what it includes
 // under its name and, when its parts cost more one by one, what it saves.
+// On a store that shows prices to approved trade buyers only, everyone else gets the
+// card without its price or saving (storefront.trade.pricesShown).
 
 const props = defineProps<{ product: Product }>()
 const storefront = inject(STOREFRONT)!
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
 const priceRange = computed(() => hasPriceRange(props.product))
 const money = (decimal: string) => {
   const currency = storefront.currency.value
@@ -65,13 +68,15 @@ const kitSave = computed(() => {
       <span class="sf-card__name">{{ product.name }}</span>
       <span v-if="kitLine" class="sf-card__kit">{{ kitLine }}</span>
       <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
-      <span v-if="usual" class="sf-card__price">
-        <span class="sf-card__trade">Trade price</span>
-        {{ priceRange ? 'from ' : '' }}{{ price }}
-        <s class="sf-card__was"><span class="sf-card__sr">Usual price </span>{{ usual }}</s>
-      </span>
-      <span v-else class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
-      <span v-if="kitSave" class="sf-card__kit-save">Save {{ kitSave }} as a kit</span>
+      <template v-if="pricesShown">
+        <span v-if="usual" class="sf-card__price">
+          <span class="sf-card__trade">Trade price</span>
+          {{ priceRange ? 'from ' : '' }}{{ price }}
+          <s class="sf-card__was"><span class="sf-card__sr">Usual price </span>{{ usual }}</s>
+        </span>
+        <span v-else class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
+        <span v-if="kitSave" class="sf-card__kit-save">Save {{ kitSave }} as a kit</span>
+      </template>
     </StorefrontAnchor>
     <StorefrontClaimBadges :badges="badges" :label="`${product.name} badges`" />
   </div>

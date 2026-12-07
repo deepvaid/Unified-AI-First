@@ -3916,3 +3916,142 @@ new CSS uses the `--sf-*` theme variables, not Marobase tokens.
   offers when asked about cancelling. The upcoming-orders export counts held renewals' next tries and
   overdue charges. The order page's subscription card shows Renews as.
 - **Not done here:** nothing was checked in a browser in this step.
+
+## Themes by industry and trade-only prices (commerce fast track, slice D, step 1) — 2026-12-07
+
+The first part of slice D on `feature/commerce-fast-track`: the theme library filtered by industry, and a
+store that shows its prices to approved trade buyers only. No new store yet (step 2 adds the candy
+wholesaler).
+
+- **Industry.** `DemoStoreBlueprint.industry` (`ThemeIndustry`: health, apparel, automotive, home,
+  outdoor, food), with `THEME_INDUSTRY_LABELS` and `industriesOf` in `src/storefront/demoStores/index.ts`.
+  `card.kind` stays the line the card prints, so `ThemeLibraryCard`, Create sales channel and their
+  tests are unchanged. On the Themes page, `MpFilterTabs` sits inside the Theme library card, between
+  `MpSectionHeader` and the library (outside its flex gap, so the tabs' own bottom margin is the only
+  space), "All" first, one tab per industry present with its count, `controls-id` on the grid, and
+  `MpEmptyState` when a filter shows nothing. The store's own theme, while it can be restored, stays in
+  every filter, so a filter never hides Restore.
+- **Who can see prices and order.** `TradeSettings.access` (`'everyone' | 'approved'`,
+  `TRADE_ACCESS_OPTIONS`), edited on Store › Trade accounts as a radio group in `MpFormField` with a hint
+  that says what shoppers see. One rule, `pricesShownTo` (`src/b2b/settings.ts`), read through
+  `pricesShownOn` and `storefront.trade.pricesShown` (`src/views/Storefront/storefrontTrade.ts`). While
+  it is false: no price, sale mark or Add to cart on either drawing's cards, quick add, product page,
+  search, recommendations or chat cards; no price filter or sort (`withoutPrices`, `listingSorts(page,
+  { prices })` in `facets.ts`); no express buttons, instalment lines or payment marks (footer included);
+  the chat assistant is handed products without prices (`withoutPrice` in `storeAssistant.ts`); the cart
+  and checkout show a note instead. Quick order was already for approved buyers only.
+- **New component:** `StorefrontPricesHidden` (Product story): "Sign in to see prices" and, while the
+  store takes applications, "Apply for a trade account". Out of system on purpose (P4-8).
+- **Renames and breaking changes:** `TradeSettings` gains a required `access`, so code that builds
+  settings must set it (Vitaheal's seed says `'everyone'`). `isTradeSettings` now guards
+  `SavedTradeSettings`, whose `access` is optional, and `savedSettings` reads it as everyone. No
+  saved-data slot moved: settings this browser saved before read back unchanged and are not written
+  again. Every store there is today shows its prices to everyone (tested).
+- **Not done here:** nothing was checked in a browser in this step.
+
+## Hallonvik, a candy wholesaler demo store (commerce fast track, slice D, step 2) — 2026-12-07
+
+The second part of slice D on `feature/commerce-fast-track`: a sixth demo store and theme, **Hallonvik
+Candy (demo)** (`hallonvik-demo`, store #17, blueprint slot 7, industry `food`, card kind "Candy
+wholesale"), built by the recipe in `docs/store-builder/demo-stores.md`. A made-up Swedish candy maker
+selling to US and Canadian retailers in US dollars, trade-only (`TradeSettings.access: 'approved'`). The
+plan's working name, Sockerlund, was dropped after a web check: Sockerbit is a Swedish candy brand sold
+in the US, and the names are too close.
+
+- **Seed:** `src/storefront/hallonvikDemo.ts` and `src/storefront/demoStores/hallonvik.ts`. 18 products,
+  one pack and one variant each: nine pick and mix tubs (2 to 3 kg) and nine cases of bags (16 to 24
+  bags of 80 to 120 g), at trade prices per tub or case. Each has spec rows for article number, a GTIN-13
+  in the GS1 restricted-circulation range (prefix 27) with a correct check digit, case pack, net weight,
+  flavor, dietary, allergens, may contain, ingredients, nutrition per 100 g, shelf life, storage, cases
+  per pallet and origin, and a description ending in the same allergen sentence. Candy type is the
+  Category filter (`facets: 'category,price'`); formats and dietary needs are collections. Pages: About,
+  Export, Questions from retailers (FAQ), Contact, Trade terms, Privacy policy. Two campaigns (ended,
+  scheduled), search synonyms and redirects, a "Goes well with" engine.
+- **Trade:** on, approved buyers only, Wholesale by default, phone and tax ID required, a $500 minimum,
+  bank transfer, 30 days before applying again, no price list (the catalogue prices are trade prices,
+  so no "Trade price" label shows; tested). Five applications: two pending, one info requested, one
+  approved (`clara.holm@example.com`), one rejected with the reason shared.
+- **Pictures:** the products are drawn pack shots; `packShot.ts` gains a `tub` shape for pick and mix
+  (the `box` read as a carton). The home banner and three collection tiles are flat SVG drawings made
+  for this prototype, credited in `public/storefront/hallonvik/CREDITS.md`. `theme.jpg` is not captured
+  yet (`npm run themes:thumbnails -- --only=hallonvik`); its test is skipped until then.
+- **Chat:** a `confectionery` assistant profile (`assistantProfiles.ts`) and `src/chatbot/candyAnswers.ts`:
+  allergens, ingredients, dietary facts, nutrition, case packs, shelf life and article numbers from a
+  product's rows, every allergen answer ending "Always check the label on the case"; the minimum order
+  and how to open a trade account from the store's trade settings, which the chat now hands in as
+  `AssistantContext.trade`; never a price to someone who cannot see prices. `ASSISTANT_KINDS` names it
+  "a candy wholesaler".
+- **Registered:** `DemoStoreId`, `AssistantProfileId`, `DEMO_STORES` (appended), CDP list 907, email
+  content 9006, `SEEDED_LISTING`, `STORES` in `scripts/theme-thumbnails.mjs`. Fonts already loaded
+  (Space Grotesk, Figtree): no new font download.
+- **Tests:** `tests/storefront/hallonvikDemo.test.ts`, `tests/b2b/hallonvikTrade.test.ts`,
+  `tests/chatbot/confectioneryAssistant.test.ts`. Updated: the slot list in
+  `demoStoresInstall.test.ts`, the profile ids in `assistantProfiles.test.ts`, `STORES` in
+  `themeSwap.test.ts`, the industries and the trade pages a store serves in `demoStores.test.ts`, who
+  sees prices in `access.test.ts` and `tradeStorefrontApp.test.ts`, the pending and tagged counts in
+  `tradeAccountsApp.test.ts`, and "no other demo store takes trade accounts" in `vitahealTrade.test.ts`.
+- **Renames and breaking changes:** `PackShape` gains `'tub'`; `AssistantContext` gains an optional
+  `trade`. No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser; the theme thumbnail is not captured; flavor is a
+  spec row and a search word, not a filter (`facets.ts` has no flavor group).
+
+## Slice D complete: themes by industry and a trade-only candy store (commerce fast track, step 3) — 2026-12-07
+
+Slice D on `feature/commerce-fast-track` in one place, with what this last step added. Steps 1 and 2
+are the two entries above.
+
+- **Industry on the blueprint:** `DemoStoreBlueprint.industry` (`ThemeIndustry`), labelled by
+  `THEME_INDUSTRY_LABELS`; `card.kind` is unchanged.
+- **The filter:** `MpFilterTabs` in the Theme library card on Store › Themes, "All" first, one tab per
+  industry with its count, `MpEmptyState` when a tab is empty; the card that offers Restore stays in
+  every tab.
+- **`TradeSettings.access`:** "Who can see prices and order", Everyone (the default, and every store
+  but Hallonvik) or Approved trade buyers only, read everywhere through `pricesShownTo`.
+- **The new store:** Hallonvik Candy (demo), `hallonvik-demo`, a candy wholesaler with prices for
+  approved trade buyers only, under Food and drink.
+- **This step:** the candy store's screens. Its product page splits the spec sheet into two open rows,
+  **Allergens and ingredients** first, then **Specifications**: a `collapsible-row` with source `specs`
+  may name its spec rows in a `labels` setting, and one without shows the rest (`productRows`); with no
+  `labels` anywhere, a store's page is exactly as before. The storefront filters gain **Flavor** and
+  **Dietary** (`FacetKey` `flavor` and `dietary` in `facets.ts`), read from a product's Flavor and
+  Dietary spec rows, so they appear only on a store whose products have them; Hallonvik's grid shows
+  `category,flavor,dietary,price`. A closed trade account on a trade-only store now says the store no
+  longer shows prices, not that usual prices are back (`StorefrontTradeStatus`). The FAQ, the chatbot's
+  knowledge and its caution line now say where the allergens are. Tested: the split, the two filters,
+  Hallonvik's filters with prices hidden and shown, and its approved buyer's quick order (18 rows with
+  their packs), $500 minimum, bank transfer, PO number and Wholesale tag.
+- **Renames and breaking changes:** none renamed. `ListingFilters` gains `flavor` and `dietary`
+  (`emptyFilters` and `parseListingQuery` fill them), and `ListingProduct.detail` an optional `specs`. No
+  saved-data slot moved.
+- **Not done here:** nothing was checked in a browser; the Hallonvik theme thumbnail is still to be
+  captured.
+
+## Slice D review fixes (commerce fast track, step 4) — 2026-12-07
+
+What the review of slice D confirmed, fixed on `feature/commerce-fast-track`.
+
+- **Thumbnail:** `public/storefront/hallonvik/theme.jpg` captured with
+  `npm run themes:thumbnails -- --only=hallonvik`; its test in `demoStores.test.ts` runs again.
+- **Apply, Restore and Create say who sees prices:** `themeFacts` reads the theme's
+  `trade.settings.access`; applying a trade-only theme (Hallonvik) to a store that shows prices to
+  everyone adds "Only approved trade buyers who are signed in see prices and can order; everyone else
+  sees the products without prices." and, when the store has no approved buyer (applications stay with
+  the store), "This store has no approved trade buyer yet, so no one can order until it approves an
+  application." The other way round: "Every shopper sees prices and can order." Restore says "Prices and
+  ordering go back to approved trade buyers only." or "Every shopper sees prices and can order again."
+  when that changes back, and Create sales channel's summary of a Hallonvik copy ends "only approved
+  trade buyers see prices and can order". Tested in `themeSummary.test.ts` and `themeSwap.test.ts`,
+  whose `assertRuns` now also checks the store has the theme's trade settings.
+- **Sold out with prices hidden:** the sections product page says "Sold out" above
+  `StorefrontPricesHidden` when the choice cannot be bought, since Add to cart, its only stock signal,
+  is gone. A `PricesHidden` story on `StorefrontProductMain` renders that branch for the smoke check.
+- **Copy:** Hallonvik's chocolate leaves the warehouse with at least 5 months of its 9 left (it said 4),
+  as the FAQ and the chatbot say "at least half"; tested. The "trade-only prices" change note links to
+  Store › Trade accounts on Hallonvik, where the setting is. `StorefrontPricesHidden`'s docs name
+  Hallonvik as the store that sells this way, and its signed-in story signs in on Hallonvik, which no
+  other story in the file shows, so a sign-in a reload leaves behind cannot reach them.
+- **Tests:** the confectionery chat's no-price check reads the whole reply, not just its text.
+- **Renames and breaking changes:** none renamed. `ThemeFacts` gains `tradeOnly` (required);
+  `StoreFacts` gains optional `tradeOnly` and `tradeBuyers`; `RestoreFacts` gains optional `accessBack`.
+  No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser.

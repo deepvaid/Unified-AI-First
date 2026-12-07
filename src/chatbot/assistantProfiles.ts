@@ -7,7 +7,8 @@
  *
  * A chatbot names its profile in `ChatbotConfig.assistantProfile`, so a store's
  * assistant travels with it when its theme is applied elsewhere. Unset: wellness.
- * Wellness is Vitaheal's, apparel Northfold's and Aurora's, auto parts Torqline's, home Lumos's.
+ * Wellness is Vitaheal's, apparel Northfold's and Aurora's, auto parts Torqline's, home Lumos's,
+ * confectionery Hallonvik's.
  *
  * Pure, with relative `.ts` imports only, so `npm run test:chatbot` runs it in Node.
  */
@@ -71,6 +72,8 @@ export interface AssistantProfile {
   parts?: PartsKnowledge
   /** Furniture and home: a piece's size and whether it fits a space, materials and care, assembly, warranty, and delivery from the store's pages. */
   home?: HomeKnowledge
+  /** A candy wholesaler: a product's allergens, ingredients, nutrition, case pack and shelf life, the minimum order and how to open a trade account. */
+  confectionery?: ConfectioneryKnowledge
 }
 
 /** A fibre a shopper may want to avoid ("I’m allergic to wool"). */
@@ -216,6 +219,29 @@ export interface HomeKnowledge {
   askOpening: string
   /** A fact the store doesn't list for a piece: how to find it out. */
   unknown: string
+}
+
+/**
+ * What a candy wholesaler's assistant knows beyond the needs, which name kinds of candy,
+ * dietary needs and formats. A product's allergens, ingredients, nutrition, case pack and
+ * shelf life come from its own specification rows, and the minimum order and whether the
+ * store takes applications from its trade settings (candyAnswers.ts), never from here.
+ */
+export interface ConfectioneryKnowledge {
+  /** Said after every answer about allergens: the label on the case is what counts. */
+  labelNote: string
+  /** Asked about a product's facts without naming one, and not on its page. */
+  askProduct: string
+  /** Asked a price while the store shows prices to approved trade buyers only and the shopper isn't one. */
+  pricesHidden: string
+  /** How to open a trade account, while the store takes applications. */
+  apply: string
+  /** Asked how to open one by a shopper who is an approved trade buyer already. */
+  approved: string
+  /** Asked how to open one while the store takes no applications. */
+  closed: string
+  /** Asked where an application stands. */
+  status: string
 }
 
 const WELLNESS: AssistantProfile = {
@@ -534,8 +560,62 @@ const HOME: AssistantProfile = {
   },
 }
 
+/**
+ * A candy wholesaler that sells to the trade: it reads a product's allergens, ingredients,
+ * dietary facts, nutrition, case pack and shelf life from its specification rows, says the
+ * store's minimum order and how to open a trade account from its trade settings, and suggests
+ * candy by type, dietary need and format. Every allergen answer ends by sending the shopper
+ * to the label on the case. It never names a price to someone the store hides prices from
+ * (the chat hands it no prices then), and gives no health answers.
+ *
+ * A need is a kind of candy, a dietary need or a format; a product the shopper names ("the
+ * toffee bites") is matched against the products' own names.
+ */
+const CONFECTIONERY: AssistantProfile = {
+  id: 'confectionery',
+  help: 'I can tell you what is in our candy, its allergens, case packs and shelf life, suggest candy by type or dietary need, explain the minimum order and how to open a trade account, look up your order, and answer questions about delivery.',
+  needs: [
+    { label: 'sour candy', says: /\bsour\w*\b/, means: ['sour'] },
+    { label: 'licorice', says: /\b(licorice|liquorice|salmiak)\b/, means: ['licorice'] },
+    { label: 'gummies', says: /\b(gumm\w*|jell(y|ies)|chew(y|ies))\b/, means: ['gumm'] },
+    { label: 'foam candy', says: /\b(foam\w*|marshmallows?)\b/, means: ['foam'] },
+    { label: 'chocolate', says: /\b(chocolates?|choc|toffee)\b/, means: ['chocolate'] },
+    { label: 'sugar-free candy', says: /\b(sugar[- ]?free|no (added )?sugar|without sugar)\b/, means: ['sugar', 'free'] },
+    { label: 'vegan candy', says: /\b(vegan|plant[- ]based)\b/, means: ['vegan'] },
+    { label: 'gelatin-free candy', says: /\b(gelatin[- ]?free|without gelatin|no gelatin|vegetarian)\b/, means: ['gelatin'] },
+    { label: 'palm-oil-free candy', says: /\bpalm\b/, means: ['palm'] },
+    { label: 'pick and mix', says: /\b(pick[- ]?(and|n|&)[- ]?mix|loose|bulk|tubs?)\b/, means: ['pick', 'tub'] },
+    { label: 'bagged candy', says: /\b(bags?|bagged)\b/, means: ['bags'] },
+  ],
+  askNeed: 'Tell me what you’re looking for, like sour candy, licorice, vegan candy or pick and mix, and I’ll suggest a few.',
+  suggestionLead: { one: 'this is the one we make', many: 'these are the ones we make' },
+  caution: {
+    says: /\b(anaphyla\w*|epi-?pens?|severe(ly)? allergic|allergic reactions?|reactions?|safe for (someone|people|anyone|my|a child|children|kids)|celiac|coeliac|diabet\w*|blood sugar|pregnan\w*|medical|doctors?|medications?|chok\w*|toddlers?|bab(y|ies)|under (3|three|4|four|5|five))\b/,
+    text: 'I can’t give medical advice, so I can’t say whether a candy is safe for someone. Every product lists its allergens, what it may contain and its full ingredients under Allergens and ingredients on its page. Always check the label on the case: it is the one that counts, and recipes can change.',
+  },
+  noPromotion: {
+    text: 'There’s no discount code running right now.',
+    link: { label: 'Browse the catalogue', href: '/collections/all' },
+  },
+  noSubscription: {
+    text: 'We don’t sell subscriptions. Every order you place is listed in your account.',
+    link: { label: 'Your account', href: '/account' },
+  },
+  placeholder: 'Ask about a candy, an allergen or an order',
+  subscriptions: false,
+  confectionery: {
+    labelNote: 'Always check the label on the case: it is the one that counts, and recipes can change.',
+    askProduct: 'Which candy is it? Tell me its name, or ask me on its page, and I’ll read you its label.',
+    pricesHidden: 'Our prices show only to approved trade buyers, once they sign in.',
+    apply: 'Apply on our trade account page: tell us about your business, and we answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.',
+    approved: 'You already have an approved trade account here: your prices show while you’re signed in, and Quick order lists everything you can order.',
+    closed: 'We aren’t taking new trade accounts right now. Write to us and we’ll tell you when we are.',
+    status: 'Your account page shows where your application stands, once you sign in with the email you applied with.',
+  },
+}
+
 /** The profiles there are. A store whose profile is not here answers as wellness. */
-export const ASSISTANT_PROFILES: Partial<Record<AssistantProfileId, AssistantProfile>> = { wellness: WELLNESS, apparel: APPAREL, 'auto-parts': AUTO_PARTS, home: HOME }
+export const ASSISTANT_PROFILES: Partial<Record<AssistantProfileId, AssistantProfile>> = { wellness: WELLNESS, apparel: APPAREL, 'auto-parts': AUTO_PARTS, home: HOME, confectionery: CONFECTIONERY }
 
 export const DEFAULT_ASSISTANT_PROFILE: AssistantProfileId = 'wellness'
 

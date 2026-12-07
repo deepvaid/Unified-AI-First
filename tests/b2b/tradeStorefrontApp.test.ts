@@ -3,8 +3,9 @@
 // subscription plan, the cart following the buyer's discount, and the order an
 // approved buyer places, which carries the Wholesale tag and the PO number in the
 // tab that placed it and in a tab that opens later (orders are rebuilt from the
-// saved checkout session). The stores import each other with '@/', so the resolve
-// hook is registered first.
+// saved checkout session). Then a store that shows prices to approved trade buyers
+// only: who sees them, and Hallonvik's buyer ordering by the case. The stores import
+// each other with '@/', so the resolve hook is registered first.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
@@ -40,16 +41,23 @@ const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
 const { useStorefrontShopperStore } = await import('@/stores/useStorefrontShopper')
 const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { storefrontProducts } = await import('@/views/Storefront/storefrontCatalog')
-const { plansOfferedTo, storefrontTrade, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
+const { plansOfferedTo, pricesShownOn, storefrontTrade, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
+const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { retailPriceOf } = await import('@/b2b/pricing')
+const { minOrderShortfall, quickOrderRows } = await import('@/b2b/ordering')
 const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
 const { money } = await import('@/maropay/money')
 const { storefrontOffer } = await import('@/maropay/storefront')
 const { VITAHEAL_PLANS, VITAHEAL_STARTER_KIT_ID, VITAHEAL_TRADE_BUYER_EMAIL } = await import('@/storefront/vitahealDemo')
+const { HALLONVIK_CHANNEL_ID: HV, HALLONVIK_TRADE_BUYER_EMAIL } = await import('@/storefront/hallonvikDemo')
 const { linePlan } = await import('@/subscriptions/plans')
 
 const VH = 'vitaheal-demo'
 const SAMPLE_SHOPPER = 'ava.brown@example.com'
+const SETTINGS_KEY = 'mp.vitaheal-demo.trade-settings.v1'
+const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v1'
+/** An application still in review on Vitaheal. */
+const APPLICANT = 'marcus.reed@example.com'
 
 /** A tab opening in the browser as it is now: `sameTab` keeps the tab's own storage (a reload), else it is a new tab. */
 function openTab(sameTab = false) {
@@ -269,4 +277,152 @@ test('an approved buyer’s order: paid by bank transfer, tagged Wholesale with 
   const usualOrder = admin.commerce.orders.find((o) => o.id === paid.value.session.order!.id)!
   assert.deepEqual(usualOrder.tags, [])
   assert.equal('poNumber' in usualOrder, false)
+})
+
+test('every store there is today but the candy wholesaler shows its prices to everyone: nothing changes for them', () => {
+  browser.clear()
+  const app = openTab()
+  const stores = useSalesChannelsStore().channels.filter((c) => c.type === 'web_store' && c.id !== HV)
+  assert.ok(stores.length > 5)
+  for (const store of stores) {
+    assert.equal(app.trade.settingsFor(store.id).access, 'everyone', store.id)
+    assert.equal(pricesShownOn(store.id), true, `${store.id}, nobody signed in`)
+  }
+  // Hallonvik sells to the trade only: its prices are for its approved buyer, signed in.
+  assert.equal(app.trade.settingsFor(HV).access, 'approved')
+  assert.equal(pricesShownOn(HV), false, 'nobody signed in')
+  app.shopper.signIn(HV, HALLONVIK_TRADE_BUYER_EMAIL)
+  assert.equal(pricesShownOn(HV), true, 'its approved buyer')
+  app.shopper.signOut(HV)
+  app.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.equal(pricesShownOn(VH), true)
+  assert.equal(storefrontTrade(() => VH).pricesShown.value, true)
+})
+
+test('a store that shows prices to approved trade buyers only shows them to its approved buyer, signed in, and to nobody else', () => {
+  browser.clear()
+  const app = openTab()
+  app.trade.saveSettings(VH, { ...app.trade.settingsFor(VH), access: 'approved' })
+  const trade = storefrontTrade(() => VH)
+  assert.equal(trade.pricesShown.value, false, 'nobody signed in')
+  app.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.equal(trade.pricesShown.value, false, 'a shopper without a trade account')
+  app.shopper.signIn(VH, APPLICANT)
+  assert.equal(trade.pricesShown.value, false, 'an application still in review')
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(trade.pricesShown.value, true, 'the approved buyer')
+  // Only on this store: the buyer is not a buyer of another, which keeps showing its prices to everyone.
+  assert.equal(pricesShownOn('northfold-demo'), true)
+  // Signing out, or the merchant revoking the account, hides them again.
+  app.shopper.signOut(VH)
+  assert.equal(trade.pricesShown.value, false)
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(trade.pricesShown.value, true)
+  assert.ok(app.trade.revoke(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id))
+  assert.equal(trade.pricesShown.value, false)
+  // Back to everyone: the shopper sees prices again, signed in or not.
+  app.trade.saveSettings(VH, { ...app.trade.settingsFor(VH), access: 'everyone' })
+  assert.equal(trade.pricesShown.value, true)
+  app.shopper.signOut(VH)
+  assert.equal(trade.pricesShown.value, true)
+})
+
+test('an approval made in the admin\'s tab shows the buyer prices in the storefront tab straight away', async () => {
+  browser.clear()
+  tab.clear()
+  const shopTab = createPinia()
+  setActivePinia(shopTab)
+  const shop = { trade: useTradeAccountsStore(), shopper: useStorefrontShopperStore() }
+  shop.trade.saveSettings(VH, { ...shop.trade.settingsFor(VH), access: 'approved' })
+  shop.shopper.signIn(VH, APPLICANT)
+  const trade = storefrontTrade(() => VH)
+  assert.equal(trade.pricesShown.value, false)
+  await settle()
+
+  // The admin's tab, on the same browser, reads the store's settings and approves the application.
+  setActivePinia(createPinia())
+  const admin = useTradeAccountsStore()
+  assert.equal(admin.settingsFor(VH).access, 'approved', 'the setting is kept in the browser')
+  admin.approve(admin.applicationsFor(VH).find((a) => a.applicant.email === APPLICANT)!.id, { group: 'Wholesale' })
+  await settle()
+
+  // The browser tells the storefront tab, whose buyer now sees prices.
+  setActivePinia(shopTab)
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: APPLICATIONS_KEY, newValue: browser.get(APPLICATIONS_KEY) ?? null }))
+  await settle()
+  assert.equal(trade.pricesShown.value, true)
+})
+
+test('settings this browser saved before the choice existed show prices to everyone, and are not written again on load', async () => {
+  browser.clear()
+  const app = openTab()
+  const { access: _, ...before } = { ...app.trade.settingsFor(VH), minOrder: 400 }
+  const saved = JSON.stringify(before)
+  browser.clear()
+  browser.set(SETTINGS_KEY, saved)
+  const reloaded = openTab()
+  assert.equal(reloaded.trade.settingsFor(VH).minOrder, 400, 'the saved settings are read')
+  assert.equal(reloaded.trade.settingsFor(VH).access, 'everyone')
+  assert.equal(pricesShownOn(VH), true)
+  await settle()
+  assert.equal(browser.get(SETTINGS_KEY), saved)
+})
+
+test('Hallonvik’s approved buyer orders by the case: every tub and case in quick order with its pack, the $500 minimum, and bank transfer', async () => {
+  browser.clear()
+  const app = openTab()
+  const trade = storefrontTrade(() => HV)
+  // Signed out: no prices, no quick order rows to price, no bank transfer.
+  assert.deepEqual([trade.pricesShown.value, trade.buyer.value, trade.bankTransfer.value], [false, undefined, false])
+  app.shopper.signIn(HV, HALLONVIK_TRADE_BUYER_EMAIL)
+  assert.equal(trade.buyer.value?.applicant.email, HALLONVIK_TRADE_BUYER_EMAIL)
+  // The catalogue prices are the trade prices: no discount, so no usual price beside them.
+  assert.deepEqual([trade.pricesShown.value, trade.discount.value, trade.bankTransfer.value, trade.settings.value.minOrder], [true, 0, true, 500])
+
+  const rows = quickOrderRows(storefrontProducts(app.commerce.products, HV))
+  assert.equal(rows.length, 18, 'nine tubs and nine cases, one row each')
+  for (const row of rows) {
+    // The pack is in the name, the article number is the SKU, the price is the catalogue's.
+    assert.match(row.name, /, ([\d.]+ kg tub|case of \d+ × \d+ g)$/, row.name)
+    assert.equal(row.sku, row.product.detail!.specs!.find((s) => s.label === 'Article number')!.value)
+    assert.deepEqual([row.price, row.retailPrice, row.variantTitle], [row.product.price, null, ''])
+  }
+  assert.deepEqual(rows.filter((row) => !row.inStock).map((row) => row.name), ['Sugar-Free Licorice Coins, case of 24 × 80 g'])
+
+  // A mixed order: ten sour raspberry tubs come to $315.00, $185.00 short of the minimum; six cases of fruit gummies take it past.
+  const line = (name: string, qty: number) => {
+    const row = rows.find((r) => r.name === name)!
+    return money(Math.round(Number(row.price) * 100) * qty, 'USD')
+  }
+  const tubs = line('Sour Raspberry Hearts, 2.5 kg tub', 10)
+  assert.deepEqual(minOrderShortfall(tubs, 500), money(18500, 'USD'))
+  const mixed = money(tubs.amount + line('Fruit Gummy Mix, case of 20 × 100 g', 6).amount, 'USD')
+  assert.equal(mixed.amount, 51300)
+  assert.equal(minOrderShortfall(mixed, 500), null)
+
+  // Checkout offers the buyer bank transfer beside the store's own methods, and the order carries the PO number and the Wholesale tag.
+  const offer = storefrontOffer(app.maropay.state, HV, mixed, { tradeBankTransfer: trade.bankTransfer.value })
+  assert.ok(offer.methods.some((m) => m.id === 'card'), 'cards, as on every store')
+  assert.equal(offer.methods.find((m) => m.id === 'bank_deposit')?.label, 'Bank transfer')
+  const gummies = rows.find((r) => r.name === 'Fruit Gummy Mix, case of 20 × 100 g')!
+  const raspberry = rows.find((r) => r.name === 'Sour Raspberry Hearts, 2.5 kg tub')!
+  const lineItems = [
+    { product: raspberry.name, sku: raspberry.sku, qty: 10, price: raspberry.price, productId: raspberry.product.id },
+    { product: gummies.name, sku: gummies.sku, qty: 6, price: gummies.price, productId: gummies.product.id },
+  ]
+  const started = app.maropay.startCheckout({
+    channelId: HV, methodId: 'bank_deposit', flow: 'manual', amount: mixed, customer: { name: 'Clara Holm', email: HALLONVIK_TRADE_BUYER_EMAIL },
+    lineItems, tradeBankTransfer: true, trade: true, poNumber: 'SS-2291',
+  })
+  assert.ok(started.ok)
+  const placed = app.maropay.confirmCheckout(started.value.id)
+  assert.ok(placed.ok)
+  const order = app.commerce.orders.find((o) => o.id === placed.value.session.order!.id)!
+  assert.deepEqual([order.channelId, order.tags, order.poNumber, order.paymentMethod, order.customer.email], [HV, [TRADE_ORDER_TAG], 'SS-2291', 'Bank transfer', HALLONVIK_TRADE_BUYER_EMAIL])
+
+  // Signed out again: prices go, and so does bank transfer.
+  app.shopper.signOut(HV)
+  assert.deepEqual([trade.pricesShown.value, trade.bankTransfer.value], [false, false])
+  assert.equal(storefrontOffer(app.maropay.state, HV, mixed, { tradeBankTransfer: trade.bankTransfer.value }).methods.some((m) => m.id === 'bank_deposit'), false)
+  await settle()
 })

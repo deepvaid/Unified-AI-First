@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Fruit candy among leaves">
+<title>Fruit candy among leaves</title>
+<defs>
+<path id="leaf" d="M0 -60 Q44 -20 0 60 Q-44 -20 0 -60 Z"/>
+<path id="star" d="M0 -40 L11 -13 L39 -12 L17 6 L25 34 L0 18 L-25 34 L-17 6 L-39 -12 L-11 -13 Z"/>
+<path id="heart" d="M0 26 C-44 -4 -38 -40 -16 -40 C-6 -40 0 -32 0 -22 C0 -32 6 -40 16 -40 C38 -40 44 -4 0 26 Z"/>
+</defs>
+<rect width="1200" height="900" fill="#e8f3dc"/>
+<circle cx="600" cy="450" r="320" fill="#d2e9bd"/>
+<g fill="#7cc242">
+<use href="#leaf" x="300" y="260" transform="rotate(-30 300 260)"/>
+<use href="#leaf" x="920" y="240" transform="rotate(35 920 240)"/>
+<use href="#leaf" x="250" y="660" transform="rotate(40 250 660)"/>
+<use href="#leaf" x="960" y="680" transform="rotate(-25 960 680)"/>
+<use href="#leaf" x="620" y="160" transform="rotate(80 620 160)"/>
+</g>
+<g fill="#4c8a2b"><use href="#leaf" x="470" y="740" transform="rotate(-70 470 740)"/><use href="#leaf" x="780" y="120" transform="rotate(10 780 120)"/></g>
+<g fill="#f28c28"><use href="#star" x="520" y="420"/><use href="#star" x="760" y="560" transform="rotate(18 760 560)"/></g>
+<g fill="#e8487d"><use href="#heart" x="680" y="380" transform="rotate(-12 680 380)"/><use href="#heart" x="440" y="580" transform="rotate(16 440 580)"/></g>
+<g fill="#7a1840"><use href="#star" x="610" y="520" transform="rotate(-20 610 520)"/></g>
+<circle cx="820" cy="420" r="28" fill="none" stroke="#f6c945" stroke-width="18"/>
+<circle cx="380" cy="420" r="28" fill="none" stroke="#7a1840" stroke-width="18"/>
+</svg>

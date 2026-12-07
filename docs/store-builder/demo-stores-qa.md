@@ -1,10 +1,10 @@
 # Demo stores: QA checklist
 
-A check per line, with the result to expect. It covers the four parts of the demo stores work:
-the groundwork (Vitaheal unchanged), Northfold, Torqline, and the theme library with Apply,
-Restore, Start from a theme and Delete store. The click-by-click flows are in the demo scripts:
-[Vitaheal](vitaheal-demo-script.md), [Northfold](northfold-demo-script.md) and
-[Torqline](torqline-demo-script.md). How it works is in [demo-stores.md](demo-stores.md).
+A check per line, with the result to expect. It covers the groundwork (Vitaheal unchanged), each
+demo store, and the theme library with Apply, Restore, Start from a theme and Delete store. The
+click-by-click flows are in the demo scripts: [Vitaheal](vitaheal-demo-script.md),
+[Northfold](northfold-demo-script.md), [Torqline](torqline-demo-script.md),
+[Lumos](lumos-demo-script.md), [Aurora](aurora-demo-script.md) and [Hallonvik](hallonvik-demo-script.md). How it works is in [demo-stores.md](demo-stores.md).
 
 ## Before you start
 
@@ -115,7 +115,7 @@ Vitaheal first.
 | # | Check | Expected |
 |---|---|---|
 | 4.1 | Vitaheal (demo) › **Themes**. | Current theme Vitaheal, then **Theme library**, then **Themes installed**. |
-| 4.2 | The library cards. | Three cards in this order: Vitaheal, Northfold, Torqline. Each has its thumbnail (16:10, alt "Storefront of the {name} theme"), "v1.0", its kind, a description, "Showcase: {store}", and its actions. |
+| 4.2 | The library cards. | Six cards in this order: Vitaheal, Northfold, Torqline, Lumos, Aurora, Hallonvik. Each has its thumbnail (16:10, alt "Storefront of the {name} theme"), "v1.0", its kind, a description, "Showcase: {store}", and its actions. |
 | 4.3 | The Vitaheal card on Vitaheal's page. | A "Current theme" chip, no Apply. Preview opens the store. |
 | 4.4 | **Preview** on the Northfold card. | Northfold's storefront opens in a new tab. The link's name says it opens a new tab. |
 | 4.5 | Make the window 375 px, then 768 px, then 1280 px. | One column, then two, then three. |
@@ -177,6 +177,15 @@ Vitaheal first.
 | 4.41 | Commerce › Orders. | The order placed on Test Garage is still there. |
 | 4.42 | Open Test Garage's old storefront address. | "Storefront not found". |
 
+### The industry tabs
+
+| # | Check | Expected |
+|---|---|---|
+| 4.43 | Vitaheal (demo) › **Themes**, the Theme library card. | Tabs under its heading, named "Filter themes by industry": **All 6** first and chosen, then Health and wellness 1, Clothing 1, Auto parts 1, Home and furniture 1, Outdoor 1, Food and drink 1. |
+| 4.44 | Press each tab, then do the same with the keyboard. | Each shows its own card only (Food and drink: Hallonvik); **All** shows the six. The tabs are reached with Tab and chosen with Enter or Space, and a screen reader hears which is selected. |
+| 4.45 | Apply Northfold to Vitaheal, then choose **Food and drink**. | Hallonvik and the Vitaheal card, which offers **Restore original store**: a filter never hides Restore. The Current theme card above offers it too. Restore Vitaheal afterwards. |
+| 4.46 | Make the window 375 px. | The tabs scroll inside the card, with arrows; the page does not scroll sideways. |
+
 ## Part 5: Lumos
 
 | # | Check | Expected |
@@ -209,7 +218,44 @@ Vitaheal first.
 | 6.10 | Men’s Canyon Hiking Boot › Size guide, then cm. | Sizes 8 to 12 only (the women's boot 6 to 10), no "—" rows; foot lengths in cm to the half centimeter. |
 | 6.11 | Admin › Aurora's chatbot › preview: press each quick prompt. | Each answers from the knowledge base or says it needs the live store; "How warm is the down jacket?" gives 14°F (−10°C); no sample product cards. |
 | 6.12 | Admin › the store › Campaigns. | Trail season Active, started four days ago, 18 orders; Layer up Ended; Boot week Scheduled. |
-| 6.13 | Themes page of Northfold: apply Aurora, then restore. | Five library cards; Northfold becomes Aurora with its header and footer, then comes back as it was. |
+| 6.13 | Themes page of Northfold: apply Aurora, then restore. | Six library cards; Northfold becomes Aurora with its header and footer, then comes back as it was. |
+
+## Part 7: Hallonvik
+
+A candy wholesaler that sells to the trade only: anyone sees the catalogue, only its approved trade
+buyer, signed in, sees prices and can order. Its approved buyer is `clara.holm@example.com` (any six
+digits sign in on a demo store).
+
+| # | Check | Expected |
+|---|---|---|
+| 7.1 | Sales channels list. | **Hallonvik Candy (demo)**, store #17, after Aurora Outdoor. |
+| 7.2 | Storefront home at 1280, signed out. | "For retailers only. Prices show once your trade account is approved." above a light header (Pick and mix, Bags, Vegan, Export, FAQ); a drawn banner of candy spilling from a tub with "Apply for a trade account" and "Browse the catalogue"; three drawn tiles; Pick and mix tubs and Bagged candy without a price or Add to cart; "How trade works"; a dark footer whose bar has "Trade accounts" and no payment marks. Nothing says shop now or buy now. |
+| 7.3 | Pick and mix, signed out: the filters and sort. | Category (Sour 2, Foam 1, Licorice 2, Gummies 2, Chocolate 1, Sugar-free 1), Flavor (seven flavors, A to Z; on **All candy**, twelve, the first six shown with "Show all") and Dietary (Vegan 5, Gelatin-free 6, Palm-oil-free 8). No Price group; the sort offers Featured, Newest and Name, A to Z only. |
+| 7.3a | Choose Sour, then Vegan under Dietary. Then add `&price=0-30&sort=price-asc` to the address. | Sour leaves 2 tubs, Sour and Vegan 1 (Sour Raspberry Hearts, 2.5 kg tub), each chip removable. The price and sort in the address are ignored: same list, same order. The Vegan collection lists the same 10 products as **All candy** with Vegan chosen. |
+| 7.4 | Milk Chocolate Toffee Bites, 2 kg tub. | A drawn tub with the name on it. Under the description, **Allergens and ingredients** is open: Allergens Milk and soy, May contain Hazelnuts, the ingredients with MILK and SOY in capitals, Dietary Gelatin-free. Then **Specifications**, open: article number HV-31108, GTIN 2736400031181, "1 tub of 2 kg, sold loose by weight", net weight, flavor, nutrition per 100 g, 9 months' shelf life, storage, 48 tubs per pallet, made in Sweden. No line is in both tables. No price, no Add to cart: "Sign in to see prices" and "Apply for a trade account". |
+| 7.4a | The same page with a screen reader, and with the keyboard. | Each row is a disclosure that says whether it is open; each table is named by its row ("Allergens and ingredients", "Specifications") and reads label then value. |
+| 7.4b | Sugar-Free Licorice Coins, case of 24 × 80 g, signed out. | Its card says Sold out, and so does its product page, above "Prices and ordering are for approved trade buyers". |
+| 7.5 | A case of bags (Sour Raspberry Hearts, case of 18 × 100 g). | A drawn bag; "18 bags of 100 g" under Specifications; "Vegan, gelatin-free and palm-oil-free" under Allergens and ingredients; its description ends "Contains none of the major food allergens. May contain wheat." |
+| 7.6 | Chat, signed out: "Do the milk chocolate toffee bites have nuts in them?", "What is the minimum order?", "How do I open a trade account?", "How much is a case of sour mix?". | The toffee's allergens and "Always check the label on the case"; "Trade orders start at $500.00"; the apply page; prices are for approved trade buyers. Cards say View only; no answer names a price. |
+| 7.7 | Account › sign in as `clara.holm@example.com`. | Prices and Add to cart appear on every card and product page; no "Trade price" label (the catalogue prices are the trade prices). The account shows the trade account approved, "Trade orders start at $500.00." and **Quick order**; the footer has Quick order too. Pick and mix now has the Price filter, and the sort the two price orders. |
+| 7.8 | Quick order. | 18 rows, nine tubs then nine cases, each name ending in its pack ("2.5 kg tub", "case of 20 × 100 g"), its article number as the SKU and its price; Sugar-Free Licorice Coins out of stock. |
+| 7.8a | Type 10 beside Sour Raspberry Hearts, 2.5 kg tub, then 6 beside Fruit Gummy Mix, case of 20 × 100 g. | First "Trade orders start at $500.00. Add $185.00 more to check out.", then an order total of $513.00 and no note. **Add to cart** goes to the cart with both lines. |
+| 7.8b | Checkout: type a PO number, choose Bank transfer, Place order. | Card and Bank transfer offered; delivery to the United States or Canada only. The order in Commerce is tagged Wholesale, has the PO number and waits for payment. A cart under $500 can't be checked out: it says how much more is needed. |
+| 7.9 | Admin › CDP › Wholesale Applications. | Hallonvik's five: Northway Markets and Corner Pantry pending, Bijou Row Cinemas waiting on an answer, Saltwater Sweets approved, Bayfront Imports rejected with the reason shared (sent to the export team). |
+| 7.10 | Store › Trade accounts. | "Approved trade buyers only" chosen; minimum order 500; bank transfer on; phone and tax ID required. |
+| 7.11 | Themes page of Torqline: apply Hallonvik, then restore. | The Apply list says only approved trade buyers who are signed in will see prices and can order, and that the store has no approved trade buyer yet. Torqline becomes the candy catalogue with its prices hidden. The Restore list says every shopper sees prices and can order again, and Torqline comes back as it was, showing prices to everyone. |
+| 7.12 | Themes page: the industry tabs. | A **Food and drink** tab with a count of 1, showing the Hallonvik card (and the store's own theme card while it can be restored). |
+| 7.13 | Revoke Saltwater Sweets' trade access in the admin, then open the store's account page signed in as Clara. | "Your trade account was closed on {today}, so this store no longer shows you its prices." No prices anywhere; the buy box says she has no approved trade account here. Restore the store afterwards. |
+| 7.13a | A Torqline part and a Lumos piece, and their collection pages. | As before: one Specifications (Torqline) or Dimensions and materials (Lumos) row with every spec, and no Flavor or Dietary filter. |
+
+### Trade-only mode on another store
+
+| # | Check | Expected |
+|---|---|---|
+| 7.14 | Restore Vitaheal. Its **Trade accounts** page (store editor, under Selling): **Who can see prices and order**. | **Everyone** is chosen, with the hint "Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices." |
+| 7.15 | Choose **Approved trade buyers only** (the hint changes to say what shoppers see) and press **Save changes**, then open the Vitaheal storefront signed out. | No price, sale mark, kit saving or Add to cart on any card or product page; no express buttons, payment marks or instalment line; the Subscription collection has no subscribe-and-save explainer. The cart and checkout show "Prices and ordering are for approved trade buyers." |
+| 7.16 | Sign in as `ava.brown@example.com`, then as `hannah.whitfield@example.com`. | Ava: still no prices, and "no approved trade account with this store". Hannah: her trade prices, as before. |
+| 7.17 | Choose **Everyone** again and press **Save changes**. | Prices are back for everyone, signed in or not. Restore Vitaheal. |
 
 ## Regression stores
 

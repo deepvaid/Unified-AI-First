@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import type { TradeApplication } from '@/b2b/applications'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
+import { pricesShownTo } from '@/b2b/settings'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -41,6 +42,16 @@ export function plansOfferedTo(channelId: string, productId: number): Subscripti
   return tradeBuyerOn(channelId) ? [] : useSubscriptionsStore().offeredFor(channelId, productId)
 }
 
+/**
+ * Whether whoever is signed in on this tab sees the store's prices and can order
+ * (pricesShownTo): everyone can, unless the store shows them to approved trade buyers
+ * only. Follows a sign-in, and an approval or revoke made in the admin's tab. Every
+ * price, add to cart, express button and payment mark on the shopper's pages reads it.
+ */
+export function pricesShownOn(channelId: string): boolean {
+  return pricesShownTo(useTradeAccountsStore().settingsFor(channelId), !!tradeBuyerOn(channelId))
+}
+
 /** A store's trade accounts for its pages: what StorefrontLayout provides as `trade`. */
 export function storefrontTrade(channelId: () => string): StorefrontTrade {
   const settings = computed(() => useTradeAccountsStore().settingsFor(channelId()))
@@ -50,5 +61,6 @@ export function storefrontTrade(channelId: () => string): StorefrontTrade {
     buyer,
     discount: computed(() => tradeDiscountOn(channelId())),
     bankTransfer: computed(() => !!buyer.value && settings.value.bankTransfer),
+    pricesShown: computed(() => pricesShownOn(channelId())),
   }
 }

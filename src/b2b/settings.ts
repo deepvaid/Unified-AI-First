@@ -32,9 +32,21 @@ export const REAPPLY_OPTIONS: readonly { value: ReapplyWhen; label: string }[] =
   { value: 'staff', label: 'Only when staff reopen the application' },
 ]
 
+/**
+ * Who sees the store's prices and can order: every shopper, or only an approved trade
+ * buyer who is signed in (a wholesale-only store). Everyone else still sees the catalogue.
+ */
+export type TradeAccess = 'everyone' | 'approved'
+export const TRADE_ACCESS_OPTIONS: readonly { value: TradeAccess; label: string }[] = [
+  { value: 'everyone', label: 'Everyone' },
+  { value: 'approved', label: 'Approved trade buyers only' },
+]
+
 export interface TradeSettings {
   /** The store takes trade account applications. */
   enabled: boolean
+  /** Who sees prices and can order (pricesShownTo). Stays in force when applications are switched off, for the buyers already approved. */
+  access: TradeAccess
   /** The customer group an approval gives unless the reviewer picks another. */
   defaultGroup: string
   /** The optional fields this store insists on. */
@@ -54,6 +66,7 @@ export interface TradeSettings {
 /** A store until it switches trade accounts on. */
 export const DEFAULT_TRADE_SETTINGS: Readonly<TradeSettings> = {
   enabled: false,
+  access: 'everyone',
   defaultGroup: WHOLESALE_GROUP,
   requiredFields: [],
   terms: { text: '', version: '' },
@@ -68,12 +81,30 @@ export function copySettings(settings: TradeSettings): TradeSettings {
   return { ...settings, requiredFields: [...settings.requiredFields], terms: { ...settings.terms }, reapply: { ...settings.reapply } }
 }
 
-/** Saved settings are only read back when they still look like settings. */
-export function isTradeSettings(value: unknown): value is TradeSettings {
+/** Settings as this browser may have saved them: from before `access` existed, they have none. */
+export type SavedTradeSettings = Omit<TradeSettings, 'access'> & { access?: TradeAccess }
+
+/** Saved settings are only read back when they still look like settings (savedSettings then fills in what they lack). */
+export function isTradeSettings(value: unknown): value is SavedTradeSettings {
   const s = value as Partial<TradeSettings> | null
   return !!s && typeof s === 'object' && typeof s.enabled === 'boolean' && typeof s.defaultGroup === 'string'
+    && (s.access === undefined || TRADE_ACCESS_OPTIONS.some((option) => option.value === s.access))
     && Array.isArray(s.requiredFields) && s.requiredFields.every((field) => (OPTIONAL_TRADE_FIELDS as readonly string[]).includes(field))
     && typeof s.terms?.text === 'string' && typeof s.terms.version === 'string' && typeof s.notify === 'boolean'
     && REAPPLY_OPTIONS.some((option) => option.value === s.reapply?.when) && typeof s.reapply?.days === 'number'
     && typeof s.minOrder === 'number' && typeof s.bankTransfer === 'boolean'
+}
+
+/** Saved settings as the store runs them: saved without `access`, prices are shown to everyone, as they were then. */
+export function savedSettings(saved: SavedTradeSettings): TradeSettings {
+  return copySettings({ ...saved, access: saved.access ?? 'everyone' })
+}
+
+/**
+ * Whether a shopper sees the store's prices and can order: always while the store
+ * shows them to everyone; only as an approved trade buyer, signed in, while it shows
+ * them to approved buyers alone. Everyone else is asked to sign in or apply instead.
+ */
+export function pricesShownTo(settings: Pick<TradeSettings, 'access'>, approvedBuyer: boolean): boolean {
+  return settings.access !== 'approved' || approvedBuyer
 }

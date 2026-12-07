@@ -3,8 +3,9 @@
 // channels follow the seeded stores so Atlas stays Maropay's first store).
 
 import type { SalesChannel } from '../../stores/useSalesChannels.ts'
-import type { DemoStoreBlueprint, DemoStoreId } from './types.ts'
+import type { DemoStoreBlueprint, DemoStoreId, ThemeIndustry } from './types.ts'
 import { AURORA_BLUEPRINT } from './aurora.ts'
+import { HALLONVIK_BLUEPRINT } from './hallonvik.ts'
 import { LUMOS_BLUEPRINT } from './lumos.ts'
 import { NORTHFOLD_BLUEPRINT } from './northfold.ts'
 import { TORQLINE_BLUEPRINT } from './torqline.ts'
@@ -12,10 +13,27 @@ import { VITAHEAL_BLUEPRINT } from './vitaheal.ts'
 
 export type {
   AdminFacts, AssistantProfileId, DemoStoreBlueprint, DemoStoreId, InstallContext, SizeChart, SnapshotCheckout, SnapshotCollection,
-  StoreBlueprintRef, StoreCapabilities, StoreHistory, StoreSnapshot, ThemeCard,
+  StoreBlueprintRef, StoreCapabilities, StoreHistory, StoreSnapshot, ThemeCard, ThemeIndustry,
 } from './types.ts'
 
-export const DEMO_STORES: readonly DemoStoreBlueprint[] = [VITAHEAL_BLUEPRINT, NORTHFOLD_BLUEPRINT, TORQLINE_BLUEPRINT, LUMOS_BLUEPRINT, AURORA_BLUEPRINT]
+export const DEMO_STORES: readonly DemoStoreBlueprint[] = [VITAHEAL_BLUEPRINT, NORTHFOLD_BLUEPRINT, TORQLINE_BLUEPRINT, LUMOS_BLUEPRINT, AURORA_BLUEPRINT, HALLONVIK_BLUEPRINT]
+
+/** Each industry as the theme library's filter names it, in the order its tabs follow. */
+export const THEME_INDUSTRY_LABELS: Readonly<Record<ThemeIndustry, string>> = {
+  health: 'Health and wellness',
+  apparel: 'Clothing',
+  automotive: 'Auto parts',
+  home: 'Home and furniture',
+  outdoor: 'Outdoor',
+  food: 'Food and drink',
+}
+
+/** The industries the given themes are filed under, in THEME_INDUSTRY_LABELS order, each with how many themes it has. */
+export function industriesOf(blueprints: readonly Pick<DemoStoreBlueprint, 'industry'>[]): { industry: ThemeIndustry; label: string; count: number }[] {
+  return (Object.keys(THEME_INDUSTRY_LABELS) as ThemeIndustry[])
+    .map((industry) => ({ industry, label: THEME_INDUSTRY_LABELS[industry], count: blueprints.filter((b) => b.industry === industry).length }))
+    .filter((entry) => entry.count > 0)
+}
 
 /** A blueprint id this build knows (one read from the browser may name a store that no longer exists). */
 export function isDemoStoreId(id: unknown): id is DemoStoreId {

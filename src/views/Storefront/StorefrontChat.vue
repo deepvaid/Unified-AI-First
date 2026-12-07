@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { minOrderAmount } from '@/b2b/ordering'
 import { assistantProfile } from '@/chatbot/assistantProfiles'
 import { chatLineVehicle } from '@/chatbot/partsAnswers'
-import { NEW_CONVERSATION, assistantProduct, assistantReply } from '@/chatbot/storeAssistant'
+import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '@/chatbot/storeAssistant'
 import type { AssistantAction, AssistantContext, AssistantReply, AssistantState, AssistantSubscription } from '@/chatbot/storeAssistant'
 import { money, parseDecimal } from '@/maropay/money'
 import { useChatbotStore } from '@/stores/useChatbot'
@@ -33,6 +34,11 @@ import { cardPriceText, inStock, productFromHandle, productHandle, storefrontPro
 // rule as the account page, subscriptions.shopperActions). A renewal held because
 // the store cannot send the product reads "On hold", worded by its reason. Each
 // chat is saved to the chatbot's Conversations in the admin.
+// On a store that shows prices to approved trade buyers only, everyone else gets
+// product cards without a price or Add to cart (View only), and the assistant is
+// handed the products without their prices, so no answer names one. The assistant is also
+// told the store's minimum trade order, whether it takes applications and whether the
+// shopper is an approved buyer, which a candy wholesaler's answers from.
 // What it knows about the kind of store (wellness, apparel, auto parts) is the
 // chatbot's assistant profile; a clothing store's assistant also reads the store's
 // size charts and the product page the shopper is on. An auto-parts store's reads
@@ -109,7 +115,10 @@ function context(): AssistantContext {
       ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c) } } : {}),
     })),
     // A parts store hands in its sold-out parts too, so their part numbers are found (and said to be sold out).
-    products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => assistantProduct(p, `/products/${productHandle(p)}`)),
+    products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => {
+      const product = assistantProduct(p, `/products/${productHandle(p)}`)
+      return storefront.trade.pricesShown.value ? product : withoutPrice(product)
+    }),
     entries: cfg.value.knowledgeSources
       .filter((s) => s.enabled && s.status === 'Active')
       .flatMap((s) => (s.entries ?? []).map((e) => ({ title: e.title, text: e.text, url: e.url, source: s.name }))),
@@ -123,6 +132,19 @@ function context(): AssistantContext {
     ...(storefront.channel.value.webStore?.locale ? {} : { formatDay: usDay }),
     // An auto-parts store keeps the shopper's vehicle (null until one is chosen) and writes its prices.
     ...(storefront.sellsParts.value ? { vehicle: storefront.vehicle.value, formatPrice: partPrice } : {}),
+    trade: tradeContext(),
+  }
+}
+
+/** The store's trade accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
+function tradeContext(): NonNullable<AssistantContext['trade']> {
+  const trade = storefront.trade
+  const minimum = minOrderAmount(trade.settings.value.minOrder, storefront.currency.value)
+  return {
+    minOrder: minimum ? storefront.formatExact(minimum) : null,
+    applying: trade.settings.value.enabled,
+    approved: !!trade.buyer.value,
+    pricesShown: trade.pricesShown.value,
   }
 }
 
@@ -282,10 +304,10 @@ function productById(id: number): Product | undefined {
   return sold.value.find((p) => p.id === id)
 }
 
-/** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out. */
+/** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out, or while prices are hidden. */
 function priceText(product: Product): string {
   const store = storefront.channel.value.webStore
-  return inStock(product) ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
+  return inStock(product) && storefront.trade.pricesShown.value ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
 }
 
 /**
@@ -524,12 +546,15 @@ watch(() => route.fullPath, track, { flush: 'post' })
                   <StorefrontAnchor :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn sf-chat__btn--quiet" @click="followed">
                     View<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
                   </StorefrontAnchor>
-                  <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
-                    {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
-                  </StorefrontAnchor>
-                  <button v-else type="button" class="sf-chat__btn" :disabled="added.includes(id) || !inStock(productById(id)!)" @click="addToCart(productById(id)!)">
-                    {{ !inStock(productById(id)!) ? 'Sold out' : added.includes(id) ? 'Added' : 'Add to cart' }}<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
-                  </button>
+                  <!-- No way to buy here while the store shows prices to approved trade buyers only and this shopper is not one. -->
+                  <template v-if="storefront.trade.pricesShown.value">
+                    <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
+                      {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
+                    </StorefrontAnchor>
+                    <button v-else type="button" class="sf-chat__btn" :disabled="added.includes(id) || !inStock(productById(id)!)" @click="addToCart(productById(id)!)">
+                      {{ !inStock(productById(id)!) ? 'Sold out' : added.includes(id) ? 'Added' : 'Add to cart' }}<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
+                    </button>
+                  </template>
                 </div>
               </li>
             </template>

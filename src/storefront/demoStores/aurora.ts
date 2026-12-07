@@ -41,6 +41,7 @@ export const AURORA_BLUEPRINT: DemoStoreBlueprint = {
     description: 'A calm, monochrome theme for outdoor clothing and gear: serif headings, charcoal buttons, a full-width hero, a collection slider, framed product cards, color swatches, size buttons, a size guide, and filters for size, color, category and price.',
     thumbnail: `${AURORA_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'outdoor',
   packShot: { shape: 'garment' },
   build(ctx) {
     const currency = AURORA_CHANNEL.webStore!.currency!

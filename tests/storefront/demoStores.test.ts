@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { DEMO_STORES } from '../../src/storefront/demoStores/index.ts'
+import { DEMO_STORES, THEME_INDUSTRY_LABELS, industriesOf } from '../../src/storefront/demoStores/index.ts'
 import { historyFor, snapshotFor } from '../../src/storefront/demoStores/install.ts'
 import type { DemoStoreBlueprint, StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 import { productHandle, toHandle } from '../../src/storefront/handles.ts'
@@ -72,6 +72,8 @@ function servedPaths(snapshot: StoreSnapshot): Set<string> {
     ...snapshot.products.map((p) => `/products/${productHandle(p)}`),
     ...snapshot.content.filter((e) => e.kind === 'page').map((e) => `/page/${e.handle}`),
     ...snapshot.content.filter((e) => e.kind === 'policy').map((e) => `/policies/${e.handle}`),
+    // A store that takes trade accounts has its apply page and, for an approved buyer, Quick order.
+    ...(snapshot.trade?.settings.enabled ? ['/trade/apply', '/quick-order'] : []),
   ])
 }
 
@@ -154,6 +156,10 @@ for (const blueprint of DEMO_STORES) {
     assert.ok(blueprint.card.name && blueprint.card.version && blueprint.card.kind && blueprint.card.description)
   })
 
+  test(`${blueprint.id}: it is filed under an industry the theme library's filter names`, () => {
+    assert.ok(Object.hasOwn(THEME_INDUSTRY_LABELS, blueprint.industry), `${blueprint.industry} has a label`)
+  })
+
   const thumbnailMissing = !existsSync(publicFile(blueprint.card.thumbnail))
   test(`${blueprint.id}: its theme card thumbnail is a file`, { skip: thumbnailMissing && 'not captured yet: scripts/theme-thumbnails.mjs writes it in the theme library part' }, () => {
     assert.ok(existsSync(publicFile(blueprint.card.thumbnail)), `${blueprint.card.thumbnail} exists`)
@@ -227,3 +233,23 @@ for (const blueprint of DEMO_STORES) {
     }
   })
 }
+
+test('the theme library files each demo store under its industry, and its filter offers each industry once with its count', () => {
+  assert.deepEqual(Object.fromEntries(DEMO_STORES.map((b) => [b.id, b.industry])), {
+    vitaheal: 'health', northfold: 'apparel', torqline: 'automotive', lumos: 'home', aurora: 'outdoor', hallonvik: 'food',
+  })
+  assert.deepEqual(industriesOf(DEMO_STORES), [
+    { industry: 'health', label: 'Health and wellness', count: 1 },
+    { industry: 'apparel', label: 'Clothing', count: 1 },
+    { industry: 'automotive', label: 'Auto parts', count: 1 },
+    { industry: 'home', label: 'Home and furniture', count: 1 },
+    { industry: 'outdoor', label: 'Outdoor', count: 1 },
+    { industry: 'food', label: 'Food and drink', count: 1 },
+  ])
+  // In the label map's order however the themes come, an industry with no theme left out, two themes counted once.
+  assert.deepEqual(industriesOf([{ industry: 'food' }, { industry: 'health' }, { industry: 'food' }]), [
+    { industry: 'health', label: 'Health and wellness', count: 1 },
+    { industry: 'food', label: 'Food and drink', count: 2 },
+  ])
+  assert.deepEqual(industriesOf([]), [])
+})

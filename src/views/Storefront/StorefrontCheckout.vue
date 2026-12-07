@@ -30,6 +30,7 @@ import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPayButton from './StorefrontPayButton.vue'
 import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
+import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontReceipt from './StorefrontReceipt.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
@@ -45,6 +46,9 @@ import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontC
 // email, the address from their application, an optional PO number, bank transfer
 // where the store offers it, and nothing below the store's minimum order. The
 // order carries the PO number and is tagged Wholesale.
+// On a store that shows prices to approved trade buyers only, everyone else gets a short
+// note in place of the checkout, asking them to sign in or apply (StorefrontPricesHidden),
+// and an express link (`?express=`) starts nothing.
 
 const route = useRoute()
 const router = useRouter()
@@ -434,7 +438,7 @@ watch(done, async (isDone) => {
 
 onMounted(() => {
   const id = query('express')
-  if (id && !session.value) void express(id)
+  if (id && !session.value && storefront.trade.pricesShown.value) void express(id)
 })
 
 // ── After the order ──────────────────────────────────────────────────
@@ -490,6 +494,12 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           · <a :href="adminLinks.payment" target="_blank" rel="noopener">the payment in Maropay</a>
         </template>
       </p>
+    </section>
+
+    <!-- ── Prices for approved trade buyers only ───────────────────── -->
+    <section v-else-if="!storefront.trade.pricesShown.value" class="sf-co__empty">
+      <h1 class="sf-page-title">Checkout</h1>
+      <StorefrontPricesHidden centered />
     </section>
 
     <!-- ── Nothing to buy ───────────────────────────────────────── -->

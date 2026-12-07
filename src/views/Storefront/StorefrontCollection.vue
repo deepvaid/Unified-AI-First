@@ -20,7 +20,8 @@ import { collectionByHandle } from './storefrontCatalog'
 // classic page below. There, the store's Subscription collection (`subscription`, the
 // handle its menus, chat and account page link to) explains subscribing above its grid
 // (StorefrontSubscribeSave), from the store's active plans. An approved trade buyer is
-// offered no plans (plansOfferedTo), so they get the grid alone.
+// offered no plans (plansOfferedTo), so they get the grid alone; so does everyone who is
+// not one on a store that shows prices to approved trade buyers only.
 
 const route = useRoute()
 const storefront = inject(STOREFRONT)!
@@ -41,7 +42,7 @@ const settings = computed(() => gridSettings(storefront.theme.value?.templates.c
 const subscriptions = useSubscriptionsStore()
 /** The plans the explainer shows: on the Subscription collection only, the store's active ones, the preselected first. */
 const plans = computed(() => {
-  if (String(route.params.handle ?? '') !== 'subscription' || storefront.trade.buyer.value) return []
+  if (String(route.params.handle ?? '') !== 'subscription' || storefront.trade.buyer.value || !storefront.trade.pricesShown.value) return []
   const channelId = storefront.channel.value.id
   return subscriptions.plans
     .filter((p) => p.channelId === channelId && p.status === 'Active')

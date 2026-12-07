@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-label="Three bags of candy in front of a case">
+<title>Three bags of candy in front of a case</title>
+<rect width="1200" height="900" fill="#fbe9ee"/>
+<circle cx="600" cy="460" r="340" fill="#f0d6df"/>
+<!-- the case -->
+<rect x="260" y="230" width="680" height="440" rx="18" fill="#e9c6a6"/>
+<rect x="260" y="230" width="680" height="70" rx="18" fill="#d9ad86"/>
+<rect x="560" y="230" width="80" height="440" fill="#d9ad86"/>
+<!-- three bags -->
+<g>
+<path d="M250 420 L470 420 L488 740 Q488 762 466 762 L254 762 Q232 762 232 740 Z" fill="#7a1840"/>
+<rect x="250" y="394" width="220" height="32" rx="6" fill="#7a1840" opacity="0.82"/>
+<rect x="244" y="680" width="236" height="16" fill="#7cc242"/>
+</g>
+<g>
+<path d="M490 380 L710 380 L728 740 Q728 762 706 762 L494 762 Q472 762 472 740 Z" fill="#b0215a"/>
+<rect x="490" y="354" width="220" height="32" rx="6" fill="#b0215a" opacity="0.82"/>
+<rect x="484" y="680" width="236" height="16" fill="#f6c945"/>
+</g>
+<g>
+<path d="M730 420 L950 420 L968 740 Q968 762 946 762 L734 762 Q712 762 712 740 Z" fill="#2a1420"/>
+<rect x="730" y="394" width="220" height="32" rx="6" fill="#2a1420" opacity="0.82"/>
+<rect x="724" y="680" width="236" height="16" fill="#e8487d"/>
+</g>
+<!-- what is in them, drawn on the fronts -->
+<path d="M360 560 C322 534 328 504 346 504 C355 504 360 511 360 519 C360 511 365 504 374 504 C392 504 398 534 360 560 Z" fill="#fbe9ee"/>
+<path d="M600 500 L609 523 L633 524 L614 539 L621 563 L600 549 L579 563 L586 539 L567 524 L591 523 Z" fill="#fbe9ee"/>
+<rect x="820" y="520" width="40" height="40" rx="6" fill="#fbe9ee" transform="rotate(45 840 540)"/>
+</svg>
