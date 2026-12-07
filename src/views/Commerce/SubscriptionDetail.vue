@@ -9,9 +9,10 @@ import { parseDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 import { lowestPrice } from '@/storefront/catalog'
 import { formatStorePrice } from '@/storefront/price'
-import { CANCEL_REASONS, allowedActions, chargeAmount, dayLabel, rescheduleError } from '@/subscriptions/contracts'
-import type { ContractAction, ContractEvent } from '@/subscriptions/contracts'
-import { deliverySummary, nextChargeDate, pricePerDelivery } from '@/subscriptions/plans'
+import { MAX_QTY } from '@/storefront/cart'
+import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, failureText, ordersPlaced, rescheduleError } from '@/subscriptions/contracts'
+import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
+import { deliverySummary, nextChargeDate, ordinal, pricePerDelivery, stepLabel } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -29,8 +30,9 @@ import MpErrorState from '@/components/MpErrorState.vue'
  * One subscription, as the merchant sees it: who holds it, what they get, when
  * they are charged next, how they pay, and everything that has happened to it.
  * The actions are the same ones the shopper has on the store's /account page,
- * plus the merchant's own: move the charge date, and charge now (which places a
- * renewal order). Rules: src/subscriptions/contracts.ts.
+ * plus the merchant's own: move the charge date, swap the product renewals send,
+ * cancel before the plan's minimum orders, and charge now (which checks the
+ * product first and places a renewal order). Rules: src/subscriptions/contracts.ts.
  */
 const route = useRoute()
 const router = useRouter()
@@ -51,16 +53,56 @@ function can(action: ContractAction): boolean {
   return !!contract.value && allowedActions(contract.value).includes(action)
 }
 
+/** The plan's minimum orders, while it still holds the customer: how many are placed, and when cancelling opens (only while it runs: a held or paused one has no date ahead to count from). */
+const commitment = computed(() => {
+  const c = contract.value
+  const min = c?.plan.minOrders ?? 0
+  if (!c || min <= 1 || c.status === 'Cancelled') return null
+  const placed = ordersPlaced(c)
+  return placed < min ? { min, placed, opensOn: c.status === 'Active' ? cancelOpensOn(c) : null } : null
+})
+
 const facts = computed(() => {
   const c = contract.value
   if (!c) return []
+  const min = c.plan.minOrders ?? 0
+  const placed = ordersPlaced(c)
+  const orders = min <= 1 ? String(placed) : placed < min ? `${placed} of ${min} before cancelling` : `${placed}: the ${min}-order minimum is met`
   return [
     { label: 'Next charge', value: c.status === 'Active' ? dayLabel(c.nextChargeOn!) : c.status === 'Payment failed' ? `Failed ${dayLabel(c.nextChargeOn!)}` : c.status === 'Paused' ? 'Paused' : 'None' },
     { label: 'Per delivery', value: price.value },
     { label: 'Delivery', value: deliverySummary(c.plan) },
+    ...(c.plan.renewsAs ? [{ label: 'Renews as', value: stepLabel(c.plan.renewsAs) }] : []),
+    { label: 'Orders', value: orders },
     { label: 'Started', value: dayLabel(c.startedOn) },
     { label: 'Store', value: store.value?.name ?? '—' },
   ]
+})
+
+/** Why the last renewal was not charged, and what the merchant can do about it. */
+const failure = computed(() => {
+  const c = contract.value
+  if (c?.status !== 'Payment failed') return null
+  const reason = c.failure?.reason ?? 'payment'
+  const why = failureText(c.failure ?? { reason }, c)
+  const due = c.nextChargeOn ? ` due ${dayLabel(c.nextChargeOn)}` : ''
+  const tries = c.failure
+    ? `Tried ${c.failure.attempts} ${c.failure.attempts === 1 ? 'time' : 'times'}. ${c.failure.nextRetryOn ? `Next retry ${dayLabel(c.failure.nextRetryOn)}.` : 'No more retries are planned.'}`
+    : ''
+  switch (reason) {
+    case 'payment': return {
+      reason, title: 'The last renewal payment failed',
+      text: `${why}, so the renewal${due} is on hold. ${tries} Retry the payment, or ask the customer to pay again from their account page.`,
+    }
+    case 'out_of_stock': return {
+      reason, title: 'The last renewal is on hold: out of stock',
+      text: `${why}, so the renewal${due} was not charged or sent. ${tries} Retry once it is back in stock (Retry checks the stock again), or swap the product renewals send.`,
+    }
+    case 'product_removed': return {
+      reason, title: 'The last renewal is on hold: product no longer sold',
+      text: `${why}, so the renewal${due} was not charged or sent. Swap the product renewals send, then retry.`,
+    }
+  }
 })
 
 const address = computed(() => {
@@ -136,14 +178,166 @@ function savePlan(): void {
   toast.success(`Plan changed to ${contract.value.plan.name}: ${price.value} per delivery.`)
 }
 
+// ── Swap product ─────────────────────────────────────────────────────
+// What later deliveries send: another of the store's products (hidden ones too, such
+// as a refill), in one of its variants. The first order stays what it was.
+const swapDrawer = ref(false)
+const swapProductId = ref<number | null>(null)
+const swapVariantId = ref<number | null>(null)
+const swapTried = ref(false)
+const storeProducts = computed(() => commerce.products.filter((p) => p.channelIds?.includes(contract.value?.channelId ?? '') && p.publishStatus === 'Published'))
+const swapOptions = computed(() => storeProducts.value.map((p) => ({ title: p.name, value: p.id, subtitle: p.hiddenFromStorefront ? 'Hidden from the storefront' : undefined })))
+const swapVariants = computed(() => {
+  const variants = storeProducts.value.find((p) => p.id === swapProductId.value)?.detail?.variantsList ?? []
+  return variants.length > 1 ? variants.map((v) => ({ title: v.title, value: v.id })) : []
+})
+/** The variant picked, for a product with a choice to make. */
+const swapVariant = computed(() => (swapVariants.value.length ? swapVariantId.value ?? undefined : undefined))
+/** A product is picked, and its variant when it has a choice. */
+const swapChosen = computed(() => swapProductId.value !== null && (!swapVariants.value.length || swapVariant.value !== undefined))
+/** The chosen product as each renewal would send it, priced. */
+const swapStep = computed(() => {
+  const c = contract.value
+  if (!c || !swapChosen.value || swapProductId.value === null) return undefined
+  return subscriptions.swapStep(c, swapProductId.value, swapVariant.value)
+})
+const swapPrice = computed(() => {
+  const c = contract.value
+  const step = swapStep.value
+  return c && step ? formatStorePrice(chargeAmount({ price: step.price, qty: c.qty, currency: c.currency }), store.value?.webStore?.locale) : ''
+})
+/** Renewals already send this: nothing to change. */
+const swapSame = computed(() => {
+  const c = contract.value
+  const step = swapStep.value
+  if (!c || !step) return false
+  const now = c.plan.renewsAs ?? { productId: c.productId, variantId: c.variantId }
+  return now.productId === step.productId && (!swapVariants.value.length || now.variantId === step.variantId)
+})
+const swapError = computed(() => {
+  if (!swapTried.value) return undefined
+  if (swapProductId.value === null) return 'Pick a product.'
+  if (swapVariants.value.length && swapVariantId.value === null) return 'Pick a variant.'
+  return swapSame.value ? 'Renewals already send this. Pick another product or variant.' : undefined
+})
+
+function openSwap(): void {
+  const c = contract.value
+  if (!c) return
+  const now = c.plan.renewsAs ?? { productId: c.productId, variantId: c.variantId }
+  // Start on what renewals send now, when the store still sells it.
+  swapProductId.value = storeProducts.value.some((p) => p.id === now.productId) ? now.productId : null
+  swapVariantId.value = now.variantId ?? null
+  swapTried.value = false
+  swapDrawer.value = true
+}
+
+function onSwapProduct(): void {
+  swapVariantId.value = swapVariants.value[0]?.value ?? null
+}
+
+function saveSwap(): void {
+  swapTried.value = true
+  const c = contract.value
+  if (!c || swapError.value || swapProductId.value === null) return
+  if (!subscriptions.swapProduct(c.id, swapProductId.value, swapVariant.value, 'merchant')) return
+  swapDrawer.value = false
+  const step = subscriptions.contractById(c.id)?.plan.renewsAs
+  toast.success(`Each renewal now sends ${step ? stepLabel(step) : 'the new product'}: ${price.value} per delivery.${retrying.value ? ' Retry the renewal to charge it.' : ''}`)
+}
+
+// ── Change quantity ──────────────────────────────────────────────────
+const qtyDrawer = ref(false)
+const newQty = ref<number | string>(1)
+const qtyTried = ref(false)
+const qtyError = computed(() => {
+  if (!qtyTried.value) return undefined
+  const qty = Number(newQty.value)
+  if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return `Enter a whole number from 1 to ${MAX_QTY}.`
+  return qty === contract.value?.qty ? 'That is the quantity now.' : undefined
+})
+/** What one charge sends at a quantity: the renewal step's product, else the subscription's own. "6 × Unwind Refill". */
+function sendsAt(qty: number): string {
+  const c = contract.value
+  if (!c) return ''
+  const each = c.plan.renewsAs ?? { name: c.product, qty: c.plan.unitsPerDelivery, ...(c.variantTitle ? { variantTitle: c.variantTitle } : {}) }
+  return stepLabel({ ...each, qty: each.qty * qty })
+}
+const sends = computed(() => sendsAt(contract.value?.qty ?? 1))
+/** The quantity being typed, as each delivery would send and cost it; empty while it is not a quantity. */
+const qtyHint = computed(() => {
+  const c = contract.value
+  const qty = Number(newQty.value)
+  if (!c || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return ''
+  return `Each delivery sends ${sendsAt(qty)} for ${formatStorePrice(chargeAmount({ ...c, qty }), store.value?.webStore?.locale)}, from the next charge.`
+})
+
+function openQty(): void {
+  newQty.value = contract.value?.qty ?? 1
+  qtyTried.value = false
+  qtyDrawer.value = true
+}
+
+function saveQty(): void {
+  qtyTried.value = true
+  if (!contract.value || qtyError.value) return
+  if (!subscriptions.setQty(contract.value.id, Number(newQty.value), 'merchant')) return
+  qtyDrawer.value = false
+  toast.success(`Quantity changed to ${contract.value.qty}: ${price.value} per delivery from the next charge.`)
+}
+
+// ── Change delivery address ──────────────────────────────────────────
+const addressDrawer = ref(false)
+const addressForm = ref<ContractAddress>({ line1: '', city: '', region: '', postalCode: '', country: '' })
+const addressTried = ref(false)
+const addressErrors = computed(() => {
+  if (!addressTried.value) return {}
+  const a = addressForm.value
+  const required = (value: string, message: string) => (value.trim() ? undefined : message)
+  return {
+    line1: required(a.line1, 'Enter the street address.'),
+    city: required(a.city, 'Enter the city.'),
+    postalCode: required(a.postalCode, 'Enter the postal code.'),
+    country: required(a.country, 'Enter the country.'),
+  }
+})
+
+function openAddress(): void {
+  const a = contract.value?.customer.address
+  addressForm.value = a ? { ...a } : { line1: '', city: '', region: '', postalCode: '', country: '' }
+  addressTried.value = false
+  addressDrawer.value = true
+}
+
+function saveAddress(): void {
+  addressTried.value = true
+  if (!contract.value || Object.values(addressErrors.value).some(Boolean)) return
+  // An unchanged address changes nothing: the drawer just closes.
+  const changed = subscriptions.setAddress(contract.value.id, { ...addressForm.value }, 'merchant')
+  addressDrawer.value = false
+  if (changed) toast.success('Delivery address changed. The next delivery goes there.')
+}
+
 // ── Charge now / retry ───────────────────────────────────────────────
 const chargeDialog = ref(false)
 const retrying = computed(() => contract.value?.status === 'Payment failed')
+/** A retry after the card was declined is a payment; after a stock or product failure, the product is checked again first. */
+const retryingPayment = computed(() => retrying.value && (contract.value?.failure?.reason ?? 'payment') === 'payment')
 const afterCharge = computed(() => {
   const c = contract.value
   if (!c?.nextChargeOn) return ''
   // Charged before it is due, the following charge keeps its place; a retry counts from today.
   return dayLabel(nextChargeDate(c.nextChargeOn > today() ? c.nextChargeOn : today(), c.plan))
+})
+const chargeTitle = computed(() => {
+  if (retryingPayment.value) return `Retry the payment of ${price.value}?`
+  return retrying.value ? 'Retry the renewal?' : `Charge ${price.value} now?`
+})
+const chargeMessage = computed(() => {
+  const c = contract.value
+  if (!c) return ''
+  const placed = `${c.paymentMethod} is charged ${price.value} and a renewal order is placed for ${c.customer.name}, sending ${sends.value}.`
+  return retrying.value && !retryingPayment.value ? `The product and its stock are checked again first. If it can be sent, ${placed}` : placed
 })
 
 function charge(): void {
@@ -158,12 +352,13 @@ function charge(): void {
 }
 
 // ── Cancel ───────────────────────────────────────────────────────────
+// The reasons the store lists for its shoppers (Subscriptions › Settings).
 const cancelDialog = ref(false)
-const REASONS: string[] = [...CANCEL_REASONS]
-const reason = ref<string>(CANCEL_REASONS[0])
+const REASONS = computed(() => (contract.value ? subscriptions.selfServiceFor(contract.value.channelId).cancelReasons : []))
+const reason = ref('')
 
 function openCancel(): void {
-  reason.value = CANCEL_REASONS[0]
+  reason.value = REASONS.value[0] ?? ''
   cancelDialog.value = true
 }
 
@@ -190,18 +385,25 @@ function confirmCancel(): void {
         <v-btn v-if="can('pause')" variant="outlined" prepend-icon="pause" class="text-none" @click="pause">Pause</v-btn>
         <v-btn v-if="can('resume')" color="primary" variant="flat" prepend-icon="play" class="text-none" @click="resume">Resume</v-btn>
         <v-btn v-if="can('charge')" color="primary" variant="flat" prepend-icon="credit-card" class="text-none" @click="chargeDialog = true">Charge now</v-btn>
-        <v-btn v-if="can('retry')" color="primary" variant="flat" prepend-icon="rotate-cw" class="text-none" @click="chargeDialog = true">Retry payment</v-btn>
+        <v-btn v-if="can('retry')" color="primary" variant="flat" prepend-icon="rotate-cw" class="text-none" @click="chargeDialog = true">{{ retryingPayment ? 'Retry payment' : 'Retry renewal' }}</v-btn>
         <MpRowActionsMenu v-if="can('cancel')" ariaLabel="More subscription actions" :item-label="contract.number">
           <MpMenuItem v-if="can('reschedule')" icon="calendar" title="Change next charge date" @click="openDate" />
           <MpMenuItem v-if="can('changePlan') && otherPlans.length" icon="repeat" title="Change plan" @click="openPlan" />
-          <v-divider v-if="can('reschedule')" class="my-1" />
+          <MpMenuItem v-if="can('swap')" icon="replace" title="Swap product" @click="openSwap" />
+          <MpMenuItem v-if="can('quantity')" icon="hash" title="Change quantity" @click="openQty" />
+          <MpMenuItem v-if="can('address')" icon="map-pin" title="Change delivery address" @click="openAddress" />
+          <v-divider v-if="can('reschedule') || can('swap')" class="my-1" />
           <MpMenuItem icon="circle-x" title="Cancel subscription" danger @click="openCancel" />
         </MpRowActionsMenu>
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="contract.status === 'Payment failed'" tone="error" title="The last renewal payment failed">
-      {{ contract.paymentMethod }} was declined on {{ dayLabel(contract.nextChargeOn!) }}, so the delivery is on hold. Retry the payment, or ask the customer to pay again from their account page.
+    <MpAlert v-if="failure" tone="error" :title="failure.title">
+      {{ failure.text }}
+      <template v-if="failure.reason !== 'payment'" #actions>
+        <v-btn v-if="can('swap')" size="small" variant="outlined" class="text-none" @click="openSwap">Swap product</v-btn>
+        <v-btn v-if="can('retry')" size="small" variant="text" class="text-none" @click="chargeDialog = true">Retry renewal</v-btn>
+      </template>
     </MpAlert>
     <MpAlert v-else-if="contract.status === 'Paused'" tone="warning" title="This subscription is paused">
       Nothing is charged or sent until it is resumed. The customer can resume it from their account page.
@@ -259,6 +461,9 @@ function confirmCancel(): void {
               <dd>{{ fact.value }}</dd>
             </div>
           </dl>
+          <p v-if="commitment" class="text-body-2 text-medium-emphasis mt-4 mb-0">
+            The {{ contract.plan.name }} asks for {{ commitment.min }} orders before the customer can cancel: order {{ commitment.placed }} of {{ commitment.min }} is placed<template v-if="commitment.opensOn">, so they can cancel from {{ dayLabel(commitment.opensOn) }}, after their {{ ordinal(commitment.min) }} order</template>. You can cancel it for them any time.
+          </p>
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="mp-card-inset">
@@ -317,17 +522,85 @@ function confirmCancel(): void {
       </template>
     </MpFormDrawer>
 
+    <MpFormDrawer v-model="swapDrawer" title="Swap product" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
+      <MpFormGrid>
+        <v-select
+          v-model="swapProductId"
+          :items="swapOptions"
+          :item-props="(item: { subtitle?: string }) => ({ subtitle: item.subtitle })"
+          label="Each renewal sends *"
+          hint="The first order stays as it was. A product hidden from the storefront, such as a refill, can be sent too."
+          persistent-hint
+          :error-messages="swapProductId === null ? swapError : undefined"
+          @update:model-value="onSwapProduct"
+        />
+        <v-select
+          v-if="swapVariants.length"
+          v-model="swapVariantId"
+          :items="swapVariants"
+          label="Variant *"
+          :error-messages="swapProductId !== null && swapVariant === undefined ? swapError : undefined"
+        />
+      </MpFormGrid>
+      <MpAlert v-if="swapChosen" :tone="swapSame && swapTried ? 'error' : 'info'" live="polite">
+        <template v-if="swapStep">
+          Each renewal sends {{ stepLabel({ ...swapStep, qty: swapStep.qty * contract.qty }) }}: <strong>{{ swapPrice }}</strong> per delivery, at the plan’s discount on today’s price<template v-if="swapSame">. That is what renewals send now.</template>
+        </template>
+        <template v-else>That product has no price in this store’s currency, so it can’t be sent.</template>
+      </MpAlert>
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="swapDrawer = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveSwap">Swap product</v-btn>
+      </template>
+    </MpFormDrawer>
+
+    <MpFormDrawer v-model="qtyDrawer" title="Change quantity" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
+      <MpFormGrid>
+        <v-text-field
+          v-model.number="newQty"
+          label="Quantity *"
+          type="number"
+          min="1"
+          :max="MAX_QTY"
+          :hint="qtyError ? undefined : qtyHint"
+          persistent-hint
+          :error-messages="qtyError"
+        />
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="qtyDrawer = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveQty">Save quantity</v-btn>
+      </template>
+    </MpFormDrawer>
+
+    <MpFormDrawer v-model="addressDrawer" title="Change delivery address" :subtitle="`${contract.customer.name} · from the next delivery`">
+      <MpFormGrid :cols="2">
+        <v-text-field v-model="addressForm.line1" label="Street address *" placeholder="418 Maple Avenue" class="mp-form-grid__full" :error-messages="addressErrors.line1" />
+        <v-text-field v-model="addressForm.city" label="City *" placeholder="Minneapolis" :error-messages="addressErrors.city" />
+        <v-text-field v-model="addressForm.region" label="State or region" placeholder="MN" />
+        <v-text-field v-model="addressForm.postalCode" label="Postal code *" placeholder="55401" :error-messages="addressErrors.postalCode" />
+        <v-text-field v-model="addressForm.country" label="Country *" placeholder="United States" :error-messages="addressErrors.country" />
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveAddress">Save address</v-btn>
+      </template>
+    </MpFormDrawer>
+
     <MpConfirmDialog
       v-model="chargeDialog"
-      :title="retrying ? `Retry the payment of ${price}?` : `Charge ${price} now?`"
-      :message="`${contract.paymentMethod} is charged and a renewal order is placed for ${contract.customer.name}.`"
+      :title="chargeTitle"
+      :message="chargeMessage"
       :consequences="afterCharge ? [`The next charge moves to ${afterCharge}.`] : undefined"
-      :confirm-label="retrying ? 'Retry payment' : 'Charge now'"
+      :confirm-label="retryingPayment ? 'Retry payment' : retrying ? 'Retry renewal' : 'Charge now'"
       @confirm="charge"
     />
 
     <MpDialog v-model="cancelDialog" title="Cancel this subscription?" :subtitle="`${contract.customer.name} · ${contract.product}`" icon="circle-x" tone="error" size="sm">
       <p class="text-body-2 mb-0">Every future charge stops and nothing more is sent. This can’t be undone: the customer would have to subscribe again.</p>
+      <p v-if="commitment" class="text-body-2 mb-0">
+        The customer has had {{ commitment.placed }} of the {{ commitment.min }} orders their plan asks for, so they can’t cancel it themselves yet. You can cancel it for them.
+      </p>
       <v-select v-model="reason" :items="REASONS" label="Reason *" />
       <template #footer>
         <v-btn variant="text" class="text-none" @click="cancelDialog = false">Keep subscription</v-btn>

@@ -242,7 +242,8 @@ const SCENES = [
     await click(page.getByRole('link', { name: 'Manage your subscription' }), 250)
     await caption('Shopper', 'Shoppers manage their own subscription')
     await pause(3000)
-    await click(page.getByRole('button', { name: 'Skip next delivery' }), 2000)
+    // The first of the next three deliveries on the subscription card (StorefrontSubscriptionCard).
+    await click(page.getByRole('button', { name: /^Skip the delivery of/ }).first(), 2000)
     await click(page.getByRole('button', { name: 'Skip this delivery' }), 3000)
   }],
 

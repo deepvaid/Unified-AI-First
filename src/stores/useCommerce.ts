@@ -13,11 +13,11 @@ import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storef
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
-import type { LinePlan } from '@/subscriptions/plans'
+import type { LinePlan, PurchaseOptionSetting } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
 import type { FaqEntry, ProductRating, ProductReview, SupplementFacts } from '@/storefront/productContent'
 import { numberVariants } from '@/storefront/variants'
-import { VITAHEAL_CHANNEL_ID } from '@/storefront/vitahealDemo'
+import { VITAHEAL_CHANNEL_ID, vitahealSubscriptionOrders } from '@/storefront/vitahealDemo'
 
 const productNames = [
   'Nike Air Max 270 - Black/White', 'Patagonia Better Sweater Fleece Vest', 'Apple iPhone 15 Pro Case - Clear',
@@ -216,6 +216,10 @@ export interface Product {
   productType: string
   detail?: ProductDetail
   components?: KitComponent[]
+  /** Sold once or on a plan ('both', the default when absent), or only on a plan (a starter kit). */
+  purchaseOption?: PurchaseOptionSetting
+  /** Never listed or shown on the storefront (src/storefront/catalog.ts): a refill that only renewals send. */
+  hiddenFromStorefront?: boolean
   /** Its star rating, for its card and page. Absent: the product shows none. */
   rating?: ProductRating
   /** Up to three reviews its page shows, newest first. Seeded and display-only. */
@@ -262,6 +266,10 @@ export interface ProductDraftInput {
   imageUrls?: string[]
   /** The crossed-out "was" price a store shows ('' for none). Absent: a list price 20% above `price`, as the shared catalogue has. */
   compareAtPrice?: string
+  /** Sold once or on a plan, or only on a plan. Absent: unchanged. */
+  purchaseOption?: PurchaseOptionSetting
+  /** Kept off the storefront (a refill only renewals send). Absent: unchanged. */
+  hiddenFromStorefront?: boolean
 }
 
 export interface InventoryItem {
@@ -922,7 +930,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   // ── The demo stores' products: kept per store, followed across tabs, reseeded ──
   // What a demo store sells is kept in this browser, so a sales person's changes
   // survive a reload and reach the storefront tab (src/storefront/demoStorage.ts).
-  // Vitaheal's stay under mp.vitaheal-demo.products.v3.
+  // Vitaheal's stay under mp.vitaheal-demo.products.v4.
 
   /** Per store, the ids of the products its seed gave it (they follow the shared catalogue). */
   const seededIds = new Map<string, ReadonlySet<number>>()
@@ -958,7 +966,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   // that took Vitaheal as its theme saved them under its own key, so every store's slot moves.
   // v3: Vitaheal's products carry supplement facts, directions, warnings, questions, claim badges and
   // reviews (2026-12-07), so products saved without them are not read again; every store's slot moves.
-  const keptProducts = keepPerChannel('products', 3, isProductList, {
+  // v4: Vitaheal gains the Unwind starter kit and two hidden refills, which its plans and subscribers name
+  // (subscriptions for BKM, 2026-12-07), so products saved without them are not read again; every store's slot moves.
+  const keptProducts = keepPerChannel('products', 4, isProductList, {
     read: (channelId) => products.value.filter(inChannel(channelId)),
     take: (channelId, saved) => {
       if (saved) {
@@ -1077,6 +1087,11 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
     product.detail = input.detail
     product.components = input.components
+    // The defaults (sold both ways, shown) are kept as no key at all, as the seeds have them.
+    if (input.purchaseOption === 'subscription') product.purchaseOption = 'subscription'
+    else if (input.purchaseOption) delete product.purchaseOption
+    if (input.hiddenFromStorefront) product.hiddenFromStorefront = true
+    else if (input.hiddenFromStorefront === false) delete product.hiddenFromStorefront
   }
 
   /** Bulk edits driven from the Products list selection bar. */
@@ -1245,6 +1260,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   ]
   const seedNow = Date.now()
 
+  // The generated web orders, then the registers' sales, then the Vitaheal (demo) subscribers' first
+  // orders and renewals that its seed keeps (vitahealSubscriptionOrders), so both subscription kinds show.
   const orders = ref<Order[]>(Array.from({ length: 60 }, (_, i) => {
     const fName = customerFirstNames[i % customerFirstNames.length]!
     const lName = customerLastNames[i % customerLastNames.length]!
@@ -1314,7 +1331,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       timeline,
       ...channelIdentity(webChannelFor(i)),
     }
-  }).concat(buildPosOrders()))
+  }).concat(buildPosOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
   // Service desk customers (useTickets seed) own a few of the generated web
   // orders, so a ticket's Customer orders panel opens real orders. Only the

@@ -51,6 +51,15 @@ test('quick order shows the buyer\'s own price, with the usual one beside it', (
   ])
 })
 
+test('a product sold only on a subscription plan is not a trade buyer’s to order: no quick order row, and order again leaves it out', () => {
+  const kit: OrderableProduct = { ...strips, id: 2009, name: 'Unwind Starter Kit', sku: 'VTH-UNW-KIT', purchaseOption: 'subscription' }
+  assert.deepEqual(quickOrderRows([strips, kit]).map((row) => row.key), ['2004'])
+  // Sold once or on a plan, as every other product is: it stays.
+  assert.deepEqual(quickOrderRows([{ ...kit, purchaseOption: 'both' }]).map((row) => row.key), ['2009'])
+  const { lines, unavailable } = reorderLines({ lineItems: [{ product: 'Unwind Starter Kit', sku: 'VTH-UNW-KIT', qty: 1, price: '69.99', productId: 2009 }] }, [kit])
+  assert.deepEqual([lines, unavailable], [[], ['Unwind Starter Kit']])
+})
+
 test('a variant sold on backorder, or without tracked stock, can be ordered at zero units', () => {
   const backorder: OrderableProduct = {
     ...electrolytes,

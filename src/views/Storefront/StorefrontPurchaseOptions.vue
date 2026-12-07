@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import type { Money } from '@/maropay/money'
-import { deliverySummary } from '@/subscriptions/plans'
-import type { PurchaseOption } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, renewsAsLine } from '@/subscriptions/plans'
+import type { PurchaseOption, RenewalStep } from '@/subscriptions/plans'
 
 // The ways to buy a product, on its page: one card per subscription plan, then
-// buying once. Real radio buttons, so arrow keys move between the cards. Each
-// plan card has its saving, what a delivery holds and costs, and, once chosen,
-// its benefits. The store's badge colours come from its theme.
+// buying once (a product sold only on a plan has no such card). Real radio buttons,
+// so arrow keys move between the cards. Each plan card has its saving, what a
+// delivery holds and costs, and, once chosen, its benefits. A plan that renews the
+// product as another one (a starter kit, then refills) says what each later
+// delivery sends and costs, and its price is the first delivery's; a plan with a
+// minimum number of orders says so. The store's badge colours come from its theme.
 
 defineProps<{
   options: PurchaseOption[]
   /** The chosen option's id. */
   modelValue: string
   formatMoney: (amount: Money) => string
+  /** What each later delivery sends, by option id, for a plan that renews the product as another one. */
+  renewals?: Record<string, RenewalStep>
 }>()
 
 defineEmits<{ 'update:modelValue': [id: string] }>()
@@ -36,6 +41,8 @@ defineEmits<{ 'update:modelValue': [id: string] }>()
           <span v-if="option.plan?.freeShipping" class="sf-plan__badge sf-plan__badge--ship">Free shipping</span>
         </span>
         <span v-if="option.plan" class="sf-plan__meta">{{ deliverySummary(option.plan) }}</span>
+        <span v-if="renewals?.[option.id]" class="sf-plan__meta">{{ renewsAsLine(renewals[option.id]!, option.price.currency, formatMoney) }}</span>
+        <span v-if="option.plan && minimumText(option.plan)" class="sf-plan__meta">{{ minimumText(option.plan) }}</span>
         <ul v-if="option.plan?.benefits.length && option.id === modelValue" class="sf-plan__benefits">
           <li v-for="benefit in option.plan.benefits" :key="benefit">
             <v-icon size="14" aria-hidden="true">check</v-icon>
@@ -46,7 +53,7 @@ defineEmits<{ 'update:modelValue': [id: string] }>()
       <span class="sf-plan__price">
         <s v-if="option.compareAt"><span class="sf-plans__sr">Usual price </span>{{ formatMoney(option.compareAt) }}</s>
         <strong>{{ formatMoney(option.price) }}</strong>
-        <span v-if="option.plan" class="sf-plan__per">per delivery</span>
+        <span v-if="option.plan" class="sf-plan__per">{{ renewals?.[option.id] ? 'first delivery' : 'per delivery' }}</span>
       </span>
     </label>
   </fieldset>

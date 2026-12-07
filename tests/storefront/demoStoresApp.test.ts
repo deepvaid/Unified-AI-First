@@ -65,10 +65,12 @@ const ACCOUNT = '2000290'
  * The parts whose slots moved past v1. Five moved to v2 when Vitaheal went from kronor to US dollars
  * (2026-11-26), so what a browser saved in kronor is not read again. Products moved on to v3 when
  * Vitaheal's products took supplement facts, directions, warnings, questions, badges and reviews
- * (2026-12-07), so products saved without them are not read again. Every store's slot moved each
- * time: a store that took Vitaheal as its theme saved the old seed under its own key.
+ * (2026-12-07), so products saved without them are not read again. Plans moved to v2 and
+ * subscriptions to v3 the same day (subscriptions for BKM: renewal rules, minimum orders, failed
+ * renewals), so plans and subscriptions saved before are not read again. Every store's slot moved
+ * each time: a store that took Vitaheal as its theme saved the old seed under its own key.
  */
-const SLOT_VERSIONS: Record<string, number> = { campaigns: 2, chatbot: 2, conversations: 2, subscriptions: 2, products: 3 }
+const SLOT_VERSIONS: Record<string, number> = { campaigns: 2, chatbot: 2, conversations: 2, plans: 2, subscriptions: 3, products: 4 }
 /** The key a part is kept under: `prefix` names the store, as channelStoragePrefix does. */
 const keyOf = (prefix: string, name: string): string => `${prefix}${name}.v${SLOT_VERSIONS[name] ?? 1}`
 /** Every key a store keeps for Vitaheal. The names are what browsers already hold: never rename one without meaning to drop what it holds. */
@@ -225,8 +227,9 @@ test('reseeding a store keeps a product it shares with another store, in the oth
 
 test('what the app before the registry saved in a browser is read under the same keys, not written back, and restored away', async () => {
   // Written by the code before the registry, in a browser that walked the demo script and edited every part.
-  // Its five v2 keys held kronor data under v1, and its products key moved on to v3 (2026-12-07); the values are as
-  // that browser saved them, under the names read now. Its products have no supplement fields, so their pages show no such rows.
+  // Its five v2 keys held kronor data under v1, its products key moved on to v3, its plans key to v2 and its
+  // subscriptions key to v3 (2026-12-07); the values are as that browser saved them, under the names read now.
+  // Its products have no supplement fields, so their pages show no such rows.
   const saved = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
   assert.deepEqual(Object.keys(saved).sort(), VITAHEAL_KEYS)
   const app = startApp(saved)
@@ -413,16 +416,17 @@ test('a store made from a theme comes back after a reload with every change it s
   assert.deepEqual(readVitaheal(second), vitaheal)
 })
 
-test('products a browser saved before the supplement fields (the v2 slot) are not read again: the seed comes back with facts, ratings and badges', async () => {
+test('products a browser saved before the supplement fields (the v2 slot) or the starter kit (v3) are not read again: the seed comes back with facts, ratings, badges and the kit', async () => {
   // A store made from the Vitaheal theme saves its products, with one edited.
   const first = startApp()
   addCreatedStore(first)
   assert.equal(first.demoStores.attach(CREATED), true)
   first.commerce.products.find((product) => product.id === 1102001)!.name = 'Unwind (garage)'
   await settle()
-  // Both under the slot they had before 2026-12-07: Vitaheal's as that browser saved them (no supplement fields).
+  // Under the slots they had before 2026-12-07: Vitaheal's as that browser saved them (no supplement fields, no kit).
   const before = {
     'mp.vitaheal-demo.products.v2': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'products')]!,
+    'mp.vitaheal-demo.products.v3': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'products')]!,
     [`mp.demo-store.${CREATED}.products.v2`]: memory.get(keyOf(`mp.demo-store.${CREATED}.`, 'products'))!,
   }
   assert.ok(before['mp.vitaheal-demo.products.v2'].includes('Unwind (edited)'))
@@ -439,6 +443,43 @@ test('products a browser saved before the supplement fields (the v2 slot) are no
     assert.ok(unwind.rating, `${id}: rating`)
     assert.ok(unwind.detail?.claimBadges?.length, `${id}: badges`)
   }
+  // The starter kit and its refills, which the plans and subscribers name, are there.
+  for (const id of [2009, 2010, 2011]) assert.ok(app.commerce.products.some((product) => product.id === id), `${id}: in the store`)
+  // The old keys stay as they were, and nothing is written back.
+  assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
+})
+
+test('plans and subscriptions a browser saved before renewal rules (the plans v1 and subscriptions v2 slots) are not read again, nor written back', async () => {
+  // A store made from the Vitaheal theme saves its plans and subscriptions, each with an edit.
+  const first = startApp()
+  addCreatedStore(first)
+  assert.equal(first.demoStores.attach(CREATED), true)
+  first.subscriptions.plans.find((plan) => plan.channelId === CREATED)!.name = 'Plan (garage)'
+  await settle()
+  // Both stores' plans and Vitaheal's subscriptions under the slots they had before 2026-12-07, as those browsers saved them.
+  const before = {
+    'mp.vitaheal-demo.plans.v1': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'plans')]!,
+    'mp.vitaheal-demo.subscriptions.v2': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'subscriptions')]!,
+    [`mp.demo-store.${CREATED}.plans.v1`]: memory.get(keyOf(`mp.demo-store.${CREATED}.`, 'plans'))!,
+  }
+  assert.ok(before['mp.vitaheal-demo.plans.v1'].includes('3-month supply (edited)'))
+  assert.ok(before['mp.vitaheal-demo.subscriptions.v2'].includes('S-1009'))
+  assert.ok(before[`mp.demo-store.${CREATED}.plans.v1`].includes('Plan (garage)'))
+
+  const app = startApp(before)
+  addCreatedStore(app)
+  assert.equal(app.demoStores.attach(CREATED), true)
+  await settle()
+  const plans = (channelId: string) => app.subscriptions.plans.filter((plan) => plan.channelId === channelId)
+  // The seed, with its renewal rules and minimum, not the saved edits.
+  assert.equal(plans(VH).find((plan) => plan.id === 'plan-3-month')?.name, '3-month supply')
+  assert.equal(plans(VH).find((plan) => plan.id === 'plan-3-month')?.minOrders, 3)
+  assert.ok(!plans(CREATED).some((plan) => plan.name === 'Plan (garage)'))
+  assert.ok(plans(CREATED).some((plan) => plan.renewals?.length))
+  // The seeded subscribers, not the saved ones (that browser's checkout subscribed Linnea Berg).
+  const contracts = app.subscriptions.contracts.filter((contract) => contract.channelId === VH)
+  assert.ok(!contracts.some((contract) => contract.customer.name === 'Linnea Berg'))
+  assert.ok(contracts.some((contract) => contract.plan.renewsAs))
   // The old keys stay as they were, and nothing is written back.
   assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
 })

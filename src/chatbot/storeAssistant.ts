@@ -28,7 +28,7 @@ import type { Fitment, Vehicle } from '../storefront/fitment.ts'
 import type { SupplementFacts } from '../storefront/productContent.ts'
 import { optionValuesOf, variantAvailable, variantUnits } from '../storefront/variants.ts'
 import { dayLabel } from '../subscriptions/contracts.ts'
-import type { ContractStatus } from '../subscriptions/contracts.ts'
+import type { ContractStatus, FailureReason } from '../subscriptions/contracts.ts'
 import { assistantProfile } from './assistantProfiles.ts'
 import type { AssistantNeed, AssistantProfile } from './assistantProfiles.ts'
 import {
@@ -223,8 +223,18 @@ export interface AssistantSubscription {
   nextChargeOn: string | null
   /** Per delivery, as the store writes it. */
   price: string
-  /** The next delivery can be skipped from the chat. */
+  /** The next delivery can be skipped from the chat: the store's self-service settings and cutoff allow it. */
   canSkip: boolean
+  /** Whether the shopper can pause it, and move it to another plan, on their account page now, as the same settings and cutoff allow. Absent: they can. */
+  canPause?: boolean
+  canChangePlan?: boolean
+  /** The day the shopper can cancel from, while the plan's minimum orders are not placed yet (cancelOpensOn). Absent or null: any time. */
+  cancelOpensOn?: string | null
+  /**
+   * Why the last renewal was not charged, while the status is 'Payment failed', and the
+   * store's words for it ("Clear Focus Refill is out of stock"; failureText). Absent: a declined payment.
+   */
+  failure?: { reason: FailureReason; says: string }
 }
 
 export interface AssistantContext {
@@ -414,6 +424,22 @@ function answerOrder(question: string, email: string, ctx: AssistantContext): As
 
 const SUBSCRIPTION_ORDER: Record<ContractStatus, number> = { 'Payment failed': 0, Active: 1, Paused: 2, Cancelled: 3 }
 
+/**
+ * A renewal that was not charged, by its reason: a declined payment the shopper can
+ * pay again; a product the store cannot send holds the delivery without a charge,
+ * and the shopper may cancel.
+ */
+function failedLead(s: AssistantSubscription): string {
+  switch (s.failure?.reason) {
+    case 'out_of_stock':
+      return `Your ${s.product} delivery is on hold because ${s.failure.says}, so nothing was charged. You can wait for it to come back, or cancel on your account page.`
+    case 'product_removed':
+      return `Your ${s.product} delivery is on hold because ${s.failure.says}, so nothing was charged. Write to us to choose another product, or cancel on your account page.`
+    default:
+      return `We couldn’t take the last payment for your ${s.product} subscription, so its delivery is on hold. You can pay again on your account page.`
+  }
+}
+
 function answerSubscription(question: string, email: string, ctx: AssistantContext): AssistantReply[] {
   const mine = ctx.subscriptions
     .filter((s) => s.email.toLowerCase() === email)
@@ -426,12 +452,28 @@ function answerSubscription(question: string, email: string, ctx: AssistantConte
   const text = question.toLowerCase()
   const day = ctx.formatDay ?? dayLabel
   let lead: string
-  if (first.status === 'Payment failed') lead = `We couldn’t take the last payment for your ${first.product} subscription, so its delivery is on hold. You can pay again on your account page.`
+  if (first.status === 'Payment failed') lead = failedLead(first)
   else if (first.status === 'Paused') lead = `Your ${first.product} subscription is paused. Nothing is charged or sent until you resume it on your account page.`
   else if (first.status === 'Cancelled') lead = `Your ${first.product} subscription is cancelled, so nothing more is charged.`
-  else if (/\bskip\w*/.test(text)) lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. You can skip it right here.`
-  else if (/\b(paus\w*|cancel\w*|change|stop)\b/.test(text)) lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. You can pause, change plan or cancel on your account page.`
-  else lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
+  else if (/\bskip\w*/.test(text)) lead = first.canSkip
+    ? `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. You can skip it right here.`
+    // The store does not let shoppers skip, or its cutoff before the charge has passed.
+    : `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. It can’t be skipped from here or your account page, so write to us if you need to change it.`
+  else if (/\b(paus\w*|cancel\w*|change|stop)\b/.test(text)) {
+    // Only what the store's settings and cutoff offer the shopper now, as on the account page.
+    const offered = [...(first.canPause === false ? [] : ['pause']), ...(first.canChangePlan === false ? [] : ['change plan'])]
+    const next = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}.`
+    if (first.cancelOpensOn) {
+      // A plan's minimum orders not placed yet: cancelling opens later.
+      const minimum = `once your plan’s minimum orders are placed.`
+      lead = offered.length
+        ? `${next} You can ${offered.join(' or ')} on your account page now, and cancel there from ${day(first.cancelOpensOn)}, ${minimum}`
+        : `${next} You can cancel on your account page from ${day(first.cancelOpensOn)}, ${minimum}`
+    } else {
+      const all = [...offered, 'cancel']
+      lead = `${next} You can ${all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}` : all[0]} on your account page.`
+    }
+  } else lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
   const more = mine.length > 1 ? ` You have ${mine.length} subscriptions; here they all are.` : ''
   return [{ kind: 'subscriptions', text: `${lead}${more}`, subscriptions: mine }]
 }

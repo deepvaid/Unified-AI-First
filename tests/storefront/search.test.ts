@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import { NO_SEARCH_RULES, findPartNumber, partNumberSearch, partNumberTarget, recommendFor, recommendationHeading, redirectPath, searchStore, synonymsFor } from '../../src/storefront/search.ts'
 import type { SearchRules } from '../../src/storefront/search.ts'
 import { VITAHEAL_CHANNEL, VITAHEAL_CHANNEL_ID, VITAHEAL_CONTENT, VITAHEAL_MERCHANDISING, vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
+import { catalogFor } from '../../src/storefront/catalog.ts'
 
-const products = vitahealProducts()
+/** What the store sells, as its search reads it: without the refills hidden from the storefront. */
+const products = catalogFor(vitahealProducts(), VITAHEAL_CHANNEL_ID)
 const seeded = VITAHEAL_MERCHANDISING
 const rules: SearchRules = { synonyms: seeded.synonyms, redirects: seeded.redirects, pins: seeded.searchPins, hiddenProductIds: [] }
 const names = (list: { name: string }[]): string[] => list.map((p) => p.name)
@@ -81,8 +83,9 @@ test('a redirect sends the whole query to a page, and a blacklisted product is n
 
   // Not by its own words, and not by a pin either.
   const hidden: SearchRules = { ...rules, hiddenProductIds: [String(byName('Unwind').id)] }
-  assert.deepEqual(names(searchStore('sleep', products, hidden).products), ['Nasal Strips'])
-  assert.deepEqual(searchStore('unwind', products, hidden).products, [])
+  assert.deepEqual(names(searchStore('sleep', products, hidden).products), ['Nasal Strips', 'Unwind Starter Kit'])
+  // Only the blacklisted product: the starter kit, a product of its own, is still found.
+  assert.deepEqual(names(searchStore('unwind', products, hidden).products), ['Unwind Starter Kit'])
 })
 
 test('results can be sorted by price instead, and then no pin leads', () => {
@@ -120,7 +123,8 @@ test('"goes well with" puts the product that shares the smallest collection firs
   const unwind = byName('Unwind')
   const row = recommendFor(unwind, products, { type: 'frequently_purchased_together', maxProducts: 4 })
   assert.equal(row.length, 4)
-  assert.equal(row[0]!.name, 'Nasal Strips')
+  // The starter kit shares both of Unwind's collections, Nasal Strips the smaller one.
+  assert.deepEqual(names(row.slice(0, 2)), ['Unwind Starter Kit', 'Nasal Strips'])
   assert.ok(!row.includes(unwind))
   assert.equal(recommendationHeading('frequently_purchased_together', 'Unwind'), 'Goes well with Unwind')
 })

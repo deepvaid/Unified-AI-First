@@ -16,6 +16,13 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // now says shipping is free on every order, as the checkout charges, not "on orders over $50". Only
 // the 24 turns that answer with it moved ("Do you ship to Norway?", "Is shipping free?", "How long
 // does delivery take?" in each of the 8 contexts); every other turn is as it was.
+// Changed on purpose later on 2026-12-07 (subscriptions for BKM): the knowledge entry on how subscriptions
+// work no longer promises cancelling at any time; it says the 3-month supply can be cancelled after its
+// third delivery. Only the 33 turns that answer with that entry moved ("How do subscriptions work?",
+// "Can I cancel anytime?", "Do you offer a subscription?" and "anything under 300 kr?" in each of the 8
+// contexts, and "I need more focus at work" with shopping off). The corpus now hands in the store's
+// products as the chat widget does, without the refills hidden from the storefront; the starter kit it
+// adds changes no other answer.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

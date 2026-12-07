@@ -3,7 +3,9 @@
 // no `@/` imports, so `npm run test:b2b` runs them in Node.
 //
 // These read the products a store's shoppers see, already at the buyer's prices
-// (pricing.ts), so every price here is the one the buyer pays.
+// (pricing.ts), so every price here is the one the buyer pays. A trade buyer buys
+// once, never on a subscription plan, so a product sold only on a plan (a starter
+// kit) is not theirs to order.
 
 import { exponentOf, money } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
@@ -29,8 +31,13 @@ export interface OrderableProduct extends TradePriced {
   sku: string
   publishStatus: string
   inventory: number
+  /** 'subscription': sold only on a plan, which a trade buyer is never offered. */
+  purchaseOption?: string
   detail?: { options: unknown[]; variantsList: OrderableVariant[] }
 }
+
+/** Whether a trade buyer can order it at all: it is published, and not sold only on a plan. */
+const orderable = (product: OrderableProduct): boolean => product.publishStatus === 'Published' && product.purchaseOption !== 'subscription'
 
 /** The variants a buyer chooses between; none for a product without a choice, which is bought as itself. */
 const choicesOf = (product: OrderableProduct): OrderableVariant[] => (product.detail?.options.length ? product.detail.variantsList : [])
@@ -56,7 +63,7 @@ export interface QuickOrderRow<P extends OrderableProduct = OrderableProduct> {
 
 /** One row per thing a buyer can order, in the store's order: each variant of a product with a choice, else the product. */
 export function quickOrderRows<P extends OrderableProduct>(products: readonly P[]): QuickOrderRow<P>[] {
-  return products.filter((product) => product.publishStatus === 'Published').flatMap((product): QuickOrderRow<P>[] => {
+  return products.filter(orderable).flatMap((product): QuickOrderRow<P>[] => {
     const variants = choicesOf(product)
     if (!variants.length) {
       return [{
@@ -106,7 +113,7 @@ export function reorderLines<P extends OrderableProduct>(order: { lineItems: rea
     const variants = product ? choicesOf(product) : []
     // An older line names its variant by SKU only.
     const variant = line.variantId === undefined ? variants.find((v) => v.sku === line.sku) : variants.find((v) => v.id === line.variantId)
-    const buyable = !!product && product.publishStatus === 'Published'
+    const buyable = !!product && orderable(product)
       && (variants.length ? !!variant && variantAvailable(variant) : isAvailable(product))
     if (product && buyable) lines.push({ product, ...(variant ? { variant } : {}), qty: line.qty, price: variant?.price ?? product.price })
     else unavailable.push(line.variantTitle ? `${line.product} (${line.variantTitle})` : line.product)

@@ -117,11 +117,19 @@ for (const blueprint of DEMO_STORES) {
     }
   })
 
-  test(`${blueprint.id}: every search pin, plan and size chart a product names is the store's own`, () => {
+  test(`${blueprint.id}: every search pin, plan, renewal rule, kit part and size chart a product names is the store's own`, () => {
     for (const [where, snapshot] of installs) {
       const ids = new Set(snapshot.products.map((p) => p.id))
       for (const pin of snapshot.merchandising.searchPins) for (const id of pin.pinnedProductIds) assert.ok(ids.has(Number(id)), `${where}: pin ${id}`)
       for (const plan of snapshot.plans) for (const id of plan.productIds) assert.ok(ids.has(id), `${where}: plan ${plan.id} product ${id}`)
+      // A renewal rule names the store's own products and variants, so a copy's renewals ship the copy's refills.
+      for (const rule of snapshot.plans.flatMap((plan) => plan.renewals ?? [])) {
+        assert.ok(ids.has(rule.sourceProductId), `${where}: renewal rule for ${rule.sourceProductId}`)
+        const target = snapshot.products.find((p) => p.id === rule.renewsAs.productId)
+        assert.ok(target, `${where}: renews as ${rule.renewsAs.productId}`)
+        if (rule.renewsAs.variantId !== undefined) assert.ok(target.detail?.variantsList.some((v) => v.id === rule.renewsAs.variantId), `${where}: renews in variant ${rule.renewsAs.variantId}`)
+      }
+      for (const part of snapshot.products.flatMap((p) => p.components ?? [])) assert.ok(ids.has(part.productId), `${where}: kit part ${part.productId}`)
       const charts = new Set(snapshot.sizeCharts.map((chart) => chart.id))
       for (const p of snapshot.products) if (p.detail?.sizeChartId) assert.ok(charts.has(p.detail.sizeChartId), `${where}: ${p.name} size chart ${p.detail.sizeChartId}`)
     }

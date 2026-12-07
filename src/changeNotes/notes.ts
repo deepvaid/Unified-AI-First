@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'subscriptions-for-bkm',
+    date: '2026-12-07',
+    title: 'Subscriptions do what BKM needs on day one',
+    body: 'Vitaheal sells an Unwind starter kit that renews as refills, and its 3-month supply asks for three deliveries before a shopper can cancel. The merchant can swap the product, change the quantity or address, order now, see failed renewals with their reason, export the next 30 days of orders and choose what shoppers change themselves; shoppers manage their own subscription on their account page. Renewals are still charged by hand with Charge now, and no emails are sent.',
+    area: 'Subscriptions',
+    to: { name: 'Subscribers' },
+  },
+  {
     id: 'vitaheal-health-theme',
     date: '2026-12-07',
     title: 'The Vitaheal store has the health and supplements theme’s must-haves',

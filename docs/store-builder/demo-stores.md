@@ -20,7 +20,7 @@ theme in the library, named after the store.
 
 | Store | Blueprint id | Slot | Products (home ids) | Photos | Fonts | Drawing | Chatbot profile |
 |---|---|---|---|---|---|---|---|
-| Vitaheal | `vitaheal` | 2 | 8 (2001-2008) | `public/storefront/vitaheal/` | Figtree | classic | `wellness` |
+| Vitaheal | `vitaheal` | 2 | 11 (2001-2011; 2010 and 2011 are refills hidden from the storefront) | `public/storefront/vitaheal/` | Figtree | classic | `wellness` |
 | Northfold | `northfold` | 3 | 20 (3001-3020) | `public/storefront/northfold/` | Instrument Serif, DM Sans | sections | `apparel` |
 | Torqline | `torqline` | 4 | 21 (4001-4021) | `public/storefront/torqline/` | Barlow Condensed, Barlow | sections | `auto-parts` |
 | Lumos | `lumos` | 5 | 20 (5001-5020) | `public/storefront/lumos/` | Inter | sections | `home` |
@@ -40,7 +40,21 @@ and claim badges under its title, and its three reviews below; its cards show th
 Its home page shows the store's claim badges as a strip under the banner, its Subscription collection
 explains subscribing above the grid ([StorefrontSubscribeSave.vue](../../src/views/Storefront/StorefrontSubscribeSave.vue)),
 and its footer prints the FDA line above the copyright. A kit (a product with components) lists its
-parts and what it saves on its page and card; Vitaheal has none yet.
+parts and what it saves on its page and card.
+
+Since subscriptions for BKM (2026-12-07) Vitaheal also has the **Unwind Starter Kit** (2009, $99.99,
+a can and two refill bags), sold only on the 3-month supply (`purchaseOption: 'subscription'`), and
+two refills hidden from the storefront (`hiddenFromStorefront`), which only renewals send: **Unwind
+Refill** (2010) and **Clear Focus Refill** (2011, seeded out of stock). The 3-month supply renews the
+kit as three Unwind refill bags ($83.97 a delivery) and Clear Focus as three refill pouches, and asks
+for three orders before a shopper can cancel; the monthly plan does not sell the kit. Its nine
+subscribers include Henry Walsh on the kit after his first order, Emma Collins past her third order,
+Noah Patel with a declined card and Maya Reyes with a renewal held because the refill is out of
+stock; Emma's and Henry's orders are in Commerce (ids 3001-3004). The product page says what each
+later delivery sends and costs, the cart, checkout, confirmation and order page repeat it, and the
+account page draws each subscription as a card
+([StorefrontSubscriptionCard.vue](../../src/views/Storefront/StorefrontSubscriptionCard.vue)) whose
+actions follow the store's self-service settings (Commerce › Subscriptions › Settings).
 
 ## What a theme is
 
@@ -143,7 +157,7 @@ Ids are unique by construction: one block per store and blueprint
 
 | Where | Products | Variants | Collections |
 |---|---|---|---|
-| Vitaheal on its home channel | 2001-2008 | `productId * 10 + n` (20011...) | 23-27 |
+| Vitaheal on its home channel | 2001-2011 | `productId * 10 + n` (20011...) | 23-27 |
 | Northfold, Torqline, Lumos, Aurora on their home channel | `slot * 1000 + n` (3001..., 4001..., 5001..., 6001...) | `productId * 100 + n` | `slot * 1000 + 900 + n` (3901..., 4901..., 5901..., 6901...) |
 | A blueprint installed on store slot 2-9 | `storeSlot * 10000 + blueprintSlot * 1000 + n` (Torqline on Vitaheal: 42001...) | `productId * 100 + n` | product base `+ 900 + n` |
 | A blueprint installed on store slot 10-99 | the same, plus 1,000,000 | `productId * 100 + n` | the same, plus 1,000,000 |
@@ -174,13 +188,13 @@ Each store keeps its parts under its own prefix (`channelStoragePrefix`):
 - Every other store, created ones too: `mp.demo-store.<channelId>.` (a bare `mp.<id>.` could land
   on an app key such as `mp.maropay.`).
 
-The key is `<prefix><name>.v<version>`. Four parts are at v2 (campaigns, chatbot, conversations, subscriptions): they moved when Vitaheal went from kronor to US dollars (2026-11-26), so what a browser saved in kronor is not read again. Products moved to v2 then, and to v3 when Vitaheal's products took the health and supplements theme's fields (2026-12-07: supplement facts, other ingredients, directions, warnings, questions, claim badges, a rating and reviews), so products saved without them are not read again. The slot names are shared by every store, so each move resets every store's saved products once, not only Vitaheal's: a browser that edited Northfold's products, say, sees them as seeded again. A part saves only a real change: a store nobody has touched
+The key is `<prefix><name>.v<version>`. Three parts are at v2 (campaigns, chatbot, conversations): they moved when Vitaheal went from kronor to US dollars (2026-11-26), so what a browser saved in kronor is not read again. Products moved to v2 then, and to v3 when Vitaheal's products took the health and supplements theme's fields (2026-12-07: supplement facts, other ingredients, directions, warnings, questions, claim badges, a rating and reviews), so products saved without them are not read again. Subscriptions moved to v2 on 2026-11-26 too, and to v3 with subscriptions for BKM (2026-12-07: a subscription keeps its renewal step, its minimum orders and why a renewal failed); plans moved to v2 the same day (renewal rules and a minimum number of orders). Products moved to v4 with it too: the new product fields (`purchaseOption`, `hiddenFromStorefront`) are optional, but Vitaheal gained the Unwind starter kit and two hidden refills, which its plans and subscribers name, and products saved at v3 (on the health and supplements theme's preview) do not have them. The slot names are shared by every store, so each move resets every store's saved data in that slot once, not only Vitaheal's: a browser that edited Northfold's products, say, sees them as seeded again, and every store's saved plans and subscriptions reset once on 2026-12-07. A part saves only a real change: a store nobody has touched
 writes nothing and keeps following its seed.
 
 | Key name | Kept by | What it holds | Apply | Restore |
 |---|---|---|---|---|
 | `installed.v1` | [install.ts](../../src/storefront/demoStores/install.ts) | The theme applied: `{ blueprintId, seedVersion, appliedAt }`. Absent: the store runs what it started with. | Written first | Cleared first |
-| `products.v3` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products, with a supplement's facts, ingredients, directions, warnings, questions, claim badges, rating and reviews where it has them. | Replaced | Replaced |
+| `products.v4` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products, with a supplement's facts, ingredients, directions, warnings, questions, claim badges, rating and reviews where it has them, and how each is sold (on a plan only, or hidden from the storefront). | Replaced | Replaced |
 | `size-charts.v1` | [useSizeCharts.ts](../../src/stores/useSizeCharts.ts) | Size charts. | Replaced | Replaced |
 | `themes.v1` | [useStoreThemes.ts](../../src/stores/useStoreThemes.ts) | The store's themes: edits, copies and drafts. | Theme replaced, drafts kept | Drafts and copies removed |
 | `campaigns.v2` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |
@@ -188,8 +202,9 @@ writes nothing and keeps following its seed.
 | `merchandise.v1` | [useSalesChannels.ts](../../src/stores/useSalesChannels.ts) | The Merchandise Cloud connection (`connectedAt`). | Kept | Back as seeded |
 | `chatbot.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings and whether it is on. | Settings replaced, on/off kept | Back as seeded |
 | `conversations.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
-| `plans.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans. | The theme's come in, the store's own are paused | Back as seeded |
-| `subscriptions.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold. | Kept | Back as seeded |
+| `plans.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans, with their renewal rules (a product that renews as another, such as a starter kit as refills) and the orders a shopper takes before they can cancel. | The theme's come in, the store's own are paused | Back as seeded |
+| `subscriptions.v3` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold, each with the renewal step and minimum it was bought with, deliveries skipped ahead, and why a renewal failed. | Kept | Back as seeded |
+| `subscription-settings.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | What the store lets subscribers do themselves: skip, pause (and for how many deliveries), change plan or quantity, the cutoff before a charge, the cancel reasons. Starts as the defaults. | Back to the defaults | Back to the defaults |
 | `price-lists.v1` | [useProductExtras.ts](../../src/stores/useProductExtras.ts) | The store's price lists (Products › Price lists): the ones the theme seeds, which name the store by id, and any made for its sales channel by name. Other channels' price lists are not kept. | Replaced | Replaced |
 | `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
 | `trade-applications.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them. | Kept | Back as seeded |
@@ -262,13 +277,13 @@ of buyers already approved. Restore brings everything back.
 `applyPreview(channelId, blueprintId)` lists what Apply does, for the confirm dialog
 (`applySummary`). Applying Northfold to Vitaheal reads:
 
-- 20 products replace the 8 in this store.
+- 20 products replace the 11 in this store.
 - Northfold’s look, 6 collections, 8 pages and menus replace this store’s.
 - 3 campaigns, 9 search rules and 5 size charts replace this store’s.
 - The chatbot answers as a clothing store.
 - Prices change to US dollars.
 - Search works once this store connects to Merchandise Cloud.
-- This store’s two subscription plans are paused, so no one new can subscribe; its eight subscribers keep their subscriptions.
+- This store’s two subscription plans are paused, so no one new can subscribe; its nine subscribers keep their subscriptions.
 - Changes you made to this store’s products and campaigns are not kept: a restore brings back the original store, not your changes.
 - Orders already placed stay. The cart is emptied.
 - Restore original store puts this store back as it started.

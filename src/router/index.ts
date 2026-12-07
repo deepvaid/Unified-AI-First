@@ -142,6 +142,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/subscriptions/plans', name: 'SubscriptionPlans', component: () => import('@/views/Commerce/SubscriptionPlans.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/subscribers', name: 'Subscribers', component: () => import('@/views/Commerce/Subscribers.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/subscribers/:subscriptionId', name: 'SubscriptionDetail', component: () => import('@/views/Commerce/SubscriptionDetail.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/settings', name: 'SubscriptionSettings', component: () => import('@/views/Commerce/SubscriptionSettings.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions', redirect: (to) => `/commerce/${to.params.accountId}/subscriptions/subscribers` },
   { path: '/commerce/:accountId/fulfillments', name: 'Fulfillments', component: () => import('@/views/Commerce/Fulfillments.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/coupons', name: 'Coupons', component: () => import('@/views/Commerce/Coupons.vue'), meta: sharedCommerceGate },

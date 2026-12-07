@@ -121,21 +121,21 @@
  },
  "guest · How do subscriptions work?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · Can I cancel anytime?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · Do you offer a subscription?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · I can’t sleep": {
   "says": [
@@ -397,9 +397,9 @@
  },
  "guest · anything under 300 kr?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Hi": {
   "sha": "361cd89d916078f7"
@@ -462,13 +462,13 @@
   "sha": "c578e81d3b050251"
  },
  "signedIn · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -600,7 +600,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "signedIn · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Hi": {
   "sha": "361cd89d916078f7"
@@ -663,13 +663,13 @@
   "sha": "c578e81d3b050251"
  },
  "promotion · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -801,7 +801,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "promotion · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Hi": {
   "sha": "361cd89d916078f7"
@@ -864,13 +864,13 @@
   "sha": "6749ce6af145ff4d"
  },
  "nothingYet · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -1002,7 +1002,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "nothingYet · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Hi": {
   "sha": "361cd89d916078f7"
@@ -1065,13 +1065,13 @@
   "sha": "86d537a56cd94f01"
  },
  "shoppingOff · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I can’t sleep": {
   "sha": "f0dd5a2e57726c22"
@@ -1083,7 +1083,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "shoppingOff · I need more focus at work": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I get cramps when I train": {
   "sha": "f0dd5a2e57726c22"
@@ -1203,7 +1203,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "shoppingOff · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Hi": {
   "sha": "361cd89d916078f7"
@@ -1266,13 +1266,13 @@
   "sha": "500b9a0f16d97622"
  },
  "trackingOff · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -1404,7 +1404,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "trackingOff · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Hi": {
   "sha": "361cd89d916078f7"
@@ -1467,13 +1467,13 @@
   "sha": "86d537a56cd94f01"
  },
  "notDemo · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -1605,7 +1605,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "notDemo · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Hi": {
   "sha": "361cd89d916078f7"
@@ -1668,13 +1668,13 @@
   "sha": "86d537a56cd94f01"
  },
  "wellnessNamed · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · I can’t sleep": {
   "sha": "055133e9f0d7677b"
@@ -1806,7 +1806,7 @@
   "sha": "f0dd5a2e57726c22"
  },
  "wellnessNamed · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "chat 0 · Where is my order?": {
   "says": [

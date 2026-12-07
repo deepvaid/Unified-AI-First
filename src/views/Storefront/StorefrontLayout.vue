@@ -137,7 +137,8 @@ watch(() => [channelId.value, trade.discount.value] as const, ([id, pct]) => {
   cart.followTradeDiscount(id, pct, storefrontProducts(commerce.products, id))
 }, { immediate: true })
 // An approved trade buyer is offered no plan (plansOfferedTo), whatever their discount: a subscription
-// put in the cart before they signed in, or before they were approved, is bought once instead.
+// put in the cart before they signed in, or before they were approved, is bought once instead; one sold
+// only on a plan (a starter kit) is taken out, and the cart page says why.
 watch(() => [channelId.value, !!trade.buyer.value] as const, ([id, isBuyer]) => {
   if (isBuyer) cart.buyOnce(id, storefrontProducts(commerce.products, id))
 }, { immediate: true })

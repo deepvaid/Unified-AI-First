@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { assistantProfile } from '@/chatbot/assistantProfiles'
 import { chatLineVehicle } from '@/chatbot/partsAnswers'
 import { NEW_CONVERSATION, assistantProduct, assistantReply } from '@/chatbot/storeAssistant'
-import type { AssistantAction, AssistantContext, AssistantReply, AssistantState } from '@/chatbot/storeAssistant'
+import type { AssistantAction, AssistantContext, AssistantReply, AssistantState, AssistantSubscription } from '@/chatbot/storeAssistant'
 import { money, parseDecimal } from '@/maropay/money'
 import { useChatbotStore } from '@/stores/useChatbot'
 import type { Chatbot } from '@/stores/useChatbot'
@@ -16,7 +16,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
 import { optionKind } from '@/storefront/variants'
-import { allowedActions, chargeAmount, dayLabel } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, dayLabel, failureText, shopperStatusLabel } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
@@ -29,7 +29,10 @@ import { cardPriceText, inStock, productFromHandle, productHandle, storefrontPro
 // orders, subscriptions, products and pages. Nothing is sent anywhere.
 //
 // It can also act: add a suggested product to the cart, and skip a subscription's
-// next delivery. Each chat is saved to the chatbot's Conversations in the admin.
+// next delivery when the store's self-service settings let the shopper (the same
+// rule as the account page, subscriptions.shopperActions). A renewal held because
+// the store cannot send the product reads "On hold", worded by its reason. Each
+// chat is saved to the chatbot's Conversations in the admin.
 // What it knows about the kind of store (wellness, apparel, auto parts) is the
 // chatbot's assistant profile; a clothing store's assistant also reads the store's
 // size charts and the product page the shopper is on. An auto-parts store's reads
@@ -98,7 +101,12 @@ function context(): AssistantContext {
       status: c.status,
       nextChargeOn: c.nextChargeOn,
       price: storefront.formatExact(chargeAmount(c)),
-      canSkip: allowedActions(c).includes('skip'),
+      // As the store's self-service settings and its cutoff allow, the same as on the account page.
+      canSkip: subscriptions.shopperActions(c).includes('skip'),
+      canPause: subscriptions.shopperActions(c).includes('pause'),
+      canChangePlan: subscriptions.shopperActions(c).includes('changePlan'),
+      cancelOpensOn: cancelOpensOn(c),
+      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c) } } : {}),
     })),
     // A parts store hands in its sold-out parts too, so their part numbers are found (and said to be sold out).
     products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => assistantProduct(p, `/products/${productHandle(p)}`)),
@@ -283,8 +291,10 @@ function priceText(product: Product): string {
 /**
  * A piece sold in colours, sizes, flavours or formats is chosen on its page, on
  * either drawing: the card links there ("Choose a size") instead of adding a line without one.
+ * So is a product sold only on a plan (a starter kit): its plan is chosen on its page ("Choose a plan").
  */
 function choiceNeeded(product: Product): string | null {
+  if (product.purchaseOption === 'subscription') return 'Choose a plan'
   const kinds = (product.detail?.options ?? []).filter((o) => o.values.length > 1).map(optionKind)
   if (kinds.includes('size')) return 'Choose a size'
   if (kinds.includes('color')) return 'Choose a color'
@@ -307,9 +317,21 @@ function live(id: string) {
   return subscriptions.contractById(id)
 }
 
+/** Whether the shopper may skip it now: the store's self-service settings and cutoff decide, as on the account page. */
+function canSkip(id: string): boolean {
+  const contract = live(id)
+  return !!contract && subscriptions.shopperActions(contract).includes('skip')
+}
+
+/** A card's status as the shopper reads it: a renewal held because the product can't be sent is "On hold". */
+function statusOf(card: AssistantSubscription): string {
+  const contract = live(card.id)
+  return contract ? shopperStatusLabel(contract) : shopperStatusLabel(card)
+}
+
 async function skip(id: string): Promise<void> {
   const before = live(id)
-  if (!before || !subscriptions.skipNext(id, 'customer')) return
+  if (!before || !canSkip(id) || !subscriptions.skipNext(id, 'customer')) return
   say('bot', `Done. I skipped that delivery, so your next ${before.product} delivery is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
   record()
   await settle()
@@ -527,12 +549,12 @@ watch(() => route.fullPath, track, { flush: 'post' })
                 <div><dt>Plan</dt><dd>{{ live(card.id)?.plan.name ?? card.plan }}</dd></div>
                 <div>
                   <dt>{{ (live(card.id)?.status ?? card.status) === 'Active' ? 'Next delivery' : 'Status' }}</dt>
-                  <dd>{{ (live(card.id)?.status ?? card.status) === 'Active' ? day((live(card.id)?.nextChargeOn ?? card.nextChargeOn)!) : (live(card.id)?.status ?? card.status) }}</dd>
+                  <dd>{{ (live(card.id)?.status ?? card.status) === 'Active' ? day((live(card.id)?.nextChargeOn ?? card.nextChargeOn)!) : statusOf(card) }}</dd>
                 </div>
                 <div><dt>Per delivery</dt><dd>{{ card.price }}</dd></div>
               </dl>
               <div class="sf-chat__card-actions">
-                <button v-if="live(card.id) && allowedActions(live(card.id)!).includes('skip')" type="button" class="sf-chat__btn" @click="skip(card.id)">
+                <button v-if="canSkip(card.id)" type="button" class="sf-chat__btn" @click="skip(card.id)">
                   Skip next delivery
                 </button>
                 <StorefrontAnchor href="/account" class="sf-chat__btn sf-chat__btn--quiet" @click="followed">Manage subscription</StorefrontAnchor>

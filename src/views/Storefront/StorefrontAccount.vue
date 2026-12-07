@@ -1,36 +1,34 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { localDateKey } from '@/maropay/model'
-import { parseDecimal } from '@/maropay/money'
-import type { Money } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Order, OrderLineItem } from '@/stores/useCommerce'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { lineProduct } from '@/storefront/cart'
-import { lowestPrice } from '@/storefront/catalog'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { lineDetailText, lineImage, orderParam, orderSums, ordersOfShopper, placedOn } from '@/storefront/shopperOrders'
-import { CANCEL_REASONS, allowedActions, chargeAmount, dayLabel } from '@/subscriptions/contracts'
-import type { ContractAction, SubscriptionContract } from '@/subscriptions/contracts'
-import { deliverySummary, nextChargeDate, pricePerDelivery } from '@/subscriptions/plans'
-import type { SubscriptionPlan } from '@/subscriptions/plans'
+import type { SubscriptionContract } from '@/subscriptions/contracts'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
 import StorefrontSignIn from './StorefrontSignIn.vue'
+import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
+import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
-import { CATEGORY_ICONS, collectionsOf, productHandle } from './storefrontCatalog'
+import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 
 // The shopper's own page (/account): sign in, then their subscriptions on this
-// store, when it sells them, and their orders here. A subscription offers what a
-// shopper may do to it: skip the next delivery, pause or resume, move to another
-// plan, cancel with a reason, or pay again after a failed payment. The same
-// subscriptions, and the same rules, are behind the admin's Commerce ›
-// Subscriptions › Subscribers, so a change here shows there at once. Each order
-// opens its own page (account/orders/:number, StorefrontOrder.vue).
+// store, when it sells them, and their orders here. Each subscription is a card
+// (StorefrontSubscriptionCard) with what the shopper may do to it: order now, skip
+// any of the next three orders, pause or resume, change plan, quantity or address,
+// cancel with a reason, or pay again after a declined payment, as far as the
+// store's self-service settings allow. The page keeps one question open across the
+// cards and says what happened. The same subscriptions, and the same rules, are
+// behind the admin's Commerce › Subscriptions › Subscribers, so a change here shows
+// there at once. Each order opens its own page (account/orders/:number, StorefrontOrder.vue).
 //
 // Sign-in is mocked (StorefrontSignIn): an email, then a code, and any six digits
 // are accepted. A checkout signs its shopper in, so the confirmation's links come
@@ -72,39 +70,17 @@ const showSubscriptions = computed(() => mine.value.length > 0 || (!storefront.t
 const shopHref = computed(() =>
   collectionsOf(commerce.products, channelId.value).some((c) => c.handle === 'subscription') ? '/collections/subscription' : '/collections/all')
 
-function productOf(contract: SubscriptionContract) {
-  return commerce.products.find((p) => p.id === contract.productId)
-}
-
-/** What a shopper may do; changing the date and charging are the merchant's. */
-const SHOPPER_ACTIONS: ContractAction[] = ['skip', 'pause', 'resume', 'changePlan', 'retry', 'cancel']
-function actionsFor(contract: SubscriptionContract): ContractAction[] {
-  const allowed = allowedActions(contract).filter((a) => SHOPPER_ACTIONS.includes(a))
-  return allowed.filter((a) => a !== 'changePlan' || subscriptions.plansToChangeTo(contract).length > 0)
-}
-
-/** What another plan would cost per delivery, at the product's price today. */
-function priceOn(contract: SubscriptionContract, plan: SubscriptionPlan): Money | null {
-  const product = productOf(contract)
-  const unit = product ? parseDecimal(lowestPrice(product), contract.currency) : null
-  return unit ? pricePerDelivery(unit, plan) : null
-}
-
-// One question open at a time, under the subscription it is about.
-const open = ref<{ id: string; action: 'skip' | 'pause' | 'changePlan' | 'cancel' } | null>(null)
-const planId = ref('')
-const reason = ref<string>(CANCEL_REASONS[0])
+// One question open at a time across the cards (StorefrontSubscriptionCard), under the subscription it is about.
+const open = ref<{ id: string; question: SubscriptionQuestion } | null>(null)
 const message = ref('')
 const messageLine = ref<HTMLElement | null>(null)
 
-function ask(contract: SubscriptionContract, action: 'skip' | 'pause' | 'changePlan' | 'cancel'): void {
-  open.value = { id: contract.id, action }
-  planId.value = subscriptions.plansToChangeTo(contract)[0]?.id ?? ''
-  reason.value = CANCEL_REASONS[0]
+function asking(contract: SubscriptionContract): SubscriptionQuestion | null {
+  return open.value?.id === contract.id ? open.value.question : null
 }
 
-function isOpen(contract: SubscriptionContract, action: string): boolean {
-  return open.value?.id === contract.id && open.value.action === action
+function setAsking(contract: SubscriptionContract, question: SubscriptionQuestion | null): void {
+  open.value = question ? { id: contract.id, question } : null
 }
 
 /** Says what happened, where a screen reader hears it and a keyboard lands on it. */
@@ -113,41 +89,6 @@ async function done(text: string): Promise<void> {
   message.value = text
   await nextTick()
   messageLine.value?.focus()
-}
-
-function latest(id: string): SubscriptionContract | undefined {
-  return subscriptions.contractById(id)
-}
-
-function skip(contract: SubscriptionContract): void {
-  if (!subscriptions.skipNext(contract.id, 'customer')) return
-  void done(`Skipped. Your next ${contract.product} delivery is now ${dayLabel(latest(contract.id)!.nextChargeOn!)}.`)
-}
-
-function pause(contract: SubscriptionContract): void {
-  if (subscriptions.pause(contract.id, 'customer')) void done(`Your ${contract.product} subscription is paused. Nothing is charged or sent until you resume it.`)
-}
-
-function resume(contract: SubscriptionContract): void {
-  if (!subscriptions.resume(contract.id, 'customer')) return
-  void done(`Welcome back. Your next ${contract.product} delivery is ${dayLabel(latest(contract.id)!.nextChargeOn!)}.`)
-}
-
-function changePlan(contract: SubscriptionContract): void {
-  if (!subscriptions.changePlan(contract.id, planId.value, 'customer')) return
-  const now = latest(contract.id)!
-  void done(`Your ${contract.product} subscription is now on ${now.plan.name}: ${formatMoney(chargeAmount(now))} per delivery, from ${dayLabel(now.nextChargeOn!)}.`)
-}
-
-function cancel(contract: SubscriptionContract): void {
-  if (subscriptions.cancel(contract.id, reason.value, 'customer')) void done(`Your ${contract.product} subscription is cancelled. Nothing more will be charged.`)
-}
-
-function retry(contract: SubscriptionContract): void {
-  const result = subscriptions.chargeNow(contract.id, 'customer')
-  void done(result.ok
-    ? `Thank you. We took ${formatMoney(chargeAmount(contract))} with ${contract.paymentMethod} and your ${contract.product} delivery is on its way (order ${result.order.number}).`
-    : result.message)
 }
 
 // ── Trade account ────────────────────────────────────────────────────
@@ -251,98 +192,13 @@ watch(mine, (list) => {
         </div>
 
         <ul v-else class="sf-acct__list">
-          <li v-for="contract in mine" :key="contract.id" class="sf-sub" :class="{ 'sf-sub--ended': contract.status === 'Cancelled' }">
-            <div class="sf-sub__top">
-              <span class="sf-sub__thumb" aria-hidden="true">
-                <img v-if="productOf(contract)?.imageUrls?.[0]" :src="productOf(contract)!.imageUrls![0]" alt="">
-                <v-icon v-else size="28">package</v-icon>
-              </span>
-              <div class="sf-sub__what">
-                <h3 class="sf-sub__name">
-                  <StorefrontAnchor v-if="productOf(contract)" :href="`/products/${productHandle(productOf(contract)!)}`">{{ contract.product }}</StorefrontAnchor>
-                  <template v-else>{{ contract.product }}</template>
-                </h3>
-                <p class="sf-muted"><template v-if="contract.variantTitle">{{ contract.variantTitle }} · </template>{{ contract.plan.name }} · {{ deliverySummary(contract.plan) }}<template v-if="contract.qty > 1"> · {{ contract.qty }} of them</template></p>
-              </div>
-              <span class="sf-sub__status" :class="`sf-sub__status--${contract.status.toLowerCase().replace(' ', '-')}`">{{ contract.status }}</span>
-            </div>
-
-            <p v-if="contract.status === 'Payment failed'" class="sf-sub__alert" role="alert">
-              <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
-              <span>We couldn’t take your last payment with {{ contract.paymentMethod }}, so your delivery is on hold.</span>
-            </p>
-
-            <dl class="sf-sub__facts">
-              <div v-if="contract.status === 'Active'"><dt>Next delivery</dt><dd>{{ dayLabel(contract.nextChargeOn!) }}</dd></div>
-              <div v-else-if="contract.status === 'Paused'"><dt>Next delivery</dt><dd>Paused</dd></div>
-              <div v-else-if="contract.status === 'Payment failed'"><dt>Payment due</dt><dd>{{ dayLabel(contract.nextChargeOn!) }}</dd></div>
-              <div v-else><dt>Ended</dt><dd>{{ dayLabel(contract.history[0]!.date) }}</dd></div>
-              <div><dt>Per delivery</dt><dd>{{ formatMoney(chargeAmount(contract)) }}</dd></div>
-              <div><dt>Paid with</dt><dd>{{ contract.paymentMethod }}</dd></div>
-              <div><dt>Subscription</dt><dd>{{ contract.number }}</dd></div>
-            </dl>
-
-            <div v-if="actionsFor(contract).length" class="sf-sub__actions">
-              <button v-if="actionsFor(contract).includes('retry')" type="button" class="sf-button" @click="retry(contract)">Try the payment again</button>
-              <button v-if="actionsFor(contract).includes('resume')" type="button" class="sf-button" @click="resume(contract)">Resume subscription</button>
-              <button v-if="actionsFor(contract).includes('skip')" type="button" class="sf-button sf-button--secondary" :aria-expanded="isOpen(contract, 'skip')" @click="ask(contract, 'skip')">Skip next delivery</button>
-              <button v-if="actionsFor(contract).includes('pause')" type="button" class="sf-button sf-button--secondary" :aria-expanded="isOpen(contract, 'pause')" @click="ask(contract, 'pause')">Pause</button>
-              <button v-if="actionsFor(contract).includes('changePlan')" type="button" class="sf-button sf-button--secondary" :aria-expanded="isOpen(contract, 'changePlan')" @click="ask(contract, 'changePlan')">Change plan</button>
-              <button v-if="actionsFor(contract).includes('cancel')" type="button" class="sf-acct__link sf-sub__cancel" :aria-expanded="isOpen(contract, 'cancel')" @click="ask(contract, 'cancel')">Cancel subscription</button>
-            </div>
-
-            <!-- The question each action asks before it happens. -->
-            <div v-if="isOpen(contract, 'skip')" class="sf-sub__ask">
-              <p>
-                Skip the delivery of <strong>{{ dayLabel(contract.nextChargeOn!) }}</strong>?
-                Your next one will be {{ dayLabel(nextChargeDate(contract.nextChargeOn!, contract.plan)) }}, and nothing is charged before then.
-              </p>
-              <div class="sf-sub__ask-actions">
-                <button type="button" class="sf-button" @click="skip(contract)">Skip this delivery</button>
-                <button type="button" class="sf-button sf-button--secondary" @click="open = null">Keep it</button>
-              </div>
-            </div>
-
-            <div v-else-if="isOpen(contract, 'pause')" class="sf-sub__ask">
-              <p>Pause this subscription? Nothing is charged or sent until you resume it, and you can resume whenever you like.</p>
-              <div class="sf-sub__ask-actions">
-                <button type="button" class="sf-button" @click="pause(contract)">Pause subscription</button>
-                <button type="button" class="sf-button sf-button--secondary" @click="open = null">Keep it running</button>
-              </div>
-            </div>
-
-            <form v-else-if="isOpen(contract, 'changePlan')" class="sf-sub__ask" @submit.prevent="changePlan(contract)">
-              <fieldset class="sf-sub__choices">
-                <legend>Change to</legend>
-                <label v-for="plan in subscriptions.plansToChangeTo(contract)" :key="plan.id" class="sf-sub__choice">
-                  <input v-model="planId" type="radio" :name="`sf-plan-${contract.id}`" :value="plan.id">
-                  <span>
-                    <strong>{{ plan.name }}</strong>
-                    <span class="sf-muted">{{ deliverySummary(plan) }}<template v-if="priceOn(contract, plan)"> · {{ formatMoney(priceOn(contract, plan)!) }} per delivery</template></span>
-                  </span>
-                </label>
-              </fieldset>
-              <p class="sf-muted">The new plan starts with your next delivery, on {{ dayLabel(contract.nextChargeOn!) }}.</p>
-              <div class="sf-sub__ask-actions">
-                <button type="submit" class="sf-button">Change plan</button>
-                <button type="button" class="sf-button sf-button--secondary" @click="open = null">Keep my plan</button>
-              </div>
-            </form>
-
-            <form v-else-if="isOpen(contract, 'cancel')" class="sf-sub__ask" @submit.prevent="cancel(contract)">
-              <fieldset class="sf-sub__choices">
-                <legend>Why are you cancelling?</legend>
-                <label v-for="option in CANCEL_REASONS" :key="option" class="sf-sub__choice">
-                  <input v-model="reason" type="radio" :name="`sf-reason-${contract.id}`" :value="option">
-                  <span>{{ option }}</span>
-                </label>
-              </fieldset>
-              <p class="sf-muted">Cancelling stops every future charge. To take a break instead, pause it.</p>
-              <div class="sf-sub__ask-actions">
-                <button type="submit" class="sf-button">Cancel subscription</button>
-                <button type="button" class="sf-button sf-button--secondary" @click="open = null">Keep my subscription</button>
-              </div>
-            </form>
+          <li v-for="contract in mine" :key="contract.id">
+            <StorefrontSubscriptionCard
+              :contract="contract"
+              :asking="asking(contract)"
+              @update:asking="(question) => setAsking(contract, question)"
+              @done="done"
+            />
           </li>
         </ul>
       </section>
@@ -531,210 +387,6 @@ watch(mine, (list) => {
   list-style: none;
 }
 
-.sf-sub {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  border: 1px solid var(--sf-input-border, #c9c9c9);
-  border-radius: var(--sf-radius, 8px);
-}
-
-.sf-sub--ended .sf-sub__thumb {
-  opacity: 0.6;
-}
-
-.sf-sub__top {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.sf-sub__thumb {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 72px;
-  height: 72px;
-  overflow: hidden;
-  border-radius: var(--sf-corner, 8px);
-  background: var(--sf-surface, #f7f7f5);
-  color: #5f5f5f;
-}
-
-.sf-sub__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.sf-sub__what {
-  flex: 1;
-  min-width: 0;
-}
-
-.sf-sub__what p {
-  margin: 4px 0 0;
-  font-size: 14px;
-}
-
-.sf-sub__name {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.sf-sub__name a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.sf-sub__name a:hover,
-.sf-sub__name a:focus-visible {
-  text-decoration: underline;
-}
-
-.sf-sub__status {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.sf-sub__status--active {
-  background: #e3f2e6;
-  color: #1b4d20;
-}
-
-.sf-sub__status--paused {
-  background: #fff1cc;
-  color: #6b4300;
-}
-
-.sf-sub__status--cancelled {
-  background: #ececec;
-  color: #3d3d3d;
-}
-
-.sf-sub__status--payment-failed {
-  background: #fde4e4;
-  color: #8f1414;
-}
-
-.sf-sub__alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--sf-corner, 8px);
-  background: #fde4e4;
-  color: #8f1414;
-  font-size: 14px;
-}
-
-.sf-sub__facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
-}
-
-.sf-sub__facts dt {
-  color: var(--sf-muted, #5f5f5f);
-  font-size: 13px;
-}
-
-.sf-sub__facts dd {
-  margin: 2px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.sf-sub__actions,
-.sf-sub__ask-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.sf-sub__actions .sf-button,
-.sf-sub__ask-actions .sf-button {
-  height: 44px;
-  padding: 0 18px;
-  font-size: 14px;
-}
-
-.sf-sub__cancel {
-  margin-left: auto;
-  font-size: 14px;
-}
-
-.sf-sub__ask {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--sf-corner, 8px);
-  background: var(--sf-surface, #f7f7f5);
-  color: #121011;
-}
-
-.sf-sub__ask p {
-  margin: 0;
-}
-
-.sf-sub__ask .sf-muted {
-  color: #5f5f5f;
-}
-
-/* The question sits on its own light surface, so its buttons keep the theme's
-   brand colour but the secondary one takes this surface's text colour. */
-.sf-sub__ask .sf-button--secondary {
-  color: #121011 !important;
-}
-
-.sf-sub__choices {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.sf-sub__choices legend {
-  margin-bottom: 10px;
-  padding: 0;
-  font-weight: 600;
-}
-
-.sf-sub__choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.sf-sub__choice input {
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--sf-brand, #121011);
-}
-
-.sf-sub__choice > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 /* ── An order ─────────────────────────────────────────────────── */
 .sf-order {
   display: flex;
@@ -847,16 +499,15 @@ watch(mine, (list) => {
 }
 
 /* ── The sections drawing ─────────────────────────────────────────
-   The store's narrow reading measure (shared with its policy pages) and gutter; card
-   headings in the theme's heading type; the message and the subscription states in
-   the theme's surface and text, their meaning in the icon's or dot's colour. */
+   The store's narrow reading measure (shared with its policy pages) and gutter; order
+   headings in the theme's heading type; the message in the theme's surface and text,
+   its meaning in the icon's colour. A subscription card draws its own (StorefrontSubscriptionCard). */
 .sf-acct.sf-acct--sections {
   max-width: var(--sf-measure-narrow, 860px);
   padding-inline: var(--sf-gutter, 24px);
 }
 
-.sf-acct--sections .sf-order__number,
-.sf-acct--sections .sf-sub__name {
+.sf-acct--sections .sf-order__number {
   font-family: var(--sf-heading-font, system-ui), Georgia, serif;
   font-size: 24px;
   font-weight: var(--sf-heading-weight, 600);
@@ -878,53 +529,9 @@ watch(mine, (list) => {
   outline-color: var(--sf-text, #1b4d20);
 }
 
-.sf-acct--sections .sf-sub__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--sf-divider, #e3e3e0);
-  border-radius: var(--sf-corner, 999px);
-  background: var(--sf-surface, #f7f7f5);
-  color: var(--sf-text, #121011);
-  font-weight: 500;
-}
-
-.sf-acct--sections .sf-sub__status::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--sf-muted, #5f5f5f);
-}
-
-.sf-acct--sections .sf-sub__status--active::before { background: #2e6b34; }
-.sf-acct--sections .sf-sub__status--paused::before { background: #8a5a00; }
-.sf-acct--sections .sf-sub__status--payment-failed::before { background: #b3261e; }
-
 @media (max-width: 640px) {
   .sf-acct {
     padding: 24px 16px 0;
-  }
-
-  .sf-sub {
-    padding: 16px;
-  }
-
-  .sf-sub__top {
-    flex-wrap: wrap;
-  }
-
-  .sf-sub__thumb {
-    width: 56px;
-    height: 56px;
-  }
-
-  .sf-sub__facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sf-sub__cancel {
-    margin-left: 0;
   }
 
   .sf-order {

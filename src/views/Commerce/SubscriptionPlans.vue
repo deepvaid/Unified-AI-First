@@ -10,8 +10,8 @@ import { useToast } from '@/composables/useToast'
 import { parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
-import { deliverySummary, fullPricePerDelivery, planErrors, pricePerDelivery, roundForDisplay } from '@/subscriptions/plans'
-import type { IntervalUnit, PlanInput, PlanStatus, SubscriptionPlan } from '@/subscriptions/plans'
+import { deliverySummary, fullPricePerDelivery, planErrors, pricePerDelivery, roundForDisplay, stepLabel } from '@/subscriptions/plans'
+import type { IntervalUnit, PlanInput, PlanStatus, RenewalRule, SubscriptionPlan } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -97,6 +97,29 @@ function productNames(plan: SubscriptionPlan): string[] {
   return plan.productIds.map((id) => inStore.find((p) => p.id === id)?.name).filter((name): name is string => !!name)
 }
 
+/** "Unwind Starter Kit, then 3 × Unwind Refill". */
+function ruleLabel(channelId: string, rule: RenewalRule): string {
+  const inStore = productsOf(channelId)
+  const source = inStore.find((p) => p.id === rule.sourceProductId)?.name ?? 'A product'
+  const target = inStore.find((p) => p.id === rule.renewsAs.productId)
+  const variant = target?.detail?.options?.length ? target.detail.variantsList.find((v) => v.id === rule.renewsAs.variantId)?.title : undefined
+  return `${source}, then ${stepLabel({ name: target?.name ?? 'a product no longer in the store', qty: rule.renewsAs.qty, ...(variant ? { variantTitle: variant } : {}) })}`
+}
+
+/**
+ * What a plan does beyond its deliveries, as plain facts under its name: "Renews as
+ * refills" (each rule sends a product hidden from the storefront), "3 orders minimum".
+ */
+function planFacts(plan: SubscriptionPlan): { text: string; tip?: string }[] {
+  const rules = plan.renewals ?? []
+  const inStore = productsOf(plan.channelId)
+  const refills = rules.every((rule) => inStore.find((p) => p.id === rule.renewsAs.productId)?.hiddenFromStorefront)
+  return [
+    ...(rules.length ? [{ text: refills ? 'Renews as refills' : 'Renews as another product', tip: rules.map((rule) => ruleLabel(plan.channelId, rule)).join('. ') }] : []),
+    ...((plan.minOrders ?? 0) > 1 ? [{ text: `${plan.minOrders} orders minimum` }] : []),
+  ]
+}
+
 // ── Create / edit drawer ─────────────────────────────────────────────
 const UNITS: { title: string; value: IntervalUnit }[] = [{ title: 'Weeks', value: 'week' }, { title: 'Months', value: 'month' }]
 
@@ -113,8 +136,19 @@ const storeOptions = computed(() => stores.value.filter((s) => planStores.value.
 const form = ref<PlanInput>(blank())
 const attempted = ref(false)
 
-const errors = computed(() => (attempted.value ? planErrors(form.value) : {}))
-const productOptions = computed(() => productsOf(formStore.value).map((p) => ({ title: p.name, value: p.id })))
+const errors = computed(() => (attempted.value ? planErrors(form.value, productsOf(formStore.value)) : {}))
+// Shoppers buy the store's listed products; a renewal can also send one hidden from the storefront (a refill).
+const productOptions = computed(() => productsOf(formStore.value)
+  .filter((p) => !p.hiddenFromStorefront || form.value.productIds.includes(p.id))
+  .map((p) => ({ title: p.name, value: p.id })))
+const sourceOptions = computed(() => productOptions.value.filter((option) => form.value.productIds.includes(option.value)))
+const targetOptions = computed(() => productsOf(formStore.value).map((p) => ({ title: p.name, value: p.id, subtitle: p.hiddenFromStorefront ? 'Hidden from the storefront' : undefined })))
+
+/** A rule's target's variants, when it has a choice to make. */
+function variantOptions(rule: RenewalRule): { title: string; value: number }[] {
+  const variants = productsOf(formStore.value).find((p) => p.id === rule.renewsAs.productId)?.detail?.variantsList ?? []
+  return variants.length > 1 ? variants.map((v) => ({ title: v.title, value: v.id })) : []
+}
 
 function openCreate() {
   editingId.value = null
@@ -128,15 +162,59 @@ function openEdit(plan: SubscriptionPlan) {
   const { id, channelId, ...input } = plan
   editingId.value = id
   formStore.value = channelId
-  form.value = { ...input, benefits: [...input.benefits], productIds: [...input.productIds] }
+  // Deep: a rule edited in the drawer must not change the plan until it is saved.
+  form.value = {
+    ...input,
+    benefits: [...input.benefits],
+    productIds: [...input.productIds],
+    ...(input.renewals ? { renewals: input.renewals.map((rule) => ({ ...rule, renewsAs: { ...rule.renewsAs } })) } : {}),
+  }
   attempted.value = false
   drawer.value = true
 }
 
-/** A product of another store cannot stay on the plan when the store changes. */
+/** A product of another store cannot stay on the plan when the store changes, nor a rule that names one. */
 function onStoreChange() {
   const ids = new Set(productsOf(formStore.value).map((p) => p.id))
   form.value.productIds = form.value.productIds.filter((id) => ids.has(id))
+  form.value.renewals = form.value.renewals?.filter((rule) => ids.has(rule.sourceProductId) && ids.has(rule.renewsAs.productId))
+}
+
+// ── Renewal rules ────────────────────────────────────────────────────
+/** A new rule starts on a product of the plan that has none yet, renewing as itself, as many as the plan sends. */
+function addRule() {
+  const rules = form.value.renewals ?? []
+  const free = form.value.productIds.find((id) => !rules.some((rule) => rule.sourceProductId === id)) ?? form.value.productIds[0] ?? 0
+  form.value.renewals = [...rules, { sourceProductId: free, renewsAs: { productId: free, qty: form.value.unitsPerDelivery } }]
+}
+
+function removeRule(index: number) {
+  form.value.renewals = (form.value.renewals ?? []).filter((_, i) => i !== index)
+}
+
+/** Another target: its variant choice starts again. */
+function setTarget(rule: RenewalRule, productId: number) {
+  rule.renewsAs = { productId, qty: rule.renewsAs.qty }
+}
+
+function setVariant(rule: RenewalRule, variantId: number | null) {
+  const { variantId: _was, ...rest } = rule.renewsAs
+  rule.renewsAs = variantId === null ? rest : { ...rest, variantId }
+}
+
+/** An optional whole number typed in a field: empty is none. */
+const optionalNumber = (value: unknown): number | undefined => (value === '' || value === null || value === undefined ? undefined : Number(value))
+
+function setFirstUnits(rule: RenewalRule, value: unknown) {
+  const units = optionalNumber(value)
+  if (units === undefined) delete rule.firstUnits
+  else rule.firstUnits = units
+}
+
+function setMinOrders(value: unknown) {
+  const orders = optionalNumber(value)
+  if (orders === undefined) delete form.value.minOrders
+  else form.value.minOrders = orders
 }
 
 /** What the plan does to a real price, while it is being typed. */
@@ -145,7 +223,9 @@ const example = computed(() => {
   const product = inStore.find((p) => form.value.productIds.includes(p.id)) ?? inStore[0]
   const currency = stores.value.find((s) => s.id === formStore.value)?.webStore?.currency
   const unit = product && currency ? parseDecimal(product.price, currency) : null
-  if (!product || !unit || Object.keys(planErrors({ ...form.value, name: 'x', productIds: [product.id] })).length) return null
+  // Only what prices a delivery has to be right for the example: not the name, the products, the rules or the minimum.
+  const { renewals: _rules, minOrders: _min, ...pricing } = form.value
+  if (!product || !unit || Object.keys(planErrors({ ...pricing, name: 'x', productIds: [product.id] })).length) return null
   const format = formatFor(formStore.value)
   return {
     product: product.name,
@@ -157,8 +237,15 @@ const example = computed(() => {
 
 function savePlan() {
   attempted.value = true
-  if (Object.keys(planErrors(form.value)).length) return
-  const input: PlanInput = { ...form.value, name: form.value.name.trim(), benefits: form.value.benefits.map((b) => b.trim()).filter(Boolean) }
+  if (Object.keys(planErrors(form.value, productsOf(formStore.value))).length) return
+  // No rules is no key, as a plan without any is seeded.
+  const { renewals, ...rest } = form.value
+  const input: PlanInput = {
+    ...rest,
+    name: form.value.name.trim(),
+    benefits: form.value.benefits.map((b) => b.trim()).filter(Boolean),
+    ...(renewals?.length ? { renewals } : {}),
+  }
   const pages = `${input.productIds.length} product ${input.productIds.length === 1 ? 'page' : 'pages'}`
   if (editingId.value) {
     subscriptions.updatePlan(editingId.value, input)
@@ -236,6 +323,16 @@ function doDelete() {
             </div>
             <!-- A dropped Delivery column folds in here rather than disappearing. -->
             <div v-if="!isVisible('delivery')" class="text-caption text-medium-emphasis">{{ deliverySummary(item) }}</div>
+            <div v-if="planFacts(item).length" class="d-flex flex-wrap ga-1 mt-1">
+              <template v-for="fact in planFacts(item)" :key="fact.text">
+                <v-tooltip v-if="fact.tip" location="top" :text="fact.tip">
+                  <template #activator="{ props: tip }">
+                    <v-chip v-bind="tip" size="x-small" variant="tonal" label tabindex="0">{{ fact.text }}</v-chip>
+                  </template>
+                </v-tooltip>
+                <v-chip v-else size="x-small" variant="tonal" label>{{ fact.text }}</v-chip>
+              </template>
+            </div>
           </div>
         </template>
         <template #item.delivery="{ item }">
@@ -330,6 +427,63 @@ function doDelete() {
         closable-chips
         :error-messages="errors.productIds"
       />
+
+      <MpFormSection title="Renewals" description="A product can renew as another one: a starter kit first, then refills. Each renewal is priced at the plan’s discount." />
+      <MpFormGrid v-if="form.renewals?.length">
+        <div v-for="(rule, index) in form.renewals" :key="index" class="mp-form-grid__trailing" role="group" :aria-label="`Renewal rule ${index + 1}`">
+          <MpFormGrid :cols="2">
+            <v-select v-model="rule.sourceProductId" :items="sourceOptions" label="Product bought *" />
+            <v-text-field
+              :model-value="rule.firstUnits ?? ''"
+              label="Units in the first order"
+              type="number"
+              min="1"
+              max="12"
+              hint="Empty: the plan’s units."
+              persistent-hint
+              @update:model-value="setFirstUnits(rule, $event)"
+            />
+            <v-select
+              :model-value="rule.renewsAs.productId"
+              :items="targetOptions"
+              :item-props="(item: { subtitle?: string }) => ({ subtitle: item.subtitle })"
+              label="Renews as *"
+              @update:model-value="setTarget(rule, $event)"
+            />
+            <v-text-field v-model.number="rule.renewsAs.qty" label="Units each renewal sends *" type="number" min="1" max="12" />
+            <v-select
+              v-if="variantOptions(rule).length"
+              :model-value="rule.renewsAs.variantId ?? null"
+              :items="variantOptions(rule)"
+              label="Variant"
+              clearable
+              hint="Empty: its lowest-priced variant."
+              persistent-hint
+              class="mp-form-grid__full"
+              @update:model-value="setVariant(rule, $event)"
+            />
+          </MpFormGrid>
+          <v-btn icon="trash-2" variant="text" size="small" density="comfortable" :aria-label="`Remove renewal rule ${index + 1}`" @click="removeRule(index)" />
+        </div>
+      </MpFormGrid>
+      <p v-else class="text-body-2 text-medium-emphasis mb-0">No renewal rules: each product renews as itself.</p>
+      <MpAlert v-if="errors.renewals" tone="error">{{ errors.renewals }}</MpAlert>
+      <v-btn variant="outlined" prepend-icon="plus" class="text-none align-self-start" :disabled="!form.productIds.length" @click="addRule">Add renewal rule</v-btn>
+
+      <MpFormSection title="Cancelling" />
+      <MpFormGrid>
+        <v-text-field
+          :model-value="form.minOrders ?? ''"
+          label="Orders before a shopper can cancel"
+          type="number"
+          min="1"
+          max="12"
+          hint="Empty: any time. You can always cancel a subscription for a shopper."
+          persistent-hint
+          :error-messages="errors.minOrders"
+          @update:model-value="setMinOrders"
+        />
+      </MpFormGrid>
 
       <MpFormSection title="On the product page" />
       <MpFormGrid>

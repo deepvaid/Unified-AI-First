@@ -28,6 +28,17 @@
 // 3-month supply only; a shopper moving a delivery date). `fresh.products`, `fresh.plans` and
 // `fresh.contracts` were taken again the same way; only those strings and the monthly plan's
 // freeShipping moved. vitaheal-saved-head.json is old saved data and was left as it was.
+// Later that day (subscriptions for BKM) `fresh.products`, `fresh.plans` and `fresh.contracts` were
+// taken again the same way: the store gained the Unwind starter kit and two hidden refills, the
+// 3-month supply renewal rules and a three-order minimum, and the subscribers the kit, a renewal held
+// for stock and their failed tries. In `fresh.chatbot` only the "How subscriptions work" entry moved,
+// by hand to the seed's (it now says when the 3-month supply can be cancelled). The `saved` read was
+// taken too and still equals the copy from 34e716b4. The saved browser's plans key moved to v2 and
+// its subscriptions key to v3 in vitaheal-saved-head.json; their values were left as saved.
+// After review the same day, each seeded failed renewal began to keep the product that failed
+// (`failure.product`); that one field was added to the two failures in `fresh.contracts`, here and
+// in vitaheal-seed.json, as the seed now makes it. The saved browser's products key moved to v4 in
+// vitaheal-saved-head.json (the kit and refills); its value was left as saved.
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'

@@ -9,7 +9,8 @@ import { parseDecimal, toDecimal } from '@/maropay/money'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
 import { cheapestSelection, pagePrice, priceFor, productRows } from '@/storefront/productPage'
 import { variantAvailable, variantFor } from '@/storefront/variants'
-import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions } from '@/subscriptions/plans'
+import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions, renewalStep } from '@/subscriptions/plans'
+import type { RenewalStep } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontClaimBadges from './StorefrontClaimBadges.vue'
 import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
@@ -31,7 +32,13 @@ import StorefrontProductRows from './product/StorefrontProductRows.vue'
 // store's payment setup in Store › Payments: instalment lines for approved buy
 // now, pay later methods, express buttons, and the methods the store accepts.
 // An approved trade buyer sees their trade price, labelled, with the usual price
-// struck through, and buys once: no subscription plans (plansOfferedTo).
+// struck through, and buys once: no subscription plans (plansOfferedTo). So a
+// product sold only on a plan (Product.purchaseOption, a starter kit) says it
+// can't be bought with a trade account; for everyone else it offers its plans
+// and no one-time purchase, the preselected plan (else the first) chosen, and
+// with no active plan to offer it says it can't be bought now. A plan
+// that renews the product as another (the kit, then refills) says what later
+// deliveries send and cost, and the cart line keeps that step (linePlan).
 // A theme with the sections drawing (Northfold, Torqline) draws its product
 // template instead (./product/StorefrontProductPage.vue); this page's own drawing
 // below is the classic one every other theme keeps.
@@ -74,15 +81,36 @@ const chosen = computed(() => (product.value && hasChoice.value ? variantFor(pro
 const variantById = (id: number) => product.value?.detail?.variantsList.find((v) => v.id === id)
 
 // How to buy it: on one of its subscription plans, or once. A product on no plan
-// has only "once", and then the page shows no options at all. Each is priced from
-// the chosen variant; a plan tied to one variant from that variant.
+// has only "once", and then the page shows no options at all; a product sold only
+// on a plan (a starter kit) has no "once". Each is priced from the chosen variant;
+// a plan tied to one variant from that variant.
 const chosenUnit = computed(() => (product.value ? asMoney(priceFor(product.value, chosen.value).price) ?? priceOf(product.value, currency.value) : null))
 const options = computed(() => (product.value && chosenUnit.value
   ? purchaseOptions(chosenUnit.value, plansOfferedTo(channelId.value, product.value.id), (id) => {
     const variant = variantById(id)
     return variant ? asMoney(variant.price) : null
-  })
+  }, product.value.purchaseOption)
   : []))
+/**
+ * Sold only on a plan, with no plan to offer: to an approved trade buyer, who buys
+ * once (plansOfferedTo), or while no active plan sells it. It cannot be bought, and
+ * the page says why in place of the buy button (planOnlyText).
+ */
+const planOnly = computed(() => product.value?.purchaseOption === 'subscription' && !options.value.some((o) => o.plan))
+const planOnlyText = computed(() => (storefront.trade.buyer.value
+  ? 'is sold on a subscription only, so it can’t be bought with a trade account.'
+  : 'is sold on a subscription only, and no subscription is available for it right now.'))
+/** The store's products, hidden ones included: what a plan's renewal rule can send. */
+const storeProducts = computed(() => commerce.products.filter((p) => p.channelIds?.includes(channelId.value)))
+/** What each later delivery sends, by option, for a plan that renews this product as another (the kit, then refills). */
+const renewals = computed(() => {
+  const found: Record<string, RenewalStep> = {}
+  for (const o of options.value) {
+    const step = o.plan && product.value ? renewalStep(o.plan, product.value.id, storeProducts.value, currency.value) : undefined
+    if (step) found[o.id] = step
+  }
+  return found
+})
 const optionId = ref(ONE_TIME)
 const option = computed(() => options.value.find((o) => o.id === optionId.value) ?? null)
 // The chosen plan can go while the page is open (the merchant pauses it): fall back to the default.
@@ -190,11 +218,12 @@ function ready(): boolean {
 }
 
 function addToCart(): void {
-  if (!product.value || !ready()) return
+  if (!product.value || planOnly.value || !ready()) return
   const bought = option.value
+  // A line on a plan keeps what later deliveries send and cost, worked out now.
   const choice: CartChoice = {
     ...(hasChoice.value && variant.value ? { variant: variant.value } : {}),
-    ...(bought?.plan ? { plan: linePlan(bought.plan), price: toDecimal(bought.price) } : {}),
+    ...(bought?.plan ? { plan: linePlan(bought.plan, renewals.value[bought.id]), price: toDecimal(bought.price) } : {}),
   }
   cart.add(channelId.value, product.value, qty.value, choice)
   added.value = true
@@ -202,7 +231,7 @@ function addToCart(): void {
 
 /** Express buys just this item, in the variant chosen, without touching the cart. */
 function buyNow(methodId: string): void {
-  if (!product.value || !ready()) return
+  if (!product.value || planOnly.value || !ready()) return
   const sold = hasChoice.value ? variant.value : undefined
   void router.push({
     path: storefront.link('/checkout'),
@@ -294,9 +323,13 @@ function buyNow(methodId: string): void {
         <StorefrontVariantPicker v-if="hasChoice && !tied" :key="product.id" ref="picker" v-model="selection" :product="product" />
         <p v-else-if="tied" class="sf-pdp__tied">On this plan: {{ tied.title }}</p>
 
-        <StorefrontPurchaseOptions v-if="options.length > 1" v-model="optionId" :options="options" :format-money="formatMoney" />
+        <StorefrontPurchaseOptions v-if="options.some((o) => o.plan)" v-model="optionId" :options="options" :format-money="formatMoney" :renewals="renewals" />
 
-        <div class="sf-pdp__buy">
+        <p v-if="planOnly" class="sf-pdp__plan-only">
+          <v-icon size="18" aria-hidden="true">info</v-icon>
+          <span>{{ product.name }} {{ planOnlyText }}</span>
+        </p>
+        <div v-else class="sf-pdp__buy">
           <div class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
             <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || !available" @click="qty--">
               <v-icon size="16">minus</v-icon>
@@ -317,7 +350,7 @@ function buyNow(methodId: string): void {
         </p>
 
         <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
-        <div v-if="offer.express.length && available && !option?.plan" class="sf-pdp__express">
+        <div v-if="offer.express.length && available && !option?.plan && !planOnly" class="sf-pdp__express">
           <p class="sf-or">or buy now with</p>
           <StorefrontExpressButtons :methods="offer.express" @pick="buyNow" />
         </div>
@@ -633,6 +666,14 @@ function buyNow(methodId: string): void {
 .sf-pdp__kit-save {
   margin: 0;
   font-weight: 600;
+}
+
+/* A product sold only on a plan, with no plan to offer (a trade buyer, or none active): in place of the buy button. */
+.sf-pdp__plan-only {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
 }
 
 /* While a plan tied to one variant is chosen, in place of the picker. */

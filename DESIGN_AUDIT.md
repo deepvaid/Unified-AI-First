@@ -3860,3 +3860,59 @@ the classic drawing; storefront views remain out of system on purpose (P4-8), so
   and save explainer and badge anchors were checked in a browser, and Northfold shows none of it.
   The Vitaheal theme picture (`public/storefront/vitaheal/theme.jpg`) was retaken with
   `npm run build && node scripts/theme-thumbnails.mjs --only=vitaheal` and now shows the badge strip.
+
+## Subscriptions for BKM (commerce fast track, slice B) — 2026-12-07
+
+What BKM needs from subscriptions on day one, on `feature/commerce-fast-track`. The rules are in
+`src/subscriptions/` (pure, tested); storefront views remain out of system on purpose (P4-8), so their
+new CSS uses the `--sf-*` theme variables, not Marobase tokens.
+
+- **New optional fields.** `SubscriptionPlan.renewals` (per product: `{ sourceProductId, firstUnits?,
+  renewsAs: { productId, variantId?, qty } }`) and `minOrders`; `LinePlan.renewsAs` (the renewal step
+  as bought: product, variant, name, SKU, quantity, price) and `minOrders`; `SubscriptionContract.skipped`
+  and `failure` (`{ reason, attempts, lastAttemptOn, nextRetryOn, product? }`, `product` being the
+  name of what failed, so a swap since does not rename it); `ContractEvent.kind`;
+  `Product.purchaseOption` (`'both' | 'subscription'`) and `hiddenFromStorefront`. The stored status
+  `'Payment failed'` is unchanged whatever the failure's reason.
+- **New modules.** `src/subscriptions/settings.ts` (what a store lets subscribers do themselves,
+  `shopperActions`, `changesClosed`) and `src/subscriptions/orders.ts` (order type, the 30-day
+  upcoming-orders export).
+- **Breaking (saved browser data):** the per-store `plans` slot moved from `.v1` to `.v2` and
+  `subscriptions` from `.v2` to `.v3`; a new `subscription-settings.v1`. The slot names are shared, so
+  every store's saved plans and subscriptions reset once. Products moved from `.v3` to `.v4` too: the
+  new fields are optional, but Vitaheal gained the kit and two refills that its plans and subscribers
+  name, and `.v3` had already been saved on the health and supplements theme's preview.
+- **Breaking (code):** `boughtOnce` (`src/storefront/cart.ts`) returns `{ lines, dropped }`: a line on
+  a plan whose product is sold only on a plan is taken out, not bought once. `renewsAsText`
+  (`plans.ts`) was deleted: nothing drew it; the screens use `renewsAsLine` and `stepLabel`.
+- **Rename:** `contractOfOrder` became `contractsOfOrder` (the rule in `contracts.ts` and the
+  `useSubscriptions` method), returning every subscription an order belongs to. The only caller was
+  `OrderDetail.vue`.
+- **New route and page:** `SubscriptionSettings` (`/commerce/:accountId/subscriptions/settings`, the
+  form pattern) with a Settings item under Subscriptions in the sidebar (AppSidebar is QA-mapped;
+  `qa:export` not re-run here).
+- **Merchant screens** compose existing `Mp*` components: `MpFormDrawer`s for swap product, quantity
+  and address on a subscriber; a Failed renewals tab with reason, attempts and next retry; renewal
+  rules and a minimum in the plan drawer; Sold as and Hide from the storefront in the product editor;
+  a subscription card on the order page; an order-type chip and filter on Sales Orders (not on the POS
+  Transactions page). `MpStatusChip` is unchanged: the reason sits as text beside the chip.
+- **Storefront.** New `StorefrontSubscriptionCard` (Product story, `isolateStorage`), taken out of
+  `StorefrontAccount.vue`; the page keeps one open question across the cards and the message line.
+  Skip now sits beside each of the next three deliveries (the film's click was updated). New optional
+  `renewals` prop on `StorefrontPurchaseOptions` (StarterKit story); the options show whenever a plan
+  is offered, so a product sold only on a plan gets its card. Product page, cart, checkout (line,
+  consent, confirmation) and order page state what later deliveries send and cost. A product link on
+  the order page and the card shows only for a product the store's shoppers see.
+- **Behaviour changes:** a product sold only on a plan is not a trade buyer's to order (no Quick order
+  row, Order again leaves it out, its page says so); the chat's suggestion for it reads "Choose a
+  plan" and opens its page; the chat's Skip follows the store's self-service settings; a renewal held
+  for stock or a removed product reads "On hold" to the shopper.
+- **After review (same day):** a product sold only on a plan is never sold once: with no active plan
+  it has no option and its page says it can't be bought now (`purchaseOptions` returns no option). A
+  trade buyer signing in takes the kit out of the cart, and the cart says why. Moving onto a plan with a
+  minimum takes it on, counted from the move. Changes close only inside the cutoff before a charge
+  date still ahead, so an overdue date (renewals are manual) closes nothing. A shopper's early Order now
+  on a product that can't be sent records no failed renewal. The chat names only the changes the store
+  offers when asked about cancelling. The upcoming-orders export counts held renewals' next tries and
+  overdue charges. The order page's subscription card shows Renews as.
+- **Not done here:** nothing was checked in a browser in this step.

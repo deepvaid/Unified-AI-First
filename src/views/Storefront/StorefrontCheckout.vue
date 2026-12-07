@@ -20,7 +20,7 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
-import { deliverySummary, nextChargeDate, recurringCharges } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import StorefrontCheckoutSheet from './StorefrontCheckoutSheet.vue'
@@ -156,10 +156,21 @@ const offer = computed(() => storefront.offerFor(total.value))
 // ── Subscriptions ────────────────────────────────────────────────────
 // A line bought on a plan is charged again each interval, so the shopper has to
 // agree to that here. Express buttons skip this form, so they are not offered.
+// A line that renews as another product is charged that product's price (its
+// renewal step), and a plan with a minimum number of orders is named in the consent.
 
 /** What is charged again, and how often. */
 const recurring = computed(() => recurringCharges(shownLines.value, (line) => lineTotal(line, currency.value)))
 const recurringText = computed(() => recurring.value.map((c) => `${formatMoney(c.amount)} ${c.interval}`).join(' and '))
+/** The plans bought here that hold the shopper to a number of orders before they can cancel, once each: the consent names them. */
+const commitments = computed(() => [...new Map(shownLines.value
+  .flatMap((l) => (l.plan && minimumText(l.plan) ? [[l.plan.id, l.plan] as const] : []))).values()])
+/** The lines that renew as another product (a starter kit, then refills), for the confirmation. */
+const renewing = computed(() => shownLines.value.filter((l) => l.plan?.renewsAs))
+/** What such a line is charged at each later delivery: its renewal step, times its quantity. */
+function renewalCharge(line: CheckoutLineItem) {
+  return recurringCharges([line], (l) => lineTotal(l, currency.value))[0]!.amount
+}
 const consent = ref(false)
 const expressMethods = computed(() => (recurring.value.length || shortfall.value ? [] : offer.value.express))
 /** The next charge of the soonest plan, for the confirmation. */
@@ -466,6 +477,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
         <v-icon size="18">repeat</v-icon>
         <span>
           Your subscription has started. The next charge is on {{ nextCharge }}.
+          <template v-for="line in renewing" :key="line.sku + line.plan!.id">{{ line.product }} renews as {{ stepLabel(line.plan!.renewsAs!) }}, {{ formatMoney(renewalCharge(line)) }} per delivery. </template>
           <StorefrontAnchor href="/account" class="sf-co__manage">Manage your subscription</StorefrontAnchor>
         </span>
       </p>
@@ -636,6 +648,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               >
               <span>
                 I agree that {{ storeName }} charges my payment method {{ recurringText }} until I cancel.
+                <template v-for="plan in commitments" :key="plan.id">I can cancel the {{ plan.name }} after my {{ ordinal(plan.minOrders!) }} delivery. </template>
                 My payment method is saved for these charges.
               </span>
             </label>
@@ -681,6 +694,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 {{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span>
                 <StorefrontLineText v-if="variantText(line)" :text="variantText(line)" :unbroken="storefront.sellsParts.value" class="sf-co__line-plan" :class="{ 'sf-co__line-part': storefront.sellsParts.value }" />
                 <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
               </span>
               <span>{{ formatMoney(lineTotal(line, currency)) }}</span>
             </li>

@@ -71,7 +71,8 @@ function idsOf(blueprint: DemoStoreBlueprint, channel: SalesChannel) {
 
 test('Vitaheal keeps its seeded ids on its home channel', () => {
   const ids = idsOf(vitaheal, vitaheal.homeChannel)
-  assert.deepEqual(ids.products, [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008])
+  // The eight reference products, then the starter kit and its two refills (2026-12-07).
+  assert.deepEqual(ids.products, [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011])
   assert.deepEqual(ids.variants.slice(0, 3), [20011, 20012, 20021])
   assert.deepEqual(ids.collections, [23, 24, 25, 26, 27])
 })

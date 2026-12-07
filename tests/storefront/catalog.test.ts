@@ -25,6 +25,13 @@ test('drafts are never listed', () => {
   assert.deepEqual(names(catalogFor(list, 'vitaheal-demo')), ['Unwind', 'Collagen+'])
 })
 
+test('a product hidden from the storefront (a refill only renewals send) is never listed; the store still has it', () => {
+  const refill = { ...owned('Unwind Refill', ['vitaheal-demo']), hiddenFromStorefront: true }
+  assert.deepEqual(names(catalogFor([...products, refill], 'vitaheal-demo')), ['Unwind', 'Collagen+'])
+  // A store whose only products are hidden sells nothing, and never borrows the shared catalogue.
+  assert.deepEqual(catalogFor([shared('Kettle'), { ...owned('Refill', ['new-store']), hiddenFromStorefront: true }], 'new-store'), [])
+})
+
 test('a store whose only assigned product is a draft does not fall back to the shared catalogue', () => {
   assert.deepEqual(catalogFor([shared('Kettle'), owned('Unreleased', ['new-store'], 'Draft')], 'new-store'), [])
 })

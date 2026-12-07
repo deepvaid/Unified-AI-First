@@ -19,6 +19,8 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
+import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
+import type { OrderKind } from '@/subscriptions/orders'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -158,9 +160,16 @@ const filteredOrders = computed(() => {
   if (filters.value.fulfillment) orders = orders.filter(o => o.fulfillmentStatus === filters.value.fulfillment)
   if (filters.value.payment) orders = orders.filter(o => o.paymentStatus === filters.value.payment)
   if (filters.value.channel) orders = orders.filter(o => o.salesChannel === filters.value.channel)
+  if (filters.value.orderType) orders = orders.filter(o => orderKind(o.tags) === filters.value.orderType)
 
   return orders
 })
+
+/** The chip a subscription order carries in the order cell; none on a one-time order. */
+const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
+  'Subscription first order': 'Subscription · first',
+  'Subscription recurring': 'Subscription · renewal',
+}
 
 const tabCount = (key: string) => baseOrders.value.filter(o => matchesTab(o, key)).length
 
@@ -178,6 +187,8 @@ const filters = ref({
   fulfillment: null as string | null,
   payment: null as string | null,
   channel: null as string | null,
+  /** One-time, or a subscription's first order or renewal (web orders only: a register sale is one-time). */
+  orderType: null as OrderKind | null,
 })
 
 const filterOptions = {
@@ -193,6 +204,7 @@ const filterLabels: Record<string, string> = {
   fulfillment: 'Fulfillment',
   payment: 'Payment',
   channel: 'Sales Channel',
+  orderType: 'Order type',
 }
 
 const activeFilterEntries = computed(() => {
@@ -216,7 +228,7 @@ function removeFilter(key: string) {
 
 function clearAllFilters() {
   statusFilter.value = []
-  filters.value = { fulfillment: null, payment: null, channel: null }
+  filters.value = { fulfillment: null, payment: null, channel: null, orderType: null }
 }
 
 function selectAll() {
@@ -335,6 +347,15 @@ function exportOrders() {
               clearable
               placeholder="All"
             />
+            <v-select
+              v-if="!posMode"
+              v-model="filters.orderType"
+              :label="filterLabels.orderType"
+              :items="[...ORDER_KINDS]"
+              hide-details
+              clearable
+              placeholder="All"
+            />
           </MpFormGrid>
         </template>
       </MpDataTableToolbar>
@@ -378,7 +399,10 @@ function exportOrders() {
         </template>
         <!-- Order number — clickable link style -->
         <template v-slot:item.orderNumber="{ item }">
-          <span class="text-primary font-weight-bold cursor-pointer">{{ item.orderNumber }}</span>
+          <div class="d-flex flex-column align-start ga-1">
+            <span class="text-primary font-weight-bold cursor-pointer">{{ item.orderNumber }}</span>
+            <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>
+          </div>
         </template>
 
         <!-- Date — muted, humane, single line -->

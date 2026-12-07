@@ -103,6 +103,12 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
     ...(section.blocks ? { blocks: section.blocks.map((block) => ({ ...block, id: reprefix(block.id) })) } : {}),
   })
   const merch = <T extends { id: string; channelId: string }>(row: T): T => ({ ...row, id: row.id.replace(/^vh-/, `${ctx.prefix}-`), channelId: ctx.channelId })
+  /** A home variant's id in the copy: the same place in its product's list, in the copied product's block. */
+  const variantId = (homeProductId: number, homeVariantId: number): number => {
+    const place = home.products.find((p) => p.id === homeProductId)?.detail?.variantsList.findIndex((v) => v.id === homeVariantId) ?? -1
+    if (place < 0) throw new Error(`Vitaheal blueprint: variant ${homeVariantId} of product ${homeProductId} is referenced but not seeded`)
+    return ctx.ids.variant(productId(homeProductId), place + 1)
+  }
 
   const copy: StoreSnapshot = {
     ...home,
@@ -127,6 +133,8 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
           salesChannels: [ctx.channelName],
           variantsList: p.detail.variantsList.map((v, i) => ({ ...v, id: ctx.ids.variant(id, i + 1) })),
         },
+        // A kit's parts are products of the copy too.
+        ...(p.components ? { components: p.components.map((part) => ({ ...part, productId: productId(part.productId) })) } : {}),
       }
     }),
     menus: home.menus.map((menu) => ({
@@ -148,6 +156,18 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
       id: `plan-${ctx.prefix}-${plan.id.replace(/^plan-/, '')}`,
       channelId: ctx.channelId,
       productIds: plan.productIds.map(productId),
+      // A renewal rule names the copy's products and variants, never the home store's.
+      ...(plan.renewals ? {
+        renewals: plan.renewals.map((rule) => ({
+          ...rule,
+          sourceProductId: productId(rule.sourceProductId),
+          renewsAs: {
+            ...rule.renewsAs,
+            productId: productId(rule.renewsAs.productId),
+            ...(rule.renewsAs.variantId !== undefined ? { variantId: variantId(rule.renewsAs.productId, rule.renewsAs.variantId) } : {}),
+          },
+        })),
+      } : {}),
     })),
   }
   return mapStrings(copy, relink)

@@ -19,8 +19,11 @@ import { formatMoney, isPositive } from '@/maropay/money'
 import { PROVIDER_LABELS } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
-import { deliverySummary } from '@/subscriptions/plans'
+import { deliverySummary, intervalLabel, stepLabel } from '@/subscriptions/plans'
+import { allowedActions, dayLabel, orderSequence } from '@/subscriptions/contracts'
+import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import MpDialog from '@/components/MpDialog.vue'
 import { optionKind, optionValuesOf } from '@/storefront/variants'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 
@@ -163,8 +166,44 @@ function lineTotal(qty: number, price: string, discountPct: number): string {
   return (qty * parseFloat(price) * (1 - discountPct / 100)).toFixed(2)
 }
 
-/** The subscription this order started or renewed, for the link on its line. */
-const subscription = computed(() => (order.value ? useSubscriptionsStore().contractOfOrder(order.value.id) : undefined))
+// ── Subscriptions ─────────────────────────────────────────────────
+// Every subscription this order started or renewed (one per line bought on a plan),
+// found by the order on its history: its product may have changed since.
+const subscriptions = useSubscriptionsStore()
+const orderSubscriptions = computed(() => (order.value ? subscriptions.contractsOfOrder(order.value.id) : []))
+
+function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
+  const n = order.value ? orderSequence(contract, order.value.id) : null
+  const next = contract.status === 'Active' && contract.nextChargeOn ? dayLabel(contract.nextChargeOn)
+    : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
+  const frequency = intervalLabel(contract.plan)
+  return [
+    { label: 'Plan', value: contract.plan.name },
+    { label: 'Frequency', value: frequency.charAt(0).toUpperCase() + frequency.slice(1) },
+    ...(contract.plan.renewsAs ? [{ label: 'Renews as', value: stepLabel(contract.plan.renewsAs) }] : []),
+    ...(n ? [{ label: 'This order', value: `Order ${n}` }] : []),
+    { label: 'Next order', value: next },
+  ]
+}
+
+// Cancel uses the subscription's own rule: the merchant can always cancel, before a plan's minimum orders too.
+const subCancelDialog = ref(false)
+const subToCancel = ref<SubscriptionContract | null>(null)
+const subCancelReasons = computed(() => (subToCancel.value ? subscriptions.selfServiceFor(subToCancel.value.channelId).cancelReasons : []))
+const subCancelReason = ref('')
+
+function askCancelSubscription(contract: SubscriptionContract) {
+  subToCancel.value = contract
+  subCancelReason.value = subCancelReasons.value[0] ?? ''
+  subCancelDialog.value = true
+}
+
+function confirmCancelSubscription() {
+  const contract = subToCancel.value
+  if (!contract || !subscriptions.cancel(contract.id, subCancelReason.value, 'merchant')) return
+  subCancelDialog.value = false
+  notify(`Subscription ${contract.number} cancelled. Nothing more will be charged.`)
+}
 
 /** The line's product: the one it names, else the one with its SKU. */
 function lineProduct(li: OrderLineItem): Product | undefined {
@@ -345,13 +384,6 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                         <v-icon size="12">repeat</v-icon>
                         Subscription: {{ li.plan.name }} ({{ deliverySummary(li.plan) }})
                       </div>
-                      <RouterLink
-                        v-if="li.plan && subscription && subscription.sku === li.sku"
-                        :to="{ name: 'SubscriptionDetail', params: { accountId, subscriptionId: subscription.id } }"
-                        class="mp-link text-caption"
-                      >
-                        View subscription {{ subscription.number }}
-                      </RouterLink>
                     </div>
                   </div>
                 </td>
@@ -476,6 +508,25 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </div>
         </v-card>
 
+        <!-- Subscriptions this order started or renewed -->
+        <v-card v-for="sub in orderSubscriptions" :key="sub.id" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader icon="repeat" :title="`Subscription ${sub.number}`">
+            <template #actions>
+              <MpStatusChip :status="sub.status" type="subscription" size="sm" />
+            </template>
+          </MpSectionHeader>
+          <dl class="mp-label-value mp-label-value--inline">
+            <div v-for="fact in subscriptionFacts(sub)" :key="fact.label">
+              <dt>{{ fact.label }}</dt>
+              <dd>{{ fact.value }}</dd>
+            </div>
+          </dl>
+          <div class="d-flex align-center flex-wrap ga-2 mt-4">
+            <v-btn size="small" variant="text" class="text-none" append-icon="arrow-right" :to="{ name: 'SubscriptionDetail', params: { accountId, subscriptionId: sub.id } }">View subscription</v-btn>
+            <v-btn v-if="allowedActions(sub).includes('cancel')" size="small" variant="text" color="error" class="text-none" @click="askCancelSubscription(sub)">Cancel subscription</v-btn>
+          </div>
+        </v-card>
+
         <!-- Tags -->
         <v-card flat border rounded="lg" class="pa-5">
           <MpSectionHeader icon="tags" title="Tags" />
@@ -530,6 +581,23 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       danger
       @confirm="confirmCancel"
     />
+
+    <!-- ── Cancel a subscription this order belongs to ─────────────── -->
+    <MpDialog
+      v-model="subCancelDialog"
+      :title="`Cancel subscription ${subToCancel?.number ?? ''}?`"
+      :subtitle="subToCancel ? `${subToCancel.customer.name} · ${subToCancel.product}` : undefined"
+      icon="circle-x"
+      tone="error"
+      size="sm"
+    >
+      <p class="text-body-2 mb-0">Every future charge stops and nothing more is sent. This order stays as it is. This can’t be undone: the customer would have to subscribe again.</p>
+      <v-select v-model="subCancelReason" :items="subCancelReasons" label="Reason *" />
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="subCancelDialog = false">Keep subscription</v-btn>
+        <v-btn color="error" variant="flat" class="text-none" @click="confirmCancelSubscription">Cancel subscription</v-btn>
+      </template>
+    </MpDialog>
 
     <!-- ── Maropay: capture, cancel and refund go to the payment's provider ── -->
     <template v-if="payment">

@@ -5,9 +5,12 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
+import { localDateKey } from '@/maropay/model'
 import { formatStorePrice } from '@/storefront/price'
-import { CONTRACT_STATUSES, allowedActions, chargeAmount, dayLabel, statusCounts } from '@/subscriptions/contracts'
-import type { SubscriptionContract } from '@/subscriptions/contracts'
+import { downloadCsv } from '@/utils/exportCsv'
+import { CONTRACT_STATUSES, FAILURE_REASON_LABELS, allowedActions, chargeAmount, dayLabel, statusCounts } from '@/subscriptions/contracts'
+import type { ContractStatus, SubscriptionContract } from '@/subscriptions/contracts'
+import { UPCOMING_DAYS, UPCOMING_ORDER_COLUMNS, upcomingOrders } from '@/subscriptions/orders'
 import { deliverySummary } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -16,12 +19,15 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 
 /**
  * Commerce › Subscriptions › Subscribers: every subscription shoppers hold, one
  * row each. A checkout line bought on a plan starts one; the shopper manages it
  * on the store's /account page and the merchant here and on its own page. The
- * rules are in src/subscriptions/contracts.ts.
+ * Failed renewals tab lists the ones whose last renewal was not charged, with why
+ * and when it is tried again; the upcoming-orders export is what the next 30 days
+ * will ship, by product. The rules are in src/subscriptions/contracts.ts and orders.ts.
  */
 const route = useRoute()
 const router = useRouter()
@@ -40,12 +46,16 @@ function price(contract: SubscriptionContract): string {
 }
 
 // ── Tabs + search ────────────────────────────────────────────────────
+// A subscription whose renewal was not charged keeps the status 'Payment failed' whatever the
+// reason (a declined card, or a product out of stock or no longer sold), so its tab says what it holds.
+const TAB_LABELS: Partial<Record<ContractStatus, string>> = { 'Payment failed': 'Failed renewals' }
 const activeTab = ref('all')
 const counts = computed(() => statusCounts(subscriptions.contracts))
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: subscriptions.contracts.length },
-  ...CONTRACT_STATUSES.map((status) => ({ label: status, key: status, count: counts.value[status] })),
+  ...CONTRACT_STATUSES.map((status) => ({ label: TAB_LABELS[status] ?? status, key: status, count: counts.value[status] })),
 ])
+const failedTab = computed(() => activeTab.value === 'Payment failed')
 
 const search = ref('')
 const rows = computed(() => {
@@ -66,7 +76,20 @@ const headers = [
   { title: 'Started', key: 'startedOn', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
-const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
+// On Failed renewals: why, how many tries, and the next one, in place of the next charge, status and start.
+const failedHeaders = [
+  { title: 'Subscriber', key: 'customer', sortable: false },
+  { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
+  { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Reason', key: 'reason', sortable: false },
+  { title: 'Attempts', key: 'attempts', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Next retry', key: 'nextRetry', sortable: false },
+  { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
+]
+const allColumns = useResponsiveTableHeaders(headers)
+const failedColumns = useResponsiveTableHeaders(failedHeaders)
+const visibleHeaders = computed(() => (failedTab.value ? failedColumns : allColumns).visibleHeaders.value)
+const isVisible = (key: string) => (failedTab.value ? failedColumns : allColumns).isVisible(key)
 
 function detailRoute(contract: SubscriptionContract) {
   return { name: 'SubscriptionDetail', params: { accountId: accountId.value, subscriptionId: contract.id } }
@@ -79,10 +102,52 @@ function nextCharge(contract: SubscriptionContract): string {
   return '—'
 }
 
+/** Why a failed renewal was not charged, in a word or two: "Out of stock". */
+function reasonOf(contract: SubscriptionContract): string {
+  return FAILURE_REASON_LABELS[contract.failure?.reason ?? 'payment']
+}
+
+function nextRetry(contract: SubscriptionContract): string {
+  if (!contract.failure) return '—'
+  return contract.failure.nextRetryOn ? dayLabel(contract.failure.nextRetryOn) : 'No more retries'
+}
+
 // ── Row actions ──────────────────────────────────────────────────────
 // The quick ones. Changing the date or plan, charging and cancelling ask a question first, on the subscription's page.
-function can(contract: SubscriptionContract, action: 'skip' | 'pause' | 'resume'): boolean {
+function can(contract: SubscriptionContract, action: 'skip' | 'pause' | 'resume' | 'retry'): boolean {
   return allowedActions(contract).includes(action)
+}
+
+// Retry takes money, so it asks first. After a stock or product failure it checks the product again before charging.
+const retryDialog = ref(false)
+const pendingRetry = ref<SubscriptionContract | null>(null)
+/** The renewal was held because its product is out of stock or no longer sold, not for the card. */
+const retryHeldForStock = computed(() => !!pendingRetry.value?.failure && pendingRetry.value.failure.reason !== 'payment')
+
+function askRetry(contract: SubscriptionContract): void {
+  pendingRetry.value = contract
+  retryDialog.value = true
+}
+
+function retry(): void {
+  const contract = pendingRetry.value
+  if (!contract) return
+  const result = subscriptions.chargeNow(contract.id, 'merchant')
+  if (!result.ok) return void toast.error(result.message)
+  toast.success(`Charged ${price(subscriptions.contractById(contract.id) ?? contract)} to ${contract.paymentMethod}. Renewal order ${result.order.number} is placed.`, {
+    action: { label: 'View order', onClick: () => void router.push({ name: 'OrderDetail', params: { accountId: accountId.value, orderId: String(result.order.id) } }) },
+    durationMs: 10000,
+  })
+}
+
+// ── Upcoming orders ──────────────────────────────────────────────────
+// What the subscriptions will ship in the next 30 days, by product, held renewals' next tries included: the stock to plan.
+function exportUpcoming(): void {
+  const rows = upcomingOrders(subscriptions.contracts, localDateKey(Date.now()))
+  if (!rows.length) return void toast.info(`No renewal orders are due in the next ${UPCOMING_DAYS} days.`)
+  downloadCsv('upcoming-orders', rows, UPCOMING_ORDER_COLUMNS)
+  const orders = rows.reduce((sum, row) => sum + row.orders, 0)
+  toast.success(`Exported the next ${UPCOMING_DAYS} days: ${orders} ${orders === 1 ? 'order' : 'orders'} across ${rows.length} ${rows.length === 1 ? 'product' : 'products'}.`)
 }
 
 function skip(contract: SubscriptionContract): void {
@@ -108,6 +173,7 @@ function resume(contract: SubscriptionContract): void {
       subtitle="Every subscription your shoppers hold: what they get, when they are charged next, and where it stands."
     >
       <template #actions>
+        <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportUpcoming">Export upcoming orders</v-btn>
         <v-btn variant="outlined" prepend-icon="repeat" class="text-none" :to="{ name: 'SubscriptionPlans', params: { accountId } }">Manage plans</v-btn>
       </template>
       <template #tabs>
@@ -143,7 +209,20 @@ function resume(contract: SubscriptionContract): void {
           <span class="text-body-2 text-no-wrap" :class="{ 'text-medium-emphasis': item.status !== 'Active' }">{{ nextCharge(item) }}</span>
         </template>
         <template #item.status="{ item }">
-          <MpStatusChip :status="item.status" type="subscription" size="sm" />
+          <!-- The chip keeps the stored status; why a renewal failed reads beside it. -->
+          <div class="d-flex align-center flex-wrap ga-2">
+            <MpStatusChip :status="item.status" type="subscription" size="sm" />
+            <span v-if="item.status === 'Payment failed'" class="text-caption text-medium-emphasis text-no-wrap">{{ reasonOf(item) }}</span>
+          </div>
+        </template>
+        <template #item.reason="{ item }">
+          <span class="text-body-2 text-no-wrap">{{ reasonOf(item) }}</span>
+        </template>
+        <template #item.attempts="{ item }">
+          <span class="text-body-2">{{ item.failure?.attempts ?? 1 }}</span>
+        </template>
+        <template #item.nextRetry="{ item }">
+          <span class="text-body-2 text-no-wrap" :class="{ 'text-medium-emphasis': !item.failure?.nextRetryOn }">{{ nextRetry(item) }}</span>
         </template>
         <template #item.startedOn="{ item }">
           <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ dayLabel(item.startedOn) }}</span>
@@ -151,6 +230,7 @@ function resume(contract: SubscriptionContract): void {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Subscription actions" :item-label="`${item.customer.name}, ${item.number}`">
             <MpMenuItem icon="eye" title="Open" :to="detailRoute(item)" />
+            <MpMenuItem v-if="can(item, 'retry')" icon="rotate-cw" title="Retry" @click="askRetry(item)" />
             <MpMenuItem v-if="can(item, 'skip')" icon="skip-forward" title="Skip next delivery" @click="skip(item)" />
             <MpMenuItem v-if="can(item, 'pause')" icon="pause" title="Pause" @click="pause(item)" />
             <MpMenuItem v-if="can(item, 'resume')" icon="play" title="Resume" @click="resume(item)" />
@@ -158,6 +238,13 @@ function resume(contract: SubscriptionContract): void {
         </template>
         <template #no-data>
           <MpEmptyState
+            v-if="failedTab && !search.trim()"
+            icon="circle-check"
+            title="No failed renewals"
+            description="Every renewal so far was charged and sent. One that isn’t shows here, with why and when it is tried again."
+          />
+          <MpEmptyState
+            v-else
             :icon="filtering ? 'search-x' : 'repeat'"
             :title="filtering ? 'No subscriptions match' : 'No subscribers yet'"
             :description="filtering
@@ -170,5 +257,15 @@ function resume(contract: SubscriptionContract): void {
         </template>
       </v-data-table>
     </v-card>
+
+    <MpConfirmDialog
+      v-model="retryDialog"
+      :title="retryHeldForStock ? 'Retry the renewal?' : `Retry the payment of ${pendingRetry ? price(pendingRetry) : ''}?`"
+      :message="pendingRetry
+        ? `${retryHeldForStock ? 'The product and its stock are checked again first. If it can be sent, ' : ''}${pendingRetry.paymentMethod} is charged and a renewal order is placed for ${pendingRetry.customer.name}.`
+        : ''"
+      :confirm-label="retryHeldForStock ? 'Retry renewal' : 'Retry payment'"
+      @confirm="retry"
+    />
   </div>
 </template>

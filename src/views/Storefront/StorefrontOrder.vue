@@ -11,7 +11,7 @@ import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { lineProduct } from '@/storefront/cart'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { lineDetailText, lineImage, lineProductQuery, orderOfShopper, orderParam, orderSums, placedOn, withQuery } from '@/storefront/shopperOrders'
-import { deliverySummary } from '@/subscriptions/plans'
+import { deliverySummary, renewsAsLine } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
@@ -50,10 +50,15 @@ function productOfLine(line: OrderLineItem) {
   return lineProduct(commerce.products, line)
 }
 
-/** The product's page, opened on the size and colour bought; none once the store no longer sells it. */
+/**
+ * The product's page, opened on the size and colour bought; none once the store no
+ * longer sells it, or for a product its shoppers never see (a refill only renewals
+ * send). The same list the product page opens from, so a link never leads to "not found".
+ */
+const listed = computed(() => new Set(storefrontProducts(commerce.products, channelId.value).map((p) => p.id)))
 function productHref(line: OrderLineItem): string | null {
   const product = productOfLine(line)
-  if (!product || product.publishStatus !== 'Published') return null
+  if (!product || !listed.value.has(product.id)) return null
   return withQuery(`/products/${productHandle(product)}`, lineProductQuery(product, line))
 }
 
@@ -191,6 +196,7 @@ async function signedIn(): Promise<void> {
                 <span v-else class="sf-ord__line-name">{{ line.product }}</span>
                 <StorefrontLineText v-if="detailOfLine(line)" :text="detailOfLine(line)" :unbroken="storefront.sellsParts.value" class="sf-ord__line-variant" :class="{ 'sf-ord__line-part': storefront.sellsParts.value }" />
                 <span v-if="line.plan" class="sf-muted">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-muted">{{ renewsAsLine(line.plan.renewsAs, order.currency, formatMoney) }}</span>
                 <span class="sf-muted">Qty {{ line.qty }}<template v-if="line.qty > 1"> · {{ formatMoney(unitPrice(line)) }} each</template></span>
               </span>
               <span class="sf-ord__line-total">{{ formatMoney(totalOf(line)) }}</span>

@@ -45,7 +45,7 @@ const { retailPriceOf } = await import('@/b2b/pricing')
 const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
 const { money } = await import('@/maropay/money')
 const { storefrontOffer } = await import('@/maropay/storefront')
-const { VITAHEAL_PLANS, VITAHEAL_TRADE_BUYER_EMAIL } = await import('@/storefront/vitahealDemo')
+const { VITAHEAL_PLANS, VITAHEAL_STARTER_KIT_ID, VITAHEAL_TRADE_BUYER_EMAIL } = await import('@/storefront/vitahealDemo')
 const { linePlan } = await import('@/subscriptions/plans')
 
 const VH = 'vitaheal-demo'
@@ -92,8 +92,9 @@ test('only the approved trade buyer signed in on the tab is shown trade prices; 
     assert.equal(Number(product.price), Math.round(Number(before.price) * 70) / 100, product.name)
     assert.deepEqual(product.detail?.variantsList.map((v) => retailPriceOf(v)), before.detail?.variantsList.map((v) => v.price), product.name)
   }
-  // The store's own products are never changed: the admin still reads the usual prices.
-  assert.deepEqual(app.commerce.products.filter((p) => p.channelIds?.includes(VH)).map((p) => retailPriceOf(p)), usual.map(() => null))
+  // The store's own products are never changed: the admin still reads the usual prices (hidden refills included).
+  const own = app.commerce.products.filter((p) => p.channelIds?.includes(VH))
+  assert.ok(own.length > usual.length && own.every((p) => retailPriceOf(p) === null))
   // The buyer's prices are for this store only.
   assert.equal(tradeDiscountOn('northfold-demo'), 0)
 
@@ -189,16 +190,20 @@ test('a subscription put in the cart before the buyer signed in is bought once, 
   const plan = VITAHEAL_PLANS[0]!
   const product = sold(app).find((p) => p.id === plan.productIds[0])!
   const usual = product.price
-  // Signed out: one bought once, and two on the plan at its price per delivery.
+  // Signed out: one bought once, two on the plan at its price per delivery, and the starter kit, sold only on a plan.
+  const kit = sold(app).find((p) => p.id === VITAHEAL_STARTER_KIT_ID)!
+  assert.equal(kit.purchaseOption, 'subscription')
   app.cart.add(VH, product, 1)
   app.cart.add(VH, product, 2, { plan: linePlan(plan), price: '1.00' })
-  assert.deepEqual(app.cart.linesFor(VH).map((l) => [l.plan?.id ?? null, l.qty]), [[null, 1], [plan.id, 2]])
+  app.cart.add(VH, kit, 1, { plan: linePlan(VITAHEAL_PLANS.find((p) => p.productIds.includes(kit.id))!), price: '69.99' })
+  assert.deepEqual(app.cart.linesFor(VH).map((l) => [l.plan?.id ?? null, l.qty]).slice(0, 2), [[null, 1], [plan.id, 2]])
 
-  // The buyer signs in: what the layout's two watchers do.
+  // The buyer signs in: what the layout's two watchers do. The kit can't be bought once, so it is taken out, and the cart page says so.
   app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
   assert.deepEqual(plansOfferedTo(VH, product.id), [])
   app.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(app))
   app.cart.buyOnce(VH, sold(app))
+  assert.deepEqual(app.cart.planOnlyFor(VH), [kit.name])
   const tradePrice = sold(app).find((p) => p.id === product.id)!.price
   assert.equal(tradePrice, (Math.round(Number(usual) * 70) / 100).toFixed(2))
   const lines = app.cart.linesFor(VH)

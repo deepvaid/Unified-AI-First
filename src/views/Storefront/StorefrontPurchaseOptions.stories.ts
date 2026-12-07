@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import { fromDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
-import { ONE_TIME, defaultOptionId, plansForProduct, purchaseOptions } from '@/subscriptions/plans'
+import { ONE_TIME, defaultOptionId, plansForProduct, purchaseOptions, renewalStep } from '@/subscriptions/plans'
+import type { RenewalStep } from '@/subscriptions/plans'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
 import { vitaheal, vitahealFrame, vitahealProduct } from './product/productStoryFixtures'
 
@@ -18,6 +19,15 @@ const unitOf = (id: number) => {
 /** Electrolytes' options with the given flavour chosen on the page. */
 const optionsFor = (title: string) => purchaseOptions(usd(variants.find((v) => v.title === title)!.price), plans, unitOf)
 const formatMoney = (amount: Money) => formatStorePrice(amount)
+
+// The Unwind Starter Kit: sold only on the 3-month supply, one kit first, then three refill bags a delivery.
+const kit = vitahealProduct('Unwind Starter Kit')
+const kitPlans = plansForProduct(vitaheal.plans, kit.channelIds![0]!, kit.id)
+const kitOptions = purchaseOptions(usd(kit.price), kitPlans, undefined, kit.purchaseOption)
+const kitRenewals: Record<string, RenewalStep> = Object.fromEntries(kitPlans.flatMap((plan) => {
+  const step = renewalStep(plan, kit.id, vitaheal.products, 'USD')
+  return step ? [[plan.id, step]] : []
+}))
 
 const meta = {
   title: 'Product/Storefront/StorefrontPurchaseOptions',
@@ -41,6 +51,12 @@ with Vitaheal Electrolytes and the store's two plans.
   src/subscriptions/plans.ts): Lemon & Ginger at $27.99 makes the 3-month supply $58.77; the
   Starter Pack at $49.99 makes it $104.97. A plan tied to one variant is priced from that one.
 - An approved trade buyer is offered no plans, so the page shows no options for them.
+- **A product sold only on a plan** (\`Product.purchaseOption: 'subscription'\`, the Unwind
+  Starter Kit) has no One-time card, and its first plan is chosen when no plan is preselected.
+- **A plan that renews the product as another one** (\`renewals\`, by option id) says what each
+  later delivery sends and costs ("Renews as 3 × Unwind Refill, $83.97 per delivery"), and its own
+  price is the first delivery's. A plan with a minimum number of orders says "3 deliveries minimum,
+  then cancel any time".
 
 Out of system on purpose (P4-8): it draws with the store's theme variables, not Marobase tokens.
         `,
@@ -52,7 +68,7 @@ Out of system on purpose (P4-8): it draws with the store's theme variables, not 
   render: (args) => ({
     components: { StorefrontPurchaseOptions },
     setup: () => ({ args, chosen: ref(args.modelValue) }),
-    template: '<StorefrontPurchaseOptions v-model="chosen" :options="args.options" :format-money="args.formatMoney" />',
+    template: '<StorefrontPurchaseOptions v-model="chosen" :options="args.options" :format-money="args.formatMoney" :renewals="args.renewals" />',
   }),
 } satisfies Meta<typeof StorefrontPurchaseOptions>
 
@@ -70,4 +86,9 @@ export const StarterPack: Story = {
 /** Buying once chosen: no plan's benefits show. */
 export const OneTime: Story = {
   args: { modelValue: ONE_TIME },
+}
+
+/** The Unwind Starter Kit: sold only on the 3-month supply, so no One-time card. The kit is $69.99 once, then three refill bags each delivery, with a three-order minimum. */
+export const StarterKit: Story = {
+  args: { options: kitOptions, modelValue: defaultOptionId(kitOptions), renewals: kitRenewals },
 }

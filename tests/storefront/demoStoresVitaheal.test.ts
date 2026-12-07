@@ -29,6 +29,14 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // monthly subscribers' plan line now has freeShipping true. Two reviews in `products` stopped
 // contradicting the store (one said only the 3-month supply ships free, one that a shopper can move
 // a delivery date, which only the merchant can); nothing else in those parts moved.
+// Later on 2026-12-07 (subscriptions for BKM) `products`, `plans`, `subscriptions`, `content`,
+// `chatbot`, `theme.templates`, `collections` and `collectionRecords` were taken again from this
+// blueprint: the store gained the Unwind starter kit (sold only on the 3-month supply) and two refills
+// hidden from the storefront; the 3-month supply renews the kit and Clear Focus as refills and asks
+// for three orders before a shopper can cancel, so every "cancel any time" line in the pages, the
+// home text and the chatbot now names that; the subscribers gained the kit, a renewal held for stock
+// and their failed tries (contracts.ts recordFailure). The Sleep and Subscription counts went up by
+// the kit. Nothing else in those parts moved, and every other part still agrees with the copy above.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */
@@ -100,9 +108,9 @@ const ctx = contextFor(blueprint, other, fixture.today)
 const copy: StoreSnapshot = json(blueprint.build(ctx))
 const text = JSON.stringify(copy)
 
-test('a copy takes the store\'s own id block: products 52001-52008, variants *100, collections 52901-', () => {
+test('a copy takes the store\'s own id block: products 52001-52011, variants *100, collections 52901-', () => {
   assert.equal(ctx.home, false)
-  assert.deepEqual(copy.products.map((p) => p.id), [52001, 52002, 52003, 52004, 52005, 52006, 52007, 52008])
+  assert.deepEqual(copy.products.map((p) => p.id), [52001, 52002, 52003, 52004, 52005, 52006, 52007, 52008, 52009, 52010, 52011])
   for (const p of copy.products) {
     assert.ok(p.id >= INSTALL_ID_FLOOR)
     p.detail!.variantsList.forEach((v, i) => assert.equal(v.id, p.id * 100 + i + 1))
@@ -140,6 +148,20 @@ test('every product link, search pin and plan in a copy points at a product of t
   for (const handle of links) assert.ok(handles.has(handle), `/products/${handle} is a product of the copy`)
   for (const pin of copy.merchandising.searchPins) for (const id of pin.pinnedProductIds) assert.ok(ids.has(Number(id)), `pin ${id}`)
   for (const plan of copy.plans) for (const id of plan.productIds) assert.ok(ids.has(id), `plan product ${id}`)
+  // A renewal rule renews as the copy's own refill, in the copy's own variant; a kit is made of the copy's products.
+  const variants = new Set(copy.products.flatMap((p) => p.detail!.variantsList.map((v) => v.id)))
+  const rules = copy.plans.flatMap((plan) => plan.renewals ?? [])
+  assert.equal(rules.length, 2)
+  for (const rule of rules) {
+    assert.ok(ids.has(rule.sourceProductId), `rule for ${rule.sourceProductId}`)
+    assert.ok(ids.has(rule.renewsAs.productId), `renews as ${rule.renewsAs.productId}`)
+    if (rule.renewsAs.variantId !== undefined) {
+      assert.ok(variants.has(rule.renewsAs.variantId), `variant ${rule.renewsAs.variantId}`)
+      assert.ok(copy.products.find((p) => p.id === rule.renewsAs.productId)!.detail!.variantsList.some((v) => v.id === rule.renewsAs.variantId))
+    }
+  }
+  assert.deepEqual(rules.map((rule) => rule.renewsAs.variantId), [52010 * 100 + 1, undefined])
+  for (const part of copy.products.flatMap((p) => p.components ?? [])) assert.ok(ids.has(part.productId), `kit part ${part.productId}`)
 })
 
 test('apart from ids, channel and links, a copy is the same store', () => {

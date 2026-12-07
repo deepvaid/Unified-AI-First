@@ -546,6 +546,7 @@ onMounted(() => {
               >
                 {{ item.name }}
               </RouterLink>
+              <v-chip v-if="item.hiddenFromStorefront" size="x-small" variant="tonal" label class="ml-2" title="Hidden from the storefront">Hidden</v-chip>
               <div v-if="item.variants > 1" class="text-caption text-medium-emphasis">{{ item.variants }} variants</div>
               <div v-else-if="item.type === 'kit'" class="text-caption text-medium-emphasis">Kit</div>
             </div>

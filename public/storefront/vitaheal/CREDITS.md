@@ -18,10 +18,10 @@ or logo is in shot. To replace a photo, save a new file under the same name.
 | `tile-sport.jpg` | "Shop by goal": Sport | @bubble144 | https://unsplash.com/photos/man-jogging-on-a-sunny-day-with-people-around-dLd6PM5CKK4 |
 | `tile-longevity.jpg` | "Shop by goal": Longevity | @kalenemsley | https://unsplash.com/photos/woman-walking-on-pathway-on-top-of-hill-at-golden-hour-7bwQXzbF6KE |
 | `tile-hydrate.jpg` | "Shop by goal": Hydrate | @giorgiotrovato | https://unsplash.com/photos/clear-drinking-glass-on-white-table-rCzy18K9hq0 |
-| `unwind-1.jpg` | Unwind | @nutraseller | https://unsplash.com/photos/amber-bottle-with-white-label-on-counter-78MSOwXof1M |
-| `unwind-2.jpg` | Unwind | @switchinglanes | https://unsplash.com/photos/an-overhead-view-of-a-cup-of-tea-on-a-saucer-PiVZUFpsx1Q |
-| `clear-focus-1.jpg` | Clear Focus | @nutraseller | https://unsplash.com/photos/clear-bottle-with-white-label-filled-with-capsules-yYZthq7bucQ |
-| `clear-focus-2.jpg` | Clear Focus | @kellysikkema | https://unsplash.com/photos/a-cup-of-coffee-sitting-on-top-of-a-wooden-table-7xzFQMJLF7k |
+| `unwind-1.jpg` | Unwind, Unwind Starter Kit, Unwind Refill | @nutraseller | https://unsplash.com/photos/amber-bottle-with-white-label-on-counter-78MSOwXof1M |
+| `unwind-2.jpg` | Unwind, Unwind Starter Kit, Unwind Refill | @switchinglanes | https://unsplash.com/photos/an-overhead-view-of-a-cup-of-tea-on-a-saucer-PiVZUFpsx1Q |
+| `clear-focus-1.jpg` | Clear Focus, Clear Focus Refill | @nutraseller | https://unsplash.com/photos/clear-bottle-with-white-label-filled-with-capsules-yYZthq7bucQ |
+| `clear-focus-2.jpg` | Clear Focus, Clear Focus Refill | @kellysikkema | https://unsplash.com/photos/a-cup-of-coffee-sitting-on-top-of-a-wooden-table-7xzFQMJLF7k |
 | `daily-nad-1.jpg` | Daily NAD+ | @supliful | https://unsplash.com/photos/a-white-plastic-bottle-EUlDhZSyMpg |
 | `daily-nad-2.jpg` | Daily NAD+ | @supliful | https://unsplash.com/photos/a-light-bulb-on-a-wall-jYkske2JjR4 |
 | `nasal-strips-1.jpg` | Nasal Strips | @kelli_mcclintock | https://unsplash.com/photos/white-box-on-white-table-GopRYASfsOc |

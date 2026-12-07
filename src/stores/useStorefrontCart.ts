@@ -193,11 +193,27 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
   /**
    * An approved trade buyer is offered no plan, so a subscription put in the cart
    * before they signed in is bought once instead, at the price they are shown
-   * (`boughtOnce`). `products` as that shopper is shown them.
+   * (`boughtOnce`). `products` as that shopper is shown them. A product sold only on
+   * a plan (a starter kit) is taken out instead, and remembered for the cart page to say (planOnlyFor).
    */
   function buyOnce(channelId: string, products: readonly PricedProduct[]): void {
     const lines = linesFor(channelId)
-    if (lines.some((line) => line.plan)) carts.value[channelId] = boughtOnce(lines, products)
+    if (!lines.some((line) => line.plan)) return
+    const { lines: kept, dropped } = boughtOnce(lines, products)
+    carts.value[channelId] = kept
+    if (dropped.length) planOnly.value[channelId] = [...new Set(dropped.map((line) => line.name))]
+  }
+
+  // What buyOnce took out because it is sold on a subscription only, for the cart
+  // page to say once. Remembered for this page view only.
+  const planOnly = ref<Record<string, string[]>>({})
+
+  function planOnlyFor(channelId: string): string[] {
+    return planOnly.value[channelId] ?? []
+  }
+
+  function dismissPlanOnly(channelId: string): void {
+    delete planOnly.value[channelId]
   }
 
   // ── Order again ──────────────────────────────────────────────────
@@ -225,6 +241,6 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
 
   return {
     carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode,
-    followTradeDiscount, buyOnce, noteUnavailable, unavailableFor,
+    followTradeDiscount, buyOnce, planOnlyFor, dismissPlanOnly, noteUnavailable, unavailableFor,
   }
 })

@@ -6,7 +6,7 @@
 // in one place; each Pinia store spreads its part into its own seed:
 //
 //   useSalesChannels    VITAHEAL_CHANNEL
-//   useCommerce         vitahealProducts()
+//   useCommerce         vitahealProducts(), vitahealSubscriptionOrders()
 //   useProductExtras    VITAHEAL_COLLECTIONS
 //   useStoreThemes      VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES
 //   useStoreContent     VITAHEAL_CONTENT, VITAHEAL_BLOG_SEO
@@ -43,8 +43,15 @@
 // apply, a rating and three reviews. The facts are made up for these made-up products.
 // The claims are generic words, never a real certifier's name or mark, and the reviews
 // talk about taste, routine and delivery only, never what a product does for anyone's health.
+//
+// Since subscriptions for BKM (2026-12-07) the store also has BKM's subscription shape: an
+// Unwind starter kit sold only on the 3-month supply, which renews as three refill bags, Clear
+// Focus renewing as refill pouches, two refills hidden from the storefront, and three orders
+// before a shopper can cancel the 3-month supply. Every page, plan and chatbot line that used to
+// promise cancelling at any time says so. A few subscribers' orders are seeded too, so Commerce
+// lists first orders and renewals before anyone checks out.
 
-import type { Product, ProductVariant } from '../stores/useCommerce.ts'
+import type { KitComponent, Order, OrderLineItem, Product, ProductVariant } from '../stores/useCommerce.ts'
 import type { ThemeStyles } from '../stores/themeBuilderData.ts'
 import type { SalesChannel } from '../stores/useSalesChannels.ts'
 import type { ContentEntry, BlogSeoSettings } from '../stores/useStoreContent.ts'
@@ -52,9 +59,10 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import { money, toDecimal } from '../maropay/money.ts'
-import { linePlan, nextChargeDate, pricePerDelivery } from '../subscriptions/plans.ts'
-import type { SubscriptionPlan } from '../subscriptions/plans.ts'
-import type { ContractEvent, ContractStatus, SubscriptionContract } from '../subscriptions/contracts.ts'
+import { linePlan, nextChargeDate, planForProduct, pricePerDelivery, renewalStep } from '../subscriptions/plans.ts'
+import type { PurchaseOptionSetting, SubscriptionPlan } from '../subscriptions/plans.ts'
+import { recordFailure, renewalLine } from '../subscriptions/contracts.ts'
+import type { ContractEvent, ContractOrder, ContractStatus, FailureReason, SubscriptionContract } from '../subscriptions/contracts.ts'
 import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
@@ -208,6 +216,49 @@ const BALANCE_FAQ: FaqEntry[] = [
   { question: 'Is Balance vegan?', answer: 'Yes. Its vitamin D3 comes from lichen, and nothing in it comes from animals.' },
 ]
 
+/** Unwind, its starter kit and its refill hold the same powder, so they share its label. */
+const UNWIND_FACTS: SupplementFacts = {
+  servingSize: '1 scoop (6 g)',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
+    { ingredient: 'Glycine', amount: '3 g', dailyValue: '†' },
+    { ingredient: 'L-theanine', amount: '200 mg', dailyValue: '†' },
+    { ingredient: 'Lemon balm leaf extract', amount: '150 mg', dailyValue: '†' },
+  ],
+  footnote: NO_DAILY_VALUE,
+}
+const UNWIND_INGREDIENTS = 'Natural raspberry flavor, citric acid, stevia leaf extract.'
+
+/** Clear Focus and its refill hold the same capsules. */
+const CLEAR_FOCUS_FACTS: SupplementFacts = {
+  servingSize: '2 capsules',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
+    { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '25 mcg', dailyValue: '1,042%' },
+    { ingredient: 'L-tyrosine', amount: '500 mg', dailyValue: '†' },
+    { ingredient: 'Citicoline', amount: '250 mg', dailyValue: '†' },
+    { ingredient: 'Rhodiola root extract', amount: '200 mg', dailyValue: '†' },
+  ],
+  footnote: NO_DAILY_VALUE,
+}
+const CLEAR_FOCUS_INGREDIENTS = 'Vegetable capsule (hypromellose), rice flour.'
+
+// Subscriptions for BKM (2026-12-07): a starter kit sold only on the 3-month supply, and two
+// refills the shopper never sees, which renewals send instead (VITAHEAL_PLANS' renewal rules).
+const UNWIND_ID = 2001
+const CLEAR_FOCUS_ID = 2002
+/** One can and two refill bags of Unwind: three months to start, then refills. */
+export const VITAHEAL_STARTER_KIT_ID = 2009
+/** The refill bag the kit's renewals send. Hidden from the storefront. */
+export const VITAHEAL_UNWIND_REFILL_ID = 2010
+/** The refill pouch Clear Focus on the 3-month supply renews as. Hidden, and out of stock: the seeded failed renewal waits on it. */
+export const VITAHEAL_CLEAR_FOCUS_REFILL_ID = 2011
+
+/** A seeded variant's id on the home channel: the product's id times ten, plus its place from 1. */
+const variantIdOf = (productId: number, index: number): number => productId * 10 + index + 1
+
 interface ProductSeed {
   id: number
   name: string
@@ -220,6 +271,12 @@ interface ProductSeed {
   variants: VariantSeed[]
   /** What the product is for first: the product page's breadcrumb uses the first one. */
   collections: VitahealCollection[]
+  /** Sold only on a plan (the starter kit). Absent: once or on a plan. */
+  purchaseOption?: PurchaseOptionSetting
+  /** Never shown on the storefront: a refill that only renewals send. */
+  hidden?: boolean
+  /** A kit's parts: another seeded product, in one of its variants (by title) when it has a choice. */
+  components?: { productId: number; variant?: string; qty: number }[]
   /** Its facts panel; absent for Nasal Strips, which is not a supplement. */
   facts?: SupplementFacts
   /** The label's "Other ingredients" line; absent with the facts. */
@@ -236,7 +293,7 @@ interface ProductSeed {
 /** In the order the "All" collection lists them. */
 const PRODUCT_SEEDS: ProductSeed[] = [
   {
-    id: 2001,
+    id: UNWIND_ID,
     name: 'Unwind',
     subtitle: 'Sleep and calm',
     description: 'An evening drink mix for winding down. Stir one scoop into warm water about an hour before bed. Covered by our 30-day money-back guarantee.',
@@ -247,18 +304,8 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Bag', sku: 'VTH-UNW-BAG', price: 39.99, weightKg: 0.28, stock: 96 },
     ],
     collections: ['Sleep', 'Subscription'],
-    facts: {
-      servingSize: '1 scoop (6 g)',
-      servingsPerContainer: '30',
-      rows: [
-        { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
-        { ingredient: 'Glycine', amount: '3 g', dailyValue: '†' },
-        { ingredient: 'L-theanine', amount: '200 mg', dailyValue: '†' },
-        { ingredient: 'Lemon balm leaf extract', amount: '150 mg', dailyValue: '†' },
-      ],
-      footnote: NO_DAILY_VALUE,
-    },
-    ingredients: 'Natural raspberry flavor, citric acid, stevia leaf extract.',
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
     directions: 'Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
     warnings: SUPPLEMENT_WARNINGS,
     faq: [
@@ -275,7 +322,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     ],
   },
   {
-    id: 2002,
+    id: CLEAR_FOCUS_ID,
     name: 'Clear Focus',
     subtitle: 'Focus and steady energy',
     description: 'A daily capsule for long working days and hard training blocks. Take two with breakfast.',
@@ -286,19 +333,8 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-FOC-REF', price: 38.99, weightKg: 0.1, stock: 88 },
     ],
     collections: ['Sport', 'Subscription'],
-    facts: {
-      servingSize: '2 capsules',
-      servingsPerContainer: '30',
-      rows: [
-        { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
-        { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '25 mcg', dailyValue: '1,042%' },
-        { ingredient: 'L-tyrosine', amount: '500 mg', dailyValue: '†' },
-        { ingredient: 'Citicoline', amount: '250 mg', dailyValue: '†' },
-        { ingredient: 'Rhodiola root extract', amount: '200 mg', dailyValue: '†' },
-      ],
-      footnote: NO_DAILY_VALUE,
-    },
-    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    facts: CLEAR_FOCUS_FACTS,
+    ingredients: CLEAR_FOCUS_INGREDIENTS,
     directions: 'Take two capsules with breakfast and a glass of water.',
     warnings: SUPPLEMENT_WARNINGS,
     faq: [
@@ -496,6 +532,84 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { author: 'Julia R.', rating: 4, date: '2026-10-05', title: 'Arrived on time', text: 'It came in three days. I would like a smaller size to try first.' },
     ],
   },
+  {
+    id: VITAHEAL_STARTER_KIT_ID,
+    name: 'Unwind Starter Kit',
+    subtitle: 'A can and two refills to start',
+    description: 'One can of Unwind and two refill bags: three months of evenings to start with. Sold on the 3-month supply only. After the kit, each delivery is three refill bags for the can you already have.',
+    photo: 'unwind',
+    variants: [{ title: 'Default', sku: 'VTH-UNW-KIT', price: 99.99, weightKg: 0.88, stock: 60 }],
+    collections: ['Sleep', 'Subscription'],
+    purchaseOption: 'subscription',
+    components: [{ productId: UNWIND_ID, variant: 'Can', qty: 1 }, { productId: VITAHEAL_UNWIND_REFILL_ID, qty: 2 }],
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
+    directions: 'Start with the can. When it is empty, pour in one of the refill bags. Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What is in the starter kit?', answer: 'One can of Unwind and two refill bags, 90 servings in all: three months at one serving a day.' },
+      { question: 'What comes after the kit?', answer: 'Every 3 months we send three refill bags, at the 3-month supply’s price. You keep using the can from the kit.' },
+      { question: 'Can I buy the kit without subscribing?', answer: 'No. The kit is only sold on the 3-month supply. To try Unwind once, buy a can or a bag on its own.' },
+      { question: 'When can I cancel?', answer: 'Any time after your third delivery, from your account page. You can skip a delivery or pause before then.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 64 },
+    reviews: [
+      { author: 'Megan T.', rating: 5, date: '2026-11-12', title: 'Everything in one box', text: 'The can and both bags came in one parcel. The first refill was easy to pour in.' },
+      { author: 'Owen P.', rating: 5, date: '2026-10-30', title: 'Simple to set up', text: 'I picked the kit once and the refill bags now arrive every three months. The reminder email came a week before.' },
+      { author: 'Lena F.', rating: 4, date: '2026-10-14', title: 'Good value', text: 'Cheaper than buying the can and the bags one by one. I wish the box were a little smaller.' },
+    ],
+  },
+  {
+    id: VITAHEAL_UNWIND_REFILL_ID,
+    name: 'Unwind Refill',
+    subtitle: 'Sleep and calm',
+    description: 'The refill bag for the Unwind can. After the starter kit, subscribers get three every 3 months.',
+    photo: 'unwind',
+    variants: [{ title: 'Default', sku: 'VTH-UNW-RFL', price: 39.99, weightKg: 0.28, stock: 240 }],
+    collections: [],
+    hidden: true,
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
+    directions: 'Pour the bag into your Unwind can. Then stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Do I need the can?', answer: 'Yes. The bag refills the can from your starter kit.' },
+      { question: 'How many servings are in a bag?', answer: '30, as in a can: a month at one serving a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 41 },
+    reviews: [
+      { author: 'Peter L.', rating: 5, date: '2026-11-10', title: 'Pours cleanly', text: 'The bag tips straight into the can without spilling powder on the counter.' },
+      { author: 'Sofia R.', rating: 5, date: '2026-10-27', title: 'Arrives before I run out', text: 'Three bags turn up every three months, a few days before the last one is empty.' },
+      { author: 'James W.', rating: 4, date: '2026-10-09', title: 'Less packaging', text: 'The bags fold flat once empty. The tear notch could be easier to find.' },
+    ],
+  },
+  {
+    id: VITAHEAL_CLEAR_FOCUS_REFILL_ID,
+    name: 'Clear Focus Refill',
+    subtitle: 'Focus and steady energy',
+    description: 'The refill pouch for the Clear Focus jar. On the 3-month supply, the deliveries after the first are three pouches.',
+    photo: 'clear-focus',
+    variants: [{ title: 'Default', sku: 'VTH-FOC-RFL', price: 38.99, weightKg: 0.1, stock: 0 }],
+    collections: [],
+    hidden: true,
+    facts: CLEAR_FOCUS_FACTS,
+    ingredients: CLEAR_FOCUS_INGREDIENTS,
+    directions: 'Pour the pouch into your Clear Focus jar. Then take two capsules with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Do I need the jar?', answer: 'Yes. The pouch refills the jar from your first delivery.' },
+      { question: 'How many capsules are in a pouch?', answer: '60: a month at two a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 37 },
+    reviews: [
+      { author: 'Nina B.', rating: 5, date: '2026-11-08', title: 'Easy top-up', text: 'The pouch empties into the jar in seconds. Same small capsules as before.' },
+      { author: 'Adam C.', rating: 4, date: '2026-10-22', title: 'Right amount', text: 'Three pouches every three months is the right amount for me. Delivery took four days.' },
+      { author: 'Ruth M.', rating: 5, date: '2026-10-02', title: 'No more jars', text: 'I keep the one jar on my desk and just refill it. Much less to recycle.' },
+    ],
+  },
 ]
 
 function handleOf(name: string): string {
@@ -504,7 +618,7 @@ function handleOf(name: string): string {
 
 function toVariant(seed: ProductSeed, v: VariantSeed, index: number): ProductVariant {
   return {
-    id: seed.id * 10 + index + 1,
+    id: variantIdOf(seed.id, index),
     title: v.title,
     sku: v.sku,
     manageInventory: true,
@@ -517,9 +631,25 @@ function toVariant(seed: ProductSeed, v: VariantSeed, index: number): ProductVar
   }
 }
 
+/** A kit's part as the product keeps it: the part's name (with its variant's title) and its price and stock then. */
+function kitPart(part: NonNullable<ProductSeed['components']>[number]): KitComponent {
+  const seed = PRODUCT_SEEDS.find((p) => p.id === part.productId)!
+  const variant = part.variant ? seed.variants.find((v) => v.title === part.variant)! : seed.variants[0]!
+  return {
+    productId: seed.id,
+    name: part.variant ? `${seed.name} ${part.variant}` : seed.name,
+    sku: variant.sku,
+    qty: part.qty,
+    price: variant.price.toFixed(2),
+    inStock: variant.stock,
+  }
+}
+
 /**
- * The eight products, assigned to this store only. `status` is left to
- * useCommerce, which derives it from the stock like every other product's.
+ * The products, assigned to this store only: the eight the reference store lists,
+ * the Unwind starter kit (sold only on a plan) and two refills hidden from the
+ * storefront, which renewals send. `status` is left to useCommerce, which derives
+ * it from the stock like every other product's.
  */
 export function vitahealProducts(): Omit<Product, 'status'>[] {
   return PRODUCT_SEEDS.map((seed) => {
@@ -579,6 +709,9 @@ export function vitahealProducts(): Omit<Product, 'status'>[] {
         faq: seed.faq.map((entry) => ({ ...entry })),
         claimBadges: [...seed.badges],
       },
+      ...(seed.components ? { components: seed.components.map(kitPart) } : {}),
+      ...(seed.purchaseOption ? { purchaseOption: seed.purchaseOption } : {}),
+      ...(seed.hidden ? { hiddenFromStorefront: true } : {}),
       rating: { ...seed.rating },
       reviews: seed.reviews.map((review) => ({ ...review })),
     }
@@ -596,7 +729,13 @@ export const VITAHEAL_COLLECTIONS: { title: VitahealCollection; productCount: nu
 /** The products sold on a plan: the ones in the Subscription collection. */
 const SUBSCRIPTION_PRODUCT_IDS = PRODUCT_SEEDS.filter((p) => p.collections.includes('Subscription')).map((p) => p.id)
 
-/** The reference store's two plans: a prepaid 3-month supply (preselected) and a monthly delivery. */
+/**
+ * The reference store's two plans: a prepaid 3-month supply (preselected) and a monthly delivery.
+ * Since subscriptions for BKM (2026-12-07) the 3-month supply carries BKM's rules: the Unwind
+ * starter kit, which holds a whole delivery, renews as three Unwind refill bags; Clear Focus renews
+ * as three refill pouches; and a shopper takes three orders on it before they can cancel. The kit
+ * holds three months, so the monthly subscription does not sell it.
+ */
 export const VITAHEAL_PLANS: SubscriptionPlan[] = [
   {
     id: 'plan-3-month',
@@ -607,10 +746,19 @@ export const VITAHEAL_PLANS: SubscriptionPlan[] = [
     unitsPerDelivery: 3,
     discountPct: 30,
     freeShipping: true,
-    benefits: ['Our best price per pack', 'Skip or cancel anytime'],
+    benefits: ['Our best price per pack', 'Cancel any time after your third delivery'],
     productIds: [...SUBSCRIPTION_PRODUCT_IDS],
     isDefault: true,
     status: 'Active',
+    renewals: [
+      {
+        sourceProductId: VITAHEAL_STARTER_KIT_ID,
+        firstUnits: 1,
+        renewsAs: { productId: VITAHEAL_UNWIND_REFILL_ID, variantId: variantIdOf(VITAHEAL_UNWIND_REFILL_ID, 0), qty: 3 },
+      },
+      { sourceProductId: CLEAR_FOCUS_ID, renewsAs: { productId: VITAHEAL_CLEAR_FOCUS_REFILL_ID, qty: 3 } },
+    ],
+    minOrders: 3,
   },
   {
     id: 'plan-monthly',
@@ -622,16 +770,21 @@ export const VITAHEAL_PLANS: SubscriptionPlan[] = [
     discountPct: 20,
     freeShipping: true,
     benefits: ['A fresh pack every month', 'Skip or cancel anytime'],
-    productIds: [...SUBSCRIPTION_PRODUCT_IDS],
+    productIds: SUBSCRIPTION_PRODUCT_IDS.filter((id) => id !== VITAHEAL_STARTER_KIT_ID),
     isDefault: false,
     status: 'Active',
   },
 ]
 
 // ── Subscribers ──────────────────────────────────────────────────────────────
-// Eight made-up subscribers, so Commerce › Subscriptions › Subscribers has something
+// Nine made-up subscribers, so Commerce › Subscriptions › Subscribers has something
 // to show before the first purchase. Their dates count back from the day the store
-// is opened, so "next charge" is always ahead and a failed payment is always recent.
+// is opened, so "next charge" is always ahead and a failed renewal is always recent.
+// Among them: one on the starter kit after its first order (renewing as refills),
+// one past the 3-month supply's third order (so they may cancel), a declined card,
+// and a renewal held because the refill it ships is out of stock. Two of them have
+// their orders in Commerce (vitahealSubscriptionOrders), so Sales › Orders lists
+// subscription orders of both kinds before anyone checks out.
 
 interface SubscriberSeed {
   name: string
@@ -640,26 +793,37 @@ interface SubscriberSeed {
   postalCode: string
   city: string
   productId: number
+  /** The variant they chose, by title. Absent: the product's lowest-priced one. */
+  variant?: string
   planId: string
   /** Days before today that the subscription started. */
   startedDaysAgo: number
   status: ContractStatus
   card: string
   cancelReason?: string
+  /** Why the last renewal was not charged, for a 'Payment failed' one. */
+  failure?: FailureReason
   /** The state, as US addresses write it ('MN'). */
   region: string
+  /** Their first order and renewals are orders in Commerce. */
+  withOrders?: true
 }
 
 const SUBSCRIBER_SEEDS: SubscriberSeed[] = [
-  { name: 'Emma Collins', email: 'emma.collins@example.com', street: '418 Maple Avenue', postalCode: '55401', city: 'Minneapolis', region: 'MN', productId: 2001, planId: 'plan-3-month', startedDaysAgo: 200, status: 'Active', card: 'Visa •••• 4242' },
+  { name: 'Emma Collins', email: 'emma.collins@example.com', street: '418 Maple Avenue', postalCode: '55401', city: 'Minneapolis', region: 'MN', productId: UNWIND_ID, planId: 'plan-3-month', startedDaysAgo: 200, status: 'Active', card: 'Visa •••• 4242', withOrders: true },
   { name: 'Jacob Turner', email: 'jacob.turner@example.com', street: '2210 Pecan Street', postalCode: '78701', city: 'Austin', region: 'TX', productId: 2005, planId: 'plan-monthly', startedDaysAgo: 75, status: 'Active', card: 'Mastercard •••• 5454' },
-  { name: 'Olivia Bennett', email: 'olivia.bennett@example.com', street: '75 Beacon Street', postalCode: '02108', city: 'Boston', region: 'MA', productId: 2002, planId: 'plan-monthly', startedDaysAgo: 140, status: 'Active', card: 'Visa •••• 1881' },
+  { name: 'Olivia Bennett', email: 'olivia.bennett@example.com', street: '75 Beacon Street', postalCode: '02108', city: 'Boston', region: 'MA', productId: CLEAR_FOCUS_ID, planId: 'plan-monthly', startedDaysAgo: 140, status: 'Active', card: 'Visa •••• 1881' },
   { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', street: '1630 Pine Street', postalCode: '98101', city: 'Seattle', region: 'WA', productId: 2003, planId: 'plan-3-month', startedDaysAgo: 310, status: 'Active', card: 'Amex •••• 0005' },
   { name: 'Sophie Hayes', email: 'sophie.hayes@example.com', street: '309 Peachtree Lane', postalCode: '30303', city: 'Atlanta', region: 'GA', productId: 2006, planId: 'plan-monthly', startedDaysAgo: 110, status: 'Paused', card: 'Visa •••• 7720' },
-  { name: 'Noah Patel', email: 'noah.patel@example.com', street: '88 Lakeshore Drive', postalCode: '60601', city: 'Chicago', region: 'IL', productId: 2005, planId: 'plan-3-month', startedDaysAgo: 185, status: 'Payment failed', card: 'Mastercard •••• 3102' },
-  { name: 'Lily Carter', email: 'lily.carter@example.com', street: '12 Ocean Avenue', postalCode: '92101', city: 'San Diego', region: 'CA', productId: 2001, planId: 'plan-monthly', startedDaysAgo: 95, status: 'Cancelled', card: 'Visa •••• 6009', cancelReason: 'Too expensive' },
-  { name: 'Henry Walsh', email: 'henry.walsh@example.com', street: '540 Elm Street', postalCode: '05401', city: 'Burlington', region: 'VT', productId: 2002, planId: 'plan-3-month', startedDaysAgo: 30, status: 'Active', card: 'Visa •••• 4242' },
+  { name: 'Noah Patel', email: 'noah.patel@example.com', street: '88 Lakeshore Drive', postalCode: '60601', city: 'Chicago', region: 'IL', productId: 2005, planId: 'plan-3-month', startedDaysAgo: 185, status: 'Payment failed', failure: 'payment', card: 'Mastercard •••• 3102' },
+  { name: 'Lily Carter', email: 'lily.carter@example.com', street: '12 Ocean Avenue', postalCode: '92101', city: 'San Diego', region: 'CA', productId: UNWIND_ID, planId: 'plan-monthly', startedDaysAgo: 95, status: 'Cancelled', card: 'Visa •••• 6009', cancelReason: 'Too expensive' },
+  { name: 'Henry Walsh', email: 'henry.walsh@example.com', street: '540 Elm Street', postalCode: '05401', city: 'Burlington', region: 'VT', productId: VITAHEAL_STARTER_KIT_ID, planId: 'plan-3-month', startedDaysAgo: 30, status: 'Active', card: 'Visa •••• 4242', withOrders: true },
+  { name: 'Maya Reyes', email: 'maya.reyes@example.com', street: '2245 Larimer Street', postalCode: '80205', city: 'Denver', region: 'CO', productId: CLEAR_FOCUS_ID, variant: 'Original', planId: 'plan-3-month', startedDaysAgo: 100, status: 'Payment failed', failure: 'out_of_stock', card: 'Visa •••• 9031' },
 ]
+
+/** Where the seeded subscription orders' ids and numbers start: clear of the web seed (1-60), the registers (2000-) and checkouts (900001-). */
+const VITAHEAL_ORDER_ID_BASE = 3000
+const VITAHEAL_ORDER_NUMBER_BASE = 13000
 
 function daysBefore(today: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = today.slice(0, 10).split('-').map(Number)
@@ -668,10 +832,18 @@ function daysBefore(today: string, days: number): string {
 
 /** The store's seeded subscribers, as of `today` ("YYYY-MM-DD"). */
 export function vitahealSubscriptions(today: string): SubscriptionContract[] {
+  const products = vitahealProducts()
+  let ordersSoFar = 0
+  const nextOrder = (): ContractOrder => {
+    ordersSoFar += 1
+    return { id: VITAHEAL_ORDER_ID_BASE + ordersSoFar, number: `#${VITAHEAL_ORDER_NUMBER_BASE + ordersSoFar}` }
+  }
   return SUBSCRIBER_SEEDS.map((seed, index): SubscriptionContract => {
     const product = PRODUCT_SEEDS.find((p) => p.id === seed.productId)!
-    const plan = VITAHEAL_PLANS.find((p) => p.id === seed.planId)!
+    // As the plan sells this product: the starter kit is one unit of a delivery.
+    const plan = planForProduct(VITAHEAL_PLANS.find((p) => p.id === seed.planId)!, product.id)
     const lowest = product.variants.reduce((min, v) => (v.price < min.price ? v : min))
+    const variant = seed.variant ? product.variants.find((v) => v.title === seed.variant)! : lowest
     const startedOn = daysBefore(today, seed.startedDaysAgo)
 
     // A paused or cancelled subscription stopped being charged on the day it was paused or cancelled.
@@ -684,18 +856,18 @@ export function vitahealSubscriptions(today: string): SubscriptionContract[] {
       if (!stoppedOn || next <= stoppedOn) due.push(next)
       next = nextChargeDate(next, plan)
     }
-    // A failed payment is the latest charge that came due and did not go through.
+    // A failed renewal is the latest charge that came due and was not taken.
     const failed = seed.status === 'Payment failed' ? due.pop() : undefined
 
+    const placed = (): Pick<ContractEvent, 'order'> => (seed.withOrders ? { order: nextOrder() } : {})
     const history: ContractEvent[] = [
-      { date: startedOn, text: 'Subscription started', actor: 'customer' },
-      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant' })),
+      { date: startedOn, text: 'Subscription started', actor: 'customer', kind: 'start', ...placed() },
+      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant', kind: 'renewal', ...placed() })),
     ]
-    if (failed) history.push({ date: failed, text: `Renewal payment failed: ${seed.card} was declined`, actor: 'merchant' })
     if (stoppedOn && seed.status === 'Paused') history.push({ date: stoppedOn, text: 'Paused. Nothing is charged or sent until it is resumed', actor: 'customer' })
     if (stoppedOn && seed.status === 'Cancelled') history.push({ date: stoppedOn, text: `Cancelled. Reason: ${seed.cancelReason}`, actor: 'customer' })
 
-    return {
+    const contract: SubscriptionContract = {
       id: `sub-${1001 + index}`,
       number: `S-${1001 + index}`,
       channelId: VITAHEAL_CHANNEL_ID,
@@ -706,20 +878,96 @@ export function vitahealSubscriptions(today: string): SubscriptionContract[] {
       },
       productId: product.id,
       product: product.name,
-      sku: lowest.sku,
+      sku: variant.sku,
+      ...(seed.variant ? { variantId: variantIdOf(product.id, product.variants.indexOf(variant)), variantTitle: variant.title } : {}),
       qty: 1,
-      plan: linePlan(plan),
-      price: toDecimal(pricePerDelivery(money(Math.round(lowest.price * 100), 'USD'), plan)),
+      plan: linePlan(plan, renewalStep(plan, product.id, products, 'USD')),
+      price: toDecimal(pricePerDelivery(money(Math.round(variant.price * 100), 'USD'), plan)),
       currency: 'USD',
       paymentMethod: seed.card,
       methodId: 'card',
-      status: seed.status,
+      status: failed ? 'Active' : seed.status,
       startedOn,
       nextChargeOn: seed.status === 'Cancelled' ? null : failed ?? next,
       ...(seed.cancelReason ? { cancelReason: seed.cancelReason } : {}),
       history: history.reverse(),
     }
+    if (!failed) return contract
+    // Tried on the day it came due, then again as the retry schedule says, up to today.
+    let held = recordFailure(contract, seed.failure ?? 'payment', failed, 'merchant')
+    while (held.failure?.nextRetryOn && held.failure.nextRetryOn <= today) held = recordFailure(held, seed.failure ?? 'payment', held.failure.nextRetryOn, 'merchant')
+    return held
   })
+}
+
+/**
+ * The orders behind the seeded subscribers who have them (SubscriberSeed.withOrders),
+ * as of `today`: each first order tagged Subscription, each renewal Subscription and
+ * Renewal, all delivered. Their ids and numbers are the ones on the subscriptions'
+ * history, so an order and its subscription find each other.
+ */
+export function vitahealSubscriptionOrders(today: string): Order[] {
+  const products = vitahealProducts()
+  return vitahealSubscriptions(today).flatMap((contract) => contract.history
+    .filter((event) => event.order)
+    .reverse()
+    .map((event): Order => {
+      const renewal = event.kind === 'renewal'
+      const { line: { plan, productId, ...line } } = renewal
+        ? renewalLine(contract, products)
+        : {
+          line: {
+            productId: contract.productId, product: contract.product, sku: contract.sku, qty: contract.qty, price: contract.price,
+            ...(contract.variantId !== undefined ? { variantId: contract.variantId } : {}),
+            ...(contract.variantTitle ? { variantTitle: contract.variantTitle } : {}),
+            plan: { ...contract.plan, ...(contract.plan.renewsAs ? { renewsAs: { ...contract.plan.renewsAs } } : {}) },
+          },
+        }
+      const order = event.order!
+      const total = toDecimal(money(Math.round(Number(line.price) * 100) * line.qty, 'USD'))
+      const address = contract.customer.address!
+      const [first = '', last = ''] = contract.customer.name.split(' ')
+      const tracking = `1Z${800000000 + order.id * 7919}`
+      const lineItem: OrderLineItem = { ...line, status: 'Shipped', coupon: null, discountPct: 0, plan, ...(productId !== null ? { productId } : {}) }
+      return {
+        id: order.id,
+        orderNumber: order.number,
+        customer: { name: contract.customer.name, email: contract.customer.email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` },
+        city: `${address.city}, ${address.region}`,
+        itemCount: line.qty,
+        subtotal: total,
+        shipping: '0.00',
+        total,
+        status: 'Completed',
+        fulfillmentStatus: 'Shipped',
+        paymentStatus: 'Paid',
+        paymentMethod: contract.paymentMethod,
+        paymentReference: `pay_${order.id}`,
+        paymentCapturedAt: event.date,
+        trackingNumber: tracking,
+        courier: 'UPS',
+        date: event.date,
+        lineItems: [lineItem],
+        notes: null,
+        tags: renewal ? ['Subscription', 'Renewal'] : ['Subscription'],
+        salesChannel: VITAHEAL_CHANNEL_NAME,
+        currency: 'USD',
+        region: address.region,
+        country: address.country,
+        phone: '—',
+        shippingAddress: { name: contract.customer.name, ...address },
+        billingAddress: { name: contract.customer.name, ...address },
+        fulfillmentStage: 'Shipped',
+        fulfilledFromLocation: 'Oxford Warehouse',
+        timeline: [
+          { id: 1, kind: 'event', text: `Order placed via ${VITAHEAL_CHANNEL_NAME}`, date: event.date },
+          { id: 2, kind: 'event', text: `Payment of $${total} captured (${contract.paymentMethod})`, date: event.date },
+          { id: 3, kind: 'event', text: `Shipped via UPS — tracking ${tracking}`, date: event.date },
+        ],
+        channelType: 'web_store',
+        channelId: VITAHEAL_CHANNEL_ID,
+      }
+    }))
 }
 
 // ── Trade accounts ───────────────────────────────────────────────────────────
@@ -948,7 +1196,7 @@ export const VITAHEAL_CHATBOT: Partial<ChatbotConfig> = {
       entries: [
         { title: 'Delivery times and shipping cost', url: '/page/contact', text: 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.' },
         { title: 'Which countries we ship to', url: '/policies/terms-of-service', text: 'We ship to the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.' },
-        { title: 'How subscriptions work', url: '/page/about', text: 'A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.' },
+        { title: 'How subscriptions work', url: '/page/about', text: 'A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.' },
         { title: 'Contact and opening hours', url: '/page/contact', text: 'Write to hello@vitaheal.example and we answer within one business day. We are here Monday to Friday, 9 am to 5 pm ET.' },
         { title: 'Where our products are made and tested', url: '/page/about', text: 'Everything is blended and packed in Sweden, and every batch is tested before it ships. Refills come in bags, so one can lasts for years.' },
       ],
@@ -1127,7 +1375,7 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'page',
     'about',
     'About Vitaheal',
-    '<h2>Made in Sweden, for every day</h2><p>Vitaheal makes a small range of supplements for sleep, focus, hydration and healthy ageing. Each product does one job, and we only keep the ingredients that earn their place.</p><h3>How we work</h3><ul><li>Everything is blended and packed in Sweden.</li><li>Every batch is tested before it ships.</li><li>Refills come in bags, so one can lasts for years.</li></ul><p>Most customers subscribe, which saves 20% on every delivery. You can skip, pause or cancel at any time.</p>',
+    '<h2>Made in Sweden, for every day</h2><p>Vitaheal makes a small range of supplements for sleep, focus, hydration and healthy ageing. Each product does one job, and we only keep the ingredients that earn their place.</p><h3>How we work</h3><ul><li>Everything is blended and packed in Sweden.</li><li>Every batch is tested before it ships.</li><li>Refills come in bags, so one can lasts for years.</li></ul><p>Most customers subscribe, which saves 20% to 30% on every delivery. You can skip a delivery or pause at any time. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p>',
     'Vitaheal makes a small range of supplements in Sweden for sleep, focus, hydration and healthy ageing.',
   ),
   entry(
@@ -1170,14 +1418,14 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'page',
     'faq',
     'FAQ',
-    '<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once. We email you before each renewal.</p><p><strong>Can I skip, pause or cancel?</strong> Yes, from your <a href="/account">account page</a>, before the next charge date.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href="/policies/refund-policy">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href="/page/quality">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>',
+    '<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once. We email you before each renewal.</p><p><strong>Can I skip, pause or cancel?</strong> You can skip a delivery or pause at any time from your <a href="/account">account page</a>, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href="/policies/refund-policy">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href="/page/quality">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>',
     'Answers about shipping, subscriptions, returns and ingredients at Vitaheal.',
   ),
   entry(
     'policy',
     'refund-policy',
     'Refund policy',
-    '<h2>Refund policy</h2><p>You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label.</p><h3>Refunds</h3><p>We refund to your original payment method within 5 business days of receiving the return.</p><h3>Subscriptions</h3><p>You can cancel a subscription before its next charge date. A delivery that has already been charged can be returned under the same 14-day rule.</p><p>Unwind also has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p>',
+    '<h2>Refund policy</h2><p>You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label.</p><h3>Refunds</h3><p>We refund to your original payment method within 5 business days of receiving the return.</p><h3>Subscriptions</h3><p>You can cancel a monthly subscription before its next charge date, and a 3-month supply after its third delivery. A delivery that has already been charged can be returned under the same 14-day rule.</p><p>Unwind also has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p>',
     'How returns and refunds work at Vitaheal.',
   ),
   entry(
@@ -1191,7 +1439,7 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'policy',
     'terms-of-service',
     'Terms of service',
-    '<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. We email you before each renewal.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>',
+    '<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. We email you before each renewal. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>',
     'The terms that apply when you buy from the Vitaheal store.',
   ),
   entry(
@@ -1271,7 +1519,7 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       imageSide: 'Right',
       image: VITAHEAL_PHOTOS.storyFocus,
     }, 'vitaheal-home-story-focus'),
-    createSection('rich-text', { heading: 'Subscribe and save 20%', body: 'Most of our customers subscribe. You get every delivery for less, and you can skip, pause or cancel whenever you like.', alignment: 'Center' }, 'vitaheal-home-subscribe'),
+    createSection('rich-text', { heading: 'Subscribe and save up to 30%', body: 'Most of our customers subscribe. You get every delivery for less, and you can skip or pause whenever you like. Cancel the monthly subscription at any time, or the 3-month supply after your third delivery.', alignment: 'Center' }, 'vitaheal-home-subscribe'),
     createSection('newsletter', { headline: 'Get the Vitaheal letter' }, 'vitaheal-home-newsletter'),
     createSection('footer', { showSocial: false, columns: 3 }, 'vitaheal-home-footer'),
   ],

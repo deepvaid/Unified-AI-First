@@ -14,8 +14,16 @@ const byName = (name: string) => products.find((p) => p.name === name)!
 const variantPrices = (name: string) => Object.fromEntries(byName(name).detail!.variantsList.map((v) => [v.title, Number(v.price)]))
 const handle = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-test('the catalogue is the eight reference products at their US price points', () => {
-  assert.equal(products.length, 8)
+test('the catalogue is the eight reference products at their US price points, then the starter kit and two refills', () => {
+  assert.equal(products.length, 11)
+  // Subscriptions for BKM (2026-12-07): a kit sold only on a plan, and the two refills renewals send.
+  assert.deepEqual(products.slice(8).map((p) => [p.name, p.price, p.purchaseOption, p.hiddenFromStorefront]), [
+    ['Unwind Starter Kit', '99.99', 'subscription', undefined],
+    ['Unwind Refill', '39.99', undefined, true],
+    ['Clear Focus Refill', '38.99', undefined, true],
+  ])
+  // The kit is one can and two refill bags, which cost more bought one by one.
+  assert.deepEqual(byName('Unwind Starter Kit').components!.map((c) => [c.name, c.qty, c.price]), [['Unwind Can', 1, '41.99'], ['Unwind Refill', 2, '39.99']])
   assert.deepEqual(variantPrices('Vitaheal Electrolytes'), { 'Lemon & Ginger': 27.99, 'Wild Berries': 27.99, 'Starter Pack (both flavours)': 49.99 })
   assert.deepEqual(variantPrices('Unwind'), { Can: 41.99, Bag: 39.99 })
   assert.deepEqual(variantPrices('Clear Focus'), { Original: 40.99, Refill: 38.99 })
@@ -47,21 +55,24 @@ test('a card shows the lowest price, with "From" only where variants differ', ()
 })
 
 test('products belong to this store only, are published, in stock and have two pictures', () => {
-  assert.equal(catalogFor(products, VITAHEAL_CHANNEL_ID).length, 8)
+  // Shoppers see nine: the two refills are hidden from the storefront.
+  assert.equal(catalogFor(products, VITAHEAL_CHANNEL_ID).length, 9)
   assert.equal(catalogFor(products, 'neelam-store').length, 0)
   for (const p of products) {
     assert.deepEqual(p.channelIds, [VITAHEAL_CHANNEL_ID])
-    assert.ok(p.inventory > 0, `${p.name} is in stock`)
+    // Clear Focus Refill is out of stock on purpose: the seeded renewal held for stock waits on it.
+    if (p.name === 'Clear Focus Refill') assert.equal(p.inventory, 0)
+    else assert.ok(p.inventory > 0, `${p.name} is in stock`)
     assert.equal(p.imageUrls?.length, 2)
     assert.notEqual(p.imageUrls![0], p.imageUrls![1])
     assert.equal(p.inventory, p.detail!.variantsList.reduce((n, v) => n + Object.values(v.stock).reduce((a, b) => a + b, 0), 0))
   }
 })
 
-test('collections match the reference: five on subscription', () => {
+test('collections match the reference: five on subscription, and the starter kit', () => {
   const counts = Object.fromEntries(VITAHEAL_COLLECTIONS.map((c) => [c.title, c.productCount]))
   assert.deepEqual(Object.keys(counts), ['Subscription', 'Sport', 'Longevity', 'Sleep', 'Hydrate'])
-  assert.equal(counts.Subscription, 5)
+  assert.equal(counts.Subscription, 6)
   for (const c of VITAHEAL_COLLECTIONS) assert.ok(c.productCount > 0, `${c.title} has products`)
 })
 
@@ -97,7 +108,8 @@ test('the content is the pages, policies and posts the store needs', () => {
 
 test('every photo the store names is a file in public/, so nothing is loaded from another site', () => {
   const photos = [...Object.values(VITAHEAL_PHOTOS), ...products.flatMap((p) => p.imageUrls!)]
-  assert.equal(photos.length, 7 + 8 * 2)
+  // The kit and the refills show their product line's own two photos.
+  assert.equal(photos.length, 7 + 11 * 2)
   for (const photo of photos) {
     assert.match(photo, /^\/storefront\/vitaheal\/[a-z0-9-]+\.jpg$/)
     assert.ok(existsSync(new URL(`../../public${photo}`, import.meta.url)), `${photo} exists`)

@@ -5,7 +5,7 @@ import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
 import { MAX_QTY, lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
-import { deliverySummary, recurringCharges } from '@/subscriptions/plans'
+import { deliverySummary, recurringCharges, renewsAsLine } from '@/subscriptions/plans'
 import type { CartLine } from '@/stores/useStorefrontCart'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontDiscountCode from './StorefrontDiscountCode.vue'
@@ -30,6 +30,8 @@ import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
 // An approved trade buyer's lines are at their trade prices (the layout keeps them
 // so); below the store's minimum order the summary says how much is missing and
 // Checkout waits. After "Order again", a note names what could not be put back.
+// A line on a plan that renews as another product (a starter kit, then refills) says
+// what each later delivery sends and costs; "Then every 3 months" charges that.
 
 const router = useRouter()
 const storefront = inject(STOREFRONT)!
@@ -58,7 +60,12 @@ const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 // ── Order again ──────────────────────────────────────────────────────
 /** What "Order again" could not put back (StorefrontOrder): said here once, gone when the shopper leaves the cart. */
 const unavailable = computed(() => cart.unavailableFor(channelId.value))
-onBeforeUnmount(() => cart.noteUnavailable(channelId.value, []))
+/** What signing in as a trade buyer took out because it is sold on a subscription only (StorefrontLayout): said here once too. */
+const planOnly = computed(() => cart.planOnlyFor(channelId.value))
+onBeforeUnmount(() => {
+  cart.noteUnavailable(channelId.value, [])
+  cart.dismissPlanOnly(channelId.value)
+})
 
 function iconFor(line: CartLine): string {
   const category = commerce.products.find((p) => p.id === line.productId)?.category
@@ -139,6 +146,10 @@ function checkout(express?: string): void {
       <v-icon size="18" aria-hidden="true">info</v-icon>
       <span>{{ unavailable.length === 1 ? 'One item from that order is' : 'Some items from that order are' }} no longer available, so we left {{ unavailable.length === 1 ? 'it' : 'them' }} out: {{ unavailable.join(', ') }}.</span>
     </p>
+    <p v-if="planOnly.length" class="sf-cart__note" role="status">
+      <v-icon size="18" aria-hidden="true">info</v-icon>
+      <span>{{ planOnly.join(', ') }} {{ planOnly.length === 1 ? 'is' : 'are' }} sold on a subscription only, so {{ planOnly.length === 1 ? 'it' : 'they' }} can’t be bought with a trade account; we took {{ planOnly.length === 1 ? 'it' : 'them' }} out of your cart.</span>
+    </p>
 
     <div v-if="!lines.length" class="sf-cart__empty">
       <template v-if="storefront.sectionsDrawing.value">
@@ -163,7 +174,8 @@ function checkout(express?: string): void {
               <StorefrontAnchor :href="hrefOf(line)" class="sf-cart__name">{{ line.name }}</StorefrontAnchor>
               <StorefrontLineText v-if="detailOf(line)" :text="detailOf(line)" :unbroken="storefront.sellsParts.value" class="sf-cart__variant" :class="{ 'sf-cart__variant--part': storefront.sellsParts.value }" />
               <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
-              <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? 'per delivery' : 'each' }}</span>
+              <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
+              <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}</span>
             </div>
             <div class="sf-qty sf-qty--sm" role="group" :aria-label="`Quantity of ${nameOf(line)}`">
               <button type="button" :aria-label="`Decrease quantity of ${nameOf(line)}`" @click="setQty(line, line.qty - 1)">

@@ -103,14 +103,26 @@ test('a line whose product or variant is not in the list keeps the price it was 
 test('for a shopper offered no plan, a plan line is bought once at the price shown now, merging with the same line bought once', () => {
   const products = [{ id: 2005, price: '195.30', detail: { variantsList: [{ id: 20052, price: '210.00' }] } }]
   const lines = [onPlan(threeMonth, '585.90', 2), tee(300102, 'M / Black'), { ...once, qty: 98 }, { ...onPlan(monthly, '223.20'), variantId: 20052, variantTitle: 'Berry' }]
-  const bought = boughtOnce(lines, products)
+  const { lines: bought, dropped } = boughtOnce(lines, products)
   // Two of the plan line join the 98 bought once, up to the most a line holds; the variant on a plan takes its variant's price.
   assert.deepEqual(bought.map((l) => [lineKey(l), l.price, l.qty]), [['2005', '195.30', MAX_QTY], ['3001/300102', '38.00', 1], ['2005/20052', '210.00', 1]])
   assert.ok(bought.every((l) => !('plan' in l)))
+  assert.deepEqual(dropped, [])
   // A plan line whose product is not in the list keeps its price; the cart it was given is untouched.
-  assert.deepEqual(boughtOnce([onPlan(threeMonth, '585.90')], []).map((l) => [lineKey(l), l.price]), [['2005', '585.90']])
+  assert.deepEqual(boughtOnce([onPlan(threeMonth, '585.90')], []).lines.map((l) => [lineKey(l), l.price]), [['2005', '585.90']])
   assert.equal(lines[0]!.plan, threeMonth)
   // Nothing on a plan: the same lines.
-  assert.deepEqual(boughtOnce([once, tee(300102, 'M / Black')], products), [once, tee(300102, 'M / Black')])
+  assert.deepEqual(boughtOnce([once, tee(300102, 'M / Black')], products), { lines: [once, tee(300102, 'M / Black')], dropped: [] })
+})
+
+test('a product sold only on a plan (a starter kit) is taken out, not bought once; one sold both ways is still bought once', () => {
+  const kit: CartLine = { productId: 2009, name: 'Unwind Starter Kit', sku: 'VH-UNW-KIT', price: '69.99', qty: 1, plan: threeMonth }
+  const products = [
+    { id: 2009, price: '99.99', purchaseOption: 'subscription' },
+    { id: 2005, price: '195.30', purchaseOption: 'both' },
+  ]
+  const { lines, dropped } = boughtOnce([kit, onPlan(threeMonth, '585.90')], products)
+  assert.deepEqual(lines.map((l) => [lineKey(l), l.price]), [['2005', '195.30']])
+  assert.deepEqual(dropped, [kit])
 })
 

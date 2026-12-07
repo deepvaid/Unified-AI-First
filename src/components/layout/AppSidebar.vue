@@ -190,6 +190,7 @@ function buildNavGroups(accountId: string, pendingApplications: number): NavGrou
           items: [
             { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
             { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
+            { title: 'Settings', route: `/commerce/${accountId}/subscriptions/settings` },
           ],
         },
         {
