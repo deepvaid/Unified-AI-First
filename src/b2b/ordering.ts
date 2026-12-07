@@ -1,0 +1,132 @@
+// How a trade buyer orders: a list to type quantities into, a past order put
+// back in the cart, and the store's minimum order. Pure rules: no Vue, no Pinia,
+// no `@/` imports, so `npm run test:b2b` runs them in Node.
+//
+// These read the products a store's shoppers see, already at the buyer's prices
+// (pricing.ts), so every price here is the one the buyer pays.
+
+import { exponentOf, money } from '../maropay/money.ts'
+import type { Money } from '../maropay/money.ts'
+import { lineProduct } from '../storefront/cart.ts'
+import { isAvailable } from '../storefront/catalog.ts'
+import { variantAvailable } from '../storefront/variants.ts'
+import type { TradePriced } from './pricing.ts'
+
+/** The fields these rules read from a variant. A commerce `ProductVariant` satisfies it. */
+export interface OrderableVariant extends TradePriced {
+  id: number
+  title: string
+  sku: string
+  manageInventory: boolean
+  allowBackorder: boolean
+  stock: Record<string, number>
+}
+
+/** The fields these rules read from a product. A commerce `Product` satisfies it. */
+export interface OrderableProduct extends TradePriced {
+  id: number
+  name: string
+  sku: string
+  publishStatus: string
+  inventory: number
+  detail?: { options: unknown[]; variantsList: OrderableVariant[] }
+}
+
+/** The variants a buyer chooses between; none for a product without a choice, which is bought as itself. */
+const choicesOf = (product: OrderableProduct): OrderableVariant[] => (product.detail?.options.length ? product.detail.variantsList : [])
+
+// ── Quick order ──────────────────────────────────────────────────────────────
+
+export interface QuickOrderRow<P extends OrderableProduct = OrderableProduct> {
+  /** `productId`, or `productId/variantId`: one per row. */
+  key: string
+  product: P
+  /** The variant the row orders; absent for a product without a choice. */
+  variant?: OrderableVariant
+  name: string
+  /** "Lemon & Ginger"; empty for a product without a choice. */
+  variantTitle: string
+  sku: string
+  /** What the buyer pays for one, as a decimal string. */
+  price: string
+  /** The usual price, when `price` is a trade price. */
+  retailPrice: string | null
+  inStock: boolean
+}
+
+/** One row per thing a buyer can order, in the store's order: each variant of a product with a choice, else the product. */
+export function quickOrderRows<P extends OrderableProduct>(products: readonly P[]): QuickOrderRow<P>[] {
+  return products.filter((product) => product.publishStatus === 'Published').flatMap((product): QuickOrderRow<P>[] => {
+    const variants = choicesOf(product)
+    if (!variants.length) {
+      return [{
+        key: String(product.id), product, name: product.name, variantTitle: '', sku: product.sku,
+        price: product.price, retailPrice: product.retailPrice ?? null, inStock: isAvailable(product),
+      }]
+    }
+    return variants.map((variant) => ({
+      key: `${product.id}/${variant.id}`, product, variant, name: product.name, variantTitle: variant.title, sku: variant.sku || product.sku,
+      price: variant.price, retailPrice: variant.retailPrice ?? null, inStock: variantAvailable(variant),
+    }))
+  })
+}
+
+// ── Order again ──────────────────────────────────────────────────────────────
+
+/** The fields these rules read from a past order's line. A commerce `OrderLineItem` satisfies it. */
+export interface PastLine {
+  /** The product's name as it was bought. */
+  product: string
+  sku: string
+  qty: number
+  productId?: number
+  variantId?: number
+  variantTitle?: string
+}
+
+export interface ReorderLine<P extends OrderableProduct = OrderableProduct> {
+  product: P
+  variant?: OrderableVariant
+  qty: number
+  /** Today's price for one, as a decimal string: never the price the order was placed at. */
+  price: string
+}
+
+/**
+ * A past order as it can be bought again now: each line whose product the store
+ * still publishes and has in stock, at today's price, and the names of the lines
+ * that cannot be ("Collagen+ (Refill)"). A line bought on a subscription plan is
+ * put back as a one-time purchase.
+ */
+export function reorderLines<P extends OrderableProduct>(order: { lineItems: readonly PastLine[] }, products: readonly P[]): { lines: ReorderLine<P>[]; unavailable: string[] } {
+  const lines: ReorderLine<P>[] = []
+  const unavailable: string[] = []
+  for (const line of order.lineItems) {
+    const product = lineProduct(products, line)
+    const variants = product ? choicesOf(product) : []
+    // An older line names its variant by SKU only.
+    const variant = line.variantId === undefined ? variants.find((v) => v.sku === line.sku) : variants.find((v) => v.id === line.variantId)
+    const buyable = !!product && product.publishStatus === 'Published'
+      && (variants.length ? !!variant && variantAvailable(variant) : isAvailable(product))
+    if (product && buyable) lines.push({ product, ...(variant ? { variant } : {}), qty: line.qty, price: variant?.price ?? product.price })
+    else unavailable.push(line.variantTitle ? `${line.product} (${line.variantTitle})` : line.product)
+  }
+  return { lines, unavailable }
+}
+
+// ── Minimum order ────────────────────────────────────────────────────────────
+
+/**
+ * How much more a trade order needs before it reaches the store's minimum
+ * (`minOrder`, in whole units of the currency); null when it is there, or the
+ * store has none.
+ */
+export function minOrderShortfall(subtotal: Money, minOrder: number): Money | null {
+  const least = Math.round(Math.max(0, minOrder) * 10 ** exponentOf(subtotal.currency))
+  return subtotal.amount >= least ? null : money(least - subtotal.amount, subtotal.currency)
+}
+
+/** The store's minimum trade order as an amount in `currency`; null when it has none. */
+export function minOrderAmount(minOrder: number, currency: string): Money | null {
+  return minOrderShortfall(money(0, currency), minOrder)
+}

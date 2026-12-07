@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
@@ -74,7 +75,16 @@ const emit = defineEmits<{
 
 const storefront = inject(STOREFRONT)!
 
-const price = computed(() => cardPrice(props.product))
+/**
+ * The card's price. A product at an approved trade buyer's price (storefrontProducts)
+ * reads "Trade price", with the store's usual price struck through where a sale's
+ * "was" price would be, and carries no sale mark.
+ */
+const price = computed(() => {
+  const card = cardPrice(props.product)
+  const usual = retailPriceFor(props.product, card.price)
+  return usual ? { price: card.price, compareAt: usual, salePercent: undefined, from: card.from, trade: true } : { ...card, trade: false }
+})
 const money = (decimal: string) => storefront.formatMoney(parseDecimal(decimal, storefront.currency.value) ?? priceOf(props.product, storefront.currency.value))
 const colors = computed(() => colorsOf(props.product))
 const color = computed(() => chosenColor(props.product, props.colorKeys))
@@ -141,7 +151,8 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </component>
     <p class="sf-fcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-fcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-fcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-fcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -178,7 +189,8 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </component>
     <p class="sf-bcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-bcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-bcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-bcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -234,7 +246,8 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <p class="sf-dcard__stock" :class="`sf-dcard__stock--${stock.level}`">{{ stock.text }}</p>
     <p class="sf-dcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-dcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-dcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-dcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -267,7 +280,8 @@ const framed = computed(() => props.cardStyle === 'Framed')
 
     <p class="sf-lcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-lcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-lcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-lcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -519,6 +533,18 @@ const framed = computed(() => props.cardStyle === 'Framed')
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* An approved trade buyer's price, on every card style: "Trade price" in the muted
+   colour before the price, which keeps the text colour (a sale's colour is for sales). */
+.sf-card-trade {
+  font-weight: 500;
+}
+
+.sf-card-trade__label {
+  color: var(--sf-muted, #66625c);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {

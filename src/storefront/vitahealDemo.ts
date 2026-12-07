@@ -13,6 +13,7 @@
 //   useStoreNavigation  VITAHEAL_MENUS
 //   useStorefront       VITAHEAL_CHROME
 //   useSubscriptions    VITAHEAL_PLANS, vitahealSubscriptions()
+//   useTradeAccounts    VITAHEAL_TRADE_SETTINGS, vitahealTradeApplications()
 //   useChatbot          VITAHEAL_CHATBOT, VITAHEAL_CONVERSATIONS
 //   useStoreCampaigns   vitahealCampaigns()
 //   useMerchandising    VITAHEAL_MERCHANDISING
@@ -46,6 +47,10 @@ import { money, toDecimal } from '../maropay/money.ts'
 import { linePlan, nextChargeDate, pricePerDelivery } from '../subscriptions/plans.ts'
 import type { SubscriptionPlan } from '../subscriptions/plans.ts'
 import type { ContractEvent, ContractStatus, SubscriptionContract } from '../subscriptions/contracts.ts'
+import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
+import { WHOLESALE_GROUP } from '../b2b/settings.ts'
+import type { TradeSettings } from '../b2b/settings.ts'
 import type { StoreCampaign } from './campaigns.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
 import { createBlock, createSection } from './themeSections.ts'
@@ -473,6 +478,109 @@ export function vitahealSubscriptions(today: string): SubscriptionContract[] {
       history: history.reverse(),
     }
   })
+}
+
+// ── Trade accounts ───────────────────────────────────────────────────────────
+// Vitaheal also sells to gyms, clinics, pharmacies and shops. A business applies on
+// the storefront; once approved it is in the Wholesale customer group and pays 30%
+// less (its price list is built in demoStores/vitaheal.ts, which knows the store it
+// is installed in). Five made-up applications: two waiting, one waiting on the
+// applicant, one approved and one rejected. The rules are in src/b2b/.
+
+export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
+  enabled: true,
+  defaultGroup: WHOLESALE_GROUP,
+  requiredFields: ['phone', 'taxId'],
+  terms: {
+    version: '2026-12',
+    text: 'Trade accounts are for businesses that resell Vitaheal products or use them with their own clients. Trade prices apply to orders placed while signed in to an approved account. Orders ship once payment has arrived. Products are resold in their original packaging, at a price you choose. We may close a trade account that is no longer used for a business.',
+  },
+  notify: true,
+  reapply: { when: 'after-days', days: 30 },
+  minOrder: 250,
+  bankTransfer: true,
+}
+
+/** What the Wholesale group gets off, as the store's trade price list has it. */
+export const VITAHEAL_TRADE_DISCOUNT_PCT = 30
+
+/** The approved trade buyer. Never the checkout's sample shopper: every test payment signs the tab in as that one. */
+export const VITAHEAL_TRADE_BUYER_EMAIL = 'hannah.whitfield@example.com'
+
+/** Who at Vitaheal reviewed the seeded applications. */
+const TRADE_REVIEWER = 'Maja Lindqvist'
+
+const TRADE_APPLICANTS: Record<'gym' | 'pharmacy' | 'shop' | 'clinic' | 'spa', ApplicationInput> = {
+  gym: {
+    applicant: { email: 'marcus.reed@example.com', firstName: 'Marcus', lastName: 'Reed', phone: '+1 512 555 0142' },
+    business: { legalName: 'Riverbend Strength & Conditioning LLC', tradingName: 'Riverbend Strength', type: 'company', industry: 'Gym or fitness studio', website: 'https://riverbendstrength.example', taxId: '74-5550142' },
+    address: { line1: '1200 East 6th Street', city: 'Austin', region: 'TX', postalCode: '78702', country: 'United States' },
+    expectedMonthlySpend: 'About $1,500',
+    notes: 'We run a 400-member gym and want to stock Electrolytes and Clear Focus at the front desk.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  pharmacy: {
+    applicant: { email: 'priya.nair@example.com', firstName: 'Priya', lastName: 'Nair', phone: '+1 617 555 0178' },
+    business: { legalName: 'Harlow Family Pharmacy Inc.', tradingName: 'Harlow Pharmacy', type: 'company', industry: 'Pharmacy', website: 'https://harlowpharmacy.example', taxId: '04-5550178' },
+    address: { line1: '41 Harlow Street', city: 'Boston', region: 'MA', postalCode: '02118', country: 'United States' },
+    expectedMonthlySpend: 'About $3,000',
+    notes: 'Two pharmacies. We would like Nasal Strips and Daily NAD+ on the counter.',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+  shop: {
+    applicant: { email: 'daniel.okafor@example.com', firstName: 'Daniel', lastName: 'Okafor', phone: '+1 503 555 0119' },
+    business: { legalName: 'Green Pantry Natural Foods', tradingName: 'Green Pantry', type: 'sole-trader', industry: 'Health-food shop', website: '', taxId: '93-5550119' },
+    address: { line1: '2217 Alberta Street', city: 'Portland', region: 'OR', postalCode: '97211', country: 'United States' },
+    expectedMonthlySpend: 'About $600',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  clinic: {
+    applicant: { email: VITAHEAL_TRADE_BUYER_EMAIL, firstName: 'Hannah', lastName: 'Whitfield', phone: '+1 303 555 0164' },
+    business: { legalName: 'Front Range Sports Medicine PLLC', tradingName: 'Front Range Sports Medicine', type: 'company', industry: 'Clinic', website: 'https://frontrangesportsmed.example', taxId: '84-5550164' },
+    address: { line1: '1550 Wewatta Street, Suite 300', city: 'Denver', region: 'CO', postalCode: '80202', country: 'United States' },
+    expectedMonthlySpend: 'About $2,000',
+    notes: 'We recommend Collagen+ and Electrolytes to patients in rehab and would like to sell them at the clinic.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  spa: {
+    applicant: { email: 'sofia.marchetti@example.com', firstName: 'Sofia', lastName: 'Marchetti', phone: '+1 802 555 0131' },
+    business: { legalName: 'Alder House Hotel & Spa LLC', tradingName: 'The Spa at Alder House', type: 'company', industry: 'Hotel or spa', website: 'https://alderhouse.example', taxId: '03-5550131' },
+    address: { line1: '9 Mountain Road', city: 'Stowe', region: 'VT', postalCode: '05672', country: 'United States' },
+    expectedMonthlySpend: 'About $800',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+}
+
+/**
+ * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"),
+ * newest first: two waiting, one waiting on the applicant, one approved, one
+ * rejected without sharing why. Each is made with the rules themselves, so its
+ * timeline reads as if it had happened.
+ */
+export function vitahealTradeApplications(today: string): TradeApplication[] {
+  const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
+    submit(TRADE_APPLICANTS[who], { id: `ta-${1000 + n}`, channelId: VITAHEAL_CHANNEL_ID, termsVersion: VITAHEAL_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  return [
+    applied(1, 'gym', 1, '15:42'),
+    applied(2, 'pharmacy', 3, '10:05'),
+    requestInfo(applied(3, 'shop', 6, '18:20'), 'Thanks for applying. Do you sell online as well as in the shop? If you do, please send us the web address.', TRADE_REVIEWER, at(5, '09:30')),
+    approve(applied(4, 'clinic', 24, '11:15'), {
+      group: WHOLESALE_GROUP,
+      message: 'Welcome to Vitaheal trade. Your trade prices show as soon as you sign in.',
+      note: 'Clinic checked against the state register.',
+    }, TRADE_REVIEWER, at(22, '08:50')),
+    reject(applied(5, 'spa', 15, '13:10'), {
+      reason: 'Could not verify the business',
+      message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
+      shareReason: false,
+    }, TRADE_REVIEWER, at(13, '16:05')),
+  ]
 }
 
 // ── Campaigns ────────────────────────────────────────────────────────────────

@@ -579,6 +579,28 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
 - **Still open for Vitaheal (T37):** its product page still sells the lowest-priced variant, and its
   plans price from it.
 
+### B2B portal notes (2026-12-06)
+
+A B2B ordering portal prototype exists on the Vitaheal store (branch `feature/commerce-fast-track`).
+It is not one of the slices above and adds no requirement row: the requirements report lists B2B as
+not needed for BKM, while sales say BKM takes trade orders by email and spreadsheet today. That
+question is open with Product.
+
+- **What it covers:** a business applies on the storefront (`/trade/apply`, terms accepted, no
+  password); the team reviews it in CDP › Wholesale Applications (approve with a customer group,
+  reject with a reason that can be shared or not, request info, assign, internal notes, reopen,
+  revoke); the store's own rules are on its Trade accounts page; an approved buyer sees the trade
+  prices of the price list for their group, and is offered no subscription plan (a subscription
+  already in their cart is bought once instead, at their price).
+- **Beyond the registration requirements, shown as a proposal:** quick order, order again, a PO
+  number, a minimum order, and bank transfer for approved buyers. A draft order raised on the store
+  for an approved buyer is tagged Wholesale.
+- **Not built:** emails to the applicant and the team, a business-buyer switch on a registration
+  form (the storefront has none), document upload, automatic approval, company accounts with several
+  buyers, and permission checks on the new pages. Not built either: a per-product trade-only flag
+  (Slice D uses store-wide trade-only access instead).
+- **Walkthrough:** "Trade accounts" in [vitaheal-demo-script.md](vitaheal-demo-script.md).
+
 ## Requirements
 
 | ID | Requirement | Slice | Prototype status | Note |

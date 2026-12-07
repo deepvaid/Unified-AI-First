@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, zero } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -98,6 +99,8 @@ watch(selection, (value) => {
 const currency = computed(() => storefront.currency.value)
 const asMoney = (decimal: string) => parseDecimal(decimal, currency.value) ?? zero(currency.value)
 const price = computed(() => priceFor(props.product, variant.value))
+/** The store's usual price, when the product comes at an approved trade buyer's price (storefrontProducts). */
+const usualPrice = computed(() => retailPriceFor(props.product, price.value.price))
 const offer = computed(() => storefront.offerFor(asMoney(price.value.price)))
 const gallery = computed(() => galleryFor(props.product, selection.value))
 /** Who the piece is for, so a size chart shared by women's and men's pieces shows its own columns. */
@@ -276,6 +279,14 @@ watch(stickyHeader, placeInfo)
 
       <div class="sf-pm__price">
         <StorefrontProductPrice
+          v-if="usualPrice"
+          :price="storefront.formatMoney(asMoney(price.price))"
+          :compare-at="storefront.formatMoney(asMoney(usualPrice))"
+          :from="price.from"
+          trade
+        />
+        <StorefrontProductPrice
+          v-else
           :price="storefront.formatMoney(asMoney(price.price))"
           :compare-at="price.compareAt ? storefront.formatMoney(asMoney(price.compareAt)) : ''"
           :percent-off="price.percentOff"

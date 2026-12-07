@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildScenario } from '../../src/maropay/scenarios.ts'
 import { applyRate, money } from '../../src/maropay/money.ts'
+import { parseState } from '../../src/maropay/model.ts'
 import type { ShopperFlow } from '../../src/maropay/model.ts'
+import { storefrontOffer } from '../../src/maropay/storefront.ts'
 import {
   applyProcessorEvent, capturePayment, completeCheckoutAction, confirmCheckoutSession, createCheckoutSession, deactivateStore,
   markManualPayment, setCaptureMode, setMethodEnabled, setProviderStatus, voidPayment,
@@ -217,3 +219,56 @@ test('PayPal through Maropay redirects, then captures with the PayPal rate — o
   assert.equal(payment?.methodLabel, 'PayPal')
   assert.deepEqual(payment?.fee, applyRate(money(4999, 'USD'), state.methods.find((m) => m.id === 'paypal')!.rate))
 })
+
+// ── An approved trade buyer's checkout ──────────────────────────────────────
+
+test('bank transfer at checkout: the adapter takes it only with the flag the page’s offer was made with', () => {
+  // A store with no bank deposit of its own: Stripe only.
+  const state = buildScenario('m01', context())
+  const input = { channelId: ATLAS, methodId: 'bank_deposit', flow: 'manual' as const, ...INPUT }
+  const refused = createCheckoutSession(state, input, env())
+  assert.equal(!refused.ok && refused.error.code, 'method_unavailable', 'no other shopper can pay this way')
+  assert.equal(!createCheckoutSession(state, { ...input, tradeBankTransfer: false }, env()).ok, true)
+  // The page offers it with the flag, and the adapter resolves the same list with the same flag.
+  const offered = storefrontOffer(state, ATLAS, INPUT.amount, { tradeBankTransfer: true }).methods.find((m) => m.id === 'bank_deposit')
+  assert.ok(offered)
+  const session = createCheckoutSession(state, { ...input, tradeBankTransfer: true }, env())
+  assert.ok(session.ok)
+  assert.equal(session.ok && session.value.providerId, offered.providerId)
+  assert.equal(session.ok && session.value.methodLabel, offered.label)
+  assert.equal(session.ok && session.value.methodLabel, 'Bank transfer')
+  // Paid outside the store, like the merchant's own manual methods: the order is placed, the money recorded by hand.
+  const step = confirmCheckoutSession(state, session.ok ? session.value.id : '', env())
+  const payment = step.ok ? step.value.payment! : null
+  assert.equal(payment?.provider, 'bank_deposit')
+  assert.equal(payment?.status, 'processing')
+  assert.equal(payment?.methodLabel, 'Bank transfer')
+  assert.ok(step.ok && step.value.createdOrder, 'the order exists while the money is on its way')
+  assert.ok(markManualPayment(state, payment!.id, 'received', 'trade-bank-1', env()).ok)
+  assert.equal(payment!.status, 'captured')
+  assert.equal(state.movements.filter((m) => m.paymentId === payment!.id).length, 0)
+  assert.deepEqual(state.storeProviders, [], 'nothing was connected on the store')
+  // Cards are untouched by the flag.
+  assert.ok(createCheckoutSession(state, { ...input, methodId: 'card', flow: 'success', tradeBankTransfer: true }, env()).ok)
+})
+
+test('a trade order’s PO number and trade mark are kept on the session, and survive a rebuild from saved state', () => {
+  const state = buildScenario('m10', context())
+  const session = createCheckoutSession(state, { channelId: ATLAS, methodId: 'card', flow: 'success', ...INPUT, trade: true, poNumber: '  PO-48213 ' }, env())
+  assert.ok(session.ok)
+  assert.equal(session.ok && session.value.trade, true)
+  assert.equal(session.ok && session.value.poNumber, 'PO-48213', 'trimmed')
+  const step = confirmCheckoutSession(state, session.ok ? session.value.id : '', env())
+  assert.ok(step.ok && step.value.createdOrder)
+  // Commerce orders are rebuilt from the saved sessions after a reload: both must still be there.
+  const reloaded = parseState(JSON.stringify(state), state.accountId, NOW)
+  const rebuilt = reloaded?.sessions.find((s) => s.id === (session.ok ? session.value.id : ''))
+  assert.ok(rebuilt?.order, 'the session still holds its order')
+  assert.equal(rebuilt?.trade, true)
+  assert.equal(rebuilt?.poNumber, 'PO-48213')
+  // Every other order carries neither.
+  const plain = createCheckoutSession(state, { channelId: ATLAS, methodId: 'card', flow: 'success', ...INPUT, poNumber: '   ' }, env())
+  assert.equal(plain.ok && 'trade' in plain.value, false)
+  assert.equal(plain.ok && 'poNumber' in plain.value, false, 'an empty PO number is not kept')
+})
+

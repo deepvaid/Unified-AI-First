@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
 import { MAX_QTY, lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -26,6 +27,9 @@ import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
 // says it in sentence case and leads to the whole catalogue.
 // When the store changed under the shopper (a theme applied, the store restored),
 // the cart was emptied, and a notice above it says so and names what went.
+// An approved trade buyer's lines are at their trade prices (the layout keeps them
+// so); below the store's minimum order the summary says how much is missing and
+// Checkout waits. After "Order again", a note names what could not be put back.
 
 const router = useRouter()
 const storefront = inject(STOREFRONT)!
@@ -44,6 +48,17 @@ const offer = computed(() => storefront.offerFor(total.value))
 const recurring = computed(() => recurringCharges(lines.value, (line) => lineTotal(line, currency.value)))
 
 const formatMoney = storefront.formatMoney
+
+// ── Trade ────────────────────────────────────────────────────────────
+const minOrder = computed(() => (storefront.trade.buyer.value ? storefront.trade.settings.value.minOrder : 0))
+/** How much more an approved trade buyer's order needs before it reaches the store's minimum; null when it is there. */
+const shortfall = computed(() => (lines.value.length ? minOrderShortfall(total.value, minOrder.value) : null))
+const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
+
+// ── Order again ──────────────────────────────────────────────────────
+/** What "Order again" could not put back (StorefrontOrder): said here once, gone when the shopper leaves the cart. */
+const unavailable = computed(() => cart.unavailableFor(channelId.value))
+onBeforeUnmount(() => cart.noteUnavailable(channelId.value, []))
 
 function iconFor(line: CartLine): string {
   const category = commerce.products.find((p) => p.id === line.productId)?.category
@@ -119,6 +134,11 @@ function checkout(express?: string): void {
     <h1 ref="title" class="sf-page-title sf-cart__title" tabindex="-1">Cart</h1>
 
     <StorefrontStoreChanged @dismissed="dismissChanged" />
+
+    <p v-if="unavailable.length" class="sf-cart__note" role="status">
+      <v-icon size="18" aria-hidden="true">info</v-icon>
+      <span>{{ unavailable.length === 1 ? 'One item from that order is' : 'Some items from that order are' }} no longer available, so we left {{ unavailable.length === 1 ? 'it' : 'them' }} out: {{ unavailable.join(', ') }}.</span>
+    </p>
 
     <div v-if="!lines.length" class="sf-cart__empty">
       <template v-if="storefront.sectionsDrawing.value">
@@ -199,12 +219,20 @@ function checkout(express?: string): void {
         <p v-if="offer.payIn4.labels.length" class="sf-cart__instalments sf-muted">
           or 4 interest-free payments of {{ formatMoney(offer.payIn4.amount) }} with {{ offer.payIn4.labels.join(' or ') }}
         </p>
+        <!-- A trade order below the store's minimum: how much is missing, and Checkout waits for it. -->
+        <p v-if="shortfall && minimum" id="sf-cart-min" class="sf-cart__min" role="status">
+          <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
+          <span>
+            Trade orders start at {{ formatMoney(minimum) }}. Add {{ formatMoney(shortfall) }} more to check out.
+            <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor>
+          </span>
+        </p>
         <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover these (StorefrontChat). -->
-        <button type="button" class="sf-button sf-button--block" data-sf-clear @click="checkout()">
+        <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall" :aria-describedby="shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
           <v-icon size="16">lock</v-icon> Checkout
         </button>
         <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
-        <template v-if="offer.express.length && !recurring.length">
+        <template v-if="offer.express.length && !recurring.length && !shortfall">
           <p class="sf-or">or</p>
           <StorefrontExpressButtons :methods="offer.express" data-sf-clear @pick="checkout" />
         </template>
@@ -387,6 +415,40 @@ function checkout(express?: string): void {
 .sf-cart__instalments {
   margin: -8px 0 0;
   font-size: 13px;
+}
+
+/* What "Order again" left out, above the cart, on the theme's quiet surface. */
+.sf-cart__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 32px;
+  padding: 14px 16px;
+  border: 1px solid var(--sf-divider, #e3e3e0);
+  border-radius: var(--sf-corner, 8px);
+  background: var(--sf-surface, #f7f7f5);
+  color: var(--sf-text, #121011);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* A trade order below the minimum: its own fill and text, so it reads on any theme. */
+.sf-cart__min {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--sf-corner, 8px);
+  background: #fff1cc;
+  color: #6b4300;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sf-cart__min a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 @media (max-width: 900px) {

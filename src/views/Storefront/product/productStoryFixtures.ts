@@ -15,6 +15,7 @@ import { STOREFRONT } from '../storefrontContext'
 import type { StorefrontContext } from '../storefrontContext'
 import { announce } from '../storefrontAnnouncer'
 import { northfold } from '../storefrontStoryFixtures'
+import { storefrontTrade } from '../storefrontTrade'
 
 // What StorefrontLayout gives the pages of Northfold (demo), for the product page
 // stories: its channel, theme, size charts and money, from the store's seed. Payment
@@ -75,6 +76,7 @@ export function northfoldContext(): StorefrontContext {
     fitOf: () => 'unknown',
     chooseVehicle: () => {},
     wishlist: computed(() => false),
+    trade: storefrontTrade(() => NORTHFOLD.homeChannel.id),
   }
 }
 
@@ -146,6 +148,7 @@ export function torqlineContext(initial: Vehicle | null = null): StorefrontConte
     fitOf: (product) => fitState(product, vehicle.value),
     chooseVehicle: () => { vehicleDrawerOpen.value = true },
     wishlist: computed(() => false),
+    trade: storefrontTrade(() => TORQLINE.homeChannel.id),
   }
 }
 

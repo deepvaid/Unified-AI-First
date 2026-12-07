@@ -4,6 +4,8 @@ import { toHandle } from '@/storefront/handles'
 import { canApplyTheme } from '@/storefront/demoStores'
 import type { StoreSnapshot } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
+import { priceListIsFor } from '@/b2b/pricing'
+import { keepPerChannel } from './demoKeep'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from './useSalesChannels'
 
 /**
@@ -11,6 +13,11 @@ import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRo
  * core commerce store: the recommendation catalog / feeds / feed templates,
  * pricing configurations (price lists), inventory reservations, tax categories
  * and collections. Shapes mirror UAT account 116000 — see docs/rebuild/.
+ *
+ * A store that can take a theme (src/storefront/demoStores/) keeps its own price
+ * lists in this browser, under `price-lists.v1`, so its storefront tab prices from
+ * the list the merchant just edited, and Apply and Restore carry the lists a theme
+ * seeds. Every other channel's price lists live for the tab, as before.
  */
 
 // ── Product Recommendations: catalog ─────────────────────────────────
@@ -138,6 +145,8 @@ export interface PricingConfiguration {
   title: string
   description: string
   salesChannel: string
+  /** The store a theme seeded the list for. Absent: the list is its sales channel's by name. */
+  channelId?: string
   audienceAttribute: string
   audienceOperator: string
   audienceValue: string
@@ -282,6 +291,18 @@ export function formatStamp(iso: string): string {
 function nowIso(): string {
   return new Date().toISOString()
 }
+
+/** Saved price lists are only read back when they still look like price lists. */
+function isPriceListArray(value: unknown): value is PricingConfiguration[] {
+  return Array.isArray(value) && value.every((p: Partial<PricingConfiguration> | null) =>
+    !!p && typeof p.id === 'number' && typeof p.title === 'string' && typeof p.salesChannel === 'string'
+    && typeof p.audienceAttribute === 'string' && typeof p.audienceOperator === 'string' && typeof p.audienceValue === 'string'
+    && typeof p.startDate === 'string' && typeof p.endDate === 'string' && typeof p.adjustment === 'string'
+    && typeof p.percentage === 'number' && typeof p.status === 'string')
+}
+
+/** The price lists a store is seeded with: those of the theme it runs now; none for a store that started blank. */
+const seededPriceLists = (channel: InstallChannel | undefined): PricingConfiguration[] => demoSnapshotOf(channel)?.trade?.priceLists ?? []
 
 export const useProductExtrasStore = defineStore('productExtras', () => {
   // ── Catalog ────────────────────────────────────────────────────────
@@ -432,11 +453,30 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     const config = pricingConfigurations.value.find((p) => p.id === id)
     if (!config) return
     Object.assign(config, input)
+    // Moved to another sales channel: it is no longer the list of the store it was seeded for.
+    if (config.channelId && config.salesChannel !== priceListStores.get(config.channelId)) delete config.channelId
   }
 
   function deletePricingConfiguration(id: number): void {
     pricingConfigurations.value = pricingConfigurations.value.filter((p) => p.id !== id)
   }
+
+  /** The stores that keep their own price lists (attachStore), with the name the price list form knows each by. */
+  const priceListStores = new Map<string, string>()
+  const ownsPriceList = (channelId: string) => (p: PricingConfiguration): boolean => priceListIsFor(p, { id: channelId, name: priceListStores.get(channelId) ?? '' })
+
+  /** A store's price lists; other channels' lists stay where they are. */
+  function priceListsFor(channelId: string): PricingConfiguration[] {
+    return pricingConfigurations.value.filter(ownsPriceList(channelId))
+  }
+  const setStorePriceLists = (channelId: string, lists: PricingConfiguration[]): void => {
+    pricingConfigurations.value = replaceStoreRows(pricingConfigurations.value, ownsPriceList(channelId), lists)
+  }
+  // `null` from another tab: it restored the store or applied a theme, so seed it again.
+  const keptPriceLists = keepPerChannel('price-lists', 1, isPriceListArray, {
+    read: priceListsFor,
+    take: (channelId, saved) => setStorePriceLists(channelId, saved ?? seededPriceLists(demoChannelRecord(channelId))),
+  })
 
   // ── Reservations ───────────────────────────────────────────────────
   const reservations = ref<Reservation[]>([
@@ -548,14 +588,21 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     return (snapshot?.collections ?? []).map((c) => ({ ...seedCollection(c.id, c.title, 'Manual', c.updatedAt, c.productCount), description: c.description ?? '', salesChannels: [channelId] }))
   }
 
-  /** The stores whose collections are seeded (attachStore): each only once. */
+  /** The stores whose collections and price lists are seeded (attachStore): each only once. */
   const attached = new Set<string>()
 
-  /** Puts a store's collections in place as the theme it runs now has them. Collections are not kept in the browser. */
+  /**
+   * Puts a store's collections and price lists in place as the theme it runs now has
+   * them. Collections are not kept in the browser; price lists are: what this browser
+   * saved for the store is read, never cleared.
+   */
   function attachStore(channel: InstallChannel): void {
     if (attached.has(channel.id)) return
     attached.add(channel.id)
     collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channel.id), demoCollections(channel.id, demoSnapshotOf(channel)))
+    priceListStores.set(channel.id, channel.name)
+    setStorePriceLists(channel.id, seededPriceLists(channel))
+    keptPriceLists.attach(channel.id)
   }
   // The demo stores' collections (Vitaheal's are 23-27), after the others. Their storefronts read them from the products' own `collections`.
   for (const channel of SEEDED_DEMO_CHANNELS) attachStore(channel)
@@ -570,12 +617,17 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     if (channel && canApplyTheme(channel)) attachStore(channel)
   }
 
-  /** Puts the store's collections back as the theme it runs now has them (contract: reseedDemo). Other collections stay. */
+  /** Puts the store's collections and price lists back as the theme it runs now has them (contract: reseedDemo). Other channels' stay. */
   function reseedDemo(channelId: string): void {
     const channel = demoChannelRecord(channelId)
-    if (!canApplyTheme(channel)) return
+    if (!channel || !canApplyTheme(channel)) return
     attached.add(channelId)
     collections.value = replaceStoreRows(collections.value, (c) => c.salesChannels.includes(channelId), demoCollections(channelId, demoSnapshotOf(channel)))
+    priceListStores.set(channelId, channel.name)
+    keptPriceLists.clear(channelId)
+    setStorePriceLists(channelId, seededPriceLists(channel))
+    keptPriceLists.attach(channelId)
+    keptPriceLists.adopt(channelId)
   }
 
   function nextCollectionId(): number {

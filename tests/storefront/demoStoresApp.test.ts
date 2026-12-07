@@ -39,6 +39,7 @@ const { useStoreCampaignsStore } = await import('@/stores/useStoreCampaigns')
 const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { useChatbotStore } = await import('@/stores/useChatbot')
 const { useSubscriptionsStore } = await import('@/stores/useSubscriptions')
+const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useCampaignsStore, STORE_CAMPAIGN_TAG } = await import('@/stores/useCampaigns')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { homeBlueprintOf } = await import('@/storefront/demoStores')
@@ -85,7 +86,7 @@ function startApp(saved: Record<string, string> = {}) {
     channels: useSalesChannelsStore(), commerce: useCommerceStore(), extras: useProductExtrasStore(), themes: useStoreThemesStore(),
     storefront: useStorefrontStore(), content: useStoreContentStore(), nav: useStoreNavigationStore(), storeCampaigns: useStoreCampaignsStore(),
     merch: useMerchandisingStore(), chatbot: useChatbotStore(), subscriptions: useSubscriptionsStore(), emails: useCampaignsStore(),
-    demoStores: useDemoStores(),
+    trade: useTradeAccountsStore(), demoStores: useDemoStores(),
   }
 }
 type App = ReturnType<typeof startApp>
@@ -393,7 +394,7 @@ test('a store made from a theme comes back after a reload with every change it s
   assert.deepEqual(readVitaheal(second), vitaheal)
 
   // A reseed (an applied theme) puts the theme's parts back; the store's own history and its chatbot's on/off stay.
-  for (const store of [second.channels, second.commerce, second.extras, second.themes, second.storefront, second.content, second.nav, second.storeCampaigns, second.merch, second.chatbot, second.subscriptions]) store.reseedDemo(CREATED)
+  for (const store of [second.channels, second.commerce, second.extras, second.themes, second.storefront, second.content, second.nav, second.storeCampaigns, second.merch, second.chatbot, second.subscriptions, second.trade]) store.reseedDemo(CREATED)
   await settle()
   assert.deepEqual(createdStoreOf(second), { ...seeded, status: 'Inactive', contracts: edited.contracts, chats: edited.chats })
   assert.deepEqual(CREATED_KEYS(keptKeys()), ['chatbot', 'conversations', 'subscriptions'].map((name) => keyOf(`mp.demo-store.${CREATED}.`, name)))

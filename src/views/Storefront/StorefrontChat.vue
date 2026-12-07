@@ -20,7 +20,7 @@ import { allowedActions, chargeAmount, dayLabel } from '@/subscriptions/contract
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
-import { inStock, previewProducts, productFromHandle, productHandle, storefrontProducts } from './storefrontCatalog'
+import { cardPriceText, inStock, productFromHandle, productHandle, storefrontProducts } from './storefrontCatalog'
 
 // The store's chatbot, as its shoppers meet it: a launcher in the corner and a
 // chat panel. How it looks and what it opens with come from the chatbot's own
@@ -267,15 +267,18 @@ watch(() => storefront.vehicle.value, async (vehicle) => {
 
 // ── Cards ────────────────────────────────────────────────────────────
 
+/** What the store sells, as this shopper is shown it: at their trade price for an approved trade buyer, so a card's Add to cart charges it. */
+const sold = computed(() => storefrontProducts(commerce.products, channelId.value))
+
 function productById(id: number): Product | undefined {
-  return commerce.products.find((p) => p.id === id)
+  return sold.value.find((p) => p.id === id)
 }
 
-/** Price as the store's product cards read it ("From 399 kr"), by id: a women's and a men's piece may share a name. */
-const priceText = computed(() => {
-  const list = previewProducts(commerce.products, storefront.channel.value) ?? []
-  return (product: Product): string => list.find((p) => p.id === product.id)?.price ?? ''
-})
+/** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out. */
+function priceText(product: Product): string {
+  const store = storefront.channel.value.webStore
+  return inStock(product) ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
+}
 
 /**
  * On the richer theme drawing, a piece sold in colours or sizes is chosen on its

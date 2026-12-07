@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
+import { localDateKey } from '@/maropay/model'
 import { parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Order, OrderLineItem } from '@/stores/useCommerce'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { lineProduct } from '@/storefront/cart'
 import { lowestPrice } from '@/storefront/catalog'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
@@ -18,6 +20,7 @@ import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
 import StorefrontSignIn from './StorefrontSignIn.vue'
+import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, collectionsOf, productHandle } from './storefrontCatalog'
 
@@ -32,11 +35,16 @@ import { CATEGORY_ICONS, collectionsOf, productHandle } from './storefrontCatalo
 // Sign-in is mocked (StorefrontSignIn): an email, then a code, and any six digits
 // are accepted. A checkout signs its shopper in, so the confirmation's links come
 // straight here.
+//
+// On a store that takes trade accounts the sign-in offers "Apply for a trade account",
+// and a signed-in shopper who applied sees where their application stands
+// (StorefrontTradeStatus): they can answer the store's question or withdraw it here.
 
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
 const shopper = useStorefrontShopperStore()
 const subscriptions = useSubscriptionsStore()
+const tradeAccounts = useTradeAccountsStore()
 
 const channelId = computed(() => storefront.channel.value.id)
 const email = computed(() => shopper.emailFor(channelId.value))
@@ -53,9 +61,12 @@ function signOut(): void {
 const mine = computed(() => (email.value ? subscriptions.contractsOf(channelId.value, email.value) : []))
 /** Order history is on the demo stores; every other store keeps the subscriptions-only page it had. */
 const withOrders = computed(() => storefront.demo.value)
-/** A store that sells subscriptions, or a shopper who still holds one here (the store's plans were switched off since). */
-const showSubscriptions = computed(() => !withOrders.value
-  || subscriptions.plans.some((p) => p.channelId === channelId.value && p.status === 'Active') || mine.value.length > 0)
+/**
+ * A store that sells subscriptions, or a shopper who still holds one here (the store's plans were switched off since).
+ * An approved trade buyer is offered no plans (plansOfferedTo), so without a subscription they are not asked to find one.
+ */
+const showSubscriptions = computed(() => mine.value.length > 0 || (!storefront.trade.buyer.value
+  && (!withOrders.value || subscriptions.plans.some((p) => p.channelId === channelId.value && p.status === 'Active'))))
 
 /** Where "find a subscription" leads: the store's Subscription collection when it has one. */
 const shopHref = computed(() =>
@@ -139,6 +150,20 @@ function retry(contract: SubscriptionContract): void {
     : result.message)
 }
 
+// ── Trade account ────────────────────────────────────────────────────
+// The signed-in shopper's latest application on this store, when they made one.
+
+const application = computed(() => tradeAccounts.applicationsOf(channelId.value, email.value)[0])
+const today = (): string => localDateKey(Date.now())
+
+function replyToStore(text: string): void {
+  if (application.value && tradeAccounts.reply(application.value.id, text)) void done('Thank you. We have your reply and will pick your application up again.')
+}
+
+function withdrawApplication(): void {
+  if (application.value && tradeAccounts.withdraw(application.value.id)) void done('Your trade account application is withdrawn.')
+}
+
 // ── Orders ───────────────────────────────────────────────────────────
 // Every order the signed-in shopper placed on this store, newest first.
 
@@ -182,7 +207,13 @@ watch(mine, (list) => {
 <template>
   <div class="sf-acct" :class="{ 'sf-acct--sections': storefront.sectionsDrawing.value }">
     <!-- ── Sign in ──────────────────────────────────────────────── -->
-    <StorefrontSignIn v-if="!email" />
+    <template v-if="!email">
+      <StorefrontSignIn />
+      <p v-if="storefront.trade.settings.value.enabled" class="sf-acct__trade-apply">
+        Buying for a business?
+        <StorefrontAnchor href="/trade/apply">Apply for a trade account</StorefrontAnchor>
+      </p>
+    </template>
 
     <!-- ── Signed in ────────────────────────────────────────────── -->
     <section v-else aria-labelledby="sf-acct-title">
@@ -198,6 +229,18 @@ watch(mine, (list) => {
         <v-icon size="18" aria-hidden="true">circle-check</v-icon>
         <span>{{ message }}</span>
       </p>
+
+      <section v-if="application" class="sf-acct__section" aria-labelledby="sf-acct-trade">
+        <h2 id="sf-acct-trade" class="sf-acct__section-title">Trade account</h2>
+        <StorefrontTradeStatus
+          :application="application"
+          :settings="storefront.trade.settings.value"
+          :today="today()"
+          :discount-pct="storefront.trade.discount.value"
+          @reply="replyToStore"
+          @withdraw="withdrawApplication"
+        />
+      </section>
 
       <section v-if="showSubscriptions" class="sf-acct__section" :aria-labelledby="withOrders ? 'sf-acct-subs' : 'sf-acct-title'">
         <h2 v-if="withOrders" id="sf-acct-subs" class="sf-acct__section-title">Subscriptions</h2>
@@ -400,6 +443,19 @@ watch(mine, (list) => {
 .sf-acct__who {
   margin: 0;
   font-size: 14px;
+}
+
+/* Under the sign-in form, on its measure: the way in for a business. */
+.sf-acct__trade-apply {
+  max-width: 420px;
+  margin: 24px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--sf-divider, #f0f0f0);
+  font-size: 14px;
+}
+
+.sf-acct__trade-apply a {
+  text-decoration: underline;
 }
 
 .sf-acct__sr {

@@ -514,7 +514,7 @@ export const useContactsStore = defineStore('contacts', () => {
     optedInSms?: boolean
     customFields?: Record<string, string | boolean>
     triggerJourneys?: boolean
-  }): Contact {
+  }, options: { /** False for a contact the app makes itself (an approved trade buyer's): that is not the merchant adding contacts. */ onboarding?: boolean } = {}): Contact {
     const id = contacts.value.reduce((max, c) => Math.max(max, c.id), 0) + 1
     const today = new Date().toISOString().slice(0, 10)
     const contact: Contact = {
@@ -540,7 +540,7 @@ export const useContactsStore = defineStore('contacts', () => {
       triggerJourneys: input.triggerJourneys,
     }
     contacts.value.unshift(contact)
-    useOnboardingStore().complete('add-contacts')
+    if (options.onboarding !== false) useOnboardingStore().complete('add-contacts')
     return contact
   }
 

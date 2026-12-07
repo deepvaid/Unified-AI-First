@@ -3775,3 +3775,32 @@ into the demo store registry.
 - `public/storefront/vitaheal/theme.jpg` (the theme library picture) needs no change: it is the
   store's first screen, which shows no prices. Taken again from the merged build
   (`node scripts/theme-thumbnails.mjs --only=vitaheal`), it came out byte for byte the same.
+
+## Trade accounts: the back office (commerce fast track, slice C) — 2026-12-06
+
+The merchant's side of trade accounts, on `feature/commerce-fast-track`. The rules are in `src/b2b/`
+and the store is `src/stores/useTradeAccounts.ts`.
+
+- **Routes and views.** `WholesaleApplications` (`/accounts/:accountId/wholesale_applications`, the
+  list archetype) and `WholesaleApplicationDetail` (`…/wholesale_applications/:id`, the detail
+  archetype) in `src/views/Contacts/`; `StoreTradeAccounts` (`…/sales_channels/:channelId/trade_accounts`,
+  the form pattern) in the store editor, listed under Selling in `storeEditorMenu.ts`. All three compose
+  existing `Mp*` components; no new reusable component, so no new story.
+- **`MpStatusChip` gets `type="application"`.** Pending is warning (it waits on the merchant), Info
+  requested is brand (it waits on the applicant), Approved is success, Rejected is danger, Withdrawn and
+  Revoked are neutral. Added to the story's type list and `FullMatrix`.
+- **Sidebar.** "Wholesale Applications" in the CDP group. A nav item can now carry a `badge` (the
+  group already could): here the number of pending applications, on the accent pair
+  (`--accent-default` / `--accent-on`), sized from `component.chip.height.sm`.
+- **Permissions.** One row in the catalog, `commerce.wholesale` (view; edit is assign, note and
+  request info; manage is approve, reject and revoke). MCC Admin has all three, Store Operations view
+  and edit. The pages do not check them yet, like the rest of the prototype.
+- **Orders.** An order's details show the buyer's PO number when it has one. A draft order can be
+  raised on a demo store and becomes that store's order, tagged Wholesale for an approved trade buyer.
+- **Contacts.** An approved buyer's contact carries the Wholesale tag and the company's name. It is
+  brought in line from the saved applications as the app starts and after each change, since contacts
+  are not kept in the browser. `addContact` takes `{ onboarding: false }` for a contact the app makes
+  itself, so the "add contacts" step is not ticked.
+- **Renames and breaking changes:** none. No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser in this step; the applicant is sent no email;
+  the pages do not enforce the new permissions.

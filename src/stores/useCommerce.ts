@@ -5,11 +5,13 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
+import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
@@ -557,6 +559,8 @@ export interface Order {
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta
   tenders?: OrderTender[]
+  /** The buyer's own purchase order number, on an order an approved trade buyer placed (tagged Wholesale). */
+  poNumber?: string
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -580,6 +584,10 @@ export interface CheckoutOrderInput {
   salesChannel?: string
   /** A renewal: the subscription's number. The order is tagged Renewal and starts no subscription. */
   renewalOf?: string
+  /** An approved trade buyer placed it: the order is tagged Wholesale. */
+  trade?: true
+  /** The trade buyer's own purchase order number. */
+  poNumber?: string
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -1578,7 +1586,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
       notes: null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
-      tags: subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : [],
+      // An approved trade buyer's order is findable by its tag too.
+      tags: [...(subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : []), ...(input.trade ? [TRADE_ORDER_TAG] : [])],
       salesChannel: input.salesChannel ?? 'Online Store',
       currency: input.currency,
       region: address.region || '—',
@@ -1599,6 +1608,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       ].map((e, i): OrderTimelineEvent => ({ id: i + 1, kind: 'event', text: e.text, date: e.date })),
       channelType: 'web_store',
       channelId: input.channelId,
+      ...(input.poNumber ? { poNumber: input.poNumber } : {}),
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
@@ -1859,6 +1869,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     const shipping = draft.lineItems.length ? (SHIPPING_RATES[draft.shippingMethod] ?? 0) : 0
     const today = new Date().toISOString().split('T')[0]!
     const address = draft.shippingAddress ?? buildAddress(draft.customer, cities[orderId % cities.length]!, orderId)
+    // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
+    // order, tagged Wholesale when it is for one of the store's approved trade buyers.
+    const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
     const order: Order = {
       id: orderId,
       orderNumber: `#${10000 + orderId - 1}`,
@@ -1887,7 +1900,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         discountPct: 0,
       })),
       notes: draft.notes || null,
-      tags: [],
+      tags: store && useTradeAccountsStore().buyerFor(store.id, draft.email) ? [TRADE_ORDER_TAG] : [],
       salesChannel: draft.salesChannel,
       currency: 'USD',
       region: address.region || '—',
@@ -1901,7 +1914,7 @@ export const useCommerceStore = defineStore('commerce', () => {
         { id: 1, kind: 'event', text: `Order placed via Draft Order ${draft.draftNumber}`, date: today },
         { id: 2, kind: 'event', text: `Payment of $${draft.total} captured (marked as paid)`, date: today },
       ],
-      ...channelIdentity(draft.salesChannel),
+      ...(store ? { channelType: 'web_store' as const, channelId: store.id } : channelIdentity(draft.salesChannel)),
     }
     orders.value.unshift(order)
     draftOrders.value = draftOrders.value.filter((d) => d.id !== id)

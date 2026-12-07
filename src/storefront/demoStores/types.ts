@@ -10,6 +10,9 @@ import type { StoreMenu } from '../../stores/useStoreNavigation.ts'
 import type { BlogSeoSettings, ContentEntry } from '../../stores/useStoreContent.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../../stores/useMerchandising.ts'
+import type { PricingConfiguration } from '../../stores/useProductExtras.ts'
+import type { TradeApplication } from '../../b2b/applications.ts'
+import type { TradeSettings } from '../../b2b/settings.ts'
 import type { SubscriptionPlan } from '../../subscriptions/plans.ts'
 import type { SubscriptionContract } from '../../subscriptions/contracts.ts'
 import type { StoreCampaign } from '../campaigns.ts'
@@ -143,12 +146,20 @@ export interface StoreSnapshot {
   plans: SubscriptionPlan[]
   sizeCharts: SizeChart[]
   checkout: SnapshotCheckout
+  /**
+   * Trade accounts, for a store that takes them: its settings, and the price lists
+   * that give a customer group its prices (each names this store, and takes its id
+   * from the store's product block). Absent: trade accounts are off.
+   */
+  trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
 }
 
 /** What happened in a store before the demo: seeded on its home channel only, never cloned. */
 export interface StoreHistory {
   subscriptions: SubscriptionContract[]
   conversations: Omit<ChatbotConversation, 'id' | 'chatbotId'>[]
+  /** The trade account applications the store had received. Absent: none. */
+  tradeApplications?: TradeApplication[]
 }
 
 /** What the store's own admin page says about it. Stays with the home channel; never cloned. */

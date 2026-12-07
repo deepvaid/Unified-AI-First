@@ -8,8 +8,10 @@
 import {
   VITAHEAL_ADMIN, VITAHEAL_BLOG_SEO, VITAHEAL_CHANNEL, VITAHEAL_CHATBOT, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS,
   VITAHEAL_CONTENT, VITAHEAL_CONVERSATIONS, VITAHEAL_MENUS, VITAHEAL_MERCHANDISING, VITAHEAL_PHOTO_DIR, VITAHEAL_PLANS,
-  VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealCampaigns, vitahealProducts, vitahealSubscriptions,
+  VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, VITAHEAL_TRADE_DISCOUNT_PCT, VITAHEAL_TRADE_SETTINGS,
+  vitahealCampaigns, vitahealProducts, vitahealSubscriptions, vitahealTradeApplications,
 } from '../vitahealDemo.ts'
+import { WHOLESALE_GROUP, copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
 import type { ThemeSection } from '../themeSections.ts'
 import type { DemoStoreBlueprint, InstallContext, StoreSnapshot } from './types.ts'
@@ -22,6 +24,7 @@ const SEEDED_AT = '2026-11-16T09:00:00Z'
 /** The store as seeded on its own channel. */
 function homeSnapshot(ctx: InstallContext): StoreSnapshot {
   const market = { currency: VITAHEAL_CHANNEL.webStore!.currency!, locale: VITAHEAL_CHANNEL.webStore!.locale }
+  const products = vitahealProducts()
   return {
     theme: {
       id: `theme-${ctx.prefix}`,
@@ -32,7 +35,7 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
       templates: VITAHEAL_THEME_TEMPLATES,
     },
     market,
-    products: vitahealProducts(),
+    products,
     collections: VITAHEAL_COLLECTIONS.map((c, i) => ({ id: ctx.ids.collection(i + 1), title: c.title, productCount: c.productCount, updatedAt: SEEDED_AT })),
     chrome: VITAHEAL_CHROME,
     menus: VITAHEAL_MENUS,
@@ -44,6 +47,28 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
     plans: VITAHEAL_PLANS,
     sizeCharts: [],
     checkout: checkoutProfile(market.currency),
+    trade: {
+      settings: copySettings(VITAHEAL_TRADE_SETTINGS),
+      // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.
+      priceLists: [{
+        id: ctx.ids.product(1),
+        title: 'Wholesale pricing',
+        description: `What approved trade accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
+        salesChannel: ctx.channelName,
+        channelId: ctx.channelId,
+        audienceAttribute: 'Customer Group',
+        audienceOperator: 'Equal',
+        audienceValue: WHOLESALE_GROUP,
+        startDate: '2026-01-01',
+        startTime: '00:00',
+        endDate: '',
+        endTime: '',
+        adjustment: 'Decrease',
+        percentage: VITAHEAL_TRADE_DISCOUNT_PCT,
+        productCount: products.length,
+        status: 'Active',
+      }],
+    },
   }
 }
 
@@ -158,6 +183,6 @@ export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
     return ctx.home ? home : rehome(home, ctx)
   },
   history(ctx) {
-    return { subscriptions: vitahealSubscriptions(ctx.today), conversations: VITAHEAL_CONVERSATIONS }
+    return { subscriptions: vitahealSubscriptions(ctx.today), conversations: VITAHEAL_CONVERSATIONS, tradeApplications: vitahealTradeApplications(ctx.today) }
   },
 }

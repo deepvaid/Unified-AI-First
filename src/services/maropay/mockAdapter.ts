@@ -974,6 +974,12 @@ export interface CheckoutInput {
   cardLabel?: string | null
   /** A renewal charged to a saved method: the subscription's number. */
   renewalOf?: string
+  /** The shopper is an approved trade buyer who may pay by bank transfer here: the same flag the page's offer was made with (storefront.ts). */
+  tradeBankTransfer?: boolean
+  /** An approved trade buyer placed it: the order is tagged Wholesale. */
+  trade?: true
+  /** The buyer's own purchase order number. */
+  poNumber?: string
 }
 
 export interface CheckoutStep {
@@ -993,7 +999,7 @@ const MAROPAY_ORDER_NUMBER_BASE = 20_000
  * page and the "server" can't disagree.
  */
 export function createCheckoutSession(state: MaropayAccountState, input: CheckoutInput, env: AdapterEnv): Result<CheckoutSession> {
-  const method = resolveShopperMethods(state, input.channelId).find((m) => m.id === input.methodId)
+  const method = resolveShopperMethods(state, input.channelId, { tradeBankTransfer: input.tradeBankTransfer }).find((m) => m.id === input.methodId)
   if (!method) {
     const binding = findBinding(state, input.channelId)
     if (binding && binding.activation !== 'live' && binding.enabledMethodIds.includes(input.methodId)) {
@@ -1021,6 +1027,8 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     customer: { ...input.customer },
     lineItems: input.lineItems.map((l) => ({ ...l })),
     ...(input.renewalOf ? { renewalOf: input.renewalOf } : {}),
+    ...(input.trade ? { trade: true as const } : {}),
+    ...(input.poNumber?.trim() ? { poNumber: input.poNumber.trim() } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)

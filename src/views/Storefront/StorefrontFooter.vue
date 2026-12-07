@@ -23,6 +23,9 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 //   side, the consent box under them), and the copyright alone in a bar under both;
 //   no wordmark, social links or ways to pay. On a phone each column folds behind its
 //   head, a button with a "+" that opens it, and the newsletter follows them.
+// A store that takes trade accounts adds "Trade accounts" (the apply page) beside the
+// copyright in every drawing, and "Quick order" for an approved trade buyer. They come
+// from the store's trade settings, not its chrome, so a store without them shows nothing.
 
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
@@ -30,6 +33,11 @@ const route = useRoute()
 const chrome = computed(() => storefront.chrome.value)
 const minimal = computed(() => route.meta.minimalChrome === true)
 const footerMarks = computed(() => storefront.offerFor(money(0, storefront.currency.value)).acceptedMarks)
+/** The store's trade links: the apply page while trade accounts are on, and quick order for an approved buyer. */
+const tradeLinks = computed(() => [
+  ...(storefront.trade.settings.value.enabled ? [{ label: 'Trade accounts', href: '/trade/apply' }] : []),
+  ...(storefront.trade.buyer.value ? [{ label: 'Quick order', href: '/quick-order' }] : []),
+])
 
 // ── Classic newsletter ──────────────────────────────────────────────────
 const email = ref('')
@@ -122,11 +130,18 @@ function toggleColumn(heading: string): void {
           <NewsletterForm class="sff__stay-form" inline />
         </div>
       </div>
-      <div v-if="chrome.copyright || bottomLinks.length" class="sff__bar">
+      <div v-if="chrome.copyright || bottomLinks.length || tradeLinks.length" class="sff__bar">
         <p v-if="chrome.copyright" class="sff__bar-copy">{{ chrome.copyright }}</p>
         <nav v-if="bottomLinks.length" aria-label="Legal">
           <ul class="sff__bottom-links">
             <li v-for="item in bottomLinks" :key="item.label">
+              <StorefrontAnchor :href="item.href" class="sff__bottom-link">{{ item.label }}</StorefrontAnchor>
+            </li>
+          </ul>
+        </nav>
+        <nav v-if="tradeLinks.length" aria-label="Trade">
+          <ul class="sff__bottom-links">
+            <li v-for="item in tradeLinks" :key="item.label">
               <StorefrontAnchor :href="item.href" class="sff__bottom-link">{{ item.label }}</StorefrontAnchor>
             </li>
           </ul>
@@ -167,11 +182,18 @@ function toggleColumn(heading: string): void {
         </div>
       </div>
       <div class="sff__base">
-        <div v-if="chrome.copyright || bottomLinks.length" class="sff__legal">
+        <div v-if="chrome.copyright || bottomLinks.length || tradeLinks.length" class="sff__legal">
           <p v-if="chrome.copyright" class="sff__copyright">{{ chrome.copyright }}</p>
           <nav v-if="bottomLinks.length" aria-label="Legal">
             <ul class="sff__bottom-links">
               <li v-for="item in bottomLinks" :key="item.label">
+                <StorefrontAnchor :href="item.href" class="sff__bottom-link">{{ item.label }}</StorefrontAnchor>
+              </li>
+            </ul>
+          </nav>
+          <nav v-if="tradeLinks.length" aria-label="Trade">
+            <ul class="sff__bottom-links">
+              <li v-for="item in tradeLinks" :key="item.label">
                 <StorefrontAnchor :href="item.href" class="sff__bottom-link">{{ item.label }}</StorefrontAnchor>
               </li>
             </ul>
@@ -184,7 +206,7 @@ function toggleColumn(heading: string): void {
     </footer>
 
     <!-- ── Classic (moved unchanged from StorefrontLayout) ───────────────── -->
-    <footer v-else-if="chrome.footerColumns.length || chrome.newsletter || chrome.copyright || footerMarks.length" class="sf-foot">
+    <footer v-else-if="chrome.footerColumns.length || chrome.newsletter || chrome.copyright || footerMarks.length || tradeLinks.length" class="sf-foot">
       <div v-if="chrome.footerColumns.length || chrome.newsletter" class="sf-foot__grid">
         <div v-for="column in chrome.footerColumns" :key="column.heading.label" class="sf-foot__col">
           <StorefrontAnchor :href="column.heading.href" class="sf-foot__heading">{{ column.heading.label }}</StorefrontAnchor>
@@ -216,6 +238,13 @@ function toggleColumn(heading: string): void {
       <ul v-if="footerMarks.length" class="sf-foot__marks" aria-label="Ways to pay">
         <li v-for="mark in footerMarks" :key="mark"><StorefrontPayMark :mark="mark" /></li>
       </ul>
+      <nav v-if="tradeLinks.length" class="sf-foot__trade" aria-label="Trade">
+        <ul>
+          <li v-for="item in tradeLinks" :key="item.label">
+            <StorefrontAnchor :href="item.href">{{ item.label }}</StorefrontAnchor>
+          </li>
+        </ul>
+      </nav>
       <p v-if="chrome.copyright" class="sf-foot__copyright">{{ chrome.copyright }}</p>
     </footer>
   </template>
@@ -343,6 +372,23 @@ function toggleColumn(heading: string): void {
   border-top: 1px solid var(--sf-divider);
   text-align: center;
   font-size: 13px;
+}
+
+/* The store's trade links, centred above the copyright, in the columns' own link size. */
+.sf-foot__trade ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0 var(--sf-gutter) 24px;
+  list-style: none;
+  font-size: 14px;
+}
+
+.sf-foot__trade a:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
 }
 
 @media (max-width: 900px) {

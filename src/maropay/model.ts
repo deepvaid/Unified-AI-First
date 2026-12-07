@@ -732,6 +732,10 @@ export interface CheckoutSession {
   lineItems: CheckoutLineItem[]
   /** Set on a renewal: the number of the subscription it charges ("S-1001"). The shopper was not there. */
   renewalOf?: string
+  /** An approved trade buyer placed it. Kept here because the order is rebuilt from the session after a reload. */
+  trade?: true
+  /** The trade buyer's own purchase order number. */
+  poNumber?: string
   createdAt: string
 }
 

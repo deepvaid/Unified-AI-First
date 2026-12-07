@@ -9,6 +9,7 @@ import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
+import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import type { Money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
 import { activeCampaign } from '@/storefront/campaigns'
@@ -31,6 +32,7 @@ import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import StorefrontHeader from './StorefrontHeader.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
+import { storefrontTrade } from './storefrontTrade'
 import { announce } from './storefrontAnnouncer'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
@@ -42,6 +44,9 @@ import { announce } from './storefrontAnnouncer'
 // payment — methods, express buttons, instalments — is the store's Maropay setup
 // (Store › Payments), shared with every page as `offerFor`. Checkout gets a
 // distraction-free header (logo only) and no footer, as hosted checkouts do.
+// A store with trade accounts shares them as `trade`: an approved trade buyer who
+// is signed in sees trade prices (storefrontProducts), may be offered bank
+// transfer, and has their cart kept at those prices.
 
 const route = useRoute()
 const salesChannels = useSalesChannelsStore()
@@ -83,8 +88,12 @@ const checkout = computed(() => {
 })
 const demo = computed(() => found.value?.webStore?.demo === true)
 
+// Trade accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
+const trade = storefrontTrade(() => channelId.value)
+
+// An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
 function offerFor(amount: Money) {
-  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact })
+  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value })
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
@@ -117,8 +126,21 @@ const chooseVehicle = () => { if (sellsParts.value) vehicleDrawer.value = true }
 const wishlist = computed(() => sectionsDrawing.value && chrome.value.headerTools.includes('wishlist'))
 provide(STOREFRONT, {
   channel, theme, chrome, link, currency, formatMoney, formatExact, ownMoneyFormat, checkout, demo, searchable, campaignMessage, offerFor,
-  sectionsDrawing, sizeCharts, sizeChartFor, announce, sellsParts, vehicle, setVehicle, fitOf, chooseVehicle, wishlist,
+  sectionsDrawing, sizeCharts, sizeChartFor, announce, sellsParts, vehicle, setVehicle, fitOf, chooseVehicle, wishlist, trade,
 })
+
+// A cart line keeps its price as added, so the cart follows the shopper's trade discount: when it
+// changes (they sign in or out, the merchant approves or revokes them, or edits the price list, here
+// or in the admin's tab) the lines bought once are put at the prices this shopper is shown now.
+const cart = useStorefrontCartStore()
+watch(() => [channelId.value, trade.discount.value] as const, ([id, pct]) => {
+  cart.followTradeDiscount(id, pct, storefrontProducts(commerce.products, id))
+}, { immediate: true })
+// An approved trade buyer is offered no plan (plansOfferedTo), whatever their discount: a subscription
+// put in the cart before they signed in, or before they were approved, is bought once instead.
+watch(() => [channelId.value, !!trade.buyer.value] as const, ([id, isBuyer]) => {
+  if (isBuyer) cart.buyOnce(id, storefrontProducts(commerce.products, id))
+}, { immediate: true })
 
 /** After the store-change note goes, the keyboard moves to the page's heading. */
 function focusPageHeading(): void {

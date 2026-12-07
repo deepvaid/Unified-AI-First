@@ -37,6 +37,7 @@ const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { useChatbotStore } = await import('@/stores/useChatbot')
 const { useSubscriptionsStore } = await import('@/stores/useSubscriptions')
 const { useSizeChartsStore } = await import('@/stores/useSizeCharts')
+const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { DEMO_STORES } = await import('@/storefront/demoStores')
@@ -67,7 +68,7 @@ function startApp(saved: Record<string, string> = {}) {
     channels: useSalesChannelsStore(), commerce: useCommerceStore(), extras: useProductExtrasStore(), themes: useStoreThemesStore(),
     content: useStoreContentStore(), nav: useStoreNavigationStore(), storeCampaigns: useStoreCampaignsStore(), merch: useMerchandisingStore(),
     chatbot: useChatbotStore(), subscriptions: useSubscriptionsStore(), sizeCharts: useSizeChartsStore(), cart: useStorefrontCartStore(),
-    demoStores: useDemoStores(),
+    trade: useTradeAccountsStore(), demoStores: useDemoStores(),
   }
 }
 type App = ReturnType<typeof startApp>
@@ -90,6 +91,9 @@ function storeOf(app: App, channelId: string) {
     plans: app.subscriptions.plans.filter((plan) => plan.channelId === channelId),
     contracts: app.subscriptions.contracts.filter((contract) => contract.channelId === channelId),
     sizeCharts: app.sizeCharts.chartsForChannel(channelId),
+    // A store's price lists name it by id (seeded) or by its sales channel's name (made on the price list form).
+    priceLists: app.extras.pricingConfigurations.filter((p) => (p.channelId ? p.channelId === channelId : !!channel && p.salesChannel === channel.name)),
+    trade: { settings: app.trade.settingsFor(channelId), applications: app.trade.applicationsFor(channelId) },
   })
 }
 

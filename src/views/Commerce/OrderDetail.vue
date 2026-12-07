@@ -137,6 +137,8 @@ const infoGrid = computed(() => order.value ? [
   { label: 'Email', value: order.value.customer.email },
   { label: 'Sales Channel', value: order.value.salesChannel },
   { label: 'Phone', value: order.value.phone },
+  // A trade buyer's own purchase order number, when they gave one at checkout.
+  ...(order.value.poNumber ? [{ label: 'PO Number', value: order.value.poNumber }] : []),
 ] : [])
 
 // ── Address editing (small drawers) ───────────────────────────────

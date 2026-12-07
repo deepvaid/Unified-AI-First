@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref } from 'vue'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -60,13 +61,20 @@ const money = (decimal: string | undefined) => {
   return storefront.formatMoney(parseDecimal(decimal, currency) ?? priceOf(product.value, currency))
 }
 
-/** The chosen variant's price, or the card's until one is chosen. */
+/**
+ * The chosen variant's price, or the card's until one is chosen. At an approved trade
+ * buyer's price it reads "Trade price", with the store's usual price struck through
+ * where a sale's "was" price would be, as on the card.
+ */
 const price = computed(() => {
   if (!product.value) return null
   const v = variant.value
-  if (!v) return cardPrice(product.value)
+  const shown = v ? { price: v.price, from: false } : cardPrice(product.value)
+  const usual = retailPriceFor(product.value, shown.price)
+  if (usual) return { price: shown.price, compareAt: usual, from: shown.from, trade: true }
+  if (!v) return { ...shown, trade: false }
   const compare = v.compareAtPrice || product.value.compareAtPrice
-  return { price: v.price, compareAt: compare && Number.parseFloat(compare) > Number.parseFloat(v.price) ? compare : undefined, from: false }
+  return { price: v.price, compareAt: compare && Number.parseFloat(compare) > Number.parseFloat(v.price) ? compare : undefined, from: false, trade: false }
 })
 
 const photo = computed(() => {
@@ -189,7 +197,8 @@ defineExpose({ start })
           <p v-if="stage === 'added' && line" class="sf-qa__line">{{ line }}</p>
           <p v-if="price" class="sf-qa__price">
             <template v-if="price.compareAt">
-              <span class="sf-qa__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+              <span v-if="price.trade"><span class="sf-qa__trade">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+              <span v-else class="sf-qa__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
               <s class="sf-qa__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
             </template>
             <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -314,6 +323,13 @@ defineExpose({ start })
 .sf-qa__was {
   color: var(--sf-muted, #66625c);
   font-weight: 400;
+}
+
+/* An approved trade buyer's price: "Trade price" in the muted colour before it. */
+.sf-qa__trade {
+  color: var(--sf-muted, #66625c);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .sf-qa__details {

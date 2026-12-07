@@ -40,6 +40,41 @@ store; the merchant sees it all, runs a campaign, and switches on search and rec
 | 11 | Admin, then store | **Merchandising › Synonyms › Add new**: `knackered` leads to `energy`. Search **knackered** on the store. | "Change a rule, and the store follows at once." |
 | 12 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Northfold**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store: its look, products, pages and campaigns. One click makes Vitaheal a copy of Northfold, in dollars. Its plans are paused, its subscribers keep their subscriptions, and orders stay. Restore puts Vitaheal back, theme included. It is in the Settings tab too." |
 
+## Trade accounts
+
+A second story, about five minutes, for a product manager or a prospect who sells to other
+businesses: a business applies, the team approves it, and the buyer orders at trade prices. It is
+not in the film. Start from a restored store, with the store in one tab and the admin in another.
+
+Applying, the review queue, approval and trade prices are in the product requirements. Quick
+order, order again, the PO number, the minimum order and bank transfer go beyond them and are
+shown as a proposal. No emails are sent: the applicant reads every answer on their account page.
+
+| # | Where | Do | Say |
+|---|---|---|---|
+| T1 | Store, footer | If the store tab is signed in (after the checkout in step 4), sign out on the account page first. Press **Trade accounts**. Fill in the form as a new business, with an email you have not used here. Phone and tax ID are required. Tick the trade terms and press **Send application**. | "A gym, a clinic or a shop applies on the store. No password: they sign in with a code." |
+| T2 | Admin | The bell has the new application, and **CDP › Wholesale Applications** shows how many are waiting. Open the page: it is first under **Pending**. Open it. | "The team sees who applied and for which business, and is warned if the same business applied before." |
+| T3 | Admin, the application | Press **Approve**. Keep **Wholesale** as the customer group and press **Approve**. | "Approving puts the buyer in a customer group. The store's price list for that group gives 30% off." |
+| T4 | Store, account | Open the account page: it says **Trade prices are on**. Open any product. | "The same store, now at their prices, with the usual price beside it." |
+| T5 | Store, Quick order | Press **Quick order**. Type 5 beside an Electrolytes flavour: the page says how much is missing to reach $250. Make it 15 and press **Add to cart**, then **Checkout**. | "One page for the whole order. The store's minimum for trade orders is checked here and at checkout." |
+| T6 | Store, checkout | Type a **PO number**. Choose **Bank transfer** and press **Place order**. | "Their own purchase order number goes on the order. Bank transfer is offered to approved buyers only, and the order ships once the money has arrived." |
+| T7 | Store, then admin | On the confirmation press **the order in Commerce**: it opens in a new tab. (An admin tab that was already open lists it under **Commerce › Orders › Sales Orders** once reloaded.) | "It is tagged Wholesale, has the PO number in its details, and waits for the transfer." |
+
+- **A shorter path:** skip T1 to T3 and sign in on the store as `hannah.whitfield@example.com`
+  (any six digits as the code). She is already approved.
+- **Order again:** on the buyer's account page open a past order and press **Order again**.
+- **A question first:** on an application press **Request info** instead. The applicant answers on
+  their account page, and the application comes back to **Pending**.
+- **Taking it back:** on an approved application, the menu has **Revoke trade access**. The buyer
+  sees the usual prices again.
+- **An order they emailed in:** Commerce › Orders › Draft Orders › **New Draft Order**, choose
+  **Vitaheal (demo)** as the sales channel, press **Create New Contact** and type the buyer's
+  email, add the lines at their trade price, press **Mark as Paid**. The order is the store's and
+  is tagged Wholesale. It shows in the admin only, not on the buyer's account page.
+- **The store's rules:** the store's **Trade accounts** page (in the store editor, under
+  **Selling**) has the switch, the required fields,
+  the terms, the minimum order and bank transfer.
+
 ## More to show if they ask
 
 - **A wrong code:** type `NOPE`, or `BLACK25` (ended). Each says why.

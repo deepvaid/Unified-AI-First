@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { money, sum, parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { MAX_QTY, addLine, lineKey, pruneLines } from '@/storefront/cart'
-import type { CartLine } from '@/storefront/cart'
+import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines } from '@/storefront/cart'
+import type { CartLine, PricedProduct } from '@/storefront/cart'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Product, ProductVariant } from './useCommerce'
 
@@ -17,11 +17,22 @@ export type { CartLine }
 const KEY = 'mp.storefront.cart.v1'
 /** The discount code the shopper applied, per store. Beside the cart, and emptied with it. */
 const CODE_KEY = 'mp.storefront.code.v1'
+/** The trade discount each store's lines are priced at, per store. Beside the cart; absent for a store priced as usual. */
+const TRADE_KEY = 'mp.storefront.cart-trade.v1'
 
 function readCodes(): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(CODE_KEY) ?? '{}')
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function readTrade(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(TRADE_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {}
   } catch {
     return {}
   }
@@ -154,6 +165,56 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     else delete codes.value[channelId]
   }
 
+  // ── Trade prices ─────────────────────────────────────────────────
+  // A line keeps its price as added. So when the shopper's trade discount on a
+  // store is not the one its lines were priced at (they signed in or out, their
+  // trade account was approved or revoked, the price list changed), the lines
+  // bought once are put at the prices the shopper is shown now. What the lines
+  // are priced at is kept beside the cart, so a reload cannot leave trade prices
+  // with a shopper who lost them. A shopper who never had a discount is never
+  // re-priced: their lines stay as added.
+  const tradePricedAt = ref<Record<string, number>>(readTrade())
+  watch(tradePricedAt, (value) => {
+    try {
+      sessionStorage.setItem(TRADE_KEY, JSON.stringify(value))
+    } catch {
+      // Storage blocked: the cart is still re-priced for this page view.
+    }
+  }, { deep: true })
+
+  /** `pct` is the shopper's trade discount on the store now (0: none); `products` the store's products as that shopper is shown them. */
+  function followTradeDiscount(channelId: string, pct: number, products: readonly PricedProduct[]): void {
+    if ((tradePricedAt.value[channelId] ?? 0) === pct) return
+    if (linesFor(channelId).length) carts.value[channelId] = repriceLines(linesFor(channelId), products)
+    if (pct) tradePricedAt.value[channelId] = pct
+    else delete tradePricedAt.value[channelId]
+  }
+
+  /**
+   * An approved trade buyer is offered no plan, so a subscription put in the cart
+   * before they signed in is bought once instead, at the price they are shown
+   * (`boughtOnce`). `products` as that shopper is shown them.
+   */
+  function buyOnce(channelId: string, products: readonly PricedProduct[]): void {
+    const lines = linesFor(channelId)
+    if (lines.some((line) => line.plan)) carts.value[channelId] = boughtOnce(lines, products)
+  }
+
+  // ── Order again ──────────────────────────────────────────────────
+  // What an "Order again" could not put back in the cart, for the cart page to
+  // say once. Remembered for this page view only.
+  const unavailable = ref<Record<string, string[]>>({})
+
+  /** The names of the lines that can no longer be bought; none clears the note. */
+  function noteUnavailable(channelId: string, names: string[]): void {
+    if (names.length) unavailable.value[channelId] = names
+    else delete unavailable.value[channelId]
+  }
+
+  function unavailableFor(channelId: string): string[] {
+    return unavailable.value[channelId] ?? []
+  }
+
   function count(channelId: string): number {
     return linesFor(channelId).reduce((n, l) => n + l.qty, 0)
   }
@@ -162,5 +223,8 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     return sum(linesFor(channelId).map((l) => lineTotal(l, currency)), currency)
   }
 
-  return { carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode }
+  return {
+    carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode,
+    followTradeDiscount, buyOnce, noteUnavailable, unavailableFor,
+  }
 })

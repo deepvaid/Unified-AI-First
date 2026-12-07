@@ -45,6 +45,8 @@ seed (not of the showcase store as it is now):
 - its campaigns, search rules (synonyms, redirects, pinned results) and recommendation engines;
 - its chatbot settings and the assistant profile the chatbot answers with;
 - its subscription plans, size charts and checkout profile;
+- its trade account settings and the price lists that give a customer group its prices (Vitaheal
+  only so far: `StoreSnapshot.trade`);
 - its currency and locale.
 
 Do not confuse the library with the store's own themes. The **Themes installed** table on a
@@ -85,8 +87,8 @@ Everything under `src/storefront/` is pure TypeScript with relative `.ts` import
 | `card` | How the theme shows in the library: `name`, `version`, `kind`, `description`, `thumbnail` (`<photoDir>/theme.jpg`). |
 | `packShot` | The drawing a product saved without photos gets (`garment`, `box`). Absent: a can. |
 | `legacyHomeIds` | Vitaheal only: the variant and collection ids it had before the id blocks existed. |
-| `build(ctx)` | Returns the `StoreSnapshot` for one store: theme, market, products, collections, chrome, menus, content, blog settings, campaigns, merchandising, chatbot, plans, size charts and checkout. |
-| `history(ctx)` | What happened before the demo: subscriptions and earlier chats. Seeded on the home channel only, never cloned. |
+| `build(ctx)` | Returns the `StoreSnapshot` for one store: theme, market, products, collections, chrome, menus, content, blog settings, campaigns, merchandising, chatbot, plans, size charts and checkout, and `trade` (trade account settings and price lists) for a store that takes trade accounts. |
+| `history(ctx)` | What happened before the demo: subscriptions, earlier chats and trade account applications. Seeded on the home channel only, never cloned. |
 
 `snapshotFor(channel, blueprintId, today)` builds a snapshot once per store, blueprint and day and
 hands every caller its own deep copy, so a caller may put it straight into reactive state.
@@ -141,6 +143,10 @@ Every installed id is at least `INSTALL_ID_FLOOR` (20000). The first store made 
 `ctx.prefix`: the blueprint id at home, `<channelId>--<blueprintId>` elsewhere (the theme of
 `test-garage` running Torqline is `theme-test-garage--torqline`).
 
+A seeded price list takes its id from the product block (`ctx.ids.product(n)`: 2001 for Vitaheal's
+Wholesale list at home). Price list ids only need to be unique among price lists, and a new one
+made on the price list form gets the highest id plus one.
+
 An id kept by history (a subscription to product 2001) points at nothing after another theme is
 applied, never at another store's product. Every link inside a blueprint (theme sections, menus,
 chrome, pages, chatbot, search pins) is built from the products that blueprint creates, so links
@@ -173,6 +179,9 @@ writes nothing and keeps following its seed.
 | `conversations.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
 | `plans.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans. | The theme's come in, the store's own are paused | Back as seeded |
 | `subscriptions.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold. | Kept | Back as seeded |
+| `price-lists.v1` | [useProductExtras.ts](../../src/stores/useProductExtras.ts) | The store's price lists (Products › Price lists): the ones the theme seeds, which name the store by id, and any made for its sales channel by name. Other channels' price lists are not kept. | Replaced | Replaced |
+| `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
+| `trade-applications.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them. | Kept | Back as seeded |
 
 Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
 blog settings ([useStoreContent.ts](../../src/stores/useStoreContent.ts)), menus
@@ -197,6 +206,7 @@ store.
 |---|---|---|
 | `mp.storefront.cart.v1` | The cart's lines. | Emptied. Every storefront page names what was taken out until the shopper dismisses it or adds something (`noticeFor`, `StorefrontStoreChanged`, kept in memory only). |
 | `mp.storefront.code.v1` | The discount code applied in the cart. | Emptied with the cart. |
+| `mp.storefront.cart-trade.v1` | The trade discount the cart's lines are priced at (absent: the usual prices). The cart re-prices its lines when the signed-in shopper's discount is not this one (`followTradeDiscount`). | Kept; the emptied cart has nothing to re-price. |
 | `mp.storefront.shopper.v1` | The signed-in shopper's email. | Kept. |
 | `mp.storefront.vehicle.v1` | The shopper's vehicle on an auto parts store. | Forgotten. |
 
@@ -228,7 +238,15 @@ store.
 
 | Replaced | Kept | Cleared |
 |---|---|---|
-| The published theme (the merchant's other themes stay, as drafts). Currency and locale. Products, collections, menus, pages, header and footer. Campaigns, search rules and recommendation engines. Chatbot settings and assistant profile. Size charts. Plans: the theme's come in, plans an earlier theme brought go, and the store's own plans (seeded or made in it) stay listed, paused and no longer preselected. | Orders. Subscribers. Chats. The chatbot's id and whether it is on. The Merchandise Cloud connection. Theme drafts and copies. Campaign announcement emails. | The cart, with a notice naming what was taken out. The shopper's vehicle. |
+| The published theme (the merchant's other themes stay, as drafts). Currency and locale. Products, collections, menus, pages, header and footer. Campaigns, search rules and recommendation engines. Chatbot settings and assistant profile. Size charts. Trade account settings and the store's price lists. Plans: the theme's come in, plans an earlier theme brought go, and the store's own plans (seeded or made in it) stay listed, paused and no longer preselected. | Orders. Subscribers. Trade account applications. Chats. The chatbot's id and whether it is on. The Merchandise Cloud connection. Theme drafts and copies. Campaign announcement emails. | The cart, with a notice naming what was taken out. The shopper's vehicle. |
+
+An approved trade buyer stays one when a theme without trade accounts is applied (Northfold on
+Vitaheal, say), because applications are kept. They still have Quick order, checkout still names
+their business, and their orders are tagged Wholesale. But the theme brings no price list, no
+minimum order and no bank transfer, so they pay the usual prices, and Quick order and checkout say
+plain prices, not trade prices. The same holds on a store that switches "Take trade account
+applications" off: that switch stops new applications and removes the apply links, not the access
+of buyers already approved. Restore brings everything back.
 
 `applyPreview(channelId, blueprintId)` lists what Apply does, for the confirm dialog
 (`applySummary`). Applying Northfold to Vitaheal reads:
@@ -259,7 +277,7 @@ record, reseeds every part, then puts back what only a restore touches (`restore
   connected, a created store as it was made);
 - the theme as seeded, with its drafts and copies removed;
 - the chatbot's settings, with its storefront chats removed;
-- the subscribers as seeded;
+- the subscribers and the trade account applications as seeded;
 - the store's campaign announcement emails removed.
 
 The cart is emptied and the vehicle forgotten. Orders stay. Every key the store kept is gone
@@ -372,6 +390,14 @@ thumbnail and that the file exists.
 | [themeSummary.test.ts](../../tests/storefront/themeSummary.test.ts) | The words of the Apply and Restore dialogs and the Review step. |
 | [createdStores.test.ts](../../tests/storefront/createdStores.test.ts) | The created-stores key, slots and `storeKeys`. |
 | [northfoldDemo.test.ts](../../tests/storefront/northfoldDemo.test.ts), [torqlineDemo.test.ts](../../tests/storefront/torqlineDemo.test.ts) | Each store's reference tables: prices, sold-out sizes, size charts, fitment. |
+
+Trade accounts have their own suite, `npm run test:b2b`:
+[tradeAccountsApp.test.ts](../../tests/b2b/tradeAccountsApp.test.ts) checks the three keys above
+across tabs, Apply and Restore, [vitahealTrade.test.ts](../../tests/b2b/vitahealTrade.test.ts)
+checks Vitaheal's trade seed at home and in a copy, and
+[tradeStorefrontApp.test.ts](../../tests/b2b/tradeStorefrontApp.test.ts) checks the shopper's side:
+who is shown trade prices, the cart following them, and the Wholesale tag and PO number on an
+order, in the tab that placed it and after a reload.
 
 ## Add a fourth store in six steps
 

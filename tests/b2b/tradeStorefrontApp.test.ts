@@ -1,0 +1,267 @@
+// Trade accounts as a store's shopper pages run them: who is shown trade prices
+// (storefrontProducts, from the email signed in on the tab), who is offered a
+// subscription plan, the cart following the buyer's discount, and the order an
+// approved buyer places, which carries the Wholesale tag and the PO number in the
+// tab that placed it and in a tab that opens later (orders are rebuilt from the
+// saved checkout session). The stores import each other with '@/', so the resolve
+// hook is registered first.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+import { setMaxListeners } from 'node:events'
+
+register('../support/appImports.mjs', import.meta.url)
+
+function memoryStorage(memory: Map<string, string>) {
+  return {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => { memory.set(key, String(value)) },
+    removeItem: (key: string) => { memory.delete(key) },
+    key: (index: number) => [...memory.keys()][index] ?? null,
+    get length() { return memory.size },
+    clear: () => memory.clear(),
+  }
+}
+
+/** What the browser keeps for every tab, and what one tab keeps for itself. */
+const browser = new Map<string, string>()
+const tab = new Map<string, string>()
+const localStorage = memoryStorage(browser)
+// The Maropay store reads `window.localStorage` and keeps a clock; neither needs a real timer here.
+const window = Object.assign(new EventTarget(), { localStorage, setInterval: () => 0 })
+setMaxListeners(0, window)
+Object.assign(globalThis, { localStorage, sessionStorage: memoryStorage(tab), window })
+
+const { createPinia, setActivePinia } = await import('pinia')
+const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useMaropayStore } = await import('@/stores/useMaropay')
+const { useProductExtrasStore } = await import('@/stores/useProductExtras')
+const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
+const { useStorefrontShopperStore } = await import('@/stores/useStorefrontShopper')
+const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
+const { storefrontProducts } = await import('@/views/Storefront/storefrontCatalog')
+const { plansOfferedTo, storefrontTrade, tradeDiscountOn } = await import('@/views/Storefront/storefrontTrade')
+const { retailPriceOf } = await import('@/b2b/pricing')
+const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
+const { money } = await import('@/maropay/money')
+const { storefrontOffer } = await import('@/maropay/storefront')
+const { VITAHEAL_PLANS, VITAHEAL_TRADE_BUYER_EMAIL } = await import('@/storefront/vitahealDemo')
+const { linePlan } = await import('@/subscriptions/plans')
+
+const VH = 'vitaheal-demo'
+const SAMPLE_SHOPPER = 'ava.brown@example.com'
+
+/** A tab opening in the browser as it is now: `sameTab` keeps the tab's own storage (a reload), else it is a new tab. */
+function openTab(sameTab = false) {
+  if (!sameTab) tab.clear()
+  setActivePinia(createPinia())
+  return {
+    commerce: useCommerceStore(), maropay: useMaropayStore(), extras: useProductExtrasStore(), cart: useStorefrontCartStore(),
+    shopper: useStorefrontShopperStore(), trade: useTradeAccountsStore(),
+  }
+}
+type Tab = ReturnType<typeof openTab>
+
+const sold = (app: Tab) => storefrontProducts(app.commerce.products, VH)
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('only the approved trade buyer signed in on the tab is shown trade prices; everyone else sees the usual ones', () => {
+  browser.clear()
+  const app = openTab()
+  const usual = sold(app)
+  assert.ok(usual.length > 0)
+  assert.equal(tradeDiscountOn(VH), 0)
+  assert.ok(usual.every((p) => retailPriceOf(p) === null), 'nobody signed in')
+
+  // The checkout's sample shopper is no trade buyer: a test payment signs the tab in as them.
+  app.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.equal(tradeDiscountOn(VH), 0)
+  assert.deepEqual(sold(app).map((p) => p.price), usual.map((p) => p.price))
+
+  // An email with an application still in review is not one either.
+  app.shopper.signIn(VH, 'marcus.reed@example.com')
+  assert.equal(tradeDiscountOn(VH), 0)
+
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL.toUpperCase())
+  assert.equal(tradeDiscountOn(VH), 30)
+  const trade = sold(app)
+  assert.deepEqual(trade.map((p) => p.id), usual.map((p) => p.id), 'the same products, in the same order')
+  for (const [i, product] of trade.entries()) {
+    const before = usual[i]!
+    assert.equal(retailPriceOf(product), before.price, product.name)
+    assert.equal(Number(product.price), Math.round(Number(before.price) * 70) / 100, product.name)
+    assert.deepEqual(product.detail?.variantsList.map((v) => retailPriceOf(v)), before.detail?.variantsList.map((v) => v.price), product.name)
+  }
+  // The store's own products are never changed: the admin still reads the usual prices.
+  assert.deepEqual(app.commerce.products.filter((p) => p.channelIds?.includes(VH)).map((p) => retailPriceOf(p)), usual.map(() => null))
+  // The buyer's prices are for this store only.
+  assert.equal(tradeDiscountOn('northfold-demo'), 0)
+
+  // Signing out, the merchant revoking the account, or pausing the price list: usual prices again.
+  app.shopper.signOut(VH)
+  assert.deepEqual(sold(app).map((p) => p.price), usual.map((p) => p.price))
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(tradeDiscountOn(VH), 30)
+  const list = app.extras.pricingConfigurations.find((p) => p.channelId === VH)!
+  const { id: _, productCount: _count, channelId: _channel, ...input } = list
+  app.extras.updatePricingConfiguration(list.id, { ...input, status: 'Draft' })
+  assert.equal(tradeDiscountOn(VH), 0)
+  app.extras.updatePricingConfiguration(list.id, { ...input, status: 'Active' })
+  assert.equal(tradeDiscountOn(VH), 30)
+  assert.ok(app.trade.revoke(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id))
+  assert.equal(tradeDiscountOn(VH), 0)
+  assert.deepEqual(sold(app).map((p) => p.price), usual.map((p) => p.price))
+})
+
+test('what the pages read as `trade`: the store’s settings, the buyer, their discount, and bank transfer for the buyer alone', () => {
+  browser.clear()
+  const app = openTab()
+  const trade = storefrontTrade(() => VH)
+  assert.equal(trade.settings.value.enabled, true)
+  assert.equal(trade.settings.value.minOrder, 250)
+  assert.deepEqual([trade.buyer.value, trade.discount.value, trade.bankTransfer.value], [undefined, 0, false])
+  app.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.deepEqual([trade.buyer.value, trade.discount.value, trade.bankTransfer.value], [undefined, 0, false])
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(trade.buyer.value?.applicant.email, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.deepEqual([trade.discount.value, trade.bankTransfer.value], [30, true])
+  // The store switches bank transfer off: the buyer keeps their prices and loses that way to pay.
+  app.trade.saveSettings(VH, { ...app.trade.settingsFor(VH), bankTransfer: false })
+  assert.deepEqual([trade.discount.value, trade.bankTransfer.value], [30, false])
+  // A store without trade accounts: off, and nobody is a buyer there.
+  const elsewhere = storefrontTrade(() => 'northfold-demo')
+  assert.deepEqual([elsewhere.settings.value.enabled, elsewhere.buyer.value, elsewhere.discount.value, elsewhere.bankTransfer.value], [false, undefined, 0, false])
+})
+
+test('an approved trade buyer is offered no subscription plan, so a plan’s discount never stacks on a trade price', () => {
+  browser.clear()
+  const app = openTab()
+  const productId = VITAHEAL_PLANS[0]!.productIds[0]!
+  const offered = plansOfferedTo(VH, productId).map((p) => p.id)
+  assert.ok(offered.length > 0, 'the product is sold on a plan')
+  app.shopper.signIn(VH, SAMPLE_SHOPPER)
+  assert.deepEqual(plansOfferedTo(VH, productId).map((p) => p.id), offered)
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.deepEqual(plansOfferedTo(VH, productId), [])
+  app.shopper.signOut(VH)
+  assert.deepEqual(plansOfferedTo(VH, productId).map((p) => p.id), offered)
+})
+
+test('the cart follows the buyer’s discount: lines bought once are re-priced when it changes, and only then', async () => {
+  browser.clear()
+  const app = openTab()
+  const follow = () => app.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(app))
+  const product = sold(app).find((p) => !p.detail?.options.length)!
+  const usual = product.price
+  const tradePrice = (Math.round(Number(usual) * 70) / 100).toFixed(2)
+
+  // Nobody signed in: a line keeps the price it was added at, even after the store's price moves.
+  app.cart.add(VH, product, 2)
+  follow()
+  assert.equal(app.cart.linesFor(VH)[0]!.price, usual)
+  app.cart.carts[VH]![0]!.price = '1.00'
+  follow()
+  assert.equal(app.cart.linesFor(VH)[0]!.price, '1.00', 'no discount, before or after: nothing is re-priced')
+  app.cart.carts[VH]![0]!.price = usual
+
+  // The buyer signs in: the same line, at their price.
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  follow()
+  assert.deepEqual(app.cart.linesFor(VH).map((l) => [l.productId, l.price, l.qty]), [[product.id, tradePrice, 2]])
+  // What they add from now on comes at the trade price already.
+  app.cart.add(VH, sold(app).find((p) => p.id === product.id)!, 1)
+  assert.deepEqual(app.cart.linesFor(VH).map((l) => [l.price, l.qty]), [[tradePrice, 3]])
+
+  // A reload while the merchant revokes the account: the tab comes back to a shopper without a discount,
+  // and the cart, which remembers what its lines were priced at, puts them back at the usual price.
+  await settle()
+  const reloaded = openTab(true)
+  assert.equal(reloaded.shopper.emailFor(VH), VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.deepEqual(reloaded.cart.linesFor(VH).map((l) => l.price), [tradePrice])
+  assert.ok(reloaded.trade.revoke(reloaded.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id))
+  reloaded.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(reloaded))
+  assert.deepEqual(reloaded.cart.linesFor(VH).map((l) => [l.price, l.qty]), [[usual, 3]])
+})
+
+test('a subscription put in the cart before the buyer signed in is bought once, at their price, and their order is a trade order only', () => {
+  browser.clear()
+  const app = openTab()
+  const plan = VITAHEAL_PLANS[0]!
+  const product = sold(app).find((p) => p.id === plan.productIds[0])!
+  const usual = product.price
+  // Signed out: one bought once, and two on the plan at its price per delivery.
+  app.cart.add(VH, product, 1)
+  app.cart.add(VH, product, 2, { plan: linePlan(plan), price: '1.00' })
+  assert.deepEqual(app.cart.linesFor(VH).map((l) => [l.plan?.id ?? null, l.qty]), [[null, 1], [plan.id, 2]])
+
+  // The buyer signs in: what the layout's two watchers do.
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.deepEqual(plansOfferedTo(VH, product.id), [])
+  app.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(app))
+  app.cart.buyOnce(VH, sold(app))
+  const tradePrice = sold(app).find((p) => p.id === product.id)!.price
+  assert.equal(tradePrice, (Math.round(Number(usual) * 70) / 100).toFixed(2))
+  const lines = app.cart.linesFor(VH)
+  assert.deepEqual(lines.map((l) => [l.productId, l.price, l.qty]), [[product.id, tradePrice, 3]], 'one line, bought once, at the trade price')
+  assert.ok(lines.every((l) => !l.plan))
+
+  const amount = money(Math.round(Number(tradePrice) * 100) * 3, 'USD')
+  const lineItems = lines.map((l) => ({ product: l.name, sku: l.sku, qty: l.qty, price: l.price, productId: l.productId, ...(l.plan ? { plan: l.plan } : {}) }))
+  const started = app.maropay.startCheckout({
+    channelId: VH, methodId: 'card', flow: 'success', amount, customer: { name: 'Hannah Whitfield', email: VITAHEAL_TRADE_BUYER_EMAIL }, lineItems, trade: true,
+  })
+  assert.ok(started.ok)
+  const paid = app.maropay.confirmCheckout(started.value.id)
+  assert.ok(paid.ok)
+  assert.deepEqual(app.commerce.orders.find((o) => o.id === paid.value.session.order!.id)!.tags, [TRADE_ORDER_TAG])
+})
+
+test('an approved buyer’s order: paid by bank transfer, tagged Wholesale with its PO number, in this tab and in one opened later', async () => {
+  browser.clear()
+  const app = openTab()
+  app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)
+  const buyer = app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!
+  const product = sold(app).find((p) => !p.detail?.options.length)!
+  const amount = money(Math.round(Number(product.price) * 100) * 20, 'USD')
+  const lineItems = [{ product: product.name, sku: product.sku, qty: 20, price: product.price, productId: product.id }]
+  const customer = { name: 'Hannah Whitfield', email: buyer.applicant.email }
+
+  // Any other shopper: the store's own methods, and no bank transfer.
+  assert.equal(storefrontOffer(app.maropay.state, VH, amount).methods.some((m) => m.id === 'bank_deposit'), false)
+  const refused = app.maropay.startCheckout({ channelId: VH, methodId: 'bank_deposit', flow: 'manual', amount, customer, lineItems })
+  assert.equal(refused.ok, false)
+
+  const offered = storefrontOffer(app.maropay.state, VH, amount, { tradeBankTransfer: true }).methods.find((m) => m.id === 'bank_deposit')
+  assert.equal(offered?.label, 'Bank transfer')
+  const started = app.maropay.startCheckout({
+    channelId: VH, methodId: 'bank_deposit', flow: 'manual', amount, customer, lineItems, tradeBankTransfer: true, trade: true, poNumber: 'PO-48213',
+  })
+  assert.ok(started.ok)
+  const step = app.maropay.confirmCheckout(started.value.id)
+  assert.ok(step.ok)
+  const orderId = step.value.session.order!.id
+  const order = app.commerce.orders.find((o) => o.id === orderId)!
+  assert.deepEqual(order.tags, [TRADE_ORDER_TAG])
+  assert.equal(order.poNumber, 'PO-48213')
+  assert.equal(order.customer.email, VITAHEAL_TRADE_BUYER_EMAIL, 'the buyer’s own order, not the sample shopper’s')
+  assert.equal(order.channelId, VH)
+  assert.equal(order.paymentMethod, 'Bank transfer')
+  assert.equal(order.paymentStatus, 'Pending')
+
+  // The merchant opens the order in another tab: it is rebuilt from the saved session, with both.
+  await settle()
+  const admin = openTab()
+  const rebuilt = admin.commerce.orders.find((o) => o.id === orderId)
+  assert.ok(rebuilt, 'the order is there after a reload')
+  assert.deepEqual(rebuilt.tags, [TRADE_ORDER_TAG])
+  assert.equal(rebuilt.poNumber, 'PO-48213')
+
+  // An order without the mark carries neither.
+  const plain = admin.maropay.startCheckout({ channelId: VH, methodId: 'card', flow: 'success', amount, customer: { name: 'Ava Brown', email: SAMPLE_SHOPPER }, lineItems })
+  assert.ok(plain.ok)
+  const paid = admin.maropay.confirmCheckout(plain.value.id)
+  assert.ok(paid.ok)
+  const usualOrder = admin.commerce.orders.find((o) => o.id === paid.value.session.order!.id)!
+  assert.deepEqual(usualOrder.tags, [])
+  assert.equal('poNumber' in usualOrder, false)
+})

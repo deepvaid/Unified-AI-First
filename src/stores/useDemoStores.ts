@@ -18,6 +18,7 @@ import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontVehicleStore } from '@/stores/useStorefrontVehicle'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
 import type { DemoStoreBlueprint, DemoStoreId, StoreSnapshot } from '@/storefront/demoStores'
@@ -83,6 +84,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useMerchandisingStore().reseedDemo(channelId)
     useChatbotStore().reseedDemo(channelId)
     useSubscriptionsStore().reseedDemo(channelId)
+    useTradeAccountsStore().reseedDemo(channelId)
     revision.value++
   }
 
@@ -108,15 +110,17 @@ export const useDemoStores = defineStore('demoStores', () => {
     useMerchandisingStore().attachDemo(channelId)
     useChatbotStore().attachDemo(channelId)
     useSubscriptionsStore().attachDemo(channelId)
+    useTradeAccountsStore().attachDemo(channelId)
     return true
   }
 
-  /** What only a restore puts back: the store's subscribers, chats, campaign emails and Merchandise Cloud connection as they were, and its theme without drafts. */
+  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, and its theme without drafts. */
   function restoreHistory(channelId: string): void {
     useSalesChannelsStore().restoreDemoHistory(channelId)
     useStoreThemesStore().restoreDemoHistory(channelId)
     useChatbotStore().restoreDemoHistory(channelId)
     useSubscriptionsStore().restoreDemoHistory(channelId)
+    useTradeAccountsStore().restoreDemoHistory(channelId)
     useCampaignsStore().restoreDemoHistory(channelId)
   }
 

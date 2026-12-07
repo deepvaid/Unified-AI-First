@@ -2,6 +2,8 @@
 // A product's price on a product page of the sections drawing. On sale: the price
 // in the theme's sale colour, the usual price struck through, and a "−25%" badge.
 // A screen reader hears "Sale price $88.00, Usual price $118.00, 25% off".
+// For an approved trade buyer (`trade`): "Trade price" over their price, in the
+// usual colour, with the store's usual price struck through and no badge.
 // Amounts arrive formatted the store's way (`formatMoney`).
 
 import { computed } from 'vue'
@@ -15,13 +17,16 @@ const props = withDefaults(defineProps<{
   percentOff?: number
   /** The variants differ in price and none is chosen: "From $34.00". */
   from?: boolean
+  /** `price` is an approved trade buyer's price, and `compareAt` the store's usual price. */
+  trade?: boolean
 }>(), {
   compareAt: '',
   percentOff: 0,
   from: false,
+  trade: false,
 })
 
-const now = computed(() => `${props.from ? 'From ' : ''}${props.price}`)
+const now = computed(() => `${props.from ? (props.trade ? 'from ' : 'From ') : ''}${props.price}`)
 
 /**
  * What a screen reader hears, as one sentence. The amounts are drawn in separate
@@ -29,17 +34,19 @@ const now = computed(() => `${props.from ? 'From ' : ''}${props.price}`)
  * spoken line is its own text and the drawn parts are hidden from it.
  */
 const spoken = computed(() => {
+  if (props.trade) return `Trade price ${now.value}${props.compareAt ? `, Usual price ${props.compareAt}` : ''}`
   if (!props.compareAt) return now.value
   return `Sale price ${now.value}, Usual price ${props.compareAt}${props.percentOff ? `, ${props.percentOff}% off` : ''}`
 })
 </script>
 
 <template>
-  <p class="sf-price" :class="{ 'is-sale': compareAt }">
+  <p class="sf-price" :class="{ 'is-sale': compareAt && !trade }">
     <span class="sf-price__sr">{{ spoken }}</span>
+    <span v-if="trade" class="sf-price__trade" aria-hidden="true">Trade price</span>
     <span class="sf-price__now" aria-hidden="true">{{ now }}</span>
     <s v-if="compareAt" class="sf-price__was" aria-hidden="true">{{ compareAt }}</s>
-    <span v-if="compareAt && percentOff" class="sf-price__badge" aria-hidden="true">−{{ percentOff }}%</span>
+    <span v-if="compareAt && percentOff && !trade" class="sf-price__badge" aria-hidden="true">−{{ percentOff }}%</span>
   </p>
 </template>
 
@@ -59,6 +66,15 @@ const spoken = computed(() => {
 
 .sf-price__now {
   font-weight: 500;
+}
+
+/* "Trade price" on a line of its own, over the price. */
+.sf-price__trade {
+  flex-basis: 100%;
+  color: var(--sf-muted, #66625c);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
 }
 
 .is-sale .sf-price__now {

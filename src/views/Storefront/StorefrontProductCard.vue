@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { hasPriceRange, lowestPrice } from '@/storefront/catalog'
@@ -10,14 +11,22 @@ import { CATEGORY_ICONS, inStock, priceOf, productHandle } from './storefrontCat
 // A product in a grid (home, collections, "You may also like"). A product with
 // pictures shows its first, and its second while the card is hovered or focused;
 // one whose variants differ in price shows the lowest after "From". Products
-// without either look as they always did.
+// without either look as they always did. An approved trade buyer's products come
+// at their trade price (storefrontProducts): the card says "Trade price" and
+// strikes the usual price through.
 
 const props = defineProps<{ product: Product }>()
 const storefront = inject(STOREFRONT)!
 const priceRange = computed(() => hasPriceRange(props.product))
-const price = computed(() => {
+const money = (decimal: string) => {
   const currency = storefront.currency.value
-  return storefront.formatMoney(parseDecimal(lowestPrice(props.product), currency) ?? priceOf(props.product, currency))
+  return storefront.formatMoney(parseDecimal(decimal, currency) ?? priceOf(props.product, currency))
+}
+const price = computed(() => money(lowestPrice(props.product)))
+/** The usual price, when the card shows a trade price. */
+const usual = computed(() => {
+  const retail = retailPriceFor(props.product, lowestPrice(props.product))
+  return retail ? money(retail) : ''
 })
 const image = computed(() => props.product.imageUrls?.[0])
 const secondImage = computed(() => props.product.imageUrls?.[1])
@@ -34,7 +43,12 @@ const subtitle = computed(() => props.product.detail?.subtitle.trim())
     </span>
     <span v-if="subtitle" class="sf-card__subtitle">{{ subtitle }}</span>
     <span class="sf-card__name">{{ product.name }}</span>
-    <span class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
+    <span v-if="usual" class="sf-card__price">
+      <span class="sf-card__trade">Trade price</span>
+      {{ priceRange ? 'from ' : '' }}{{ price }}
+      <s class="sf-card__was"><span class="sf-card__sr">Usual price </span>{{ usual }}</s>
+    </span>
+    <span v-else class="sf-card__price"><template v-if="priceRange">From </template>{{ price }}</span>
   </StorefrontAnchor>
 </template>
 
@@ -119,5 +133,30 @@ const subtitle = computed(() => props.product.detail?.subtitle.trim())
 .sf-card__price {
   font-size: 15px;
   font-weight: 600;
+}
+
+/* A trade buyer's card: "Trade price" over the price, the usual price struck through beside it. */
+.sf-card__trade {
+  display: block;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.sf-card__was {
+  margin-left: 6px;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.sf-card__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 </style>

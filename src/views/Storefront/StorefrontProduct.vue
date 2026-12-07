@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { toHandle } from '@/stores/useProductExtras'
 import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
-import { useSubscriptionsStore } from '@/stores/useSubscriptions'
-import { toDecimal } from '@/maropay/money'
+import { parseDecimal, toDecimal } from '@/maropay/money'
+import { retailPriceOf } from '@/b2b/pricing'
 import { hasPriceRange } from '@/storefront/catalog'
 import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -16,6 +16,7 @@ import StorefrontProductCard from './StorefrontProductCard.vue'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, inStock, priceOf, productFromHandle, relatedProducts, storefrontProducts } from './storefrontCatalog'
+import { plansOfferedTo } from './storefrontTrade'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { recommendFor, recommendationHeading } from '@/storefront/search'
 import StorefrontProductPage from './product/StorefrontProductPage.vue'
@@ -23,6 +24,8 @@ import StorefrontProductPage from './product/StorefrontProductPage.vue'
 // A product page (/products/:handle). Everything below the price follows the
 // store's payment setup in Store › Payments: instalment lines for approved buy
 // now, pay later methods, express buttons, and the methods the store accepts.
+// An approved trade buyer sees their trade price, labelled, with the usual price
+// struck through, and buys once: no subscription plans (plansOfferedTo).
 // A theme with the sections drawing (Northfold, Torqline) draws its product
 // template instead (./product/StorefrontProductPage.vue); this page's own drawing
 // below is the classic one every other theme keeps.
@@ -33,11 +36,15 @@ const storefront = inject(STOREFRONT)!
 const { sectionsDrawing } = storefront
 const commerce = useCommerceStore()
 const cart = useStorefrontCartStore()
-const subscriptions = useSubscriptionsStore()
 
 const channelId = computed(() => storefront.channel.value.id)
 const product = computed(() => productFromHandle(commerce.products, channelId.value, String(route.params.handle ?? '')))
 const unit = computed(() => (product.value ? priceOf(product.value, storefront.currency.value) : null))
+/** The usual price, when the page shows an approved trade buyer their trade price. */
+const usual = computed(() => {
+  const retail = product.value ? retailPriceOf(product.value) : null
+  return retail ? parseDecimal(retail, storefront.currency.value) : null
+})
 // Instalments are quoted on one item, as stores do.
 const offer = computed(() => (unit.value ? storefront.offerFor(unit.value) : null))
 const formatMoney = storefront.formatMoney
@@ -74,7 +81,7 @@ const description = computed(() => {
 // How to buy it: on one of its subscription plans, or once. A product on no plan
 // has only "once", and then the page shows no options at all.
 const options = computed(() => (product.value && unit.value
-  ? purchaseOptions(unit.value, subscriptions.offeredFor(channelId.value, product.value.id))
+  ? purchaseOptions(unit.value, plansOfferedTo(channelId.value, product.value.id))
   : []))
 const optionId = ref(ONE_TIME)
 const option = computed(() => options.value.find((o) => o.id === optionId.value) ?? null)
@@ -158,7 +165,12 @@ function buyNow(methodId: string): void {
         <p v-if="vendor" class="sf-pdp__vendor">{{ vendor }}</p>
         <h1 class="sf-pdp__title sf-heading-font">{{ product.name }}</h1>
         <p v-if="subtitle" class="sf-pdp__subtitle">{{ subtitle }}</p>
-        <p class="sf-pdp__price"><template v-if="priceRange">From </template>{{ formatMoney(unit) }}</p>
+        <p v-if="usual" class="sf-pdp__price">
+          <span class="sf-pdp__trade">Trade price</span>
+          {{ priceRange ? 'from ' : '' }}{{ formatMoney(unit) }}
+          <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
+        </p>
+        <p v-else class="sf-pdp__price"><template v-if="priceRange">From </template>{{ formatMoney(unit) }}</p>
 
         <p v-if="offer.payIn4.labels.length" class="sf-pdp__instalments">
           <span>or 4 interest-free payments of <strong>{{ formatMoney(offer.payIn4.amount) }}</strong> with</span>
@@ -351,6 +363,31 @@ function buyNow(methodId: string): void {
 .sf-pdp__price {
   font-size: 24px;
   font-weight: 600;
+}
+
+/* A trade buyer's price: "Trade price" over it, the usual price struck through beside it. */
+.sf-pdp__trade {
+  display: block;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.sf-pdp__was {
+  margin-left: 8px;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.sf-pdp__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .sf-pdp__instalments {
