@@ -3,11 +3,13 @@ import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { gridSettings, isNewCollection } from '@/storefront/listing'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontNotFound from './StorefrontNotFound.vue'
 import StorefrontProductCard from './StorefrontProductCard.vue'
 import StorefrontProductListing from './StorefrontProductListing.vue'
+import StorefrontSubscribeSave from './StorefrontSubscribeSave.vue'
 import { STOREFRONT } from './storefrontContext'
 import { collectionByHandle } from './storefrontCatalog'
 
@@ -15,7 +17,10 @@ import { collectionByHandle } from './storefrontCatalog'
 // On the richer theme drawing (Northfold, Torqline) it is the collection template's product
 // grid: filters, sort and quick add (StorefrontProductListing), with the collection's
 // description from Products › Collections under its title. Every other theme keeps the
-// classic page below.
+// classic page below. There, the store's Subscription collection (`subscription`, the
+// handle its menus, chat and account page link to) explains subscribing above its grid
+// (StorefrontSubscribeSave), from the store's active plans. An approved trade buyer is
+// offered no plans (plansOfferedTo), so they get the grid alone.
 
 const route = useRoute()
 const storefront = inject(STOREFRONT)!
@@ -32,6 +37,16 @@ const intro = computed(() => {
   return own?.description.trim() ?? ''
 })
 const settings = computed(() => gridSettings(storefront.theme.value?.templates.collection))
+
+const subscriptions = useSubscriptionsStore()
+/** The plans the explainer shows: on the Subscription collection only, the store's active ones, the preselected first. */
+const plans = computed(() => {
+  if (String(route.params.handle ?? '') !== 'subscription' || storefront.trade.buyer.value) return []
+  const channelId = storefront.channel.value.id
+  return subscriptions.plans
+    .filter((p) => p.channelId === channelId && p.status === 'Active')
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+})
 </script>
 
 <template>
@@ -67,6 +82,7 @@ const settings = computed(() => gridSettings(storefront.theme.value?.templates.c
     </nav>
     <h1 class="sf-page-title sf-collection__title">{{ collection.title }}</h1>
     <p class="sf-collection__count sf-muted">{{ collection.products.length }} {{ collection.products.length === 1 ? 'product' : 'products' }}</p>
+    <StorefrontSubscribeSave :plans="plans" />
     <div v-if="collection.products.length" class="sf-grid">
       <StorefrontProductCard v-for="product in collection.products" :key="product.id" :product="product" />
     </div>

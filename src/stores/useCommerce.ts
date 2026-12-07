@@ -15,6 +15,7 @@ import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
+import type { FaqEntry, ProductRating, ProductReview, SupplementFacts } from '@/storefront/productContent'
 import { numberVariants } from '@/storefront/variants'
 import { VITAHEAL_CHANNEL_ID } from '@/storefront/vitahealDemo'
 
@@ -170,6 +171,19 @@ export interface ProductDetail {
   specs?: { label: string; value: string }[]
   /** What the maker covers, for the product page's Warranty row: "Limited lifetime warranty". */
   warranty?: string
+  // A supplement (src/storefront/productContent.ts): the product page shows each in a row of its own, after the description.
+  /** The supplement facts panel: serving size, servings per container and the amount of each ingredient per serving. */
+  supplementFacts?: SupplementFacts
+  /** Everything else in it, as the label's "Other ingredients" line: "Natural raspberry flavor, citric acid, stevia leaf extract." */
+  ingredients?: string
+  /** How to take or use it: "Stir one scoop into a cup of warm water about an hour before bed." */
+  directions?: string
+  /** What the label warns: the daily serving not to exceed, who should ask a doctor first, keeping it from children. */
+  warnings?: string
+  /** A few questions shoppers ask about it, answered. */
+  faq?: FaqEntry[]
+  /** The store's claim badges that apply to it, by id (`StorefrontChrome.claimBadges`), in the store's order. */
+  claimBadges?: string[]
 }
 
 export interface Product {
@@ -202,6 +216,10 @@ export interface Product {
   productType: string
   detail?: ProductDetail
   components?: KitComponent[]
+  /** Its star rating, for its card and page. Absent: the product shows none. */
+  rating?: ProductRating
+  /** Up to three reviews its page shows, newest first. Seeded and display-only. */
+  reviews?: ProductReview[]
 }
 
 /** Product types offered in the Products filter drawer. */
@@ -904,7 +922,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   // ── The demo stores' products: kept per store, followed across tabs, reseeded ──
   // What a demo store sells is kept in this browser, so a sales person's changes
   // survive a reload and reach the storefront tab (src/storefront/demoStorage.ts).
-  // Vitaheal's stay under mp.vitaheal-demo.products.v1.
+  // Vitaheal's stay under mp.vitaheal-demo.products.v3.
 
   /** Per store, the ids of the products its seed gave it (they follow the shared catalogue). */
   const seededIds = new Map<string, ReadonlySet<number>>()
@@ -938,7 +956,9 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   // v2: Vitaheal sells in US dollars (2026-11-26), so products saved in kronor are not read again. A store
   // that took Vitaheal as its theme saved them under its own key, so every store's slot moves.
-  const keptProducts = keepPerChannel('products', 2, isProductList, {
+  // v3: Vitaheal's products carry supplement facts, directions, warnings, questions, claim badges and
+  // reviews (2026-12-07), so products saved without them are not read again; every store's slot moves.
+  const keptProducts = keepPerChannel('products', 3, isProductList, {
     read: (channelId) => products.value.filter(inChannel(channelId)),
     take: (channelId, saved) => {
       if (saved) {

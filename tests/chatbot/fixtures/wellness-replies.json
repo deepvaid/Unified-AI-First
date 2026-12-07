@@ -271,21 +271,21 @@
  },
  "guest · Do you ship to Norway?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · Is shipping free?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · How long does delivery take?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · Is Unwind covered by a guarantee?": {
   "says": [
@@ -537,13 +537,13 @@
   "sha": "5a4eaccb01595650"
  },
  "signedIn · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -738,13 +738,13 @@
   "sha": "a9b7f71cab5e9609"
  },
  "promotion · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -939,13 +939,13 @@
   "sha": "5a4eaccb01595650"
  },
  "nothingYet · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1140,13 +1140,13 @@
   "sha": "5a4eaccb01595650"
  },
  "shoppingOff · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1341,13 +1341,13 @@
   "sha": "5a4eaccb01595650"
  },
  "trackingOff · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1542,13 +1542,13 @@
   "sha": "5a4eaccb01595650"
  },
  "notDemo · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1743,13 +1743,13 @@
   "sha": "5a4eaccb01595650"
  },
  "wellnessNamed · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"

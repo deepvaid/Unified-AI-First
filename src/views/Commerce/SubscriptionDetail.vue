@@ -249,7 +249,7 @@ function confirmCancel(): void {
               <RouterLink v-if="product" :to="{ name: 'ProductEdit', params: { accountId, productId: product.id } }" class="mp-link text-body-2 font-weight-medium">{{ contract.product }}</RouterLink>
               <p v-else class="text-body-2 font-weight-medium mb-0">{{ contract.product }}</p>
               <p class="text-caption text-medium-emphasis mb-0">
-                {{ contract.sku }} · {{ contract.plan.name }}<template v-if="contract.qty > 1"> · {{ contract.qty }} per delivery</template>
+                {{ contract.sku }}<template v-if="contract.variantTitle"> · {{ contract.variantTitle }}</template> · {{ contract.plan.name }}<template v-if="contract.qty > 1"> · {{ contract.qty }} per delivery</template>
               </p>
             </div>
           </div>

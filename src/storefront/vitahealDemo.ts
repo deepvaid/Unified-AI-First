@@ -27,14 +27,22 @@
 // photos kept in public/storefront/vitaheal (credits in its CREDITS.md), never BKM's.
 //
 // Since Akhilesh's ask (2026-11-26) it is a Swedish brand's US store: it sells in US dollars,
-// its kronor prices became US price points (399 kr is $39.99, 279 kr is $27.99), free shipping
-// starts at $50, and its checkout, subscribers and delivery are American. It is still made in
-// Sweden, by Vitaheal AB in Stockholm.
+// its kronor prices became US price points (399 kr is $39.99, 279 kr is $27.99), and its
+// checkout, subscribers and delivery are American. It is still made in Sweden, by Vitaheal AB
+// in Stockholm. Shipping is free on every order, as the checkout charges none: until
+// 2026-12-07 the copy said "free shipping over $50", a threshold the checkout never had.
 //
 // Everything a visitor can see or click must read like a real store: no internal
 // wording, no link to a missing page, and never BKM's name (the test checks that).
 // SKUs and weights are placeholders. It imports only types and the pure rule modules,
 // so Node can run it: `npm run test:storefront` checks it against the reference tables.
+//
+// Since the health and supplements theme (2026-12-07) each product also carries what a
+// supplement's page shows (src/storefront/productContent.ts): its facts panel, other
+// ingredients, directions, warnings, a few questions, the store's claim badges that
+// apply, a rating and three reviews. The facts are made up for these made-up products.
+// The claims are generic words, never a real certifier's name or mark, and the reviews
+// talk about taste, routine and delivery only, never what a product does for anyone's health.
 
 import type { Product, ProductVariant } from '../stores/useCommerce.ts'
 import type { ThemeStyles } from '../stores/themeBuilderData.ts'
@@ -56,6 +64,7 @@ import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../
 import { createBlock, createSection } from './themeSections.ts'
 import type { TemplateType, ThemeSection } from './themeSections.ts'
 import { productHandle } from './handles.ts'
+import type { ClaimBadge, FaqEntry, ProductRating, ProductReview, SupplementFacts } from './productContent.ts'
 
 export const VITAHEAL_CHANNEL_ID = 'vitaheal-demo'
 export const VITAHEAL_CHANNEL_NAME = 'Vitaheal (demo)'
@@ -153,6 +162,52 @@ interface VariantSeed {
   stock: number
 }
 
+/** The claims a Vitaheal product may carry, by id. */
+type VitahealBadge = 'vegan' | 'third-party-tested' | 'made-in-sweden' | 'no-added-sugar'
+
+/**
+ * The store's claim badges, in the order they are shown. Each links to its section of
+ * the Quality and testing page (`/page/quality`), which says what the claim means.
+ * Generic words only: no certifier's name or mark.
+ */
+export const VITAHEAL_CLAIM_BADGES: (ClaimBadge & { id: VitahealBadge })[] = [
+  { id: 'vegan', label: 'Vegan', href: '/page/quality#vegan' },
+  { id: 'third-party-tested', label: 'Third-party tested', href: '/page/quality#third-party-tested' },
+  { id: 'made-in-sweden', label: 'Made in Sweden', href: '/page/quality#made-in-sweden' },
+  { id: 'no-added-sugar', label: 'No added sugar', href: '/page/quality#no-added-sugar' },
+]
+
+/** The statement a US store prints under a supplement's facts and in its footer (21 CFR 101.93). */
+export const VITAHEAL_DISCLAIMER = 'These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.'
+
+/** What every supplement's label warns: the daily serving, who asks a doctor first, children. */
+const SUPPLEMENT_WARNINGS = 'Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.'
+
+/** The warning a US label must carry on a product with iron in it (21 CFR 101.17(e)). */
+const IRON_WARNING = 'WARNING: Accidental overdose of iron-containing products is a leading cause of fatal poisoning in children under 6. Keep this product out of reach of children. In case of accidental overdose, call a doctor or poison control center immediately.'
+
+const NO_DAILY_VALUE = '† Daily Value not established.'
+const CALORIE_DIET = 'Percent Daily Values are based on a 2,000 calorie diet.'
+
+/** Balance and its refill bag are one product, so they share their facts and questions. */
+const BALANCE_FACTS: SupplementFacts = {
+  servingSize: '1 scoop (7 g)',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '20 mcg', dailyValue: '100%' },
+    { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
+    { ingredient: 'Folate (as L-methylfolate)', amount: '400 mcg DFE', dailyValue: '100%' },
+    { ingredient: 'Iron (as iron bisglycinate)', amount: '9 mg', dailyValue: '50%' },
+    { ingredient: 'Magnesium (as magnesium citrate)', amount: '100 mg', dailyValue: '24%' },
+  ],
+  footnote: CALORIE_DIET,
+}
+const BALANCE_FAQ: FaqEntry[] = [
+  { question: 'What does Balance taste like?', answer: 'A light peach flavor, sweetened with stevia leaf extract. It has no added sugar.' },
+  { question: 'What is the difference between Balance and Balance Refill?', answer: 'They hold the same 30 servings. Balance comes in a can; the refill is a bag you pour into the can you already have.' },
+  { question: 'Is Balance vegan?', answer: 'Yes. Its vitamin D3 comes from lichen, and nothing in it comes from animals.' },
+]
+
 interface ProductSeed {
   id: number
   name: string
@@ -165,6 +220,17 @@ interface ProductSeed {
   variants: VariantSeed[]
   /** What the product is for first: the product page's breadcrumb uses the first one. */
   collections: VitahealCollection[]
+  /** Its facts panel; absent for Nasal Strips, which is not a supplement. */
+  facts?: SupplementFacts
+  /** The label's "Other ingredients" line; absent with the facts. */
+  ingredients?: string
+  directions: string
+  warnings: string
+  faq: FaqEntry[]
+  badges: VitahealBadge[]
+  rating: ProductRating
+  /** Three, newest first: taste, routine and delivery, never what it does for anyone's health. */
+  reviews: ProductReview[]
 }
 
 /** In the order the "All" collection lists them. */
@@ -181,6 +247,32 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Bag', sku: 'VTH-UNW-BAG', price: 39.99, weightKg: 0.28, stock: 96 },
     ],
     collections: ['Sleep', 'Subscription'],
+    facts: {
+      servingSize: '1 scoop (6 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
+        { ingredient: 'Glycine', amount: '3 g', dailyValue: '†' },
+        { ingredient: 'L-theanine', amount: '200 mg', dailyValue: '†' },
+        { ingredient: 'Lemon balm leaf extract', amount: '150 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Natural raspberry flavor, citric acid, stevia leaf extract.',
+    directions: 'Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Unwind taste like?', answer: 'A mild raspberry, lightly sweetened with stevia. Most people drink it warm, but it mixes into cold water too.' },
+      { question: 'Is there melatonin or caffeine in it?', answer: 'No. Everything in Unwind is listed under Supplement facts and Other ingredients.' },
+      { question: 'What is the difference between the can and the bag?', answer: 'They hold the same 30 servings. Buy the can once, then refill it from the bag, which costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 312 },
+    reviews: [
+      { author: 'Rachel M.', rating: 5, date: '2026-11-09', title: 'A nice evening habit', text: 'I make a cup after dinner while I tidy the kitchen. The raspberry is gentle and not too sweet, and it dissolves without lumps.' },
+      { author: 'Daniel K.', rating: 5, date: '2026-10-27', title: 'The refill bag is clever', text: 'Bought the can first and now get the bag on subscription. It pours straight into the can with no mess.' },
+      { author: 'Anita S.', rating: 4, date: '2026-10-12', title: 'Good taste, fast delivery', text: 'Arrived in four days and well packed. I like it warm; cold, it tastes a bit flat to me.' },
+    ],
   },
   {
     id: 2002,
@@ -194,6 +286,33 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-FOC-REF', price: 38.99, weightKg: 0.1, stock: 88 },
     ],
     collections: ['Sport', 'Subscription'],
+    facts: {
+      servingSize: '2 capsules',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
+        { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '25 mcg', dailyValue: '1,042%' },
+        { ingredient: 'L-tyrosine', amount: '500 mg', dailyValue: '†' },
+        { ingredient: 'Citicoline', amount: '250 mg', dailyValue: '†' },
+        { ingredient: 'Rhodiola root extract', amount: '200 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    directions: 'Take two capsules with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does Clear Focus contain caffeine?', answer: 'No. There is no caffeine in it.' },
+      { question: 'Can I open the capsules?', answer: 'Yes. You can open a capsule and stir the powder into a cold drink. It tastes slightly bitter.' },
+      { question: 'What is a refill?', answer: 'The same 60 capsules in a paper pouch, to pour into the jar you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 187 },
+    reviews: [
+      { author: 'Tom H.', rating: 5, date: '2026-11-14', title: 'Easy to fit into my morning', text: 'Two capsules with breakfast and that is it. They are small and easy to swallow.' },
+      { author: 'Jenna L.', rating: 4, date: '2026-10-30', title: 'Refills make sense', text: 'I keep the jar on my desk and top it up from the refill pouch. I wish the pouch were resealable.' },
+      { author: 'Chris D.', rating: 5, date: '2026-10-08', title: 'Arrived quickly', text: 'Ordered on a Monday and it was here on Thursday. The reminder email came a few days before my next delivery.' },
+    ],
   },
   {
     id: 2003,
@@ -207,6 +326,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-NAD-REF', price: 64.99, weightKg: 0.09, stock: 60 },
     ],
     collections: ['Longevity', 'Subscription'],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Riboflavin (vitamin B2)', amount: '1.3 mg', dailyValue: '100%' },
+        { ingredient: 'Nicotinamide riboside chloride', amount: '300 mg', dailyValue: '†' },
+        { ingredient: 'Trans-resveratrol', amount: '150 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), microcrystalline cellulose.',
+    directions: 'Take one capsule each morning with water, with or without food.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does one jar last?', answer: 'A jar holds 30 capsules: a month at one a day. The 3-month supply brings three at a time.' },
+      { question: 'Is Daily NAD+ vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'What is a refill?', answer: 'The same 30 capsules in a paper pouch, to pour into the jar you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.5, count: 96 },
+    reviews: [
+      { author: 'Laura B.', rating: 5, date: '2026-11-02', title: 'One capsule, done', text: 'Easy routine: one with my morning coffee. The jar looks nice enough to leave out on the counter.' },
+      { author: 'Mike P.', rating: 4, date: '2026-10-21', title: 'Good, if pricey', text: 'The capsules are small and have no taste or smell. The subscription brings the price down, which helps.' },
+      { author: 'Helen W.', rating: 5, date: '2026-09-29', title: 'Smooth subscription', text: 'I skipped a delivery from my account page without writing to anyone. The parcel always comes on time.' },
+    ],
   },
   {
     id: 2004,
@@ -216,6 +360,20 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'nasal-strips',
     variants: [{ title: 'Default', sku: 'VTH-NSL-30', price: 19.99, weightKg: 0.04, stock: 210 }],
     collections: ['Sleep', 'Sport'],
+    directions: 'Wash and dry your nose. Peel the strip off its backing, place it across the bridge of your nose just above the flare of the nostrils, and press the ends down gently. Wear one for up to 12 hours, then peel it off slowly, or loosen it with warm water first.',
+    warnings: 'For external use only. Do not use on sunburned, broken or irritated skin. Take the strip off and stop using them if your skin becomes red or itchy.\n\nKeep out of reach of children.',
+    faq: [
+      { question: 'How many strips are in a box?', answer: 'Thirty: one for each night or training session.' },
+      { question: 'Will the strip pull on my skin?', answer: 'It is made to come off cleanly. If it feels firm, wet it with warm water and peel it off slowly.' },
+      { question: 'Can I wear one while I train?', answer: 'Yes. Put it on before you warm up. Sweat can loosen it, so press the ends down again if they lift.' },
+    ],
+    badges: ['made-in-sweden'],
+    rating: { average: 4.4, count: 143 },
+    reviews: [
+      { author: 'Sam G.', rating: 5, date: '2026-11-11', title: 'Stays on all night', text: 'I put one on before bed and it was still in place in the morning. It comes off without pulling.' },
+      { author: 'Olga N.', rating: 4, date: '2026-10-18', title: 'Handy for training', text: 'I keep a few in my gym bag. They lift a little when I sweat a lot, so I press them down again.' },
+      { author: 'Kevin R.', rating: 4, date: '2026-09-30', title: 'Fair price', text: 'Thirty in a box lasts me a month. Delivery was quick and the box fit in the mailbox.' },
+    ],
   },
   {
     id: 2005,
@@ -230,6 +388,32 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Starter Pack (both flavours)', sku: 'VTH-ELE-STA', price: 49.99, compareAt: 55.98, weightKg: 0.36, stock: 52 },
     ],
     collections: ['Hydrate', 'Sport', 'Subscription'],
+    facts: {
+      servingSize: '1 stick (5 g)',
+      servingsPerContainer: '30 per box',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '60 mg', dailyValue: '67%' },
+        { ingredient: 'Magnesium (as magnesium citrate)', amount: '60 mg', dailyValue: '14%' },
+        { ingredient: 'Sodium (as sodium citrate and sea salt)', amount: '500 mg', dailyValue: '22%' },
+        { ingredient: 'Potassium (as potassium citrate)', amount: '200 mg', dailyValue: '4%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Citric acid, natural flavors, stevia leaf extract. Wild Berries also has beet juice powder for color.',
+    directions: 'Mix one stick into 16 fl oz (about half a liter) of water and drink it before, during or after training. Up to two sticks a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What is in the Starter Pack?', answer: 'One box of each flavor, Lemon & Ginger and Wild Berries: 60 sticks in all, for less than the two boxes cost on their own.' },
+      { question: 'Is there sugar in it?', answer: 'No. It has no added sugar and is sweetened with stevia leaf extract.' },
+      { question: 'Can I drink it on a rest day?', answer: 'Yes. Mix it with water whenever you like, up to two sticks a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 421 },
+    reviews: [
+      { author: 'Ben A.', rating: 5, date: '2026-11-16', title: 'Lemon & Ginger is great', text: 'Fresh and not too salty. One stick dissolves in a bottle of water in a few seconds.' },
+      { author: 'Grace F.', rating: 5, date: '2026-11-01', title: 'The Starter Pack was the right call', text: 'I could not decide on a flavor, so I got both. Now Wild Berries is on my monthly subscription.' },
+      { author: 'Luis C.', rating: 4, date: '2026-10-19', title: 'Easy to carry', text: 'The sticks fit in a running belt. I would like a bigger box.' },
+    ],
   },
   {
     id: 2006,
@@ -243,6 +427,32 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-COL-REF', price: 40.99, weightKg: 0.27, stock: 82 },
     ],
     collections: ['Longevity', 'Subscription'],
+    facts: {
+      servingSize: '1 scoop (10 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '35' },
+        { ingredient: 'Protein', amount: '9 g', dailyValue: '18%' },
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '80 mg', dailyValue: '89%' },
+        { ingredient: 'Hydrolyzed collagen peptides (bovine)', amount: '9.9 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'None. Collagen+ is unflavored and has no sweetener.',
+    directions: 'Stir one scoop into coffee, a smoothie or water once a day. It dissolves in hot and cold drinks.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Is Collagen+ vegan?', answer: 'No. The collagen comes from cattle, so it does not carry the Vegan badge. Our other powders and capsules are vegan.' },
+      { question: 'Will it change the taste of my coffee?', answer: 'Hardly. It is unflavored and dissolves fully. Some people notice a slightly fuller texture.' },
+      { question: 'What is a refill?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less.' },
+    ],
+    badges: ['third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.6, count: 238 },
+    reviews: [
+      { author: 'Megan J.', rating: 5, date: '2026-11-13', title: 'Disappears in coffee', text: 'No taste at all in my morning coffee, and no clumps if I stir it in before the milk.' },
+      { author: 'Paul V.', rating: 4, date: '2026-10-25', title: 'Good value on subscription', text: 'The 3-month supply is the best price per pack. The scoop is a bit small for the can.' },
+      { author: 'Nora E.', rating: 5, date: '2026-10-03', title: 'Neat refill system', text: 'The refill bag pours cleanly into the can. Delivery took five days.' },
+    ],
   },
   {
     id: 2007,
@@ -252,6 +462,18 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'balance-refill',
     variants: [{ title: 'Default', sku: 'VTH-BAL-REF', price: 41.99, weightKg: 0.26, stock: 68 }],
     collections: ['Longevity'],
+    facts: BALANCE_FACTS,
+    ingredients: 'Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.',
+    directions: 'Pour the bag into your Balance can. Then stir one scoop into a glass of water once a day, at any time of day.',
+    warnings: `${SUPPLEMENT_WARNINGS}\n\n${IRON_WARNING}`,
+    faq: BALANCE_FAQ,
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 72 },
+    reviews: [
+      { author: 'Amy K.', rating: 5, date: '2026-11-15', title: 'Easy to pour', text: 'The bag has a wide opening, so it pours into the can without spilling.' },
+      { author: 'Tina M.', rating: 5, date: '2026-10-28', title: 'Less to throw away', text: 'I only bought the can once. The empty bag folds flat.' },
+      { author: 'Rosa D.', rating: 4, date: '2026-10-10', title: 'Same as the can', text: 'Same peach flavor as the can, of course. Shipping was free with the rest of my order.' },
+    ],
   },
   {
     id: 2008,
@@ -261,6 +483,18 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'balance',
     variants: [{ title: 'Default', sku: 'VTH-BAL-CAN', price: 41.99, weightKg: 0.3, stock: 90 }],
     collections: ['Longevity'],
+    facts: BALANCE_FACTS,
+    ingredients: 'Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.',
+    directions: 'Stir one scoop into a glass of water once a day, at any time of day.',
+    warnings: `${SUPPLEMENT_WARNINGS}\n\n${IRON_WARNING}`,
+    faq: BALANCE_FAQ,
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 164 },
+    reviews: [
+      { author: 'Claire T.', rating: 5, date: '2026-11-07', title: 'Like peach iced tea', text: 'I mix it with cold water in the afternoon. Light and not too sweet.' },
+      { author: 'Sara V.', rating: 5, date: '2026-10-22', title: 'A sturdy can', text: 'The lid seals well and the can looks good on my shelf.' },
+      { author: 'Julia R.', rating: 4, date: '2026-10-05', title: 'Arrived on time', text: 'It came in three days. I would like a smaller size to try first.' },
+    ],
   },
 ]
 
@@ -338,7 +572,15 @@ export function vitahealProducts(): Omit<Product, 'status'>[] {
           ogTitle: seed.name,
           ogDescription: seed.subtitle,
         },
+        ...(seed.facts ? { supplementFacts: { ...seed.facts, rows: seed.facts.rows.map((row) => ({ ...row })) } } : {}),
+        ...(seed.ingredients ? { ingredients: seed.ingredients } : {}),
+        directions: seed.directions,
+        warnings: seed.warnings,
+        faq: seed.faq.map((entry) => ({ ...entry })),
+        claimBadges: [...seed.badges],
       },
+      rating: { ...seed.rating },
+      reviews: seed.reviews.map((review) => ({ ...review })),
     }
   })
 }
@@ -378,7 +620,7 @@ export const VITAHEAL_PLANS: SubscriptionPlan[] = [
     intervalUnit: 'month',
     unitsPerDelivery: 1,
     discountPct: 20,
-    freeShipping: false,
+    freeShipping: true,
     benefits: ['A fresh pack every month', 'Skip or cancel anytime'],
     productIds: [...SUBSCRIPTION_PRODUCT_IDS],
     isDefault: false,
@@ -704,7 +946,7 @@ export const VITAHEAL_CHATBOT: Partial<ChatbotConfig> = {
     {
       id: 2, name: 'Help pages', icon: 'globe', items: 5, meta: 'Added 16 Nov 2026', status: 'Active', enabled: true,
       entries: [
-        { title: 'Delivery times and shipping cost', url: '/page/contact', text: 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50.' },
+        { title: 'Delivery times and shipping cost', url: '/page/contact', text: 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.' },
         { title: 'Which countries we ship to', url: '/policies/terms-of-service', text: 'We ship to the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.' },
         { title: 'How subscriptions work', url: '/page/about', text: 'A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.' },
         { title: 'Contact and opening hours', url: '/page/contact', text: 'Write to hello@vitaheal.example and we answer within one business day. We are here Monday to Friday, 9 am to 5 pm ET.' },
@@ -801,6 +1043,8 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
       heading: { label: 'Help', href: '/page/contact' },
       items: [
         { label: 'My subscription', href: '/account' },
+        { label: 'FAQ', href: '/page/faq' },
+        { label: 'Quality and testing', href: '/page/quality' },
         { label: 'Money-back guarantee', href: '/page/money-back-guarantee' },
         { label: 'Refund policy', href: '/policies/refund-policy' },
         { label: 'Privacy policy', href: '/policies/privacy-policy' },
@@ -824,6 +1068,8 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
     success: 'Thank you. You are on the list.',
   },
   copyright: '© 2026 Vitaheal (demo store). Made in Sweden.',
+  claimBadges: VITAHEAL_CLAIM_BADGES.map((badge) => ({ ...badge })),
+  disclaimer: VITAHEAL_DISCLAIMER,
 }
 
 // ── Navigation menus (store editor › Navigation) ─────────────────────────────
@@ -912,6 +1158,21 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     '<h2>How we use cookies</h2><p>We use a small number of cookies. Some are needed for the store to work, such as the one that remembers your cart. Others help us understand how the store is used, and we only set those with your consent.</p><h3>Your choices</h3><p>You can change your mind at any time from the cookie settings link in the footer.</p>',
     'Which cookies the Vitaheal store sets and how to change your choices.',
   ),
+  // One section per claim badge, in the badges' order, each with the badge's id as its anchor (a badge links to it).
+  entry(
+    'page',
+    'quality',
+    'Quality and testing',
+    '<h2>How we make and test our products</h2><p>Every Vitaheal product starts with a short list of ingredients, each in an amount we show on the label. We blend and pack in Sweden and check every batch before it leaves us. These are the badges you will see on our products, and what each one means.</p><h3 id="vegan">Vegan</h3><p>Products marked Vegan contain nothing from animals, capsules included. Collagen+ is made from bovine collagen, so it does not carry this badge.</p><h3 id="third-party-tested">Third-party tested</h3><p>An independent laboratory tests a sample of every batch. It checks that the batch contains what the label says, and tests it for heavy metals and microbes. A batch that does not pass is not sold.</p><h3 id="made-in-sweden">Made in Sweden</h3><p>We blend, fill and pack every product in Sweden, then send it to our US warehouse, which ships your order.</p><h3 id="no-added-sugar">No added sugar</h3><p>Products marked No added sugar have no sugar or syrup added. Where a product tastes sweet, it is sweetened with stevia leaf extract.</p><h3>What is in each product</h3><p>Each product page lists the supplement facts, the other ingredients, how to use it and its warnings. Questions? Read our <a href="/page/faq">FAQ</a> or <a href="/page/contact">write to us</a>.</p>',
+    'How Vitaheal makes and tests its products, and what each badge on them means.',
+  ),
+  entry(
+    'page',
+    'faq',
+    'FAQ',
+    '<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once. We email you before each renewal.</p><p><strong>Can I skip, pause or cancel?</strong> Yes, from your <a href="/account">account page</a>, before the next charge date.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href="/policies/refund-policy">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href="/page/quality">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>',
+    'Answers about shipping, subscriptions, returns and ingredients at Vitaheal.',
+  ),
   entry(
     'policy',
     'refund-policy',
@@ -973,7 +1234,7 @@ function productLink(id: number): string {
 
 export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
   home: [
-    createSection('announcement-bar', { text: 'Free shipping over $50 · Made in Sweden · 30-day money-back guarantee on Unwind', link: '' }, 'vitaheal-home-announcement'),
+    createSection('announcement-bar', { text: 'Free shipping on every order · Made in Sweden · 30-day money-back guarantee on Unwind', link: '' }, 'vitaheal-home-announcement'),
     createSection('header', { menuStyle: 'Centered' }, 'vitaheal-home-header'),
     {
       ...createSection('image-banner', {

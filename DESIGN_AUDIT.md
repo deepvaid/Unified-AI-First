@@ -3804,3 +3804,59 @@ and the store is `src/stores/useTradeAccounts.ts`.
 - **Renames and breaking changes:** none. No saved-data slot moved.
 - **Not done here:** nothing was checked in a browser in this step; the applicant is sent no email;
   the pages do not enforce the new permissions.
+
+## Health and supplements theme on Vitaheal (commerce fast track, slice T) — 2026-12-07
+
+The theme page's must-haves on the Vitaheal store, on `feature/commerce-fast-track`. Vitaheal stays on
+the classic drawing; storefront views remain out of system on purpose (P4-8), so the new CSS uses the
+`--sf-*` theme variables, not Marobase tokens.
+
+- **New optional fields (no renames).** `ProductDetail` gains `supplementFacts`, `ingredients`,
+  `directions`, `warnings`, `faq` and `claimBadges`; `Product` gains `rating` and `reviews`;
+  `StorefrontChrome` gains `claimBadges` and `disclaimer`. The types are in the new
+  `src/storefront/productContent.ts`, with the pure rules that read them (stars, badges, review
+  dates, kit contents and saving). `SubscriptionPlan` gains an optional `variantId` (a plan tied to
+  one variant), and a subscription's line an optional `variantId` and `variantTitle`.
+- **Breaking (saved browser data):** the per-store `products` slot moved from `.v2` to `.v3`, so
+  products saved before these fields are not read again. The slot name is shared, so every store's
+  saved products reset once.
+- **Classic product page.** `StorefrontProduct.vue` now uses `StorefrontVariantPicker` for any product
+  with options (it opens on the lowest-priced variant that can be bought, `cheapestSelection`), a
+  was/now price, and `StorefrontProductRows` in place of the Description block for a product with more
+  than a description, with the store's disclaimer under them. Products with nothing more keep the old
+  Description block, so other classic stores look as before. A kit (`Product.components`) lists its
+  parts and saving.
+- **New storefront components, each with a Product story:** `StorefrontRating` (stars read as one
+  image with their label), `StorefrontClaimBadges` (link chips on `--sf-badge-custom`), and
+  `StorefrontSubscribeSave` (the Subscription collection's explainer; its cancel sentence comes from
+  `cancelTermsText` in `src/subscriptions/plans.ts`, the one place it lives). A story for the existing
+  `StorefrontProductCard` and `StorefrontPurchaseOptions`, and a Supplement story for the rows.
+- **Other classic pages.** The home page draws the store's claim badges as a strip under its first
+  banner, from the badge list, not a new section kind, so the builder's section registry and
+  `themeVars.test.ts` are unchanged and stores without badges look as before. The classic footer prints
+  the store's disclaimer above the copyright. A content page opens at the section a link's `#id`
+  names (`/page/quality#vegan`).
+- **Seed copy.** Vitaheal said "Free shipping over $50", a threshold the checkout never had (it charges
+  no shipping); its announcement, FAQ page and chatbot entry now say shipping is free on every order.
+  The pinned fixtures were updated for that string only: `vitaheal-seed.json`, `vitaheal-app-head.json`
+  (`fresh.chatbot`) and `wellness-replies.json` (the 24 turns that quote it).
+- **Review fixes (same day).** So the plans agree with "free on every order, subscription deliveries
+  included", the Monthly subscription ships free too (`freeShipping: true`), and two seeded reviews
+  stopped contradicting the store (free shipping on the 3-month supply only; a shopper moving a
+  delivery date, which only the merchant can). `vitaheal-seed.json` (`products`, `plans`,
+  `subscriptions`) and `vitaheal-app-head.json` (`fresh.products`, `fresh.plans`, `fresh.contracts`)
+  were taken again for those strings and that flag only.
+- **Price labels as a rule.** The classic page's trade / sale / plain price choice moved out of the SFC
+  into `pagePrice()` in `src/storefront/productPage.ts` (new export, tested): a trade price wins over a
+  sale, and only a product with options shows a "was" price.
+- **Chat.** On Vitaheal the store assistant also answers "What's in Unwind?" and "How do I take it?"
+  from the product's own facts, ingredients and directions (`src/chatbot/supplementAnswers.ts`), and
+  never answers a question across the range or about a plan with the label of the page it is asked
+  on. Behaviour change on the classic drawing: a suggested product with options now links to its page
+  ("Choose options") instead of adding a line with no variant, as the sections drawing already did.
+- **Colour pairing.** The kit box and the Subscribe and save panel mix their fill from the theme's own
+  text and background when no `--sf-surface` is set (the classic drawing sets none), and set the ink.
+- **Checked afterwards (lead, 2026-12-07):** the product page, chat answer, home strip, Subscribe
+  and save explainer and badge anchors were checked in a browser, and Northfold shows none of it.
+  The Vitaheal theme picture (`public/storefront/vitaheal/theme.jpg`) was retaken with
+  `npm run build && node scripts/theme-thumbnails.mjs --only=vitaheal` and now shows the badge strip.

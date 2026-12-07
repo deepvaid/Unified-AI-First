@@ -4,22 +4,28 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { toHandle } from '@/stores/useProductExtras'
 import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import type { CartChoice } from '@/stores/useStorefrontCart'
 import { parseDecimal, toDecimal } from '@/maropay/money'
-import { retailPriceOf } from '@/b2b/pricing'
-import { hasPriceRange } from '@/storefront/catalog'
+import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
+import { cheapestSelection, pagePrice, priceFor, productRows } from '@/storefront/productPage'
+import { variantAvailable, variantFor } from '@/storefront/variants'
 import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontClaimBadges from './StorefrontClaimBadges.vue'
 import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontNotFound from './StorefrontNotFound.vue'
 import StorefrontPayMark from './StorefrontPayMark.vue'
 import StorefrontProductCard from './StorefrontProductCard.vue'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
+import StorefrontRating from './StorefrontRating.vue'
+import StorefrontVariantPicker from './StorefrontVariantPicker.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, inStock, priceOf, productFromHandle, relatedProducts, storefrontProducts } from './storefrontCatalog'
 import { plansOfferedTo } from './storefrontTrade'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { recommendFor, recommendationHeading } from '@/storefront/search'
 import StorefrontProductPage from './product/StorefrontProductPage.vue'
+import StorefrontProductRows from './product/StorefrontProductRows.vue'
 
 // A product page (/products/:handle). Everything below the price follows the
 // store's payment setup in Store › Payments: instalment lines for approved buy
@@ -29,6 +35,22 @@ import StorefrontProductPage from './product/StorefrontProductPage.vue'
 // A theme with the sections drawing (Northfold, Torqline) draws its product
 // template instead (./product/StorefrontProductPage.vue); this page's own drawing
 // below is the classic one every other theme keeps.
+//
+// A product with options gets the variant picker (StorefrontVariantPicker). The page
+// opens on its lowest-priced variant that can be bought, so its price reads as it
+// always did; the price, the stock line and every purchase option follow the choice,
+// and a variant on sale shows its usual price struck through (an approved trade
+// buyer's trade price wins over that). While a plan tied to one variant is chosen the
+// picker steps aside and the page sells that variant. Add to cart and express buy
+// carry the variant, and a line on a plan carries it into the subscription.
+//
+// Health and supplements (data-led, so a product without the data looks as before):
+// stars and claim badges under the title, the product template's rows (the
+// description, then a supplement's facts, ingredients, directions, warnings and FAQ)
+// with the store's disclaimer under them, and its reviews below. Stars and reviews
+// follow the template's "Show reviews" setting. A kit (a product with components)
+// lists what is in it under the stock line, with what it saves against buying the
+// parts one by one when their prices add up to more.
 
 const route = useRoute()
 const router = useRouter()
@@ -39,17 +61,53 @@ const cart = useStorefrontCartStore()
 
 const channelId = computed(() => storefront.channel.value.id)
 const product = computed(() => productFromHandle(commerce.products, channelId.value, String(route.params.handle ?? '')))
-const unit = computed(() => (product.value ? priceOf(product.value, storefront.currency.value) : null))
-/** The usual price, when the page shows an approved trade buyer their trade price. */
-const usual = computed(() => {
-  const retail = product.value ? retailPriceOf(product.value) : null
-  return retail ? parseDecimal(retail, storefront.currency.value) : null
+const currency = computed(() => storefront.currency.value)
+const asMoney = (decimal: string) => parseDecimal(decimal, currency.value)
+
+// ── The choice ───────────────────────────────────────────────────────────────
+const choices = computed(() => product.value?.detail?.options ?? [])
+const hasChoice = computed(() => choices.value.length > 0)
+const selection = ref<Record<string, string>>({})
+const picker = ref<{ validate: () => boolean } | null>(null)
+/** The variant the shopper's selection names; undefined for a product without options. */
+const chosen = computed(() => (product.value && hasChoice.value ? variantFor(product.value, selection.value) : undefined))
+const variantById = (id: number) => product.value?.detail?.variantsList.find((v) => v.id === id)
+
+// How to buy it: on one of its subscription plans, or once. A product on no plan
+// has only "once", and then the page shows no options at all. Each is priced from
+// the chosen variant; a plan tied to one variant from that variant.
+const chosenUnit = computed(() => (product.value ? asMoney(priceFor(product.value, chosen.value).price) ?? priceOf(product.value, currency.value) : null))
+const options = computed(() => (product.value && chosenUnit.value
+  ? purchaseOptions(chosenUnit.value, plansOfferedTo(channelId.value, product.value.id), (id) => {
+    const variant = variantById(id)
+    return variant ? asMoney(variant.price) : null
+  })
+  : []))
+const optionId = ref(ONE_TIME)
+const option = computed(() => options.value.find((o) => o.id === optionId.value) ?? null)
+// The chosen plan can go while the page is open (the merchant pauses it): fall back to the default.
+watch(() => options.value.map((o) => o.id).join(), () => {
+  if (!option.value) optionId.value = defaultOptionId(options.value)
 })
+
+/** The variant the chosen plan is tied to, while one is: the picker steps aside for it. */
+const tied = computed(() => {
+  const id = option.value?.plan?.variantId
+  return hasChoice.value && id !== undefined ? variantById(id) : undefined
+})
+/** What the page sells now: the tied plan's variant, else the shopper's choice. */
+const variant = computed(() => tied.value ?? chosen.value)
+
+// ── What it costs ────────────────────────────────────────────────────────────
+const shownPrice = computed(() => (product.value ? pagePrice(product.value, variant.value, { hasOptions: hasChoice.value }) : null))
+const unit = computed(() => (product.value && shownPrice.value ? asMoney(shownPrice.value.price) ?? priceOf(product.value, currency.value) : null))
+/** The usual price, when the page shows an approved trade buyer their trade price. */
+const usual = computed(() => (shownPrice.value?.kind === 'trade' ? asMoney(shownPrice.value.usual) : null))
+/** The chosen variant's usual price while it is on sale; only a product with options shows one. */
+const was = computed(() => (shownPrice.value?.kind === 'sale' ? asMoney(shownPrice.value.was) : null))
 // Instalments are quoted on one item, as stores do.
 const offer = computed(() => (unit.value ? storefront.offerFor(unit.value) : null))
 const formatMoney = storefront.formatMoney
-/** Until the variant picker (slice S5) the page sells the lowest-priced variant, so a range reads "From". */
-const priceRange = computed(() => (product.value ? hasPriceRange(product.value) : false))
 const subtitle = computed(() => product.value?.detail?.subtitle.trim())
 const collection = computed(() => product.value?.collections[0] ?? null)
 // The row under the product. Once the store is connected to Merchandise Cloud, its
@@ -63,7 +121,12 @@ const related = computed(() => {
     : relatedProducts(commerce.products, channelId.value, product.value)
 })
 const relatedHeading = computed(() => (engine.value && product.value ? recommendationHeading(engine.value.type, product.value.name) : 'You may also like'))
-const available = computed(() => (product.value ? inStock(product.value) : false))
+/** A product with options is sold out when the variant it sells is; one without, when the product is. */
+const available = computed(() => {
+  if (!product.value) return false
+  if (!hasChoice.value) return inStock(product.value)
+  return !variant.value || variantAvailable(variant.value)
+})
 /** A product saved without a brand has "—" for one in the admin; shoppers see no brand line. */
 const vendor = computed(() => {
   const name = product.value?.vendor.trim()
@@ -78,30 +141,38 @@ const description = computed(() => {
   return vendor.value ? `${p.name} from ${vendor.value}, part of our ${p.category} range. Free shipping on every order.` : ''
 })
 
-// How to buy it: on one of its subscription plans, or once. A product on no plan
-// has only "once", and then the page shows no options at all.
-const options = computed(() => (product.value && unit.value
-  ? purchaseOptions(unit.value, plansOfferedTo(channelId.value, product.value.id))
-  : []))
-const optionId = ref(ONE_TIME)
-const option = computed(() => options.value.find((o) => o.id === optionId.value) ?? null)
-// The chosen plan can go while the page is open (the merchant pauses it): fall back to the default.
-watch(() => options.value.map((o) => o.id).join(), () => {
-  if (!option.value) optionId.value = defaultOptionId(options.value)
+// ── What the page tells beyond the price ─────────────────────────────────────
+/** The theme's product-detail section: its rows and its "Show reviews" setting. */
+const detailSection = computed(() => (storefront.theme.value?.templates.product ?? []).find((s) => s.kind === 'product-detail'))
+const rows = computed(() => (product.value ? productRows(detailSection.value?.blocks, product.value, { sizeGuide: false }) : []))
+/** A product with more to say than its description (a supplement's facts, directions, FAQ) gets the rows; any other keeps its Description as before. */
+const showsRows = computed(() => rows.value.some((row) => row.source !== 'description'))
+const disclaimer = computed(() => storefront.chrome.value.disclaimer?.trim() ?? '')
+const badges = computed(() => claimBadgesFor(storefront.chrome.value.claimBadges, product.value?.detail?.claimBadges))
+const showReviews = computed(() => detailSection.value?.settings.showReviews !== false)
+const rating = computed(() => (showReviews.value ? product.value?.rating : undefined))
+/** One row of reviews, newest first as seeded. */
+const reviews = computed(() => (showReviews.value ? (product.value?.reviews ?? []).slice(0, 3) : []))
+/** A kit's parts (Product.components), and what it saves against buying them one by one, at the usual price. */
+const kitParts = computed(() => product.value?.components ?? [])
+const kitSave = computed(() => {
+  const price = usual.value ?? unit.value
+  return price ? kitSaving(kitParts.value, price) : null
 })
 
 const qty = ref(1)
 const added = ref(false)
 /** Which of the product's pictures the gallery shows large. */
 const shown = ref(0)
-// A product page opens on its preselected plan, with one item and its first picture.
+// A product page opens on its lowest-priced variant and its preselected plan, with one item and its first picture.
 watch(() => product.value?.id, () => {
   qty.value = 1
   added.value = false
   shown.value = 0
+  selection.value = product.value ? cheapestSelection(product.value) : {}
   optionId.value = defaultOptionId(options.value)
 }, { immediate: true })
-watch(optionId, () => {
+watch([optionId, selection], () => {
   added.value = false
 })
 watch(qty, (value) => {
@@ -109,17 +180,34 @@ watch(qty, (value) => {
   else if (value > MAX_QTY) qty.value = MAX_QTY
 })
 
+/** Whether the choice can be bought; an option left unchosen says "Select a …" under it and takes focus. */
+function ready(): boolean {
+  if (hasChoice.value && !variant.value) {
+    picker.value?.validate()
+    return false
+  }
+  return available.value
+}
+
 function addToCart(): void {
-  if (!product.value || !available.value) return
-  const chosen = option.value
-  cart.add(channelId.value, product.value, qty.value, chosen?.plan ? { plan: linePlan(chosen.plan), price: toDecimal(chosen.price) } : undefined)
+  if (!product.value || !ready()) return
+  const bought = option.value
+  const choice: CartChoice = {
+    ...(hasChoice.value && variant.value ? { variant: variant.value } : {}),
+    ...(bought?.plan ? { plan: linePlan(bought.plan), price: toDecimal(bought.price) } : {}),
+  }
+  cart.add(channelId.value, product.value, qty.value, choice)
   added.value = true
 }
 
-/** Express buys just this item, without touching the cart. */
+/** Express buys just this item, in the variant chosen, without touching the cart. */
 function buyNow(methodId: string): void {
-  if (!product.value) return
-  void router.push({ path: storefront.link('/checkout'), query: { buy: String(product.value.id), qty: String(qty.value), express: methodId } })
+  if (!product.value || !ready()) return
+  const sold = hasChoice.value ? variant.value : undefined
+  void router.push({
+    path: storefront.link('/checkout'),
+    query: { buy: String(product.value.id), qty: String(qty.value), express: methodId, ...(sold ? { variant: String(sold.id) } : {}) },
+  })
 }
 </script>
 
@@ -165,12 +253,18 @@ function buyNow(methodId: string): void {
         <p v-if="vendor" class="sf-pdp__vendor">{{ vendor }}</p>
         <h1 class="sf-pdp__title sf-heading-font">{{ product.name }}</h1>
         <p v-if="subtitle" class="sf-pdp__subtitle">{{ subtitle }}</p>
+        <StorefrontRating v-if="rating" class="sf-pdp__rating" :average="rating.average" :count="rating.count" />
+        <StorefrontClaimBadges v-if="badges.length" :badges="badges" :label="`${product.name} badges`" />
         <p v-if="usual" class="sf-pdp__price">
           <span class="sf-pdp__trade">Trade price</span>
-          {{ priceRange ? 'from ' : '' }}{{ formatMoney(unit) }}
+          {{ shownPrice?.from ? 'from ' : '' }}{{ formatMoney(unit) }}
           <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(usual) }}</s>
         </p>
-        <p v-else class="sf-pdp__price"><template v-if="priceRange">From </template>{{ formatMoney(unit) }}</p>
+        <p v-else-if="was" class="sf-pdp__price">
+          <span class="sf-pdp__sr">Sale price </span>{{ formatMoney(unit) }}
+          <s class="sf-pdp__was"><span class="sf-pdp__sr">Usual price </span>{{ formatMoney(was) }}</s>
+        </p>
+        <p v-else class="sf-pdp__price"><template v-if="shownPrice?.from">From </template>{{ formatMoney(unit) }}</p>
 
         <p v-if="offer.payIn4.labels.length" class="sf-pdp__instalments">
           <span>or 4 interest-free payments of <strong>{{ formatMoney(offer.payIn4.amount) }}</strong> with</span>
@@ -188,6 +282,17 @@ function buyNow(methodId: string): void {
           <span class="sf-pdp__dot" aria-hidden="true" />
           {{ available ? 'In stock, ready to ship' : 'Sold out' }}
         </p>
+
+        <section v-if="kitParts.length" class="sf-pdp__kit" aria-labelledby="sf-pdp-kit">
+          <h2 id="sf-pdp-kit" class="sf-pdp__kit-title">In this kit</h2>
+          <ul class="sf-pdp__kit-list">
+            <li v-for="part in kitParts" :key="part.productId">{{ kitPartLabel(part) }}</li>
+          </ul>
+          <p v-if="kitSave" class="sf-pdp__kit-save">You save {{ formatMoney(kitSave) }} compared with buying each one on its own.</p>
+        </section>
+
+        <StorefrontVariantPicker v-if="hasChoice && !tied" :key="product.id" ref="picker" v-model="selection" :product="product" />
+        <p v-else-if="tied" class="sf-pdp__tied">On this plan: {{ tied.title }}</p>
 
         <StorefrontPurchaseOptions v-if="options.length > 1" v-model="optionId" :options="options" :format-money="formatMoney" />
 
@@ -224,12 +329,31 @@ function buyNow(methodId: string): void {
           </ul>
         </div>
 
-        <section v-if="description" class="sf-pdp__desc" aria-labelledby="sf-pdp-desc">
+        <template v-if="showsRows">
+          <StorefrontProductRows :rows="rows" />
+          <p v-if="disclaimer" class="sf-pdp__disclaimer">{{ disclaimer }}</p>
+        </template>
+        <section v-else-if="description" class="sf-pdp__desc" aria-labelledby="sf-pdp-desc">
           <h2 id="sf-pdp-desc" class="sf-pdp__desc-title">Description</h2>
           <p>{{ description }}</p>
         </section>
       </div>
     </div>
+
+    <section v-if="reviews.length" class="sf-pdp__reviews" aria-labelledby="sf-pdp-reviews">
+      <div class="sf-pdp__reviews-head">
+        <h2 id="sf-pdp-reviews" class="sf-section-title">Reviews</h2>
+        <StorefrontRating v-if="rating" :average="rating.average" :count="rating.count" />
+      </div>
+      <ul class="sf-pdp__review-list">
+        <li v-for="review in reviews" :key="`${review.author} ${review.date}`" class="sf-review">
+          <StorefrontRating :average="review.rating" size="sm" />
+          <h3 class="sf-review__title">{{ review.title }}</h3>
+          <p class="sf-review__text">{{ review.text }}</p>
+          <p class="sf-review__by">{{ review.author }} · <time :datetime="review.date">{{ reviewDateLabel(review.date) }}</time></p>
+        </li>
+      </ul>
+    </section>
 
     <section v-if="related.length" class="sf-pdp__related" aria-labelledby="sf-pdp-related">
       <h2 id="sf-pdp-related" class="sf-section-title">{{ relatedHeading }}</h2>
@@ -360,6 +484,10 @@ function buyNow(methodId: string): void {
   font-size: 16px;
 }
 
+.sf-pdp__rating {
+  margin-top: -8px;
+}
+
 .sf-pdp__price {
   font-size: 24px;
   font-weight: 600;
@@ -478,6 +606,103 @@ function buyNow(methodId: string): void {
   margin: 0;
 }
 
+/* A kit's parts: a quiet box, as the trust block under the buy button. */
+.sf-pdp__kit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  /* The classic drawing sets no surface: mix one from the theme's own text and background, as the sections drawing does. */
+  background: var(--sf-surface, color-mix(in srgb, var(--sf-text, #121011) 4%, var(--sf-bg, #ffffff)));
+  color: var(--sf-text, #121011);
+  font-size: 14px;
+}
+
+.sf-pdp__kit-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sf-pdp__kit-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.sf-pdp__kit-save {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* While a plan tied to one variant is chosen, in place of the picker. */
+.sf-pdp__tied {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The store's disclaimer under the rows: small and quiet. */
+.sf-pdp__disclaimer {
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Three reviews in a row, under the product. */
+.sf-pdp__reviews {
+  margin-top: 64px;
+}
+
+.sf-pdp__reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 24px;
+}
+
+.sf-pdp__reviews-head .sf-section-title {
+  margin: 0;
+}
+
+.sf-pdp__review-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--sf-text, #121011) 12%, transparent);
+  border-radius: var(--sf-radius, 8px);
+}
+
+.sf-review__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.sf-review__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.sf-review__by {
+  margin: auto 0 0;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .sf-pdp__related {
   margin-top: 64px;
 }
@@ -486,6 +711,11 @@ function buyNow(methodId: string): void {
   .sf-pdp__main {
     grid-template-columns: 1fr;
     gap: 24px;
+  }
+
+  .sf-pdp__review-list {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .sf-pdp__media,

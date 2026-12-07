@@ -2,17 +2,20 @@
 // which photos the gallery shows for the chosen colour, how the price reads, the
 // choice kept in the URL so a shared link opens the same colour and size, the
 // collapsible rows the product template asks for (a part's specifications, the
-// vehicles it fits and its warranty among them), a part's number, and the row of
+// vehicles it fits and its warranty among them, and a supplement's facts, ingredients,
+// directions, warnings and FAQ), a part's number, and the row of
 // other products when the store has no recommendation engine. Pure rules: no Vue,
 // no Pinia, no `@/` imports, so `npm run test:storefront` runs them in Node.
 
+import { retailPriceFor } from '../b2b/pricing.ts'
 import { audienceOf, sharesAudience } from './audience.ts'
 import { hasPriceRange, lowestPrice } from './catalog.ts'
 import type { QueryValue } from './facets.ts'
 import { fitsVehicle, rowFits } from './fitment.ts'
 import type { Fitment, FitmentProduct, FitmentRow, Vehicle } from './fitment.ts'
-import { optionKey, optionKind } from './variants.ts'
-import type { VariantOption, VariantSelection } from './variants.ts'
+import type { FaqEntry, SupplementFacts } from './productContent.ts'
+import { optionKey, optionKind, optionValuesOf, variantAvailable } from './variants.ts'
+import type { SellableVariant, VariantOption, VariantProduct, VariantSelection } from './variants.ts'
 
 // ── Gallery ──────────────────────────────────────────────────────────────────
 
@@ -131,6 +134,41 @@ export function priceFor(product: PricedProduct, variant?: PricedVariant): Produ
   }
 }
 
+/**
+ * How the classic drawing's product page labels its price: an approved trade buyer's
+ * trade price with the usual one struck through (it wins over a sale); else, for a
+ * product with options only, the chosen variant's sale price against its "was" price;
+ * else just the price, "From" when it ranges. A product without options never shows a
+ * "was" price: the shared catalogue seeds every product with one.
+ */
+export type PagePrice =
+  | { kind: 'trade'; price: string; from: boolean; usual: string }
+  | { kind: 'sale'; price: string; from: boolean; was: string }
+  | { kind: 'plain'; price: string; from: boolean }
+
+export function pagePrice(product: PricedProduct, variant: PricedVariant | undefined, { hasOptions }: { hasOptions: boolean }): PagePrice {
+  const shown = priceFor(product, variant)
+  const usual = retailPriceFor(product, shown.price)
+  if (usual) return { kind: 'trade', price: shown.price, from: shown.from, usual }
+  if (hasOptions && shown.compareAt) return { kind: 'sale', price: shown.price, from: shown.from, was: shown.compareAt }
+  return { kind: 'plain', price: shown.price, from: shown.from }
+}
+
+/**
+ * What the classic drawing's product page has chosen when it opens: the values of
+ * its lowest-priced variant that can be bought (else of its lowest-priced), so the
+ * page opens on the price it always showed. Empty for a product without options.
+ */
+export function cheapestSelection(product: VariantProduct<SellableVariant & { price: string }>): Record<string, string> {
+  const options = product.detail?.options ?? []
+  const variants = product.detail?.variantsList ?? []
+  if (!options.length || !variants.length) return {}
+  const cheapest = (list: typeof variants) => list.reduce((min, v) => (Number.parseFloat(v.price) < Number.parseFloat(min.price) ? v : min))
+  const buyable = variants.filter(variantAvailable)
+  const values = optionValuesOf(cheapest(buyable.length ? buyable : variants), options)
+  return Object.fromEntries(options.map((option, i) => [option.name, values[i]!]))
+}
+
 // ── The choice in the URL ────────────────────────────────────────────────────
 
 /** The chosen values as the URL writes them: `{ color: 'sand', size: 'm' }`. Unchosen options are left out. */
@@ -172,8 +210,15 @@ export function selectionFromQuery(query: Readonly<Record<string, unknown>>): Re
 
 // ── Collapsible rows ─────────────────────────────────────────────────────────
 
-/** Where a row's body comes from. `specs`, `fitment` and `warranty` are a part's (an auto-parts store). */
-export type RowSource = 'description' | 'fit' | 'fabric-care' | 'specs' | 'fitment' | 'warranty' | 'delivery-returns' | 'custom'
+/**
+ * Where a row's body comes from. `specs`, `fitment` and `warranty` are a part's (an
+ * auto-parts store); `facts`, `ingredients`, `directions`, `warnings` and `faq` a
+ * supplement's (src/storefront/productContent.ts).
+ */
+export type RowSource =
+  | 'description' | 'fit' | 'fabric-care' | 'specs' | 'fitment' | 'warranty'
+  | 'facts' | 'ingredients' | 'directions' | 'warnings' | 'faq'
+  | 'delivery-returns' | 'custom'
 
 /** A `collapsible-row` block of the product template's product-detail section. */
 export interface RowBlock {
@@ -196,6 +241,16 @@ export interface RowProduct {
     fitment?: Fitment
     /** A part's warranty: "Limited lifetime warranty". */
     warranty?: string
+    /** A supplement's facts panel. */
+    supplementFacts?: SupplementFacts
+    /** A supplement's other ingredients. */
+    ingredients?: string
+    /** How to take or use it. */
+    directions?: string
+    /** What its label warns. */
+    warnings?: string
+    /** Questions shoppers ask about it, answered. */
+    faq?: FaqEntry[]
   }
 }
 
@@ -226,6 +281,10 @@ export interface ProductRow {
   specs: { label: string; value: string }[]
   /** The vehicle compatibility table (a part with fitment rows). A universal part says so in `paragraphs` instead. */
   fitment: FitmentTableRow[]
+  /** A supplement's facts panel, its rows trimmed; null in every other row. */
+  supplementFacts: SupplementFacts | null
+  /** Questions and answers, trimmed: a supplement's FAQ. */
+  faq: FaqEntry[]
 }
 
 const ROW_TITLES: Record<RowSource, string> = {
@@ -235,9 +294,24 @@ const ROW_TITLES: Record<RowSource, string> = {
   specs: 'Specifications',
   fitment: 'Vehicle fit',
   warranty: 'Warranty',
+  facts: 'Supplement facts',
+  ingredients: 'Other ingredients',
+  directions: 'How to use',
+  warnings: 'Warnings',
+  faq: 'FAQ',
   'delivery-returns': 'Delivery and returns',
   custom: '',
 }
+
+/**
+ * The rows a product-detail section without rows of its own shows: the description,
+ * then a supplement's facts, ingredients, directions, warnings and FAQ. A product
+ * without a supplement's fields gets the description alone, as before.
+ */
+const DEFAULT_ROWS: RowBlock[] = [
+  { id: 'description', kind: 'collapsible-row', settings: { source: 'description', open: true } },
+  ...(['facts', 'ingredients', 'directions', 'warnings', 'faq'] as const).map((source): RowBlock => ({ id: source, kind: 'collapsible-row', settings: { source } })),
+]
 
 /** The words a row's source may be written in (the theme's ids or the builder's labels), by handle. */
 const SOURCE_WORDS: Record<string, RowSource> = {
@@ -255,6 +329,14 @@ const SOURCE_WORDS: Record<string, RowSource> = {
   compatibility: 'fitment',
   'vehicle-compatibility': 'fitment',
   warranty: 'warranty',
+  facts: 'facts',
+  'supplement-facts': 'facts',
+  ingredients: 'ingredients',
+  'other-ingredients': 'ingredients',
+  directions: 'directions',
+  'how-to-use': 'directions',
+  warnings: 'warnings',
+  faq: 'faq',
   'delivery-returns': 'delivery-returns',
   'delivery-and-returns': 'delivery-returns',
   'shipping-and-returns': 'delivery-returns',
@@ -285,12 +367,30 @@ export function fitmentTable(fitment: Fitment | undefined, vehicle: Vehicle | nu
   }))
 }
 
+/** A facts panel with its blank rows left out, every value trimmed; null when no row is left. */
+export function supplementFactsOf(facts: SupplementFacts | undefined): SupplementFacts | null {
+  if (!facts) return null
+  const rows = facts.rows
+    .map((row) => ({ ingredient: row.ingredient.trim(), amount: row.amount.trim(), ...(row.dailyValue?.trim() ? { dailyValue: row.dailyValue.trim() } : {}) }))
+    .filter((row) => row.ingredient && row.amount)
+  if (!rows.length) return null
+  return { servingSize: facts.servingSize.trim(), servingsPerContainer: facts.servingsPerContainer.trim(), rows, footnote: facts.footnote.trim() }
+}
+
+/** Questions with their answers, trimmed; one without either is left out. */
+function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
+  return (faq ?? [])
+    .map((entry) => ({ question: entry.question.trim(), answer: entry.answer.trim() }))
+    .filter((entry) => entry.question && entry.answer)
+}
+
 /**
  * The rows under the buy box, in the template's order. A row with nothing to say
  * for this product is left out (a fit row without a fit note or a size guide, a
- * specifications row for a product without specs, say). A product-detail section
- * without rows gets the description alone. `vehicle` marks the shopper's rows in a
- * part's compatibility table.
+ * specifications row for a product without specs, a facts row for a product without
+ * a facts panel, say). A product-detail section without rows gets the description,
+ * then a supplement's facts, ingredients, directions, warnings and FAQ, each only when
+ * the product has it. `vehicle` marks the shopper's rows in a part's compatibility table.
  */
 export function productRows(
   blocks: readonly RowBlock[] | undefined,
@@ -298,7 +398,7 @@ export function productRows(
   opts: { sizeGuide: boolean; vehicle?: Vehicle | null },
 ): ProductRow[] {
   const rows = (blocks ?? []).filter((block) => block.kind === 'collapsible-row')
-  const wanted: RowBlock[] = rows.length ? rows : [{ id: 'description', kind: 'collapsible-row', settings: { source: 'description', open: true } }]
+  const wanted: RowBlock[] = rows.length ? rows : DEFAULT_ROWS
   const detail = product.detail ?? {}
   return wanted.flatMap((block): ProductRow[] => {
     const source = rowSource(block.settings.source ?? block.settings.content)
@@ -313,6 +413,8 @@ export function productRows(
       sizeGuide: false,
       specs: [],
       fitment: [],
+      supplementFacts: null,
+      faq: [],
     }
     switch (source) {
       case 'description':
@@ -341,11 +443,26 @@ export function productRows(
       case 'warranty':
         row.paragraphs = paragraphsOf(detail.warranty)
         break
+      case 'facts':
+        row.supplementFacts = supplementFactsOf(detail.supplementFacts)
+        break
+      case 'ingredients':
+        row.paragraphs = paragraphsOf(detail.ingredients)
+        break
+      case 'directions':
+        row.paragraphs = paragraphsOf(detail.directions)
+        break
+      case 'warnings':
+        row.paragraphs = paragraphsOf(detail.warnings)
+        break
+      case 'faq':
+        row.faq = faqOf(detail.faq)
+        break
       default:
         row.paragraphs = paragraphsOf(block.settings.text)
     }
     if (!row.title) return []
-    return row.paragraphs.length || row.facts.length || row.sizeGuide || row.specs.length || row.fitment.length ? [row] : []
+    return row.paragraphs.length || row.facts.length || row.sizeGuide || row.specs.length || row.fitment.length || row.supplementFacts || row.faq.length ? [row] : []
   })
 }
 

@@ -3,7 +3,8 @@
 For a sales person showing the Vitaheal (demo) store to a prospect. It follows the film
 (`npm run demo:video` makes `output/demo-video/vitaheal-demo.mp4`), so you can play the film or
 do the same steps live. About 8 minutes live, three and a half minutes as a film. Step 12, the
-theme library, is live only: the film does not show it.
+theme library, is live only: the film does not show it. In step 2 the film does not change the
+format or open Supplement facts; do those live.
 
 Vitaheal is a made-up Swedish supplements brand. Nothing is charged and nothing leaves your
 browser.
@@ -27,8 +28,8 @@ store; the merchant sees it all, runs a campaign, and switches on search and rec
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| 1 | Store, home | Scroll the home page. Open **Sleep**, then **Unwind**. | "This is the brand's own store: its photos, its type. A Swedish brand selling in the US, so prices are in US dollars." |
-| 2 | Store, product | Point at the three purchase options. Keep **3-month supply**. Press **Add subscription to cart**, then **View cart**. | "Most of their orders are subscriptions, so the plan is the first choice, with what the shopper saves." |
+| 1 | Store, home | Scroll the home page; point at the badges under the banner. Open **Sleep**, then **Unwind**. | "This is the brand's own store: its photos, its type. A Swedish brand selling in the US, so prices are in US dollars. Each badge leads to how they make and test their products." |
+| 2 | Store, product | Point at the stars and the badges under the title. Press **Can**, then **Bag** again: the price and every plan follow. Open **Supplement facts**, and scroll to the three reviews under the product. Back at the top, point at the three purchase options. Keep **3-month supply**. Press **Add subscription to cart**, then **View cart**. | "A supplement page has to say what is in it and how to take it: the facts panel, the other ingredients, how to use it, the warnings and a few questions, with the FDA statement under them. Most of their orders are subscriptions, so the plan is the first choice, with what the shopper saves." |
 | 3 | Store, cart | Type `WINTER15` in **Discount code**, press **Apply**. | "The code is from the campaign in the bar at the top. It lowers the first order; later deliveries stay at the plan's price, and the cart says so." |
 | 4 | Store, checkout | Press **Checkout**. Tick the agreement. Press **Pay**. | "Checkout is in US dollars, with card, Apple Pay and Google Pay. The details are filled in for the demo." |
 | 5 | Store, account | On the confirmation press **Manage your subscription**. Press **Skip next delivery**, then **Skip this delivery**. | "Shoppers skip, pause, change plan or cancel on their own. No support ticket." |
@@ -77,6 +78,13 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 
 ## More to show if they ask
 
+- **Flavours:** open **Vitaheal Electrolytes** and pick **Wild Berries**, then **Starter Pack
+  (both flavours)**: $49.99, with $55.98 struck through. The plans follow the choice.
+- **Quality and testing:** press a badge (**Vegan**) under a product or the home banner: the
+  Quality and testing page opens at that badge's section. The footer's **Help** column has it and
+  the **FAQ** page.
+- **Subscribe and save:** the menu's **Subscription** opens the products sold on a plan, with what
+  each plan saves, how it works in three steps, and when a shopper can cancel.
 - **A wrong code:** type `NOPE`, or `BLACK25` (ended). Each says why.
 - **A redirect:** search **returns** on the store: it opens the refund policy.
 - **A search with no result:** it offers the collections instead of a dead end.
@@ -92,8 +100,8 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 
 ## What not to promise
 
-These work in the admin but do not change the store yet. If asked, say they are not part of
-this demo.
+These work in the admin but do not change the store yet, or are not built at all (the last
+three). If asked, say they are not part of this demo.
 
 - Search rules (boost and bury), promo cards and banners.
 - Smart collections and collection merchandising.
@@ -101,6 +109,13 @@ this demo.
 - Search filters, suggestions while typing, and spelling correction.
 - Email opens and clicks: a sent campaign reads "Sending".
 - A second discount code on one order, or a discount on later deliveries.
+- A cart drawer, a free-shipping progress bar, a "Subscribe and save" switch on a cart line, and
+  an add-to-cart bar that stays on screen on a phone. Shipping is free on every order: the store has
+  no shipping rates yet.
+- Reviews beyond the three on each product: they are written for the demo, with no review
+  requests, moderation, photos or filters. Nor a searchable FAQ, or lab reports to download.
+- A starter kit: a product made of other products shows what is in it and what it saves, but
+  Vitaheal has none yet.
 
 ## If something looks wrong
 

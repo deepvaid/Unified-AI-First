@@ -270,12 +270,13 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return offeredFor(contract.channelId, contract.productId).filter((p) => p.id !== contract.plan.id)
   }
 
-  /** Moves a subscription to another plan, at that plan's price for the product today. */
+  /** Moves a subscription to another plan, at that plan's price for the product (the variant it holds) today. */
   function changePlan(id: string, planId: string, actor: ContractActor): boolean {
     const contract = contractById(id)
     const plan = plans.value.find((p) => p.id === planId)
     const product = useCommerceStore().products.find((p) => p.id === contract?.productId)
-    const unit = contract && product ? parseDecimal(lowestPrice(product), contract.currency) : null
+    const variant = product?.detail?.variantsList.find((v) => v.id === contract?.variantId)
+    const unit = contract && product ? parseDecimal(variant?.price ?? lowestPrice(product), contract.currency) : null
     if (!contract || !plan || !unit) return false
     return change(id, (c) => rules.changePlan(c, plan, unit, today(), actor))
   }
@@ -296,7 +297,11 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
         channelId: session.channelId,
         customer: { name: session.customer.name, email: session.customer.email, ...(session.customer.address ? { address: { ...session.customer.address } } : {}) },
         productId: line.productId ?? products.find((p) => p.sku === line.sku)?.id ?? null,
-        line: { product: line.product, sku: line.sku, qty: line.qty, price: line.price, plan: line.plan },
+        line: {
+          product: line.product, sku: line.sku, qty: line.qty, price: line.price, plan: line.plan,
+          ...(line.variantId !== undefined ? { variantId: line.variantId } : {}),
+          ...(line.variantTitle ? { variantTitle: line.variantTitle } : {}),
+        },
         currency: session.amount.currency,
         paymentMethod: payment.methodLabel,
         methodId: session.methodId,
@@ -323,7 +328,11 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
       flow: 'success',
       amount: rules.chargeAmount(contract),
       customer: { name: contract.customer.name, email: contract.customer.email, ...(contract.customer.address ? { address: { ...contract.customer.address } } : {}) },
-      lineItems: [{ product: contract.product, sku: contract.sku, qty: contract.qty, price: contract.price, plan: { ...contract.plan } }],
+      lineItems: [{
+        product: contract.product, sku: contract.sku, qty: contract.qty, price: contract.price, plan: { ...contract.plan },
+        ...(contract.variantId !== undefined ? { variantId: contract.variantId } : {}),
+        ...(contract.variantTitle ? { variantTitle: contract.variantTitle } : {}),
+      }],
       cardLabel: contract.methodId === 'card' ? contract.paymentMethod : null,
       renewalOf: contract.number,
     })

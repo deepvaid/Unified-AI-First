@@ -2,18 +2,21 @@
 // Northfold's own seed: the gallery follows the colour, a colour without photos
 // says what is shown, sale prices and "From", the choice kept in the URL, the
 // product template's collapsible rows, and the row of other products when the store
-// has no recommendation engine.
+// has no recommendation engine. A part's rows are on Torqline's seed, a supplement's
+// on Vitaheal's.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { NORTHFOLD_BLUEPRINT } from '../../src/storefront/demoStores/northfold.ts'
 import { TORQLINE_BLUEPRINT } from '../../src/storefront/demoStores/torqline.ts'
+import { VITAHEAL_BLUEPRINT } from '../../src/storefront/demoStores/vitaheal.ts'
 import { snapshotFor } from '../../src/storefront/demoStores/install.ts'
 import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 import {
-  acrossCollections, colorOptionOf, fitmentTable, forSameAudience, forSameVehicles, galleryAlt, galleryFor, partNumberOf, priceFor, productRows,
+  acrossCollections, cheapestSelection, colorOptionOf, fitmentTable, forSameAudience, forSameVehicles, galleryAlt, galleryFor, pagePrice, partNumberOf, priceFor, productRows,
   relatedByCollection, rowSource, selectionFromQuery, selectionQuery, sharesVehicle, UNIVERSAL_FIT_TEXT, withSelectionQuery,
 } from '../../src/storefront/productPage.ts'
+import { withTradePrices } from '../../src/b2b/pricing.ts'
 import { initialSelection, variantFor } from '../../src/storefront/variants.ts'
 
 const home = snapshotFor(NORTHFOLD_BLUEPRINT.homeChannel, 'northfold', '2026-11-20')
@@ -319,4 +322,110 @@ test('Torqline’s Popular parts, before a vehicle is chosen, is four categories
   assert.equal(new Set(popular.map((p) => p.collections[0])).size, 4)
   const brakes = parts.filter((p) => p.collections.includes('Brakes')).slice(0, 4)
   assert.ok(popular.filter((p) => brakes.includes(p)).length <= 1)
+})
+
+// ── A supplement's rows, on Vitaheal's own seed ──────────────────────────────
+
+const vitaheal = snapshotFor(VITAHEAL_BLUEPRINT.homeChannel, 'vitaheal', '2026-11-20').products
+const supplement = (name: string) => {
+  const found = vitaheal.find((p) => p.name === name)
+  assert.ok(found, name)
+  return found
+}
+
+test('a section without rows shows a supplement’s facts, ingredients, directions, warnings and FAQ after the description', () => {
+  const unwind = supplement('Unwind')
+  const rows = productRows(undefined, unwind, { sizeGuide: false })
+  assert.deepEqual(rows.map((r) => [r.title, r.source, r.open]), [
+    ['Description', 'description', true],
+    ['Supplement facts', 'facts', false],
+    ['Other ingredients', 'ingredients', false],
+    ['How to use', 'directions', false],
+    ['Warnings', 'warnings', false],
+    ['FAQ', 'faq', false],
+  ])
+  assert.deepEqual(rows[1]!.supplementFacts, unwind.detail!.supplementFacts)
+  assert.deepEqual(rows[2]!.paragraphs, [unwind.detail!.ingredients])
+  assert.deepEqual(rows[3]!.paragraphs, [unwind.detail!.directions])
+  // The warnings keep their paragraphs.
+  assert.equal(rows[4]!.paragraphs.length, 3)
+  assert.match(rows[4]!.paragraphs[2]!, /^Keep out of reach of children\./)
+  assert.deepEqual(rows[5]!.faq, unwind.detail!.faq)
+  // Only the facts row has a panel, only the FAQ row has questions.
+  assert.ok(rows.every((r) => (r.source === 'facts') === (r.supplementFacts !== null) && (r.source === 'faq') === (r.faq.length > 0)))
+})
+
+test('a row whose field is absent is left out: Nasal Strips has no facts, and a product saved before the theme has none of the rows', () => {
+  assert.deepEqual(productRows(undefined, supplement('Nasal Strips'), { sizeGuide: false }).map((r) => r.source), ['description', 'directions', 'warnings', 'faq'])
+  // A Vitaheal product as a browser saved it before 2026-12-07, and any other store's product.
+  const { supplementFacts: _f, ingredients: _i, directions: _d, warnings: _w, faq: _q, ...before } = supplement('Unwind').detail!
+  assert.deepEqual(productRows(undefined, { detail: before }, { sizeGuide: false }).map((r) => r.source), ['description'])
+  assert.deepEqual(productRows(undefined, tee, { sizeGuide: false }).map((r) => r.source), ['description'])
+})
+
+test('blank lines of a facts panel and blank questions are left out; a panel or a FAQ with nothing left shows no row', () => {
+  const facts = {
+    servingSize: ' 1 scoop (6 g) ', servingsPerContainer: '30', footnote: '† Daily Value not established.',
+    rows: [{ ingredient: ' Glycine ', amount: ' 3 g ', dailyValue: ' † ' }, { ingredient: 'Empty', amount: ' ' }, { ingredient: '', amount: '1 g', dailyValue: '' }],
+  }
+  const faq = [{ question: ' Vegan? ', answer: ' Yes. ' }, { question: 'No answer', answer: '' }]
+  const rows = productRows(undefined, { detail: { supplementFacts: facts, faq } }, { sizeGuide: false })
+  assert.deepEqual(rows.find((r) => r.source === 'facts')!.supplementFacts, {
+    servingSize: '1 scoop (6 g)', servingsPerContainer: '30', footnote: '† Daily Value not established.', rows: [{ ingredient: 'Glycine', amount: '3 g', dailyValue: '†' }],
+  })
+  assert.deepEqual(rows.find((r) => r.source === 'faq')!.faq, [{ question: 'Vegan?', answer: 'Yes.' }])
+  const empty = productRows(undefined, { detail: { supplementFacts: { ...facts, rows: [facts.rows[1]!] }, faq: [faq[1]!] } }, { sizeGuide: false })
+  assert.deepEqual(empty.map((r) => r.source), [])
+})
+
+test('a template may ask for a supplement’s rows by name, in its own order', () => {
+  assert.equal(rowSource('Supplement facts'), 'facts')
+  assert.equal(rowSource('Other ingredients'), 'ingredients')
+  assert.equal(rowSource('How to use'), 'directions')
+  assert.equal(rowSource('Warnings'), 'warnings')
+  assert.equal(rowSource('FAQ'), 'faq')
+  const blocks = [
+    { id: 'faq', kind: 'collapsible-row', settings: { source: 'faq', open: true } },
+    { id: 'facts', kind: 'collapsible-row', settings: { title: 'Nutrition', source: 'facts' } },
+  ]
+  assert.deepEqual(productRows(blocks, supplement('Collagen+'), { sizeGuide: false }).map((r) => [r.title, r.open]), [['FAQ', true], ['Nutrition', false]])
+})
+
+// ── The classic drawing's product page (Vitaheal) ────────────────────────────
+
+test('the classic page opens on the lowest-priced variant that can be bought, so its price reads as it always did', () => {
+  assert.deepEqual(cheapestSelection(supplement('Unwind')), { Format: 'Bag' })
+  // Two flavours at one price: the first listed.
+  assert.deepEqual(cheapestSelection(supplement('Vitaheal Electrolytes')), { Flavour: 'Lemon & Ginger' })
+  // The cheapest sold out: the next one that can be bought.
+  const unwind = supplement('Unwind')
+  const soldOutBag = { ...unwind, detail: { ...unwind.detail!, variantsList: unwind.detail!.variantsList.map((v) => (v.title === 'Bag' ? { ...v, stock: { 'Oxford Warehouse': 0 } } : v)) } }
+  assert.deepEqual(cheapestSelection(soldOutBag), { Format: 'Can' })
+  // Every variant sold out: still the cheapest, so the page can say it is sold out.
+  const allGone = { ...unwind, detail: { ...unwind.detail!, variantsList: unwind.detail!.variantsList.map((v) => ({ ...v, stock: { 'Oxford Warehouse': 0 } })) } }
+  assert.deepEqual(cheapestSelection(allGone), { Format: 'Bag' })
+  // A product without options has nothing to choose.
+  assert.deepEqual(cheapestSelection(supplement('Nasal Strips')), {})
+})
+
+test('a chosen variant sets the price; the Starter Pack is on sale from its usual price', () => {
+  const electrolytes = supplement('Vitaheal Electrolytes')
+  const starter = variantFor(electrolytes, { Flavour: 'Starter Pack (both flavours)' })!
+  assert.deepEqual(priceFor(electrolytes, starter), { price: '49.99', compareAt: '55.98', percentOff: 11, from: false })
+  const lemon = variantFor(electrolytes, cheapestSelection(electrolytes))!
+  assert.deepEqual(priceFor(electrolytes, lemon), { price: '27.99', compareAt: '', percentOff: 0, from: false })
+})
+
+test('the classic page’s price: a trade price wins over a sale, and only a product with options shows a “was” price', () => {
+  const electrolytes = supplement('Vitaheal Electrolytes')
+  const starter = variantFor(electrolytes, { Flavour: 'Starter Pack (both flavours)' })!
+  assert.deepEqual(pagePrice(electrolytes, starter, { hasOptions: true }), { kind: 'sale', price: '49.99', from: false, was: '55.98' })
+  // An approved trade buyer: the trade price against the usual 49.99, not a sale against 55.98.
+  const trade = withTradePrices(electrolytes, 30)
+  const tradeStarter = variantFor(trade, { Flavour: 'Starter Pack (both flavours)' })!
+  assert.deepEqual(pagePrice(trade, tradeStarter, { hasOptions: true }), { kind: 'trade', price: '34.99', from: false, usual: '49.99' })
+  // A product without options (every shared-catalogue product is seeded with a higher compare-at price) reads plain.
+  const strips = { ...supplement('Nasal Strips'), compareAtPrice: '23.99' }
+  assert.equal(priceFor(strips).compareAt, '23.99')
+  assert.deepEqual(pagePrice(strips, undefined, { hasOptions: false }), { kind: 'plain', price: '19.99', from: false })
 })

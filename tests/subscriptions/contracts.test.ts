@@ -30,6 +30,29 @@ function bought(): SubscriptionContract {
   })
 }
 
+test('a line bought in a variant keeps it on the subscription; a line without a choice keeps none', () => {
+  assert.equal('variantId' in bought(), false)
+  assert.equal('variantTitle' in bought(), false)
+  const starter = contractFromLine({
+    id: 'sub-2002',
+    number: 'S-2002',
+    channelId: VITAHEAL_CHANNEL_ID,
+    customer: { name: 'Linnea Berg', email: 'linnea.berg@example.com' },
+    productId: 2005,
+    line: { product: 'Vitaheal Electrolytes', sku: 'VTH-ELE-STA', qty: 1, price: '104.97', plan: linePlan(THREE_MONTH), variantId: 20053, variantTitle: 'Starter Pack (both flavours)' },
+    currency: 'USD',
+    paymentMethod: 'Visa •••• 4242',
+    methodId: 'card',
+    order: { id: 900004, number: '#20004' },
+    date: TODAY,
+  })
+  assert.equal(starter.variantId, 20053)
+  assert.equal(starter.variantTitle, 'Starter Pack (both flavours)')
+  assert.equal(starter.sku, 'VTH-ELE-STA')
+  // An action keeps it.
+  assert.equal(skipNext(starter, TODAY, 'customer').variantTitle, 'Starter Pack (both flavours)')
+})
+
 test('a checkout line on a plan starts an active subscription, charged again one interval later', () => {
   const contract = bought()
   assert.equal(contract.status, 'Active')

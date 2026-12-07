@@ -170,7 +170,7 @@ export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
     timezone: 'Europe/Stockholm',
   },
   photoDir: VITAHEAL_PHOTO_DIR,
-  capabilities: { subscriptions: true, variantPicker: false, sizeGuide: false, vehicleFitment: false },
+  capabilities: { subscriptions: true, variantPicker: true, sizeGuide: false, vehicleFitment: false },
   card: {
     name: 'Vitaheal',
     version: '1.0',

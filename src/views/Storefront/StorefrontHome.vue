@@ -17,6 +17,10 @@ import { BANNER_KINDS, sectionComponent } from './sections'
 // A theme on the sections drawing (Northfold, Torqline) is drawn section by section
 // through the components in ./sections (one per kind); the classic drawing below is
 // every other theme's, unchanged.
+// A store with claim badges (Vitaheal) shows them as a strip under its first banner on
+// the classic drawing, each a link to its section of the store's Quality and testing
+// page. The strip comes from the store's badge list, not from a section of its own, so
+// the builder has nothing to place and a store without badges shows none.
 
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
@@ -47,6 +51,11 @@ function blockText(block: ThemeBlock, key: string): string {
 function blocksOf(section: ThemeSection, kind: string): ThemeBlock[] {
   return (section.blocks ?? []).filter((b) => b.kind === kind)
 }
+
+// ── Trust strip (classic) ───────────────────────────────────────────────
+const trustBadges = computed(() => storefront.chrome.value.claimBadges ?? [])
+/** The section the strip follows: the first banner, else the first section. */
+const trustAfter = computed(() => (sections.value.find((s) => s.kind === 'image-banner' || s.kind === 'hero') ?? sections.value[0])?.id)
 
 // ── Sections drawing ────────────────────────────────────────────────────
 const sectionsDrawing = computed(() => storefront.sectionsDrawing.value)
@@ -191,6 +200,15 @@ function looped(section: ThemeSection): ThemeBlock[] {
       </section>
 
       <div v-else-if="section.kind === 'announcement-bar'" class="sf-announcement">{{ storefront.campaignMessage.value || text(section, 'text') }}</div>
+
+      <ul v-if="section.id === trustAfter && trustBadges.length" class="sf-trust" aria-label="Quality and testing">
+        <li v-for="badge in trustBadges" :key="badge.id">
+          <StorefrontAnchor :href="badge.href" class="sf-trust__item">
+            <v-icon size="20" aria-hidden="true">badge-check</v-icon>
+            <span>{{ badge.label }}</span>
+          </StorefrontAnchor>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
@@ -452,6 +470,43 @@ function looped(section: ThemeSection): ThemeBlock[] {
   gap: 32px 24px;
 }
 
+/* The store's claim badges under the banner: one quiet row, centred, that wraps on a phone. */
+.sf-trust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--sf-divider, #f0f0f0);
+  list-style: none;
+}
+
+/* Two classes deep, so the storefront's own link colour does not win. At least 24px tall, so a finger finds it. */
+.sf-trust .sf-trust__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--sf-text, #121011);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sf-trust__item .v-icon {
+  color: var(--sf-accent, var(--sf-text, #121011));
+}
+
+.sf-trust .sf-trust__item:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sf-trust__item:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
+}
+
 .sf-announcement {
   padding: 8px 24px;
   background: var(--sf-brand, #373842);
@@ -516,6 +571,15 @@ function looped(section: ThemeSection): ThemeBlock[] {
   .sf-featured__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px 16px;
+  }
+
+  .sf-trust {
+    gap: 8px 20px;
+    padding: 12px 16px;
+  }
+
+  .sf-trust .sf-trust__item {
+    font-size: 14px;
   }
 }
 </style>

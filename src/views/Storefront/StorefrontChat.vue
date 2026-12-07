@@ -281,11 +281,10 @@ function priceText(product: Product): string {
 }
 
 /**
- * On the richer theme drawing, a piece sold in colours or sizes is chosen on its
- * page: the card links there ("Choose a size") instead of adding a line without one.
+ * A piece sold in colours, sizes, flavours or formats is chosen on its page, on
+ * either drawing: the card links there ("Choose a size") instead of adding a line without one.
  */
 function choiceNeeded(product: Product): string | null {
-  if (!storefront.sectionsDrawing.value) return null
   const kinds = (product.detail?.options ?? []).filter((o) => o.values.length > 1).map(optionKind)
   if (kinds.includes('size')) return 'Choose a size'
   if (kinds.includes('color')) return 'Choose a color'

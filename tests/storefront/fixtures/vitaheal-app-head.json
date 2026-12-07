@@ -123,8 +123,85 @@
             "urlHandle": "unwind",
             "ogTitle": "Unwind",
             "ogDescription": "Sleep and calm"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (6 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Magnesium (as magnesium bisglycinate)",
+                "amount": "200 mg",
+                "dailyValue": "48%"
+              },
+              {
+                "ingredient": "Glycine",
+                "amount": "3 g",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "L-theanine",
+                "amount": "200 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Lemon balm leaf extract",
+                "amount": "150 mg",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "† Daily Value not established."
+          },
+          "ingredients": "Natural raspberry flavor, citric acid, stevia leaf extract.",
+          "directions": "Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "What does Unwind taste like?",
+              "answer": "A mild raspberry, lightly sweetened with stevia. Most people drink it warm, but it mixes into cold water too."
+            },
+            {
+              "question": "Is there melatonin or caffeine in it?",
+              "answer": "No. Everything in Unwind is listed under Supplement facts and Other ingredients."
+            },
+            {
+              "question": "What is the difference between the can and the bag?",
+              "answer": "They hold the same 30 servings. Buy the can once, then refill it from the bag, which costs a little less."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ]
         },
+        "rating": {
+          "average": 4.7,
+          "count": 312
+        },
+        "reviews": [
+          {
+            "author": "Rachel M.",
+            "rating": 5,
+            "date": "2026-11-09",
+            "title": "A nice evening habit",
+            "text": "I make a cup after dinner while I tidy the kitchen. The raspberry is gentle and not too sweet, and it dissolves without lumps."
+          },
+          {
+            "author": "Daniel K.",
+            "rating": 5,
+            "date": "2026-10-27",
+            "title": "The refill bag is clever",
+            "text": "Bought the can first and now get the bag on subscription. It pours straight into the can with no mess."
+          },
+          {
+            "author": "Anita S.",
+            "rating": 4,
+            "date": "2026-10-12",
+            "title": "Good taste, fast delivery",
+            "text": "Arrived in four days and well packed. I like it warm; cold, it tastes a bit flat to me."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -222,8 +299,89 @@
             "urlHandle": "clear-focus",
             "ogTitle": "Clear Focus",
             "ogDescription": "Focus and steady energy"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "2 capsules",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Vitamin B6 (as pyridoxal 5′-phosphate)",
+                "amount": "2 mg",
+                "dailyValue": "118%"
+              },
+              {
+                "ingredient": "Vitamin B12 (as methylcobalamin)",
+                "amount": "25 mcg",
+                "dailyValue": "1,042%"
+              },
+              {
+                "ingredient": "L-tyrosine",
+                "amount": "500 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Citicoline",
+                "amount": "250 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Rhodiola root extract",
+                "amount": "200 mg",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "† Daily Value not established."
+          },
+          "ingredients": "Vegetable capsule (hypromellose), rice flour.",
+          "directions": "Take two capsules with breakfast and a glass of water.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "Does Clear Focus contain caffeine?",
+              "answer": "No. There is no caffeine in it."
+            },
+            {
+              "question": "Can I open the capsules?",
+              "answer": "Yes. You can open a capsule and stir the powder into a cold drink. It tastes slightly bitter."
+            },
+            {
+              "question": "What is a refill?",
+              "answer": "The same 60 capsules in a paper pouch, to pour into the jar you already have. It costs a little less."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ]
         },
+        "rating": {
+          "average": 4.6,
+          "count": 187
+        },
+        "reviews": [
+          {
+            "author": "Tom H.",
+            "rating": 5,
+            "date": "2026-11-14",
+            "title": "Easy to fit into my morning",
+            "text": "Two capsules with breakfast and that is it. They are small and easy to swallow."
+          },
+          {
+            "author": "Jenna L.",
+            "rating": 4,
+            "date": "2026-10-30",
+            "title": "Refills make sense",
+            "text": "I keep the jar on my desk and top it up from the refill pouch. I wish the pouch were resealable."
+          },
+          {
+            "author": "Chris D.",
+            "rating": 5,
+            "date": "2026-10-08",
+            "title": "Arrived quickly",
+            "text": "Ordered on a Monday and it was here on Thursday. The reminder email came a few days before my next delivery."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -321,8 +479,79 @@
             "urlHandle": "daily-nad",
             "ogTitle": "Daily NAD+",
             "ogDescription": "Longevity and cellular energy"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 capsule",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Riboflavin (vitamin B2)",
+                "amount": "1.3 mg",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Nicotinamide riboside chloride",
+                "amount": "300 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Trans-resveratrol",
+                "amount": "150 mg",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "† Daily Value not established."
+          },
+          "ingredients": "Vegetable capsule (hypromellose), microcrystalline cellulose.",
+          "directions": "Take one capsule each morning with water, with or without food.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "How long does one jar last?",
+              "answer": "A jar holds 30 capsules: a month at one a day. The 3-month supply brings three at a time."
+            },
+            {
+              "question": "Is Daily NAD+ vegan?",
+              "answer": "Yes. The capsule is made from plant cellulose, and nothing in it comes from animals."
+            },
+            {
+              "question": "What is a refill?",
+              "answer": "The same 30 capsules in a paper pouch, to pour into the jar you already have. It costs a little less."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ]
         },
+        "rating": {
+          "average": 4.5,
+          "count": 96
+        },
+        "reviews": [
+          {
+            "author": "Laura B.",
+            "rating": 5,
+            "date": "2026-11-02",
+            "title": "One capsule, done",
+            "text": "Easy routine: one with my morning coffee. The jar looks nice enough to leave out on the counter."
+          },
+          {
+            "author": "Mike P.",
+            "rating": 4,
+            "date": "2026-10-21",
+            "title": "Good, if pricey",
+            "text": "The capsules are small and have no taste or smell. The subscription brings the price down, which helps."
+          },
+          {
+            "author": "Helen W.",
+            "rating": 5,
+            "date": "2026-09-29",
+            "title": "Smooth subscription",
+            "text": "I skipped a delivery from my account page without writing to anyone. The parcel always comes on time."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -399,8 +628,54 @@
             "urlHandle": "nasal-strips",
             "ogTitle": "Nasal Strips",
             "ogDescription": "Easier breathing, day or night"
-          }
+          },
+          "directions": "Wash and dry your nose. Peel the strip off its backing, place it across the bridge of your nose just above the flare of the nostrils, and press the ends down gently. Wear one for up to 12 hours, then peel it off slowly, or loosen it with warm water first.",
+          "warnings": "For external use only. Do not use on sunburned, broken or irritated skin. Take the strip off and stop using them if your skin becomes red or itchy.\n\nKeep out of reach of children.",
+          "faq": [
+            {
+              "question": "How many strips are in a box?",
+              "answer": "Thirty: one for each night or training session."
+            },
+            {
+              "question": "Will the strip pull on my skin?",
+              "answer": "It is made to come off cleanly. If it feels firm, wet it with warm water and peel it off slowly."
+            },
+            {
+              "question": "Can I wear one while I train?",
+              "answer": "Yes. Put it on before you warm up. Sweat can loosen it, so press the ends down again if they lift."
+            }
+          ],
+          "claimBadges": [
+            "made-in-sweden"
+          ]
         },
+        "rating": {
+          "average": 4.4,
+          "count": 143
+        },
+        "reviews": [
+          {
+            "author": "Sam G.",
+            "rating": 5,
+            "date": "2026-11-11",
+            "title": "Stays on all night",
+            "text": "I put one on before bed and it was still in place in the morning. It comes off without pulling."
+          },
+          {
+            "author": "Olga N.",
+            "rating": 4,
+            "date": "2026-10-18",
+            "title": "Handy for training",
+            "text": "I keep a few in my gym bag. They lift a little when I sweat a lot, so I press them down again."
+          },
+          {
+            "author": "Kevin R.",
+            "rating": 4,
+            "date": "2026-09-30",
+            "title": "Fair price",
+            "text": "Thirty in a box lasts me a month. Delivery was quick and the box fit in the mailbox."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -514,8 +789,85 @@
             "urlHandle": "vitaheal-electrolytes",
             "ogTitle": "Vitaheal Electrolytes",
             "ogDescription": "Daily hydration, no added sugar"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 stick (5 g)",
+            "servingsPerContainer": "30 per box",
+            "rows": [
+              {
+                "ingredient": "Vitamin C (as ascorbic acid)",
+                "amount": "60 mg",
+                "dailyValue": "67%"
+              },
+              {
+                "ingredient": "Magnesium (as magnesium citrate)",
+                "amount": "60 mg",
+                "dailyValue": "14%"
+              },
+              {
+                "ingredient": "Sodium (as sodium citrate and sea salt)",
+                "amount": "500 mg",
+                "dailyValue": "22%"
+              },
+              {
+                "ingredient": "Potassium (as potassium citrate)",
+                "amount": "200 mg",
+                "dailyValue": "4%"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet."
+          },
+          "ingredients": "Citric acid, natural flavors, stevia leaf extract. Wild Berries also has beet juice powder for color.",
+          "directions": "Mix one stick into 16 fl oz (about half a liter) of water and drink it before, during or after training. Up to two sticks a day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "What is in the Starter Pack?",
+              "answer": "One box of each flavor, Lemon & Ginger and Wild Berries: 60 sticks in all, for less than the two boxes cost on their own."
+            },
+            {
+              "question": "Is there sugar in it?",
+              "answer": "No. It has no added sugar and is sweetened with stevia leaf extract."
+            },
+            {
+              "question": "Can I drink it on a rest day?",
+              "answer": "Yes. Mix it with water whenever you like, up to two sticks a day."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ]
         },
+        "rating": {
+          "average": 4.8,
+          "count": 421
+        },
+        "reviews": [
+          {
+            "author": "Ben A.",
+            "rating": 5,
+            "date": "2026-11-16",
+            "title": "Lemon & Ginger is great",
+            "text": "Fresh and not too salty. One stick dissolves in a bottle of water in a few seconds."
+          },
+          {
+            "author": "Grace F.",
+            "rating": 5,
+            "date": "2026-11-01",
+            "title": "The Starter Pack was the right call",
+            "text": "I could not decide on a flavor, so I got both. Now Wild Berries is on my monthly subscription."
+          },
+          {
+            "author": "Luis C.",
+            "rating": 4,
+            "date": "2026-10-19",
+            "title": "Easy to carry",
+            "text": "The sticks fit in a running belt. I would like a bigger box."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -613,8 +965,83 @@
             "urlHandle": "collagen",
             "ogTitle": "Collagen+",
             "ogDescription": "Skin, hair and joints"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (10 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "35"
+              },
+              {
+                "ingredient": "Protein",
+                "amount": "9 g",
+                "dailyValue": "18%"
+              },
+              {
+                "ingredient": "Vitamin C (as ascorbic acid)",
+                "amount": "80 mg",
+                "dailyValue": "89%"
+              },
+              {
+                "ingredient": "Hydrolyzed collagen peptides (bovine)",
+                "amount": "9.9 g",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "None. Collagen+ is unflavored and has no sweetener.",
+          "directions": "Stir one scoop into coffee, a smoothie or water once a day. It dissolves in hot and cold drinks.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "Is Collagen+ vegan?",
+              "answer": "No. The collagen comes from cattle, so it does not carry the Vegan badge. Our other powders and capsules are vegan."
+            },
+            {
+              "question": "Will it change the taste of my coffee?",
+              "answer": "Hardly. It is unflavored and dissolves fully. Some people notice a slightly fuller texture."
+            },
+            {
+              "question": "What is a refill?",
+              "answer": "The same 30 scoops in a bag, to pour into the can you already have. It costs a little less."
+            }
+          ],
+          "claimBadges": [
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ]
         },
+        "rating": {
+          "average": 4.6,
+          "count": 238
+        },
+        "reviews": [
+          {
+            "author": "Megan J.",
+            "rating": 5,
+            "date": "2026-11-13",
+            "title": "Disappears in coffee",
+            "text": "No taste at all in my morning coffee, and no clumps if I stir it in before the milk."
+          },
+          {
+            "author": "Paul V.",
+            "rating": 4,
+            "date": "2026-10-25",
+            "title": "Good value on subscription",
+            "text": "The 3-month supply is the best price per pack. The scoop is a bit small for the can."
+          },
+          {
+            "author": "Nora E.",
+            "rating": 5,
+            "date": "2026-10-03",
+            "title": "Neat refill system",
+            "text": "The refill bag pours cleanly into the can. Delivery took five days."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -690,8 +1117,90 @@
             "urlHandle": "balance-refill",
             "ogTitle": "Balance Refill",
             "ogDescription": "Made for women"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (7 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Vitamin D3 (as cholecalciferol from lichen)",
+                "amount": "20 mcg",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Vitamin B6 (as pyridoxal 5′-phosphate)",
+                "amount": "2 mg",
+                "dailyValue": "118%"
+              },
+              {
+                "ingredient": "Folate (as L-methylfolate)",
+                "amount": "400 mcg DFE",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Iron (as iron bisglycinate)",
+                "amount": "9 mg",
+                "dailyValue": "50%"
+              },
+              {
+                "ingredient": "Magnesium (as magnesium citrate)",
+                "amount": "100 mg",
+                "dailyValue": "24%"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet."
+          },
+          "ingredients": "Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.",
+          "directions": "Pour the bag into your Balance can. Then stir one scoop into a glass of water once a day, at any time of day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.\n\nWARNING: Accidental overdose of iron-containing products is a leading cause of fatal poisoning in children under 6. Keep this product out of reach of children. In case of accidental overdose, call a doctor or poison control center immediately.",
+          "faq": [
+            {
+              "question": "What does Balance taste like?",
+              "answer": "A light peach flavor, sweetened with stevia leaf extract. It has no added sugar."
+            },
+            {
+              "question": "What is the difference between Balance and Balance Refill?",
+              "answer": "They hold the same 30 servings. Balance comes in a can; the refill is a bag you pour into the can you already have."
+            },
+            {
+              "question": "Is Balance vegan?",
+              "answer": "Yes. Its vitamin D3 comes from lichen, and nothing in it comes from animals."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ]
         },
+        "rating": {
+          "average": 4.8,
+          "count": 72
+        },
+        "reviews": [
+          {
+            "author": "Amy K.",
+            "rating": 5,
+            "date": "2026-11-15",
+            "title": "Easy to pour",
+            "text": "The bag has a wide opening, so it pours into the can without spilling."
+          },
+          {
+            "author": "Tina M.",
+            "rating": 5,
+            "date": "2026-10-28",
+            "title": "Less to throw away",
+            "text": "I only bought the can once. The empty bag folds flat."
+          },
+          {
+            "author": "Rosa D.",
+            "rating": 4,
+            "date": "2026-10-10",
+            "title": "Same as the can",
+            "text": "Same peach flavor as the can, of course. Shipping was free with the rest of my order."
+          }
+        ],
         "status": "In Stock"
       },
       {
@@ -767,8 +1276,90 @@
             "urlHandle": "balance",
             "ogTitle": "Balance",
             "ogDescription": "Made for women"
-          }
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (7 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Vitamin D3 (as cholecalciferol from lichen)",
+                "amount": "20 mcg",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Vitamin B6 (as pyridoxal 5′-phosphate)",
+                "amount": "2 mg",
+                "dailyValue": "118%"
+              },
+              {
+                "ingredient": "Folate (as L-methylfolate)",
+                "amount": "400 mcg DFE",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Iron (as iron bisglycinate)",
+                "amount": "9 mg",
+                "dailyValue": "50%"
+              },
+              {
+                "ingredient": "Magnesium (as magnesium citrate)",
+                "amount": "100 mg",
+                "dailyValue": "24%"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet."
+          },
+          "ingredients": "Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.",
+          "directions": "Stir one scoop into a glass of water once a day, at any time of day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.\n\nWARNING: Accidental overdose of iron-containing products is a leading cause of fatal poisoning in children under 6. Keep this product out of reach of children. In case of accidental overdose, call a doctor or poison control center immediately.",
+          "faq": [
+            {
+              "question": "What does Balance taste like?",
+              "answer": "A light peach flavor, sweetened with stevia leaf extract. It has no added sugar."
+            },
+            {
+              "question": "What is the difference between Balance and Balance Refill?",
+              "answer": "They hold the same 30 servings. Balance comes in a can; the refill is a bag you pour into the can you already have."
+            },
+            {
+              "question": "Is Balance vegan?",
+              "answer": "Yes. Its vitamin D3 comes from lichen, and nothing in it comes from animals."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ]
         },
+        "rating": {
+          "average": 4.7,
+          "count": 164
+        },
+        "reviews": [
+          {
+            "author": "Claire T.",
+            "rating": 5,
+            "date": "2026-11-07",
+            "title": "Like peach iced tea",
+            "text": "I mix it with cold water in the afternoon. Light and not too sweet."
+          },
+          {
+            "author": "Sara V.",
+            "rating": 5,
+            "date": "2026-10-22",
+            "title": "A sturdy can",
+            "text": "The lid seals well and the can looks good on my shelf."
+          },
+          {
+            "author": "Julia R.",
+            "rating": 4,
+            "date": "2026-10-05",
+            "title": "Arrived on time",
+            "text": "It came in three days. I would like a smaller size to try first."
+          }
+        ],
         "status": "In Stock"
       }
     ],
@@ -1114,7 +1705,7 @@
         "intervalUnit": "month",
         "unitsPerDelivery": 1,
         "discountPct": 20,
-        "freeShipping": false,
+        "freeShipping": true,
         "benefits": [
           "A fresh pack every month",
           "Skip or cancel anytime"
@@ -1208,7 +1799,7 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": false
+          "freeShipping": true
         },
         "price": "22.39",
         "currency": "USD",
@@ -1260,7 +1851,7 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": false
+          "freeShipping": true
         },
         "price": "31.19",
         "currency": "USD",
@@ -1379,7 +1970,7 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": false
+          "freeShipping": true
         },
         "price": "32.79",
         "currency": "USD",
@@ -1493,7 +2084,7 @@
           "intervalCount": 1,
           "intervalUnit": "month",
           "unitsPerDelivery": 1,
-          "freeShipping": false
+          "freeShipping": true
         },
         "price": "31.99",
         "currency": "USD",
@@ -1708,7 +2299,7 @@
               {
                 "title": "Delivery times and shipping cost",
                 "url": "/page/contact",
-                "text": "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+                "text": "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
               },
               {
                 "title": "Which countries we ship to",

@@ -210,7 +210,7 @@ test('store questions are answered from the knowledge base, with the page they c
 
   const text = (message: string) => chat([message]).replies[0]!.text
   assert.match(text('Do you ship to Canada?'), /United States, Canada/)
-  assert.match(text('Is shipping free?'), /shipping is free on orders over \$50/)
+  assert.match(text('Is shipping free?'), /shipping is free on every order/)
   assert.match(text('How long does delivery take?'), /3 to 7 business days/)
   assert.match(text('Is Unwind covered by a guarantee?'), /30 days/)
 })

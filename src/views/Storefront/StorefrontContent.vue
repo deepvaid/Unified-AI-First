@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStoreContentStore, type ContentKind } from '@/stores/useStoreContent'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -11,7 +11,8 @@ import { STOREFRONT, isExternalHref } from './storefrontContext'
 // as the merchant wrote it. Unknown or inactive handles get the 404 page. A theme on
 // the sections drawing sets the title's weight and case itself, separates the
 // breadcrumb with "/", and leaves out a first heading of the body that only repeats
-// the title.
+// the title. A link to a section of a page (`/page/quality#vegan`, from a claim badge)
+// opens the page at the heading with that id.
 
 const route = useRoute()
 const router = useRouter()
@@ -36,6 +37,17 @@ const body = computed(() => {
   return lead && plain(lead[1]!) === plain(entry.value.title) ? html.slice(lead[0].length) : html
 })
 
+/** The body as drawn, to find a section in. */
+const bodyEl = ref<HTMLElement | null>(null)
+
+/** Brings the body's heading the link names (`#vegan`) into view, once the body is drawn. */
+function showSection(): void {
+  const id = decodeURIComponent(route.hash.slice(1))
+  if (id) bodyEl.value?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView()
+}
+onMounted(showSection)
+watch([() => route.hash, () => entry.value?.id], showSection, { flush: 'post' })
+
 /** A store-relative link in the body ("/policies/refund-policy") opens that storefront page, not the admin's path. */
 function followBodyLink(event: MouseEvent): void {
   const href = (event.target as HTMLElement).closest('a')?.getAttribute('href')
@@ -54,7 +66,7 @@ function followBodyLink(event: MouseEvent): void {
     </nav>
     <h1 class="sf-content__title">{{ entry.title }}</h1>
     <!-- Merchant-authored rich text from the store's own content. -->
-    <div class="sf-content__body" @click="followBodyLink" v-html="body" />
+    <div ref="bodyEl" class="sf-content__body" @click="followBodyLink" v-html="body" />
   </article>
   <StorefrontNotFound v-else />
 </template>
@@ -120,6 +132,11 @@ function followBodyLink(event: MouseEvent): void {
 .sf-content__body :deep(h3) {
   margin: 28px 0 8px;
   font-size: 20px;
+}
+
+/* A section opened by its link keeps a little air above it. */
+.sf-content__body :deep([id]) {
+  scroll-margin-top: 24px;
 }
 
 .sf-content__body :deep(p),

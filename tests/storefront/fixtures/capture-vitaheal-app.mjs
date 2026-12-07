@@ -13,6 +13,21 @@
 //   git worktree remove ../vitaheal-before
 //
 // Packages resolve from this repo's node_modules, so the worktree needs no install.
+//
+// On 2026-12-07 (the health and supplements theme) only `fresh.products` was taken again, by
+// running this on today's `src` into a scratch file: each product gained its supplement facts,
+// ingredients, directions, warnings, questions, badges, rating and reviews, and nothing else of
+// it changed. Every other part, and the whole `saved` read, still equal the copy from 34e716b4
+// once what the registry adds on purpose (webStore.blueprint, the chatbot's assistantProfile) is
+// taken out. The saved browser's products key moved to v3 in vitaheal-saved-head.json.
+// The same day the chatbot's delivery entry (`fresh.chatbot`) stopped promising free shipping over
+// $50, which the checkout never charged for; that one string was changed by hand to the seed's
+// ("shipping is free on every order"). The saved read keeps what that browser saved.
+// Also that day the Monthly subscription began to ship free, as the store's FAQ says every
+// subscription delivery does, and two reviews stopped contradicting the store (free shipping on the
+// 3-month supply only; a shopper moving a delivery date). `fresh.products`, `fresh.plans` and
+// `fresh.contracts` were taken again the same way; only those strings and the monthly plan's
+// freeShipping moved. vitaheal-saved-head.json is old saved data and was left as it was.
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'

@@ -4,7 +4,7 @@ import { fromDecimal, money, toDecimal } from '../../src/maropay/money.ts'
 import { formatStorePrice } from '../../src/storefront/price.ts'
 import { VITAHEAL_CHANNEL_ID, VITAHEAL_PLANS, vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
 import {
-  ONE_TIME, defaultOptionId, deliverySummary, fullPricePerDelivery, intervalLabel, linePlan, nextChargeDate,
+  ONE_TIME, cancelTermsText, defaultOptionId, deliverySummary, fullPricePerDelivery, intervalLabel, linePlan, nextChargeDate,
   planErrors, plansForProduct, pricePerDelivery, purchaseOptions, recurringCharges, roundForDisplay,
 } from '../../src/subscriptions/plans.ts'
 import type { PlanInput, SubscriptionPlan } from '../../src/subscriptions/plans.ts'
@@ -60,6 +60,14 @@ test('intervals and deliveries read as a shopper would say them', () => {
   assert.equal(deliverySummary(MONTHLY), '1 unit every month')
 })
 
+test('the cancel terms are the store’s wording while a plan is active, and nothing without one', () => {
+  assert.equal(cancelTermsText(VITAHEAL_PLANS), 'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.')
+  // One active plan is enough; the store's wording is the same whichever it is.
+  assert.equal(cancelTermsText([{ ...THREE_MONTH, status: 'Paused' }, MONTHLY]), cancelTermsText(VITAHEAL_PLANS))
+  assert.equal(cancelTermsText(VITAHEAL_PLANS.map((p) => ({ ...p, status: 'Paused' as const }))), '')
+  assert.equal(cancelTermsText([]), '')
+})
+
 // ── Dates ────────────────────────────────────────────────────────────────────
 
 test('the next charge is one interval after the checkout', () => {
@@ -97,6 +105,38 @@ test('a paused plan is not offered, and without a preselected plan buying once i
   const offered = plansForProduct(plans, VITAHEAL_CHANNEL_ID, ELECTROLYTES)
   assert.deepEqual(offered.map((p) => p.id), [MONTHLY.id])
   assert.equal(defaultOptionId(purchaseOptions(sek('279.00'), offered)), ONE_TIME)
+})
+
+test('every option is priced from the chosen variant: Electrolytes in Lemon & Ginger, or the Starter Pack', () => {
+  const usd = (value: string) => fromDecimal(value, 'USD')
+  const electrolytes = vitahealProducts().find((p) => p.id === ELECTROLYTES)!
+  const variants = electrolytes.detail!.variantsList
+  const [lemon, , starter] = variants as [typeof variants[number], unknown, typeof variants[number]]
+  const unitOf = (id: number) => {
+    const variant = variants.find((v) => v.id === id)
+    return variant ? usd(variant.price) : null
+  }
+  const plans = plansForProduct(VITAHEAL_PLANS, VITAHEAL_CHANNEL_ID, ELECTROLYTES)
+  // 3 × (27.99 less 30%) and 27.99 less 20%; then buying once.
+  assert.deepEqual(purchaseOptions(usd(lemon.price), plans, unitOf).map((o) => toDecimal(o.price)), ['58.77', '22.39', '27.99'])
+  assert.deepEqual(purchaseOptions(usd(starter.price), plans, unitOf).map((o) => toDecimal(o.price)), ['104.97', '39.99', '49.99'])
+  assert.deepEqual(purchaseOptions(usd(starter.price), plans, unitOf).map((o) => o.compareAt && toDecimal(o.compareAt)), ['149.97', '49.99', null])
+})
+
+test('a plan tied to one variant is priced from that variant, whatever the shopper chose; the others follow the choice', () => {
+  const usd = (value: string) => fromDecimal(value, 'USD')
+  const variants = vitahealProducts().find((p) => p.id === ELECTROLYTES)!.detail!.variantsList
+  const starter = variants.find((v) => v.title.startsWith('Starter'))!
+  const unitOf = (id: number) => {
+    const variant = variants.find((v) => v.id === id)
+    return variant ? usd(variant.price) : null
+  }
+  const tied = { ...MONTHLY, variantId: starter.id }
+  assert.deepEqual(purchaseOptions(usd('27.99'), [THREE_MONTH, tied], unitOf).map((o) => toDecimal(o.price)), ['58.77', '39.99', '27.99'])
+  // A variant the product does not have: the plan follows the choice, as an untied one does.
+  assert.deepEqual(purchaseOptions(usd('27.99'), [{ ...MONTHLY, variantId: 1 }], unitOf).map((o) => toDecimal(o.price)), ['22.39', '27.99'])
+  // Without a way to price a variant, a tied plan follows the choice too.
+  assert.deepEqual(purchaseOptions(usd('27.99'), [tied]).map((o) => toDecimal(o.price)), ['22.39', '27.99'])
 })
 
 // ── Cart and order lines ─────────────────────────────────────────────────────
@@ -145,7 +185,7 @@ test('the demo store has the reference store\'s two plans, on the products of it
   assert.equal(onPlans.length, 5)
   assert.deepEqual(VITAHEAL_PLANS.map((p) => [p.name, deliverySummary(p), p.discountPct, p.freeShipping, p.isDefault]), [
     ['3-month supply', '3 units every 3 months', 30, true, true],
-    ['Monthly subscription', '1 unit every month', 20, false, false],
+    ['Monthly subscription', '1 unit every month', 20, true, false],
   ])
   for (const plan of VITAHEAL_PLANS) {
     assert.equal(plan.channelId, VITAHEAL_CHANNEL_ID)

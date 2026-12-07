@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'vitaheal-health-theme',
+    date: '2026-12-07',
+    title: 'The Vitaheal store has the health and supplements theme’s must-haves',
+    body: 'Shoppers choose a flavour or size, read the supplement facts, other ingredients, how to use it, warnings and questions, and see star ratings and reviews. Quality badges lead to a Quality and testing page, and the store has a FAQ page and a subscribe-and-save explainer on its Subscription collection. The store’s chat assistant also answers what is in a product and how to take it, from the product’s own label.',
+    area: 'Storefront',
+    to: { name: 'StorefrontProduct', params: { channelId: 'vitaheal-demo', handle: 'unwind-2001' } },
+  },
+  {
     id: 'trade-accounts',
     date: '2026-12-06',
     title: 'Businesses can apply for a trade account',

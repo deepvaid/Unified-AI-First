@@ -48,6 +48,7 @@ const { VITAHEAL_CAMPAIGN_CONTENT_ID } = await import('@/stores/useContent')
 const { NORTHFOLD_CUSTOMERS_LIST_ID, useCdpEntitiesStore } = await import('@/stores/useCdpEntities')
 const { NORTHFOLD_CAMPAIGN_CONTENT_ID, useContentStore } = await import('@/stores/useContent')
 const { linePlan } = await import('@/subscriptions/plans')
+const { productRows } = await import('@/storefront/productPage')
 const { frozen, readVitaheal } = await import('./fixtures/capture-vitaheal-app.mjs')
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
@@ -61,13 +62,15 @@ const SAVED_HEAD = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-he
 const VH = 'vitaheal-demo'
 const ACCOUNT = '2000290'
 /**
- * The parts whose slots moved to v2 when Vitaheal went from kronor to US dollars (2026-11-26), so what a
- * browser saved in kronor is not read again. Every store's slot moved: a store that took Vitaheal as its
- * theme saved the kronor seed under its own key.
+ * The parts whose slots moved past v1. Five moved to v2 when Vitaheal went from kronor to US dollars
+ * (2026-11-26), so what a browser saved in kronor is not read again. Products moved on to v3 when
+ * Vitaheal's products took supplement facts, directions, warnings, questions, badges and reviews
+ * (2026-12-07), so products saved without them are not read again. Every store's slot moved each
+ * time: a store that took Vitaheal as its theme saved the old seed under its own key.
  */
-const MOVED_TO_V2 = new Set(['campaigns', 'chatbot', 'conversations', 'products', 'subscriptions'])
+const SLOT_VERSIONS: Record<string, number> = { campaigns: 2, chatbot: 2, conversations: 2, subscriptions: 2, products: 3 }
 /** The key a part is kept under: `prefix` names the store, as channelStoragePrefix does. */
-const keyOf = (prefix: string, name: string): string => `${prefix}${name}.v${MOVED_TO_V2.has(name) ? 2 : 1}`
+const keyOf = (prefix: string, name: string): string => `${prefix}${name}.v${SLOT_VERSIONS[name] ?? 1}`
 /** Every key a store keeps for Vitaheal. The names are what browsers already hold: never rename one without meaning to drop what it holds. */
 const VITAHEAL_KEYS = ['campaigns', 'chatbot', 'conversations', 'emails', 'merchandise', 'merchandising', 'plans', 'products', 'subscriptions']
   .map((name) => keyOf('mp.vitaheal-demo.', name))
@@ -222,12 +225,15 @@ test('reseeding a store keeps a product it shares with another store, in the oth
 
 test('what the app before the registry saved in a browser is read under the same keys, not written back, and restored away', async () => {
   // Written by the code before the registry, in a browser that walked the demo script and edited every part.
-  // Its five v2 keys held kronor data under v1; the values are as that browser saved them, under the names read now.
+  // Its five v2 keys held kronor data under v1, and its products key moved on to v3 (2026-12-07); the values are as
+  // that browser saved them, under the names read now. Its products have no supplement fields, so their pages show no such rows.
   const saved = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
   assert.deepEqual(Object.keys(saved).sort(), VITAHEAL_KEYS)
   const app = startApp(saved)
   await settle()
-  assert.equal(app.commerce.products.find((product) => product.id === 2001)?.name, 'Unwind (edited)')
+  const unwind = app.commerce.products.find((product) => product.id === 2001)!
+  assert.equal(unwind.name, 'Unwind (edited)')
+  assert.deepEqual(productRows(undefined, unwind, { sizeGuide: false }).map((row) => row.source), ['description'])
   assert.equal(app.subscriptions.plans.find((plan) => plan.id === 'plan-3-month')?.name, '3-month supply (edited)')
   assert.deepEqual(app.subscriptions.contracts.filter((contract) => contract.channelId === VH).map((contract) => contract.number).sort(),
     ['S-1001', 'S-1002', 'S-1003', 'S-1004', 'S-1005', 'S-1006', 'S-1007', 'S-1008', 'S-1009'])
@@ -405,6 +411,36 @@ test('a store made from a theme comes back after a reload with every change it s
   assert.deepEqual(createdStoreOf(second), seeded)
   assert.deepEqual(CREATED_KEYS(keptKeys()), [])
   assert.deepEqual(readVitaheal(second), vitaheal)
+})
+
+test('products a browser saved before the supplement fields (the v2 slot) are not read again: the seed comes back with facts, ratings and badges', async () => {
+  // A store made from the Vitaheal theme saves its products, with one edited.
+  const first = startApp()
+  addCreatedStore(first)
+  assert.equal(first.demoStores.attach(CREATED), true)
+  first.commerce.products.find((product) => product.id === 1102001)!.name = 'Unwind (garage)'
+  await settle()
+  // Both under the slot they had before 2026-12-07: Vitaheal's as that browser saved them (no supplement fields).
+  const before = {
+    'mp.vitaheal-demo.products.v2': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'products')]!,
+    [`mp.demo-store.${CREATED}.products.v2`]: memory.get(keyOf(`mp.demo-store.${CREATED}.`, 'products'))!,
+  }
+  assert.ok(before['mp.vitaheal-demo.products.v2'].includes('Unwind (edited)'))
+  assert.ok(before[`mp.demo-store.${CREATED}.products.v2`].includes('Unwind (garage)'))
+
+  const app = startApp(before)
+  addCreatedStore(app)
+  assert.equal(app.demoStores.attach(CREATED), true)
+  await settle()
+  for (const id of [2001, 1102001]) {
+    const unwind = app.commerce.products.find((product) => product.id === id)!
+    assert.equal(unwind.name, 'Unwind', `${id}: the seed, not the saved edit`)
+    assert.ok(unwind.detail?.supplementFacts, `${id}: supplement facts`)
+    assert.ok(unwind.rating, `${id}: rating`)
+    assert.ok(unwind.detail?.claimBadges?.length, `${id}: badges`)
+  }
+  // The old keys stay as they were, and nothing is written back.
+  assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
 })
 
 // ── Northfold (demo): the second demo store ─────────────────────────────────

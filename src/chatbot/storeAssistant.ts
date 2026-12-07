@@ -15,6 +15,8 @@
  * sizes; an auto parts store's adds fit, part numbers and the shopper's vehicle
  * (partsAnswers.ts); a furniture and home store's adds a piece's size against the
  * shopper's space, materials, care, assembly, warranty and delivery (homeAnswers.ts).
+ * A product whose page lists supplement facts and directions is also asked what is in
+ * it and how to take it (supplementAnswers.ts).
  *
  * Pure, with relative `.ts` imports only, so `npm run test:chatbot` runs a whole
  * conversation in Node. The builder's preview keeps its own stand-in
@@ -23,6 +25,7 @@
 
 import type { AssistantProfileId, SizeChart } from '../storefront/demoStores/types.ts'
 import type { Fitment, Vehicle } from '../storefront/fitment.ts'
+import type { SupplementFacts } from '../storefront/productContent.ts'
 import { optionValuesOf, variantAvailable, variantUnits } from '../storefront/variants.ts'
 import { dayLabel } from '../subscriptions/contracts.ts'
 import type { ContractStatus } from '../subscriptions/contracts.ts'
@@ -37,6 +40,7 @@ import { MY_DELIVERY, aboutPieceNotOrder, contact, homeAnswer, homeSuggestion } 
 import type { HomeTurn } from './homeAnswers.ts'
 import { partsAnswer, partsCaution, withoutPartWords } from './partsAnswers.ts'
 import type { PartsTurn } from './partsAnswers.ts'
+import { supplementAnswer } from './supplementAnswers.ts'
 import { bestEntry, hits, keywords } from './previewResponder.ts'
 import type { PreviewEntry } from './previewResponder.ts'
 
@@ -77,6 +81,12 @@ export interface AssistantProduct {
    * `soldOut`: the values none of its variants can be bought in now (not on a part, whose stock is in `variants`).
    */
   options?: Array<{ name: string; values: string[]; soldOut?: string[] }>
+  /** A supplement: its facts panel (src/storefront/productContent.ts). */
+  supplementFacts?: SupplementFacts
+  /** A supplement: the label's other ingredients. */
+  ingredients?: string
+  /** How to take or use it: "Take two capsules with breakfast and a glass of water." */
+  directions?: string
 }
 
 /** One variant of a part, as the assistant reads it. */
@@ -108,6 +118,9 @@ export interface StoreProductFields {
     warranty?: string
     options?: Array<{ name: string; values: string[] }>
     variantsList?: Array<{ title: string; optionValues?: string[]; sku: string; price: string; manageInventory: boolean; allowBackorder: boolean; stock: Record<string, number> }>
+    supplementFacts?: SupplementFacts
+    ingredients?: string
+    directions?: string
   }
 }
 
@@ -178,6 +191,10 @@ export function assistantProduct(product: StoreProductFields, url?: string): Ass
     ...(detail?.specs?.length ? { specs: detail.specs } : {}),
     ...(detail?.warranty ? { warranty: detail.warranty } : {}),
     ...((detail?.specs?.length || detail?.warranty) && detail.options?.length ? { options: choicesOf(detail) } : {}),
+    // Only a supplement carries what is in it and how to take it.
+    ...(detail?.supplementFacts ? { supplementFacts: detail.supplementFacts } : {}),
+    ...(detail?.ingredients ? { ingredients: detail.ingredients } : {}),
+    ...(detail?.directions ? { directions: detail.directions } : {}),
   }
 }
 
@@ -671,6 +688,13 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   if (home && !EXCHANGE.test(text)) {
     const answer = homeAnswer(message, ctx, state, profile, POLICY.test(text))
     if (answer) return placed(answer)
+  }
+
+  // ── What is in a supplement and how to take it, from its own label ──
+  // Only a product that carries those fields answers; any other question goes on as before.
+  if (!POLICY.test(text)) {
+    const answer = supplementAnswer(message, ctx, state.productId)
+    if (answer) return turn(answer.replies, { productId: answer.productId })
   }
 
   // ── A need, or a request for a suggestion ──────────────────────────

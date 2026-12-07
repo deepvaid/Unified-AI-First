@@ -12,6 +12,10 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // code on purpose and say so in the commit.
 // Regenerated on 2026-11-30 by running this corpus on commit 34e716b4, which has no apparel profile
 // either: there the store moved to US dollars and US delivery, so 49 of the 560 turns read differently.
+// Changed on purpose on 2026-12-07 (the health and supplements theme): the knowledge entry on delivery
+// now says shipping is free on every order, as the checkout charges, not "on orders over $50". Only
+// the 24 turns that answer with it moved ("Do you ship to Norway?", "Is shipping free?", "How long
+// does delivery take?" in each of the 8 contexts); every other turn is as it was.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

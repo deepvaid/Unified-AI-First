@@ -31,7 +31,16 @@ gets the richer storefront: header and footer settings, page templates, filters,
 variant picker and size guide, the vehicle selector on a store that sells parts, and the wishlist
 when the header has its tool
 ([storefrontContext.ts](../../src/views/Storefront/storefrontContext.ts)). Vitaheal keeps the classic
-drawing it always had.
+drawing it always had. Its product page
+([StorefrontProduct.vue](../../src/views/Storefront/StorefrontProduct.vue)) has the variant picker too
+(flavour, can or bag, starter pack), opening on the lowest-priced variant, with a was/now price for a
+variant on sale; every plan prices from the chosen variant and the subscription keeps it. A product
+with a supplement's content gets the rows under its buy box, the store's FDA line under them, stars
+and claim badges under its title, and its three reviews below; its cards show the stars and two badges.
+Its home page shows the store's claim badges as a strip under the banner, its Subscription collection
+explains subscribing above the grid ([StorefrontSubscribeSave.vue](../../src/views/Storefront/StorefrontSubscribeSave.vue)),
+and its footer prints the FDA line above the copyright. A kit (a product with components) lists its
+parts and what it saves on its page and card; Vitaheal has none yet.
 
 ## What a theme is
 
@@ -40,8 +49,10 @@ builds everything a store holds. Applying a theme to a store makes that store a 
 seed (not of the showcase store as it is now):
 
 - its look: theme styles and the home, product, collection and cart templates;
-- its products (with variants, fitment and size chart links), collections, menus, pages and blog
-  settings, header and footer;
+- its products (with variants, fitment and size chart links, and on Vitaheal each supplement's
+  facts, other ingredients, directions, warnings, questions, claim badges, rating and reviews:
+  [productContent.ts](../../src/storefront/productContent.ts)), collections, menus, pages and blog
+  settings, header and footer (on Vitaheal with the store's claim badges and its FDA line);
 - its campaigns, search rules (synonyms, redirects, pinned results) and recommendation engines;
 - its chatbot settings and the assistant profile the chatbot answers with;
 - its subscription plans, size charts and checkout profile;
@@ -83,7 +94,7 @@ Everything under `src/storefront/` is pure TypeScript with relative `.ts` import
 | `homeChannel` | The showcase store: the seeded `SalesChannel`, with `webStore.blueprint` set. |
 | `admin` | What the store's own admin page says: revenue, the theme name, business facts, the audience list and email a campaign is announced with, the time zone. Never cloned. |
 | `photoDir` | Where the photos are, as the browser asks for them: `/storefront/<slug>`. |
-| `capabilities` | `subscriptions`, `variantPicker`, `sizeGuide`, `vehicleFitment`. For docs, tests and the theme card: features switch on from the data itself. |
+| `capabilities` | `subscriptions`, `variantPicker`, `sizeGuide`, `vehicleFitment`. For docs, tests and the theme card: features switch on from the data itself. All five stores have `variantPicker`; only Vitaheal has `subscriptions`. |
 | `card` | How the theme shows in the library: `name`, `version`, `kind`, `description`, `thumbnail` (`<photoDir>/theme.jpg`). |
 | `packShot` | The drawing a product saved without photos gets (`garment`, `box`). Absent: a can. |
 | `legacyHomeIds` | Vitaheal only: the variant and collection ids it had before the id blocks existed. |
@@ -163,13 +174,13 @@ Each store keeps its parts under its own prefix (`channelStoragePrefix`):
 - Every other store, created ones too: `mp.demo-store.<channelId>.` (a bare `mp.<id>.` could land
   on an app key such as `mp.maropay.`).
 
-The key is `<prefix><name>.v<version>`. Five parts are at v2 (products, campaigns, chatbot, conversations, subscriptions): they moved when Vitaheal went from kronor to US dollars (2026-11-26), so what a browser saved in kronor is not read again. A part saves only a real change: a store nobody has touched
+The key is `<prefix><name>.v<version>`. Four parts are at v2 (campaigns, chatbot, conversations, subscriptions): they moved when Vitaheal went from kronor to US dollars (2026-11-26), so what a browser saved in kronor is not read again. Products moved to v2 then, and to v3 when Vitaheal's products took the health and supplements theme's fields (2026-12-07: supplement facts, other ingredients, directions, warnings, questions, claim badges, a rating and reviews), so products saved without them are not read again. The slot names are shared by every store, so each move resets every store's saved products once, not only Vitaheal's: a browser that edited Northfold's products, say, sees them as seeded again. A part saves only a real change: a store nobody has touched
 writes nothing and keeps following its seed.
 
 | Key name | Kept by | What it holds | Apply | Restore |
 |---|---|---|---|---|
 | `installed.v1` | [install.ts](../../src/storefront/demoStores/install.ts) | The theme applied: `{ blueprintId, seedVersion, appliedAt }`. Absent: the store runs what it started with. | Written first | Cleared first |
-| `products.v2` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products. | Replaced | Replaced |
+| `products.v3` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products, with a supplement's facts, ingredients, directions, warnings, questions, claim badges, rating and reviews where it has them. | Replaced | Replaced |
 | `size-charts.v1` | [useSizeCharts.ts](../../src/stores/useSizeCharts.ts) | Size charts. | Replaced | Replaced |
 | `themes.v1` | [useStoreThemes.ts](../../src/stores/useStoreThemes.ts) | The store's themes: edits, copies and drafts. | Theme replaced, drafts kept | Drafts and copies removed |
 | `campaigns.v2` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |

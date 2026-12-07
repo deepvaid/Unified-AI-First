@@ -29,6 +29,12 @@ export interface SubscriptionPlan {
   benefits: string[]
   /** The products it can be bought for. */
   productIds: number[]
+  /**
+   * The one variant it sells, when it is tied to one (a plan for a refill only).
+   * While it is chosen the product page hides the variant picker and sells that
+   * variant at its price. Absent: the shopper's choice of variant.
+   */
+  variantId?: number
   /** Preselected on the product page. One per store. */
   isDefault: boolean
   /** A paused plan is not offered to shoppers. */
@@ -85,6 +91,17 @@ export function deliverySummary(plan: Interval & Pick<SubscriptionPlan, 'unitsPe
   return `${plan.unitsPerDelivery} ${plan.unitsPerDelivery === 1 ? 'unit' : 'units'} ${intervalLabel(plan)}`
 }
 
+/**
+ * When a shopper can skip, pause or cancel, as a store's pages say it (the
+ * Subscribe and save explainer): one sentence, from the store's active plans.
+ * Empty when none is active. The one place this wording lives, so a rule that
+ * changes it (a minimum number of orders before cancelling) changes it here.
+ */
+export function cancelTermsText(plans: Pick<SubscriptionPlan, 'status'>[]): string {
+  if (!plans.some((p) => p.status === 'Active')) return ''
+  return 'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.'
+}
+
 // ── Dates ────────────────────────────────────────────────────────────────────
 
 /**
@@ -122,15 +139,23 @@ export interface PurchaseOption {
   compareAt: Money | null
 }
 
-/** A product's options in the order a shopper reads them: its plans, then buying once. */
-export function purchaseOptions(unit: Money, plans: SubscriptionPlan[]): PurchaseOption[] {
-  const subscribed = plans.map((plan): PurchaseOption => ({
-    id: plan.id,
-    plan,
-    name: plan.name,
-    price: pricePerDelivery(unit, plan),
-    compareAt: plan.discountPct > 0 ? fullPricePerDelivery(unit, plan) : null,
-  }))
+/**
+ * A product's options in the order a shopper reads them: its plans, then buying
+ * once, each priced from `unit` (the chosen variant's price). A plan tied to one
+ * variant is priced from that variant's instead, when `unitOf` knows it (null: a
+ * variant the product does not have, so `unit` is used).
+ */
+export function purchaseOptions(unit: Money, plans: SubscriptionPlan[], unitOf?: (variantId: number) => Money | null): PurchaseOption[] {
+  const subscribed = plans.map((plan): PurchaseOption => {
+    const own = (plan.variantId !== undefined ? unitOf?.(plan.variantId) : null) ?? unit
+    return {
+      id: plan.id,
+      plan,
+      name: plan.name,
+      price: pricePerDelivery(own, plan),
+      compareAt: plan.discountPct > 0 ? fullPricePerDelivery(own, plan) : null,
+    }
+  })
   return [...subscribed, { id: ONE_TIME, plan: null, name: 'One-time purchase', price: unit, compareAt: null }]
 }
 

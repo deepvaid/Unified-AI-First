@@ -123,7 +123,8 @@ here already exists when those slices start.
     including the build prompt's cases: Electrolytes at 279 kr is 223,20 kr monthly and
     3 × 195,30 = 585,90 kr as a 3-month supply, shown as "223 kr" and "586 kr").
   - **Seed:** "3-month supply" (3 units every 3 months, 30% off, free shipping, preselected) and
-    "Monthly subscription" (20% off), on the five products of the Subscription collection.
+    "Monthly subscription" (20% off; free shipping since 2026-12-07, when the store's copy began
+    saying every order ships free), on the five products of the Subscription collection.
   - **Admin:** Commerce › Subscriptions › Plans (`/commerce/:accountId/subscriptions/plans`):
     list, create and edit in a drawer with a live example price, pause, delete. The product editor
     has a read-only "Purchase options" card with a link to the plans. Plans are attached to
@@ -577,7 +578,7 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
   (`detail.imagesByColor`); "Size M · Sand" on cart, checkout and order lines; product cards with
   colour dots, the sale price and quick add; Buy now.
 - **Still open for Vitaheal (T37):** its product page still sells the lowest-priced variant, and its
-  plans price from it.
+  plans price from it. *Done on 2026-12-07: see "Health and supplements theme notes" below.*
 
 ### B2B portal notes (2026-12-06)
 
@@ -600,6 +601,39 @@ question is open with Product.
   buyers, and permission checks on the new pages. Not built either: a per-product trade-only flag
   (Slice D uses store-wide trade-only access instead).
 - **Walkthrough:** "Trade accounts" in [vitaheal-demo-script.md](vitaheal-demo-script.md).
+
+### Health and supplements theme notes (2026-12-07)
+
+The theme page's must-haves on the Vitaheal store (branch `feature/commerce-fast-track`, slice T of
+the fast track). It is not one of the slices above: it takes parts of S4, S5, S6, S11 and S13 for
+Vitaheal on its classic drawing, so those slices stay pending. The rows below say what it changed.
+
+- **Product page (classic drawing):** the variant picker (format, flavour, Starter Pack, with the
+  was price struck through), opening on the lowest-priced variant that can be bought; every plan
+  priced from the chosen variant, and the variant carried into the subscription. Under the buy box,
+  rows for the description, supplement facts (a real table), other ingredients, how to use,
+  warnings and FAQ, with the store's FDA statement under them. Stars and claim badges under the
+  title; three reviews under the product.
+- **Product content:** optional fields on a product (facts, other ingredients, directions,
+  warnings, FAQ, claim badges, rating, reviews), seeded for the eight products. There is no admin
+  form for them yet: they come from the seed only.
+- **Store:** four generic claim badges (Vegan, Third-party tested, Made in Sweden, No added sugar),
+  shown on cards, the product page and as a strip under the home banner, each linking to its
+  section of a new Quality and testing page; a FAQ page; both in the footer's Help column, with the
+  FDA statement above the copyright.
+- **Subscribe and save:** the Subscription collection explains subscribing above its grid: what
+  each active plan saves, three steps, and the cancel terms (`cancelTermsText`, one function, so the
+  minimum-orders rule changes it once).
+- **Kits:** a product with components shows what is in it and what it saves on its page and card.
+  No Vitaheal product is a kit yet.
+- **Shipping copy:** the store said "Free shipping over $50" in its announcement, chatbot and FAQ,
+  but the checkout charges no shipping at all (P09). The copy now says shipping is free on every
+  order, both plans carry the "Free shipping" badge, and no review says otherwise. Rates and a
+  free-shipping threshold wait for S10.
+- **Not built:** the cart drawer (T04), a free-shipping progress bar, a subscribe switch on cart
+  lines, the sticky add-to-cart bar (T45), review requests, moderation, photos and filters (P17),
+  a searchable FAQ, lab reports or certificates to download, per-serving and EU prior prices, and
+  the NEW and trial badges (T36).
 
 ## Requirements
 
@@ -634,20 +668,20 @@ question is open with Product.
 | T27 | Page hero banner | S1 | not started | |
 | T28 | Text and divider | S3 | not started | |
 | T29 | Icons row | S3 | not started | |
-| T30 | FAQ accordion | S3 | not started | |
+| T30 | FAQ accordion | S3 | partial | 2026-12-07: a FAQ row on every Vitaheal product page (questions and answers in a list, in a native disclosure row). Open: an accordion section a merchant can place, and the store's FAQ page as an accordion (it is a plain page) |
 | T31 | Mosaic and quote grid | S3 | not started | |
 | T32 | Instagram feed | S3 | not started | |
 | T33 | Newsletter signup | S1 | not started | Section seeded on the Vitaheal home; the storefront does not draw it yet |
 | T34 | Media gallery | S5 | partial | Large photo with a thumbnail strip, two photos per product (demo pass). Open: zoom lightbox, badge over the image, video |
-| T35 | Rating stars | S5 | not started | |
-| T36 | Subtitle, badges, chips | S5 | partial | Subtitle shows on the card and the product page (S0) |
-| T37 | Button variant picker | S5 | partial | Built for Northfold (demo) on the sections drawing (store themes, part 2): colour swatches and size buttons as real radios, sold-out sizes struck through, "Only 2 left in M", the choice in the URL. Vitaheal's page still sells the lowest-priced variant |
-| T38 | Purchase options | S7 | partial | Plan and one-time cards with savings and free-shipping badges, price per delivery, benefits, a preselected plan (demo pass, part 3). Open: per-variant prices (S5) |
+| T35 | Rating stars | S5 | done | 2026-12-07: stars with the average and count on Vitaheal's cards and under the product title, from a seeded rating; the template's Show reviews setting hides them on the page. The reviews behind a rating are P17 |
+| T36 | Subtitle, badges, chips | S5 | partial | Subtitle shows on the card and the product page (S0). 2026-12-07: claim chips (Vegan, Third-party tested, Made in Sweden, No added sugar) under the title and the first two under each card, linking to the Quality and testing page. Open: NEW and trial badges, a badge over the photo |
+| T37 | Button variant picker | S5 | done | Built for Northfold (demo) on the sections drawing (store themes, part 2): colour swatches and size buttons as real radios, sold-out sizes struck through, "Only 2 left in M", the choice in the URL. 2026-12-07: on Vitaheal's classic page too (Can / Bag, flavours, Starter Pack), with the price, stock line and plans following the choice |
+| T38 | Purchase options | S7 | done | Plan and one-time cards with savings and free-shipping badges, price per delivery, benefits, a preselected plan (demo pass, part 3). 2026-12-07: priced from the chosen variant, and a plan tied to one variant hides the picker |
 | T39 | Add to cart and express pay | S5 | not started | Existing add to cart and express buttons work for the demo store |
 | T40 | Payment icons | S5 | not started | |
 | T41 | Delivery estimator | S10 | not started | |
 | T42 | Guarantee callout | S5 | not started | |
-| T43 | Buy-box accordions | S5 | not started | |
+| T43 | Buy-box accordions | S5 | partial | 2026-12-07: rows under the buy box on Vitaheal: description, Supplement facts, Other ingredients, How to use, Warnings, FAQ, from the product's own fields, with the FDA statement under them. Open: a "Why subscribe" row, rows a merchant arranges in the classic builder |
 | T44 | Add-on offer | S5 | not started | |
 | T45 | Sticky add-to-cart bar | S6 | not started | |
 | T46 | USP marquee | S3 | not started | |
@@ -656,9 +690,9 @@ question is open with Product.
 | T49 | Ingredient cards | S6 | not started | |
 | T50 | Steps and persona stats | S6 | not started | |
 | T51 | Athlete grid | S6 | not started | |
-| T52 | Curated reviews grid | S6 | not started | |
+| T52 | Curated reviews grid | S6 | partial | 2026-12-07: three seeded reviews in a row under each Vitaheal product, with its average. Open: a section a merchant places and picks quotes for |
 | T53 | Related products | S6 | not started | |
-| T54 | Product card | S5 | partial | Photo, second photo on hover, subtitle and "From" price. Open: rating, badge |
+| T54 | Product card | S5 | done | Photo, second photo on hover, subtitle and "From" price. 2026-12-07: stars with the count, and the first two claim badges under the card |
 | P01 | Subscription plans | S7 | partial | Plans with interval, units per delivery and discount, edited in Commerce › Subscriptions › Plans; bought through checkout with consent; order tagged (demo pass, part 3). Open: per-variant attachment, contracts (S8) |
 | P02 | Recurring billing | S8 | partial | A subscription per plan line, charged by hand ("Charge now") into a renewal order (demo pass, part 5). Open: a scheduler, "Run renewals due today", the 1, 3, 7 day retry schedule |
 | P03 | Subscriber portal | S8 | partial | `/account`: skip, pause, resume, change plan, cancel with a reason, pay again (demo pass, part 5). Open: reschedule, swap flavour, update payment method |
@@ -671,11 +705,11 @@ question is open with Product.
 | P10 | VAT per country | S9 | not started | |
 | P11 | Payment methods | S9 | not started | |
 | P12 | Checkout | S9 | not started | Groundwork in the demo pass, part 4: countries, sample shopper and money format follow the store's currency (`checkoutProfile.ts`) |
-| P13 | Structured product content | S4 | not started | |
+| P13 | Structured product content | S4 | partial | 2026-12-07: optional product fields for supplement facts, other ingredients, directions, warnings, FAQ and claim badges, seeded for Vitaheal's eight products and drawn on its product page. Open: editing them in the admin, comparison rows, per-market content |
 | P14 | Catalog basics | S0 | done | A product can be added to the store from the admin, with pictures, and is kept across reloads (demo pass, part 2). Eight products, 14 variants with SKU, weight and one compare-at price, five collections, all in the admin and on the Vitaheal storefront only |
 | P15 | Add-on discount | S5 | not started | |
 | P16 | Returns and guarantee | S14 | not started | Guarantee terms page seeded |
-| P17 | Reviews | S11 | not started | |
+| P17 | Reviews | S11 | partial | 2026-12-07: a seeded rating and three reviews per Vitaheal product, display-only. Open: review requests, moderation, photos, filters, import |
 | P18 | Customer accounts | S8 | partial | Mocked passwordless sign-in (email, then any 6-digit code) and a subscriptions page (demo pass, part 5). Open: orders, order detail, addresses |
 | P19 | Back-in-stock alerts | S14 | not started | |
 | P20 | Email, SMS and signup forms | S14 | not started | |

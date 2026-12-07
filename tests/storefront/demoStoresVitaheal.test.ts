@@ -15,6 +15,20 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // merchant sees changed. Recapture it only for a deliberate seed change.
 // Captured again on 2026-11-30 from commit 34e716b4, where Vitaheal moved from kronor to US dollars:
 // the parts a store holds were read from that commit's own stores and agree with the blueprint here.
+// On 2026-12-07 (the health and supplements theme) `products`, `chrome`, `menus` and `content` were
+// taken again from this blueprint: each product gained its supplement facts, ingredients, directions,
+// warnings, questions, badges, rating and reviews, the chrome the claim badges and the FDA line, and
+// the store the Quality and testing and FAQ pages, linked from the footer's Help column. Nothing
+// else in those parts changed, and every other part still agrees with the copy from 34e716b4.
+// The same day the store stopped promising free shipping over $50, a threshold the checkout never
+// had (it charges no shipping): the home announcement in `theme.templates`, the FAQ page in
+// `content` and the chatbot's delivery entry in `chatbot` now say shipping is free on every order.
+// Those three strings were changed by hand to the blueprint's; nothing else in those parts moved.
+// So that the plans agree with that ("subscription deliveries included"), the Monthly subscription
+// ships free as well: `plans` and `subscriptions` were taken again from this blueprint, and the
+// monthly subscribers' plan line now has freeShipping true. Two reviews in `products` stopped
+// contradicting the store (one said only the 3-month supply ships free, one that a shopper can move
+// a delivery date, which only the merchant can); nothing else in those parts moved.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

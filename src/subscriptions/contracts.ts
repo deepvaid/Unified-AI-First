@@ -49,6 +49,9 @@ export interface SubscriptionContract {
   productId: number | null
   product: string
   sku: string
+  /** The variant the shopper chose, and its title then ("Lemon & Ginger"). Absent: the product had no choice to make. */
+  variantId?: number
+  variantTitle?: string
   /** How many of the plan's deliveries each charge buys; almost always 1. */
   qty: number
   /** The plan as it was bought or last changed. A later edit of the plan does not reach back. */
@@ -104,7 +107,7 @@ export interface ContractStart {
   channelId: string
   customer: SubscriptionContract['customer']
   productId: number | null
-  line: { product: string; sku: string; qty: number; price: string; plan: LinePlan }
+  line: { product: string; sku: string; qty: number; price: string; plan: LinePlan; variantId?: number; variantTitle?: string }
   currency: string
   paymentMethod: string
   methodId: string
@@ -123,6 +126,8 @@ export function contractFromLine(start: ContractStart): SubscriptionContract {
     productId: start.productId,
     product: start.line.product,
     sku: start.line.sku,
+    ...(start.line.variantId !== undefined ? { variantId: start.line.variantId } : {}),
+    ...(start.line.variantTitle ? { variantTitle: start.line.variantTitle } : {}),
     qty: start.line.qty,
     plan: { ...start.line.plan },
     price: start.line.price,

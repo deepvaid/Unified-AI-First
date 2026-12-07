@@ -262,7 +262,7 @@ watch(mine, (list) => {
                   <StorefrontAnchor v-if="productOf(contract)" :href="`/products/${productHandle(productOf(contract)!)}`">{{ contract.product }}</StorefrontAnchor>
                   <template v-else>{{ contract.product }}</template>
                 </h3>
-                <p class="sf-muted">{{ contract.plan.name }} · {{ deliverySummary(contract.plan) }}<template v-if="contract.qty > 1"> · {{ contract.qty }} of them</template></p>
+                <p class="sf-muted"><template v-if="contract.variantTitle">{{ contract.variantTitle }} · </template>{{ contract.plan.name }} · {{ deliverySummary(contract.plan) }}<template v-if="contract.qty > 1"> · {{ contract.qty }} of them</template></p>
               </div>
               <span class="sf-sub__status" :class="`sf-sub__status--${contract.status.toLowerCase().replace(' ', '-')}`">{{ contract.status }}</span>
             </div>

@@ -3,6 +3,7 @@ import type { Decorator } from '@storybook/vue3'
 import { money } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import type { StorefrontOffer } from '@/maropay/storefront'
+import type { Product } from '@/stores/useCommerce'
 import { demoStoreFor } from '@/storefront/demoStores'
 import { snapshotFor } from '@/storefront/demoStores/install'
 import { fitState } from '@/storefront/fitment'
@@ -170,6 +171,94 @@ export function torqlineFrame(width = '480px', padding = '24px'): Decorator {
     ...storefrontThemeVars(torqline.theme.styles),
     '--sf-gutter': '24px',
     '--sf-measure': '1200px',
+    boxSizing: 'border-box',
+    maxWidth: width,
+    padding,
+    background: 'var(--sf-bg)',
+    color: 'var(--sf-text)',
+    fontFamily: 'var(--sf-body-font), system-ui, sans-serif',
+    fontSize: '16px',
+    lineHeight: '24px',
+  }
+  return () => ({
+    setup: () => ({ style }),
+    template: '<div :style="style"><story /></div>',
+  })
+}
+
+// ── Vitaheal (demo) ──────────────────────────────────────────────────────────
+// The health and supplements store, on the classic drawing, for the stories of its
+// product card, stars, claim badges, purchase options and supplement rows: its own
+// products, chrome (claim badges and the FDA line) and theme, from its seed. Links
+// stay as written.
+
+const VITAHEAL = demoStoreFor('vitaheal')
+
+/** Vitaheal as its home channel is seeded, on a fixed day. */
+export const vitaheal = snapshotFor(VITAHEAL.homeChannel, 'vitaheal', '2026-11-20')
+
+/** One of Vitaheal's products, as the store sells it. */
+export function vitahealProduct(name: string): Product {
+  const product = vitaheal.products.find((p) => p.name === name)
+  if (!product) throw new Error(`No Vitaheal product "${name}"`)
+  return { ...product, status: product.inventory > 0 ? 'In Stock' : 'Out of Stock' }
+}
+
+const vitahealTheme: StoreTheme = {
+  id: vitaheal.theme.id,
+  channelId: VITAHEAL.homeChannel.id,
+  name: vitaheal.theme.name,
+  status: 'Published',
+  publishedAt: vitaheal.theme.publishedAt,
+  updatedAt: vitaheal.theme.publishedAt,
+  styles: vitaheal.theme.styles,
+  templates: vitaheal.theme.templates,
+}
+
+/** Vitaheal's storefront context, as its layout provides it. Links stay as written. */
+export function vitahealContext(): StorefrontContext {
+  const format = (amount: Money) => formatStorePrice(amount)
+  return {
+    channel: computed(() => VITAHEAL.homeChannel),
+    theme: computed(() => vitahealTheme),
+    chrome: computed(() => vitaheal.chrome),
+    link: (href) => href,
+    currency: computed(() => 'USD'),
+    formatMoney: format,
+    formatExact: format,
+    ownMoneyFormat: computed(() => false),
+    checkout: computed(() => vitaheal.checkout),
+    demo: computed(() => true),
+    searchable: computed(() => false),
+    campaignMessage: computed(() => ''),
+    offerFor,
+    sectionsDrawing: computed(() => false),
+    sizeCharts: computed(() => []),
+    sizeChartFor: () => undefined,
+    announce,
+    sellsParts: computed(() => false),
+    vehicle: computed(() => null),
+    setVehicle: () => {},
+    fitOf: () => 'unknown',
+    chooseVehicle: () => {},
+    wishlist: computed(() => false),
+    trade: storefrontTrade(() => VITAHEAL.homeChannel.id),
+  }
+}
+
+/** Provides Vitaheal's storefront context to the story, as StorefrontLayout does for its pages. */
+export const provideVitaheal: Decorator = () => ({
+  setup() {
+    provide(STOREFRONT, vitahealContext())
+    return {}
+  },
+  template: '<story />',
+})
+
+/** Vitaheal's page around a story: its theme's colours, fonts and corners, as StorefrontLayout gives them. */
+export function vitahealFrame(width = '480px', padding = '24px'): Decorator {
+  const style = {
+    ...storefrontThemeVars(vitaheal.theme.styles),
     boxSizing: 'border-box',
     maxWidth: width,
     padding,

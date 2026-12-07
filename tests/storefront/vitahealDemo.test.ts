@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import {
-  VITAHEAL_BLOG_SEO, VITAHEAL_CHANNEL, VITAHEAL_CHANNEL_ID, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS, VITAHEAL_CONTENT, VITAHEAL_MENUS, VITAHEAL_PHOTOS, VITAHEAL_THEME_STYLES, vitahealProducts,
+  VITAHEAL_BLOG_SEO, VITAHEAL_CHANNEL, VITAHEAL_CHANNEL_ID, VITAHEAL_CHATBOT, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS, VITAHEAL_CONTENT, VITAHEAL_MENUS, VITAHEAL_PHOTOS,
+  VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealProducts,
 } from '../../src/storefront/vitahealDemo.ts'
 import { catalogFor, hasPriceRange } from '../../src/storefront/catalog.ts'
 
@@ -84,7 +85,7 @@ test('the theme is the reference one: Figtree, navy on white, 8px solid buttons,
 
 test('the content is the pages, policies and posts the store needs', () => {
   const handles = (kind: string) => VITAHEAL_CONTENT.filter((e) => e.kind === kind).map((e) => e.handle)
-  assert.deepEqual(handles('page'), ['about', 'contact', 'ambassadors', 'money-back-guarantee', 'cookies'])
+  assert.deepEqual(handles('page'), ['about', 'contact', 'ambassadors', 'money-back-guarantee', 'cookies', 'quality', 'faq'])
   assert.deepEqual(handles('policy'), ['refund-policy', 'privacy-policy', 'terms-of-service'])
   assert.equal(handles('blog').length, 3)
   for (const e of VITAHEAL_CONTENT) {
@@ -131,5 +132,107 @@ test('every header, footer, menu and in-copy link leads somewhere', () => {
   ].map((link) => link.href)
   const menus = VITAHEAL_MENUS.flatMap((m) => m.items.map((i) => i.target))
   const inCopy = VITAHEAL_CONTENT.flatMap((e) => [...e.body.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!))
-  for (const href of [...chrome, ...menus, ...inCopy]) assert.ok(known.has(href), `${href} is a real storefront path`)
+  // A badge links to its section of a page: the page must exist (its anchor is checked below).
+  const badges = (VITAHEAL_CHROME.claimBadges ?? []).map((badge) => badge.href.replace(/#.*$/, ''))
+  for (const href of [...chrome, ...menus, ...inCopy, ...badges]) assert.ok(known.has(href), `${href} is a real storefront path`)
+})
+
+// ── The health and supplements theme (2026-12-07) ────────────────────────────
+
+const quality = VITAHEAL_CONTENT.find((e) => e.handle === 'quality')!
+/** Real certifiers' names and marks, which a fictional brand's badges and copy must not carry. */
+const CERTIFIERS = /\b(nsf|informed[- ](sport|choice)|usp|bscg|gmp|non-gmo project|vegan society|certified vegan|labdoor|clean label project)\b/i
+/** Words a review must not use: reviews talk about taste, routine and delivery, never what a product does for anyone's health. */
+const HEALTH_CLAIMS = /\b(cur(e|es|ed|ing)|heal(s|ed|ing)?|treat(s|ed|ment)?|prevent\w*|diagnos\w*|boost\w*|immun\w*|insomnia|anxiety|disease|symptom\w*|fixed my|helps? (me|my|with)|works?|worked|deeper|better sleep|sleep better|energy|focus\w*|pain|clearer|glow\w*)\b/i
+
+test('the store lists four generic claim badges, each with a section on the Quality and testing page', () => {
+  const badges = VITAHEAL_CHROME.claimBadges ?? []
+  assert.deepEqual(badges.map((b) => b.label), ['Vegan', 'Third-party tested', 'Made in Sweden', 'No added sugar'])
+  for (const badge of badges) {
+    assert.equal(badge.href, `/page/quality#${badge.id}`)
+    assert.ok(quality.body.includes(`id="${badge.id}"`), `the quality page has a section for ${badge.label}`)
+  }
+  // In the badges' order, one section each.
+  const sections = [...quality.body.matchAll(/<h3 id="([^"]+)">/g)].map((m) => m[1])
+  assert.deepEqual(sections, badges.map((b) => b.id))
+  const copy = JSON.stringify([VITAHEAL_CHROME, VITAHEAL_CONTENT, products])
+  assert.equal(copy.match(CERTIFIERS)?.[0], undefined, 'no real certifier is named')
+})
+
+test('the footer’s Help column links the FAQ and the Quality and testing page, and the store prints the FDA line', () => {
+  const help = VITAHEAL_CHROME.footerColumns.find((c) => c.heading.label === 'Help')!.items.map((i) => i.href)
+  assert.ok(help.includes('/page/faq') && help.includes('/page/quality'))
+  assert.equal(VITAHEAL_CHROME.disclaimer, 'These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.')
+  const faq = VITAHEAL_CONTENT.find((e) => e.handle === 'faq')!.body
+  for (const topic of ['Shipping', 'Subscriptions', 'Returns', 'Ingredients']) assert.ok(faq.includes(`<h3>${topic}</h3>`), `the FAQ covers ${topic}`)
+})
+
+test('every product carries what a supplement’s page shows; Nasal Strips, which is not a supplement, has no facts', () => {
+  const badgeIds = new Set((VITAHEAL_CHROME.claimBadges ?? []).map((b) => b.id))
+  for (const p of products) {
+    const d = p.detail!
+    const supplement = p.name !== 'Nasal Strips'
+    assert.equal(!!d.supplementFacts, supplement, `${p.name}: facts`)
+    assert.equal(!!d.ingredients, supplement, `${p.name}: other ingredients`)
+    if (d.supplementFacts) {
+      assert.ok(d.supplementFacts.servingSize && d.supplementFacts.servingsPerContainer && d.supplementFacts.footnote, `${p.name}: serving and footnote`)
+      assert.ok(d.supplementFacts.rows.length >= 3, `${p.name}: facts rows`)
+      for (const row of d.supplementFacts.rows) assert.ok(row.ingredient && row.amount, `${p.name}: ${row.ingredient}`)
+      // A dagger in the panel is explained by the footnote.
+      if (d.supplementFacts.rows.some((row) => row.dailyValue === '†')) assert.match(d.supplementFacts.footnote, /† Daily Value not established\./)
+    }
+    assert.ok(d.directions, `${p.name}: directions`)
+    assert.match(d.warnings ?? '', /Keep (this product )?out of reach of children\./, `${p.name}: warnings`)
+    if (supplement) assert.match(d.warnings!, /pregnant, nursing, taking medication/, `${p.name}: who asks a doctor first`)
+    assert.ok((d.faq ?? []).length >= 2, `${p.name}: questions`)
+    assert.ok((d.claimBadges ?? []).length > 0 && d.claimBadges!.every((id) => badgeIds.has(id)), `${p.name}: badges are the store's`)
+  }
+  // Collagen+ is made from bovine collagen: never marked vegan.
+  assert.ok(!byName('Collagen+').detail!.claimBadges!.includes('vegan'))
+  // A product whose facts list iron carries the iron warning a US label must (Balance and its refill today).
+  const withIron = products.filter((p) => p.detail!.supplementFacts?.rows.some((row) => /\biron\b/i.test(row.ingredient)))
+  assert.ok(withIron.length > 0)
+  for (const p of withIron) assert.match(p.detail!.warnings!, /Accidental overdose of iron-containing products/, `${p.name}: iron warning`)
+})
+
+/**
+ * Words that make the store's own copy a health claim. Looser than the reviews' list, which also
+ * keeps reviews off effects: the store's copy names Clear Focus and asks how a subscription works.
+ * The FDA line and the warnings must say "diagnose, treat, cure, or prevent", so they are not scanned.
+ */
+const STORE_CLAIMS = /\b(cur(e|es|ed|ing)|heal(s|ed|ing)?|treat(s|ed|ment)?|prevent\w*|diagnos\w*|boost\w*|immun\w*|improv\w*|support\w*|relie\w*|insomnia|anxiety|disease|symptom\w*|helps? (you|me|my|with)|deeper|better sleep|sleep better)\b/i
+
+test('the store’s own supplement copy makes no health claim: questions, directions, the Quality and testing page and the FAQ', () => {
+  const copy = [
+    ...products.flatMap((p) => [
+      ...(p.detail!.faq ?? []).map((f) => [`${p.name}: ${f.question}`, `${f.question} ${f.answer}`]),
+      [`${p.name}: directions`, p.detail!.directions ?? ''],
+    ]),
+    ...['quality', 'faq'].map((handle) => [`/page/${handle}`, VITAHEAL_CONTENT.find((e) => e.handle === handle)!.body]),
+  ]
+  for (const [where, text] of copy) assert.equal(text!.match(STORE_CLAIMS)?.[0], undefined, `${where}: "${text}"`)
+})
+
+test('every product has a rating and three reviews about taste, routine and delivery, never health', () => {
+  for (const p of products) {
+    assert.ok(p.rating && p.rating.average >= 1 && p.rating.average <= 5 && Math.round(p.rating.average * 10) === p.rating.average * 10, `${p.name}: rating`)
+    assert.equal(p.reviews?.length, 3, `${p.name}: three reviews`)
+    assert.ok(p.rating.count >= p.reviews!.length, `${p.name}: count`)
+    const dates = p.reviews!.map((r) => r.date)
+    assert.deepEqual(dates, [...dates].sort().reverse(), `${p.name}: newest first`)
+    for (const review of p.reviews!) {
+      assert.match(review.author, /^[A-Z][a-z]+ [A-Z]\.$/, `${p.name}: "${review.author}" is a first name and an initial`)
+      assert.ok(Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5)
+      assert.match(review.date, /^\d{4}-\d{2}-\d{2}$/)
+      const words = `${review.title} ${review.text}`
+      assert.equal(words.match(HEALTH_CLAIMS)?.[0], undefined, `${p.name}: "${words}"`)
+    }
+  }
+})
+
+test('the copy says what the checkout charges for shipping: nothing, on every order, with no threshold', () => {
+  const copy = JSON.stringify([VITAHEAL_CONTENT, VITAHEAL_CHATBOT, VITAHEAL_CHROME, VITAHEAL_THEME_TEMPLATES, products])
+  assert.equal(copy.match(/(free shipping|shipping is free|ships? free)[^."]*\b(over|above|from)\s*\$\d+/i)?.[0], undefined, 'no free-shipping threshold')
+  const announcement = VITAHEAL_THEME_TEMPLATES.home.find((s) => s.kind === 'announcement-bar')!
+  assert.match(String(announcement.settings.text), /^Free shipping on every order/)
 })

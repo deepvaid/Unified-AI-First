@@ -23,6 +23,8 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 //   side, the consent box under them), and the copyright alone in a bar under both;
 //   no wordmark, social links or ways to pay. On a phone each column folds behind its
 //   head, a button with a "+" that opens it, and the newsletter follows them.
+// A store with a disclaimer (Vitaheal's FDA statement, which its product pages print
+// under a supplement's facts) prints it above the copyright on the classic drawing.
 // A store that takes trade accounts adds "Trade accounts" (the apply page) beside the
 // copyright in every drawing, and "Quick order" for an approved trade buyer. They come
 // from the store's trade settings, not its chrome, so a store without them shows nothing.
@@ -206,7 +208,7 @@ function toggleColumn(heading: string): void {
     </footer>
 
     <!-- ── Classic (moved unchanged from StorefrontLayout) ───────────────── -->
-    <footer v-else-if="chrome.footerColumns.length || chrome.newsletter || chrome.copyright || footerMarks.length || tradeLinks.length" class="sf-foot">
+    <footer v-else-if="chrome.footerColumns.length || chrome.newsletter || chrome.copyright || chrome.disclaimer || footerMarks.length || tradeLinks.length" class="sf-foot">
       <div v-if="chrome.footerColumns.length || chrome.newsletter" class="sf-foot__grid">
         <div v-for="column in chrome.footerColumns" :key="column.heading.label" class="sf-foot__col">
           <StorefrontAnchor :href="column.heading.href" class="sf-foot__heading">{{ column.heading.label }}</StorefrontAnchor>
@@ -245,6 +247,7 @@ function toggleColumn(heading: string): void {
           </li>
         </ul>
       </nav>
+      <p v-if="chrome.disclaimer" class="sf-foot__disclaimer">{{ chrome.disclaimer }}</p>
       <p v-if="chrome.copyright" class="sf-foot__copyright">{{ chrome.copyright }}</p>
     </footer>
   </template>
@@ -372,6 +375,17 @@ function toggleColumn(heading: string): void {
   border-top: 1px solid var(--sf-divider);
   text-align: center;
   font-size: 13px;
+}
+
+/* The store's disclaimer, small and quiet above the copyright, on the page's measure. */
+.sf-foot__disclaimer {
+  max-width: var(--sf-measure);
+  margin: 0 auto;
+  padding: 0 var(--sf-gutter) 16px;
+  color: var(--sf-muted, #5f5f5f);
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* The store's trade links, centred above the copyright, in the columns' own link size. */

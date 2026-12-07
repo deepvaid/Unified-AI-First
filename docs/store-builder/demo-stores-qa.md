@@ -21,14 +21,28 @@ Restore, Start from a theme and Delete store. The click-by-click flows are in th
 | # | Check | Expected |
 |---|---|---|
 | 1.1 | Open the app in a fresh browser and list the keys. | No `mp.vitaheal-demo.`, `mp.demo-store.` or `mp.store-builder.` key exists until something is changed. |
-| 1.2 | Walk the Vitaheal script, steps 1 to 11. | Every step behaves as the script says: US dollar prices, `WINTER15` takes 15% off the first order, Skip next delivery works, the assistant answers, the order and Ava Brown show in Commerce, Connect Merchandising syncs eight products, `tired` finds energy and focus, `knackered` works after the synonym is added. |
-| 1.3 | Compare the Vitaheal storefront home with `public/storefront/vitaheal/theme.jpg`. | Same look: navy on white, Figtree, the hero, the announcement bar with `WINTER15`. |
+| 1.2 | Walk the Vitaheal script, steps 1 to 11. | Every step behaves as the script says: the claim badges under the banner and under Unwind's title, stars on Unwind, **Can** and **Bag** moving the price and every plan, **Supplement facts** and the three reviews, US dollar prices, `WINTER15` takes 15% off the first order, Skip next delivery works, the assistant answers, the order and Ava Brown show in Commerce, Connect Merchandising syncs eight products, `tired` finds energy and focus, `knackered` works after the synonym is added. |
+| 1.3 | Compare the Vitaheal storefront home with `public/storefront/vitaheal/theme.jpg`. | Same look: navy on white, Figtree, the hero, the announcement bar with `WINTER15`, plus the claim-badge strip under the hero (the picture was retaken with it on 2026-12-07). |
 | 1.4 | Look at a charged amount (checkout total, receipt). | US dollars with cents, such as "$39.99", on product pages, the cart, the checkout and the receipt alike. |
 | 1.5 | Products: open a Vitaheal product. | Product ids 2001 to 2008, as before. |
-| 1.6 | Change a Vitaheal product's price, then reload. | The change stays. The key `mp.vitaheal-demo.products.v2` exists. |
-| 1.7 | In a browser that used Vitaheal before this work, open the store. | Its earlier changes are still there (same `mp.vitaheal-demo.*` keys). |
+| 1.6 | Change a Vitaheal product's price, then reload. | The change stays. The key `mp.vitaheal-demo.products.v3` exists. |
+| 1.7 | In a browser that used Vitaheal before this work, open the store. | Its earlier changes are still there (same `mp.vitaheal-demo.*` keys), apart from product edits: products saved before the health and supplements theme (2026-12-07, `products.v2`) are not read, so every store's products show as seeded once. |
 | 1.8 | Store › Settings › Store data › **Restore original store**, then **Restore store**. | Toast "Vitaheal (demo) is back to how it started". The product change is gone. No `mp.vitaheal-demo.*` key is left (apart from `mp.vitaheal-demo.emails.v1` if another store has an announcement email). |
 | 1.9 | Account page on the Vitaheal storefront, after an order. | It lists the shopper's subscriptions and their orders. |
+
+### Vitaheal: the health and supplements theme (2026-12-07)
+
+What script steps 1 to 11 do not already show.
+
+| # | Check | Expected |
+|---|---|---|
+| 1.10 | Vitaheal Electrolytes: pick **Starter Pack (both flavours)**. | $49.99 with $55.98 struck through. The plans follow the choice: 3-month supply $104.97, Monthly subscription $39.99, One-time purchase $49.99. Both plans show **Free shipping**. Lemon & Ginger shows $27.99 with nothing struck through. |
+| 1.11 | **Sleep** collection. | Each card has stars with a count under its name and up to two badges under the card. |
+| 1.12 | Press **Vegan** under a product's title, then under the home banner. | `/page/quality` opens at its Vegan section both times. |
+| 1.13 | The footer. | The Help column has **FAQ** and **Quality and testing**. The FDA statement sits above the copyright. |
+| 1.14 | Menu › **Subscription** (`/collections/subscription`). | "Subscribe and save" above the grid: what each plan saves, three steps and when a shopper can skip, pause or cancel. |
+| 1.15 | Electrolytes in **Wild Berries**: subscribe on the 3-month supply, pay, then open the account. | The subscription card reads "Wild Berries · 3-month supply · …". Commerce › Subscriptions › Subscribers › the new subscriber shows "Wild Berries" beside the SKU. |
+| 1.16 | On Unwind's page, open **Need help?** and ask "What are the ingredients?", then "Which of your products contain magnesium?". Then ask "something for hydration". | The first answer reads Unwind's supplement facts and other ingredients, with a link to Unwind. The second is not Unwind's label (the assistant does not search the range by ingredient yet). The Electrolytes card offers **Choose options**, which opens its page, not Add to cart. |
 
 ## Part 2: Northfold
 
