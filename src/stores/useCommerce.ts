@@ -717,6 +717,8 @@ function stockStatus(inv: number): string {
 
 /** A draft marked as paid becomes an order numbered after this (`convertDraftToOrder`). */
 const DRAFT_ORDER_ID_BASE = 800_000
+/** A sale rung up on the register takes an id after this (`addPosOrder`), as on master. */
+const POS_SALE_ID_BASE = 100_000
 
 /**
  * In-store orders, ported from the retail store's transaction seed.
@@ -1393,7 +1395,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     itemCount: number
     lines?: Array<{ sku: string; name: string; qty: number; price: number }>
   }): Order {
-    const nextId = orders.value.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    // Ids of their own (100001-), clear of the seeded sales (2000-), Vitaheal's subscription
+    // orders (3001-), drafts (800001-) and checkouts (900001-). Counting from the highest order
+    // of all took the id the next checkout gets.
+    const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_SALE_ID_BASE) + 1
     const name = payload.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
     const date = new Date().toISOString().split('T')[0]!

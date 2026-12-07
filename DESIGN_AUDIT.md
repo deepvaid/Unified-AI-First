@@ -4101,3 +4101,17 @@ What the review of the whole `feature/commerce-fast-track` branch confirmed, fix
   but the row was not in the tab order and had no link role. Found on the What's new page.
 - **Fix:** `linkAttrs` passes only what the tag needs (`to`, or `href`, or `type="button"`).
 - **Checked in a browser:** What's new rows now carry their `href` (seven linked notes).
+
+### Register sales get ids of their own (2026-12-07)
+
+- **Bug (this branch and #31, already fixed on master in `17ff98e8`):** `addPosOrder` took "highest
+  order id + 1". After a storefront checkout (ids from 900001) the next register sale took the id the
+  following checkout gets, so two orders shared an id; with no checkout yet it took the next id in
+  Vitaheal's seeded subscription-order range (3001-).
+- **Fix:** register sales count up from 100001 (`POS_SALE_ID_BASE`, as master does), clear of the
+  seeded sales (2000-), subscription orders (3001-), drafts (800001-) and checkouts (900001-).
+  Their `POS-` numbers are unchanged. When this branch takes master, keep master's version.
+- **Test:** `tests/pos/posOrderIdsApp.test.ts` (checkout, register sale, checkout: all ids and numbers
+  distinct). Failed before the fix.
+- **Checked in the app:** a card sale on the register became order 100001 (POS-12122), opened from
+  Commerce › Orders. Register sales are still kept in memory only (unchanged), so a full reload drops them.
