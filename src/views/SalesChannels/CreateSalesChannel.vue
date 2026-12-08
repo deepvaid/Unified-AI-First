@@ -7,11 +7,13 @@ import MpOptionCard from '@/components/MpOptionCard.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpFormField from '@/components/MpFormField.vue'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   CHANNEL_TYPE_LABELS,
   CONNECTED_CLOUD_LABELS,
+  useSalesChannelsStore,
   type SalesChannelType,
 } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
@@ -21,13 +23,18 @@ import { DEMO_STORES, demoStoreFor, type DemoStoreId } from '@/storefront/demoSt
 import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { currencyName, startSummary, themeFacts } from '@/storefront/demoStores/summary'
 import { FIRST_CREATED_SLOT } from '@/storefront/createdStores'
+import { CONNECTOR, MARKETPLACES, marketplaceFor, type MarketplaceId } from '@/marketplace/catalog'
+import { savePendingConnection } from '@/marketplace/pending'
 
 const route = useRoute()
 const router = useRouter()
 const demoStores = useDemoStores()
 const retailStore = useRetailStore()
+const salesChannels = useSalesChannelsStore()
 
-const selectedType = ref<SalesChannelType | null>(null)
+/** "Connect more marketplaces" on the Sales Channels list opens this page on the marketplace step. */
+const startsOnMarketplace = route.query.type === 'marketplace'
+const selectedType = ref<SalesChannelType | null>(startsOnMarketplace ? 'marketplace' : null)
 const name = ref('')
 const description = ref('')
 const domain = ref('')
@@ -36,13 +43,18 @@ const merchandiseConnected = ref(false)
 const selectedLocationIds = ref<string[]>([])
 /** The demo store a Store Builder web store starts as a copy of; null starts it blank. */
 const selectedTheme = ref<DemoStoreId | null>(null)
+/** The marketplace to connect; the rest of its setup happens in Cresco. */
+const selectedMarketplace = ref<MarketplaceId | null>(null)
 const submitted = ref(false)
 
 /** A web store with Store Builder on can start from a theme, so it gets a Theme step before Review. */
 const hasThemeStep = computed(() => selectedType.value === 'web_store' && storeBuilderEnabled.value)
-const steps = computed(() => (hasThemeStep.value
-  ? ['Choose type', 'Configure', 'Theme', 'Review']
-  : ['Choose type', 'Configure', 'Review']))
+const isMarketplace = computed(() => selectedType.value === 'marketplace')
+const steps = computed(() => {
+  // A marketplace is reviewed in Cresco, so its last step here is picking it.
+  if (isMarketplace.value) return ['Choose type', 'Marketplace']
+  return hasThemeStep.value ? ['Choose type', 'Configure', 'Theme', 'Review'] : ['Choose type', 'Configure', 'Review']
+})
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -60,14 +72,17 @@ const locationOptions = computed(() =>
 
 const canContinueFromType = computed(() => !!selectedType.value)
 const canCreate = computed(() => !!selectedType.value && name.value.trim().length > 0)
+const canConnect = computed(() => canCreate.value && !!selectedMarketplace.value)
 
 const { step, maxStep, goTo, next: nextStep, prev: prevStep } = useWizardSteps(() => steps.value.length, {
+  initial: startsOnMarketplace ? 2 : 1,
   canAdvance: (from) => (from === 1 ? canContinueFromType.value : canCreate.value),
 })
 const isThemeStep = computed(() => hasThemeStep.value && step.value === 3)
 
 const stepHint = computed(() => {
   if (step.value === 1 && !canContinueFromType.value) return 'Choose a channel type to continue'
+  if (step.value === 2 && isMarketplace.value && !selectedMarketplace.value) return 'Choose a marketplace to continue'
   if (step.value === 2 && !canCreate.value) return 'Name the channel to continue'
   return undefined
 })
@@ -93,19 +108,63 @@ const typeOptions: Array<{
     description: 'Sell in person through Retail Cloud POS and physical locations.',
     clouds: ['Retail Cloud'],
   },
+  {
+    value: 'marketplace',
+    title: 'Marketplace',
+    icon: 'shopping-bag',
+    description: 'Sell on Amazon, Walmart, eBay and more. Listings, stock and orders sync through Marketplace Maximizer.',
+    clouds: ['Commerce Cloud', CONNECTOR.name],
+  },
 ]
+
+/** The names this page fills in itself: replaced when the type or marketplace changes, unlike one the merchant typed. */
+const DEFAULT_NAMES = new Set<string>(['New Web Store', 'New Offline Store', ...MARKETPLACES.map((marketplace) => marketplace.label)])
 
 function selectType(type: SalesChannelType) {
   selectedType.value = type
-  if (!name.value.trim()) {
+  if (type === 'marketplace') {
+    if (DEFAULT_NAMES.has(name.value.trim())) name.value = ''
+    return
+  }
+  if (!name.value.trim() || DEFAULT_NAMES.has(name.value.trim())) {
     name.value = type === 'web_store' ? 'New Web Store' : 'New Offline Store'
   }
 }
 
+// ── Marketplace ───────────────────────────────────────────────────────────────
+/** The marketplaces this account sells on already: one channel each. */
+const connectedMarketplaces = computed(() =>
+  new Set(salesChannels.marketplaceChannels(accountId.value).map((channel) => channel.marketplace?.marketplaceId)))
+const marketplaceOptions = computed(() => MARKETPLACES.filter((marketplace) => !connectedMarketplaces.value.has(marketplace.id)))
+const alreadyConnected = computed(() => salesChannels.marketplaceChannels(accountId.value)
+  .map((channel) => ({ name: channel.name, marketplace: marketplaceFor(channel.marketplace?.marketplaceId)?.label }))
+  .filter((entry) => entry.marketplace))
+/** Cresco is enabled once a marketplace is connected through it; until then the merchant signs up there first. */
+const crescoEnabled = computed(() => connectedMarketplaces.value.size > 0)
+
+function selectMarketplace(id: MarketplaceId) {
+  selectedMarketplace.value = id
+  if (!name.value.trim() || DEFAULT_NAMES.has(name.value.trim())) name.value = marketplaceFor(id)!.label
+}
+
+/** Hands over to Cresco, where the merchant signs in to the marketplace and maps the catalogue. */
+function continueToCresco() {
+  submitted.value = true
+  if (!canConnect.value || !selectedMarketplace.value) return
+  savePendingConnection({
+    accountId: accountId.value,
+    marketplaceId: selectedMarketplace.value,
+    name: name.value.trim(),
+    description: description.value.trim(),
+  })
+  allowNextLeave()
+  router.push({ name: 'CrescoConnect', params: { accountId: accountId.value }, query: { marketplace: selectedMarketplace.value } })
+}
+
 // ── Unsaved-changes guard ─────────────────────────────────────────────────────
 const isDirty = computed(() =>
-  selectedType.value !== null || name.value.trim() !== '' || description.value.trim() !== ''
-  || domain.value.trim() !== '' || selectedLocationIds.value.length > 0,
+  (selectedType.value !== null && !startsOnMarketplace) || name.value.trim() !== '' || description.value.trim() !== ''
+  || domain.value.trim() !== '' || selectedLocationIds.value.length > 0 || selectedMarketplace.value !== null,
 )
 const {
   confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel,
@@ -144,7 +203,7 @@ const startsWith = computed(() => {
 
 function createChannel() {
   submitted.value = true
-  if (!canCreate.value || !selectedType.value) return
+  if (!canCreate.value || !selectedType.value || selectedType.value === 'marketplace') return
 
   const channel = demoStores.create(accountId.value, {
     name: name.value,
@@ -210,7 +269,7 @@ const reviewRows = computed(() => {
       description="Start with the selling context — where customers will buy. You can connect product-cloud capabilities after the channel exists."
     >
       <v-row>
-        <v-col v-for="option in typeOptions" :key="option.value" cols="12" md="6">
+        <v-col v-for="option in typeOptions" :key="option.value" cols="12" md="4">
           <MpOptionCard
             :selected="selectedType === option.value"
             :title="option.title"
@@ -227,6 +286,45 @@ const reviewRows = computed(() => {
           </MpOptionCard>
         </v-col>
       </v-row>
+    </MpWizardStepCard>
+
+    <MpWizardStepCard
+      v-else-if="step === 2 && isMarketplace"
+      title="Choose a marketplace"
+      :description="`Name the channel and pick where to sell. You'll sign in to the marketplace and map your catalogue in ${CONNECTOR.name}, then come back here.`"
+    >
+      <MpFormGrid :cols="2">
+        <v-text-field
+          v-model="name"
+          label="Name *"
+          placeholder="Amazon"
+          :error-messages="submitted && !name.trim() ? ['Name is required'] : []"
+        />
+        <v-text-field v-model="description" label="Description" placeholder="Scooters and gear on Walmart" />
+        <MpFormField
+          label="Marketplace"
+          required
+          :hint="crescoEnabled ? `${CONNECTOR.short} is already enabled. Choose a marketplace.` : `You'll sign up for ${CONNECTOR.name} in ${CONNECTOR.short} first. Choose a marketplace.`"
+          :error="submitted && !selectedMarketplace ? 'Choose a marketplace' : undefined"
+          class="mp-form-grid__full"
+        >
+          <v-row v-if="marketplaceOptions.length" dense>
+            <v-col v-for="marketplace in marketplaceOptions" :key="marketplace.id" cols="12" sm="6" md="4">
+              <MpOptionCard
+                :selected="selectedMarketplace === marketplace.id"
+                :title="marketplace.label"
+                :description="`${marketplace.region === 'US' ? 'United States' : 'Australia'} · ${marketplace.currency === 'USD' ? 'US dollars' : 'Australian dollars'}`"
+                class="h-100"
+                @click="selectMarketplace(marketplace.id)"
+              />
+            </v-col>
+          </v-row>
+          <MpAlert v-else tone="info" live="off">Every marketplace we offer is connected already.</MpAlert>
+        </MpFormField>
+        <p v-if="alreadyConnected.length" class="mp-form-grid__full text-caption text-medium-emphasis mb-0">
+          Already connected: {{ alreadyConnected.map((entry) => `${entry.marketplace} (${entry.name})`).join(', ') }}
+        </p>
+      </MpFormGrid>
     </MpWizardStepCard>
 
     <MpWizardStepCard
@@ -348,7 +446,7 @@ const reviewRows = computed(() => {
 
     <template #footerStart>
       <v-btn
-        v-if="step === 1"
+        v-if="step === 1 || startsOnMarketplace"
         variant="text"
         class="text-none"
         :to="channelsRoute"
@@ -361,7 +459,18 @@ const reviewRows = computed(() => {
     </template>
     <template #footer>
       <v-btn
-        v-if="step < steps.length"
+        v-if="isMarketplace && step === steps.length"
+        color="primary"
+        variant="flat"
+        class="text-none"
+        append-icon="external-link"
+        :disabled="!canConnect"
+        @click="continueToCresco"
+      >
+        Continue to {{ CONNECTOR.short }}
+      </v-btn>
+      <v-btn
+        v-else-if="step < steps.length"
         color="primary"
         variant="flat"
         class="text-none"

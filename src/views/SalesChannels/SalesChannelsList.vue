@@ -19,13 +19,17 @@ import {
   type ConnectedCloud,
   type SalesChannel,
 } from '@/stores/useSalesChannels'
+import { useMarketplacesStore } from '@/stores/useMarketplaces'
+import { CONNECTOR, marketplaceFor } from '@/marketplace/catalog'
 
 const route = useRoute()
 const router = useRouter()
 const store = useSalesChannelsStore()
+// Keeps each marketplace channel's status in step with its listings.
+useMarketplacesStore()
 
 const search = ref('')
-const VALID_TABS = ['all', 'web_store', 'offline_store', 'attention'] as const
+const VALID_TABS = ['all', 'web_store', 'offline_store', 'marketplace', 'attention'] as const
 function tabFromRoute(): string {
   const raw = route.query.tab
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -45,6 +49,7 @@ const tabs = computed(() => [
   { label: 'All', key: 'all', count: channels.value.length },
   { label: 'Web Stores', key: 'web_store', count: channels.value.filter((channel) => channel.type === 'web_store').length },
   { label: 'Offline Stores', key: 'offline_store', count: channels.value.filter((channel) => channel.type === 'offline_store').length },
+  { label: 'Marketplaces', key: 'marketplace', count: channels.value.filter((channel) => channel.type === 'marketplace').length },
   { label: 'Needs attention', key: 'attention', count: channels.value.filter((channel) => channel.health !== 'healthy' || channel.status !== 'connected').length },
 ])
 
@@ -64,11 +69,13 @@ const filteredChannels = computed(() => {
     .filter((channel) => {
       if (activeTab.value === 'web_store' && channel.type !== 'web_store') return false
       if (activeTab.value === 'offline_store' && channel.type !== 'offline_store') return false
+      if (activeTab.value === 'marketplace' && channel.type !== 'marketplace') return false
       if (activeTab.value === 'attention' && channel.health === 'healthy' && channel.status === 'connected') return false
       if (!query) return true
       return [
         channel.name,
         channel.description,
+        marketplaceFor(channel.marketplace?.marketplaceId)?.label,
         CHANNEL_TYPE_LABELS[channel.type],
         CHANNEL_STATUS_LABELS[channel.status],
         CHANNEL_HEALTH_LABELS[channel.health],
@@ -87,6 +94,17 @@ function openChannel(channel: SalesChannel) {
 
 function createChannel() {
   router.push({ name: 'CreateSalesChannel', params: { accountId: accountId.value } })
+}
+
+/** PRD: "Connect More Marketplaces" — straight to picking a marketplace, then on to Cresco. */
+function connectMarketplace() {
+  router.push({ name: 'CreateSalesChannel', params: { accountId: accountId.value }, query: { type: 'marketplace' } })
+}
+
+/** The line under a channel's name: a marketplace says where it sells and how it connects. */
+function channelSubtitle(channel: SalesChannel): string | undefined {
+  const marketplace = marketplaceFor(channel.marketplace?.marketplaceId)
+  return marketplace ? `${marketplace.label} · via ${CONNECTOR.name}` : channel.description
 }
 
 function formatDate(iso: string) {
@@ -112,8 +130,10 @@ function formatRelative(iso: string) {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iso))
 }
 
+const CHANNEL_ICONS: Record<SalesChannel['type'], string> = { web_store: 'globe', offline_store: 'store', marketplace: 'shopping-bag' }
+
 function channelIcon(channel: SalesChannel) {
-  return channel.type === 'web_store' ? 'globe' : 'store'
+  return CHANNEL_ICONS[channel.type]
 }
 
 function cloudTone(cloud: ConnectedCloud) {
@@ -183,7 +203,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
               >
                 {{ item.name }}
               </RouterLink>
-              <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ item.description }}</div>
+              <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ channelSubtitle(item) }}</div>
             </div>
           </div>
         </template>
@@ -239,7 +259,7 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
           <MpEmptyState
             icon="store"
             title="No sales channels found"
-            description="Create a Web Store or Offline Store to start selling through Maropost."
+            description="Create a Web Store or Offline Store, or connect a marketplace such as Amazon or Walmart, to start selling through Maropost."
             action-label="Create sales channel"
             action-icon="plus"
             @action="createChannel"
@@ -247,6 +267,13 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
         </template>
       </v-data-table>
     </v-card>
+
+    <div class="d-flex flex-column align-center ga-2 pb-2">
+      <p class="text-body-2 text-medium-emphasis mb-0">Sell on Amazon, Walmart, eBay, TikTok Shop and Temu through {{ CONNECTOR.name }}.</p>
+      <v-btn variant="outlined" prepend-icon="shopping-bag" class="text-none" @click="connectMarketplace">
+        Connect more marketplaces
+      </v-btn>
+    </div>
   </div>
 </template>
 

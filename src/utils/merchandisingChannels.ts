@@ -10,6 +10,7 @@ export const MERCHANDISING_PROVIDER_LABELS: Record<SalesChannelProvider, string>
   shopify: 'Shopify',
   bigcommerce: 'BigCommerce',
   magento: 'Magento',
+  cresco: 'Marketplace Maximizer',
   other: 'Commerce integration',
 }
 export const MERCHANDISING_STATUS_LABELS: Record<MerchandisingConnectionStatus, string> = {

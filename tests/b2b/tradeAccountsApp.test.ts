@@ -331,7 +331,8 @@ test('a draft order raised on a demo store becomes that store\'s order, tagged W
   // A trade buyer on one store is not one on another, and the shared channels resolve as they did.
   assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Northfold (demo)'), ['Northfold (demo)', 'web_store', NF, []])
   assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Online Store'), ['Online Store', 'web_store', 'retest-sales-notification', []])
-  assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Amazon'), ['Amazon', 'marketplace', null, []])
+  assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Amazon'), ['Amazon', 'marketplace', 'marketplace-amazon', []])
+  assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Instagram Shop'), ['Instagram Shop', 'marketplace', null, []])
   // Once access is revoked, a new draft for them is an ordinary order.
   app.trade.revoke(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id)
   assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Vitaheal (demo)'), ['Vitaheal (demo)', 'web_store', VH, []])
