@@ -250,21 +250,25 @@ html[data-theme="light"][data-sidebar="dark"] .mp-appbar .user-pill:hover {
   isolation: isolate;
   margin: 4px 12px 12px 4px;
   min-height: calc(100vh - var(--mp-layout-appbarHeight) - 16px);
-  /* The canvas tier in both themes: a light gray in light, so the white cards
-     read against the bed, and one step below the nav and gutter in dark. */
-  background: var(--surface-canvas);
+  /* The bed (--mp-canvas-bed, below): the nav gray in light, so the white cards
+     read against a clear gray, and one step below the nav and gutter in dark. */
+  background: var(--mp-canvas-bed);
   border: 1px solid var(--mp-border-subtle);
   border-radius: var(--mp-component-card-radius);
   overflow: hidden;
 }
 
-/* The stipple's strength. Dark ink at 14% on the light bed: at the dark
-   theme's 8% the dots were too faint to see on a light gray. */
+/* The content bed and its stipple, per theme. Light: the nav gray (text on it
+   is in the contrast manifest), dark ink at 14% for the dots, which at the dark
+   theme's 8% were too faint on a light gray. Dark: the canvas tier, 8% dots.
+   Storybook's story canvas uses the same pair (.storybook/preview.css). */
 html {
+  --mp-canvas-bed: var(--mp-color-light-navSurfaceGray);
   --mp-canvas-dot-alpha: 0.14;
 }
 
 html[data-theme='dark'] {
+  --mp-canvas-bed: var(--mp-color-dark-background);
   --mp-canvas-dot-alpha: 0.08;
 }
 
