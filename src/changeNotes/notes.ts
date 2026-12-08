@@ -25,8 +25,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'light-canvas-dots',
     date: '2026-12-08',
-    title: 'Storybook and the dashboard sit on the app’s page background',
-    body: 'Storybook’s stories now sit on the same off-white, dotted background as the app’s pages, in light and dark. The dashboard’s title and date row take the nav bar’s colour instead of a white band.',
+    title: 'Storybook sits on the app’s page background, and a smaller date button',
+    body: 'Storybook’s stories now sit on the same off-white, dotted background as the app’s pages, in light and dark. The dashboard’s Last 30 days button is one size smaller.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },
