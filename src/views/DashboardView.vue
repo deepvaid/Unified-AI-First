@@ -789,11 +789,11 @@ function toggleFavoriteActive() {
 }
 
 /* Bleeds over the .mp-main-shell inset (32/36 · 28 ≤1024 · 22 ≤640) so the
-   band spans the frame edge-to-edge; the values mirror the shell constants. */
+   band spans the frame edge-to-edge; the values mirror the shell constants.
+   No fill: the dotted bed shows behind the title, as on every other page. */
 .dashboard-page-header {
   margin: calc(-1 * var(--mp-layout-shellInsetBlock)) calc(-1 * var(--mp-layout-shellInsetInline)) var(--mp-space-12);
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-primary);
 }
 
 /* Cancel the desktop grid library's 20px top gutter so the hub's 24px gap
@@ -943,7 +943,6 @@ function toggleFavoriteActive() {
   justify-content: space-between;
   gap: var(--mp-space-12);
   padding: var(--mp-space-4) 36px;
-  background: var(--surface-primary);
   border-top: 1px solid var(--border-subtle);
 }
 
