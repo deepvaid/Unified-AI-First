@@ -25,8 +25,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'light-canvas-dots',
     date: '2026-12-08',
-    title: 'The dotted page background shows in light mode',
-    body: 'In light mode the area behind a page’s cards is now a light gray with visible dots, as it is in dark mode, so the white cards stand out. Storybook’s stories sit on the same background.',
+    title: 'The dashboard’s date menu shows the real dates',
+    body: 'Choosing a range in the dashboard’s date menu now fills in its start and end dates, and the menu reads back the dates it will show and compare with; typing a date makes it a custom range. Black Friday/Cyber Monday follows the calendar (Nov 27 – 30 this year). The menu is shorter, the Last 30 days button one size smaller, and Storybook’s stories sit on the app’s dotted page background.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },

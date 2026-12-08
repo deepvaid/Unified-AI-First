@@ -44,8 +44,8 @@ export async function launchPage() {
 
 /** A resting frame: no transitions, fonts loaded, the listed parts attached, pointer parked. */
 export async function settle(page, selectors = []) {
-  // The story canvas's dotted bed is off: screenshots crop on flat edges and compare to LiquidSky's plain canvas.
-  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}.mp-story-canvas{background-image:none!important}' })
+  // The story canvas is the plain canvas, not the dotted gray bed: screenshots crop on flat edges and compare to LiquidSky's.
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}.mp-story-canvas{background:var(--surface-canvas)!important}' })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(600)
   // Stories that open a menu from a play function settle later than the first paint.

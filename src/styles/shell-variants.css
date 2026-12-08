@@ -250,22 +250,22 @@ html[data-theme="light"][data-sidebar="dark"] .mp-appbar .user-pill:hover {
   isolation: isolate;
   margin: 4px 12px 12px 4px;
   min-height: calc(100vh - var(--mp-layout-appbarHeight) - 16px);
-  /* The canvas tier in both themes: a light gray in light, so the white cards
-     read against the bed, and one step below the nav and gutter in dark. */
-  background: var(--surface-canvas);
+  /* The bed (--mp-canvas-bed, below): a hair off-white in light so the white
+     cards read against it, the canvas tier (one step below the nav) in dark. */
+  background: var(--mp-canvas-bed);
   border: 1px solid var(--mp-border-subtle);
   border-radius: var(--mp-component-card-radius);
   overflow: hidden;
 }
 
-/* The stipple's strength. Dark ink at 14% on the light bed: at the dark
-   theme's 8% the dots were too faint to see on a light gray. */
+/* The content bed per theme, shared with Storybook's story canvas
+   (.storybook/preview.css) so a story sits on the page it comes from. */
 html {
-  --mp-canvas-dot-alpha: 0.14;
+  --mp-canvas-bed: var(--mp-color-neutral-50);
 }
 
 html[data-theme='dark'] {
-  --mp-canvas-dot-alpha: 0.08;
+  --mp-canvas-bed: var(--mp-color-dark-background);
 }
 
 /* Faint Da Vinci-orb stipple on the content bed. A ::before overlay (not the
@@ -279,8 +279,8 @@ html[data-theme='dark'] {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px),
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px);
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px),
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px);
   background-size: 22px 22px, 34px 34px;
   background-position: 0 0, 11px 17px;
   /* the global reset defaults pseudo-elements to no-repeat */

@@ -41,14 +41,15 @@
    layer declares (see tokens.json → $contrastPairs) and is what keeps a story
    readable when the Theme toolbar flips to dark. */
 .mp-story-canvas {
-  background: var(--surface-canvas, rgb(var(--v-theme-background)));
+  background: var(--mp-canvas-bed, var(--surface-canvas, rgb(var(--v-theme-background))));
   color: var(--on-surface, rgb(var(--v-theme-on-background)));
-  /* The app's content-bed stipple (.mp-content-frame::before in shell-variants.css),
+  /* The app's content bed and stipple (.mp-content-frame::before in shell-variants.css),
      so a story sits on the same canvas as the page it comes from. The QA scripts
-     switch it off (scripts/qa-lib.mjs): their screenshots crop on flat edges. */
+     put back the plain canvas (scripts/qa-lib.mjs): their screenshots crop on flat
+     edges and compare with LiquidSky's. */
   background-image:
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px),
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px);
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px),
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px);
   background-size: 22px 22px, 34px 34px;
   background-position: 0 0, 11px 17px;
   background-repeat: repeat;
