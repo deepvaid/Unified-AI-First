@@ -28,10 +28,31 @@ export const BUSINESS = {
    * under half the web orders come through marketplaces, which have no storefront visit.
    */
   visits30d: 92_000,
+  /**
+   * What the shop spent on ads over the last 30 days, by the source that brings those orders
+   * (src/business/attribution.ts): about 7% of web revenue. The 30 days before were lower by
+   * `previousWindowShare`, as revenue was.
+   */
+  adSpend30d: { 'Paid search': 16_800, Social: 11_800 },
+  /**
+   * What sending one web order costs the shop, label and box together, in dollars. Nobody has it per
+   * order, so the Profit report starts from this figure and marks it an estimate until the merchant
+   * sets their own (src/profit/).
+   */
+  shippingCostPerOrder: 9.2,
 } as const
 
 /** Total revenue over the last 30 days: web and in-store. */
 export const REVENUE_30D = BUSINESS.webRevenue30d + BUSINESS.storeRevenue30d
+
+/** The sources an ad budget pays for. */
+export type PaidSource = keyof typeof BUSINESS.adSpend30d
+export const PAID_SOURCES = Object.keys(BUSINESS.adSpend30d) as PaidSource[]
+
+/** Ad spend on `source` over a 30-day window: 0 is the last 30 days, 1 the 30 before. */
+export function adSpend(source: PaidSource, windowsAgo: 0 | 1 = 0): number {
+  return Math.round(BUSINESS.adSpend30d[source] * (windowsAgo === 0 ? 1 : BUSINESS.previousWindowShare))
+}
 
 /**
  * How a week's web sales are spread over its days, by days ago modulo 7 (mean 1). Keyed by days ago,

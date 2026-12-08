@@ -31,6 +31,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'DaVinciExperience' },
   },
   {
+    id: 'profit-report',
+    date: '2026-12-08',
+    title: 'Profit: from revenue to net income, by sales channel and store',
+    body: 'Analytics › Profit shows what the business sold and what it kept: cost of goods, payment and marketplace fees, shipping, marketing, contribution profit, then operating costs, tax and net income. Each line says whether it is from your data, estimated, entered or still needed. Switch to Sales channels or Locations to compare each one and open its own statement.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'shareable-link-visitor-name',
     date: '2026-12-08',
     title: 'The link opens on Da Vinci and greets you by name',

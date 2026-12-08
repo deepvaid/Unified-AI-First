@@ -1,0 +1,129 @@
+// The Profit report as the app runs it: the Pinia store over the demo business's own orders. The
+// stores import each other with '@/', so the resolve hook is registered first.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+import { setMaxListeners } from 'node:events'
+
+register('../support/appImports.mjs', import.meta.url)
+
+const memory = new Map<string, string>()
+const window = new EventTarget()
+setMaxListeners(0, window)
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => { memory.set(key, String(value)) },
+    removeItem: (key: string) => { memory.delete(key) },
+    key: (index: number) => [...memory.keys()][index] ?? null,
+    get length() { return memory.size },
+    clear: () => memory.clear(),
+  },
+  window,
+})
+
+const { createPinia, setActivePinia } = await import('pinia')
+const { useAnalyticsStore } = await import('@/stores/useAnalytics')
+const { useProfitStore } = await import('@/stores/useProfit')
+const { amountOf } = await import('@/profit/statement')
+const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/profit/inputs')
+const { BUSINESS, REVENUE_30D, adSpend } = await import('@/business/profile')
+
+function startApp() {
+  setActivePinia(createPinia())
+  return { profit: useProfitStore(), analytics: useAnalyticsStore() }
+}
+
+const PROFIT_KEY = profitStorageKey('2000290')
+
+test('the sales behind net revenue are Sales Summary\'s, to the dollar', () => {
+  memory.clear()
+  const { profit, analytics } = startApp()
+  const summary = analytics.salesBySource({ preset: 'Last 30 days' })
+  const { detail, revenue } = profit.statementFor(0)
+  assert.equal(Math.round(detail.revenue.booked), summary.revenue)
+  assert.equal(detail.revenue.orders + detail.revenue.ordersNotKept, summary.orders)
+  // Less what was cancelled, refunded or parked, and the tax the stores passed on.
+  assert.equal(Math.round(detail.revenue.booked - detail.revenue.notKept - detail.revenue.tax), revenue)
+  assert.ok(detail.revenue.notKept > 0 && detail.revenue.tax > 0)
+  assert.ok(revenue > REVENUE_30D * 0.85 && revenue < REVENUE_30D, `net revenue ${revenue}`)
+})
+
+test('the whole business keeps about a fifth of its revenue before overheads', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const statement = profit.statementFor(0)
+  assert.ok(statement.margin > 0.19 && statement.margin < 0.26, `margin ${statement.margin}`)
+  assert.ok(statement.detail.cogs.coverage > 0.78 && statement.detail.cogs.coverage < 0.92, `coverage ${statement.detail.cogs.coverage}`)
+  assert.equal(amountOf(statement, 'marketing'), -(adSpend('Paid search') + adSpend('Social')))
+  assert.ok(Math.abs(amountOf(statement, 'shipping') + statement.detail.shipping.orders * BUSINESS.shippingCostPerOrder) <= 0.5)
+  assert.deepEqual(statement.progress, { total: 8, confirmed: 4, estimated: 2, needed: 2 })
+  assert.equal(statement.netIncome, null)
+  // Seven catalogue products have no cost price; the demo stores' own lines have none either.
+  assert.ok(statement.detail.cogs.missing.length >= 7)
+})
+
+test('sales channels and locations each add up to the whole business', () => {
+  memory.clear()
+  const { profit } = startApp()
+  for (const window of [0, 1] as const) {
+    const all = profit.statementFor(window)
+    for (const by of ['channel', 'location'] as const) {
+      const groups = profit.groupsFor(window, by)
+      for (const key of ['revenue', 'cogs', 'paymentFees', 'marketplaceFees', 'shipping', 'marketing'] as const) {
+        const total = groups.reduce((sum, group) => sum + amountOf(group.statement, key), 0)
+        assert.ok(Math.abs(total - amountOf(all, key)) <= groups.length, `${window} ${by} ${key}: ${total} vs ${amountOf(all, key)}`)
+      }
+      assert.ok(Math.abs(groups.reduce((sum, group) => sum + group.statement.contribution, 0) - all.contribution) <= groups.length * 6)
+    }
+  }
+  const channels = profit.groupsFor(0, 'channel').map((group) => group.label)
+  for (const channel of ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']) assert.ok(channels.includes(channel), channel)
+  const locations = profit.groupsFor(0, 'location').map((group) => group.label)
+  assert.equal(locations[0], 'Online orders')
+  for (const store of ['SoHo Flagship', 'Bondi Junction', 'Chadstone', 'Robson Street', 'Newmarket']) assert.ok(locations.includes(store), store)
+})
+
+test('a marketplace keeps less of a sale than the shop\'s own web store', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const margin = Object.fromEntries(profit.groupsFor(0, 'channel').map((group) => [group.label, group.statement.margin]))
+  assert.ok(margin['Online Store']! > margin['Amazon']!, `${margin['Online Store']} vs ${margin['Amazon']}`)
+  assert.ok(margin['POS']! > margin['Online Store']!) // no shipping, no ads, and clothing carries more margin
+})
+
+test('the 30 days before are a statement of their own, a little smaller', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const [now, before] = [profit.statementFor(0), profit.statementFor(1)]
+  assert.ok(before.revenue < now.revenue && before.revenue > now.revenue * 0.8, `${before.revenue} vs ${now.revenue}`)
+  assert.equal(amountOf(before, 'marketing'), -(adSpend('Paid search', 1) + adSpend('Social', 1)))
+})
+
+test('what the merchant gives is kept for the account, and brings net income', () => {
+  memory.clear()
+  const first = startApp()
+  first.profit.fillSample()
+  const statement = first.profit.statementFor(0)
+  assert.equal(amountOf(statement, 'operating'), -operatingTotal(SAMPLE_OPERATING))
+  assert.equal(statement.missing, 0)
+  assert.equal(statement.netIncome, statement.contribution + amountOf(statement, 'operating') + amountOf(statement, 'tax'))
+  assert.ok(statement.netIncome! > 0)
+  assert.ok(memory.has(PROFIT_KEY))
+
+  // A reload: a new app on the same browser.
+  const again = startApp()
+  assert.deepEqual(again.profit.inputs, first.profit.inputs)
+  assert.equal(again.profit.statementFor(0).netIncome, statement.netIncome)
+
+  again.profit.connectAccounting('xero')
+  assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'operating')!.source, 'From Xero')
+  again.profit.disconnectAccounting()
+  assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'operating')!.source, 'Entered by you')
+
+  again.profit.setShippingCost(12)
+  assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'shipping')!.provenance, 'entered')
+  again.profit.clearInputs()
+  assert.equal(memory.has(PROFIT_KEY), false)
+  assert.equal(again.profit.statementFor(0).netIncome, null)
+})
