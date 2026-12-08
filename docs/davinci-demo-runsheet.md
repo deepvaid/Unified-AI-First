@@ -75,18 +75,20 @@ not yet been tried on a real iPhone or Android; until it has, present from a lap
 
 `future.maropost.com` opens on this page, not on the dashboard.
 
-- **A first visit is asked one thing: "What should we call you?"** Continue greets by that name (on
-  screen, in the user menu and on the profile); **Skip for now** greets "Hi there" and shows "Guest".
-  The click on either is what lets the greeting play, so a first-time visitor hears it without the
-  "Sound is off" chip.
+- **The first screen, once per browser tab:** "What should we call you?", then two ways in. **Talk to
+  Da Vinci** greets the visitor by that name (on screen, in the user menu and on the profile); **Open
+  Maropost** goes straight to the dashboard. The name is needed for either: with the field empty, a
+  card says so under the field. The click on a card is what lets the greeting play, so a first-time
+  visitor hears it without the "Sound is off" chip. **Go to dashboard** is not at the top of this
+  screen; it is there once the visitor is in.
 - **A personal link:** add `?name=Sarah` to any page's address (`future.maropost.com/?name=Sarah`). The
-  name is kept in that browser, nothing is asked, and the name leaves the address at once, so a
-  forwarded link does not carry it. Such a link is opened cold, so the greeting waits for one click.
+  first screen opens with the name filled in, and the name leaves the address at once, so a forwarded
+  link does not carry it.
 - **Not you?** under the message box, and in the user menu, forgets the name and asks again.
-- **What is heard:** the greeting says the name when the voice service answers. When it does not, the
-  recorded greeting plays instead, and the name is on screen only.
-- **"New here?"** A tip under **Go to dashboard** shows once per browser tab, after the greeting or six
-  seconds in. Esc or **Got it** closes it.
+- **What is heard:** the greeting always says the name. Da Vinci's own voice says it when the voice
+  service answers; when it does not, the browser's built-in voice does.
+- Someone who opens an app page by its own address (the dashboard, say) is not asked, and shows as
+  Guest until they choose **Add your name** in the user menu.
 - The name is kept under `mp_demo_visitor_name` in the browser. To see a first visit again, use a
   private window.
 

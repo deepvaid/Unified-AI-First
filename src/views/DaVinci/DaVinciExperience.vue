@@ -637,7 +637,6 @@ async function autoGreet() {
   if (greetStale(run)) return
   let becameAudible = false
   voice.speak(greetingText.value, {
-    fallbackText: GUEST_GREETING, // the recorded clip, if the voice service cannot say the name
     onAudible: () => {
       becameAudible = true
       greetingStatus.value = 'playing'
@@ -664,7 +663,7 @@ async function autoGreet() {
     }
     // Headroom for the voices gate (≤700ms) + one watchdog retry (450ms) before giving up. A greeting by
     // name has no clip to hand: it comes from the voice service, whose first sound takes about two
-    // seconds, and may fall back to the recorded clip after that.
+    // seconds, and is said by the browser's own voice when that service does not answer.
   }, greetingText.value === GUEST_GREETING ? 2400 : 5000)
 }
 
@@ -675,10 +674,10 @@ function greetingFinished() {
 }
 
 /**
- * Has the greeting's sound ready. The recorded "Hi there" clip is always fetched: it is what a guest
- * hears, and what stands in when the voice service cannot say a name. A greeting by name is asked of the
- * voice service ahead of time only while the page waits (`ahead`); straight after the name card it is
- * streamed instead, which starts sooner than a whole clip arrives.
+ * Has the greeting's sound ready. The recorded clip is always fetched: it is the greeting for a visitor
+ * without a name (the guided setup paths can have one). A greeting by name is never a recording: it is
+ * asked of the voice service ahead of time only while the page waits (`ahead`); straight after the first
+ * screen it is streamed instead, which starts sooner than a whole clip arrives.
  */
 function seedGreeting(ahead: boolean) {
   const text = greetingText.value
@@ -847,7 +846,6 @@ async function startGreeting({ offerOnBlock = false } = {}) {
   captionText.value = greetingText.value // the words on screen too — a room may not hear them
   greetingStatus.value = 'playing (after a click)'
   void voice.speak(greetingText.value, {
-    fallbackText: GUEST_GREETING, // the recorded clip, if the voice service cannot say the name
     onend: () => {
       greetingStatus.value = 'played (after a click)'
       greetingFinished()
@@ -857,28 +855,23 @@ async function startGreeting({ offerOnBlock = false } = {}) {
 
 // ── The first screen's two ways in, and "Not you?" ────────────────────────────
 
-/** Keeps who the visitor is: the name the card sent (it passed the check), or a guest for an empty field. */
-function keepVisitor(name: string | null): boolean {
-  if (name) {
-    if (!profile.setName(name)) return false
-  } else {
-    if (!profile.isGuest) profile.clearName() // they emptied the name that was filled in
-    profile.skipNamePrompt()
-  }
+/** Keeps who the visitor is: the name the first screen sent. It needs one for either way in. */
+function keepVisitor(name: string): boolean {
+  if (!profile.setName(name)) return false
   markStartChosen()
   // The first screen offered the application already: the "New here?" tip that points at it would repeat it.
   markDashboardTipSeen()
   return true
 }
 
-/** "Talk to Da Vinci": greet the visitor here, by name or as "there". */
-function onStartTalk(name: string | null) {
+/** "Talk to Da Vinci": greet the visitor here, by name. */
+function onStartTalk(name: string) {
   voice.unlockAudio() // first, and inside the click: this is the browser's leave to play sound
   if (keepVisitor(name)) finishNameStep()
 }
 
 /** "Open Maropost": straight to the dashboard, the way into the application. */
-function onStartApp(name: string | null) {
+function onStartApp(name: string) {
   if (!keepVisitor(name)) return
   namePromptOpen.value = false
   exitExperience()
@@ -1348,8 +1341,9 @@ onBeforeUnmount(() => {
           </v-tooltip>
         </v-btn>
         <!-- Says where it goes. It was a bare ×, whose only label was a tooltip a phone never shows.
-             The "New here?" tip hangs under it, so its two buttons are the next Tab stops. -->
-        <span class="dvx__exit">
+             The "New here?" tip hangs under it, so its two buttons are the next Tab stops. Not on the
+             first screen: its own "Open Maropost" is the way there, and asks for the name first. -->
+        <span v-if="!namePromptOpen" class="dvx__exit">
           <v-btn
             ref="dashButton"
             variant="outlined"

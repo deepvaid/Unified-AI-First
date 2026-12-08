@@ -5,8 +5,6 @@
 
 /** Where the browser keeps the name. */
 export const VISITOR_NAME_KEY = 'mp_demo_visitor_name'
-/** Kept for the tab once the visitor chose "Skip for now", so one visit does not ask twice. */
-export const VISITOR_SKIPPED_KEY = 'mp_demo_visitor_name_skipped'
 export const VISITOR_NAME_MAX = 30
 
 /** What a visitor without a name is called in a greeting ("Hi there"), and on their profile. */
@@ -71,22 +69,5 @@ export function writeVisitorName(storage: NameStorage | null | undefined, name: 
     else storage?.setItem(VISITOR_NAME_KEY, name)
   } catch {
     // Blocked or full: the name lives in memory for this page.
-  }
-}
-
-export function readSkipped(storage: NameStorage | null | undefined): boolean {
-  try {
-    return storage?.getItem(VISITOR_SKIPPED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function writeSkipped(storage: NameStorage | null | undefined, skipped: boolean): void {
-  try {
-    if (skipped) storage?.setItem(VISITOR_SKIPPED_KEY, '1')
-    else storage?.removeItem(VISITOR_SKIPPED_KEY)
-  } catch {
-    // As above.
   }
 }

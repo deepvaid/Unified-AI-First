@@ -14,14 +14,16 @@ const meta = {
         component: `
 ## Overview
 The first screen of the shared link: a glass card over the orb on the Da Vinci page (\`DaVinciExperience\`),
-shown once per tab. It asks what to call the visitor, which is optional, and how they want to start:
+shown once per tab. It asks what to call the visitor, and how they want to start:
 
-- **Talk to Da Vinci** (recommended, the accent border): Da Vinci greets them by name, or as "there".
+- **Talk to Da Vinci** (recommended, the accent border): Da Vinci greets them by name.
 - **Open Maropost**: straight to the dashboard and the full application.
 
-A personal \`?name=\` link fills the name in (\`initialName\`); it can still be changed or emptied. An empty
-field is a guest. Something typed that is not a name (see \`src/visitor/visitorName.ts\`) is explained under
-the field, and either card sends the visitor back to it. Enter talks to Da Vinci. Esc clears the field.
+The name is needed for either way in, so every visitor is greeted by it. Both cards stay clickable: with
+the field empty, or holding something that is not a name (see \`src/visitor/visitorName.ts\`), a card
+keeps the visitor here, says why under the field and puts the cursor in it. A card that is switched off
+could not say why. A personal \`?name=\` link fills the name in (\`initialName\`); it can still be changed.
+Enter talks to Da Vinci. Esc clears the field.
 
 Both events are sent from inside the click, so the page can start the spoken greeting on the back of it.
 `,
@@ -40,8 +42,18 @@ export const NameFromLink: Story = {
   args: { initialName: 'Sarah' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByLabelText('What should we call you?')).toHaveValue('Sarah')
+    await expect(canvas.getByLabelText(/What should we call you/)).toHaveValue('Sarah')
     await expect(canvas.getByRole('button', { name: /Talk to Da Vinci/ })).toHaveFocus()
+  },
+}
+
+/** No name yet: either card keeps the visitor here, says why under the field and puts the cursor in it. */
+export const NameMissing: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: /Talk to Da Vinci/ }))
+    await expect(canvas.getByText('Tell us what to call you first.')).toBeVisible()
+    await expect(canvas.getByLabelText(/What should we call you/)).toHaveFocus()
   },
 }
 
@@ -49,7 +61,7 @@ export const NameFromLink: Story = {
 export const NotAName: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const field = canvas.getByLabelText('What should we call you?')
+    const field = canvas.getByLabelText(/What should we call you/)
     await userEvent.type(field, '<img src=x onerror=alert(1)>')
     await expect(canvas.getByText('Use letters, spaces, hyphens, apostrophes and periods only.')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: /Open Maropost/ }))
