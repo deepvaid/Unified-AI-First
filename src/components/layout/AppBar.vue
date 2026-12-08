@@ -53,13 +53,14 @@ const profileStore = useUserProfile()
 const trialLab = useTrialLabStore()
 
 // Identity follows the active account. Accounts created by a signup carry an
-// `owner`; the seed accounts have none and fall back to the demo identity, so
-// they render exactly as before. Initials come from a supplied name only —
-// never from the email address.
+// `owner`; the seed accounts have none, and there the person signed in is the
+// visitor: whoever opened the link (useUserProfile). Initials come from a
+// supplied name only — never from the email address. A visitor has no email,
+// and none is made up; a guest gets a person icon in place of initials.
 const owner = computed(() => accountsStore.activeAccount.owner ?? null)
-const userName = computed(() => (owner.value ? (owner.value.name ?? owner.value.email) : 'Ross Andrew Paquette'))
-const userInitials = computed(() => (owner.value ? initialsOf(owner.value.name) : 'RP'))
-const userEmail = computed(() => owner.value?.email ?? 'Ross@maropost.com')
+const userName = computed(() => (owner.value ? (owner.value.name ?? owner.value.email) : profileStore.displayName))
+const userInitials = computed(() => (owner.value ? initialsOf(owner.value.name) : profileStore.initials))
+const userEmail = computed(() => owner.value?.email ?? '')
 const userRole = computed(() => owner.value?.role ?? 'Super Admin')
 const userAvatarUrl = computed(() => (owner.value ? '' : profileStore.avatarUrl))
 
@@ -93,7 +94,6 @@ const activeAccountId = computed(() => accountsStore.activeId)
 
 function exitTrialSession() {
   trialLab.endSession({ removeAccount: true })
-  profileStore.setName('Ross Andrew Paquette')
   closeUserMenu()
   toast.info('Trial session ended — back to the demo account')
   router.push(`/accounts/${accountsStore.activeId}/dashboard`)
@@ -133,6 +133,13 @@ function closeUserMenu() {
   userMenuOpen.value = false
   sidePanel.value = null
   accountSearch.value = ''
+}
+
+/** "Not you?" / "Add your name": forget the visitor's name and open Da Vinci, which asks for it. */
+function askNameAgain() {
+  profileStore.clearName()
+  closeUserMenu()
+  router.push({ name: 'DaVinciExperience', params: { accountId: currentAccountId.value } })
 }
 
 watch(userMenuOpen, (open) => {
@@ -775,7 +782,11 @@ function onSearchKeydown(event: KeyboardEvent) {
                 <div class="um-header__info">
                   <div class="um-header__name">{{ userName }}</div>
                   <!-- An owner without a name shows the email as the name; don't print it twice. -->
-                  <div v-if="userEmail !== userName" class="um-header__email">{{ userEmail }}</div>
+                  <div v-if="userEmail && userEmail !== userName" class="um-header__email">{{ userEmail }}</div>
+                  <!-- The visitor's own name, and the way to change it: Da Vinci asks again. -->
+                  <button v-if="!owner" type="button" class="mp-link um-header__notyou" @click="askNameAgain">
+                    {{ profileStore.isGuest ? 'Add your name' : 'Not you?' }}
+                  </button>
                   <v-chip size="x-small" variant="tonal" color="primary">{{ userRole }}</v-chip>
                 </div>
               </div>
@@ -1348,6 +1359,18 @@ function onSearchKeydown(event: KeyboardEvent) {
 .um-header__email {
   font-size: var(--mp-fontSize-13);
   color: var(--muted);
+}
+
+/* A link that is a button: it asks for the visitor's name again, on the Da Vinci page. */
+.um-header__notyou {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-medium);
+  cursor: pointer;
 }
 
 .um-divider {

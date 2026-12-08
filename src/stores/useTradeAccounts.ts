@@ -179,7 +179,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // The storefront calls the applicant's actions, the admin the merchant's, which
   // carry the name of whoever is signed in.
 
-  const merchant = (): string => useUserProfile().name
+  const merchant = (): string => useUserProfile().displayName
 
   /** Puts a changed copy in place. Returns whether the rule changed anything. */
   function change(id: string, rule: (app: TradeApplication) => TradeApplication): boolean {

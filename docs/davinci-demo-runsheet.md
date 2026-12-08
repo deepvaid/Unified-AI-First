@@ -71,6 +71,25 @@ not yet been tried on a real iPhone or Android; until it has, present from a lap
 - If it fails, open the link with `?debug=1` on the end and send a screenshot: the "device" and "sound"
   lines say what the phone allowed.
 
+## The link people are sent
+
+`future.maropost.com` opens on this page, not on the dashboard.
+
+- **A first visit is asked one thing: "What should we call you?"** Continue greets by that name (on
+  screen, in the user menu and on the profile); **Skip for now** greets "Hi there" and shows "Guest".
+  The click on either is what lets the greeting play, so a first-time visitor hears it without the
+  "Sound is off" chip.
+- **A personal link:** add `?name=Sarah` to any page's address (`future.maropost.com/?name=Sarah`). The
+  name is kept in that browser, nothing is asked, and the name leaves the address at once, so a
+  forwarded link does not carry it. Such a link is opened cold, so the greeting waits for one click.
+- **Not you?** under the message box, and in the user menu, forgets the name and asks again.
+- **What is heard:** the greeting says the name when the voice service answers. When it does not, the
+  recorded greeting plays instead, and the name is on screen only.
+- **"New here?"** A tip under **Go to dashboard** shows once per browser tab, after the greeting or six
+  seconds in. Esc or **Got it** closes it.
+- The name is kept under `mp_demo_visitor_name` in the browser. To see a first visit again, use a
+  private window.
+
 ## First-open variants (being compared)
 
 How a cold link asks for its one click is still being chosen. Add one of these to the link to see each,

@@ -17,7 +17,7 @@ const meta = {
         component: `
 ## Overview
 DvLandingHero is the shared Da Vinci front page — the twin-ring Orbit identity
-orb with dotted pulse ripples, a two-line greeting ("Hi Ross," + gradient
+orb with dotted pulse ripples, a two-line greeting ("Hi Sarah," + gradient
 prompt), a gradient rule, and a 2-column grid of suggestion chips. Used by
 both the text-mode landing (MpDaVinciBot) and the voice-mode ready state
 (DvOrbitVoiceSurface); only the host footer differs.
@@ -32,6 +32,7 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
+    name: 'Sarah',
     suggestions: [
       'Show open rate trend for last 30 days',
       'Create a revenue by channel widget',

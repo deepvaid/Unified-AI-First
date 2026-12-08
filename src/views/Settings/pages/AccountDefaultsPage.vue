@@ -10,7 +10,7 @@ const toast = useToast()
 const company = ref({
   accountId: '2000290',
   name: 'MMC-MSC-MCC Scooter Village',
-  clientName: 'Ross Andrew Paquette',
+  clientName: 'Scooter Village',
   industry: 'E-Commerce',
   language: 'English (US)',
   website: 'https://scootervillage.com',

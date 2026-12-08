@@ -15,7 +15,7 @@ import type { AddedWidgetRef } from '@/stores/useCopilot'
 const props = withDefaults(
   defineProps<{
     state: OrbitState
-    /** First name shown in the ready hero's greeting ("Hi Ross,"). */
+    /** First name shown in the ready hero's greeting ("Hi Sarah,"). */
     name?: string
     /** Live interim transcript (listening) */
     transcript?: string

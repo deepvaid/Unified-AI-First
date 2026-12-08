@@ -4922,6 +4922,36 @@ readiness and "one business" entries above, the feedback round, Daybloom and ful
 - **Docs:** `CLAUDE.md`, `demo-stores.md`, `demo-stores-qa.md` (new section M.1-M.9),
   `bkm-build-tracker.md`, `vitaheal-demo-script.md` (fourteen steps), `hallonvik-demo-script.md`.
 
+## The shared link opens on Da Vinci and greets the visitor by name — 2026-12-08
+
+Ross sends `future.maropost.com` to customers and prospects. It opened the dashboard, greeted everyone
+as "Hi Ross", and gave a first-time visitor no hint that an application sits behind the Da Vinci page.
+
+- **Default route (breaking):** `/` redirects to `/accounts/2000290/da-vinci/experience`, not the
+  dashboard. The catch-all and every deep link are unchanged.
+- **The visitor:** `useUserProfile` is the one module for who is signed in. New: `displayName`
+  ("Guest" without a name), `initials`, `isGuest`, `namePromptNeeded`, `clearName()`,
+  `skipNamePrompt()`. **`name` is removed (breaking)**; `setName()` now checks the name and returns
+  whether it took it. `firstName` is "there" for a guest. The default name "Ross Andrew Paquette" and
+  the hotlinked photo are gone. Rules and storage (`mp_demo_visitor_name`) are in
+  `src/visitor/visitorName.ts`; `npm run test:visitor`.
+- **`?name=`:** read on the first navigation of any page, kept if it is a name, and dropped from the
+  address (router `beforeEach`).
+- **New components:** `DvVisitorWelcome` (the name card on the Da Vinci page) and `DvDashboardTip`
+  (the "New here?" coachmark under Go to dashboard). New tokens `component.coachmark.*`.
+- **Greeting:** the words are in `src/davinci/greeting.ts`. `public/davinci/greeting.wav` ("Hi Ross")
+  is deleted; `public/davinci/greeting-guest.wav` replaces it. `speak()` takes `fallbackText`: when the
+  voice service does not answer, the recorded clip plays instead of the browser's voice.
+  **Open:** the voice key is dead (401), so "Hi there" could not be recorded. The clip is the old
+  recording with "Hi Ross" cut off ("welcome to Maropost. I'm Da Vinci, how can I help you?"). Record
+  it again once a key works: `set -a; . ./.env.local; set +a; node --experimental-strip-types scripts/bake-greeting.mjs`.
+- **Ross replaced by the visitor:** user menu, Settings › General, the owner row in Users and their
+  audit entries (`useRbac` follows the profile), API key owners, the trade timeline's actor.
+  `AccountDefaultsPage` client name is "Scooter Village". No email is made up for the visitor.
+- **Deleted:** `src/views/Settings/Profile.vue` (no route or import reached it).
+- **Left as they are:** every "Deepak Vaidya" (Service, Folders, the deck), the surname "Ross" in
+  generated contacts, `public/davinci-voice-options.html` (its recorded samples say "Good morning, Ross").
+
 ## Profit report: from revenue to net income, by sales channel and store — 2026-12-08
 
 Ross: "I don't see a dashboard that shows the customers how their channels are performing revenue
