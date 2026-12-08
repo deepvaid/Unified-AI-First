@@ -6,6 +6,16 @@ do the same steps live. About 8 minutes live, three and a half minutes as a film
 theme library, is live only: the film does not show it. In step 2 the film does not change the
 format or open Supplement facts; do those live.
 
+Shorter films show one feature each. Run `npm run build`, then
+`npm run demo:film -- --film=<name>` to make `output/demo-video/<name>.mp4`:
+
+- `health`: the supplement store, steps 1, 2 and 6 in more detail (variants, facts, reviews,
+  badges, the chat's label answers).
+- `trade`: the trade accounts story below, T1 to T7.
+- `subscriptions`: the subscriptions story below, S1 to S6.
+- `themes`: the theme library by industry, and **What's new**.
+- `hallonvik`: the candy wholesale store, in its own script (`hallonvik-demo-script.md`).
+
 Vitaheal is a made-up Swedish supplements brand. Nothing is charged and nothing leaves your
 browser.
 
@@ -45,7 +55,8 @@ store; the merchant sees it all, runs a campaign, and switches on search and rec
 
 A second story, about five minutes, for a product manager or a prospect who sells to other
 businesses: a business applies, the team approves it, and the buyer orders at trade prices. It is
-not in the film. Start from a restored store, with the store in one tab and the admin in another.
+not in the sales film; the `trade` film shows it. Start from a restored store, with the store in
+one tab and the admin in another.
 
 Applying, the review queue, approval and trade prices are in the product requirements. Quick
 order, order again, the PO number, the minimum order and bank transfer go beyond them and are
@@ -80,8 +91,8 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 
 A third story, about six minutes, for BKM or a product manager: a starter kit that renews as
 refills, three deliveries before a shopper can cancel, the merchant's fixes and the store's own
-rules. It is not in the film. Start from a restored store, with the store in one tab and the admin
-in another. Sign out of a trade account first: a trade buyer buys once, so the kit's page tells
+rules. It is not in the sales film; the `subscriptions` film shows it. Start from a restored store,
+with the store in one tab and the admin in another. Sign out of a trade account first: a trade buyer buys once, so the kit's page tells
 them it can't be bought with a trade account.
 
 Renewals are charged by hand here, with **Charge now**: nothing runs on its own, and no emails are

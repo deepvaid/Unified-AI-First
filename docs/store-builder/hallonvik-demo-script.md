@@ -1,8 +1,10 @@
 # Hallonvik demo: the walkthrough script
 
 For a sales person showing the Hallonvik Candy (demo) store to a prospect that wholesales candy to
-retailers, such as Candy People. About 5 minutes live, plus whatever they ask to see. There is no
-film of this store.
+retailers, such as Candy People. About 5 minutes live, plus whatever they ask to see. A film of
+about four minutes follows the steps below (`npm run build`, then
+`npm run demo:film -- --film=hallonvik` makes `output/demo-video/hallonvik.mp4`), so you can play
+it or do the same steps live. It applies as a new shop, as in steps 4 and 5.
 
 Hallonvik is a made-up Swedish candy maker that sells to shops, chains and cinemas in the US and
 Canada, in US dollars, from stock in a US warehouse. It sells to the trade only: anyone can browse
