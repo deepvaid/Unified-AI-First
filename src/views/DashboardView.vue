@@ -790,10 +790,18 @@ function toggleFavoriteActive() {
 
 /* Bleeds over the .mp-main-shell inset (32/36 · 28 ≤1024 · 22 ≤640) so the
    band spans the frame edge-to-edge; the values mirror the shell constants.
-   No fill: the dotted bed shows behind the title, as on every other page. */
+   It paints the head nav's surface, so the dashboard's top bar reads as part
+   of the nav bar in either theme, above the dotted bed. */
 .dashboard-page-header {
   margin: calc(-1 * var(--mp-layout-shellInsetBlock)) calc(-1 * var(--mp-layout-shellInsetInline)) var(--mp-space-12);
   border-bottom: 1px solid var(--border-subtle);
+  background: var(--mp-nav-surface);
+}
+
+/* A dark side nav on the light theme turns --mp-nav-surface dark; the bar keeps
+   the light nav gray so its light-theme ink stays readable. */
+:global(html[data-theme='light'][data-sidebar='dark']) .dashboard-page-header {
+  background: var(--mp-color-light-navSurfaceGray);
 }
 
 /* Cancel the desktop grid library's 20px top gutter so the hub's 24px gap
