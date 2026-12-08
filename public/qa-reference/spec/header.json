@@ -11,7 +11,7 @@
     {
       "id": "patterns-app-shell-appbar--default",
       "label": "Default",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appbar--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appbar--default",
       "png": {
         "light": "png/header/patterns-app-shell-appbar--default--light.png",
         "dark": "png/header/patterns-app-shell-appbar--default--dark.png"

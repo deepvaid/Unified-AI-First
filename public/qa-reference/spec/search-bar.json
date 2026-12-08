@@ -10,7 +10,7 @@
     {
       "id": "patterns-app-shell-appbar--search-open",
       "label": "Search open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appbar--search-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appbar--search-open",
       "png": {
         "light": "png/search-bar/patterns-app-shell-appbar--search-open--light.png",
         "dark": "png/search-bar/patterns-app-shell-appbar--search-open--dark.png"
@@ -20,7 +20,7 @@
     {
       "id": "patterns-app-shell-appbar--search-open-with-type-tabs",
       "label": "Search with type tabs",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appbar--search-open-with-type-tabs",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appbar--search-open-with-type-tabs",
       "png": {
         "light": "png/search-bar/patterns-app-shell-appbar--search-open-with-type-tabs--light.png",
         "dark": "png/search-bar/patterns-app-shell-appbar--search-open-with-type-tabs--dark.png"

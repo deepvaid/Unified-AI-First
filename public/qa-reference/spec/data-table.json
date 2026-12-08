@@ -18,7 +18,7 @@
     {
       "id": "patterns-data-table--default",
       "label": "Default",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--default",
       "png": {
         "light": "png/data-table/patterns-data-table--default--light.png",
         "dark": "png/data-table/patterns-data-table--default--dark.png"
@@ -192,7 +192,7 @@
     {
       "id": "patterns-data-table--with-selection",
       "label": "Rows selected (bulk bar)",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--with-selection",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--with-selection",
       "png": {
         "light": "png/data-table/patterns-data-table--with-selection--light.png",
         "dark": "png/data-table/patterns-data-table--with-selection--dark.png"
@@ -278,7 +278,7 @@
     {
       "id": "patterns-data-table--empty",
       "label": "Empty",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--empty",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--empty",
       "png": {
         "light": "png/data-table/patterns-data-table--empty--light.png",
         "dark": "png/data-table/patterns-data-table--empty--dark.png"
@@ -288,7 +288,7 @@
     {
       "id": "patterns-data-table--loading",
       "label": "Loading",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--loading",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--loading",
       "png": {
         "light": "png/data-table/patterns-data-table--loading--light.png",
         "dark": "png/data-table/patterns-data-table--loading--dark.png"
@@ -298,7 +298,7 @@
     {
       "id": "patterns-data-table--with-folders",
       "label": "With folders",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--with-folders",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--with-folders",
       "png": {
         "light": "png/data-table/patterns-data-table--with-folders--light.png",
         "dark": "png/data-table/patterns-data-table--with-folders--dark.png"

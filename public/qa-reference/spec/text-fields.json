@@ -19,7 +19,7 @@
     {
       "id": "patterns-form-fields--all-states",
       "label": "Field states",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--all-states",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--all-states",
       "png": {
         "light": "png/text-fields/patterns-form-fields--all-states--light.png",
         "dark": "png/text-fields/patterns-form-fields--all-states--dark.png"
@@ -29,7 +29,7 @@
     {
       "id": "patterns-form-fields--sizes",
       "label": "Sizes",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--sizes",
       "png": {
         "light": "png/text-fields/patterns-form-fields--sizes--light.png",
         "dark": "png/text-fields/patterns-form-fields--sizes--dark.png"
@@ -39,7 +39,7 @@
     {
       "id": "patterns-form-fields--prefix-suffix",
       "label": "Prefix and suffix",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--prefix-suffix",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--prefix-suffix",
       "png": {
         "light": "png/text-fields/patterns-form-fields--prefix-suffix--light.png",
         "dark": "png/text-fields/patterns-form-fields--prefix-suffix--dark.png"
@@ -49,7 +49,7 @@
     {
       "id": "patterns-form-fields--form-layout",
       "label": "Form layout",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--form-layout",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--form-layout",
       "png": {
         "light": "png/text-fields/patterns-form-fields--form-layout--light.png",
         "dark": "png/text-fields/patterns-form-fields--form-layout--dark.png"

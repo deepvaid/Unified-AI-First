@@ -15,7 +15,7 @@
     {
       "id": "patterns-form-fields--selected-with-checkmark",
       "label": "Select, menu open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
       "png": {
         "light": "png/dropdown/patterns-form-fields--selected-with-checkmark--light.png",
         "dark": "png/dropdown/patterns-form-fields--selected-with-checkmark--dark.png"
@@ -140,7 +140,7 @@
     {
       "id": "patterns-form-fields--all-states",
       "label": "Field states",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--all-states",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--all-states",
       "png": {
         "light": "png/dropdown/patterns-form-fields--all-states--light.png",
         "dark": "png/dropdown/patterns-form-fields--all-states--dark.png"

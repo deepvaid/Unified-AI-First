@@ -10,7 +10,7 @@
     {
       "id": "product-onboarding-get-started--default",
       "label": "Get started",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/product-onboarding-get-started--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--default",
       "png": {
         "light": "png/onboarding-checklists/product-onboarding-get-started--default--light.png",
         "dark": "png/onboarding-checklists/product-onboarding-get-started--default--dark.png"
@@ -199,7 +199,7 @@
     {
       "id": "product-onboarding-get-started--task-open",
       "label": "A task open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/product-onboarding-get-started--task-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--task-open",
       "png": {
         "light": "png/onboarding-checklists/product-onboarding-get-started--task-open--light.png",
         "dark": "png/onboarding-checklists/product-onboarding-get-started--task-open--dark.png"

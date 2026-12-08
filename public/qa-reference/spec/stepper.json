@@ -10,7 +10,7 @@
     {
       "id": "atoms-mpwizardsteps--four-steps-mid-progress",
       "label": "Four steps, mid progress",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpwizardsteps--four-steps-mid-progress",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpwizardsteps--four-steps-mid-progress",
       "png": {
         "light": "png/stepper/atoms-mpwizardsteps--four-steps-mid-progress--light.png",
         "dark": "png/stepper/atoms-mpwizardsteps--four-steps-mid-progress--dark.png"

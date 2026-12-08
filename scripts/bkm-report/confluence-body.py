@@ -12,7 +12,7 @@ ROWS = json.loads(re.search(r"const ROWS = (\[.*?\]);\n", src, re.S).group(1))
 ST = ["Have", "Partial", "WIP", "Missing", "Unverified"]
 COLOR = {"Have": "green", "Partial": "yellow", "WIP": "purple", "Missing": "red", "Unverified": "neutral"}
 PH = {0: "Launch", 1: "Parity", 2: "Beyond"}
-VERCEL = "https://ai-first-maropost.vercel.app/bkm-health-requirements.html"
+VERCEL = "https://future.maropost.com/bkm-health-requirements.html"
 REPO_DOC = "https://github.com/deepvaid/Unified-AI-First/blob/master/docs/store-builder/bkm-health-requirements.md"
 COLL = "contentId-6973554714"
 MEDIA = {  # attachment media ids on DES 6973554714, uploaded through the editor on 2026-11-16; re-uploads get new ids

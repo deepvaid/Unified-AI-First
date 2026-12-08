@@ -20,7 +20,7 @@ withDefaults(defineProps<{
     <div class="wordmark__name">{{ name }}</div>
     <div v-if="byline" class="wordmark__byline">{{ byline }}</div>
     <div class="wordmark__tag">{{ tag }}</div>
-    <div class="wordmark__url">ai-first-maropost.vercel.app/showcase</div>
+    <div class="wordmark__url">future.maropost.com/showcase</div>
   </div>
 </template>
 

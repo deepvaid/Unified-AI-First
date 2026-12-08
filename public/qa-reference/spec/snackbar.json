@@ -10,7 +10,7 @@
     {
       "id": "molecules-mptoaststack--success",
       "label": "Success",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mptoaststack--success",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mptoaststack--success",
       "png": {
         "light": "png/snackbar/molecules-mptoaststack--success--light.png",
         "dark": "png/snackbar/molecules-mptoaststack--success--dark.png"
@@ -88,7 +88,7 @@
     {
       "id": "molecules-mptoaststack--persistent-error",
       "label": "Error",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mptoaststack--persistent-error",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mptoaststack--persistent-error",
       "png": {
         "light": "png/snackbar/molecules-mptoaststack--persistent-error--light.png",
         "dark": "png/snackbar/molecules-mptoaststack--persistent-error--dark.png"
@@ -166,7 +166,7 @@
     {
       "id": "molecules-mptoaststack--warning",
       "label": "Warning",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mptoaststack--warning",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mptoaststack--warning",
       "png": {
         "light": "png/snackbar/molecules-mptoaststack--warning--light.png",
         "dark": "png/snackbar/molecules-mptoaststack--warning--dark.png"
@@ -244,7 +244,7 @@
     {
       "id": "molecules-mptoaststack--info",
       "label": "Info",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mptoaststack--info",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mptoaststack--info",
       "png": {
         "light": "png/snackbar/molecules-mptoaststack--info--light.png",
         "dark": "png/snackbar/molecules-mptoaststack--info--dark.png"
@@ -322,7 +322,7 @@
     {
       "id": "molecules-mptoaststack--with-action",
       "label": "With action",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mptoaststack--with-action",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mptoaststack--with-action",
       "png": {
         "light": "png/snackbar/molecules-mptoaststack--with-action--light.png",
         "dark": "png/snackbar/molecules-mptoaststack--with-action--dark.png"

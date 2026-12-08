@@ -697,6 +697,6 @@ export const QA_COMPONENTS: QaComponent[] = [
 
 /** Where the reference Storybook and the exported reference live. */
 export const QA_LINKS = {
-  marobaseStorybook: 'https://ai-first-maropost.vercel.app/storybook/',
-  reference: 'https://ai-first-maropost.vercel.app/qa-reference/',
+  marobaseStorybook: 'https://future.maropost.com/storybook/',
+  reference: 'https://future.maropost.com/qa-reference/',
 }

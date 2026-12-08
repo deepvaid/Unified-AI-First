@@ -13,7 +13,7 @@
     {
       "id": "molecules-mpdialog--default",
       "label": "Dialog",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpdialog--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdialog--default",
       "png": {
         "light": "png/dialogs/molecules-mpdialog--default--light.png",
         "dark": "png/dialogs/molecules-mpdialog--default--dark.png"
@@ -188,7 +188,7 @@
     {
       "id": "molecules-mpconfirmdialog--default",
       "label": "Confirm dialog",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpconfirmdialog--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--default",
       "png": {
         "light": "png/dialogs/molecules-mpconfirmdialog--default--light.png",
         "dark": "png/dialogs/molecules-mpconfirmdialog--default--dark.png"
@@ -384,7 +384,7 @@
     {
       "id": "molecules-mpformdrawer--filter-drawer",
       "label": "Drawer",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpformdrawer--filter-drawer",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformdrawer--filter-drawer",
       "png": {
         "light": "png/dialogs/molecules-mpformdrawer--filter-drawer--light.png",
         "dark": "png/dialogs/molecules-mpformdrawer--filter-drawer--dark.png"
