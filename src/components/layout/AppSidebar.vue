@@ -85,6 +85,7 @@ function buildNavGroups(accountId: string, pendingApplications: number): NavGrou
         { title: 'Sales by Order', route: `/accounts/${accountId}/analytics/orders` },
         { title: 'Dispatched Orders', route: `/accounts/${accountId}/analytics/dispatched_orders` },
         { title: 'Sales Summary', route: `/accounts/${accountId}/analytics/sales_summary` },
+        { title: 'Profit', route: `/accounts/${accountId}/analytics/profit` },
         { title: 'eRFM Report', route: `/accounts/${accountId}/erfm_report` },
         { title: 'Campaign Reports', route: `/accounts/${accountId}/reports` },
         { title: 'Recurring Campaign Reports', route: `/accounts/${accountId}/reports/recurring_campaign_report` },

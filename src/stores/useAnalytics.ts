@@ -137,7 +137,7 @@ const SOURCE_ICONS: Record<string, string> = {
 const DAY_MS = 86_400_000
 
 /** Whole days from a local date key back from today: 0 is today. */
-function daysAgoOf(dateKey: string): number {
+export function daysAgoOf(dateKey: string): number {
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   return Math.round((today - parseLocalDateKey(dateKey).getTime()) / DAY_MS)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUSINESS } from '../../src/business/profile.ts'
+import { BUSINESS, PAID_SOURCES, adSpend } from '../../src/business/profile.ts'
 import { CATALOGUE, CATEGORIES, GEAR_INDEXES, VEHICLE_INDEXES, isVehicle } from '../../src/business/catalogue.ts'
 import { ANCHOR_TOTALS, FULFILMENT_STATUSES, ORDER_STATUSES, webOrderFacts } from '../../src/business/orders.ts'
 import { CONTACT_COUNT, FIRST_SHOPPERS, contactFact, contactFacts } from '../../src/business/contacts.ts'
@@ -26,6 +26,31 @@ test('the shop sells 40 products, each filed under one of its six categories, un
     assert.ok(item.price > 0, item.name)
     assert.doesNotMatch(item.name, /nike|dyson|samsung|sony|apple|patagonia|levi|kindle|yeti|peloton|segway|xiaomi|trek|specialized/i)
   }
+})
+
+test('33 products have a cost price, below what they sell for; seven have none on file', () => {
+  const costed = CATALOGUE.filter((item) => item.cost !== undefined)
+  assert.equal(costed.length, 33)
+  for (const item of costed) {
+    const share = item.cost! / item.price
+    if (/Gift Card/.test(item.name)) assert.equal(share, 1, 'a gift card is sold at its value')
+    else assert.ok(share > 0.25 && share < 0.75, `${item.name}: ${share}`)
+  }
+  // A vehicle carries less margin than gear.
+  const shareOf = (items: typeof costed) => items.reduce((sum, item) => sum + item.cost!, 0) / items.reduce((sum, item) => sum + item.price, 0)
+  assert.ok(shareOf(costed.filter(isVehicle)) > shareOf(costed.filter((item) => !isVehicle(item) && !/Gift Card/.test(item.name))))
+  // The products without one are all on sale, so they show up in what was sold.
+  for (const item of CATALOGUE.filter((entry) => entry.cost === undefined)) assert.ok(item.demand > 0, item.name)
+})
+
+test('ad spend is about 7% of web revenue, on the two paid sources, and a little less the 30 days before', () => {
+  assert.deepEqual(PAID_SOURCES, ['Paid search', 'Social'])
+  for (const source of PAID_SOURCES) assert.ok((SOURCES as readonly string[]).includes(source), source)
+  const spend = PAID_SOURCES.reduce((sum, source) => sum + adSpend(source), 0)
+  assert.equal(spend, 28_600)
+  assert.ok(near(spend, BUSINESS.webRevenue30d * 0.07, 0.02))
+  assert.equal(adSpend('Paid search', 1), Math.round(16_800 * BUSINESS.previousWindowShare))
+  assert.ok(BUSINESS.shippingCostPerOrder > 5 && BUSINESS.shippingCostPerOrder < 15)
 })
 
 test('the draft product cannot be bought, and scooters and e-bikes are the only vehicles', () => {
