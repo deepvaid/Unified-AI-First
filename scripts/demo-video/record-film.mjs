@@ -1,11 +1,11 @@
 /**
- * Records a short film of one feature: `npm run demo:film -- --film=themes`.
+ * Records a film of the demo: `npm run demo:film -- --film=themes`. The sales film of
+ * the Vitaheal (demo) store is the film `vitaheal-demo` (`npm run demo:video`).
  *
- * Films the same way as the sales film (record.mjs): it serves the production build
- * in `dist/` (run `npm run build` first), drives the real app in the installed Chrome
- * with a visible pointer, draws the captions and title cards in the page, and turns
- * the recording into `output/demo-video/<name>.mp4` with ffmpeg. Nothing leaves this
- * machine.
+ * It serves the production build in `dist/` (run `npm run build` first), drives the
+ * real app in the installed Chrome with a visible pointer, draws the captions and title
+ * cards in the page, and turns the recording into `output/demo-video/<name>.mp4` with
+ * ffmpeg.
  *
  * The scenes are in `scripts/demo-video/films/<name>.mjs`, which exports
  *
@@ -19,11 +19,13 @@
  * films/themes.mjs is the one to copy.
  *
  * Every run starts a browser with nothing stored, so a film always begins from the
- * seeded demo. The browser reaches only the local server: the app's web fonts are drawn
- * with this Mac's own fonts, and the demo profile's portrait as its initials. Next to the film, `<name>.scenes.json` gives each scene's title, the
- * second it starts in the film, and the captions and cards shown in it, in order.
- * `--only=2,3` records some scenes (the others run their set-up, without pauses) and
- * `--fast` shortens every pause, both for checking a film quickly.
+ * seeded demo. The browser reaches the local server and, for the app's web fonts, Google
+ * Fonts; nothing else (the demo profile's portrait shows as its initials). `--offline`
+ * keeps the fonts off the internet too: they are drawn with this Mac's own fonts. Next to
+ * the film, `<name>.scenes.json` gives each scene's title, the second it starts in the
+ * film, and the captions and cards shown in it, in order. `--only=2,3` records some
+ * scenes (the others run their set-up, without pauses) and `--fast` shortens every
+ * pause, both for checking a film quickly.
  *
  * Needs: Google Chrome and ffmpeg. DEMO_BROWSER_CHANNEL picks another browser.
  */
@@ -45,6 +47,7 @@ const ACCOUNT = '2000290'
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 const NAME = option('film')
 const FAST = process.argv.includes('--fast')
+const OFFLINE = process.argv.includes('--offline')
 const ONLY = option('only')?.split(',').map(Number)
 
 const FILMS = path.join(HERE, 'films')
@@ -81,11 +84,11 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`
 
 // ── What is drawn over the page: the pointer, the caption, the title card ──────
 // Runs in every document, before the app. The caption and card survive a reload.
-// As record.mjs draws them, except that a caption is one line up to 1,180px wide
-// (a fixed box at left: 50% otherwise wraps at half the page) and the pointer hides behind a card.
+// A caption is one line up to 1,180px wide (a fixed box at left: 50% would otherwise wrap at
+// half the page), and the pointer hides behind a card.
 function overlay() {
   const css = `
-    #dv-cursor { position: fixed; left: 0; top: 0; z-index: 2147483647; width: 26px; height: 26px; margin: -3px 0 0 -3px; pointer-events: none; transition: transform .12s ease; }
+    #dv-cursor { position: fixed; left: 0; top: 0; z-index: 2147483647; width: 26px; height: 26px; margin: -3px 0 0 -3px; pointer-events: none; transition: transform .12s ease, opacity .25s ease .5s; }
     #dv-cursor.is-down { transform: scale(.82); }
     #dv-ring { position: fixed; z-index: 2147483646; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid #2f7ef5; opacity: 0; pointer-events: none; }
     #dv-ring.is-on { animation: dv-ring .5s ease-out; }
@@ -96,9 +99,9 @@ function overlay() {
     #dv-who[data-who="Merchant"] { background: #8fd3ff; }
     #dv-card { position: fixed; inset: 0; z-index: 2147483644; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 80px; background: #0d1630; color: #fff; text-align: center; font-family: Figtree, Inter, system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
     #dv-card.is-on { opacity: 1; }
-    #dv-card.is-on ~ #dv-cursor { opacity: 0; }
+    #dv-card.is-on ~ #dv-cursor { opacity: 0; transition: none; }
     #dv-card h1 { margin: 0; font-size: 84px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; }
-    #dv-card p { margin: 0; max-width: 1100px; font-size: 34px; line-height: 1.35; color: #c9d4f2; }
+    #dv-card p { margin: 0; max-width: 1100px; font-size: 34px; line-height: 1.35; color: #c9d4f2; text-wrap: balance; }
     #dv-card small { margin-top: 26px; font-size: 22px; letter-spacing: .14em; text-transform: uppercase; color: #8fd3ff; }
     html { scroll-behavior: smooth; }
   `
@@ -131,9 +134,12 @@ function overlay() {
     caption(who, text) {
       keep({ caption: [who, text] })
       document.getElementById('dv-card').classList.remove('is-on')
-      document.getElementById('dv-who').textContent = who
-      document.getElementById('dv-who').dataset.who = who
-      document.getElementById('dv-text').textContent = text
+      // A caption with no text fades out as it was: its words and role stay until it is gone.
+      if (text) {
+        document.getElementById('dv-who').textContent = who
+        document.getElementById('dv-who').dataset.who = who
+        document.getElementById('dv-text').textContent = text
+      }
       document.getElementById('dv-caption').classList.toggle('is-on', !!text)
       document.documentElement.classList.toggle('dv-captioned', !!text)
     },
@@ -147,6 +153,12 @@ function overlay() {
       card.classList.add('is-on')
     },
   }
+  // The film's own scrolls glide (html { scroll-behavior: smooth }). The app's jump, as they do in
+  // any browser: a page the router opens at its top shows its top at once, not after a glide up.
+  const scrollWindow = window.scrollTo.bind(window)
+  window.scrollTo = (...args) => (args.length === 1 && args[0] && typeof args[0] === 'object' && !args[0].behavior
+    ? scrollWindow({ ...args[0], behavior: 'instant' })
+    : scrollWindow(...args))
   if (document.body) build()
   else addEventListener('DOMContentLoaded', build)
 }
@@ -162,15 +174,18 @@ const context = await browser.newContext({
   viewport: { width: WIDTH, height: HEIGHT },
   deviceScaleFactor: 1.2,
   colorScheme: 'light',
-  locale: 'en-GB',
+  // The demo stores sell in US dollars to US shoppers, so the browser is a US one.
+  locale: 'en-US',
 })
 await context.addInitScript(overlay)
-// Nothing leaves this machine: a request to anywhere but the local server is refused. The app
-// asks the internet for the demo profile's portrait (the film shows its initials instead) and for
-// its web fonts. Those are answered here with this Mac's own sans, serif and mono, so the page
-// keeps a font of the right kind (a store font named with no fallback would otherwise be Times).
+// A request to anywhere but the local server is refused, except the app's web fonts: the film
+// shows the store's own type, as any browser does. The app also asks the internet for the demo
+// profile's portrait (the film shows its initials instead). With --offline the fonts are answered
+// here with this Mac's own sans, serif and mono, so the page keeps a font of the right kind (a
+// store font named with no fallback would otherwise be Times).
 await context.route((url) => /^(https?|wss?):$/.test(url.protocol) && url.origin !== ORIGIN, (route) => {
   const url = new URL(route.request().url())
+  if (!OFFLINE && (url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com')) return route.continue()
   if (url.host !== 'fonts.googleapis.com') return route.abort()
   const css = url.searchParams.getAll('family').map((family) => {
     const name = family.split(':')[0]
