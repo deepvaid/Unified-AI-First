@@ -49,7 +49,7 @@ function formatCompactCount(value: number): string {
   return formatCompactValue(value, 'count')
 }
 
-interface DateWindow {
+export interface DateWindow {
   currentStart: Date
   currentEnd: Date
   previousStart: Date
@@ -90,7 +90,8 @@ function daysBetween(start: Date, end: Date): number {
   return Math.max(1, Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / MS_PER_DAY) + 1)
 }
 
-function getDateWindow(filters: DashboardFilterState): DateWindow {
+/** The dates a filter covers, and the period before it: what every widget reads, and what the dashboard's date menu shows. */
+export function getDateWindow(filters: DashboardFilterState): DateWindow {
   const today = startOfDay(new Date())
   let currentStart = addDays(today, -29)
   let currentEnd = today
@@ -127,9 +128,14 @@ function getDateWindow(filters: DashboardFilterState): DateWindow {
       currentEnd = today
       break
     case 'black_friday_cyber_monday': {
-      const targetYear = today.getMonth() >= 10 ? today.getFullYear() : today.getFullYear() - 1
-      currentStart = new Date(targetYear, 10, 28)
-      currentEnd = new Date(targetYear, 11, 1)
+      // Black Friday is the day after the fourth Thursday of November; the range runs to Cyber Monday.
+      const blackFriday = (year: number) => {
+        const firstThursday = 1 + ((4 - new Date(year, 10, 1).getDay() + 7) % 7)
+        return new Date(year, 10, firstThursday + 22)
+      }
+      const thisYear = blackFriday(today.getFullYear())
+      currentStart = today >= thisYear ? thisYear : blackFriday(today.getFullYear() - 1)
+      currentEnd = addDays(currentStart, 3)
       break
     }
     case 'custom':

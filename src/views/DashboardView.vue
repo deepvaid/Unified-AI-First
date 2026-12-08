@@ -23,6 +23,7 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useToast } from '@/composables/useToast'
+import { getDateWindow } from '@/composables/useWidgetData'
 
 const route = useRoute()
 const router = useRouter()
@@ -282,23 +283,58 @@ const selectedPresetOption = computed(() =>
   datePresetOptions.find((option) => option.value === activeFilters.value.rangePreset) ?? datePresetOptions[3],
 )
 const dateRangeLabel = computed(() => selectedPresetOption.value?.title ?? 'Last 30 days')
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+/** A local calendar date as the date field reads it (yyyy-mm-dd); toISOString would shift it to UTC. */
+function isoDate(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** The draft with its start and end set to the dates its preset covers (getDateWindow, as the widgets read it). */
+function withPresetDates(filters: DashboardFilterState): DashboardFilterState {
+  if (filters.rangePreset === 'custom' && filters.startDate && filters.endDate) return filters
+  const window = getDateWindow(filters)
+  return { ...filters, startDate: isoDate(window.currentStart), endDate: isoDate(window.currentEnd) }
 }
 
 function openDateMenu() {
-  dateDraft.value = { ...activeFilters.value }
-  if (!dateDraft.value.startDate) dateDraft.value.startDate = todayIso()
-  if (!dateDraft.value.endDate) dateDraft.value.endDate = todayIso()
+  dateDraft.value = withPresetDates({ ...activeFilters.value })
   dateMenuOpen.value = true
 }
 
 function updateDateDraftPreset(nextPreset: DashboardDatePreset) {
-  dateDraft.value = {
-    ...dateDraft.value,
-    rangePreset: nextPreset,
-  }
+  dateDraft.value = withPresetDates({ ...dateDraft.value, rangePreset: nextPreset })
 }
+
+/** Typing a date makes the range a custom one. */
+function updateDraftDate(field: 'startDate' | 'endDate', value: string) {
+  dateDraft.value = { ...dateDraft.value, [field]: value, rangePreset: 'custom' }
+}
+
+const RANGE_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const RANGE_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+
+/** "Nov 9 – Dec 8, 2026", "Dec 8, 2026", or both years when the range crosses one. */
+function rangeText(start: Date, end: Date) {
+  if (isoDate(start) === isoDate(end)) return RANGE_DATE.format(end)
+  const from = start.getFullYear() === end.getFullYear() ? RANGE_DAY.format(start) : RANGE_DATE.format(start)
+  return `${from} – ${RANGE_DATE.format(end)}`
+}
+
+const draftWindow = computed(() => getDateWindow(dateDraft.value))
+const draftRangeText = computed(() => {
+  const { currentStart, currentEnd, days } = draftWindow.value
+  return `${rangeText(currentStart, currentEnd)} · ${days} ${days === 1 ? 'day' : 'days'}`
+})
+const draftComparisonText = computed(() => {
+  const { currentStart, currentEnd, previousStart, previousEnd } = draftWindow.value
+  const yearBefore = (date: Date) => new Date(date.getFullYear() - 1, date.getMonth(), date.getDate())
+  switch (dateDraft.value.comparison) {
+    case 'previous_period': return rangeText(previousStart, previousEnd)
+    case 'previous_year': return rangeText(yearBefore(currentStart), yearBefore(currentEnd))
+    case 'custom': return 'A custom comparison'
+    default: return ''
+  }
+})
 
 function applyDateDraft() {
   if (!activeDashboard.value) return
@@ -637,18 +673,17 @@ function toggleFavoriteActive() {
               </v-btn>
             </template>
             <v-card width="680" rounded="lg" flat border class="dashboard-date-menu">
-              <div class="dashboard-date-menu__presets">
+              <div class="dashboard-date-menu__presets" role="group" aria-label="Date ranges">
                 <template v-for="(option, index) in datePresetOptions" :key="option.value">
-                  <div
-                    v-if="index === 0 || datePresetOptions[index - 1]?.group !== option.group"
-                    class="dashboard-date-menu__group"
-                  >
-                    {{ option.group }}
-                  </div>
+                  <v-divider
+                    v-if="index > 0 && datePresetOptions[index - 1]?.group !== option.group"
+                    class="dashboard-date-menu__divider"
+                  />
                   <button
                     type="button"
                     class="dashboard-date-menu__preset"
                     :class="{ 'dashboard-date-menu__preset--active': dateDraft.rangePreset === option.value }"
+                    :aria-pressed="dateDraft.rangePreset === option.value"
                     @click="updateDateDraftPreset(option.value)"
                   >
                     {{ option.title }}
@@ -657,18 +692,37 @@ function toggleFavoriteActive() {
               </div>
               <div class="dashboard-date-menu__body">
                 <MpFormGrid :cols="2">
-                  <v-text-field v-model="dateDraft.startDate" label="Start date" type="date" hide-details />
-                  <v-text-field v-model="dateDraft.endDate" label="End date" type="date" hide-details />
-                  <v-select v-model="dateDraft.grain" :items="grainOptions" item-title="title" item-value="value" label="Grain" hide-details />
-                  <v-select v-model="dateDraft.comparison" :items="comparisonOptions" item-title="title" item-value="value" label="Comparison" hide-details />
+                  <v-text-field
+                    :model-value="dateDraft.startDate"
+                    label="Start date"
+                    type="date"
+                    :max="dateDraft.endDate"
+                    @update:model-value="updateDraftDate('startDate', $event)"
+                  />
+                  <v-text-field
+                    :model-value="dateDraft.endDate"
+                    label="End date"
+                    type="date"
+                    :min="dateDraft.startDate"
+                    @update:model-value="updateDraftDate('endDate', $event)"
+                  />
+                  <v-select v-model="dateDraft.grain" :items="grainOptions" item-title="title" item-value="value" label="Group by" />
+                  <v-select v-model="dateDraft.comparison" :items="comparisonOptions" item-title="title" item-value="value" label="Compare with" />
                 </MpFormGrid>
-                <MpAlert tone="info" class="mt-4 dashboard-date-menu__note">
-                  Widgets will show {{ datePresetOptions.find((option) => option.value === dateDraft.rangePreset)?.title ?? 'the selected range' }} with {{ grainOptions.find((option) => option.value === dateDraft.grain)?.title.toLowerCase() ?? 'daily' }} grouping.
-                </MpAlert>
-                <div class="dashboard-date-menu__actions d-flex justify-end ga-2">
-                  <v-btn variant="text" class="text-none" @click="dateMenuOpen = false">Cancel</v-btn>
-                  <v-btn color="primary" variant="flat" class="text-none" @click="applyDateDraft">Apply</v-btn>
-                </div>
+                <dl class="mp-label-value dashboard-date-menu__summary" aria-live="polite">
+                  <div>
+                    <dt>Showing</dt>
+                    <dd>{{ draftRangeText }}</dd>
+                  </div>
+                  <div v-if="draftComparisonText">
+                    <dt>Compared with</dt>
+                    <dd>{{ draftComparisonText }}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="dashboard-date-menu__footer">
+                <v-btn variant="text" class="text-none" @click="dateMenuOpen = false">Cancel</v-btn>
+                <v-btn color="primary" variant="flat" class="text-none" @click="applyDateDraft">Apply</v-btn>
               </div>
             </v-card>
           </v-menu>
@@ -1097,40 +1151,30 @@ function toggleFavoriteActive() {
 .dashboard-date-menu {
   display: grid;
   grid-template-columns: var(--mp-component-menu-railWidth) 1fr;
+  grid-template-rows: 1fr auto;
   overflow: hidden;
 }
 
+/* The presets: one quiet list, groups split by a hairline rather than five
+   headings, on the sunken tier so the fields beside it read as the work area. */
 .dashboard-date-menu__presets {
+  display: flex;
+  flex-direction: column;
   padding: var(--mp-space-8);
   border-right: 1px solid var(--border-subtle);
-  background: var(--surface-secondary);
+  background: var(--surface-sunken);
 }
 
-.dashboard-date-menu__group {
-  padding: var(--mp-space-10) var(--mp-space-8) var(--mp-space-4);
-  color: var(--muted);
-  font-size: var(--mp-text-metaLabel-fontSize);
-  font-weight: var(--mp-text-metaLabel-fontWeight);
-  letter-spacing: var(--mp-text-metaLabel-letterSpacing);
-  text-transform: var(--mp-text-metaLabel-textTransform);
-}
-
-/* --muted is calibrated against the plain menu surface; this rail double-tints
-   it, which pushes dark mode under AA. --text-secondary clears it without
-   touching light's stronger --muted pass. */
-.v-theme--maropostDark .dashboard-date-menu__group {
-  color: var(--text-secondary);
-}
-
-.dashboard-date-menu__group:first-child {
-  padding-top: var(--mp-space-4);
+.dashboard-date-menu__divider {
+  margin: var(--mp-space-6) var(--mp-space-8);
 }
 
 .dashboard-date-menu__preset {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
   min-height: var(--mp-component-field-height-sm);
-  padding: var(--mp-space-6) var(--mp-space-10);
+  padding: var(--mp-space-4) var(--mp-space-10);
   border: 0;
   border-radius: var(--mp-component-chip-radius);
   background: transparent;
@@ -1144,7 +1188,7 @@ function toggleFavoriteActive() {
 }
 
 .dashboard-date-menu__preset:hover {
-  background: var(--surface-primary);
+  background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .dashboard-date-menu__preset--active,
@@ -1162,16 +1206,32 @@ function toggleFavoriteActive() {
 .dashboard-date-menu__body {
   display: flex;
   flex-direction: column;
+  gap: var(--mp-component-field-sectionGap);
   padding: var(--mp-component-card-padding);
 }
 
-.dashboard-date-menu__note {
-  flex: 0 0 auto;
+/* What the choice means in dates, read back under the fields. */
+.dashboard-date-menu__summary {
+  display: grid;
+  gap: var(--mp-space-12);
+  margin: 0;
+  padding-top: var(--mp-component-field-groupGap);
+  border-top: 1px solid var(--border-subtle);
 }
 
-.dashboard-date-menu__actions {
-  margin-top: auto;
-  padding-top: var(--mp-space-16);
+.dashboard-date-menu__summary dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Actions across the whole menu, so they sit under the choice, not at the
+   bottom of a column that is only as tall as the preset list. */
+.dashboard-date-menu__footer {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mp-component-dialog-footerGap);
+  padding: var(--mp-space-12) var(--mp-component-card-padding);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .dashboard-switcher-card {
