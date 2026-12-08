@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { LANGUAGES, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
+import { forgetStartChoice } from '@/visitor/startChoice'
 import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
@@ -135,9 +136,10 @@ function closeUserMenu() {
   accountSearch.value = ''
 }
 
-/** "Not you?" / "Add your name": forget the visitor's name and open Da Vinci, which asks for it. */
+/** "Not you?" / "Add your name": forget the visitor's name and open Da Vinci, whose first screen asks for it. */
 function askNameAgain() {
   profileStore.clearName()
+  forgetStartChoice()
   closeUserMenu()
   router.push({ name: 'DaVinciExperience', params: { accountId: currentAccountId.value } })
 }

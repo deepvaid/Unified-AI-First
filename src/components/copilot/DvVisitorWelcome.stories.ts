@@ -7,21 +7,21 @@ const meta = {
   title: 'Product/Da Vinci/DvVisitorWelcome',
   component: DvVisitorWelcome,
   tags: ['autodocs'],
-  decorators: [constrain('section')],
+  decorators: [constrain('dialog')],
   parameters: {
     docs: {
       description: {
         component: `
 ## Overview
-The one question a first-time visitor is asked before Da Vinci greets them: what to call them. A glass
-card over the orb on the Da Vinci page (\`DaVinciExperience\`), shown once; the name is then kept in the
-browser by \`useUserProfile\`.
+The first screen of the shared link: a glass card over the orb on the Da Vinci page (\`DaVinciExperience\`),
+shown once per tab. It asks what to call the visitor, which is optional, and how they want to start:
 
-- **Continue** stays off until the name passes the check in \`src/visitor/visitorName.ts\` (1 to 30
-  characters; letters of any script, spaces, hyphens, apostrophes and periods). What is wrong is said
-  under the field as it is typed.
-- **Skip for now** carries on as a guest: "Hi there", and "Guest" on the profile.
-- Enter submits. Esc clears the field.
+- **Talk to Da Vinci** (recommended, the accent border): Da Vinci greets them by name, or as "there".
+- **Open Maropost**: straight to the dashboard and the full application.
+
+A personal \`?name=\` link fills the name in (\`initialName\`); it can still be changed or emptied. An empty
+field is a guest. Something typed that is not a name (see \`src/visitor/visitorName.ts\`) is explained under
+the field, and either card sends the visitor back to it. Enter talks to Da Vinci. Esc clears the field.
 
 Both events are sent from inside the click, so the page can start the spoken greeting on the back of it.
 `,
@@ -35,21 +35,24 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 
-/** A name that is fine: Continue is on. */
-export const NameTyped: Story = {
+/** A personal link (?name=Sarah): the name is filled in, and the recommended card has the focus. */
+export const NameFromLink: Story = {
+  args: { initialName: 'Sarah' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByLabelText('What should we call you?'), 'Sarah')
-    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    await expect(canvas.getByLabelText('What should we call you?')).toHaveValue('Sarah')
+    await expect(canvas.getByRole('button', { name: /Talk to Da Vinci/ })).toHaveFocus()
   },
 }
 
-/** Something that is not a name: the reason is under the field, and Continue stays off. */
+/** Something that is not a name: the reason is under the field, and a card sends the visitor back to it. */
 export const NotAName: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByLabelText('What should we call you?'), '<img src=x onerror=alert(1)>')
+    const field = canvas.getByLabelText('What should we call you?')
+    await userEvent.type(field, '<img src=x onerror=alert(1)>')
     await expect(canvas.getByText('Use letters, spaces, hyphens, apostrophes and periods only.')).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await userEvent.click(canvas.getByRole('button', { name: /Open Maropost/ }))
+    await expect(field).toHaveFocus()
   },
 }

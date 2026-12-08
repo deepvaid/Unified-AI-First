@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'first-screen-two-ways-in',
+    date: '2026-12-09',
+    title: 'The link’s first screen offers Da Vinci or Maropost',
+    body: 'The first screen of the link now asks how to start: Talk to Da Vinci, the AI agent (recommended), or Open Maropost, straight to the dashboard. The name is optional and is already filled in on a ?name= link, which now shows this screen too. It asks once per tab; Not you? asks again.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'profit-report',
     date: '2026-12-08',
     title: 'Profit: from revenue to net income, by sales channel and store',

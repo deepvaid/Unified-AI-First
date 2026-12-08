@@ -47,6 +47,7 @@ import { useDaVinciSetupStore, type SetupEntry } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { markStartChosen, startChosen } from '@/visitor/startChoice'
 
 const route = useRoute()
 const router = useRouter()
@@ -156,10 +157,11 @@ const mutedStart = computed(() => startShowing.value && startVariant.value === '
 const startCovers = computed(() => startShowing.value && startVariant.value !== 'muted')
 
 // ── The visitor's name ───────────────────────────────────────────────────────
-// A first visit is asked one thing before Da Vinci speaks: what to call the visitor (DvVisitorWelcome).
-// Not on the guided setup paths: they arrive from a signup, which has already taken the name.
+// The link's first screen (DvVisitorWelcome), once per tab: what to call the visitor, and how they want to
+// start, talking to Da Vinci or in Maropost itself. Also on a personal `?name=` link, with the name filled
+// in, so every link offers both ways in. Not on the guided setup paths: they arrive from a signup.
 const plainPath = computed(() => !setupEntry.value && !campaignEntry.value)
-const namePromptOpen = ref(plainPath.value && profile.namePromptNeeded)
+const namePromptOpen = ref(plainPath.value && !startChosen())
 const nameCard = ref<InstanceType<typeof DvVisitorWelcome> | null>(null)
 // Every attempt at the greeting takes a number. One that wakes from an `await` to find a later attempt,
 // or the name card open again, drops out rather than greet by a name that is no longer right.
@@ -853,19 +855,33 @@ async function startGreeting({ offerOnBlock = false } = {}) {
   })
 }
 
-// ── The name card's two answers, and "Not you?" ──────────────────────────────
+// ── The first screen's two ways in, and "Not you?" ────────────────────────────
 
-/** Continue: the card only sends a name that passed the check; keep it and greet by it. */
-function onNameContinue(name: string) {
-  voice.unlockAudio() // first, and inside the click: this is the browser's leave to play sound
-  if (profile.setName(name)) finishNameStep()
+/** Keeps who the visitor is: the name the card sent (it passed the check), or a guest for an empty field. */
+function keepVisitor(name: string | null): boolean {
+  if (name) {
+    if (!profile.setName(name)) return false
+  } else {
+    if (!profile.isGuest) profile.clearName() // they emptied the name that was filled in
+    profile.skipNamePrompt()
+  }
+  markStartChosen()
+  // The first screen offered the application already: the "New here?" tip that points at it would repeat it.
+  markDashboardTipSeen()
+  return true
 }
 
-/** Skip for now: a guest, greeted as "there". */
-function onNameSkip() {
-  voice.unlockAudio()
-  profile.skipNamePrompt()
-  finishNameStep()
+/** "Talk to Da Vinci": greet the visitor here, by name or as "there". */
+function onStartTalk(name: string | null) {
+  voice.unlockAudio() // first, and inside the click: this is the browser's leave to play sound
+  if (keepVisitor(name)) finishNameStep()
+}
+
+/** "Open Maropost": straight to the dashboard, the way into the application. */
+function onStartApp(name: string | null) {
+  if (!keepVisitor(name)) return
+  namePromptOpen.value = false
+  exitExperience()
 }
 
 function finishNameStep() {
@@ -1220,7 +1236,7 @@ onMounted(() => {
     armTip()
     void autoGreet() // Returning/general experience keeps the existing hands-free entry.
   }
-  // With the name card open nothing starts here: Continue or Skip does, from inside its click.
+  // With the first screen open nothing starts here: Talk to Da Vinci does, from inside its click.
 })
 
 // A product hook verified the current setup task while this surface is open
@@ -1359,8 +1375,14 @@ onBeforeUnmount(() => {
       :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
       :inert="settling"
     >
-      <!-- First visit: one question before Da Vinci speaks. Continue or Skip starts the greeting. -->
-      <DvVisitorWelcome v-if="namePromptOpen" ref="nameCard" @continue="onNameContinue" @skip="onNameSkip" />
+      <!-- The link's first screen: a name, and a choice. Talk to Da Vinci starts the greeting; Open Maropost leaves. -->
+      <DvVisitorWelcome
+        v-if="namePromptOpen"
+        ref="nameCard"
+        :initial-name="profile.isGuest ? '' : profile.displayName"
+        @talk="onStartTalk"
+        @open-app="onStartApp"
+      />
 
       <section v-if="welcomeVisible" class="dvx__welcome dv-glass-field" aria-labelledby="dvx-welcome-title">
         <div class="dvx__welcome-eyebrow">
