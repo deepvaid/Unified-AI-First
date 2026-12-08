@@ -59,6 +59,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/analytics/orders', name: 'OrdersReport', component: () => import('@/views/Analytics/OrdersReport.vue') },
   { path: '/accounts/:accountId/analytics/dispatched_orders', name: 'DispatchedOrders', component: () => import('@/views/Analytics/DispatchedOrders.vue') },
   { path: '/accounts/:accountId/analytics/sales_summary', name: 'SalesSummary', component: () => import('@/views/Analytics/SalesSummary.vue') },
+  { path: '/accounts/:accountId/analytics/profit', name: 'ProfitReport', component: () => import('@/views/Analytics/ProfitReport.vue') },
   { path: '/accounts/:accountId/erfm_report', name: 'ERFMReport', component: () => import('@/views/Analytics/ERFMReport.vue') },
   { path: '/accounts/:accountId/reports', name: 'CampaignReports', component: () => import('@/views/Analytics/CampaignReports.vue') },
   // Production paths (UAT parity — docs/rebuild/content-reporting); the old

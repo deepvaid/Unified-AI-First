@@ -1,0 +1,236 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useDisplay } from 'vuetify'
+import MpAlert from '@/components/MpAlert.vue'
+import MpDialog from '@/components/MpDialog.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpOptionCard from '@/components/MpOptionCard.vue'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import ProfitByScopeTable from '@/components/profit/ProfitByScopeTable.vue'
+import ProfitLineDrawer from '@/components/profit/ProfitLineDrawer.vue'
+import ProfitOperatingCosts from '@/components/profit/ProfitOperatingCosts.vue'
+import ProfitStatement from '@/components/profit/ProfitStatement.vue'
+import { useToast } from '@/composables/useToast'
+import { ACCOUNTING_PROVIDERS, accountingName, type AccountingProvider, type OperatingCosts } from '@/profit/inputs'
+import type { LineKey, SplitBy } from '@/profit/statement'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { WINDOW_DAYS, useProfitStore, type ProfitWindow } from '@/stores/useProfit'
+
+// Analytics › Profit: from revenue to net income, for the whole business or split by sales channel or
+// by store. The rules are in src/profit/, the figures in src/stores/useProfit.ts.
+const profit = useProfitStore()
+const accounts = useAccountsStore()
+const toast = useToast()
+
+// ── Period: the two 30-day windows the account's orders cover in full ─────────
+const PERIODS = [
+  { value: '0', label: 'Last 30 days' },
+  { value: '1', label: 'Previous 30 days' },
+]
+const periodKey = ref<string | null>('0')
+const window = computed<ProfitWindow>(() => (periodKey.value === '1' ? 1 : 0))
+
+const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' })
+const dayAndYear = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+/** "9 Nov – 8 Dec 2026": today and the 29 days before it, or the 30 days before those. */
+const period = computed(() => {
+  const now = new Date()
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - window.value * WINDOW_DAYS)
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (WINDOW_DAYS - 1))
+  return `${day.format(start)} – ${dayAndYear.format(end)}`
+})
+
+// ── Scope: the whole business, or one sales channel or store ──────────────────
+// Three labels do not fit a phone's width at full length.
+const { xs } = useDisplay()
+const SCOPES = computed(() => [
+  { value: 'whole', label: xs.value ? 'Business' : 'Whole business' },
+  { value: 'channel', label: xs.value ? 'Channels' : 'Sales channels' },
+  { value: 'location', label: 'Locations' },
+])
+const scope = ref<string | null>('whole')
+const split = computed<SplitBy | null>(() => (scope.value === 'channel' || scope.value === 'location' ? scope.value : null))
+const groups = computed(() => (split.value ? profit.groupsFor(window.value, split.value) : []))
+
+// The row whose statement shows under the comparison: the largest, until another is chosen.
+const selected = ref<string | null>(null)
+watch(groups, (rows) => {
+  if (!rows.some((group) => group.label === selected.value)) selected.value = rows[0]?.label ?? null
+}, { immediate: true })
+
+const statement = computed(() => (split.value ? groups.value.find((group) => group.label === selected.value)?.statement ?? null : profit.statementFor(window.value)))
+const statementTitle = computed(() => (split.value ? selected.value ?? '' : 'Whole business'))
+const statementCard = ref<HTMLElement | null>(null)
+
+function choose(label: string) {
+  selected.value = label
+  nextTick(() => statementCard.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+}
+
+// ── A line's button ────────────────────────────────────────────────────────────
+const drawerLine = ref<LineKey | null>(null)
+const costsCard = ref<InstanceType<typeof ProfitOperatingCosts> | null>(null)
+
+function onAct(key: LineKey) {
+  // Operating costs have their own card beside the statement; every other line opens its working.
+  if (key === 'operating') costsCard.value?.focus()
+  else drawerLine.value = key
+}
+
+function saveOperating(operating: OperatingCosts) {
+  profit.saveOperating(operating)
+  toast.success('Operating costs saved. They repeat every month.')
+}
+
+function setShipping(perOrder: number | null) {
+  profit.setShippingCost(perOrder)
+  toast.success(perOrder === null ? 'Back to the estimate for shipping and packaging.' : 'Shipping cost saved.')
+}
+
+function setTax(ratePct: number | null) {
+  profit.setTaxRate(ratePct)
+  toast.success(ratePct === null ? 'Tax rate cleared.' : 'Tax rate saved.')
+}
+
+// ── Accounting software: fills operating costs and tax. Simulated in this prototype. ──
+const connected = computed(() => (profit.inputs.accounting ? accountingName(profit.inputs.accounting) : null))
+const connectOpen = ref(false)
+const provider = ref<AccountingProvider | null>(null)
+
+function openConnect() {
+  provider.value = null
+  connectOpen.value = true
+}
+
+function connect() {
+  if (!provider.value) return
+  profit.connectAccounting(provider.value)
+  connectOpen.value = false
+  toast.success(`${accountingName(provider.value)} connected. Operating costs and tax now come from your accounts.`)
+}
+
+function disconnect() {
+  const name = connected.value
+  profit.disconnectAccounting()
+  toast.success(`${name} disconnected. The figures it brought stay, as your own.`)
+}
+
+const accountId = computed(() => accounts.activeId)
+const salesSummaryTo = computed(() => ({ name: 'SalesSummary', params: { accountId: accountId.value } }))
+const productsTo = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
+</script>
+
+<template>
+  <div class="profit-report d-flex flex-column gap-5">
+    <MpPageHeader title="Profit" subtitle="From revenue to net income, for the business and for each sales channel and store">
+      <template #actions>
+        <MpSegmentedControl v-model="periodKey" :items="PERIODS" ariaLabel="Period" />
+      </template>
+    </MpPageHeader>
+
+    <MpSegmentedControl v-model="scope" :items="SCOPES" ariaLabel="Show profit for" class="align-self-start" />
+
+    <!-- Every sales channel, or every store, side by side. -->
+    <ProfitByScopeTable v-if="split" :groups="groups" :by="split" :selected="selected" :period="period" @select="choose" />
+
+    <!-- The whole business: its accounting software can fill what no order can tell. -->
+    <template v-else>
+      <MpAlert v-if="connected" tone="success" live="off" :title="`Connected to ${connected}`">
+        Operating costs, interest and tax come from your accounts.
+        <template #actions>
+          <v-btn variant="text" size="small" @click="disconnect">Disconnect</v-btn>
+        </template>
+      </MpAlert>
+      <MpAlert v-else tone="info" live="off" icon="plug" title="Fastest route: connect your accounting software">
+        Xero, QuickBooks or MYOB fills operating costs, interest and tax with real figures, with no typing.
+        <template #actions>
+          <v-btn color="primary" variant="flat" size="small" @click="openConnect">Connect accounting</v-btn>
+        </template>
+      </MpAlert>
+    </template>
+
+    <div v-if="statement" ref="statementCard" class="profit-report__main" :class="{ 'profit-report__main--whole': !split }">
+      <ProfitStatement :statement="statement" :title="statementTitle" :period="period" @act="onAct" />
+      <ProfitOperatingCosts
+        v-if="!split"
+        ref="costsCard"
+        :operating="profit.inputs.operating"
+        :accounting="connected"
+        @save="saveOperating"
+        @fill-sample="profit.fillSample()"
+        @clear="profit.clearInputs()"
+      />
+    </div>
+
+    <v-card v-else flat border rounded="lg">
+      <MpEmptyState icon="bar-chart-3" title="No sales in this period" description="The statement shows here once orders are recorded." />
+    </v-card>
+
+    <ProfitLineDrawer
+      v-if="statement"
+      :line="drawerLine"
+      :statement="statement"
+      :inputs="profit.inputs"
+      :scope="statementTitle"
+      :sales-summary-to="salesSummaryTo"
+      :products-to="productsTo"
+      @close="drawerLine = null"
+      @set-shipping="setShipping"
+      @set-tax="setTax"
+    />
+
+    <MpDialog v-model="connectOpen" title="Connect accounting" subtitle="Choose the software your books are kept in." icon="plug" size="md">
+      <div class="profit-report__providers" role="group" aria-label="Accounting software">
+        <MpOptionCard
+          v-for="option in ACCOUNTING_PROVIDERS"
+          :key="option.id"
+          :title="option.name"
+          description="Operating costs, interest and tax"
+          icon="book-open-check"
+          :selected="provider === option.id"
+          @click="provider = option.id"
+        />
+      </div>
+      <p class="profit-report__demo">
+        A demo connection: it fills sample figures for this account and sends nothing to the software you pick.
+      </p>
+      <template #footer>
+        <v-btn variant="text" @click="connectOpen = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" :disabled="!provider" @click="connect">Connect</v-btn>
+      </template>
+    </MpDialog>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.profit-report {
+  container-type: inline-size;
+}
+
+.profit-report__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mp-component-card-gap);
+}
+
+/* The statement and the costs it waits for, side by side where the page is wide enough for both. */
+@container (min-width: #{$mp-layout-previewSplitWidth}) {
+  .profit-report__main--whole {
+    grid-template-columns: minmax(0, 1fr) var(--mp-layout-previewPanelWidth);
+  }
+}
+
+.profit-report__providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--mp-space-80), 1fr));
+  gap: var(--mp-component-card-gapCompact);
+}
+
+.profit-report__demo {
+  margin: 0;
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+}
+</style>

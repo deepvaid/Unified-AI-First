@@ -4921,3 +4921,33 @@ readiness and "one business" entries above, the feedback round, Daybloom and ful
   ai-first-maropost.vercel.app and branch previews.
 - **Docs:** `CLAUDE.md`, `demo-stores.md`, `demo-stores-qa.md` (new section M.1-M.9),
   `bkm-build-tracker.md`, `vitaheal-demo-script.md` (fourteen steps), `hallonvik-demo-script.md`.
+
+## Profit report: from revenue to net income, by sales channel and store — 2026-12-08
+
+Ross: "I don't see a dashboard that shows the customers how their channels are performing revenue
+wise." Deepak sent a reference: a "From revenue to net income" page where every line says whether it
+comes from data, is estimated, was typed in, or is still needed. Sales Summary's "Revenue by Channel"
+is by marketing source (Email, Direct, Paid search), not by sales channel, and nothing showed profit.
+
+- **New page:** Analytics › Profit (`/accounts/:accountId/analytics/profit`, route `ProfitReport`).
+  The whole business, or split by sales channel or by location, for the last 30 days or the 30 before
+  (the two windows the 60 days of orders hold in full).
+- **Rules:** `src/profit/` (pure). Net revenue is Sales Summary's sales less cancelled, refunded and
+  unpaid orders and the sales tax the stores pass on, so the two pages tie to the dollar. Cost of
+  goods uses cost prices and estimates the rest at the period's average cost share. Payment fees are
+  the gateway's rates (Maropay's card and PayPal rates); a marketplace keeps its selling fee instead
+  (Amazon 15%, eBay 13%, Instagram Shop 5%). Ad spend is shared out by what each paid source brought.
+  Operating costs and tax belong to the whole business: one channel or store stops at contribution
+  profit.
+- **New business figures (invented for the demo):** a cost price on 33 of the 40 catalogue products
+  (about 70% of price on a vehicle, about half on gear), ad spend of $28,600 in 30 days, shipping and
+  packaging at $9.20 an order until the merchant sets their own. With them the last 30 days read
+  $450k net revenue, 25% contribution margin; the web store keeps 22%, Amazon 9%, the stores 65%.
+- **New components (Product/Analytics):** `ProfitStatement`, `ProfitByScopeTable`,
+  `ProfitOperatingCosts`, `ProfitLineDrawer`. Provenance uses the semantic pairs: data `--pos`,
+  estimated `--warn` hatched, entered `--accent-default`, needed a dashed slot. No new tokens.
+- **Kept per account:** `mp.profit.v1:<accountId>` (operating costs, tax rate, shipping cost, accounting
+  connection). "Connect accounting" (Xero, QuickBooks, MYOB) is simulated: it fills sample figures.
+- **API:** `daysAgoOf` is exported from `useAnalytics`. `CatalogueProduct.cost` is new and optional.
+- **Not done:** Sales Summary's "Revenue by Channel" still means marketing source; calendar months;
+  per-location overheads; a dashboard widget; a real accounting connection.
