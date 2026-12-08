@@ -398,12 +398,19 @@ export interface UserAccount {
   commerceScope?: CommerceScope
 }
 
+/**
+ * The account owner (`user-1`) is whoever is signed in: the visitor who opened the prototype. The seeds
+ * name them as a guest; `useRbacStore` puts the visitor's own name on the owner's row, and on the audit
+ * entries and invitations they authored, as soon as it is known. No email is known, and none is made up.
+ */
+export const SIGNED_IN_NAME = 'Guest'
+
 export const SEED_USERS: UserAccount[] = [
-  { id: 'user-1',  name: 'Ross Andrew Paquette', email: 'ross@maropost.com',   avatar: 'RP', roleIds: [ROLE_OWNER_ID], status: 'active', isOwner: true, lastActiveAt: '2026-07-14T09:12:00Z' },
+  { id: 'user-1',  name: SIGNED_IN_NAME,         email: '',                    avatar: 'G',  roleIds: [ROLE_OWNER_ID], status: 'active', isOwner: true, lastActiveAt: '2026-07-14T09:12:00Z' },
   { id: 'user-2',  name: 'Sarah Connor',         email: 'sarah@maropost.com',  avatar: 'SC', roleIds: ['role-platform-admin'], status: 'active', lastActiveAt: '2026-07-14T08:47:00Z' },
   { id: 'user-3',  name: 'Mike Zhang',           email: 'mike@maropost.com',   avatar: 'MZ', roleIds: ['role-msc-agent'], status: 'active', lastActiveAt: '2026-07-13T22:05:00Z' },
   { id: 'user-4',  name: 'Priya Sharma',         email: 'priya@maropost.com',  avatar: 'PS', roleIds: ['role-mmc-campaign-manager', 'role-mmc-content-manager'], status: 'active', lastActiveAt: '2026-07-14T07:30:00Z' },
-  { id: 'user-5',  name: 'Tom Brady',            email: 'tom@maropost.com',    avatar: 'TB', roleIds: ['role-analyst'], status: 'invited', invitedAt: '2026-07-10T15:20:00Z', invitedBy: 'Ross Andrew Paquette' },
+  { id: 'user-5',  name: 'Tom Brady',            email: 'tom@maropost.com',    avatar: 'TB', roleIds: ['role-analyst'], status: 'invited', invitedAt: '2026-07-10T15:20:00Z', invitedBy: SIGNED_IN_NAME },
   { id: 'user-6',  name: 'Elena Rodriguez',      email: 'elena@maropost.com',  avatar: 'ER', roleIds: ['role-mmc-marketing-manager'], status: 'active', lastActiveAt: '2026-07-12T18:14:00Z' },
   { id: 'user-7',  name: 'James Okafor',         email: 'james@maropost.com',  avatar: 'JO', roleIds: ['role-mcc-admin'], status: 'active', lastActiveAt: '2026-07-14T06:02:00Z', commerceScope: { allLocations: false, locationIds: ['loc-bondi', 'loc-chadstone'] } },
   { id: 'user-8',  name: 'Aisha Khan',           email: 'aisha@maropost.com',  avatar: 'AK', roleIds: ['role-mmc-audience-manager'], status: 'deactivated', lastActiveAt: '2026-06-20T11:45:00Z' },
@@ -447,30 +454,30 @@ export const AUDIT_ACTION_META: Record<AuditAction, { label: string; color?: str
 }
 
 export const SEED_EVENTS: AuditEvent[] = [
-  { id: 'evt-24', at: '2026-07-13T09:41:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invite_resent', targetType: 'user', targetId: 'user-11', targetLabel: 'Dev Patel', summary: 'Resent the invitation to dev@maropost.com' },
-  { id: 'evt-23', at: '2026-07-10T15:20:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invited', targetType: 'user', targetId: 'user-5', targetLabel: 'Tom Brady', summary: 'Invited tom@maropost.com with Read-Only Analyst', product: 'platform' },
+  { id: 'evt-24', at: '2026-07-13T09:41:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invite_resent', targetType: 'user', targetId: 'user-11', targetLabel: 'Dev Patel', summary: 'Resent the invitation to dev@maropost.com' },
+  { id: 'evt-23', at: '2026-07-10T15:20:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invited', targetType: 'user', targetId: 'user-5', targetLabel: 'Tom Brady', summary: 'Invited tom@maropost.com with Read-Only Analyst', product: 'platform' },
   { id: 'evt-22', at: '2026-07-09T11:03:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.roles_changed', targetType: 'user', targetId: 'user-4', targetLabel: 'Priya Sharma', summary: 'Added Content Manager alongside Campaign Manager', product: 'marketing' },
-  { id: 'evt-21', at: '2026-07-08T14:12:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'role.updated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Removed campaign delete permission', product: 'marketing' },
+  { id: 'evt-21', at: '2026-07-08T14:12:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'role.updated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Removed campaign delete permission', product: 'marketing' },
   { id: 'evt-20', at: '2026-07-04T10:30:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.roles_changed', targetType: 'user', targetId: 'user-7', targetLabel: 'James Okafor', summary: 'Scoped Commerce access to Bondi Junction and Chadstone', product: 'commerce' },
-  { id: 'evt-19', at: '2026-07-02T09:15:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.deactivated', targetType: 'user', targetId: 'user-8', targetLabel: 'Aisha Khan', summary: 'Deactivated account — extended leave' },
+  { id: 'evt-19', at: '2026-07-02T09:15:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.deactivated', targetType: 'user', targetId: 'user-8', targetLabel: 'Aisha Khan', summary: 'Deactivated account — extended leave' },
   { id: 'evt-18', at: '2026-06-30T10:05:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.invited', targetType: 'user', targetId: 'user-11', targetLabel: 'Dev Patel', summary: 'Invited dev@maropost.com with Integrations Manager', product: 'marketing' },
-  { id: 'evt-17', at: '2026-06-28T16:40:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'role.updated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Renamed from “Weekend Editor” and updated description', product: 'marketing' },
-  { id: 'evt-16', at: '2026-06-27T13:22:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.roles_changed', targetType: 'user', targetId: 'user-10', targetLabel: 'Nina Petrova', summary: 'Assigned Weekend Campaign Editor', product: 'marketing' },
-  { id: 'evt-15', at: '2026-06-27T13:20:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'role.duplicated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Duplicated from Campaign Manager', product: 'marketing' },
+  { id: 'evt-17', at: '2026-06-28T16:40:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'role.updated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Renamed from “Weekend Editor” and updated description', product: 'marketing' },
+  { id: 'evt-16', at: '2026-06-27T13:22:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.roles_changed', targetType: 'user', targetId: 'user-10', targetLabel: 'Nina Petrova', summary: 'Assigned Weekend Campaign Editor', product: 'marketing' },
+  { id: 'evt-15', at: '2026-06-27T13:20:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'role.duplicated', targetType: 'role', targetId: 'role-custom-weekend', targetLabel: 'Weekend Campaign Editor', summary: 'Duplicated from Campaign Manager', product: 'marketing' },
   { id: 'evt-14', at: '2026-06-25T17:55:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.removed', targetType: 'user', targetId: 'user-x1', targetLabel: 'Carlos Mendes', summary: 'Removed carlos@maropost.com from the account' },
-  { id: 'evt-13', at: '2026-06-24T08:18:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.reactivated', targetType: 'user', targetId: 'user-3', targetLabel: 'Mike Zhang', summary: 'Reactivated account after seasonal pause' },
-  { id: 'evt-12', at: '2026-06-21T12:02:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.deactivated', targetType: 'user', targetId: 'user-3', targetLabel: 'Mike Zhang', summary: 'Deactivated account — seasonal pause' },
+  { id: 'evt-13', at: '2026-06-24T08:18:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.reactivated', targetType: 'user', targetId: 'user-3', targetLabel: 'Mike Zhang', summary: 'Reactivated account after seasonal pause' },
+  { id: 'evt-12', at: '2026-06-21T12:02:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.deactivated', targetType: 'user', targetId: 'user-3', targetLabel: 'Mike Zhang', summary: 'Deactivated account — seasonal pause' },
   { id: 'evt-11', at: '2026-06-19T15:44:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.roles_changed', targetType: 'user', targetId: 'user-6', targetLabel: 'Elena Rodriguez', summary: 'Replaced Campaign Manager with Marketing Manager', product: 'marketing' },
-  { id: 'evt-10', at: '2026-06-18T09:36:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'role.deleted', targetType: 'role', targetId: 'role-x1', targetLabel: 'Holiday Helpdesk', summary: 'Deleted unused custom role', product: 'service' },
-  { id: 'evt-9',  at: '2026-06-17T14:27:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invite_revoked', targetType: 'user', targetId: 'user-x2', targetLabel: 'jordan@maropost.com', summary: 'Revoked pending invitation' },
+  { id: 'evt-10', at: '2026-06-18T09:36:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'role.deleted', targetType: 'role', targetId: 'role-x1', targetLabel: 'Holiday Helpdesk', summary: 'Deleted unused custom role', product: 'service' },
+  { id: 'evt-9',  at: '2026-06-17T14:27:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invite_revoked', targetType: 'user', targetId: 'user-x2', targetLabel: 'jordan@maropost.com', summary: 'Revoked pending invitation' },
   { id: 'evt-8',  at: '2026-06-16T11:09:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.roles_changed', targetType: 'user', targetId: 'user-9', targetLabel: "Liam O'Brien", summary: 'Assigned MSC Account Admin', product: 'service' },
   { id: 'evt-7',  at: '2026-06-16T10:58:00Z', actorId: 'user-2', actorName: 'Sarah Connor', action: 'user.invited', targetType: 'user', targetId: 'user-9', targetLabel: "Liam O'Brien", summary: 'Invited liam@maropost.com with MSC Agent', product: 'service' },
-  { id: 'evt-6',  at: '2026-06-15T16:33:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'role.created', targetType: 'role', targetId: 'role-x1', targetLabel: 'Holiday Helpdesk', summary: 'Created custom role from scratch', product: 'service' },
-  { id: 'evt-5',  at: '2026-06-15T10:12:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.roles_changed', targetType: 'user', targetId: 'user-7', targetLabel: 'James Okafor', summary: 'Assigned MCC Admin', product: 'commerce' },
-  { id: 'evt-4',  at: '2026-06-14T09:47:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invited', targetType: 'user', targetId: 'user-7', targetLabel: 'James Okafor', summary: 'Invited james@maropost.com with MCC Admin', product: 'commerce' },
-  { id: 'evt-3',  at: '2026-06-13T13:05:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.roles_changed', targetType: 'user', targetId: 'user-2', targetLabel: 'Sarah Connor', summary: 'Promoted to Platform Admin', product: 'platform' },
-  { id: 'evt-2',  at: '2026-06-12T08:30:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invited', targetType: 'user', targetId: 'user-4', targetLabel: 'Priya Sharma', summary: 'Invited priya@maropost.com with Campaign Manager', product: 'marketing' },
-  { id: 'evt-1',  at: '2026-06-12T08:28:00Z', actorId: 'user-1', actorName: 'Ross Andrew Paquette', action: 'user.invited', targetType: 'user', targetId: 'user-2', targetLabel: 'Sarah Connor', summary: 'Invited sarah@maropost.com with MMC Admin', product: 'marketing' },
+  { id: 'evt-6',  at: '2026-06-15T16:33:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'role.created', targetType: 'role', targetId: 'role-x1', targetLabel: 'Holiday Helpdesk', summary: 'Created custom role from scratch', product: 'service' },
+  { id: 'evt-5',  at: '2026-06-15T10:12:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.roles_changed', targetType: 'user', targetId: 'user-7', targetLabel: 'James Okafor', summary: 'Assigned MCC Admin', product: 'commerce' },
+  { id: 'evt-4',  at: '2026-06-14T09:47:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invited', targetType: 'user', targetId: 'user-7', targetLabel: 'James Okafor', summary: 'Invited james@maropost.com with MCC Admin', product: 'commerce' },
+  { id: 'evt-3',  at: '2026-06-13T13:05:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.roles_changed', targetType: 'user', targetId: 'user-2', targetLabel: 'Sarah Connor', summary: 'Promoted to Platform Admin', product: 'platform' },
+  { id: 'evt-2',  at: '2026-06-12T08:30:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invited', targetType: 'user', targetId: 'user-4', targetLabel: 'Priya Sharma', summary: 'Invited priya@maropost.com with Campaign Manager', product: 'marketing' },
+  { id: 'evt-1',  at: '2026-06-12T08:28:00Z', actorId: 'user-1', actorName: SIGNED_IN_NAME, action: 'user.invited', targetType: 'user', targetId: 'user-2', targetLabel: 'Sarah Connor', summary: 'Invited sarah@maropost.com with MMC Admin', product: 'marketing' },
 ]
 
 /* ── Standardized restricted-access copy ──────────────────────── */

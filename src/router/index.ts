@@ -1,8 +1,10 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { useUserProfile } from '@/stores/useUserProfile'
+import { markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { scrollBehavior } from './scroll'
 
 declare module 'vue-router' {
@@ -538,8 +540,9 @@ const routes: RouteRecordRaw[] = [
   // Trial Lab — four free-trial onboarding prototypes (design research, not a product surface).
   ...trialLabRoutes,
 
-  // Redirect root to dashboard
-  { path: '/', redirect: '/accounts/2000290/dashboard' },
+  // The link people are sent opens on Da Vinci, which asks their name and points them at the
+  // dashboard. A redirect keeps the query, so `/?name=Sarah` and `/?debug=1` arrive intact.
+  { path: '/', redirect: '/accounts/2000290/da-vinci/experience' },
   // Catchall
   { path: '/:pathMatch(.*)*', redirect: '/accounts/2000290/dashboard' }
 ]
@@ -548,6 +551,18 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   scrollBehavior,
+})
+
+// A personal link: `?name=Sarah` on the address a visitor opens, on any page, says who they are. It is
+// read once, on the way in, and dropped from the address (the first navigation replaces the entry), so
+// a forwarded link does not carry the name. Only a real name is kept: see src/visitor/visitorName.ts.
+router.beforeEach((to, from) => {
+  if (from !== START_LOCATION || !('name' in to.query)) return true
+  const given = Array.isArray(to.query.name) ? to.query.name[0] : to.query.name
+  if (typeof given === 'string') useUserProfile().setName(given)
+  const query = { ...to.query }
+  delete query.name
+  return { path: to.path, query, hash: to.hash, replace: true }
 })
 
 router.beforeEach((to) => {
@@ -578,6 +593,8 @@ router.beforeEach((to) => {
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
 router.afterEach((to) => {
   setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+  // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
+  if (!to.meta.fullPage) markDashboardTipSeen()
 })
 
 // A page left open while a new version went live asks for a screen whose file no

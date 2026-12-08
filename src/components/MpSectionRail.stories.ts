@@ -405,11 +405,11 @@ export const InContextSettingsWorkspace: Story = {
           <v-card flat border rounded="lg" class="mt-6 pa-5">
             <MpSectionHeader title="Personal Info" />
             <div class="d-flex ga-4 mt-4">
-              <v-text-field label="First name" model-value="Ross Andrew" variant="outlined" density="comfortable" hide-details />
-              <v-text-field label="Last name" model-value="Paquette" variant="outlined" density="comfortable" hide-details />
+              <v-text-field label="First name" model-value="Sarah" variant="outlined" density="comfortable" hide-details />
+              <v-text-field label="Last name" model-value="Connor" variant="outlined" density="comfortable" hide-details />
             </div>
             <div class="d-flex ga-4 mt-4">
-              <v-text-field label="Email" model-value="ross@maropost.com" variant="outlined" density="comfortable" hide-details />
+              <v-text-field label="Email" model-value="sarah@example.com" variant="outlined" density="comfortable" hide-details />
               <v-select label="Timezone" model-value="America/New_York" :items="['America/New_York','UTC']" variant="outlined" density="comfortable" hide-details />
             </div>
           </v-card>

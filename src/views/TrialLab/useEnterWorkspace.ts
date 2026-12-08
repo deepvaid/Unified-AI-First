@@ -51,8 +51,9 @@ export function useEnterWorkspace() {
       accounts.switchTo(id)
     }
 
-    // Da Vinci greets by first name; a user who gave none is "there", never a guess from the email.
-    profile.setName(run.account.personName ?? 'there')
+    // Da Vinci greets by first name; a user who gave none is a guest ("Hi there"), never a guess from the email.
+    if (run.account.personName) profile.setName(run.account.personName)
+    else profile.clearName()
     store.linkAccount(variant, id)
     store.recordEvent(variant, 'workspace_entered', { variant })
     await router.push({ name: 'GetStarted', params: { accountId: id } })

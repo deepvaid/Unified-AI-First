@@ -1,22 +1,25 @@
-// Bake the pre-recorded Da Vinci greeting to public/davinci/greeting.wav so it
-// plays instantly (cached) in the realistic Gemini voice. Re-run when the demo
-// name, greeting text, or voice changes.
+// Bake the pre-recorded Da Vinci greeting to public/davinci/greeting-guest.wav so it
+// plays instantly (cached) in the realistic Gemini voice. It is the greeting for a visitor
+// without a name ("Hi there"), and what plays in place of a greeting by name when the voice
+// service does not answer. Re-run when the greeting's words or the voice change.
 //
 // Usage:
-//   GEMINI_API_KEY=... node scripts/bake-greeting.mjs ["greeting text"] [outPath]
+//   GEMINI_API_KEY=... node --experimental-strip-types scripts/bake-greeting.mjs ["greeting text"] [outPath]
 //   (voice via TTS_VOICE env, default Charon — male; model via TTS_MODEL)
 import { writeFileSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 const { DV_VOICE_STYLE, DV_VOICE_TEMPERATURE } = await import('../src/server/tts.ts')
+const { GUEST_GREETING, GUEST_GREETING_CLIP } = await import('../src/davinci/greeting.ts')
 
 const KEY = process.env.GEMINI_API_KEY
 const VOICE = process.env.TTS_VOICE || 'Charon'
 const MODEL = process.env.TTS_MODEL || 'gemini-3.1-flash-tts-preview'
-// Must match DaVinciExperience.vue's greetingText for the demo user (the text is the audio-cache key).
-const TEXT = process.argv[2] || "Hi Ross — welcome to Maropost. I'm Da Vinci, how can I help you?"
-const OUT = process.argv[3] || 'public/davinci/greeting.wav'
+// The words and the file come from src/davinci/greeting.ts, which the page reads too: the clip is found
+// by its exact text.
+const TEXT = process.argv[2] || GUEST_GREETING
+const OUT = process.argv[3] || `public${GUEST_GREETING_CLIP}`
 // The audition-locked pace (pitch-preserving, applied via ffmpeg post-step).
 const ATEMPO = process.env.BAKE_ATEMPO || '1.12'
 

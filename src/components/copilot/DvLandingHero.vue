@@ -6,7 +6,7 @@ import DvOrbitOrb from './voice/DvOrbitOrb.vue'
 // ready state (DvOrbitVoiceSurface); only the host footer differs.
 withDefaults(
   defineProps<{
-    /** First name shown in the greeting ("Hi Ross,") */
+    /** First name shown in the greeting ("Hi Sarah,"); a visitor without one is "there". */
     name?: string
     /** Gradient second line */
     prompt?: string
@@ -16,7 +16,7 @@ withDefaults(
     orbSize?: number
   }>(),
   {
-    name: 'Ross',
+    name: 'there',
     prompt: 'what should we look at?',
     suggestions: () => [],
     orbSize: 104,
