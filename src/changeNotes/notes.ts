@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'light-canvas-dots',
+    date: '2026-12-08',
+    title: 'The dotted page background shows in light mode',
+    body: 'In light mode the area behind a page’s cards is now a light gray with visible dots, as it is in dark mode, so the white cards stand out. Storybook’s stories sit on the same background.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'future-maropost-links',
     date: '2026-12-08',
     title: 'Links point at future.maropost.com',
