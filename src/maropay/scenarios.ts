@@ -164,7 +164,7 @@ export function isMaropayScenarioKey(value: unknown): value is MaropayScenarioKe
 export interface ScenarioChannel {
   id: string
   name: string
-  type: 'web_store' | 'offline_store'
+  type: 'web_store' | 'offline_store' | 'marketplace'
   provider: string
   status: string
   domain: string | null

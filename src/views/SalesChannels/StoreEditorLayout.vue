@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { isMarketplaceChannel } from '@/stores/useMarketplaces'
 import StoreEditorSidebar from '@/components/saleschannels/StoreEditorSidebar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MarketplaceChannelDetail from '@/views/SalesChannels/MarketplaceChannelDetail.vue'
 
 // Store editor shell (UAT parity A06b): keeps the global sidebar and adds a
 // per-store section rail — the redesigned answer to legacy's full sidebar swap.
 // Offline/POS channels render without the rail (its sections are web-store concepts).
+// A marketplace channel has a page of its own: no storefront, payments, themes or POS.
 const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
@@ -24,6 +27,14 @@ const channelId = computed(() => {
 
 const channel = computed(() => salesChannelsStore.getChannel(accountId.value, channelId.value))
 const showRail = computed(() => channel.value?.type === 'web_store')
+const marketplaceChannel = computed(() => (isMarketplaceChannel(channel.value) ? channel.value : null))
+
+// The store editor's other pages (themes, payments…) are a web store's: a marketplace goes back to its page.
+watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
+  if (marketplace && name !== 'SalesChannelDetail') {
+    router.replace({ name: 'SalesChannelDetail', params: { accountId: accountId.value, channelId: channelId.value } })
+  }
+}, { immediate: true })
 </script>
 
 <template>
@@ -46,6 +57,8 @@ const showRail = computed(() => channel.value?.type === 'web_store')
       <router-view />
     </div>
   </div>
+
+  <MarketplaceChannelDetail v-else-if="marketplaceChannel" :key="marketplaceChannel.id" :channel="marketplaceChannel" />
 
   <router-view v-else />
 </template>

@@ -122,6 +122,8 @@ const toneMap: Record<string, Record<string, Tone>> = {
     verified: 'success', unverified: 'warning',
     // Data journey runs.
     finished: 'success',
+    // A marketplace listing, and the tracking sent back to the marketplace (src/marketplace/).
+    live: 'success', confirmed: 'success',
   },
 }
 

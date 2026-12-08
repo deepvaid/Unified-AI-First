@@ -1,8 +1,11 @@
 /**
  * Theme-scoped aliases for borders and compact dashboard semantic tokens.
  * Default matches light theme; dark overrides when Vuetify switches theme.
+ * `.mp-force-light` opts a region into the light aliases whatever the app theme: a partner's own page
+ * (src/views/Partners/) wraps itself in it, inside a maropostLight theme provider.
  */
-:root {
+:root,
+.mp-force-light {
   /* Existing border aliases */
   --mp-border-subtle: var(--mp-color-light-borderSubtle);
   --mp-border-hairline: var(--mp-color-neutral-hairline);

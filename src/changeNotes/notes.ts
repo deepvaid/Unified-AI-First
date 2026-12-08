@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'marketplace-sales-channels',
+    date: '2026-12-08',
+    title: 'Marketplaces are a sales channel type',
+    body: 'Amazon and eBay now show under Sales Channels › Marketplaces, with their listings, orders, tracking, returns, cancellations and sync activity. Create sales channel › Marketplace (or Connect more marketplaces) walks through Marketplace Maximizer by CrescoData to connect Walmart, TikTok Shop, Temu and more.',
+    area: 'Commerce',
+    to: { name: 'SalesChannels', query: { tab: 'marketplace' } },
+  },
+  {
     id: 'light-canvas-dots',
     date: '2026-12-08',
     title: 'The dashboard’s date menu shows the real dates',

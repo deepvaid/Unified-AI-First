@@ -544,7 +544,7 @@ export interface ActivationChecklist {
 /** What the checklist needs to know about the sales channel. */
 export interface ChannelFacts {
   name: string
-  type: 'web_store' | 'offline_store'
+  type: 'web_store' | 'offline_store' | 'marketplace'
   provider: string
   status: string
 }

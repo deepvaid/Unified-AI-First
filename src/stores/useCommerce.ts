@@ -27,6 +27,7 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
 import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
+import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
@@ -437,7 +438,8 @@ function webChannelFor(index: number): string {
 function channelIdentity(label: string): { channelType: OrderChannelType; channelId: string | null } {
   if (label === 'Online Store') return { channelType: 'web_store', channelId: 'retest-sales-notification' }
   if (label === 'POS') return { channelType: 'offline_store', channelId: 'pos-store' }
-  return { channelType: 'marketplace', channelId: null }
+  // Amazon and eBay are the shop's marketplace channels (src/marketplace/seeds.ts); Instagram Shop is not a channel.
+  return { channelType: 'marketplace', channelId: ORDER_SOURCE_CHANNELS[label] ?? null }
 }
 export const SHIPPING_RATES: Record<string, number> = { Standard: 9.99, Express: 24.99, Overnight: 49.99, Free: 0 }
 const ORDER_TAG_POOL = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
@@ -555,7 +557,7 @@ export interface Order {
   fulfilledFromLocation: string
   timeline: OrderTimelineEvent[]
   channelType: OrderChannelType
-  /** SalesChannel id, or null for marketplaces we do not model as channels. */
+  /** SalesChannel id, or null for a marketplace that is not a sales channel (Instagram Shop). */
   channelId: string | null
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta

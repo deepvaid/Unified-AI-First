@@ -34,6 +34,8 @@ const accountId = computed(() => route.params.accountId as string)
  * place of the fulfillment column.
  */
 const posMode = computed(() => route.name === 'RetailTransactions')
+/** Opened from a marketplace channel's "View in Orders": that channel's orders, with the Sales Channel column showing. */
+const channelFromRoute = typeof route.query.channel === 'string' && SALES_CHANNELS.includes(route.query.channel) ? route.query.channel : null
 
 /** The order set this page works over. */
 const baseOrders = computed(() => {
@@ -104,7 +106,7 @@ const headers = [
 // Payment + Sales Channel are demoted from the default scan (both surface in the
 // expanded row / order detail); users can re-enable them via the column menu.
 // Keeps the table free of horizontal scroll at common widths.
-const hiddenColumns = ref<string[]>(['paymentStatus', 'salesChannel'])
+const hiddenColumns = ref<string[]>(channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
 const { visibleHeaders: webHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
 const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
 const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
@@ -186,7 +188,7 @@ const statusFilter = ref<string[]>([])
 const filters = ref({
   fulfillment: null as string | null,
   payment: null as string | null,
-  channel: null as string | null,
+  channel: channelFromRoute,
   /** One-time, or a subscription's first order or renewal (web orders only: a register sale is one-time). */
   orderType: null as OrderKind | null,
 })

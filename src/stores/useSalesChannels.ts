@@ -8,12 +8,18 @@ import type { DemoStoreId, StoreBlueprintRef, StoreSnapshot } from '@/storefront
 import { nextStoreSlot, readCreatedRecord, writeCreatedStores } from '@/storefront/createdStores'
 import type { RetiredStore } from '@/storefront/createdStores'
 import { localDateKey } from '@/maropay/model'
+import type { MarketplaceConnection } from '@/marketplace/connection'
+import type { MarketplaceId, PriceRule } from '@/marketplace/catalog'
+import type { Category } from '@/business/catalogue'
+import { seededMarketplaceChannels } from '@/marketplace/seeds'
+import { readMarketplaceRecord, writeMarketplaceRecord } from '@/marketplace/storage'
 
-export type SalesChannelType = 'web_store' | 'offline_store'
+export type SalesChannelType = 'web_store' | 'offline_store' | 'marketplace'
 export type SalesChannelStatus = 'connected' | 'needs_setup' | 'draft' | 'sync_issue'
 export type SalesChannelHealth = 'healthy' | 'attention' | 'incomplete'
 export type ConnectedCloud = 'commerce' | 'retail' | 'merchandise' | 'store_builder'
-export type SalesChannelProvider = 'maropost_store_builder' | 'shopify' | 'bigcommerce' | 'magento' | 'other'
+/** Who runs the channel's selling: Maropost, another store platform, or Cresco for a marketplace. */
+export type SalesChannelProvider = 'maropost_store_builder' | 'shopify' | 'bigcommerce' | 'magento' | 'cresco' | 'other'
 export type MerchandisingConnectionStatus = 'connected' | 'setup_required' | 'sync_issue' | 'unsupported'
 export type MerchandisingConnectionHealth = 'healthy' | 'warning' | 'error' | 'syncing'
 export type LocationRole = 'pos_selling' | 'pickup' | 'fulfillment' | 'warehouse'
@@ -58,11 +64,14 @@ export interface SalesChannel {
     posSetupComplete: boolean
     locationRoles: Record<string, LocationRole[]>
   }
+  /** A marketplace (Amazon, Walmart…) connected through Cresco's Marketplace Maximizer (src/marketplace/). */
+  marketplace?: MarketplaceConnection
 }
 
 export interface CreateSalesChannelPayload {
   name: string
-  type: SalesChannelType
+  /** A marketplace is added with connectMarketplace, from what the merchant chose in Cresco. */
+  type: Exclude<SalesChannelType, 'marketplace'>
   description?: string
   domain?: string
   storeBuilderEnabled?: boolean
@@ -79,6 +88,19 @@ export interface CreateSalesChannelPayload {
 export const CHANNEL_TYPE_LABELS: Record<SalesChannelType, string> = {
   web_store: 'Web Store',
   offline_store: 'Offline Store',
+  marketplace: 'Marketplace',
+}
+
+/** What the merchant chose in Cresco for a marketplace connected from Create sales channel. */
+export interface ConnectMarketplacePayload {
+  name: string
+  description?: string
+  marketplaceId: MarketplaceId
+  sellerAccount: string
+  sellerId: string
+  productIndexes: number[]
+  priceRule: PriceRule
+  categoryMap: Partial<Record<Category, string>>
 }
 
 export const CHANNEL_STATUS_LABELS: Record<SalesChannelStatus, string> = {
@@ -403,7 +425,21 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
   const created = new Map<string, SalesChannel>(loadCreated().map((channel) => [channel.id, channel]))
   /** Stores deleted here: their ids and slots are never used again in this browser. */
   let retired: RetiredStore[] = readCreatedRecord(browserStorage()).retired
-  const channels = ref<SalesChannel[]>([...seedChannels.map((channel) => ({ ...channel })), ...[...created.values()].map((channel) => structuredClone(channel))])
+  // Marketplace channels: the seeded Amazon and eBay, then those connected in this browser (src/marketplace/).
+  const seededMarketplaces = seededMarketplaceChannels(Date.now())
+  const connectedHere = new Set<string>()
+  const storedMarketplaces = readMarketplaceRecord(browserStorage()).channels.filter((channel) => {
+    if (seedChannels.some((seed) => seed.id === channel.id) || seededMarketplaces.some((seed) => seed.id === channel.id)) return false
+    connectedHere.add(channel.id)
+    return true
+  })
+  // Stores made with Store Builder stay last (see createChannel), so marketplaces go before them.
+  const channels = ref<SalesChannel[]>([
+    ...seedChannels.map((channel) => ({ ...channel })),
+    ...seededMarketplaces,
+    ...storedMarketplaces,
+    ...[...created.values()].map((channel) => structuredClone(channel)),
+  ])
 
   /** False when the browser refused it: the store then lasts until the page is reloaded. */
   function saveCreated(): boolean {
@@ -474,6 +510,10 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
 
   function offlineStoreChannels(accountId: string) {
     return channelsForAccount(accountId).filter((channel) => channel.type === 'offline_store')
+  }
+
+  function marketplaceChannels(accountId: string) {
+    return channelsForAccount(accountId).filter((channel) => channel.type === 'marketplace')
   }
 
   function channelsNeedingAttention(accountId: string) {
@@ -547,6 +587,84 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     saveCreated()
     channels.value.push(channel)
     return channel
+  }
+
+  // ── Marketplaces (Cresco's Marketplace Maximizer) ──────────────────────
+  /** Keeps the marketplace channels connected here; the rest of the record (retries, events) belongs to useMarketplaces. */
+  function saveMarketplaces(): boolean {
+    const record = readMarketplaceRecord(browserStorage())
+    // Written as JSON, so the reactive records need no copy.
+    const kept = channels.value.filter((channel) => connectedHere.has(channel.id))
+    return writeMarketplaceRecord(browserStorage(), { ...record, channels: kept })
+  }
+
+  /** A marketplace connected in this browser: the only kind that can be disconnected here (the seeded ones own the shop's orders). */
+  function isConnectedHere(channelId: string): boolean {
+    return connectedHere.has(channelId)
+  }
+
+  /** Adds the marketplace the merchant just connected in Cresco. Its first sync starts now. */
+  function connectMarketplace(accountId: string, payload: ConnectMarketplacePayload): SalesChannel {
+    const timestamp = nowIso()
+    const id = makeId(`marketplace-${payload.marketplaceId}`, new Set(channels.value.map((channel) => channel.id)))
+    const channel: SalesChannel = {
+      id,
+      accountId,
+      name: payload.name.trim(),
+      type: 'marketplace',
+      provider: 'cresco',
+      status: 'connected',
+      health: 'healthy',
+      description: payload.description?.trim() || undefined,
+      connectedClouds: ['commerce'],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      lastActivityAt: timestamp,
+      marketplace: {
+        marketplaceId: payload.marketplaceId,
+        connector: 'cresco',
+        sellerAccount: payload.sellerAccount,
+        sellerId: payload.sellerId,
+        connectedAt: timestamp,
+        lastSyncAt: timestamp,
+        productIndexes: [...payload.productIndexes],
+        priceRule: payload.priceRule,
+        categoryMap: { ...payload.categoryMap },
+        failing: 0,
+      },
+    }
+    connectedHere.add(id)
+    // Before the stores made with Store Builder, which stay last.
+    const firstCreated = channels.value.findIndex((entry) => created.has(entry.id))
+    if (firstCreated === -1) channels.value.push(channel)
+    else channels.value.splice(firstCreated, 0, channel)
+    saveMarketplaces()
+    return channel
+  }
+
+  /** Takes a marketplace connected here out of the list and this browser. */
+  function disconnectMarketplace(channelId: string): boolean {
+    if (!connectedHere.has(channelId)) return false
+    connectedHere.delete(channelId)
+    channels.value = channels.value.filter((channel) => channel.id !== channelId)
+    saveMarketplaces()
+    return true
+  }
+
+  /** What the marketplace's listings say about the channel now (useMarketplaces keeps it in step). */
+  function setMarketplaceState(channelId: string, state: { status: SalesChannelStatus; health: SalesChannelHealth; lastSyncAt?: string }): void {
+    const channel = channels.value.find((entry) => entry.id === channelId && entry.type === 'marketplace')
+    if (!channel?.marketplace) return
+    const changed = channel.status !== state.status || channel.health !== state.health || (!!state.lastSyncAt && state.lastSyncAt !== channel.marketplace.lastSyncAt)
+    if (!changed) return
+    channel.status = state.status
+    channel.health = state.health
+    if (state.lastSyncAt) {
+      channel.marketplace = { ...channel.marketplace, lastSyncAt: state.lastSyncAt }
+      channel.lastActivityAt = state.lastSyncAt
+      channel.updatedAt = state.lastSyncAt
+    }
+    if (connectedHere.has(channelId)) saveMarketplaces()
   }
 
   function linkLocationToChannel(
@@ -723,8 +841,13 @@ export const useSalesChannelsStore = defineStore('salesChannels', () => {
     getChannel,
     webStoreChannels,
     offlineStoreChannels,
+    marketplaceChannels,
     channelsNeedingAttention,
     getDefaultOfflineStore,
+    connectMarketplace,
+    disconnectMarketplace,
+    isConnectedHere,
+    setMarketplaceState,
     createChannel,
     isCreatedStore,
     madeWith,
