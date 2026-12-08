@@ -8,12 +8,15 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
+import { useUserProfile } from '@/stores/useUserProfile'
 
 const toast = useToast()
+// The keys on this account were made by whoever is signed in: the visitor.
+const profile = useUserProfile()
 
 const apiKeys = ref([
-  { id: 1, label: 'Production Key', user: 'Ross@maropost.com', key: 'mp_live_sk_••••••••••••••••••••••4xyz', created: '2024-01-15', lastUsed: '2026-03-07', status: 'Active' },
-  { id: 2, label: 'Dev / Staging',  user: 'Ross@maropost.com', key: 'mp_test_sk_••••••••••••••••••••••1abc', created: '2024-03-01', lastUsed: '2026-02-28', status: 'Active' },
+  { id: 1, label: 'Production Key', user: profile.displayName, key: 'mp_live_sk_••••••••••••••••••••••4xyz', created: '2024-01-15', lastUsed: '2026-03-07', status: 'Active' },
+  { id: 2, label: 'Dev / Staging',  user: profile.displayName, key: 'mp_test_sk_••••••••••••••••••••••1abc', created: '2024-03-01', lastUsed: '2026-02-28', status: 'Active' },
 ])
 
 const webhooks = ref([
@@ -35,7 +38,7 @@ function generateKey() {
   apiKeys.value.push({
     id: Date.now(),
     label: newKeyLabel.value || 'Untitled Key',
-    user: 'Ross@maropost.com',
+    user: profile.displayName,
     key: `${prefix}••••••••••••••••••••••${random.slice(-4)}`,
     created: new Date().toISOString().slice(0, 10),
     lastUsed: '—',

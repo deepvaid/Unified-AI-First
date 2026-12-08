@@ -11,10 +11,12 @@ const toast = useToast()
 const profileStore = useUserProfile()
 const fileInput = ref<HTMLInputElement | null>(null)
 
+// Whoever is signed in is the visitor (see useUserProfile): "Sarah Connor" fills First and Last name, a
+// guest reads "Guest". No email is known for a visitor, and none is made up.
 const profile = ref({
-  firstName: 'Ross Andrew',
-  lastName: 'Paquette',
-  email: 'Ross@maropost.com',
+  firstName: profileStore.isGuest ? profileStore.displayName : profileStore.firstName,
+  lastName: profileStore.isGuest ? '' : profileStore.displayName.slice(profileStore.firstName.length).trim(),
+  email: '',
   phone: '+1 (555) 000-0000',
   timezone: 'America/New_York',
 })
@@ -25,7 +27,6 @@ const security = ref({
   confirm: '',
 })
 
-const profileInitials = 'RP'
 
 function save() { toast.success('Profile saved') }
 function discard() {}
@@ -52,10 +53,13 @@ function onFile(e: Event) {
         <v-avatar size="52" color="primary">
           <v-img v-if="profileStore.hasAvatar" :src="profileStore.avatarUrl" alt="Profile photo" cover>
             <template #error>
-              <div class="profile-image-fallback">{{ profileInitials }}</div>
+              <div class="profile-image-fallback">{{ profileStore.initials }}</div>
             </template>
           </v-img>
-          <div v-else class="profile-image-fallback">{{ profileInitials }}</div>
+          <div v-else class="profile-image-fallback" aria-hidden="true">
+            <span v-if="profileStore.initials">{{ profileStore.initials }}</span>
+            <v-icon v-else size="26">user</v-icon>
+          </div>
         </v-avatar>
         <div class="profile-image-actions">
           <!-- Wraps at narrow widths so Remove is never clipped (WCAG 1.4.10 — W-17). -->
@@ -97,7 +101,7 @@ function onFile(e: Event) {
       <MpFormGrid :cols="2">
         <v-text-field label="First Name" v-model="profile.firstName" />
         <v-text-field label="Last Name" v-model="profile.lastName" />
-        <v-text-field label="Email" v-model="profile.email" />
+        <v-text-field label="Email" v-model="profile.email" placeholder="name@company.com" />
         <v-text-field label="Phone" v-model="profile.phone" prepend-inner-icon="phone" />
         <v-select
           label="Timezone"

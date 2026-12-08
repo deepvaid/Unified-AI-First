@@ -206,7 +206,7 @@ test('a store that switched the notification off raises none', async () => {
 
 test('the merchant\'s actions carry the name of who is signed in, and reach the storefront tab', async () => {
   const admin = startApp()
-  const name = useUserProfile().name
+  const name = useUserProfile().displayName
   const [gym, pharmacy, shop] = admin.trade.applicationsFor(VH).map((a) => a.id) as [string, string, string]
 
   assert.equal(admin.trade.assign(gym, 'Maja Lindqvist'), true)

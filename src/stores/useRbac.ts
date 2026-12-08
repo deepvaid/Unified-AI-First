@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useUserProfile } from '@/stores/useUserProfile'
 import {
   ACCESS_DENIED_COPY,
   PRODUCT_META,
@@ -9,6 +10,7 @@ import {
   SEED_EVENTS,
   SEED_ROLES,
   SEED_USERS,
+  SIGNED_IN_NAME,
   expandWithDependencies,
   type AuditEvent,
   type CommerceScope,
@@ -43,6 +45,23 @@ export const useRbacStore = defineStore('rbac', () => {
   /** The signed-in admin performing every action in this prototype. */
   const currentUserId = ref('user-1')
   const currentUser = computed(() => users.value.find(u => u.id === currentUserId.value))
+
+  // The signed-in admin is the visitor. Their name goes on their own row, and on what they did: the
+  // audit entries they authored and the invitations they sent. It follows a later change of name too.
+  const profile = useUserProfile()
+  watch(
+    () => profile.displayName,
+    (name, was = SIGNED_IN_NAME) => {
+      const me = currentUser.value
+      if (me) {
+        me.name = name
+        me.avatar = profile.initials || name.charAt(0).toUpperCase()
+      }
+      for (const user of users.value) if (user.invitedBy === was) user.invitedBy = name
+      for (const event of events.value) if (event.actorId === currentUserId.value) event.actorName = name
+    },
+    { immediate: true },
+  )
 
   let nextId = 100
 

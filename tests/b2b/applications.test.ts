@@ -234,9 +234,9 @@ test('revoking takes trade access back and keeps the application, which can be r
 })
 
 test('assigning names a reviewer while it is open; a note is for staff at any time', () => {
-  const assigned = assign(applied(), ' Maja Lindqvist ', 'Ross Paquette', DAY2)
+  const assigned = assign(applied(), ' Maja Lindqvist ', 'Sarah Connor', DAY2)
   assert.equal(assigned.reviewer, 'Maja Lindqvist')
-  assert.deepEqual(assigned.timeline[0], { at: DAY2, actor: 'merchant', by: 'Ross Paquette', text: 'Assigned to Maja Lindqvist' })
+  assert.deepEqual(assigned.timeline[0], { at: DAY2, actor: 'merchant', by: 'Sarah Connor', text: 'Assigned to Maja Lindqvist' })
   assert.equal(assign(assigned, 'Maja Lindqvist', MERCHANT, DAY3), assigned)
   const unassigned = assign(assigned, '', MERCHANT, DAY3)
   assert.equal('reviewer' in unassigned, false)

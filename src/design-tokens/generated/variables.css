@@ -1889,6 +1889,10 @@
   --mp-component-bubble-tailRadius: var(--mp-radius-4);
   --mp-component-bubble-gap: var(--mp-space-6);
   --mp-component-banner-minHeight: 44px;
+  --mp-component-coachmark-width: 320px;
+  --mp-component-coachmark-touchTarget: 44px;
+  --mp-component-coachmark-offset: var(--mp-space-12);
+  --mp-component-coachmark-arrowSize: var(--mp-space-12);
   --mp-component-segmented-radius: var(--mp-radius-full);
   --mp-component-segmented-padding: var(--mp-space-4);
   --mp-component-segmented-height-sm: var(--mp-space-32);

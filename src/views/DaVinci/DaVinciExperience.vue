@@ -10,14 +10,17 @@ import DvOrbCanvas from '@/components/copilot/voice/DvOrbCanvas.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import DvIntentCardList from '@/components/copilot/voice/DvIntentCardList.vue'
 import DvCampaignOnboardingCard from '@/components/copilot/DvCampaignOnboardingCard.vue'
+import DvDashboardTip from '@/components/copilot/DvDashboardTip.vue'
 import DvSetupOnboardingCard from '@/components/copilot/DvSetupOnboardingCard.vue'
 import DvToastStack from '@/components/copilot/DvToastStack.vue'
 import DvToolSteps from '@/components/copilot/DvToolSteps.vue'
+import DvVisitorWelcome from '@/components/copilot/DvVisitorWelcome.vue'
 import DvWidgetDraftCard from '@/components/copilot/DvWidgetDraftCard.vue'
 import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composables/useDaVinciIntents'
 import { geminiHistory, makeId } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
+import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor } from '@/davinci/greeting'
 import { isSignOff } from '@/davinci/phrases'
 import { useDaVinciResponder, type DvAssistantTurn, type DvFlowResponse } from '@/composables/useDaVinciResponder'
 import {
@@ -43,6 +46,7 @@ import { useDaVinciOnboardingStore, type DaVinciInputMode } from '@/stores/useDa
 import { useDaVinciSetupStore, type SetupEntry } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
+import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,6 +154,21 @@ const startShowing = computed(() => audioBlocked.value && !busy.value && !hasThr
 // Muted start keeps the page as it is; the other two cover the mic and message box until the click.
 const mutedStart = computed(() => startShowing.value && startVariant.value === 'muted')
 const startCovers = computed(() => startShowing.value && startVariant.value !== 'muted')
+
+// ── The visitor's name ───────────────────────────────────────────────────────
+// A first visit is asked one thing before Da Vinci speaks: what to call the visitor (DvVisitorWelcome).
+// Not on the guided setup paths: they arrive from a signup, which has already taken the name.
+const plainPath = computed(() => !setupEntry.value && !campaignEntry.value)
+const namePromptOpen = ref(plainPath.value && profile.namePromptNeeded)
+const nameCard = ref<InstanceType<typeof DvVisitorWelcome> | null>(null)
+// Every attempt at the greeting takes a number. One that wakes from an `await` to find a later attempt,
+// or the name card open again, drops out rather than greet by a name that is no longer right.
+let greetRun = 0
+const greetStale = (run: number) => disposed || run !== greetRun || namePromptOpen.value
+// The second click of a double-click on Continue must not land on the mic or a starter that has just
+// appeared under the pointer: the page takes no clicks for a moment after the card closes.
+const settling = ref(false)
+let settleTimer: ReturnType<typeof setTimeout> | null = null
 // Muted start: the greeting writes itself out as a caption while the page waits for its click.
 const typedGreeting = ref('')
 let typeTimer: ReturnType<typeof setInterval> | null = null
@@ -171,9 +190,9 @@ const greetingReady = () =>
 // AutoplayAllowlist, --autoplay-policy flag, Safari per-site Auto-Play, Chrome MEI).
 // While blocked, poll for that grant and greet the moment audio is allowed — zero tap.
 let grantProbeCleanup: (() => void) | null = null
-// Personalized greeting — spoken aloud on open, and captioned on screen.
-// Keep in sync with scripts/bake-greeting.mjs (the baked WAV is keyed by this exact text).
-const greetingText = computed(() => `Hi ${profile.firstName} — welcome to Maropost. I'm Da Vinci, how can I help you?`)
+// Personalized greeting — spoken aloud on open, and captioned on screen. The words are in
+// src/davinci/greeting.ts, shared with the script that records the clip.
+const greetingText = computed(() => greetingFor(profile.firstName))
 // Diagnostic overlay: append ?debug=1 to the URL to see voices / chosen voice
 // (local vs REMOTE) / last TTS lifecycle event / speaking state on the page itself.
 const showDebug = computed(() => route.query.debug === '1')
@@ -181,7 +200,7 @@ const showDebug = computed(() => route.query.debug === '1')
 // version it loaded, whether voice is on, what became of the greeting, whether sound and the microphone
 // are allowed. It used to report only the browser's backup voice, so a working session and a silent one
 // read the same.
-const greetingStatus = ref('not started')
+const greetingStatus = ref(namePromptOpen.value ? 'waiting for a name' : 'not started')
 const debugStatic = {
   browser: typeof navigator === 'undefined' ? '' : describeBrowser(navigator.userAgent),
   // The entry script's hashed file name identifies the build a browser is holding on to.
@@ -576,7 +595,7 @@ function onLiveControl() {
 
 /** After the greeting finishes speaking, drop into the hands-free listen loop. */
 function listenAfterGreeting() {
-  if (disposed) return
+  if (disposed || namePromptOpen.value) return
   // A thread carried over from the drawer no longer keeps the mic closed: whoever opens the voice
   // workspace and is greeted expects to be listened to. (A greeting that is interrupted — by a typed
   // message, say — never reaches here: `speak` only reports the end of speech that finished.)
@@ -595,8 +614,9 @@ function listenAfterGreeting() {
  * (see audioBlocked) so the first click greets the user out loud.
  */
 async function autoGreet() {
-  if (autoStarted) return
+  if (autoStarted || namePromptOpen.value) return // the name card starts the greeting itself, from its click
   autoStarted = true
+  const run = ++greetRun
   if (voice.muted.value) {
     greetingStatus.value = 'skipped — voice is switched off'
     return // respect "Voice off"
@@ -606,15 +626,16 @@ async function autoGreet() {
   // A link opened cold cannot play sound until the page is clicked. Say so at once with a Start button,
   // rather than sitting silent while the probe below times out.
   if (startForced.value || !(await voice.tryUnlockAudio())) {
-    if (!disposed) offerStart()
+    if (!greetStale(run)) offerStart()
     return
   }
   await greetingReady() // let the pre-baked WAV land so the speak is a cache hit
-  if (disposed) return
+  if (greetStale(run)) return
   await voice.playChime('open') // comm channel connects (no-op while autoplay is blocked)
-  if (disposed) return
+  if (greetStale(run)) return
   let becameAudible = false
   voice.speak(greetingText.value, {
+    fallbackText: GUEST_GREETING, // the recorded clip, if the voice service cannot say the name
     onAudible: () => {
       becameAudible = true
       greetingStatus.value = 'playing'
@@ -623,7 +644,7 @@ async function autoGreet() {
     onend: () => {
       if (!becameAudible) return
       greetingStatus.value = 'played'
-      listenAfterGreeting() // only auto-listen if the greeting truly played
+      greetingFinished()
     },
   })
   // If audio never actually began (onAudible / real utterance.onstart), the browser
@@ -634,16 +655,40 @@ async function autoGreet() {
   // Chrome onset (after the voices gate + retry) isn't cut off.
   greetProbe = setTimeout(() => {
     greetProbe = null
-    if (disposed) return
+    if (greetStale(run)) return
     if (!becameAudible && !liveActive.value && messages.value.length === 0) {
       voice.cancelSpeech()
       offerStart()
     }
-  }, 2400) // headroom for the voices gate (≤700ms) + one watchdog retry (450ms) before giving up
+    // Headroom for the voices gate (≤700ms) + one watchdog retry (450ms) before giving up. A greeting by
+    // name has no clip to hand: it comes from the voice service, whose first sound takes about two
+    // seconds, and may fall back to the recorded clip after that.
+  }, greetingText.value === GUEST_GREETING ? 2400 : 5000)
+}
+
+/** The greeting was heard to its end: open the mic, and it is now the moment for the dashboard tip. */
+function greetingFinished() {
+  listenAfterGreeting()
+  tryOpenTip()
+}
+
+/**
+ * Has the greeting's sound ready. The recorded "Hi there" clip is always fetched: it is what a guest
+ * hears, and what stands in when the voice service cannot say a name. A greeting by name is asked of the
+ * voice service ahead of time only while the page waits (`ahead`); straight after the name card it is
+ * streamed instead, which starts sooner than a whole clip arrives.
+ */
+function seedGreeting(ahead: boolean) {
+  const text = greetingText.value
+  const recorded = voice.prefetchSpeech(GUEST_GREETING, GUEST_GREETING_CLIP)
+  greetingPrefetch = text === GUEST_GREETING ? recorded : ahead ? voice.prefetchSpeech(text) : null
 }
 
 /** The browser is holding sound back until a click: show the Start button (see `audioBlocked`). */
 function offerStart() {
+  if (disposed || namePromptOpen.value) return
+  // The page now waits for a click: time to have a greeting by name fetched whole.
+  if (!greetingPrefetch) seedGreeting(true)
   greetingStatus.value = startForced.value
     ? `waiting for the first click (“${startVariant.value}” asked for in the address)`
     : 'held back by the browser — it plays after one click on the page'
@@ -659,6 +704,8 @@ function offerStart() {
 
 /** Muted start: write the greeting out a letter at a time (all at once under reduced motion). */
 function typeGreeting() {
+  stopTyping()
+  typedGreeting.value = ''
   const full = greetingText.value
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     typedGreeting.value = full
@@ -769,33 +816,150 @@ function disarmGestureGreeting() {
 }
 
 /** Start the greeting (gesture-driven or grant-driven): speak it, then listen. */
-async function startGreeting() {
+async function startGreeting({ offerOnBlock = false } = {}) {
+  if (namePromptOpen.value) return
+  const run = ++greetRun
   disarmGestureGreeting()
   disarmGrantReprobe() // one greeting only — a racing grant/statechange must not re-fire it
   voice.unlockAudio() // synchronously within the gesture, before any await
   // The tap did not count with the browser (a scroll ending, say): keep the "Sound is off" line and wait
   // for the next one, rather than greeting in silence.
   if (!(await voice.tryUnlockAudio())) {
-    if (disposed || !audioBlocked.value) return
+    if (greetStale(run)) return
+    if (!audioBlocked.value) {
+      // Straight from the name card (Enter on a keyboard can fail to count): say so and wait for a click.
+      if (offerOnBlock) offerStart()
+      return
+    }
     armGestureGreeting()
     if (!startForced.value) armGrantReprobe()
     return
   }
-  if (disposed) return
+  if (greetStale(run)) return
   stopTyping()
   audioBlocked.value = false
   await greetingReady() // cache-hit the pre-baked WAV instead of streaming
-  if (disposed) return
+  if (greetStale(run)) return
   await voice.playChime('open') // comm channel connects
-  if (disposed) return
+  if (greetStale(run)) return
   captionText.value = greetingText.value // the words on screen too — a room may not hear them
   greetingStatus.value = 'playing (after a click)'
   void voice.speak(greetingText.value, {
+    fallbackText: GUEST_GREETING, // the recorded clip, if the voice service cannot say the name
     onend: () => {
       greetingStatus.value = 'played (after a click)'
-      listenAfterGreeting()
+      greetingFinished()
     },
   })
+}
+
+// ── The name card's two answers, and "Not you?" ──────────────────────────────
+
+/** Continue: the card only sends a name that passed the check; keep it and greet by it. */
+function onNameContinue(name: string) {
+  voice.unlockAudio() // first, and inside the click: this is the browser's leave to play sound
+  if (profile.setName(name)) finishNameStep()
+}
+
+/** Skip for now: a guest, greeted as "there". */
+function onNameSkip() {
+  voice.unlockAudio()
+  profile.skipNamePrompt()
+  finishNameStep()
+}
+
+function finishNameStep() {
+  namePromptOpen.value = false
+  autoStarted = true // the greeting below is this page's one greeting
+  settling.value = true
+  if (settleTimer) clearTimeout(settleTimer)
+  settleTimer = setTimeout(() => {
+    settleTimer = null
+    settling.value = false
+  }, 350)
+  seedGreeting(false)
+  armTip()
+  if (voice.muted.value) {
+    greetingStatus.value = 'skipped — voice is switched off'
+    return // no chime and no open mic for someone who switched voice off
+  }
+  // Same tick as the click: `startGreeting` unlocks sound before its first `await`.
+  void startGreeting({ offerOnBlock: true })
+}
+
+/** "Not you?" / "Add your name": forget the name, stop what is going on, and ask again. */
+function reopenNamePrompt() {
+  greetRun++ // anything in flight drops out
+  endLive()
+  voice.cancelSpeech()
+  disarmGestureGreeting()
+  disarmGrantReprobe()
+  if (greetProbe) clearTimeout(greetProbe)
+  greetProbe = null
+  stopTyping()
+  typedGreeting.value = ''
+  audioBlocked.value = false
+  captionText.value = ''
+  greetingPrefetch = null
+  closeTipForNow()
+  profile.clearName()
+  greetingStatus.value = 'waiting for a name'
+  namePromptOpen.value = true
+  nextTick(() => nameCard.value?.focus())
+}
+
+// ── "New here?": the tip under Go to dashboard ────────────────────────────────
+// Shown once per browser tab, when the greeting ends or six seconds after Da Vinci is on screen,
+// whichever is first. Never over the name card, and not on the guided setup paths. Someone already in a
+// conversation is not shown it either: it is for the visitor who has not found their way in yet.
+const tipOpen = ref(false)
+const dashButton = ref<{ $el: HTMLElement } | null>(null)
+// On a phone the tip hangs over the mic. Where it would cover the centre column, the column starts below
+// it for as long as the tip is open: the bottom edge of the tip, measured once it is on screen.
+const tipClear = ref(0)
+watch(tipOpen, async (open) => {
+  tipClear.value = 0
+  if (!open) return
+  await nextTick()
+  const tip = document.querySelector('.dv-dashboard-tip__card')?.getBoundingClientRect()
+  const column = document.querySelector('.dvx__stage, .dvx__thread-shell')?.getBoundingClientRect()
+  if (tip && column && column.top < tip.bottom && column.right > tip.left) tipClear.value = Math.ceil(tip.bottom)
+})
+let tipTimer: ReturnType<typeof setTimeout> | null = null
+let tipPassed = false
+
+function tryOpenTip() {
+  if (tipOpen.value || tipPassed || disposed || !plainPath.value || namePromptOpen.value || dashboardTipSeen()) return
+  if (hasThread.value) {
+    tipPassed = true
+    return
+  }
+  tipOpen.value = true
+}
+
+/** Da Vinci is on screen: the six seconds start now. */
+function armTip() {
+  if (tipTimer) clearTimeout(tipTimer)
+  tipTimer = setTimeout(() => {
+    tipTimer = null
+    tryOpenTip()
+  }, 6000)
+}
+
+/** The name card is back: the tip goes, without counting as seen, and its six seconds start afresh after. */
+function closeTipForNow() {
+  if (tipTimer) clearTimeout(tipTimer)
+  tipTimer = null
+  tipOpen.value = false
+}
+
+/** "Got it", or Esc. */
+function dismissTip() {
+  const hadFocus = !!(document.activeElement as HTMLElement | null)?.closest('.dv-dashboard-tip')
+  tipOpen.value = false
+  markDashboardTipSeen()
+  // The button that was pressed is gone; the control the tip pointed at is the place to carry on from.
+  if (hadFocus) dashButton.value?.$el.focus()
 }
 
 /** Focal mic tap. While live it interrupts/ends; at rest it either greets-then-listens
@@ -957,6 +1121,7 @@ function newChat() {
 
 /** "Go to dashboard" and Esc leave for the dashboard, the page most people came from, not the Da Vinci landing page. */
 function exitExperience() {
+  markDashboardTipSeen() // going there is what the tip asked for
   router.push({ name: 'Dashboard', params: { accountId: accountId.value } })
 }
 
@@ -965,6 +1130,13 @@ function onKeydown(e: KeyboardEvent) {
   // A Refine / Expand dialog or a menu is open: Esc belongs to it. Vuetify closes overlays from a
   // window listener that runs after this document one, so without this check Esc left the page first.
   if (document.querySelector('.v-dialog.v-overlay--active, .v-menu.v-overlay--active')) return
+  // Before a name is given, Esc does nothing: the card's own two controls are the ways on.
+  if (namePromptOpen.value) return
+  // The tip is the top thing on screen: Esc closes it, and the page stays.
+  if (tipOpen.value) {
+    dismissTip()
+    return
+  }
   // In the message box, Esc clears what was typed, then lets go of the field — it must not leave the page
   // mid-sentence.
   const field = (e.target as HTMLElement | null)?.closest<HTMLInputElement>('.dvx__input')
@@ -983,16 +1155,10 @@ onMounted(() => {
     void refreshDebug()
     debugTimer = setInterval(() => void refreshDebug(), 1000)
   }
-  // Seed the greeting audio from the pre-baked static WAV so it plays INSTANTLY in
-  // the natural Gemini voice on the first gesture (no ~5s synth wait). Falls back to
-  // browser TTS if the asset is missing. The speak paths await this handle (capped).
-  // The WAV was baked for the demo user's exact greeting (scripts/bake-greeting.mjs) —
-  // seeding it under any other name's text would greet fresh signups as "Ross".
-  const bakedGreeting = "Hi Ross — welcome to Maropost. I'm Da Vinci, how can I help you?"
-  greetingPrefetch = voice.prefetchSpeech(
-    greetingText.value,
-    greetingText.value === bakedGreeting ? '/davinci/greeting.wav' : undefined,
-  )
+  // Seed the greeting audio from the recorded WAV so it plays INSTANTLY in the natural voice on the
+  // first gesture (no ~5s synth wait). The speak paths await this handle (capped). With the name card
+  // open the visitor is still "there", so this fetches the recorded clip and nothing by name.
+  seedGreeting(!namePromptOpen.value)
   // Warm the HTTP cache for the session earcons (decode happens on first playChime).
   void fetch('/davinci/chime-open.wav').catch(() => {})
   void fetch('/davinci/chime-close.wav').catch(() => {})
@@ -1050,9 +1216,11 @@ onMounted(() => {
       const response = campaignOnboarding.resume()
       if (response) appendAssistantResponse(response)
     }
-  } else {
+  } else if (!namePromptOpen.value) {
+    armTip()
     void autoGreet() // Returning/general experience keeps the existing hands-free entry.
   }
+  // With the name card open nothing starts here: Continue or Skip does, from inside its click.
 })
 
 // A product hook verified the current setup task while this surface is open
@@ -1076,6 +1244,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
   for (const type of GESTURE_EVENTS) document.removeEventListener(type, unlockOnGesture, true)
   if (greetProbe) clearTimeout(greetProbe)
+  if (tipTimer) clearTimeout(tipTimer)
+  if (settleTimer) clearTimeout(settleTimer)
   if (debugTimer) clearInterval(debugTimer)
   stopTyping()
   disarmGestureGreeting()
@@ -1095,6 +1265,7 @@ onBeforeUnmount(() => {
       <div>version: {{ debugStatic.version }}</div>
       <div>voice: {{ voice.muted.value ? 'OFF — switch it on at the top right' : 'on' }}</div>
       <div>greeting: {{ greetingStatus }}</div>
+      <div>visitor: {{ profile.isGuest ? 'guest' : 'named' }} · name card {{ namePromptOpen ? 'open' : 'closed' }}</div>
       <div>device: {{ debugLive.device }}</div>
       <div>sound: {{ debugLive.sound }}<span v-if="audioBlocked"> · waiting for a click</span></div>
       <div>cloud voice: {{ voice.voiceDebug.value.cloud }} · {{ debugLive.readyClips }} clips ready</div>
@@ -1160,23 +1331,37 @@ onBeforeUnmount(() => {
             {{ voice.muted.value ? 'Voice is off' : 'Voice is on' }}
           </v-tooltip>
         </v-btn>
-        <!-- Says where it goes. It was a bare ×, whose only label was a tooltip a phone never shows. -->
-        <v-btn
-          variant="outlined"
-          size="small"
-          rounded="pill"
-          prepend-icon="layout-dashboard"
-          class="dvx__ghost-btn"
-          @click="exitExperience"
-        >
-          Go to dashboard
-        </v-btn>
+        <!-- Says where it goes. It was a bare ×, whose only label was a tooltip a phone never shows.
+             The "New here?" tip hangs under it, so its two buttons are the next Tab stops. -->
+        <span class="dvx__exit">
+          <v-btn
+            ref="dashButton"
+            variant="outlined"
+            size="small"
+            rounded="pill"
+            prepend-icon="layout-dashboard"
+            class="dvx__ghost-btn"
+            :class="{ 'dvx__ghost-btn--tipped': tipOpen }"
+            @click="exitExperience"
+          >
+            Go to dashboard
+          </v-btn>
+          <DvDashboardTip :open="tipOpen" @open-dashboard="exitExperience" @dismiss="dismissTip" />
+        </span>
       </div>
     </header>
 
     <!-- Centered content over the orb -->
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-    <div class="dvx__center" :class="{ 'dvx__center--thread': hasThread }">
+    <div
+      class="dvx__center"
+      :class="{ 'dvx__center--thread': hasThread && !namePromptOpen, 'dvx__center--tipped': tipClear > 0 }"
+      :style="tipClear > 0 ? { '--dvx-tip-clear': `${tipClear}px` } : undefined"
+      :inert="settling"
+    >
+      <!-- First visit: one question before Da Vinci speaks. Continue or Skip starts the greeting. -->
+      <DvVisitorWelcome v-if="namePromptOpen" ref="nameCard" @continue="onNameContinue" @skip="onNameSkip" />
+
       <section v-if="welcomeVisible" class="dvx__welcome dv-glass-field" aria-labelledby="dvx-welcome-title">
         <div class="dvx__welcome-eyebrow">
           <v-icon size="16">sparkles</v-icon>
@@ -1254,7 +1439,7 @@ onBeforeUnmount(() => {
       </button>
 
       <!-- Conversation thread -->
-      <div v-if="!welcomeVisible && hasThread" class="dvx__thread-shell dv-glass-field">
+      <div v-if="!welcomeVisible && !namePromptOpen && hasThread" class="dvx__thread-shell dv-glass-field">
         <section ref="threadEl" class="dvx__thread" aria-live="polite">
         <div
           v-for="msg in messages"
@@ -1317,7 +1502,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Focal voice control — small mic centered in the orb -->
-      <div v-if="!welcomeVisible && !startCovers" class="dvx__stage">
+      <div v-if="!welcomeVisible && !startCovers && !namePromptOpen" class="dvx__stage">
         <button
           type="button"
           class="dvx__centermic"
@@ -1384,7 +1569,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Text composer (secondary) — type any time -->
-      <div v-if="!welcomeVisible && !startCovers" class="dvx__composer">
+      <div v-if="!welcomeVisible && !startCovers && !namePromptOpen" class="dvx__composer">
         <form class="dvx__inputrow" @submit.prevent="onSend">
           <input
             v-model="inputText"
@@ -1421,6 +1606,20 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
+
+        <!-- Who Da Vinci takes the visitor to be, and the way to change it. The spoken greeting is gone
+             in seconds; this is the one place the name stays on the page. -->
+        <p v-if="plainPath" class="dvx__whoami">
+          <span v-if="!profile.isGuest">Hi {{ profile.firstName }} ·</span>
+          <button
+            type="button"
+            class="mp-link dvx__whoami-btn"
+            :disabled="voice.state.value === 'thinking'"
+            @click="reopenNamePrompt"
+          >
+            {{ profile.isGuest ? 'Add your name' : 'Not you?' }}
+          </button>
+        </p>
       </div>
     </div>
 
@@ -1550,6 +1749,27 @@ onBeforeUnmount(() => {
   transform: scale(0.97);
 }
 
+/* Go to dashboard and the tip that points at it share one positioned box. */
+.dvx__exit {
+  position: relative;
+  display: inline-flex;
+}
+
+/* While the tip is open, the pill it points at draws the eye: a ring that spreads and fades. */
+.dvx__top-actions .dvx__ghost-btn--tipped {
+  animation: dvx-tip-ring 1.8s ease-out infinite;
+}
+
+@keyframes dvx-tip-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--dv-accent) 45%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 var(--mp-space-8) transparent;
+  }
+}
+
 /* ─── Center column ───────────────────────────────────────────────────── */
 .dvx__center {
   position: relative;
@@ -1566,6 +1786,11 @@ onBeforeUnmount(() => {
 .dvx__center--thread {
   justify-content: flex-end;
   padding-bottom: 34px;
+}
+
+/* The "New here?" tip is over the column (a phone): start below it while it is open. */
+.dvx__center--tipped {
+  padding-top: calc(var(--dvx-tip-clear) + var(--mp-component-coachmark-offset));
 }
 
 /* ─── Thread (diffusion field over the orb) ───────────────────────────── */
@@ -1714,6 +1939,32 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: var(--mp-space-16);
+}
+
+/* Who the visitor is taken to be, under the message box: quiet, one line. */
+.dvx__whoami {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-6);
+  margin: 0;
+  color: var(--dv-text-secondary);
+  font-size: var(--mp-fontSize-13);
+}
+
+/* A link that is a button: it reopens the name card, it does not go anywhere. */
+.dvx__whoami-btn {
+  min-height: var(--mp-space-24);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--mp-fontWeight-medium);
+  cursor: pointer;
+}
+
+.dvx__whoami-btn:disabled {
+  color: var(--dv-text-secondary);
+  cursor: default;
 }
 
 /* ─── Stage: focal mic centered in the orb ────────────────────────────────── */
@@ -2091,7 +2342,8 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .dvx__turn,
-  .dvx__centermic--active::after {
+  .dvx__centermic--active::after,
+  .dvx__top-actions .dvx__ghost-btn--tipped {
     animation: none;
   }
 }

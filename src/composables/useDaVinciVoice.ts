@@ -51,6 +51,10 @@ export interface SpeakOptions {
    *  blocked on a cold load, so callers can fall back to a tap-to-start. */
   onAudible?: () => void
   onend?: () => void
+  /** A line whose clip is already held (see `prefetchSpeech`), to play in place of this one when the
+   *  voice service does not answer: the recorded greeting stands in for a greeting by name, so the first
+   *  thing a visitor hears is still Da Vinci's own voice and not the browser's. */
+  fallbackText?: string
 }
 
 const hasWindow = typeof window !== 'undefined'
@@ -939,6 +943,9 @@ async function prefetchSpeech(text: string, url?: string): Promise<void> {
           body: JSON.stringify({ text: key }),
         })
     if (!resp.ok) return
+    // A file that is not there is answered with the app's own page (200, text/html) by the host's
+    // fallback rule. Kept as a clip, it would fail to play and the line would go to the backup voice.
+    if (url && !(resp.headers.get('content-type') ?? '').startsWith('audio/')) return
     const buf = await resp.arrayBuffer()
     if (buf.byteLength) cloudAudioCache.set(key, buf)
   } catch {
@@ -1007,19 +1014,30 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
     setAudioSession('playback')
     // 1. Realistic Gemini cloud voice (cached → instant; first synth ~5s)
     if (cloudTtsEnabled) {
-      const source = cloudAudioCache.has(clean) ? 'ready-made clip' : 'live from the voice service'
+      let source = cloudAudioCache.has(clean) ? 'ready-made clip' : 'live from the voice service'
       noteDebug({ cloud: `speaking (${source})…` })
       cloudWhy = ''
       // "Played" only means the clip was handed to the browser. Sound that a browser is holding back
       // until a click never becomes audible, so the box says which it was.
       let audible = false
-      const outcome = await speakViaCloud(clean, token, {
+      const heard: SpeakOptions = {
         ...opts,
         onAudible: () => {
           audible = true
           opts.onAudible?.()
         },
-      })
+      }
+      let outcome = await speakViaCloud(clean, token, heard)
+      // The voice service did not answer, and the caller named a line it holds a clip of: play that.
+      const standIn = opts.fallbackText?.trim()
+      if (outcome === 'unavailable' && standIn && standIn !== clean && cloudAudioCache.has(standIn)) {
+        const why = cloudWhy || 'no audio came back'
+        const second = await speakViaCloud(standIn, token, heard)
+        if (second !== 'unavailable') {
+          outcome = second
+          source = `recorded clip, because ${why}`
+        }
+      }
       noteDebug({
         cloud:
           outcome === 'cancelled' ? `interrupted (${source})`

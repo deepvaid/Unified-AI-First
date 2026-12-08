@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'shareable-link-visitor-name',
+    date: '2026-12-08',
+    title: 'The link opens on Da Vinci and greets you by name',
+    body: 'The prototype now opens on Da Vinci, which asks a first-time visitor what to call them and uses that name in its greeting, the user menu and the profile. Add ?name=Sarah to a link to greet someone without asking; Not you? changes the name. A "New here?" tip points at Go to dashboard, the way into the application.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'marketplace-sales-channels',
     date: '2026-12-08',
     title: 'Marketplaces are a sales channel type',
