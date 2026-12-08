@@ -1,38 +1,56 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
+import MpOptionCard from '@/components/MpOptionCard.vue'
 import { normalizeVisitorName, visitorNameError } from '@/visitor/visitorName'
 
 /**
- * DvVisitorWelcome — the one thing a first-time visitor is asked before Da Vinci greets them: what to
- * call them. A glass card over the orb, part of the Da Vinci page, not a dialog and not a page of its
- * own. The name is a stranger's, so it is only passed on once it has passed the check in
- * `src/visitor/visitorName.ts`.
+ * DvVisitorWelcome — the first screen of the shared link: what to call the visitor (optional), and how
+ * they want to start: talk to Da Vinci, or open Maropost. A glass card over the orb, part of the Da Vinci
+ * page, not a dialog and not a page of its own. The name is a stranger's, so it is only passed on once it
+ * has passed the check in `src/visitor/visitorName.ts`; an empty field is a guest.
  *
  * Both events are sent from inside the click or the Enter key, with nothing awaited first: a browser
  * lets a page play sound only from within such a gesture, and the greeting is spoken on the back of it.
  */
+const props = withDefaults(defineProps<{
+  /** The name the visitor already gave (a `?name=` link, an earlier visit): filled in, and can be changed. */
+  initialName?: string
+}>(), {
+  initialName: '',
+})
+
 const emit = defineEmits<{
-  /** A name that passed the check, tidied, ready to keep. */
-  continue: [name: string]
-  /** "Skip for now": carry on as a guest. */
-  skip: []
+  /** "Talk to Da Vinci": the name that passed the check, tidied, or null for a guest. */
+  talk: [name: string | null]
+  /** "Open Maropost": the same, then the dashboard. */
+  openApp: [name: string | null]
 }>()
 
 const titleId = useId()
-const name = ref('')
+const questionId = useId()
+const name = ref(props.initialName)
 const error = computed(() => visitorNameError(name.value))
 const kept = computed(() => normalizeVisitorName(name.value))
 const field = ref<{ focus: () => void } | null>(null)
+const talkCard = ref<{ $el: HTMLElement } | null>(null)
 
-function submit() {
-  if (kept.value) emit('continue', kept.value)
+function choose(way: 'talk' | 'openApp') {
+  // Something typed that is not a name: the reason is already under the field; send them back to it.
+  if (error.value) {
+    field.value?.focus()
+    return
+  }
+  if (way === 'talk') emit('talk', kept.value)
+  else emit('openApp', kept.value)
 }
 
+/** The field while there is no name yet; with one, the recommended way in. */
 function focus() {
-  field.value?.focus()
+  if (name.value.trim()) talkCard.value?.$el.focus()
+  else field.value?.focus()
 }
 
-// `autofocus` covers the first paint; this covers the card being shown again ("Not you?").
+// This covers the first paint and the card being shown again ("Not you?").
 onMounted(focus)
 defineExpose({ focus })
 </script>
@@ -40,67 +58,94 @@ defineExpose({ focus })
 <template>
   <section class="dv-visitor-welcome dv-glass-field" :aria-labelledby="titleId">
     <h1 :id="titleId" class="dv-visitor-welcome__title">Welcome to the future of Maropost</h1>
-    <!-- A real form: Enter submits it, also while a name is being composed in an input method. -->
-    <form class="dv-visitor-welcome__form" novalidate @submit.prevent="submit">
+    <!-- A real form: Enter talks to Da Vinci, the recommended way in, also while a name is being composed. -->
+    <form novalidate @submit.prevent="choose('talk')">
       <v-text-field
         ref="field"
         v-model="name"
         label="What should we call you?"
         placeholder="First name"
+        hint="Optional. Da Vinci greets you by name."
+        persistent-hint
         autocomplete="given-name"
         autocapitalize="words"
         spellcheck="false"
-        autofocus
         :error-messages="error ? [error] : []"
         @keydown.esc.prevent="name = ''"
       />
-      <div class="dv-visitor-welcome__actions">
-        <v-btn type="submit" color="primary" variant="flat" :disabled="!kept">Continue</v-btn>
-        <button type="button" class="mp-link dv-visitor-welcome__skip" @click="emit('skip')">Skip for now</button>
-      </div>
     </form>
+
+    <h2 :id="questionId" class="dv-visitor-welcome__question">How would you like to start?</h2>
+    <div class="dv-visitor-welcome__options" role="group" :aria-labelledby="questionId">
+      <MpOptionCard
+        ref="talkCard"
+        title="Talk to Da Vinci"
+        description="Your AI agent for Maropost. Ask how sales are going, out loud or by typing."
+        icon="audio-lines"
+        class="dv-visitor-welcome__option dv-visitor-welcome__option--recommended"
+        @click="choose('talk')"
+      >
+        <!-- Under the words, not beside the title: beside it, the title wrapped at the card's width. -->
+        <v-chip size="x-small" color="primary" variant="tonal" label class="dv-visitor-welcome__tag">Recommended</v-chip>
+      </MpOptionCard>
+      <MpOptionCard
+        title="Open Maropost"
+        description="Go straight to the dashboard and the full application."
+        icon="layout-dashboard"
+        class="dv-visitor-welcome__option"
+        @click="choose('openApp')"
+      >
+        <template #title-append>
+          <v-icon size="16" class="ml-auto dv-visitor-welcome__arrow" aria-hidden="true">arrow-right</v-icon>
+        </template>
+      </MpOptionCard>
+    </div>
   </section>
 </template>
 
 <style scoped>
 /* Sizing only — the frost comes from .dv-glass-field in src/styles/dv-diffusion.css. */
 .dv-visitor-welcome {
-  width: min(var(--mp-component-dialog-width-sm), 92vw);
+  width: min(var(--mp-component-dialog-width-md), 92vw);
   padding: var(--mp-component-card-paddingSpacious);
 }
 
 .dv-visitor-welcome__title {
-  margin: 0 0 var(--mp-space-24);
+  margin: 0 0 var(--mp-component-field-sectionGap);
   /* ink, as on the page's other glass cards */
   color: var(--dv-ink);
   font-size: clamp(var(--mp-fontSize-24), 5vw, var(--mp-fontSize-32));
   font-weight: var(--mp-fontWeight-medium);
-  line-height: 1.15;
+  line-height: var(--mp-lineHeight-tight);
   letter-spacing: var(--mp-letterSpacing-tight);
 }
 
-.dv-visitor-welcome__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-component-field-groupGap);
+.dv-visitor-welcome__question {
+  margin: var(--mp-component-field-sectionGap) 0 var(--mp-space-12);
+  color: var(--dv-ink);
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-semibold);
 }
 
-.dv-visitor-welcome__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-8) var(--mp-space-20);
+/* Side by side while each card has room for its words; stacked on a phone. */
+.dv-visitor-welcome__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--mp-component-toolbar-searchMinWidth)), 1fr));
+  gap: var(--mp-space-12);
 }
 
-/* A link that is a button: it does something here, it does not go anywhere. */
-.dv-visitor-welcome__skip {
-  min-height: var(--mp-component-control-height);
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: var(--mp-fontWeight-medium);
-  cursor: pointer;
+/* The recommended way in carries the accent, so the two cards are not read as equals. */
+.dv-visitor-welcome__option--recommended {
+  border-color: var(--accent-default);
+}
+
+.dv-visitor-welcome__tag {
+  align-self: flex-start;
+  margin-top: var(--mp-space-12);
+}
+
+.dv-visitor-welcome__arrow {
+  color: var(--on-surface-muted);
 }
 
 @media (max-width: 560px) {
