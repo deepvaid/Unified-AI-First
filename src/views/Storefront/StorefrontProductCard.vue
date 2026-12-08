@@ -3,6 +3,8 @@ import { computed, inject } from 'vue'
 import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
+import { plansOfferedTo } from './storefrontTrade'
+import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { hasPriceRange, lowestPrice } from '@/storefront/catalog'
 import { cardClaimBadges, kitContentsLine, kitSaving } from '@/storefront/productContent'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -26,6 +28,8 @@ import { CATEGORY_ICONS, inStock, priceOf, productHandle } from './storefrontCat
 // under its name and, when its parts cost more one by one, what it saves.
 // On a store that shows prices to approved trade buyers only, everyone else gets the
 // card without its price or saving (storefront.trade.pricesShown).
+// A product on a subscription plan says "Subscribe available" when the store's theme asks
+// for that (its purchase options block).
 
 const props = defineProps<{ product: Product }>()
 const storefront = inject(STOREFRONT)!
@@ -53,6 +57,9 @@ const kitSave = computed(() => {
   const saving = kitPrice ? kitSaving(props.product.components ?? [], kitPrice) : null
   return saving ? storefront.formatMoney(saving) : ''
 })
+/** "Subscribe available" on the photo, when the store's theme asks for it and a plan is offered to this shopper. */
+const subscribable = computed(() => !!purchaseOptionsSettings(storefront.theme.value)?.cardBadge
+  && plansOfferedTo(storefront.channel.value.id, props.product.id).length > 0)
 </script>
 
 <template>
@@ -63,6 +70,7 @@ const kitSave = computed(() => {
         <img v-if="image && secondImage" :src="secondImage" alt="" class="sf-card__image sf-card__image--second" loading="lazy">
         <v-icon v-else size="44">{{ CATEGORY_ICONS[product.category] ?? 'package' }}</v-icon>
         <span v-if="!inStock(product)" class="sf-card__tag">Sold out</span>
+        <span v-else-if="subscribable" class="sf-card__tag sf-card__tag--subscribe">Subscribe available</span>
       </span>
       <span v-if="subtitle" class="sf-card__subtitle">{{ subtitle }}</span>
       <span class="sf-card__name">{{ product.name }}</span>
@@ -134,6 +142,13 @@ const kitSave = computed(() => {
   color: var(--sf-on-badge-sold-out, #ffffff);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* The merchant's own badge colours, as for "New" or "Bestseller". */
+.sf-card__tag--subscribe {
+  z-index: 1;
+  background: var(--sf-badge-custom, #f0f0f0);
+  color: var(--sf-on-badge-custom, #121011);
 }
 
 .sf-card__image {

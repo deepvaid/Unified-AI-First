@@ -241,6 +241,7 @@ test('a seeded price is the plan’s price for the product: Electrolytes monthly
   const jacob = vitahealSubscriptions(TODAY).find((c) => c.customer.name === 'Jacob Turner')!
   assert.equal(jacob.product, 'Vitaheal Electrolytes')
   assert.equal(jacob.price, '22.39')
+  assert.equal(jacob.currency, 'USD')
   assert.equal(jacob.plan.name, 'Monthly subscription')
 })
 

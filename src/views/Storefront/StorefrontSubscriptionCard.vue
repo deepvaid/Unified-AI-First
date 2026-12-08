@@ -11,13 +11,14 @@ export type SubscriptionQuestion =
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { localDateKey } from '@/maropay/model'
+import { parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
-import { cancelOpensOn, chargeAmount, dayLabel, failureText, ordersPlaced, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, contractUnitPrice, dayLabel, failureText, ordersPlaced, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
-import { deliverySummary, minimumText, ordinal, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, ordinal, planTitle, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { changesClosed } from '@/subscriptions/settings'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -115,7 +116,10 @@ const alert = computed(() => {
 
 /** What another plan would cost per delivery, at today's price of the variant they hold: what changePlan charges. */
 function priceOn(plan: SubscriptionPlan): Money | null {
-  const unit = product.value ? unitPriceOf(product.value, c.value.variantId, c.value.currency) : null
+  // The variant it holds; a subscription saved without one goes by its SKU, as changePlan charges it.
+  const unit = !product.value ? null : c.value.variantId !== undefined
+    ? unitPriceOf(product.value, c.value.variantId, c.value.currency)
+    : parseDecimal(contractUnitPrice(product.value, c.value), c.value.currency)
   return unit ? pricePerDelivery(unit, plan) : null
 }
 
@@ -201,7 +205,9 @@ function resume(): void {
 function changePlan(): void {
   if (!subscriptions.changePlan(c.value.id, planId.value, 'customer')) return
   const now = latest()
-  emit('done', `Your ${c.value.product} subscription is now on ${now.plan.name}: ${formatMoney(chargeAmount(now))} per delivery, from ${dayLabel(now.nextChargeOn!)}.`)
+  // A delivery option keeps its plan's name: what changed is how often it comes.
+  const what = now.plan.byFrequency ? `now comes ${deliverySummary(now.plan)}` : `is now on ${now.plan.name}`
+  emit('done', `Your ${c.value.product} subscription ${what}: ${formatMoney(chargeAmount(now))} per delivery, from ${dayLabel(now.nextChargeOn!)}.`)
 }
 
 const qtyValid = computed(() => Number.isInteger(qty.value) && qty.value >= 1 && qty.value <= MAX_QTY)
@@ -348,8 +354,9 @@ function cancel(): void {
         <label v-for="plan in subscriptions.plansToChangeTo(c)" :key="plan.id" class="sf-sub__choice">
           <input v-model="planId" type="radio" :name="`${ids}-plan`" :value="plan.id">
           <span>
-            <strong>{{ plan.name }}</strong>
-            <span class="sf-muted">{{ deliverySummary(plan) }}<template v-if="priceOn(plan)"> · {{ formatMoney(priceOn(plan)!) }} per delivery</template><template v-if="minimumOn(plan)"> · {{ minimumOn(plan) }}</template></span>
+            <strong>{{ planTitle(plan) }}</strong>
+            <!-- A delivery option's name already says how often it comes. -->
+            <span class="sf-muted"><template v-if="!plan.optionOf">{{ deliverySummary(plan) }}</template><template v-if="priceOn(plan)">{{ plan.optionOf ? '' : ' · ' }}{{ formatMoney(priceOn(plan)!) }} per delivery</template><template v-if="minimumOn(plan)"> · {{ minimumOn(plan) }}</template></span>
           </span>
         </label>
       </fieldset>

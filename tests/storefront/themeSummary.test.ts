@@ -89,7 +89,7 @@ test('applying Northfold to Vitaheal says what is replaced, what changes, what s
   assert.deepEqual(lines.slice(-2), ['Orders already placed stay. The cart is emptied.', 'Restore original store puts this store back as it started.'])
 })
 
-test('applying Vitaheal to a blank USD store adds its products and plans, and says nothing about prices', () => {
+test('applying Vitaheal to a blank USD store adds its products and plans, and says nothing about prices: both are in US dollars', () => {
   const blank: StoreFacts = { name: 'Test Garage', blank: true, products: 0, currency: 'USD', activePlans: 0, runs: null, broughtPlans: 0, subscribers: 0, sizeCharts: 0 }
   const theme = factsOf('vitaheal')
   const lines = applySummary(blank, theme)
@@ -98,8 +98,9 @@ test('applying Vitaheal to a blank USD store adds its products and plans, and sa
   assert.match(lines[2]!, /campaigns? and \d+ search rules? are added\.$/)
   assert.ok(!lines.some((line) => line.includes('replace') || line.includes('not kept')), lines.join('\n'))
   assert.equal(lines.at(-1), 'Restore original store makes this store blank again.')
-  // Vitaheal sells in US dollars since 2026-11-26. A theme in another currency is the test above, on made-up facts.
-  assert.ok(!lines.some((line) => line.startsWith('Prices')), lines.join('\n'))
+  // Since seed 3 Vitaheal sells in US dollars, as the blank store does.
+  assert.equal(theme.currency, 'USD')
+  assert.ok(!lines.some((line) => line.startsWith('Prices change')), lines.join('\n'))
   assert.ok(lines.includes(`Vitaheal’s ${countWord(theme.plans)} subscription plans are added.`))
   assert.ok(!lines.some((line) => line.includes('switch off')))
 })

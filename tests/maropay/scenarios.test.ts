@@ -68,7 +68,7 @@ test('stored state from another account, another version or garbage is ignored',
   assert.equal(parseState(JSON.stringify(state), '2000291', NOW), null)
   assert.equal(parseState(JSON.stringify({ ...state, version: 2 }), '2000290', NOW), null)
   assert.equal(parseState('{not json', '2000290', NOW), null)
-  assert.equal(storageKey('2000290'), 'mp.maropay.v1:2000290')
+  assert.equal(storageKey('2000290'), 'mp.maropay.v2:2000290')
 })
 
 test('M05 keeps the previous processor’s history out of Maropay balances and payouts', () => {

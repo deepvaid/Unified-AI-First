@@ -45,12 +45,12 @@ const ftpFile = ref('')
 // ── Step 2 — Mapping ────────────────────────────────────────────────────
 const productFields = ['Name', 'SKU', 'Price', 'Cost Price', 'Inventory', 'Brand', 'Category', 'Description', 'Do not import']
 const fieldMappings = ref([
-  { csvCol: 'product_name', sample: 'Wireless Earbuds Pro', field: 'Name' },
+  { csvCol: 'product_name', sample: 'Halocap Urban Helmet - Sage', field: 'Name' },
   { csvCol: 'sku_code', sample: 'SKU-45012', field: 'SKU' },
-  { csvCol: 'unit_price', sample: '129.00', field: 'Price' },
+  { csvCol: 'unit_price', sample: '64.99', field: 'Price' },
   { csvCol: 'stock_qty', sample: '340', field: 'Inventory' },
-  { csvCol: 'supplier', sample: 'Acme Corp', field: 'Brand' },
-  { csvCol: 'category', sample: 'Electronics', field: 'Category' },
+  { csvCol: 'supplier', sample: 'Halocap', field: 'Brand' },
+  { csvCol: 'category', sample: 'Helmets', field: 'Category' },
 ])
 
 // ── Step 3 — Update Option ──────────────────────────────────────────────

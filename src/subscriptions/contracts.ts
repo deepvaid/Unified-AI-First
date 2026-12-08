@@ -17,9 +17,9 @@
 import { fromDecimal, money, toDecimal } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
 import { MAX_QTY } from '../storefront/cart.ts'
-import { totalStock } from '../storefront/catalog.ts'
-import type { StockVariant } from '../storefront/catalog.ts'
-import { deliverySummary, linePlan, nextChargeDate, pricePerDelivery, stepLabel } from './plans.ts'
+import { lowestPrice, totalStock } from '../storefront/catalog.ts'
+import type { CatalogProduct, StockVariant } from '../storefront/catalog.ts'
+import { deliverySummary, intervalLabel, linePlan, nextChargeDate, pricePerDelivery, stepLabel } from './plans.ts'
 import type { LinePlan, RenewalStep, SubscriptionPlan } from './plans.ts'
 
 export type ContractStatus = 'Active' | 'Paused' | 'Cancelled' | 'Payment failed'
@@ -81,6 +81,7 @@ export interface SubscriptionContract {
   customer: { name: string; email: string; address?: ContractAddress }
   productId: number | null
   product: string
+  /** The variant bought (its SKU), or the product's own for a product without a choice. */
   sku: string
   /** The variant the shopper chose, and its title then ("Lemon & Ginger"). Absent: the product had no choice to make. */
   variantId?: number
@@ -430,6 +431,21 @@ export function resume(contract: SubscriptionContract, today: string, actor: Con
   return withEvent(contract, { status: 'Active', nextChargeOn: next }, { date: today, actor, text: `Resumed. Next charge ${dayLabel(next)}` })
 }
 
+/** A product as `contractUnitPrice` reads it. A commerce `Product` satisfies it. */
+export interface ContractProduct extends Pick<CatalogProduct, 'publishStatus' | 'price'> {
+  detail?: { variantsList: { sku: string; price: string }[] }
+}
+
+/**
+ * What one of the subscription's product costs today, as a decimal string: the
+ * variant it was bought on (by SKU), so a plan change keeps the shopper's Can or
+ * Starter Pack, else the product's lowest price, as a plan without a choice is sold.
+ */
+export function contractUnitPrice(product: ContractProduct, contract: Pick<SubscriptionContract, 'sku'>): string {
+  const bought = product.detail?.variantsList.find((v) => v.sku === contract.sku && Number.isFinite(Number.parseFloat(v.price)))
+  return bought?.price ?? lowestPrice(product)
+}
+
 /**
  * Moves the subscription to another plan of the same product, at that plan's price
  * for the product's unit price today, renewing as `renewal` when the new plan has a
@@ -446,8 +462,14 @@ export function changePlan(
   const agreed = contract.plan.minOrders
   const min = (agreed ?? 0) > 1 || (plan.minOrders ?? 0) <= 1 ? agreed : ordersPlaced(contract) + plan.minOrders!
   const next: LinePlan = min !== undefined ? { ...terms, minOrders: min } : terms
+  // Two delivery options of one plan share its name: what changed is how often it comes.
+  const sameLabel = !!contract.plan.byFrequency && !!plan.optionOf && contract.plan.name === plan.name
   return withEvent(setSkipped(contract, []), { plan: next, price: toDecimal(pricePerDelivery(unit, plan)) }, {
-    date: today, actor, text: `Plan changed from ${contract.plan.name} to ${plan.name} (${deliverySummary(plan)})`,
+    date: today,
+    actor,
+    text: sameLabel
+      ? `Delivery changed from ${intervalLabel(contract.plan)} to ${intervalLabel(plan)}`
+      : `Plan changed from ${contract.plan.name} to ${plan.name} (${deliverySummary(plan)})`,
   })
 }
 

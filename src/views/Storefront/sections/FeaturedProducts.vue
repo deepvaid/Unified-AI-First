@@ -40,7 +40,7 @@ const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
 
 const handle = computed(() => text(props.section.settings, 'collection', 'all'))
-const count = computed(() => Math.min(8, Math.max(1, num(props.section.settings, 'productCount', 4))))
+const count = computed(() => Math.min(12, Math.max(1, num(props.section.settings, 'productCount', 4))))
 const carousel = computed(() => text(props.section.settings, 'layout') === 'Carousel')
 const grid = computed(() => gridSettings(storefront.theme.value?.templates.collection))
 const quickAddOn = computed(() => grid.value.quickAdd)
@@ -127,8 +127,9 @@ onBeforeUnmount(() => resizes?.disconnect())
       :accent-words="text(section.settings, 'accentWords')"
     >
       <div class="sfp__tools">
+        <!-- "View all Our range": the space is an interpolation, as the template drops a space that starts the span. -->
         <StorefrontAnchor :href="`/collections/${handle}`" class="sfs__more">
-          View all<span class="sfs-hidden"> {{ title }}</span>
+          View all{{ ' ' }}<span class="sfs-hidden">{{ title }}</span>
           <v-icon size="18" aria-hidden="true">arrow-right</v-icon>
         </StorefrontAnchor>
         <template v-if="carousel && !(atStart && atEnd)">

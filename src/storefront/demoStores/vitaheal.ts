@@ -17,26 +17,51 @@ import type { ThemeSection } from '../themeSections.ts'
 import type { DemoStoreBlueprint, InstallContext, StoreSnapshot } from './types.ts'
 
 const SLOT = 2
+/**
+ * The library version. 2.0 since the second feedback round (2026-11-25): the Lumos look on
+ * the sections drawing.
+ */
+const VERSION = '2.0'
+/**
+ * 2 since the eight products added after the second review (2026-11-25): a browser that saved
+ * the store at seed 1 is seeded again on its next start (useDemoStores reseedStale), so it sells
+ * all sixteen. That reseed puts back the products, plans, store campaigns, search rules, chatbot
+ * settings and the theme the store started with (a copy of it stays, as a draft); orders,
+ * subscribers, chats, announcement emails, the chatbot's on/off, the Merchandise Cloud
+ * connection and the cart stay. The store then records seed 2 (tests/storefront/vitahealReseed.test.ts).
+ *
+ * 3 since the store moved to US dollars (2026-11-25): the same reseed reaches a browser at seed 1
+ * or 2. Both held the store in kronor, so that reseed also puts back the store's history as a
+ * restore does and empties the cart (MARKET_CHANGED_AT). Orders stay as they were placed.
+ *
+ * 4 since the fast-track work was merged in (2026-12-08): each product's label, stars, reviews
+ * and claim badges, the Unwind starter kit and its two refills, the renewal rule and minimum on
+ * the 3-month supply, and the reworded subscription copy reach a browser at seeds 1 to 3.
+ */
+const SEED_VERSION = 4
+/** The seed from which the store sells in US dollars; seeds 1 and 2 sold in kronor. */
+const MARKET_CHANGED_AT = 3
 const HOME_DOMAIN = VITAHEAL_CHANNEL.webStore!.domain
 /** When the seed was written: the theme's publish date and the collections' last update. */
 const SEEDED_AT = '2026-11-16T09:00:00Z'
 
 /** The store as seeded on its own channel. */
 function homeSnapshot(ctx: InstallContext): StoreSnapshot {
-  const market = { currency: VITAHEAL_CHANNEL.webStore!.currency!, locale: VITAHEAL_CHANNEL.webStore!.locale }
+  // No locale: prices read "$39.99", and receipts keep US dates.
+  const market = { currency: VITAHEAL_CHANNEL.webStore!.currency! }
   const products = vitahealProducts()
   return {
     theme: {
       id: `theme-${ctx.prefix}`,
       name: 'Vitaheal',
-      version: '1.0',
+      version: VERSION,
       publishedAt: SEEDED_AT,
       styles: { ...VITAHEAL_THEME_STYLES },
       templates: VITAHEAL_THEME_TEMPLATES,
     },
     market,
     products,
-    collections: VITAHEAL_COLLECTIONS.map((c, i) => ({ id: ctx.ids.collection(i + 1), title: c.title, productCount: c.productCount, updatedAt: SEEDED_AT })),
+    collections: VITAHEAL_COLLECTIONS.map((c, i) => ({ id: ctx.ids.collection(i + 1), title: c.title, productCount: c.productCount, updatedAt: SEEDED_AT, description: c.description })),
     chrome: VITAHEAL_CHROME,
     menus: VITAHEAL_MENUS,
     content: VITAHEAL_CONTENT,
@@ -177,7 +202,8 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
 export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
   id: 'vitaheal',
   slot: SLOT,
-  seedVersion: 1,
+  seedVersion: SEED_VERSION,
+  marketChangedAt: MARKET_CHANGED_AT,
   homeChannel: {
     ...VITAHEAL_CHANNEL,
     webStore: { ...VITAHEAL_CHANNEL.webStore!, blueprint: { original: 'vitaheal', slot: SLOT } },
@@ -188,15 +214,16 @@ export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
     // VITAHEAL_CUSTOMERS_LIST_ID (useCdpEntities) and VITAHEAL_CAMPAIGN_CONTENT_ID (useContent).
     audienceListId: 901,
     announcementContentId: 9001,
-    timezone: 'Europe/Stockholm',
+    timezone: 'America/New_York',
   },
   photoDir: VITAHEAL_PHOTO_DIR,
+  // The sections product page lets the shopper pick a format or flavour (it opens on the cheapest).
   capabilities: { subscriptions: true, variantPicker: true, sizeGuide: false, vehicleFitment: false },
   card: {
     name: 'Vitaheal',
-    version: '1.0',
+    version: VERSION,
     kind: 'Health and wellness',
-    description: 'Navy on white with Figtree. A supplements store priced in US dollars, with subscribe-and-save plans, stories and shop-by-goal tiles.',
+    description: 'A supplements store on subscription, in US dollars: Inter, uppercase headings, boxed product cards and a mega menu by goal.',
     thumbnail: `${VITAHEAL_PHOTO_DIR}/theme.jpg`,
   },
   industry: 'health',

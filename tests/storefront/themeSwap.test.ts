@@ -53,6 +53,7 @@ const NF = 'northfold-demo'
 const TQ = 'torqline-demo'
 const LM = 'lumos-demo'
 const AU = 'aurora-demo'
+const DB = 'daybloom-demo'
 const HV = 'hallonvik-demo'
 const GARAGE = 'test-garage'
 const today = () => localDateKey(Date.now())
@@ -61,6 +62,15 @@ const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const keptKeys = () => [...memory.keys()].filter((key) => key.startsWith('mp.')).sort()
 const savedBrowser = () => Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
+/**
+ * Since Vitaheal's seed version 2 (eight more products, 2026-11-25) a browser's first start
+ * seeds Vitaheal again and records the version it holds (useDemoStores reseedStale); a restore
+ * clears it and writes it again. It names the theme the store started with: no theme is applied.
+ * Vitaheal is at seed 3 since it moved to US dollars (the same day), and at seed 4 since the
+ * fast-track work was merged in (2026-12-08).
+ */
+const VH_SEED = 'mp.vitaheal-demo.installed.v1'
+const seedRecord = () => JSON.parse(memory.get(VH_SEED) ?? 'null') as { blueprintId: string; seedVersion: number } | null
 
 function startApp(saved: Record<string, string> = {}) {
   memory.clear()
@@ -99,7 +109,7 @@ function storeOf(app: App, channelId: string) {
   })
 }
 
-const STORES = [VH, NF, TQ, LM, AU, HV]
+const STORES = [VH, NF, TQ, LM, AU, DB, HV]
 const everyStoreOf = (app: App, ids = STORES) => Object.fromEntries(ids.map((id) => [id, storeOf(app, id)]))
 
 function createGarage(app: App, theme: DemoStoreId | null = 'torqline', merchandiseConnected = false) {
@@ -147,7 +157,10 @@ for (const storeId of [...STORES, GARAGE]) {
       await settle()
       assert.deepEqual(storeOf(app, storeId), before)
       assert.deepEqual(everyStoreOf(app, others), othersBefore)
-      assert.ok(!keptKeys().some((key) => key.includes(`${storeId}.`) && !key.endsWith('created-stores.v1')), keptKeys().join())
+      // Nothing of the store is kept, but Vitaheal's record of the seed it holds (its own theme, not an applied one).
+      const kept = keptKeys().filter((key) => key.includes(`${storeId}.`) && !key.endsWith('created-stores.v1'))
+      assert.deepEqual(kept, storeId === VH ? [VH_SEED] : [], keptKeys().join())
+      if (storeId === VH) assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
     })
   }
 }
@@ -179,8 +192,8 @@ test('a store made from a theme is last in the list, a copy of that theme in its
   assertRuns(app, GARAGE, 'torqline')
   // Its own block: store slot 10 (past the merchant window, so plus 1,000,000), Torqline's digit 4.
   assert.ok(app.commerce.products.filter((p) => p.channelIds?.includes(GARAGE)).every((p) => p.id > 1_104_000 && p.id < 1_105_000))
-  // Only the store itself is saved; its parts follow their seed until changed.
-  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY])
+  // Only the store itself is saved (and Vitaheal's seed version); its parts follow their seed until changed.
+  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY, VH_SEED])
   const garage = storeOf(app, GARAGE)
   const demos = everyStoreOf(app)
 
@@ -189,7 +202,7 @@ test('a store made from a theme is last in the list, a copy of that theme in its
   assert.equal(again.channels.channels.at(-1)?.id, GARAGE)
   assert.deepEqual(storeOf(again, GARAGE), garage)
   assert.deepEqual(everyStoreOf(again), demos)
-  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY])
+  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY, VH_SEED])
 })
 
 test('a blank store has nothing until a theme is applied, and a restore makes it blank again', async () => {
@@ -229,6 +242,7 @@ test('a store made connected to Merchandise Cloud stays connected after a reload
 
 test('deleting a store made here removes everything of it from the app and this browser; the demo stores stay as they are', async () => {
   const app = startApp()
+  await settle()
   const demos = everyStoreOf(app)
   createGarage(app, 'vitaheal')
   await settle()
@@ -251,7 +265,7 @@ test('deleting a store made here removes everything of it from the app and this 
   assert.deepEqual(everyStoreOf(app), demos)
 
   // Gone after a reload too. Its id and slot are never used again here: what the app keeps by store id stays with the deleted store.
-  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY])
+  assert.deepEqual(keptKeys(), [CREATED_STORES_KEY, VH_SEED])
   const again = startApp(savedBrowser())
   await settle()
   assert.equal(again.channels.channels.some((c) => c.id === GARAGE), false)
@@ -346,6 +360,7 @@ test('publishing a copy takes the theme it was copied from off the store; applyi
 
 test('a plan the merchant made stays listed, switched off, while another theme runs; a restore removes it', async () => {
   const app = startApp()
+  await settle()
   const seeded = storeOf(app, VH)
   const own = app.subscriptions.plans.filter((plan) => plan.channelId === VH)
   const made = app.subscriptions.createPlan(VH, { ...own[0]!, name: 'Merchant plan', isDefault: false })
@@ -427,8 +442,8 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   const products = app.commerce.products.filter((p) => p.channelIds?.includes(VH)).length
   const lines = app.demoStores.applyPreview(VH, 'northfold')
   assert.ok(lines.includes(`20 products replace the ${products} in this store.`), lines.join('\n'))
-  // Every demo store sells in US dollars (Vitaheal since 2026-11-26), so no theme changes a demo store's prices.
-  assert.ok(!lines.some((line) => line.startsWith('Prices')), lines.join('\n'))
+  // Since seed 3 Vitaheal sells in US dollars, as Northfold does: nothing is said about prices.
+  assert.ok(!lines.some((line) => line.startsWith('Prices change')), lines.join('\n'))
   assert.ok(lines.some((line) => /subscription plans are paused, so no one new can subscribe; its \w+ subscribers keep their subscriptions\.$/.test(line)), lines.join('\n'))
   assert.ok(lines.includes('The chatbot answers as a clothing store.'))
 
@@ -438,7 +453,9 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   await settle()
   assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
   assert.equal(app.demoStores.restoreFacts(VH)?.applied, 'Torqline')
-  assert.ok(!app.demoStores.restorePreview(VH)?.lines.some((line) => line.startsWith('Prices')))
+  // Torqline is in US dollars too, so a restore does not change the prices' currency either.
+  assert.equal(app.demoStores.restoreFacts(VH)?.pricesBackTo, undefined)
+  assert.ok(!app.demoStores.restorePreview(VH)?.lines.some((line) => line.startsWith('Prices go back')))
   // Vitaheal is seeded without Merchandise Cloud: search waits for it, and a restore disconnects a store connected since.
   assert.ok(app.demoStores.applyPreview(VH, 'northfold').includes('Search works once this store connects to Merchandise Cloud.'))
   app.channels.connectMerchandising(ACCOUNT, VH)

@@ -5,12 +5,14 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
+import { parseDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
-import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, failureText, ordersPlaced, rescheduleError } from '@/subscriptions/contracts'
+import { lineVariantText } from '@/storefront/shopperOrders'
+import { allowedActions, cancelOpensOn, chargeAmount, contractUnitPrice, dayLabel, failureText, ordersPlaced, rescheduleError } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
-import { deliverySummary, nextChargeDate, ordinal, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
+import { deliverySummary, nextChargeDate, ordinal, planTitle, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -46,6 +48,10 @@ const stores = useProductStores(accountId).stores
 const store = computed(() => stores.value.find((s) => s.id === contract.value?.channelId))
 const product = computed(() => commerce.products.find((p) => p.id === contract.value?.productId))
 const price = computed(() => (contract.value ? formatStorePrice(chargeAmount(contract.value), store.value?.webStore?.locale) : ''))
+/** The choice it was bought in, as an order line reads it ("Can"); empty when it had none. */
+const choice = computed(() => (contract.value?.variantTitle
+  ? lineVariantText(product.value, { sku: contract.value.sku, variantTitle: contract.value.variantTitle })
+  : ''))
 
 function can(action: ContractAction): boolean {
   return !!contract.value && allowedActions(contract.value).includes(action)
@@ -106,7 +112,7 @@ const failure = computed(() => {
 const address = computed(() => {
   const a = contract.value?.customer.address
   if (!a) return []
-  // A US address reads "Minneapolis, MN 55401"; one without a state, "112 21 Stockholm".
+  // An address with a state reads "San Francisco, CA 94105"; one without (Sweden) "114 51 Stockholm", as it is written there.
   const place = a.region ? `${a.city}, ${[a.region, a.postalCode].filter(Boolean).join(' ')}` : [a.postalCode, a.city].filter(Boolean).join(' ')
   return [a.line1, place, a.country].filter(Boolean)
 })
@@ -160,10 +166,16 @@ const planDrawer = ref(false)
 const newPlanId = ref('')
 const otherPlans = computed(() => (contract.value ? subscriptions.plansToChangeTo(contract.value) : []))
 const planOptions = computed(() => otherPlans.value.map((plan) => {
-  // The variant they hold, as changePlan charges it.
-  const unit = product.value && contract.value ? unitPriceOf(product.value, contract.value.variantId, contract.value.currency) : null
+  // Priced on the variant it holds, as the change itself is (a subscription saved without one, by its SKU).
+  const unit = product.value && contract.value
+    ? contract.value.variantId !== undefined
+      ? unitPriceOf(product.value, contract.value.variantId, contract.value.currency)
+      : parseDecimal(contractUnitPrice(product.value, contract.value), contract.value.currency)
+    : null
   const each = unit ? formatStorePrice(pricePerDelivery(unit, plan), store.value?.webStore?.locale) : null
-  return { title: plan.name, value: plan.id, subtitle: each ? `${deliverySummary(plan)} · ${each} per delivery` : deliverySummary(plan) }
+  // A delivery option is named by how often it comes, so its second line is the price alone.
+  const parts = [plan.optionOf ? '' : deliverySummary(plan), each ? `${each} per delivery` : ''].filter(Boolean)
+  return { title: planTitle(plan), value: plan.id, subtitle: parts.join(' · ') }
 }))
 
 function openPlan(): void {
@@ -447,8 +459,11 @@ function confirmCancel(): void {
               <v-icon v-else size="20">package</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <RouterLink v-if="product" :to="{ name: 'ProductEdit', params: { accountId, productId: product.id } }" class="mp-link text-body-2 font-weight-medium">{{ contract.product }}</RouterLink>
-              <p v-else class="text-body-2 font-weight-medium mb-0">{{ contract.product }}</p>
+              <p class="text-body-2 font-weight-medium mb-0">
+                <RouterLink v-if="product" :to="{ name: 'ProductEdit', params: { accountId, productId: product.id } }" class="mp-link">{{ contract.product }}</RouterLink>
+                <template v-else>{{ contract.product }}</template>
+                <template v-if="choice"> · {{ choice }}</template>
+              </p>
               <p class="text-caption text-medium-emphasis mb-0">
                 {{ contract.sku }}<template v-if="contract.variantTitle"> · {{ contract.variantTitle }}</template> · {{ contract.plan.name }}<template v-if="contract.qty > 1"> · {{ contract.qty }} per delivery</template>
               </p>
@@ -504,7 +519,7 @@ function confirmCancel(): void {
       </template>
     </MpFormDrawer>
 
-    <MpFormDrawer v-model="planDrawer" title="Change plan" :subtitle="`${contract.customer.name} · ${contract.product}`" size="sm">
+    <MpFormDrawer v-model="planDrawer" title="Change plan" :subtitle="[contract.customer.name, contract.product, choice].filter(Boolean).join(' · ')" size="sm">
       <MpFormGrid>
         <v-select
           v-model="newPlanId"

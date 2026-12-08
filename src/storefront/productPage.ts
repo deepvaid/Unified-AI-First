@@ -322,6 +322,9 @@ const SOURCE_WORDS: Record<string, RowSource> = {
   'fabric-care': 'fabric-care',
   'fabric-and-care': 'fabric-care',
   care: 'fabric-care',
+  facts: 'facts',
+  'product-facts': 'facts',
+  'supplement-facts': 'facts',
   specs: 'specs',
   specifications: 'specs',
   fitment: 'fitment',
@@ -329,8 +332,6 @@ const SOURCE_WORDS: Record<string, RowSource> = {
   compatibility: 'fitment',
   'vehicle-compatibility': 'fitment',
   warranty: 'warranty',
-  facts: 'facts',
-  'supplement-facts': 'facts',
   ingredients: 'ingredients',
   'other-ingredients': 'ingredients',
   directions: 'directions',
@@ -398,9 +399,12 @@ function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
  * The rows under the buy box, in the template's order. A row with nothing to say
  * for this product is left out (a fit row without a fit note or a size guide, a
  * specifications row for a product without specs, a facts row for a product without
- * a facts panel, say). A product-detail section without rows gets the description,
- * then a supplement's facts, ingredients, directions, warnings and FAQ, each only when
- * the product has it. `vehicle` marks the shopper's rows in a part's compatibility table.
+ * facts, say), and so is a row set to show only on products sold on a plan (`plansOnly`:
+ * "How subscriptions work") unless `hasPlans` says a plan offers this one. A facts row shows
+ * a supplement's facts panel; a product without one shows its facts as a table of label and
+ * value (its `specs`). A product-detail section without rows gets the description, then a
+ * supplement's facts, ingredients, directions, warnings and FAQ, each only when the product
+ * has it. `vehicle` marks the shopper's rows in a part's compatibility table.
  *
  * A specifications row shows every spec, unless the template splits them: a row whose
  * `labels` setting names some ("Allergens, May contain") shows those, in that order, and
@@ -410,13 +414,14 @@ function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
 export function productRows(
   blocks: readonly RowBlock[] | undefined,
   product: RowProduct,
-  opts: { sizeGuide: boolean; vehicle?: Vehicle | null },
+  opts: { sizeGuide: boolean; vehicle?: Vehicle | null; hasPlans?: boolean },
 ): ProductRow[] {
   const rows = (blocks ?? []).filter((block) => block.kind === 'collapsible-row')
   const wanted: RowBlock[] = rows.length ? rows : DEFAULT_ROWS
   const detail = product.detail ?? {}
   const claimed = new Set(wanted.filter((block) => rowSource(block.settings.source ?? block.settings.content) === 'specs').flatMap(specLabelsOf))
   return wanted.flatMap((block): ProductRow[] => {
+    if (block.settings.plansOnly === true && !opts.hasPlans) return []
     const source = rowSource(block.settings.source ?? block.settings.content)
     const written = typeof block.settings.title === 'string' ? block.settings.title.trim() : ''
     const row: ProductRow = {
@@ -466,6 +471,14 @@ export function productRows(
         break
       case 'facts':
         row.supplementFacts = supplementFactsOf(detail.supplementFacts)
+        // Without a facts panel, a template's facts row shows the product's facts as a table of
+        // label and value (Daybloom's), "Product facts". The default rows show a panel only.
+        if (!row.supplementFacts && rows.length) {
+          row.specs = (detail.specs ?? [])
+            .map((spec) => ({ label: spec.label.trim(), value: spec.value.trim() }))
+            .filter((spec) => spec.label && spec.value)
+          if (!written) row.title = 'Product facts'
+        }
         break
       case 'ingredients':
         row.paragraphs = paragraphsOf(detail.ingredients)

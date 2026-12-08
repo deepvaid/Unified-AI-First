@@ -1,7 +1,7 @@
 # Hallonvik demo: the walkthrough script
 
 For a sales person showing the Hallonvik Candy (demo) store to a prospect that wholesales candy to
-retailers, such as Candy People. About 5 minutes live, plus whatever they ask to see. A film of
+retailers. About 5 minutes live, plus whatever they ask to see. A film of
 about four minutes follows the steps below (`npm run build`, then
 `npm run demo:film -- --film=hallonvik` makes `output/demo-video/hallonvik.mp4`), so you can play
 it or do the same steps live. It applies as a new shop, as in steps 4 and 5.
@@ -79,7 +79,7 @@ says so, with the store's welcome message and **Quick order**.
 
 ## What not to promise
 
-Candy People asked about these. None is part of this demo; if asked, say so.
+Candy wholesalers have asked about these. None is part of this demo; if asked, say so.
 
 - **EDI:** orders sent from a retailer's own system. Orders come in through the store, Quick order or
   a draft order your team keys in.

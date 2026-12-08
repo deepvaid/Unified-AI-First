@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useContactsStore } from '@/stores/useContacts'
 
 // ── Contact Lists ──────────────────────────────────────────────────────────────
 
@@ -39,8 +40,8 @@ export interface CdpList {
 
 /** Brand options, seeded from the source account. */
 export const LIST_BRANDS: string[] = [
-  'BSLN- SMS', 'Airpel- SMS', 'Acer', 'benQ', 'yg',
-  'Test-Adidas', 'Calvin Klein', 'Uniqlo', 'Cockatoo', 'H&M',
+  'Scooter Village — SMS', 'Village Workshop — SMS', 'Scooter Village', 'Village Workshop', 'Village Rentals',
+  'Village Trade', 'Village Rewards', 'Village Events', 'Village Kids', 'Village Outlet',
 ]
 
 /** Language options, in source order. */
@@ -165,18 +166,23 @@ export const TORQLINE_CUSTOMERS_LIST_ID = 904
 export const LUMOS_CUSTOMERS_LIST_ID = 905
 /** The Aurora Outdoor (demo) store's customers: who its campaigns are announced to (src/storefront/demoStores/aurora.ts). */
 export const AURORA_CUSTOMERS_LIST_ID = 906
+/** The list a Daybloom store campaign is announced to (906 is kept for Aurora Outdoor). */
+export const DAYBLOOM_CUSTOMERS_LIST_ID = 907
 /** The Hallonvik Candy (demo) store's trade buyers: who its campaigns are announced to (src/storefront/demoStores/hallonvik.ts). */
-export const HALLONVIK_CUSTOMERS_LIST_ID = 907
+export const HALLONVIK_CUSTOMERS_LIST_ID = 908
 
 export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // ── Lists ────────────────────────────────────────────────────────────────────
+  // The Master list is every subscribed contact, counted (it said 125,000 beside a list of 45,231).
+  const masterSubscribers = useContactsStore().contacts.filter((c) => c.status === 'Subscribed').length
+
   const lists = ref<CdpList[]>([
-    { id: 1, name: 'Master Subscriber List', type: 'Normal', addToManageSubscription: true, brand: 'Acer', displayName: 'Master Subscribers', description: 'Every opted-in subscriber.', postUrl: 'https://hooks.maropost.com/lists/master', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 125000, created: '2023-01-15' },
-    { id: 2, name: 'Newsletter Subscribers', type: 'Normal', addToManageSubscription: true, brand: 'Acer', displayName: 'Newsletter', description: 'Weekly newsletter opt-ins.', postUrl: '', fromName: 'Maropost News', fromEmail: 'news@maropost.com', replyTo: 'news@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 18432, created: '2023-02-01' },
-    { id: 3, name: 'VIP Customer Circle', type: 'Normal', addToManageSubscription: false, brand: 'Calvin Klein', displayName: 'VIP Circle', description: 'Top-tier loyalty members.', postUrl: '', fromName: 'Maropost VIP', fromEmail: 'vip@maropost.com', replyTo: 'vip@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 312, created: '2023-06-15' },
-    { id: 4, name: 'Product Announcements', type: 'Normal', addToManageSubscription: false, brand: 'H&M', displayName: 'Announcements', description: 'New product and feature news.', postUrl: '', fromName: 'Maropost', fromEmail: 'product@maropost.com', replyTo: 'product@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 32891, created: '2023-03-10' },
-    { id: 5, name: 'Black Friday 2025', type: 'Normal', addToManageSubscription: false, brand: 'Uniqlo', displayName: 'Black Friday', description: 'Seasonal campaign audience.', postUrl: '', fromName: 'Maropost Deals', fromEmail: 'deals@maropost.com', replyTo: 'deals@maropost.com', language: 'Spanish', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 28412, created: '2025-10-01' },
-    { id: 6, name: 'Win-Back Segment', type: 'Normal', addToManageSubscription: false, brand: 'yg', displayName: 'Win-Back', description: 'Lapsed contacts to re-engage.', postUrl: '', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 8912, created: '2024-01-10' },
+    { id: 1, name: 'Master Subscriber List', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Master Subscribers', description: 'Every opted-in subscriber.', postUrl: 'https://hooks.maropost.com/lists/master', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: masterSubscribers, created: '2023-01-15' },
+    { id: 2, name: 'Newsletter Subscribers', type: 'Normal', addToManageSubscription: true, brand: 'Scooter Village', displayName: 'Newsletter', description: 'Weekly newsletter opt-ins.', postUrl: '', fromName: 'Maropost News', fromEmail: 'news@maropost.com', replyTo: 'news@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 18432, created: '2023-02-01' },
+    { id: 3, name: 'VIP Customer Circle', type: 'Normal', addToManageSubscription: false, brand: 'Village Rewards', displayName: 'VIP Circle', description: 'Top-tier loyalty members.', postUrl: '', fromName: 'Maropost VIP', fromEmail: 'vip@maropost.com', replyTo: 'vip@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 312, created: '2023-06-15' },
+    { id: 4, name: 'Product Announcements', type: 'Normal', addToManageSubscription: false, brand: 'Scooter Village', displayName: 'Announcements', description: 'New product and feature news.', postUrl: '', fromName: 'Maropost', fromEmail: 'product@maropost.com', replyTo: 'product@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 32891, created: '2023-03-10' },
+    { id: 5, name: 'Black Friday 2025', type: 'Normal', addToManageSubscription: false, brand: 'Village Events', displayName: 'Black Friday', description: 'Seasonal campaign audience.', postUrl: '', fromName: 'Maropost Deals', fromEmail: 'deals@maropost.com', replyTo: 'deals@maropost.com', language: 'Spanish', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 28412, created: '2025-10-01' },
+    { id: 6, name: 'Win-Back Segment', type: 'Normal', addToManageSubscription: false, brand: 'Village Outlet', displayName: 'Win-Back', description: 'Lapsed contacts to re-engage.', postUrl: '', fromName: 'Maropost', fromEmail: 'hello@maropost.com', replyTo: 'support@maropost.com', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 8912, created: '2024-01-10' },
     { id: 7, name: 'Global Suppression', type: 'Suppressed', addToManageSubscription: false, brand: '', displayName: '', description: 'Contacts excluded from every send.', postUrl: '', fromName: '', fromEmail: '', replyTo: '', language: 'English', address: '100 King St, Sydney NSW 2000', carts: blankCarts(), count: 1470, created: '2023-01-20' },
     // The Vitaheal (demo) store's own audiences: who bought from it, and who is on a subscription.
     // A campaign of that store is announced to them (store editor › Campaigns › Announce by email).
@@ -188,6 +194,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     { id: TORQLINE_CUSTOMERS_LIST_ID, name: 'Torqline customers', type: 'Normal', addToManageSubscription: true, brand: 'Torqline', displayName: 'Torqline', description: 'Everyone who has ordered from the Torqline Auto Parts (demo) store.', postUrl: '', fromName: 'Torqline', fromEmail: 'hello@torqline.example', replyTo: 'hello@torqline.example', language: 'English', address: '2250 Harmon Avenue, Columbus, OH 43223', carts: blankCarts(), count: 3148, created: '2026-11-23' },
     { id: LUMOS_CUSTOMERS_LIST_ID, name: 'Lumos Home customers', type: 'Normal', addToManageSubscription: true, brand: 'Lumos', displayName: 'Lumos Home', description: 'Everyone who has ordered from the Lumos Home (demo) store.', postUrl: '', fromName: 'Lumos Home', fromEmail: 'hello@lumos.example', replyTo: 'hello@lumos.example', language: 'English', address: '640 Alder Street, Portland, OR 97205', carts: blankCarts(), count: 2264, created: '2026-11-24' },
     { id: AURORA_CUSTOMERS_LIST_ID, name: 'Aurora Outdoor customers', type: 'Normal', addToManageSubscription: true, brand: 'Aurora', displayName: 'Aurora Outdoor', description: 'Everyone who has ordered from the Aurora Outdoor (demo) store.', postUrl: '', fromName: 'Aurora Outdoor', fromEmail: 'hello@aurora.example', replyTo: 'hello@aurora.example', language: 'English', address: '88 Larkspur Lane, Denver, CO 80205', carts: blankCarts(), count: 2871, created: '2026-11-24' },
+    // The Daybloom (demo) store's customers: a store campaign is announced to them.
+    { id: DAYBLOOM_CUSTOMERS_LIST_ID, name: 'Daybloom customers', type: 'Normal', addToManageSubscription: true, brand: 'Daybloom', displayName: 'Daybloom', description: 'Everyone who has ordered from the Daybloom (demo) store.', postUrl: '', fromName: 'Daybloom', fromEmail: 'hello@daybloom.example', replyTo: 'hello@daybloom.example', language: 'English', address: '410 Barton Springs Road, Austin, TX 78704', carts: blankCarts(), count: 3962, created: '2026-11-24' },
     { id: HALLONVIK_CUSTOMERS_LIST_ID, name: 'Hallonvik trade buyers', type: 'Normal', addToManageSubscription: true, brand: 'Hallonvik', displayName: 'Hallonvik Candy', description: 'Every business with a trade account at the Hallonvik Candy (demo) store.', postUrl: '', fromName: 'Hallonvik Candy', fromEmail: 'trade@hallonvik.example.com', replyTo: 'trade@hallonvik.example.com', language: 'English', address: '400 North 1st Street, Suite 210, Minneapolis, MN 55401', carts: blankCarts(), count: 412, created: '2026-12-07' },
   ])
 
@@ -369,7 +377,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
    * pages 20 at a time on scroll and exposes no total. Seeded from account 116000.
    */
   const relationalTargets = ref<string[]>([
-    'api_event_table_testing', 'aug_sktable', 'av_test', 'benchmark_contacts',
+    'api_event_table', 'lapsed_buyers', 'vip_customers', 'benchmark_contacts',
     'customer_database', 'dev_test', 'email_table', 'har_table1', 'har_table2',
     'maropost_users', 'rt11754996906544', 'rt21754996906544', 'rt21759302244211',
     'r_table1751525262863', 'sendabletable', 'sk_table', 'table_multi_columns',
@@ -380,8 +388,8 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // names, the records mix of 0 / 1 / 3 / null, and one failed run so the Status
   // column has something to say beyond "Success".
   const queries = ref<SqlQuery[]>([
-    { id: 15, name: 'testsq', targets: ['av_test'], updateType: 'Overwrite', query: 'Select * from dev_test', records: 1, createdAt: '2026-01-05T02:42:46', updatedAt: '2026-01-05T02:42:46', failedAt: null },
-    { id: 14, name: 'query-test', targets: ['aug_sktable'], updateType: 'Overwrite', query: 'Select * From av_test', records: 0, createdAt: '2026-01-02T22:15:03', updatedAt: '2026-01-02T22:15:03', failedAt: null },
+    { id: 15, name: 'vip_customers', targets: ['vip_customers'], updateType: 'Overwrite', query: 'Select * from customers_vip', records: 1, createdAt: '2026-01-05T02:42:46', updatedAt: '2026-01-05T02:42:46', failedAt: null },
+    { id: 14, name: 'lapsed_buyers', targets: ['lapsed_buyers'], updateType: 'Overwrite', query: 'Select * From customers_lapsed', records: 0, createdAt: '2026-01-02T22:15:03', updatedAt: '2026-01-02T22:15:03', failedAt: null },
     { id: 12, name: 'cy_sql_qry1759302244211', targets: ['rt21759302244211'], updateType: 'Append', query: 'Select * from rt11759302244211', records: 0, createdAt: '2025-10-01T05:04:11', updatedAt: '2025-10-01T05:04:11', failedAt: null },
     { id: 8, name: 'cy_sql_qry1754996906544', targets: ['rt21754996906544'], updateType: 'Append', query: 'Select * from rt11754996906544', records: 0, createdAt: '2025-08-12T09:48:29', updatedAt: '2025-08-12T09:48:29', failedAt: null },
     { id: 7, name: 'cy_sql_qry1752578912307', targets: [], updateType: 'Append', query: 'Select * from rt11752578912307', records: 0, createdAt: '2025-07-15T11:28:34', updatedAt: '2025-07-15T11:28:34', failedAt: null },

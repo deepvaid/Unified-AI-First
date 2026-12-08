@@ -8,6 +8,7 @@ import type { CartChoice } from '@/stores/useStorefrontCart'
 import { parseDecimal, toDecimal } from '@/maropay/money'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
 import { cheapestSelection, pagePrice, priceFor, productRows } from '@/storefront/productPage'
+import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { variantAvailable, variantFor } from '@/storefront/variants'
 import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions, renewalStep } from '@/subscriptions/plans'
 import type { RenewalStep } from '@/subscriptions/plans'
@@ -122,7 +123,7 @@ const optionId = ref(ONE_TIME)
 const option = computed(() => options.value.find((o) => o.id === optionId.value) ?? null)
 // The chosen plan can go while the page is open (the merchant pauses it): fall back to the default.
 watch(() => options.value.map((o) => o.id).join(), () => {
-  if (!option.value) optionId.value = defaultOptionId(options.value)
+  if (!option.value) optionId.value = firstOptionId()
 })
 
 /** The variant the chosen plan is tied to, while one is: the picker steps aside for it. */
@@ -177,11 +178,19 @@ const description = computed(() => {
 })
 
 // ── What the page tells beyond the price ─────────────────────────────────────
+// The rows that open and close: the product template's collapsible rows (a table of a
+// product's facts, what the theme says about delivery), else the description and a
+// supplement's facts, ingredients, directions, warnings and FAQ, each only when the product
+// has it. A row set to show only on products sold on a plan is left off one no plan offers.
 /** The theme's product-detail section: its rows and its "Show reviews" setting. */
-const detailSection = computed(() => (storefront.theme.value?.templates.product ?? []).find((s) => s.kind === 'product-detail'))
-const rows = computed(() => (product.value ? productRows(detailSection.value?.blocks, product.value, { sizeGuide: false }) : []))
-/** A product with more to say than its description (a supplement's facts, directions, FAQ) gets the rows; any other keeps its Description as before. */
+const detailSection = computed(() => (storefront.theme.value?.templates.product ?? []).find((s) => s.kind === 'product-detail' && !s.hidden))
+const rows = computed(() => (product.value
+  ? productRows(detailSection.value?.blocks, product.value, { sizeGuide: false, hasPlans: plansOfferedTo(channelId.value, product.value.id).length > 0 })
+  : []))
+/** A product with more to say than its description gets the rows; any other keeps its Description as before. */
 const showsRows = computed(() => rows.value.some((row) => row.source !== 'description'))
+/** A description the rows show is not shown again above them. */
+const descriptionInRows = computed(() => showsRows.value && rows.value.some((row) => row.source === 'description'))
 const disclaimer = computed(() => storefront.chrome.value.disclaimer?.trim() ?? '')
 const badges = computed(() => claimBadgesFor(storefront.chrome.value.claimBadges, product.value?.detail?.claimBadges))
 const showReviews = computed(() => detailSection.value?.settings.showReviews !== false)
@@ -195,6 +204,13 @@ const kitSave = computed(() => {
   return price ? kitSaving(kitParts.value, price) : null
 })
 
+// How the theme's product template wants the purchase options shown (its purchase options
+// block): boxed cards, radio rows or a dropdown, which one is chosen first, and a line under
+// them. A theme without the block shows cards, as every store did.
+const buyBox = computed(() => purchaseOptionsSettings(storefront.theme.value))
+const optionsVariant = computed(() => (({ 'Radio buttons': 'radios', Dropdown: 'dropdown' } as const)[buyBox.value?.style as 'Radio buttons' | 'Dropdown'] ?? 'cards'))
+const firstOptionId = () => defaultOptionId(options.value, buyBox.value?.subscriptionFirst)
+
 const qty = ref(1)
 const added = ref(false)
 /** Which of the product's pictures the gallery shows large. */
@@ -205,7 +221,7 @@ watch(() => product.value?.id, () => {
   added.value = false
   shown.value = 0
   selection.value = product.value ? cheapestSelection(product.value) : {}
-  optionId.value = defaultOptionId(options.value)
+  optionId.value = firstOptionId()
 }, { immediate: true })
 watch([optionId, selection], () => {
   added.value = false
@@ -334,7 +350,17 @@ function buyNow(methodId: string): void {
 
         <StorefrontPricesHidden v-if="!pricesShown" />
         <template v-else>
-          <StorefrontPurchaseOptions v-if="options.some((o) => o.plan)" v-model="optionId" :options="options" :format-money="formatMoney" :renewals="renewals" />
+          <StorefrontPurchaseOptions
+            v-if="options.some((o) => o.plan)"
+            v-model="optionId"
+            :options="options"
+            :format-money="formatMoney"
+            :renewals="renewals"
+            :variant="optionsVariant"
+            :policy-text="buyBox?.policyText"
+            :terms-href="buyBox?.termsLink"
+            :account-href="buyBox ? '/account' : ''"
+          />
 
           <p v-if="planOnly" class="sf-pdp__plan-only">
             <v-icon size="18" aria-hidden="true">info</v-icon>
@@ -374,14 +400,15 @@ function buyNow(methodId: string): void {
           </div>
         </template>
 
+        <section v-if="description && !descriptionInRows" class="sf-pdp__desc" aria-labelledby="sf-pdp-desc">
+          <h2 id="sf-pdp-desc" class="sf-pdp__desc-title">Description</h2>
+          <p v-for="(paragraph, index) in description.split(/\n\s*\n/)" :key="index">{{ paragraph }}</p>
+        </section>
+
         <template v-if="showsRows">
-          <StorefrontProductRows :rows="rows" />
+          <StorefrontProductRows :rows="rows" class="sf-pdp__rows" />
           <p v-if="disclaimer" class="sf-pdp__disclaimer">{{ disclaimer }}</p>
         </template>
-        <section v-else-if="description" class="sf-pdp__desc" aria-labelledby="sf-pdp-desc">
-          <h2 id="sf-pdp-desc" class="sf-pdp__desc-title">Description</h2>
-          <p>{{ description }}</p>
-        </section>
       </div>
     </div>
 
@@ -754,6 +781,15 @@ function buyNow(methodId: string): void {
   color: var(--sf-muted, #5f5f5f);
   font-size: 13px;
   line-height: 18px;
+}
+
+.sf-pdp__desc p + p {
+  margin-top: 12px;
+}
+
+/* The rows that open and close, under the description. */
+.sf-pdp__rows {
+  margin-top: 24px;
 }
 
 .sf-pdp__related {

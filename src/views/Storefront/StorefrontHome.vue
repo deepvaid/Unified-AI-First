@@ -7,6 +7,7 @@ import StorefrontProductCard from './StorefrontProductCard.vue'
 import { STOREFRONT } from './storefrontContext'
 import { inStock, storefrontProducts } from './storefrontCatalog'
 import { BANNER_KINDS, sectionComponent } from './sections'
+import IconRow from './sections/IconRow.vue'
 
 // The storefront home page: the current theme's home template, section by
 // section. The header and footer belong to StorefrontLayout. Featured products
@@ -16,11 +17,12 @@ import { BANNER_KINDS, sectionComponent } from './sections'
 // without one a banner or card keeps its drawn stand-in.
 // A theme on the sections drawing (Northfold, Torqline) is drawn section by section
 // through the components in ./sections (one per kind); the classic drawing below is
-// every other theme's, unchanged.
-// A store with claim badges (Vitaheal) shows them as a strip under its first banner on
-// the classic drawing, each a link to its section of the store's Quality and testing
-// page. The strip comes from the store's badge list, not from a section of its own, so
-// the builder has nothing to place and a store without badges shows none.
+// every other theme's. It draws an icon row (a strip of promises, as Daybloom's
+// home page has) with the sections drawing's own component.
+// A store with claim badges shows them as a strip under its first banner on the classic
+// drawing, each a link to its section of the store's Quality and testing page. The strip
+// comes from the store's badge list, not from a section of its own, so the builder has
+// nothing to place and a store without badges shows none.
 
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
@@ -198,6 +200,8 @@ function looped(section: ThemeSection): ThemeBlock[] {
           <StorefrontProductCard v-for="product in featured(section)" :key="product.id" :product="product" />
         </div>
       </section>
+
+      <IconRow v-else-if="section.kind === 'icon-row'" :section="section" class="sf-promises" />
 
       <div v-else-if="section.kind === 'announcement-bar'" class="sf-announcement">{{ storefront.campaignMessage.value || text(section, 'text') }}</div>
 
@@ -434,6 +438,12 @@ function looped(section: ThemeSection): ThemeBlock[] {
 
 .sf-story__button:hover {
   text-decoration: none !important;
+}
+
+/* The icon row keeps the classic page's rhythm: 48px above, like its neighbours. */
+.sf-home .sf-promises {
+  max-width: 1200px;
+  padding: 48px 24px 0;
 }
 
 .sf-richtext {

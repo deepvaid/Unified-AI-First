@@ -4,12 +4,15 @@ import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
+import { plansOfferedTo } from './storefrontTrade'
 import { fitLabel } from '@/storefront/fitment'
 import type { FitState } from '@/storefront/fitment'
-import { addsDirectly, cardPhoto, cardPrice, choiceSummary, chosenColor, colorsOf, isNewArrival, partNumber, soldOut, stockLine, unbrokenHyphens } from '@/storefront/listing'
+import { addsDirectly, cardBadge, cardPhoto, cardPrice, choiceSummary, chosenColor, colorsOf, partNumber, soldOut, stockLine, unbrokenHyphens } from '@/storefront/listing'
 import type { CardStyle } from '@/storefront/listing'
+import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { heartLabel, toggleAnnouncement } from '@/storefront/wishlist'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontRating from './StorefrontRating.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 
@@ -21,7 +24,7 @@ import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 // The name is the card's link, and its hit area covers the whole card; the "+"
 // sits above it as a button of its own (a button inside a link is not valid).
 // When the list is filtered by colour, the card leads with that colour's photo
-// and opens the product page in it.
+// and opens the product page in it. A product with a rating shows its stars under its name.
 //
 // The `Dense` style is a parts card (Torqline): a square photo, the name, the part
 // number, how it fits the shopper's vehicle (fitLabel's words with an icon, never
@@ -37,6 +40,11 @@ import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 // straight away or opens quick add when there is a choice to make, as Dense does.
 // The heart is a toggle button (`aria-pressed`) with one name; what it did is said
 // politely ("Saved to your wishlist · Arlo 3-Seat Sofa").
+//
+// A product the store sells on a subscription plan says "Subscribe available" on its
+// photo when the theme's purchase options block asks for that badge (Vitaheal), after
+// Sold out and Sale and before New, on the theme's own badge colour. Its Add to cart
+// always opens quick add, which offers the plans.
 //
 // The `Framed` style is Aurora's product card scheme: a white card in a thick frame of
 // the theme's divider colour, on the theme's card corners and shadow (Theme styles;
@@ -99,13 +107,16 @@ const photo = computed(() => cardPhoto(props.product, color.value))
 const out = computed(() => soldOut(props.product))
 const href = computed(() => `/products/${productHandle(props.product)}${color.value ? `?color=${color.value.key}` : ''}`)
 
-/** One mark on the photo: sold out, else the saving, else new. */
-const badge = computed<{ kind: 'sold-out' | 'sale' | 'new'; text: string } | null>(() => {
-  if (out.value) return { kind: 'sold-out', text: 'Sold out' }
-  if (price.value.salePercent && pricesShown.value) return { kind: 'sale', text: `−${price.value.salePercent}%` }
-  if (props.showNew && isNewArrival(props.product)) return { kind: 'new', text: 'New' }
-  return null
-})
+/** The store sells the product on a subscription plan, to this shopper (an approved trade buyer is offered none). */
+const hasPlans = computed(() => plansOfferedTo(storefront.channel.value.id, props.product.id).length > 0)
+/** One mark on the photo: sold out, else the saving (to a shopper who sees prices), else "Subscribe available" (when the theme asks), else new. */
+const badge = computed(() => cardBadge(props.product, {
+  showNew: props.showNew,
+  subscribe: hasPlans.value && !!purchaseOptionsSettings(storefront.theme.value)?.cardBadge,
+  pricesShown: pricesShown.value,
+}))
+/** Add to cart puts the product straight in the cart; otherwise it opens quick add (a dialog). A product on a plan, or sold only on one, opens it. */
+const direct = computed(() => addsDirectly(props.product, storefront.fitOf(props.product), hasPlans.value || props.product.purchaseOption === 'subscription'))
 
 /** Up to four dots, then "+2". */
 const DOTS = 4
@@ -156,6 +167,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-fcard__name">
       <StorefrontAnchor :href="href" class="sf-fcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
     <p v-if="pricesShown" class="sf-fcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
@@ -194,6 +206,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-bcard__name">
       <StorefrontAnchor :href="href" class="sf-bcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
     <p v-if="pricesShown" class="sf-bcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
@@ -231,7 +244,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       class="sf-bcard__add"
       :class="{ 'is-added': added }"
       :aria-label="addLabel"
-      :aria-haspopup="addsDirectly(product, storefront.fitOf(product)) ? undefined : 'dialog'"
+      :aria-haspopup="direct ? undefined : 'dialog'"
       @click="emit('quick-add', product, color?.name)"
     >
       <v-icon v-if="added" size="18" aria-hidden="true">check</v-icon>
@@ -243,6 +256,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-dcard__name">
       <StorefrontAnchor :href="href" class="sf-dcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
     <p v-if="number" class="sf-dcard__number">Part # {{ number }}</p>
     <p v-else-if="choices" class="sf-dcard__number">{{ choices }}</p>
     <p v-if="fit" class="sf-dcard__fit" :class="`sf-dcard__fit--${fit.state}`">
@@ -272,7 +286,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       class="sf-dcard__add"
       :class="{ 'is-added': added }"
       :aria-label="addLabel"
-      :aria-haspopup="addsDirectly(product, storefront.fitOf(product)) ? undefined : 'dialog'"
+      :aria-haspopup="direct ? undefined : 'dialog'"
       @click="emit('quick-add', product, undefined)"
     >
       <v-icon size="18" aria-hidden="true">{{ added ? 'check' : 'shopping-cart' }}</v-icon>
@@ -284,6 +298,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-lcard__name">
       <StorefrontAnchor :href="href" class="sf-lcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
 
     <p v-if="pricesShown" class="sf-lcard__price">
       <template v-if="price.compareAt">
@@ -486,6 +501,14 @@ const framed = computed(() => props.cardStyle === 'Framed')
 .sf-lcard__badge--new {
   background: var(--sf-badge-custom, #1a1a1a);
   color: var(--sf-on-badge-custom, #ffffff);
+}
+
+/* The store's own badge colour and the ink the theme gives it; without one, the brand pair. */
+.sf-lcard__badge--subscribe {
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  background: var(--sf-badge-custom, var(--sf-brand, #121011));
+  color: var(--sf-on-badge-custom, var(--sf-on-brand, #ffffff));
 }
 
 .sf-lcard__badge--sold-out {
@@ -702,6 +725,19 @@ const framed = computed(() => props.cardStyle === 'Framed')
 .sf-bcard__badge--sold-out {
   background: var(--sf-badge-sold-out, #66625c);
   color: var(--sf-on-badge-sold-out, #ffffff);
+}
+
+/* "Subscribe available": the store's own badge colour and the ink the theme gives it (Vitaheal:
+   lime with near-black, 16.7:1); without one, the brand pair. It wraps rather than run under the heart. */
+.sf-bcard__badge--subscribe {
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  background: var(--sf-badge-custom, var(--sf-brand, #121011));
+  color: var(--sf-on-badge-custom, var(--sf-on-brand, #ffffff));
+}
+
+.sf-bcard__media:has(.sf-bcard__heart) .sf-bcard__badge--subscribe {
+  max-width: calc(100% - 60px);
 }
 
 /* The wishlist heart: a 36px white disc, top-right, above the card's link. Its hit area is

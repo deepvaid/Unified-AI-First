@@ -2,27 +2,36 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { retailPriceFor } from '@/b2b/pricing'
-import { parseDecimal, zero } from '@/maropay/money'
+import { parseDecimal, toDecimal, zero } from '@/maropay/money'
+import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
-import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { audienceOf } from '@/storefront/audience'
 import { isAvailable } from '@/storefront/catalog'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
-import { soldOutText } from '@/storefront/listing'
+import { soldOutText, stockLine } from '@/storefront/listing'
+import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
 import { galleryFor, partNumberOf, priceFor, productRows, selectionFromQuery, withSelectionQuery } from '@/storefront/productPage'
+import { purchaseOptionsOf } from '@/storefront/themeSections'
 import type { ThemeSection } from '@/storefront/themeSections'
-import { describeVariant, initialSelection, optionKind, variantAvailable } from '@/storefront/variants'
+import { cheapestInitialSelection, describeVariant, initialSelection, optionKind, stockNote, variantAvailable } from '@/storefront/variants'
 import { heartLabel, toggleAnnouncement } from '@/storefront/wishlist'
+import { defaultOptionId, linePlan, purchaseOptions, renewalStep } from '@/subscriptions/plans'
+import type { RenewalStep } from '@/subscriptions/plans'
 import StorefrontAnchor from '../StorefrontAnchor.vue'
+import StorefrontClaimBadges from '../StorefrontClaimBadges.vue'
 import StorefrontDrawer from '../StorefrontDrawer.vue'
 import StorefrontFitBanner from '../StorefrontFitBanner.vue'
 import StorefrontPayMark from '../StorefrontPayMark.vue'
 import StorefrontPricesHidden from '../StorefrontPricesHidden.vue'
+import StorefrontPurchaseOptions from '../StorefrontPurchaseOptions.vue'
+import StorefrontRating from '../StorefrontRating.vue'
 import StorefrontSizeGuide from '../StorefrontSizeGuide.vue'
 import StorefrontVariantPicker from '../StorefrontVariantPicker.vue'
 import { chromeSettings, flag } from '../sections/sectionSettings'
 import { STOREFRONT } from '../storefrontContext'
+import { plansOfferedTo } from '../storefrontTrade'
 import StorefrontProductGallery from './StorefrontProductGallery.vue'
 import StorefrontProductPrice from './StorefrontProductPrice.vue'
 import StorefrontProductRows from './StorefrontProductRows.vue'
@@ -60,8 +69,26 @@ import StorefrontProductRows from './StorefrontProductRows.vue'
 // them to sign in or apply instead (the wishlist heart stays beside it), with "Sold out"
 // above it when the choice cannot be bought.
 //
+// On a store with subscription plans (Vitaheal) a product on a plan shows its purchase
+// options under the choices (StorefrontPurchaseOptions), laid out as the section's
+// purchase options block says. A plan's price follows the chosen variant (the lowest
+// price until one is chosen). With a plan chosen the button reads "Add subscription to
+// cart", the line carries the plan ("Added to your cart · Bag · 3-month supply"), and
+// Buy now is hidden: the checkout's consent to a subscription is in its form. A plan that
+// renews the product as another (a starter kit, then refills) says what later deliveries
+// send and cost, and the line keeps it. A product sold only on a plan (the kit) has no
+// one-time option, and says so in place of the button when no plan is offered (to an
+// approved trade buyer, plansOfferedTo).
+//
+// Health and supplements (data-led, so a product without the data looks as before):
+// stars and claim badges under the title, a kit's parts and what it saves, the store's
+// disclaimer under a supplement's label rows, and three reviews under the product.
+//
 // Section settings: galleryLayout ('Stacked' | 'Thumbnails'), imageRatio ('Portrait' |
-// 'Square' | 'Landscape'), sizeGuide (true unless false), fitment (false unless true).
+// 'Square' | 'Landscape'), sizeGuide (true unless false), fitment, preselectVariant (open
+// on the lowest-priced choice; a choice in the URL still wins), quantity (a quantity
+// stepper beside Add to cart) and stockLine ("In stock, ready to ship" under the price),
+// each false unless true.
 
 const props = defineProps<{
   product: Product
@@ -77,6 +104,8 @@ const cart = useStorefrontCartStore()
 const channelId = computed(() => storefront.channel.value.id)
 /** False on a store that shows prices to approved trade buyers only, for everyone else. */
 const pricesShown = computed(() => storefront.trade.pricesShown.value)
+/** The store's plans that offer this product to this shopper: none on a product sold once only, nor to an approved trade buyer. */
+const offered = computed(() => plansOfferedTo(channelId.value, props.product.id))
 const options = computed(() => props.product.detail?.options ?? [])
 const settings = computed(() => props.section.settings)
 const galleryLayout = computed(() => (settings.value.galleryLayout === 'Stacked' ? 'Stacked' : 'Thumbnails'))
@@ -86,7 +115,11 @@ const imageRatio = computed(() => {
 })
 
 // ── The choice ───────────────────────────────────────────────────────────────
-const selection = ref<Record<string, string>>(initialSelection(props.product, selectionFromQuery(route.query)))
+// With the section's `preselectVariant` the page opens on the lowest-priced choice; a choice in the URL still wins.
+const openingQuery = selectionFromQuery(route.query)
+const selection = ref<Record<string, string>>(settings.value.preselectVariant === true
+  ? cheapestInitialSelection(props.product, openingQuery)
+  : initialSelection(props.product, openingQuery))
 const variant = ref<ProductVariant>()
 const picker = ref<{ validate: () => boolean; focus: (optionName?: string) => Promise<void> } | null>(null)
 
@@ -97,7 +130,7 @@ const chosenSize = computed(() => (sizeOption.value ? selection.value[sizeOption
 
 // Every change of choice goes in the URL (replacing, not adding to, the history).
 watch(selection, (value) => {
-  added.value = null
+  forgetAdded()
   const query = withSelectionQuery(route.query, options.value, value)
   const same = (a: object, b: object) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
   if (!same(query, route.query)) void router.replace({ query })
@@ -118,7 +151,22 @@ const fitNote = computed(() => props.product.detail?.fitNote?.trim() ?? '')
 
 /** The product's size chart, when the template shows a size guide and the product links one. */
 const chart = computed(() => (settings.value.sizeGuide === false ? undefined : storefront.sizeChartFor(props.product)))
-const rows = computed(() => productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value }))
+/** A row set to show only on products sold on a plan ("How subscriptions work") is left off one no plan offers. */
+const rows = computed(() => productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value, hasPlans: offered.value.length > 0 }))
+
+// ── Health and supplements: stars, claim badges, a kit's parts, the disclaimer, reviews ──
+// Data-led: a product without the data looks as before. Stars and reviews follow the
+// section's "Show reviews" setting.
+const disclaimer = computed(() => storefront.chrome.value.disclaimer?.trim() ?? '')
+const hasLabelRows = computed(() => rows.value.some((row) => row.supplementFacts || ['ingredients', 'directions', 'warnings'].includes(row.source)))
+const badges = computed(() => claimBadgesFor(storefront.chrome.value.claimBadges, props.product.detail?.claimBadges))
+const showReviews = computed(() => settings.value.showReviews !== false)
+const rating = computed(() => (showReviews.value ? props.product.rating : undefined))
+/** One row of reviews, newest first as seeded. */
+const reviews = computed(() => (showReviews.value ? (props.product.reviews ?? []).slice(0, 3) : []))
+/** A kit's parts (Product.components), and what it saves against buying them one by one, at the usual price. */
+const kitParts = computed(() => props.product.components ?? [])
+const kitSave = computed(() => kitSaving(kitParts.value, asMoney(usualPrice.value ?? price.value.price)))
 
 // ── A part: its number and its fit ───────────────────────────────────────────
 const sellsParts = computed(() => storefront.sellsParts.value)
@@ -161,13 +209,81 @@ function onGuideClosed(): void {
   void router.replace({ query: rest })
 }
 
+/** With the section's `stockLine`: "In stock, ready to ship", "Only 2 left" or "Sold out", for the choice once one is made. */
+const stock = computed((): { level: 'in' | 'low' | 'out'; text: string } => {
+  if (soldOut.value) return { level: 'out', text: 'Sold out' }
+  const whole = stockLine(props.product)
+  const low = chosenVariant.value ? stockNote(chosenVariant.value) : whole.level === 'low' ? whole.text : null
+  return low ? { level: 'low', text: low } : { level: 'in', text: 'In stock, ready to ship' }
+})
+
+// ── How to buy it: once, or on a plan ───────────────────────────────────────
+// A product on no plan has only "once", and then no options are shown. The block's
+// settings are the drawn section's own; without the block, cards as every store had.
+const variantPrice = (id: number) => {
+  const found = props.product.detail?.variantsList.find((v) => v.id === id)
+  return found ? parseDecimal(found.price, currency.value) : null
+}
+const purchase = computed(() => purchaseOptions(asMoney(price.value.price), offered.value, variantPrice, props.product.purchaseOption))
+/**
+ * Sold only on a plan, with no plan to offer: to an approved trade buyer, who buys
+ * once (plansOfferedTo), or while no active plan sells it. It cannot be bought, and
+ * the page says why in place of the buy button.
+ */
+const planOnly = computed(() => props.product.purchaseOption === 'subscription' && !purchase.value.some((o) => o.plan))
+const planOnlyText = computed(() => (storefront.trade.buyer.value
+  ? 'is sold on a subscription only, so it can’t be bought with a trade account.'
+  : 'is sold on a subscription only, and no subscription is available for it right now.'))
+const commerce = useCommerceStore()
+/** The store's products, hidden ones included: what a plan's renewal rule can send. */
+const storeProducts = computed(() => commerce.products.filter((p) => p.channelIds?.includes(channelId.value)))
+/** What each later delivery sends, by option, for a plan that renews this product as another (a starter kit, then refills). */
+const renewals = computed(() => {
+  const found: Record<string, RenewalStep> = {}
+  for (const o of purchase.value) {
+    const step = o.plan ? renewalStep(o.plan, props.product.id, storeProducts.value, currency.value) : undefined
+    if (step) found[o.id] = step
+  }
+  return found
+})
+const buyBox = computed(() => purchaseOptionsOf(props.section))
+const purchaseStyle = computed(() => (({ 'Radio buttons': 'radios', Dropdown: 'dropdown' } as const)[buyBox.value?.style as 'Radio buttons' | 'Dropdown'] ?? 'cards'))
+const firstOptionId = () => defaultOptionId(purchase.value, buyBox.value?.subscriptionFirst)
+const optionId = ref(firstOptionId())
+const option = computed(() => purchase.value.find((o) => o.id === optionId.value) ?? null)
+/** The plan chosen, or null to buy once. */
+const plan = computed(() => option.value?.plan ?? null)
+// The chosen plan can go while the page is open (the merchant pauses it): fall back to the default.
+watch(() => purchase.value.map((o) => o.id).join(), () => {
+  if (!option.value) optionId.value = firstOptionId()
+})
+watch(optionId, forgetAdded)
+
 // ── Buying ───────────────────────────────────────────────────────────────────
 const added = ref<{ line: string } | null>(null)
 const justAdded = ref(false)
 let addedTimer: number | undefined
 onBeforeUnmount(() => window.clearTimeout(addedTimer))
 
-const addLabel = computed(() => (soldOut.value ? 'Sold out' : justAdded.value ? 'Added to cart' : 'Add to cart'))
+/** Another choice or purchase option was not added: the button goes back to "Add to cart" and the note under it goes. */
+function forgetAdded(): void {
+  added.value = null
+  justAdded.value = false
+  window.clearTimeout(addedTimer)
+}
+
+/** How many, with the section's `quantity` (else one). */
+const qty = ref(1)
+watch(qty, (value) => {
+  if (!Number.isFinite(value) || value < 1) qty.value = 1
+  else if (value > MAX_QTY) qty.value = MAX_QTY
+})
+
+const addLabel = computed(() => {
+  if (soldOut.value) return 'Sold out'
+  if (justAdded.value) return 'Added to cart'
+  return plan.value ? 'Add subscription to cart' : 'Add to cart'
+})
 
 /**
  * Whether the choice can be bought. If an option is unchosen, the picker says
@@ -198,12 +314,16 @@ function ready(): boolean {
 const chosenVariant = computed(() => (options.value.length ? variant.value : undefined))
 
 function addToCart(): void {
-  if (!ready()) return
+  if (planOnly.value || !ready()) return
   const chosen = chosenVariant.value
   // The vehicle goes on the line only while this choice of the part fits it.
   const vehicle = sellsParts.value ? lineVehicle(props.product, chosen, storefront.vehicle.value) : undefined
-  cart.add(channelId.value, props.product, 1, { variant: chosen, vehicle })
-  const line = chosen ? describeVariant(chosen, options.value) : ''
+  // On a plan the line's price is one delivery's, to the cent (585,90 kr), as the classic page adds it,
+  // and it keeps what later deliveries send and cost (a starter kit, then refills), worked out now.
+  const onPlan = plan.value && option.value ? { plan: linePlan(plan.value, renewals.value[option.value.id]), price: toDecimal(option.value.price) } : {}
+  cart.add(channelId.value, props.product, qty.value, { variant: chosen, vehicle, ...onPlan })
+  // "Bag · 3-month supply".
+  const line = [chosen ? describeVariant(chosen, options.value) : '', plan.value ? option.value!.name : ''].filter(Boolean).join(' · ')
   added.value = { line }
   justAdded.value = true
   window.clearTimeout(addedTimer)
@@ -219,13 +339,16 @@ function toggleSaved(): void {
   storefront.announce(toggleAnnouncement(props.product.name, now))
 }
 
-/** Buys just this choice, without touching the cart. */
+/**
+ * Buys just this choice, without touching the cart. Never on a plan: the checkout's
+ * `?buy=` buys once, so the button is hidden while a plan is chosen.
+ */
 function buyNow(): void {
-  if (!ready()) return
+  if (plan.value || !ready()) return
   const chosen = chosenVariant.value
   void router.push({
     path: storefront.link('/checkout'),
-    query: { buy: String(props.product.id), qty: '1', ...(chosen ? { variant: String(chosen.id) } : {}) },
+    query: { buy: String(props.product.id), qty: String(qty.value), ...(chosen ? { variant: String(chosen.id) } : {}) },
   })
 }
 
@@ -279,6 +402,8 @@ watch(stickyHeader, placeInfo)
       <div class="sf-pm__head">
         <h1 class="sf-pm__title">{{ product.name }}</h1>
         <p v-if="subtitle" class="sf-pm__subtitle">{{ subtitle }}</p>
+        <StorefrontRating v-if="rating" :average="rating.average" :count="rating.count" />
+        <StorefrontClaimBadges v-if="badges.length" :badges="badges" :label="`${product.name} badges`" />
         <p v-if="partNumber" class="sf-pm__part">Part # <span class="sf-pm__part-number">{{ partNumber }}</span></p>
         <p v-else-if="partNumberHint" class="sf-pm__part sf-pm__part--hint">{{ partNumberHint }}</p>
       </div>
@@ -307,7 +432,19 @@ watch(stickyHeader, placeInfo)
             <StorefrontPayMark :mark="label" />
           </template>
         </p>
+        <p v-if="settings.stockLine === true" class="sf-pm__stock" :class="`sf-pm__stock--${stock.level}`">
+          <span class="sf-pm__dot" aria-hidden="true" />
+          {{ stock.text }}
+        </p>
       </div>
+
+      <section v-if="kitParts.length" class="sf-pm__kit" aria-labelledby="sf-pm-kit">
+        <h2 id="sf-pm-kit" class="sf-pm__kit-title">In this kit</h2>
+        <ul class="sf-pm__kit-list">
+          <li v-for="part in kitParts" :key="part.productId">{{ kitPartLabel(part) }}</li>
+        </ul>
+        <p v-if="kitSave && pricesShown" class="sf-pm__kit-save">You save {{ storefront.formatMoney(kitSave) }} compared with buying each one on its own.</p>
+      </section>
 
       <StorefrontVariantPicker
         v-if="options.length"
@@ -330,11 +467,37 @@ watch(stickyHeader, placeInfo)
         <span>{{ fitNote }}</span>
       </p>
 
+      <StorefrontPurchaseOptions
+        v-if="pricesShown && purchase.some((o) => o.plan)"
+        v-model="optionId"
+        data-sf-clear
+        :options="purchase"
+        :renewals="renewals"
+        :format-money="storefront.formatMoney"
+        :variant="purchaseStyle"
+        :policy-text="buyBox?.policyText"
+        :terms-href="buyBox?.termsLink"
+        :account-href="buyBox ? '/account' : ''"
+      />
+
       <div class="sf-pm__actions" data-sf-clear>
         <!-- Without Add to cart, the one place this buy box says the choice cannot be bought. -->
         <p v-if="!pricesShown && soldOut" class="sf-pm__soldout">Sold out</p>
-        <div class="sf-pm__buy">
+        <div class="sf-pm__buy" :class="{ 'sf-pm__buy--qty': settings.quantity === true && pricesShown }">
+          <div v-if="settings.quantity === true && pricesShown" class="sf-qty" role="group" :aria-label="`Quantity of ${product.name}`">
+            <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || soldOut" @click="qty--">
+              <v-icon size="16" aria-hidden="true">minus</v-icon>
+            </button>
+            <input v-model.number="qty" type="number" inputmode="numeric" min="1" :max="MAX_QTY" aria-label="Quantity" :disabled="soldOut">
+            <button type="button" aria-label="Increase quantity" :disabled="qty >= MAX_QTY || soldOut" @click="qty++">
+              <v-icon size="16" aria-hidden="true">plus</v-icon>
+            </button>
+          </div>
           <StorefrontPricesHidden v-if="!pricesShown" class="sf-pm__hidden" />
+          <p v-else-if="planOnly" class="sf-pm__plan-only">
+            <v-icon size="18" aria-hidden="true">info</v-icon>
+            <span>{{ product.name }} {{ planOnlyText }}</span>
+          </p>
           <button
             v-else
             type="button"
@@ -358,7 +521,8 @@ watch(stickyHeader, placeInfo)
             <v-icon size="20" aria-hidden="true">heart</v-icon>
           </button>
         </div>
-        <button v-if="!soldOut && pricesShown" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
+        <!-- Buy now buys once: hidden while a plan is chosen, whose consent is in the checkout's form. -->
+        <button v-if="!soldOut && !plan && pricesShown" type="button" class="sf-button sf-button--secondary sf-button--block" @click="buyNow">
           Buy now
         </button>
       </div>
@@ -380,7 +544,23 @@ watch(stickyHeader, placeInfo)
       </div>
 
       <StorefrontProductRows :rows="rows" @size-guide="guideOpen = true" />
+      <p v-if="disclaimer && hasLabelRows" class="sf-pm__disclaimer">{{ disclaimer }}</p>
     </div>
+
+    <section v-if="reviews.length" class="sf-pm__reviews" aria-labelledby="sf-pm-reviews">
+      <div class="sf-pm__reviews-head">
+        <h2 id="sf-pm-reviews" class="sf-section-title">Reviews</h2>
+        <StorefrontRating v-if="rating" :average="rating.average" :count="rating.count" />
+      </div>
+      <ul class="sf-pm__review-list">
+        <li v-for="review in reviews" :key="`${review.author} ${review.date}`" class="sf-review">
+          <StorefrontRating :average="review.rating" size="sm" />
+          <h3 class="sf-review__title">{{ review.title }}</h3>
+          <p class="sf-review__text">{{ review.text }}</p>
+          <p class="sf-review__by">{{ review.author }} · <time :datetime="review.date">{{ reviewDateLabel(review.date) }}</time></p>
+        </li>
+      </ul>
+    </section>
 
     <StorefrontDrawer v-if="chart" v-model="guideOpen" title="Size guide" :description="product.name" size="lg" @close="onGuideClosed">
       <StorefrontSizeGuide :chart="chart" :size="chosenSize" :fit-note="fitNote" :audience="audience" />
@@ -468,6 +648,41 @@ watch(stickyHeader, placeInfo)
   color: var(--sf-muted, #66625c);
 }
 
+/* "In stock, ready to ship" behind a dot: green in stock, the sale colour when few are left, muted when gone. */
+.sf-pm__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--sf-text, #121011);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sf-pm__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2e7d32;
+}
+
+.sf-pm__stock--low {
+  font-weight: 600;
+}
+
+.sf-pm__stock--low .sf-pm__dot {
+  background: var(--sf-badge-sale, #b3261e);
+}
+
+.sf-pm__stock--out {
+  color: var(--sf-muted, #66625c);
+}
+
+.sf-pm__stock--out .sf-pm__dot {
+  background: currentColor;
+}
+
 /* Beside the Size legend: underlined, 24px tall, 44px of hit area. */
 .sf-pm__guide {
   position: relative;
@@ -537,6 +752,22 @@ watch(stickyHeader, placeInfo)
 .sf-pm__buy .sf-pm__hidden {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* The quantity stepper (storefront-controls.css) keeps its width before Add to cart. Where the
+   button would be narrower than "Add subscription to cart" in capitals, it goes under the stepper
+   (a phone, a narrow desktop column), whatever it says, so choosing a plan never moves it. */
+.sf-pm__buy .sf-qty {
+  flex: none;
+}
+
+.sf-pm__buy--qty {
+  flex-wrap: wrap;
+}
+
+.sf-pm__buy--qty .sf-pm__add {
+  flex: 1 1 0;
+  min-width: min(100%, 280px);
 }
 
 /* A round button the height of Add to cart, on the card colour; saved, the heart is filled in the accent. */
@@ -676,6 +907,111 @@ watch(stickyHeader, placeInfo)
   .sf-pm__view-cart {
     grid-column: 2;
     min-height: 32px;
+  }
+}
+/* Health and supplements: a kit's parts, a product sold only on a plan, the disclaimer, reviews. */
+.sf-pm__kit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--sf-surface, color-mix(in srgb, var(--sf-text, #121011) 4%, var(--sf-bg, #ffffff)));
+  color: var(--sf-text, #121011);
+  font-size: 14px;
+}
+
+.sf-pm__kit-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sf-pm__kit-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.sf-pm__kit-save {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sf-pm__plan-only {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.sf-pm__disclaimer {
+  margin: 16px 0 0;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sf-pm__reviews {
+  grid-column: 1 / -1;
+  margin-top: 16px;
+}
+
+.sf-pm__reviews-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 24px;
+}
+
+.sf-pm__reviews-head .sf-section-title {
+  margin: 0;
+}
+
+.sf-pm__review-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--sf-text, #121011) 12%, transparent);
+  border-radius: var(--sf-radius, 8px);
+}
+
+.sf-review__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.sf-review__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.sf-review__by {
+  margin: auto 0 0;
+  color: var(--sf-muted, #5f5f5f);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 900px) {
+  .sf-pm__review-list {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 }
 </style>

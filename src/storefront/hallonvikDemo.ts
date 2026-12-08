@@ -58,7 +58,7 @@ export const HALLONVIK_CHANNEL: SalesChannel = {
   id: HALLONVIK_CHANNEL_ID,
   accountId: '2000290',
   name: HALLONVIK_CHANNEL_NAME,
-  storeNumber: 17,
+  storeNumber: 18,
   type: 'web_store',
   provider: 'maropost_store_builder',
   status: 'connected',
@@ -70,7 +70,7 @@ export const HALLONVIK_CHANNEL: SalesChannel = {
   lastActivityAt: HALLONVIK_SEEDED_AT,
   merchandising: { status: 'connected', health: 'healthy', lastSyncAt: HALLONVIK_SEEDED_AT, lastActivityAt: HALLONVIK_SEEDED_AT },
   webStore: {
-    domain: '2000290-17.uat.maropost.store',
+    domain: '2000290-18.uat.maropost.store',
     storeBuilderEnabled: true,
     published: true,
     merchandiseConnected: true,
@@ -96,7 +96,7 @@ export const HALLONVIK_ADMIN = {
     { label: 'Phone', value: PHONE },
     { label: 'Public email', value: HALLONVIK_TRADE_EMAIL },
     { label: 'Support email', value: HALLONVIK_TRADE_EMAIL },
-    { label: 'Website', value: '2000290-17.uat.maropost.store' },
+    { label: 'Website', value: '2000290-18.uat.maropost.store' },
     { label: 'Street', value: '400 North 1st Street, Suite 210' },
     { label: 'City / region', value: 'Minneapolis, MN 55401' },
     { label: 'Country', value: 'United States' },
@@ -448,7 +448,7 @@ type Pack =
   | { format: 'Bags'; bags: number; grams: number }
 
 interface CandySeed {
-  /** Its place in the "All" collection and in the id block: product n is id `ctx.ids.product(n)` (7001 at home). */
+  /** Its place in the "All" collection and in the id block: product n is id `ctx.ids.product(n)` (8001 at home). */
   n: number
   candy: Candy
   pack: Pack
@@ -778,7 +778,7 @@ function daysBefore(today: string, days: number): string {
 export function hallonvikTradeApplications(today: string): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
   const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
-    submit(TRADE_APPLICANTS[who], { id: `ta-${7000 + n}`, channelId: HALLONVIK_CHANNEL_ID, termsVersion: HALLONVIK_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+    submit(TRADE_APPLICANTS[who], { id: `ta-${8000 + n}`, channelId: HALLONVIK_CHANNEL_ID, termsVersion: HALLONVIK_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
   return [
     applied(1, 'grocer', 1, '14:20'),
     applied(2, 'convenience', 2, '09:45'),

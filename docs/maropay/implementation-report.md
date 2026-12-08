@@ -25,7 +25,7 @@ isn't published in this repository.
 3. Load a scenario with **`?maropay=m01` … `m15`** on any Maropay URL, for example
    `/accounts/2000290/maropay?maropay=m09`. The parameter is removed once it's applied, so a
    refresh keeps the reviewer's progress.
-4. The reviewer controls are in the user menu under **Maropay demo state**. They switch the
+4. The reviewer controls are in the user menu under **Maropay demo state**, once the address has carried `?demo=1` (remembered for the tab; `?demo=0` hides them again). They switch the
    scenario, reset Maropay state for the account, preview another role (owner, finance, store
    operations) and make the next request time out. Pages that need a decision from the payments
    partner or the bank show a card marked "Demo controls — not part of the product".

@@ -56,12 +56,15 @@ const twoLine = computed(() => !!props.subtitle || !!slots.subtitle)
  * actions sit beside it instead of nested inside it (WCAG 4.1.2 — W-10).
  */
 const split = computed(() => isInteractive.value && !!slots.actions)
-// Only the attribute the chosen tag needs: an `href: undefined` falling through onto a RouterLink's
-// <a> would wipe the href it renders, leaving a link with no href (not focusable, no link role).
+/**
+ * Only the attribute the resolved tag takes. `href` is not a RouterLink prop, so even an
+ * undefined one falls through and overwrites the href RouterLink renders.
+ */
 const linkAttrs = computed(() => {
   if (props.to) return { to: props.to }
   if (props.href) return { href: props.href }
-  return props.clickable ? { type: 'button' } : {}
+  if (props.clickable) return { type: 'button' }
+  return {}
 })
 </script>
 

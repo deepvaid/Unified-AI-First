@@ -19,7 +19,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { formatMoneyParts } from '@/utils/formatMoneyParts'
+import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -127,12 +127,17 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
 const sentCampaigns = store.campaigns.filter(c => c.status === 'Sent')
-const rawAvgOpenRate = sentCampaigns.length ? sentCampaigns.reduce((a, c) => a + (c.metrics.opens / (c.metrics.sent || 1)) * 100, 0) / sentCampaigns.length : 0
-// The mock per-recipient rates run high (small VIP-list sends skew the raw average past 50%).
-// Normalize into the realistic 24–32% inbox-engagement band while still tracking the
-// underlying data — a stronger relative performance across campaigns nudges it higher.
-const avgOpenRate = Math.round(24 + (Math.min(rawAvgOpenRate, 100) / 100) * 8)
-const revenueParts = formatMoneyParts(totalRevenue)
+// The average of the sent campaigns' own open rates, as the table below shows them and as the
+// dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
+// 24–32% band, which put the card below every row of the table.
+const avgOpenRate = averageRate(sentCampaigns.map(c => c.metrics), openRate)
+// The line under each figure. Averages are over the campaigns that have gone out, a sending one included:
+// its sends and revenue are in the totals too.
+const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
+const revenuePerCampaign = totalRevenue / delivered
+const sendsPerCampaign = Math.round(totalSent / delivered)
+const scheduledCount = store.campaigns.filter(c => c.status === 'Scheduled').length
+const sentSubStat = `Of ${store.campaigns.length} campaigns${scheduledCount ? ` · ${scheduledCount} scheduled` : ''}`
 
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
@@ -155,21 +160,19 @@ const openCreator = () => {
 
     <!-- Summary Stats -->
     <v-row class="mp-enter-stagger" dense>
-      <v-col cols="12" md="6">
-        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" emphasis="prominent">
-          <template #value>
-            <span class="mp-kpi-value--hero mp-money">{{ revenueParts.symbol }}{{ revenueParts.integer }}<span class="mp-money__cents">.{{ revenueParts.cents }}</span></span>
-          </template>
-        </MpKpiCard>
+      <!-- Four equal cards, every figure the same size. Revenue was a 48px figure with small grey cents beside
+           three 32px ones, and read as a font fault. Whole dollars: the total always ended ".00". -->
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Total Revenue" :value="formatCurrency(totalRevenue)" :sub-stat="`Avg. ${formatCurrency(revenuePerCampaign)} per campaign`" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Sent" :value="store.campaigns.filter(c => c.status === 'Sent').length" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Sent" :value="sentCampaigns.length" :sub-stat="sentSubStat" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Avg. Open Rate" :value="`${avgOpenRate}%`" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Avg. Open Rate" :value="formatRate(avgOpenRate)" :sub-stat="`Across ${sentCampaigns.length} sent campaigns`" />
       </v-col>
-      <v-col cols="12" sm="4" md="2">
-        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" />
+      <v-col cols="12" sm="6" md="3">
+        <MpKpiCard label="Total Sends" :value="totalSent.toLocaleString()" :sub-stat="`Avg. ${sendsPerCampaign.toLocaleString()} per campaign`" />
       </v-col>
     </v-row>
 
@@ -253,7 +256,7 @@ const openCreator = () => {
 
         <template v-slot:item.openRate="{ item }">
           <div v-if="item.status === 'Sent'" class="text-right">
-            <div class="mp-cell-figure text-body-2">{{ Math.floor((item.metrics.opens / item.metrics.sent) * 100) }}%</div>
+            <div class="mp-cell-figure text-body-2">{{ formatRate(openRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.opens.toLocaleString() }} opens</div>
           </div>
           <span v-else class="text-medium-emphasis text-caption">--</span>
@@ -261,7 +264,7 @@ const openCreator = () => {
 
         <template v-slot:item.clickRate="{ item }">
           <div v-if="item.status === 'Sent'" class="text-right">
-            <div class="mp-cell-figure text-body-2">{{ Math.floor((item.metrics.clicks / item.metrics.opens) * 100) }}%</div>
+            <div class="mp-cell-figure text-body-2">{{ formatRate(clickRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.clicks.toLocaleString() }} clicks</div>
           </div>
           <span v-else class="text-medium-emphasis text-caption">--</span>

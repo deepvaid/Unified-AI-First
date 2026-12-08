@@ -10,11 +10,11 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 
 // The storefront's footer, hidden on the checkout. Two drawings:
 // - classic: the markup StorefrontLayout has always drawn, moved here unchanged;
-// - sections (Northfold, Torqline, Lumos, Aurora): the theme's footer section caps the
-//   link columns, shows the social links or not, and paints light or dark. The wordmark
+// - sections (Vitaheal, Northfold, Torqline, Lumos, Aurora): the theme's footer section caps
+//   the link columns, shows the social links or not, and paints light or dark. The wordmark
 //   leads, with the store's tagline under it when it has one, then the newsletter,
 //   or the newsletter gets a column of its own at the end (`newsletterColumn`,
-//   Lumos); the home page leaves the newsletter out of the footer when the page has
+//   Lumos, Vitaheal); the home page leaves the newsletter out of the footer when the page has
 //   a newsletter section of its own. The copyright, the store's legal links beside
 //   it (`bottomLinks`) and the ways to pay close it.
 //   The section's `layout: 'Menus and newsletter'` (Aurora) is UAT Aurora's footer
@@ -24,7 +24,8 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 //   no wordmark, social links or ways to pay. On a phone each column folds behind its
 //   head, a button with a "+" that opens it, and the newsletter follows them.
 // A store with a disclaimer (Vitaheal's FDA statement, which its product pages print
-// under a supplement's facts) prints it above the copyright on the classic drawing.
+// under a supplement's facts) prints it above the copyright, on the classic drawing and
+// on the sections drawing's columns footer (Vitaheal).
 // A store that takes trade accounts adds "Trade accounts" (the apply page) beside the
 // copyright in every drawing, and "Quick order" for an approved trade buyer. They come
 // from the store's trade settings, not its chrome, so a store without them shows nothing.
@@ -184,6 +185,7 @@ function toggleColumn(heading: string): void {
           <NewsletterForm />
         </div>
       </div>
+      <p v-if="chrome.disclaimer" class="sff__disclaimer">{{ chrome.disclaimer }}</p>
       <div class="sff__base">
         <div v-if="chrome.copyright || bottomLinks.length || tradeLinks.length" class="sff__legal">
           <p v-if="chrome.copyright" class="sff__copyright">{{ chrome.copyright }}</p>
@@ -573,6 +575,21 @@ function toggleColumn(heading: string): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 24px;
+}
+
+/* The store's disclaimer, small and quiet above the copyright row. */
+.sff__disclaimer {
+  box-sizing: border-box;
+  max-width: var(--sf-measure, 1200px);
+  margin: 0 auto;
+  padding: 0 var(--sf-gutter, 24px) 20px;
+  color: var(--sf-muted, inherit);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sff--dark .sff__disclaimer {
+  color: inherit;
 }
 
 .sff__copyright {

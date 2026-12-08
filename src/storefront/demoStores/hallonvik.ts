@@ -1,7 +1,7 @@
 // The Hallonvik Candy (demo) store as a blueprint: a Swedish candy maker's trade
 // catalogue for US and Canadian retailers, in US dollars, with prices for approved trade
 // buyers only and no subscriptions. Its data is in src/storefront/hallonvikDemo.ts, built
-// from the install context, so on its home channel it has ids 7001-7018 and installed in
+// from the install context, so on its home channel it has ids 8001-8018 and installed in
 // another store it has that store's ids, channel and domain, and every link follows them.
 
 import {
@@ -13,7 +13,7 @@ import { copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
 import type { DemoStoreBlueprint } from './types.ts'
 
-const SLOT = 7
+const SLOT = 8
 
 export const HALLONVIK_BLUEPRINT: DemoStoreBlueprint = {
   id: 'hallonvik',
@@ -26,8 +26,8 @@ export const HALLONVIK_BLUEPRINT: DemoStoreBlueprint = {
   admin: {
     ...HALLONVIK_ADMIN,
     // HALLONVIK_CUSTOMERS_LIST_ID (useCdpEntities) and HALLONVIK_CAMPAIGN_CONTENT_ID (useContent).
-    audienceListId: 907,
-    announcementContentId: 9006,
+    audienceListId: 908,
+    announcementContentId: 9007,
     timezone: 'America/Chicago',
   },
   photoDir: HALLONVIK_PHOTO_DIR,

@@ -160,7 +160,7 @@ test('saves from before PayPal, multi-line carts and provider-aware sessions rea
   assert.deepEqual(parsed.methods.map((m) => m.id), state.methods.map((m) => m.id), 'PayPal joins in catalogue order')
   assert.equal(parsed.methods.find((m) => m.id === 'paypal')?.availability, 'available')
   assert.equal(parsed.methods.find((m) => m.id === 'klarna')?.redirects, true)
-  assert.deepEqual(parsed.sessions[0]?.lineItems, [{ product: 'Patagonia Better Sweater Fleece Vest', sku: 'SKU-10001', price: '184.00', qty: 1 }])
+  assert.deepEqual(parsed.sessions[0]?.lineItems, [{ product: 'Boltline Spare Battery 36V 10Ah', sku: 'SKU-10026', price: '249.00', qty: 1 }])
   assert.equal('lineItem' in parsed.sessions[0]!, false)
   assert.deepEqual([parsed.sessions[0]?.providerId, parsed.sessions[0]?.methodLabel], ['maropay', 'us_bank_account'], 'every first-phase session was Maropay’s')
   assert.deepEqual(parseState(JSON.stringify(parsed), state.accountId, NOW), parsed, 'a migrated save is stable')

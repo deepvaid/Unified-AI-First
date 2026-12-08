@@ -34,6 +34,13 @@ export interface StartListeningOptions {
   withAnalyser?: boolean
 }
 
+/** Something the merchant should know about the microphone being heard on. */
+export interface MicNotice {
+  /** 'info' — handled, just say so; 'warning' — nothing is being heard and they must act. */
+  tone: 'info' | 'warning'
+  text: string
+}
+
 export interface SpeakOptions {
   rate?: number
   pitch?: number
@@ -55,10 +62,13 @@ const ttsSupported = hasWindow && 'speechSynthesis' in window
 // / double-prompt — so we skip the analyser there (the orb still has TTS energy
 // + idle motion). Also where speechSynthesis needs a user-gesture unlock.
 const ua = hasWindow ? navigator.userAgent : ''
-const isAppleWebKit =
-  /iphone|ipad|ipod/i.test(ua) ||
-  (hasWindow && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1) ||
-  /^((?!chrome|android|crios|fxios|edg|opr).)*safari/i.test(ua)
+/** An iPhone or iPad (an iPad may call itself a Mac; it is the one with a touch screen). */
+const isIosDevice =
+  /iphone|ipad|ipod/i.test(ua) || (hasWindow && navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
+const isAppleWebKit = isIosDevice || /^((?!chrome|android|crios|fxios|edg|opr).)*safari/i.test(ua)
+// Android hands the microphone to one listener at a time as well: an analyser opened beside speech
+// recognition leaves one of the two with nothing to hear. So phones get recognition only.
+const oneMicListener = isAppleWebKit || /android/i.test(ua)
 
 const MUTED_KEY = 'davinci-voice-muted'
 
@@ -98,6 +108,12 @@ function mapRecognitionError(error: string): VoiceErrorCode {
   }
 }
 
+// Identifies the current startListening call: a later call supersedes it, and only the current one may
+// reset the shared listening state.
+let listenCall = 0
+// Set while a call is still opening its microphone and has no recognition to stop yet.
+let cancelPendingStart: (() => void) | null = null
+
 /**
  * Start a dictation session. Resolves the final transcript, '' on silence or
  * abort (incl. another owner re-claiming the mic). Rejects VoiceError on real
@@ -109,29 +125,20 @@ function startListening(opts: StartListeningOptions): Promise<string> {
 
   const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition
   if (!Ctor) return Promise.reject(new VoiceError('unsupported'))
-  const recog = new Ctor()
-  recognition = recog
+  const call = ++listenCall
   ownerRef.value = opts.owner
   interimRef.value = ''
   listeningRef.value = true
 
-  recog.lang = opts.lang ?? (hasWindow ? navigator.language || 'en-US' : 'en-US')
-  recog.interimResults = true
-  recog.continuous = false
-  recog.maxAlternatives = 1
-
-  // Analyser failure is non-fatal — STT capture is independent of getUserMedia.
-  // Skipped on Apple WebKit (see isAppleWebKit) to avoid mic contention with STT.
-  if (opts.withAnalyser && !isAppleWebKit) {
-    void openMic().catch(() => {})
-  }
-
   return new Promise<string>((resolve, reject) => {
     let finalText = ''
     let settled = false
+    // The recognition whose events count. Swapped when the session moves to another microphone; events
+    // from the one left behind are ignored.
+    let active: SpeechRecognition | null = null
 
     const cleanup = () => {
-      if (recognition === recog) {
+      if (listenCall === call) {
         recognition = null
         listeningRef.value = false
         interimRef.value = ''
@@ -146,47 +153,117 @@ function startListening(opts: StartListeningOptions): Promise<string> {
       fn()
     }
 
-    recog.onresult = (e) => {
-      let interim = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const result = e.results[i]
-        if (!result) continue
-        const seg = result[0]?.transcript ?? ''
-        if (result.isFinal) finalText += seg
-        else interim += seg
+    /** Listens on `track` when given (the browser's own microphone otherwise). */
+    const begin = (track?: MediaStreamTrack) => {
+      const recog = new Ctor()
+      active = recog
+      recognition = recog
+      recog.lang = opts.lang ?? (hasWindow ? navigator.language || 'en-US' : 'en-US')
+      recog.interimResults = true
+      recog.continuous = false
+      recog.maxAlternatives = 1
+      const heardOn = track ? inputName(track.label) : 'the browser’s microphone'
+      noteDebug({ stt: `starting on ${heardOn}` })
+      recog.onaudiostart = () => {
+        if (active === recog) noteDebug({ stt: `capturing audio on ${heardOn}` })
       }
-      interimRef.value = finalText || interim
-      if (finalText) {
-        recog.stop()
-        settle(() => resolve(finalText.trim()))
-      }
-    }
-    recog.onerror = (e) => {
-      const code = mapRecognitionError(e.error)
-      // Silence and aborts are normal outcomes, not failures
-      if (code === 'no-speech' || e.error === 'aborted') {
-        settle(() => resolve(''))
-        return
-      }
-      settle(() => reject(new VoiceError(code, e.message)))
-    }
-    recog.onend = () => settle(() => resolve(finalText.trim()))
 
-    try {
-      recog.start()
-    } catch (err) {
-      settle(() => reject(new VoiceError('unknown', err instanceof Error ? err.message : undefined)))
+      recog.onresult = (e) => {
+        if (active !== recog) return
+        let interim = ''
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const result = e.results[i]
+          if (!result) continue
+          const seg = result[0]?.transcript ?? ''
+          if (result.isFinal) finalText += seg
+          else interim += seg
+        }
+        interimRef.value = finalText || interim
+        if (finalText) {
+          micNoticeRef.value = null // heard: whatever was wrong with the microphone no longer is
+          noteDebug({ stt: `heard “${finalText.trim()}” (${heardOn})` })
+          recog.stop()
+          settle(() => resolve(finalText.trim()))
+        }
+      }
+      recog.onerror = (e) => {
+        if (active !== recog) return
+        noteDebug({ stt: `ended: ${e.error}${e.message ? ` — ${e.message}` : ''} (${heardOn})` })
+        const code = mapRecognitionError(e.error)
+        // Silence and aborts are normal outcomes, not failures
+        if (code === 'no-speech' || e.error === 'aborted') {
+          settle(() => resolve(''))
+          return
+        }
+        settle(() => reject(new VoiceError(code, e.message)))
+      }
+      recog.onend = () => {
+        if (active === recog && !settled) noteDebug({ stt: 'closed with nothing heard' })
+        if (active === recog) settle(() => resolve(finalText.trim()))
+      }
+
+      try {
+        setAudioSession('auto') // the microphone cannot open while the page is set to play only
+        // Chrome and Edge accept the track to hear on; the DOM types don't know the argument yet.
+        if (track) (recog as unknown as { start(audioTrack: MediaStreamTrack): void }).start(track)
+        else recog.start()
+      } catch (err) {
+        settle(() => reject(new VoiceError('unknown', err instanceof Error ? err.message : undefined)))
+      }
+    }
+
+    // The browser's own microphone proved dead earlier this visit: capture from the one that works and
+    // hand its track to recognition. (Never on Apple WebKit, which always follows the system input, nor on
+    // Android — see oneMicListener.)
+    if (inputOverride && !oneMicListener) {
+      const cancel = () => {
+        if (cancelPendingStart === cancel) cancelPendingStart = null
+        settle(() => resolve(''))
+      }
+      cancelPendingStart = cancel
+      void openMic()
+        .catch(() => {})
+        .then(() => {
+          if (cancelPendingStart === cancel) cancelPendingStart = null
+          if (!settled) begin(mediaStream?.getAudioTracks()[0])
+        })
+      return
+    }
+
+    begin()
+    // Analyser failure is non-fatal — STT capture is independent of getUserMedia.
+    // Skipped on Apple WebKit and Android (see oneMicListener) to avoid mic contention with STT.
+    if (opts.withAnalyser && !oneMicListener) {
+      const wanted = () => !settled && listenCall === call
+      void openMic()
+        .then(() => liveInputInstead(wanted))
+        .then((track) => {
+          if (!track) return
+          if (!wanted()) {
+            closeMic()
+            return
+          }
+          // Move the session to the live microphone: drop the recognition that is hearing silence
+          // (its abort is ignored) and listen again on the working track.
+          const deaf = active
+          active = null
+          deaf?.abort()
+          begin(track)
+        })
+        .catch(() => {})
     }
   })
 }
 
 /** Graceful stop — lets a pending final result flush before resolving. */
 function stopListening() {
+  cancelPendingStart?.()
   recognition?.stop()
 }
 
 /** Hard abort — discards results; the in-flight promise resolves ''. */
 function abortListening() {
+  cancelPendingStart?.()
   recognition?.abort()
 }
 
@@ -209,8 +286,25 @@ export interface VoiceDebug {
   voices: number
   chosen: string
   lastEvent: string
+  /** What the cloud voice last did. `chosen` / `lastEvent` only track the browser's backup voice, so a
+   *  working session used to read as two dashes — and a failing one looked the same. */
+  cloud: string
+  /** What speech recognition last did, and on which microphone. */
+  stt: string
+  /** The last few things speech recognition did, each with the second it happened: on a phone the order
+   *  and the gaps say whether the first start was refused or a restart came too soon after the last one. */
+  sttLog: string[]
 }
-const debugRef = ref<VoiceDebug>({ voices: 0, chosen: '—', lastEvent: '—' })
+const debugRef = ref<VoiceDebug>({ voices: 0, chosen: '—', lastEvent: '—', cloud: '—', stt: '—', sttLog: [] })
+const STT_LOG_LINES = 8
+const noteDebug = (patch: Partial<VoiceDebug>) => {
+  const sttLog = patch.stt
+    ? [...debugRef.value.sttLog, `${(performance.now() / 1000).toFixed(1)}s ${patch.stt}`].slice(-STT_LOG_LINES)
+    : debugRef.value.sttLog
+  debugRef.value = { ...debugRef.value, ...patch, sttLog }
+}
+/** Why the cloud voice last gave up, for the debug box. */
+let cloudWhy = ''
 
 /** Marojarvis voice-ranking port — prefers natural/neural voices. Pure, testable.
  *  localService is DOMINANT: a local voice always outranks any remote one. Chrome's
@@ -431,6 +525,8 @@ let playCtx: AudioContext | null = null
 let playAnalyser: AnalyserNode | null = null
 let playSource: AudioBufferSourceNode | null = null
 const playFreq = new Uint8Array(256) // playback FFT → feeds the orb the real voice
+/** The top of the range the orb's bands are cut from while Da Vinci speaks: speech sits below it. */
+const VOICE_BAND_HZ = 4000
 // text → synthesized WAV bytes. Seeded by prefetch() (e.g. the pre-baked greeting);
 // decodeAudioData detaches its input, so always decode a .slice(0) copy.
 const cloudAudioCache = new Map<string, ArrayBuffer>()
@@ -438,6 +534,8 @@ const cloudAudioCache = new Map<string, ArrayBuffer>()
 // cancelSpeech() stops them all. Gemini streaming TTS is L16 24kHz mono.
 let streamSources: AudioBufferSourceNode[] | null = null
 const CLOUD_PCM_RATE = 24000
+/** How long a streamed reply may go without a chunk, once it has started, before it is taken as over. */
+const STREAM_STALL_MS = 8000
 
 /**
  * Probe whether the browser will let us play audio right now (autoplay granted via
@@ -448,10 +546,58 @@ const CLOUD_PCM_RATE = 24000
 async function tryUnlockAudio(): Promise<boolean> {
   if (!hasWindow) return false
   if (!playCtx) playCtx = new AudioContext()
-  if (playCtx.state === 'suspended') {
+  // Anything but running: an iPhone also parks the context as "interrupted" after a call or Siri.
+  if (playCtx.state !== 'running') {
     await Promise.race([playCtx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))])
   }
   return playCtx.state === 'running'
+}
+
+/**
+ * An iPhone with its ring switch on silent keeps this kind of page sound silent unless the page says it
+ * is playing something ('playback'); the microphone needs the default back ('auto'). Only an iPhone or
+ * iPad has that switch, so only they do this: Safari on a Mac offers `audioSession` too, and voice there
+ * works as it is. Not yet tried on a real iPhone.
+ */
+function setAudioSession(type: 'auto' | 'playback') {
+  if (!hasWindow || !isIosDevice) return
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  if (!session || session.type === type) return
+  try {
+    session.type = type
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * Switch sound on from inside a tap or a key press. A phone only allows that while the tap itself is
+ * being handled, so this must run before anything is awaited. Safe to call on every tap.
+ */
+let primedInGesture = false
+function unlockAudio() {
+  if (!hasWindow) return
+  setAudioSession('playback')
+  try {
+    if (!playCtx) playCtx = new AudioContext()
+    if (playCtx.state !== 'running') {
+      void playCtx.resume().catch(() => {})
+      // One silent sample: an iPhone opens its output once something has been started inside a tap.
+      const warmUp = playCtx.createBufferSource()
+      warmUp.buffer = playCtx.createBuffer(1, 1, playCtx.sampleRate)
+      warmUp.connect(playCtx.destination)
+      warmUp.start()
+    }
+  } catch {
+    /* best-effort */
+  }
+  // The backup voice needs its own first word inside a tap. `unlockSpeech` may already have run with no
+  // tap behind it (the greeting tries on open), which does not count on a phone — so prime once more here.
+  if (!primedInGesture && ttsSupported && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+    primedInGesture = true
+    speechUnlocked = false
+    unlockSpeech()
+  }
 }
 
 /**
@@ -564,18 +710,14 @@ async function playChime(kind: 'open' | 'close'): Promise<void> {
   }
 }
 
-/** Decode WAV bytes and play through an analyser (so the orb reacts to the real audio). */
-async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?: () => void): Promise<void> {
-  if (!playCtx) playCtx = new AudioContext()
-  if (playCtx.state === 'suspended') {
-    // Race the resume — a blocked Chrome resume() stays pending forever (see tryUnlockAudio).
-    await Promise.race([playCtx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))])
-  }
-  // Autoplay-blocked (cold load, no user gesture yet): don't fake playback — bail so
-  // the caller's probe shows tap-to-start; the gesture-driven retry will play it.
-  if (playCtx.state !== 'running') return
+/** Decode WAV bytes and play through an analyser (so the orb reacts to the real audio). Resolves false
+ *  when the browser would not let it sound. */
+async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?: () => void): Promise<boolean> {
+  // Autoplay-blocked (cold load, no user gesture yet): don't fake playback — say so, and the caller
+  // moves on to the backup voice or shows tap-to-start.
+  if (!(await tryUnlockAudio()) || !playCtx) return false
   const audioBuf = await playCtx.decodeAudioData(arrayBuf)
-  if (token !== speakToken) return
+  if (token !== speakToken) return true
   const src = playCtx.createBufferSource()
   src.buffer = audioBuf
   const an = playCtx.createAnalyser()
@@ -605,6 +747,7 @@ async function playCloudBuffer(arrayBuf: ArrayBuffer, token: number, onAudible?:
     }
     playAnalyser = null
   }
+  return true
 }
 
 type CloudOutcome = 'played' | 'cancelled' | 'unavailable'
@@ -616,12 +759,17 @@ async function speakViaCloud(text: string, token: number, opts: SpeakOptions): P
   const key = text.trim()
   const cached = cloudAudioCache.get(key)
   if (cached) {
+    let sounded = false
     try {
-      await playCloudBuffer(cached.slice(0), token, opts.onAudible) // slice: decodeAudioData detaches it
+      sounded = await playCloudBuffer(cached.slice(0), token, opts.onAudible) // slice: decodeAudioData detaches it
     } catch {
       return token !== speakToken ? 'cancelled' : 'unavailable'
     }
-    return token === speakToken ? 'played' : 'cancelled'
+    if (token !== speakToken) return 'cancelled'
+    // Held back by the browser: a clip that never sounded used to count as played, so the backup voice
+    // never took over and the page went on as if Da Vinci had spoken.
+    if (!sounded) cloudWhy = 'the browser is blocking sound until a click'
+    return sounded ? 'played' : 'unavailable'
   }
   return playCloudStream(key, token, opts)
 }
@@ -629,7 +777,11 @@ async function speakViaCloud(text: string, token: number, opts: SpeakOptions): P
 /** Stream a reply: schedule PCM chunks back-to-back on the AudioContext as they arrive from
  *  /api/tts (stream), so the voice starts at the first chunk (~1.8s) rather than the full clip. */
 async function playCloudStream(text: string, token: number, opts: SpeakOptions): Promise<CloudOutcome> {
-  if (!(await tryUnlockAudio()) || !playCtx) return 'unavailable' // autoplay-blocked → browser fallback
+  cloudWhy = ''
+  if (!(await tryUnlockAudio()) || !playCtx) {
+    cloudWhy = 'the browser is blocking sound until a click'
+    return 'unavailable' // autoplay-blocked → browser fallback
+  }
   const ctx = playCtx
 
   const controller = new AbortController()
@@ -651,16 +803,21 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
   } catch {
     clearTimeout(firstByteGuard)
     if (cloudAbort === controller) cloudAbort = null
+    cloudWhy = timedOut ? 'no answer from the voice service in 12s' : 'the voice service could not be reached'
     if (timedOut) return 'unavailable'
     return token !== speakToken || controller.signal.aborted ? 'cancelled' : 'unavailable'
   }
-  if (cloudAbort === controller) cloudAbort = null
+  // `cloudAbort` stays set while the body streams (cleanup clears it): Interrupt and End must be able to
+  // abort a reply that is still arriving, not only one that has not started.
   if (token !== speakToken) {
     clearTimeout(firstByteGuard)
+    if (cloudAbort === controller) cloudAbort = null
     return 'cancelled'
   }
   if (!resp.ok || !resp.body) {
     clearTimeout(firstByteGuard)
+    if (cloudAbort === controller) cloudAbort = null
+    cloudWhy = `the voice service answered HTTP ${resp.status}`
     return 'unavailable' // 429/503 → browser fallback
   }
 
@@ -677,8 +834,23 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
   let started = false
   speakStartedAt = performance.now()
 
+  // A stream that goes quiet mid-reply used to hang the read for good — the first-byte guard is cleared by
+  // then and nothing else ended it, so the hands-free loop sat on "Starting…" until the mic was tapped.
+  // Once audio is flowing, a gap this long ends the stream: what has arrived plays out as the reply.
+  let stalled = false
+  let stallGuard: ReturnType<typeof setTimeout> | undefined
+  const armStallGuard = () => {
+    clearTimeout(stallGuard)
+    stallGuard = setTimeout(() => {
+      stalled = true
+      controller.abort()
+    }, STREAM_STALL_MS)
+  }
+
   const cleanup = () => {
     clearTimeout(firstByteGuard)
+    clearTimeout(stallGuard)
+    if (cloudAbort === controller) cloudAbort = null
     if (streamSources === sources) streamSources = null
     if (playAnalyser === an) {
       try {
@@ -722,22 +894,26 @@ async function playCloudStream(text: string, token: number, opts: SpeakOptions):
   try {
     const reader = resp.body.getReader()
     for (;;) {
+      if (started) armStallGuard()
       const { done, value } = await reader.read()
       if (token !== speakToken) throw new Error('cancelled')
       if (done) break
       if (value && value.length) scheduleChunk(value)
     }
   } catch {
-    for (const s of sources) {
-      try {
-        s.stop()
-      } catch {
-        /* already stopped */
+    // A stalled stream is not an interruption: fall through and let the audio already scheduled finish.
+    if (!stalled || token !== speakToken) {
+      for (const s of sources) {
+        try {
+          s.stop()
+        } catch {
+          /* already stopped */
+        }
       }
+      cleanup()
+      if (token !== speakToken || controller.signal.aborted) return started ? 'cancelled' : timedOut ? 'unavailable' : 'cancelled'
+      return started ? 'played' : 'unavailable'
     }
-    cleanup()
-    if (token !== speakToken || controller.signal.aborted) return started ? 'cancelled' : timedOut ? 'unavailable' : 'cancelled'
-    return started ? 'played' : 'unavailable'
   }
 
   // Let the last scheduled chunk finish before resolving (so the reply loop waits for TTS).
@@ -822,14 +998,35 @@ async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
   try {
     if (mutedRef.value) {
       // Visual-only (muted): no audio, but the orb still pulses
+      noteDebug({ cloud: 'silent — voice is switched off' })
       speakStartedAt = performance.now()
       speakEstimateMs = estimateSpeechMs(clean)
       await new Promise((r) => setTimeout(r, speakEstimateMs))
       return
     }
+    setAudioSession('playback')
     // 1. Realistic Gemini cloud voice (cached → instant; first synth ~5s)
     if (cloudTtsEnabled) {
-      const outcome = await speakViaCloud(clean, token, opts)
+      const source = cloudAudioCache.has(clean) ? 'ready-made clip' : 'live from the voice service'
+      noteDebug({ cloud: `speaking (${source})…` })
+      cloudWhy = ''
+      // "Played" only means the clip was handed to the browser. Sound that a browser is holding back
+      // until a click never becomes audible, so the box says which it was.
+      let audible = false
+      const outcome = await speakViaCloud(clean, token, {
+        ...opts,
+        onAudible: () => {
+          audible = true
+          opts.onAudible?.()
+        },
+      })
+      noteDebug({
+        cloud:
+          outcome === 'cancelled' ? `interrupted (${source})`
+            : outcome === 'unavailable' ? `failed — ${cloudWhy || 'no audio came back'}; using the browser’s backup voice`
+              : audible ? `played (${source})`
+                : `no sound came out (${source}) — the browser is holding sound back until a click`,
+      })
       if (outcome === 'played' || outcome === 'cancelled') return
       // 'unavailable' → fall through to the browser voice for THIS utterance only
       // (keep cloud enabled so the next line still tries the natural voice).
@@ -904,14 +1101,98 @@ let micSession = 0
 // Preallocated, reused every frame — zero per-frame allocation
 const freqData = new Uint8Array(256)
 const bands = new Float32Array(16)
-const frame: OrbAudioFrame = { micActive: false, micLevel: 0, bands, speakEnergy: 0 }
+const frame: OrbAudioFrame = { micActive: false, micLevel: 0, bands, speakEnergy: 0, voiceActive: false }
 
-async function openMic(): Promise<void> {
+// ── Which microphone ─────────────────────────────────────────────────────────
+// Chrome and Edge record from the microphone chosen in THEIR settings, not the system's. When that one
+// is dead — a laptop's built-in mic with the lid closed, say — it delivers digital silence: recognition
+// hears nothing, and the session sat on "Listening…" for good while the merchant spoke into a headset.
+// (Safari follows the system input, so the same machine worked there.) The first capture checks the
+// chosen microphone; if it is silent and the system's own input is another, live device, every capture
+// this visit uses that one instead, and the page says so.
+const SYSTEM_INPUT = 'default' // Chrome's and Edge's id for "whatever the system uses"
+const micNoticeRef = ref<MicNotice | null>(null)
+/** The input to capture instead of the browser's own choice, once that proved dead. */
+let inputOverride: string | null = null
+/** The browser's choice has been checked this visit (alive, or dead with nothing better). */
+let inputChecked = false
+
+if (hasWindow && navigator.mediaDevices?.addEventListener) {
+  // A microphone plugged in or pulled out changes the answer: check again on the next capture.
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    inputOverride = null
+    inputChecked = false
+    micNoticeRef.value = null
+  })
+}
+
+/** "Default - EPOS IMPACT 760T (1395:019f)" → "EPOS IMPACT 760T": a device name as a person would say it. */
+const inputName = (label?: string): string =>
+  (label ?? '').replace(/^Default - /, '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim() || 'your microphone'
+
+/** True when the open mic delivers nothing but digital silence for `ms` — a live mic, however quiet, never does. */
+async function micIsSilent(ms: number): Promise<boolean> {
+  const node = analyser
+  if (!node) return false
+  const samples = new Float32Array(node.fftSize)
+  const until = performance.now() + ms
+  while (performance.now() < until) {
+    if (analyser !== node) return false // closed meanwhile — nothing learned
+    node.getFloatTimeDomainData(samples)
+    if (samples.some((value) => value !== 0)) return false
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return analyser === node
+}
+
+/**
+ * Checks the microphone the browser chose (already open). When it is dead and the system's own input is
+ * another, live device, opens that one and returns its track to hear on; otherwise null. `wanted` says
+ * whether the listen that asked is still going — a mic is never left open for one that has ended.
+ */
+async function liveInputInstead(wanted: () => boolean): Promise<MediaStreamTrack | null> {
+  if (inputChecked || !analyser || audioCtx?.state !== 'running') return null
+  const chosen = inputName(mediaStream?.getAudioTracks()[0]?.label)
+  const silent = await micIsSilent(1500)
+  if (!wanted()) return null // ended while checking: check again next time
+  inputChecked = true
+  if (!silent) return null
+
+  closeMic()
+  await openMic(SYSTEM_INPUT).catch(() => {})
+  const track = mediaStream?.getAudioTracks()[0]
+  const system = inputName(track?.label)
+  const alive = !!track && system !== chosen && !(await micIsSilent(1000))
+  if (!wanted()) {
+    closeMic()
+    return null
+  }
+  if (alive && track) {
+    inputOverride = SYSTEM_INPUT
+    micNoticeRef.value = {
+      tone: 'info',
+      text: `“${chosen}” is silent, so I’m listening on “${system}” — the microphone your system uses.`,
+    }
+    return track
+  }
+  // Nothing better to listen on: say so, and keep the chosen one open for the orb.
+  closeMic()
+  await openMic(null).catch(() => {})
+  if (!wanted()) closeMic()
+  micNoticeRef.value = {
+    tone: 'warning',
+    text: `I can’t hear anything from “${chosen}”. Check which microphone your browser is using — the mic icon in the address bar.`,
+  }
+  return null
+}
+
+/** Opens the microphone for the analyser: the override once one is set, else the browser's own choice. */
+async function openMic(deviceId: string | null = inputOverride): Promise<void> {
   if (analyser) return
   const session = micSession
   let stream: MediaStream
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { exact: deviceId } } : true })
   } catch (err) {
     const name = err instanceof DOMException ? err.name : ''
     throw new VoiceError(
@@ -965,6 +1246,7 @@ function closeMic() {
  */
 function getVoiceFrame(): OrbAudioFrame {
   frame.micActive = !!analyser
+  frame.voiceActive = false
   if (analyser) {
     analyser.getByteFrequencyData(freqData)
     const usable = Math.floor(freqData.length * 0.7) // top bins are near-silent
@@ -984,25 +1266,46 @@ function getVoiceFrame(): OrbAudioFrame {
   } else if (playAnalyser) {
     // Real cloud-TTS audio → the orb reacts to the actual voice
     playAnalyser.getByteFrequencyData(playFreq)
+    // Loudness, over the same wide range as before (the ring's swell is tuned to it).
     const usable = Math.floor(playFreq.length * 0.7)
     let pSum = 0
+    for (let i = 0; i < usable; i++) pSum += playFreq[i] ?? 0
+    // The 16 bands cover only where a voice lives (up to VOICE_BAND_HZ). Spread over the whole range,
+    // speech filled the first three or four and left the rest of the ring with nothing to move to.
+    const binHz = playAnalyser.context.sampleRate / playAnalyser.fftSize
+    const voiceBins = Math.min(playFreq.length, Math.max(16, Math.round(VOICE_BAND_HZ / binHz)))
     for (let b = 0; b < 16; b++) {
-      const start = Math.floor((b / 16) * usable)
-      const end = Math.max(start + 1, Math.floor(((b + 1) / 16) * usable))
+      const start = Math.floor((b / 16) * voiceBins)
+      const end = Math.max(start + 1, Math.floor(((b + 1) / 16) * voiceBins))
       let acc = 0
       for (let i = start; i < end; i++) acc += playFreq[i] ?? 0
       const raw = acc / ((end - start) * 255)
       const prev = bands[b] ?? 0
       bands[b] = prev + (raw - prev) * 0.4
-      pSum += raw
     }
     frame.micLevel = 0
-    frame.speakEnergy = Math.min(1, (pSum / 16) * 2.2)
+    frame.speakEnergy = Math.min(1, (pSum / (usable * 255)) * 2.2)
+    frame.voiceActive = true
   } else {
     frame.micLevel = 0
     frame.speakEnergy = currentSpeakEnergy()
   }
   return frame
+}
+
+/**
+ * What the debug box cannot watch reactively (`?debug=1` on the voice page polls it): whether the browser
+ * lets sound play, how many replies are ready-made, and the microphone open right now.
+ */
+function diagnostics(): { sound: string; readyClips: number; input: string | null; device: string } {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  return {
+    // A phone screenshot should say whether it was read as a phone, and what its sound is set to play as.
+    device: `${navigator.maxTouchPoints > 0 ? 'touch screen' : 'no touch screen'} · sound mode ${session?.type ?? 'not offered by this browser'}`,
+    sound: !playCtx ? 'not started yet' : playCtx.state === 'running' ? 'allowed' : `held back by the browser (${playCtx.state})`,
+    readyClips: cloudAudioCache.size,
+    input: mediaStream ? inputName(mediaStream.getAudioTracks()[0]?.label) : null,
+  }
 }
 
 /** Full teardown for route leave: abort STT, cancel TTS, release the mic. */
@@ -1022,8 +1325,10 @@ export function useDaVinciVoice() {
     interimTranscript: computed(() => interimRef.value),
     micActive: computed(() => micActiveRef.value),
     micLevel: computed(() => micLevelRef.value),
+    micNotice: computed(() => micNoticeRef.value),
     muted: computed(() => mutedRef.value),
     voiceDebug: computed(() => debugRef.value),
+    diagnostics,
     setMuted,
     startListening,
     stopListening,
@@ -1033,6 +1338,7 @@ export function useDaVinciVoice() {
     playChime,
     prefetchSpeech,
     unlockSpeech,
+    unlockAudio,
     tryUnlockAudio,
     onAudioUnlocked,
     cancelSpeech,

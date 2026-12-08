@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { toCsv } from '../../src/utils/exportCsv.ts'
-import { VITAHEAL_PLANS, VITAHEAL_STARTER_KIT_ID, vitahealProducts, vitahealSubscriptions } from '../../src/storefront/vitahealDemo.ts'
+import { VITAHEAL_PLANS, VITAHEAL_STARTER_KIT_ID, VITAHEAL_UNWIND_REFILL_ID, vitahealProducts, vitahealSubscriptions } from '../../src/storefront/vitahealDemo.ts'
 import { cancel, contractFromLine, pause, skipDate } from '../../src/subscriptions/contracts.ts'
 import type { SubscriptionContract } from '../../src/subscriptions/contracts.ts'
 import { ORDER_KINDS, UPCOMING_ORDER_COLUMNS, orderKind, upcomingOrders } from '../../src/subscriptions/orders.ts'
@@ -52,7 +52,7 @@ test('renewals are counted by the product they ship, with their units; skipped, 
   const kit = subscribed('sub-4003', THREE_MONTH, '2026-08-30', {}, VITAHEAL_STARTER_KIT_ID)
   const twoKits = { ...subscribed('sub-4004', THREE_MONTH, '2026-08-30', {}, VITAHEAL_STARTER_KIT_ID), qty: 2 }
   assert.deepEqual(upcomingOrders([kit, twoKits], TODAY), [
-    { productId: 2010, product: 'Unwind Refill', sku: 'VTH-UNW-RFL', orders: 2, units: 9, firstOn: '2026-11-30' },
+    { productId: VITAHEAL_UNWIND_REFILL_ID, product: 'Unwind Refill', sku: 'VTH-UNW-RFL', orders: 2, units: 9, firstOn: '2026-11-30' },
   ])
   const weekly = subscribed('sub-4005', WEEKLY, '2026-11-12')
   assert.equal(upcomingOrders([skipDate(weekly, '2026-12-03', TODAY, 'customer')], TODAY)[0]!.orders, 4)

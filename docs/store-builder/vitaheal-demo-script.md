@@ -2,9 +2,11 @@
 
 For a sales person showing the Vitaheal (demo) store to a prospect. It follows the film
 (`npm run demo:video` makes `output/demo-video/vitaheal-demo.mp4`), so you can play the film or
-do the same steps live. About 8 minutes live, three and a half minutes as a film. Step 12, the
-theme library, is live only: the film does not show it. In step 2 the film does not change the
-format or open Supplement facts; do those live.
+do the same steps live. About 10 minutes live, three and a half minutes as a film. The film
+(`scripts/demo-video/films/vitaheal-demo.mjs`) shows steps 1 to 7 and 10 to 13. Steps 8 (the plan
+with delivery options), 9 (fulfilment) and 14 (the theme library) are live only: those scenes were
+in master's earlier recorder (`record.mjs`, now deleted) and have not been added to this film. In
+step 2 the film does not change the format or open Supplement facts; do those live.
 
 Shorter films show one feature each. Run `npm run build`, then
 `npm run demo:film -- --film=<name>` to make `output/demo-video/<name>.mp4`:
@@ -16,40 +18,102 @@ Shorter films show one feature each. Run `npm run build`, then
 - `themes`: the theme library by industry, and **What's new**.
 - `hallonvik`: the candy wholesale store, in its own script (`hallonvik-demo-script.md`).
 
-Vitaheal is a made-up Swedish supplements brand. Nothing is charged and nothing leaves your
-browser.
+The films were not recorded again after the fast-track work was merged with master (8 December).
+They show Vitaheal's earlier look, on the classic drawing (Figtree, the menu centred under the
+logo, eleven products). The store you show live has the look and the products below.
+
+Vitaheal is a made-up Swedish supplements brand that sells in the US, in US dollars. Nothing is
+charged and nothing leaves your browser.
+
+## New since 25 November
+
+Rubbecca asked for more products, and for pages that open at their top. Akhilesh asked for the
+demo in US dollars. All are in.
+
+- **US dollars.** Vitaheal is now a Swedish brand's US store. Prices read "$39.99", and a plan's
+  price is exact: Electrolytes is $58.77 per 3-month delivery, $22.39 monthly. The checkout is
+  filled in with an American shopper, Ava Brown in San Francisco, and orders go by UPS. The seeded
+  subscribers live in the US. **Made in Sweden** stays.
+- **Sixteen products, not eight.** The eight new ones come after Balance:
+
+  | Product | Formats | Price | Goals | On the plans |
+  |---|---|---|---|---|
+  | Plant Protein | Can or Refill bag | $39.99 / $36.99 | Sport | Yes |
+  | Daily Greens | Can or Refill bag | $44.99 / $42.99 | Longevity | Yes |
+  | Vitamin D3 + K2 | one | $19.99 | Immunity | No |
+  | Omega-3 | one | $32.99 | Longevity | No |
+  | Magnesium | one | $22.99 | Sleep, Sport | No |
+  | Creatine | Can or Refill bag | $29.99 / $27.99 | Sport | Yes |
+  | Vitamin C + Zinc | one | $17.99 | Immunity | No |
+  | Daily Multi | one | $24.99 | Immunity | No |
+
+- **A sixth goal, Immunity**, in the **Shop** menu, the footer and the home page's **Shop by goal**.
+- **Our range** on the home page shows twelve products.
+- **The two plans take eight products**: the five they had and the three powders. The powders'
+  pages open on the cheaper **Refill bag**.
+- **A page opens at its top.** A product or collection opened from the home page used to open
+  scrolled to the bottom. **Back** still returns to where you were.
+- **A browser that opened the demo before** gets the sixteen products, in dollars, on its next
+  visit: the store is set up again. Changes made to its products, plans, campaigns, search rules,
+  chatbot settings and theme are gone. So that nothing is left in kronor, the subscribers are the
+  seeded ones again, chats and campaign emails are removed, and the cart is emptied. Orders
+  stay as they were placed. **Restore original store** (below) brings the sixteen products too.
+
+## New since 8 December
+
+The fast-track work (labels, subscriptions for BKM, trade accounts) was merged with the look
+above. The store keeps the Lumos look and the sixteen products, and adds:
+
+- **A supplement's label** on each product that has one: a **Supplement facts** panel (a product
+  without a panel, such as Nasal Strips or Magnesium, shows a **Product facts** table), other
+  ingredients, how to use it, warnings and a few questions, with the FDA statement under them.
+  Stars and claim badges under the title, and three reviews under the product. Each badge opens the
+  **Quality and testing** page; the footer also has an **FAQ** page.
+- **The Unwind Starter Kit and two refills.** The kit is sold only on the 3-month supply and
+  renews as three Unwind Refill bags. The two refills are not on the store: only renewals send
+  them. The 3-month supply asks for three deliveries before a shopper can cancel.
+- **Two more stories:** trade accounts and subscriptions for BKM (below).
+- **Shipping is free on every order.** The checkout charges none, and the store's copy says so.
+- **A browser that opened the demo before 8 December** is set up again on its next visit: changes
+  made to its products, plans, campaigns, search rules, chatbot settings and theme are gone. Orders
+  stay.
 
 ## Before you start
 
 1. Open the store's page: **Sales channels › Vitaheal (demo)**.
 2. In its **Settings** tab, press **Restore original store**, then **Restore store**. This puts
    back the theme (its drafts and copies are removed), products, plans, subscribers, campaigns,
-   chatbot and merchandising, and disconnects Merchandise Cloud, so the demo starts the same way
-   every time. Orders you placed before stay in Commerce.
-3. Press **View store**. Keep the store in one tab and the admin in another.
-4. If the page was open while a new version went out, reload it once.
+   chatbot and merchandising, removes plans you made in it, and disconnects Merchandise Cloud, so
+   the demo starts the same way every time. Orders you placed before stay in Commerce.
+3. Press **View store**. Keep the store in one tab and the admin in another. An order placed on
+   the store is in the admin at once, and what you do to it in the admin shows on the store.
+4. If the demo was open in any tab while a new version went out, close every tab of the demo
+   first, then do steps 1-3 in a new tab.
 
 ## The story in one line
 
 A brand sells on subscription. The shopper buys, manages the subscription and gets help on the
-store; the merchant sees it all, runs a campaign, and switches on search and recommendations.
+store; the merchant sees it all, sends the order, runs a campaign, and switches on search and
+recommendations.
 
 ## Steps
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| 1 | Store, home | Scroll the home page; point at the badges under the banner. Open **Sleep**, then **Unwind**. | "This is the brand's own store: its photos, its type. A Swedish brand selling in the US, so prices are in US dollars. Each badge leads to how they make and test their products." |
-| 2 | Store, product | Point at the stars and the badges under the title. Press **Can**, then **Bag** again: the price and every plan follow. Open **Supplement facts**, and scroll to the three reviews under the product. Back at the top, point at the three purchase options. Keep **3-month supply**. Press **Add subscription to cart**, then **View cart**. | "A supplement page has to say what is in it and how to take it: the facts panel, the other ingredients, how to use it, the warnings and a few questions, with the FDA statement under them. Most of their orders are subscriptions, so the plan is the first choice, with what the shopper saves." |
+| 1 | Store, home | Scroll the home page: the hero with its **Made in Sweden** badge and three figures, the **Shop by goal** carousel (five goals), the range (twelve products), and the promise cards. Press **Shop** in the menu, then **Sleep**, then **Unwind**. | "This is the brand's own store: its colours, its photos, prices in US dollars. A Swedish brand selling in the US, so the badge says Made in Sweden. The hero gives three facts a shopper cares about: what a plan saves, free shipping on every order, and 30 days to try Unwind. The menu opens by goal." |
+| 2 | Store, product | Point at the stars and the badges under the title. Press **Can**, then **Bag** again: the price and every plan follow. Point at the three purchase options and the line under them (**Subscription terms**, **My subscriptions**). Scroll down, open **Supplement facts**, and scroll to the three reviews under the product. Back at the top, keep **3-month supply**, press **Add subscription to cart**, then **View cart**. | "A supplement page has to say what is in it and how to take it: the facts panel, the other ingredients, how to use it, the warnings and a few questions, with the FDA statement under them. Each badge leads to how they make and test their products. Most of their orders are subscriptions, so the plan is the first choice, with what the shopper saves and the terms one press away." |
 | 3 | Store, cart | Type `WINTER15` in **Discount code**, press **Apply**. | "The code is from the campaign in the bar at the top. It lowers the first order; later deliveries stay at the plan's price, and the cart says so." |
-| 4 | Store, checkout | Press **Checkout**. Tick the agreement. Press **Pay**. | "Checkout is in US dollars, with card, Apple Pay and Google Pay. The details are filled in for the demo." |
+| 4 | Store, checkout | Press **Checkout**. Tick the agreement, which has the **Subscription terms** under it. Press **Pay**. | "Checkout is in US dollars, with card, Apple Pay and Google Pay. The details are filled in for the demo: Ava Brown in San Francisco." |
 | 5 | Store, account | On the confirmation press **Manage your subscription**. Under **Next deliveries** press **Skip** beside the first date, then **Skip this delivery**. | "Shoppers skip, pause or change plan on their own. On the 3-month supply they can cancel after the third delivery, and the card says when. No support ticket." |
 | 6 | Store, chat | Open **Need help?**. Press **Where is my order?**. Then type "I am always tired in the afternoon". | "The assistant knows this shopper's order, and suggests products for a need. It does not give medical advice." |
 | 7 | Admin, Commerce | **Orders**: open the newest order. Then **Subscriptions › Subscribers**: open Ava Brown. | "The order has the code and the discount on its line. The subscriber page has the same actions the shopper has, plus charge now." |
-| 8 | Admin, store › Campaigns | Show **Winter wellness week**: its code, orders and revenue. Open its menu, **Announce by email**. | "A campaign is a message on the store, a code, and its results. One click writes the email to this store's customers." |
-| 9 | Admin, Merchandising | Open **Merchandising** for the store. Press **Connect Merchandising**. | "Nine products sync, and search and recommendations are on. The two refills only renewals send stay off the store." |
-| 10 | Store | Search **sleep**, then **tired**. Open Unwind and scroll to **Goes well with Unwind**. | "Unwind is pinned first for sleep. 'Tired' has no product, but a synonym leads to energy and focus. The row is chosen by the store's recommendation engine." |
-| 11 | Admin, then store | **Merchandising › Synonyms › Add new**: `knackered` leads to `energy`. Search **knackered** on the store. | "Change a rule, and the store follows at once." |
-| 12 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Northfold**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store: its look, products, pages and campaigns. One click makes Vitaheal a copy of Northfold, in dollars. Its plans are paused, its subscribers keep their subscriptions, and orders stay. Restore puts Vitaheal back, theme included. It is in the Settings tab too." |
+| 8 | Admin, then store | **Commerce › Subscriptions › Plans**: press **New plan**, then **Plan with delivery options**. Plan name `Balance subscribe and save`, shopper label `Subscribe and save`. Type `20` in the first row's **Discount**, press **Add plan option** twice and type `15` and `10`: every 1, 2 and 3 months. Tick **Sell Balance on this plan**, point at the **Shopper preview**, press **Create plan**. On the store open **Balance** and pick **Deliver every 2 months**. | "This is an early version of where subscriptions are heading: one plan, and the shopper chooses how often, each with its own discount. The product page offers the three at once, and the button reads Add subscription to cart." |
+| 9 | Admin, then store | **Commerce › Fulfillment**: open the newest one. Press **Pack**, then **Pick carrier** (UPS is offered first) and **Create label**, then **Mark shipped**. On the store, open **Account**, then the order. | "The order is packed, labelled and handed to UPS in a few clicks. The shopper sees it is on its way, with the tracking number, without asking." |
+| 10 | Admin, store › Campaigns | Show **Winter wellness week**: its code, orders and revenue. Open its menu, **Announce by email**. | "A campaign is a message on the store, a code, and its results. One click writes the email to this store's customers." |
+| 11 | Admin, Merchandising | Open **Merchandising** for the store. Press **Connect Merchandising**. | "Seventeen products sync, and search and recommendations are on. The two refills only renewals send stay off the store." |
+| 12 | Store | Type **sleep** in the search field in the header, then **tired** on the results page. Open Unwind and scroll to **Goes well with Unwind**. | "Unwind is pinned first for sleep. 'Tired' finds Magnesium, whose page talks about tiredness, and a synonym adds energy and focus. The row is chosen by the store's recommendation engine." |
+| 13 | Admin, then store | **Merchandising › Synonyms › Add new**: `knackered` leads to `energy`. Search **knackered** on the store. | "Change a rule, and the store follows at once." |
+| 14 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Aurora**, read the list, press **Apply theme**. Press **Show store** in the message. Scroll the home page, open **Women’s Summit Down Jacket**, choose **Black** and **M**, open **Size guide**. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store: its look, products, pages and campaigns. One click makes Vitaheal a copy of Aurora, an outdoor store in dollars; each colour has its own photos. Its plans are paused, its subscribers keep their subscriptions, and orders stay. Restore puts Vitaheal back, theme included. It is in the Settings tab too." |
 
 ## Trade accounts
 
@@ -100,7 +164,7 @@ sent.
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| S1 | Store, product | Menu › **Sleep**, open **Unwind Starter Kit**. Point at **In this kit** and what it saves. Then at its one purchase option, **3-month supply**: $69.99 for the first delivery, "Renews as 3 × Unwind Refill, $83.97 per delivery" and "3 deliveries minimum, then cancel any time". Press **Add subscription to cart**, then **View cart**. | "BKM sells a starter kit once, then refills. The kit is only sold on a plan, so there is no one-time price. Before paying, the shopper sees what later deliveries send and cost, and the commitment." |
+| S1 | Store, product | Menu › **Shop** › **Sleep**, open **Unwind Starter Kit**. Point at **In this kit** and what it saves. Then at its one purchase option, **3-month supply**: $69.99 for the first delivery, "Renews as 3 × Unwind Refill, $83.97 per delivery" and "3 deliveries minimum, then cancel any time". Press **Add subscription to cart**, then **View cart**. | "BKM sells a starter kit once, then refills. The kit is only sold on a plan, so there is no one-time price. Before paying, the shopper sees what later deliveries send and cost, and the commitment." |
 | S2 | Store, cart and checkout | Point at the Renews as line and **Then every 3 months**: $83.97, not the kit's price. Press **Checkout**. Read the agreement out: it says the 3-month supply can be cancelled after the third delivery. Tick it and press **Pay**. | "The repeat charge is the refills' price. The agreement names the minimum, so nobody is surprised later." |
 | S3 | Store, account | Press **Manage your subscription**. Point at **Renews as**, the three **Next deliveries** and the line under them: cancelling opens with the third delivery, on its date. There is no Cancel yet. | "Shoppers skip any of the next three, order now, change the quantity or the address. They can't cancel before the third delivery, and the page says when they can." |
 | S4 | Admin, Commerce | **Commerce › Subscriptions › Subscribers**: open the new subscriber. **Renews as** reads 3 × Unwind Refill and **Orders** reads 1 of 3 before cancelling. Press **Charge now**, then **Charge now** in the dialog. Then **Commerce › Orders › Sales Orders**: the newest order is **Subscription · renewal**. | "Charge now places the next order. It checks the refill is in stock first, then ships three refill bags at $83.97. The order type says which orders came from subscriptions." |
@@ -117,11 +181,24 @@ sent.
 
 - **Flavours:** open **Vitaheal Electrolytes** and pick **Wild Berries**, then **Starter Pack
   (both flavours)**: $49.99, with $55.98 struck through. The plans follow the choice.
-- **Quality and testing:** press a badge (**Vegan**) under a product or the home banner: the
-  Quality and testing page opens at that badge's section. The footer's **Help** column has it and
-  the **FAQ** page.
+- **Quality and testing:** press a badge (**Vegan**) under a product: the Quality and testing page
+  opens at that badge's section. The footer's **Help** column has it and the **FAQ** page.
 - **Subscribe and save:** the menu's **Subscription** opens the products sold on a plan, with what
   each plan saves, how it works in three steps, and when a shopper can cancel.
+- **How a store is made:** Sales channels › **Create sales channel**. The new store shows its setup
+  steps, then a **Launch your store** checklist. The click-by-click is in
+  [daybloom-demo-script.md](daybloom-demo-script.md), "To start from the very beginning".
+- **Refills and general supplements:** open **Shop** › **Immunity**: Vitamin D3 + K2, Vitamin C +
+  Zinc and Daily Multi. Open **Plant Protein**: it opens on **Refill bag** ($36.99), the cheaper
+  format; **Can** is $39.99. Both are on the plans: the bag is $77.67 per 3-month delivery and
+  $29.59 monthly. Daily Greens and Creatine work the same way.
+- **The assistant on the range:** in **Need help?** type "Do you sell refills?" (it names
+  the products that come in one, with the newest as cards), "Is there a refill bag for the protein?"
+  (Plant Protein), "Do you have anything for a cold?" (the three Immunity products), "protein
+  after the gym" (Plant Protein and Creatine) or "something for my heart" (Omega-3). Each answer
+  has product cards.
+- **Search for winter:** once Merchandise Cloud is connected, search **flu**, **cold** or
+  **winter**. A synonym leads to the three Immunity products.
 - **A wrong code:** type `NOPE`, or `BLACK25` (ended). Each says why.
 - **A redirect:** search **returns** on the store: it opens the refund policy.
 - **A search with no result:** it offers the collections instead of a dead end.
@@ -136,7 +213,21 @@ sent.
 - **Upcoming orders:** Commerce › Subscriptions › Subscribers › **Export upcoming orders** downloads
   the next 30 days of renewal orders by product, for planning stock, held renewals' next tries
   included (so Clear Focus Refill, which is out of stock, is in it).
-- **Phone:** make the store's tab narrow. Search is in the menu.
+- **Delivered:** on a shipped fulfillment press **Mark delivered**. The order is complete and the
+  shopper's order page says Delivered.
+- **How the options look:** the store's **Themes** › edit the theme › **Product** › Product detail ›
+  **Purchase options**. Choose radio buttons or a dropdown, change the line under the options,
+  press **Publish**. Restore the store afterwards.
+- **A product's facts:** Products › **Magnesium** › **Product facts**. Change a value, press
+  **Save**: the store's Product facts row shows it. A product with a supplement label (Unwind, say)
+  shows its **Supplement facts** panel instead.
+- **A goal's own line:** open **Shop** › **Sleep**: the collection says what it is for under its
+  title. The menu's **About** has the story, the guarantee and the help pages.
+- **A bigger menu and a plan with delivery options, seeded:** the Daybloom (demo) store
+  ([daybloom-demo-script.md](daybloom-demo-script.md)).
+- **Phone:** make the store's tab narrow and press the menu button. **Shop** and **About** open in
+  place inside the menu. Once Merchandise Cloud is connected, the search field has a row of its own
+  under the header.
 
 ## What not to promise
 
@@ -148,6 +239,7 @@ five). If asked, say they are not part of this demo.
 - Recommendation engines on pages other than the product page, and an engine's filters.
 - Search filters, suggestions while typing, and spelling correction.
 - Email opens and clicks: a sent campaign reads "Sending".
+- Printed pick lists and packing slips, carrier rates, and a parcel split over two locations.
 - A second discount code on one order, or a discount on later deliveries.
 - A cart drawer, a free-shipping progress bar, a "Subscribe and save" switch on a cart line, and
   an add-to-cart bar that stays on screen on a phone. Shipping is free on every order: the store has
@@ -165,7 +257,30 @@ five). If asked, say they are not part of this demo.
 
 ## If something looks wrong
 
-- **No search box on the store:** Merchandise Cloud is not connected yet (step 9).
+- **No search field on the store:** Merchandise Cloud is not connected yet (step 11).
 - **No discount code field in the cart:** no campaign with a code is running. Restore the store.
 - **Numbers differ from the film:** someone used the demo before you. Restore the store.
-- **The store looks like Northfold or Torqline:** another theme is applied. Restore the store.
+- **The film looks different, or says nine products sync:** the films were recorded before the
+  merge with master, on the classic drawing with eleven products. The store's look, and the
+  seventeen products it syncs, are right.
+- **The store looks like another store (Northfold, Torqline, Lumos, Aurora or Daybloom):** another theme is
+  applied. Restore the store.
+- **The store has eight products, or the older look (Figtree, the menu centred under the logo):**
+  the page was open while the new version went out. Close every other tab of the demo, then
+  reload. If it still has eight products, press **Restore original store** in the store's Settings
+  tab: the store is set up again with all its products and the new look.
+- **Changes made before the store moved to US dollars are gone:** the store was set up again for
+  the sixteen products and US dollars. Orders are still there; the subscribers are the seeded
+  ones.
+- **Changes made before 8 December are gone:** the store was set up again for the merge (the kit,
+  the labels and the new copy). Orders are still there.
+- **Prices in kronor on the store:** the page was open while the new version went out. Close every
+  other tab of the demo, then reload.
+- **An order in kronor in Commerce:** it was placed before the store moved to US dollars. Orders
+  stay as they were placed.
+- **Kronor, Linnea Berg or PostNord in the film:** a film recorded before the store moved to US
+  dollars shows them. The store's dollars, Ava Brown and UPS are right.
+- **A product or collection opens scrolled down the page:** the page was open while the new
+  version went out. Reload it once.
+- **Create plan says the name is taken, or Balance cannot take another plan:** the plan from step 8
+  is still there. Restore the store.

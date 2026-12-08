@@ -14,6 +14,38 @@
 //
 // Packages resolve from this repo's node_modules, so the worktree needs no install.
 //
+// Patched once since, on 2026-11-24 (feedback round): Vitaheal's products were given their
+// facts (`detail.specs`) on purpose, so `fresh.products` was replaced with today's; a check
+// confirmed nothing else in either scenario had changed, and nothing but `specs` in a product.
+//
+// Patched a second time, on 2026-11-25 (eight more products, seed version 2): in `fresh`,
+// `products` gained 2009-2016 after the first eight (unchanged), both `plans` gained 2009, 2010
+// and 2014, and the synonym `vh-syn-immune` was added to `searchRules.synonyms` and
+// `merchandising.synonymList`. Those four parts were replaced with today's; every other part
+// was checked identical. `saved` was not touched: it is what that browser read before the
+// registry, and a browser that holds vitaheal-saved-head.json at seed version 2 still reads it
+// back exactly (demoStoresApp.test.ts). At seed 1 the store is seeded again instead
+// (vitahealReseed.test.ts).
+//
+// Patched a third time, the same day, after the review of the new range: in `fresh`, only
+// `products` was replaced (the new products' copy, and Creatine's 30-serving pack and weights);
+// every other part was checked identical, and `saved` was not touched.
+//
+// Patched a fourth time, on 2026-11-25 (Vitaheal sells in US dollars, seed version 3): in
+// `fresh`, the channel's market and description (USD, no locale), the products' prices (each
+// n9 kr became $n.99, with the cost and compare-at prices) and Vitamin D3 + K2's copy, the
+// campaigns' revenue, the subscribers (US people and addresses, priced in USD), the chatbot's
+// knowledge and the seeded chats were patched path by path to today's; every other part, and
+// every other path in those parts, was checked identical. `saved` is now read in a browser that
+// has recorded seed 3, and only what comes from the seed rather than that browser moved: the
+// channel's market and description, and the seeded chats (its own live chat is as it was).
+// vitaheal-saved-head.json was not touched; at seed 1 or 2 that browser is seeded again
+// (vitahealReseed.test.ts).
+//
+// Patched once more on 2026-12-08, when the fast-track branch (its own notes follow) was merged with
+// the feedback rounds above: `fresh` was taken again from the merged seed (seed version 4), and
+// `saved` is read in a browser that has recorded seed 4. The fast-track branch's notes:
+//
 // On 2026-12-07 (the health and supplements theme) only `fresh.products` was taken again, by
 // running this on today's `src` into a scratch file: each product gained its supplement facts,
 // ingredients, directions, warnings, questions, badges, rating and reviews, and nothing else of

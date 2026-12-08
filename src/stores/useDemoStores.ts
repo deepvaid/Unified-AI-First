@@ -11,6 +11,7 @@ import type { CreateSalesChannelPayload, SalesChannel } from '@/stores/useSalesC
 import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { useStoreContentStore } from '@/stores/useStoreContent'
+import { useStoreLaunchStore } from '@/stores/useStoreLaunch'
 import { useStoreNavigationStore } from '@/stores/useStoreNavigation'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
@@ -114,7 +115,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     return true
   }
 
-  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, and its theme without drafts. */
+  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, its theme without drafts, and its launch checklist with nothing marked done. */
   function restoreHistory(channelId: string): void {
     useSalesChannelsStore().restoreDemoHistory(channelId)
     useStoreThemesStore().restoreDemoHistory(channelId)
@@ -122,6 +123,8 @@ export const useDemoStores = defineStore('demoStores', () => {
     useSubscriptionsStore().restoreDemoHistory(channelId)
     useTradeAccountsStore().restoreDemoHistory(channelId)
     useCampaignsStore().restoreDemoHistory(channelId)
+    // The launch checklist starts again: nothing is marked done by hand.
+    useStoreLaunchStore().forget(channelId)
   }
 
   /**
@@ -179,8 +182,12 @@ export const useDemoStores = defineStore('demoStores', () => {
   function create(accountId: string, payload: CreateSalesChannelPayload): SalesChannel {
     const channel = salesChannels.createChannel(accountId, payload)
     attach(channel.id)
+    // Record the seed the store was made at, or the next start counts it as seed 1 and,
+    // once its theme's blueprint is past that (Vitaheal is at 2), seeds it again over its changes.
+    const made = salesChannels.channels.find((c) => c.id === channel.id) ?? channel
+    markSeeded(made)
     revision.value++
-    return salesChannels.channels.find((c) => c.id === channel.id) ?? channel
+    return made
   }
 
   /**
@@ -309,8 +316,19 @@ export const useDemoStores = defineStore('demoStores', () => {
   /** A seed fix reaches a browser that saved the old seed: such a store is seeded again (src/storefront/demoStores/install.ts, isSeedStale). */
   function reseedStale(): void {
     for (const channel of salesChannels.channels) {
-      if (!canApplyTheme(channel) || !isSeedStale(channel, browserStorage())) continue
+      const storage = browserStorage()
+      if (!canApplyTheme(channel) || !isSeedStale(channel, storage)) continue
+      // Read before the reseed: the seed this browser saved the store at, and the theme it runs.
+      const savedAt = readInstalled(channel.id, storage)?.seedVersion ?? 1
+      const changedAt = demoStoreFor(currentBlueprintId(channel, storage)!).marketChangedAt
       reseed(channel.id)
+      // Saved before the store's currency changed (Vitaheal before seed 3, in kronor): nothing is left
+      // priced in the old one. Its history comes back as a restore puts it (subscribers, chats, campaign
+      // emails) and the cart is emptied. Orders stay as they were placed.
+      if (changedAt !== undefined && savedAt < changedAt) {
+        restoreHistory(channel.id)
+        useStorefrontCartStore().storeChanged(channel.id)
+      }
       markSeeded(channel)
     }
   }

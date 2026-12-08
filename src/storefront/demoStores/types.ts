@@ -21,7 +21,7 @@ import type { PackShape } from '../packShot.ts'
 import type { TemplateType, ThemeSection, ThemeStyles } from '../themeSections.ts'
 
 /** The demo stores, each also a theme in the library. A new one is added here and to DEMO_STORES. */
-export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'hallonvik'
+export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'daybloom' | 'hallonvik'
 
 /**
  * Set on a web store that can take a theme from the library: the three demo
@@ -36,7 +36,7 @@ export interface StoreBlueprintRef {
 }
 
 /** The chatbot knowledge a store's assistant answers with (src/chatbot/assistantProfiles.ts). */
-export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home' | 'confectionery'
+export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home' | 'supplements' | 'confectionery'
 
 /** What a store sells and shows, for docs, tests and the theme card. Features switch on from the data itself. */
 export interface StoreCapabilities {
@@ -197,6 +197,13 @@ export interface DemoStoreBlueprint {
   slot: number
   /** Bumped when the seed changes, so a browser that saved data from the old one starts again. */
   seedVersion: number
+  /**
+   * The seed version from which the store sells in its present currency, when an earlier seed sold
+   * in another. A browser that saved the store before it (in the old currency) is seeded again with
+   * its history put back as a restore does (subscribers, chats, campaign emails) and its cart emptied,
+   * so nothing is left priced in the old currency. Orders stay as they were placed.
+   */
+  marketChangedAt?: number
   /** The seeded sales channel, with `webStore.blueprint` set. */
   homeChannel: SalesChannel
   admin: AdminFacts

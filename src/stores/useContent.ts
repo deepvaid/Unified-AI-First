@@ -29,8 +29,10 @@ export const TORQLINE_CAMPAIGN_CONTENT_ID = 9003
 export const LUMOS_CAMPAIGN_CONTENT_ID = 9004
 /** The Aurora Outdoor (demo) store's campaign announcement (src/storefront/demoStores/aurora.ts). */
 export const AURORA_CAMPAIGN_CONTENT_ID = 9005
+/** The email content a Daybloom store campaign is announced with (9005 is kept for Aurora Outdoor). */
+export const DAYBLOOM_CAMPAIGN_CONTENT_ID = 9006
 /** The Hallonvik Candy (demo) store's campaign announcement (src/storefront/demoStores/hallonvik.ts). */
-export const HALLONVIK_CAMPAIGN_CONTENT_ID = 9006
+export const HALLONVIK_CAMPAIGN_CONTENT_ID = 9007
 
 export interface ContentItem {
   id: number
@@ -118,7 +120,7 @@ const LIBRARY: LibraryTemplate[] = [
 const EDITOR_TYPES: ContentEditorType[] = ['Drag & Drop', 'WYSIWYG', 'HTML Code Editor', 'Pull from URL']
 const CONTENT_FOLDERS = [null, 'cnt-templates', 'cnt-campaigns', 'cnt-holiday', 'cnt-automation', 'cnt-brendan', 'cnt-harpreet', 'cnt-sonakshi']
 const NAME_PREFIX = ['Newsletter', 'Welcome email', 'Holiday promo', 'Order confirmation', 'Abandoned cart', 'Gift guide', 'Flash sale', 'Product launch', 'Win-back', 'Survey invite', 'Restock alert', 'Shipping update']
-const NAME_SUFFIX = ['2026', 'v2', 'master', 'draft', 'storefront', 'AU', 'UK', 'mobile-first', 'final', 'test']
+const NAME_SUFFIX = ['2026', 'v2', 'master', 'draft', 'storefront', 'AU', 'UK', 'mobile-first', 'final', 'holiday']
 
 /**
  * The source's account holds 489 records; the volume is the point, because it is
@@ -213,6 +215,17 @@ function seedContent(): ContentItem[] {
     editorType: 'Drag & Drop',
     createdAt: new Date(Date.now() - 43_200_000).toISOString(),
     updatedAt: new Date(Date.now() - 240_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Daybloom (demo) store's, after that.
+  out.push({
+    id: DAYBLOOM_CAMPAIGN_CONTENT_ID,
+    name: 'Daybloom: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 21_600_000).toISOString(),
+    updatedAt: new Date(Date.now() - 300_000).toISOString(),
     folderId: null,
     archived: false,
     usedByCampaigns: 0,

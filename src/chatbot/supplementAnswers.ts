@@ -29,6 +29,12 @@ const ABOUT_IT = /\b(it|this|that|them|these|those|ingredients?|contain\w*|dosag
 /** A question about the range or a plan, not the product in hand: "Which of your products contain…?", "What does the 3-month plan contain?" */
 const NOT_ONE_PRODUCT = /\b(which|any(thing)?|something|products|do you (have|sell)|plans?)\b/
 
+/** "Which of your products contains magnesium?": a name said after "contains" or "with" is an ingredient asked about, not the product Magnesium. */
+function asIngredient(text: string, name: string): boolean {
+  const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`\\b(contain\\w*|with(out)?|free of)\\s+(any\\s+)?${escaped}\\b`).test(text)
+}
+
 /**
  * The product a question is about: the one whose whole name it says ("Balance", not
  * "Balance Refill", which shares the word), else the one it names, else the one the
@@ -37,9 +43,11 @@ const NOT_ONE_PRODUCT = /\b(which|any(thing)?|something|products|do you (have|se
  */
 function productAsked(message: string, ctx: AssistantContext, previous?: number): AssistantProduct | undefined {
   const text = message.toLowerCase()
-  const named = productsNamed(message, ctx.products)
+  const named = productsNamed(message, ctx.products).filter((product) => !asIngredient(text, product.name))
   const whole = named.filter((product) => text.includes(product.name.toLowerCase()))
   if (whole.length === 1) return whole[0]
+  // "What does the 3-month plan contain?" is about the plan, even though "plan" is close to "Plant Protein".
+  if (!whole.length && /\bplans?\b/.test(text)) return undefined
   if (!named.length && (!ABOUT_IT.test(text) || NOT_ONE_PRODUCT.test(text))) return undefined
   return subjectOf(message, ctx, previous).product
 }

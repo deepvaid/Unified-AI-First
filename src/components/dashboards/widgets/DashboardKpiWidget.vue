@@ -526,22 +526,27 @@ const peakFormatted = computed(() => {
   color: var(--neg-ink);
 }
 
-/* Divider footer: "Prev. 30d $19,030" left, "Peak $1,365" right. */
+/* Divider footer: "Prev. 30d $19,030" left, "Peak $1,365" right. The footer is one line high: on a
+   narrow card with six-figure values the two do not fit, so Peak wraps out of sight instead of
+   running into Prev (the card has no room for a second line). */
 .dashboard-kpi-widget__stats {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--mp-space-12);
   padding-top: var(--mp-component-card-gapCompact);
   border-top: 1px solid var(--border-subtle);
   min-width: 0;
+  line-height: var(--mp-space-16);
+  max-height: calc(var(--mp-space-16) + var(--mp-component-card-gapCompact) + 1px);
+  overflow: hidden;
 }
 
 .dashboard-kpi-widget__stat {
   display: inline-flex;
   align-items: baseline;
   gap: var(--mp-space-6);
-  min-width: 0;
   white-space: nowrap;
 }
 

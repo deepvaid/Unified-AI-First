@@ -68,16 +68,16 @@ function entry(title: string) {
 
 test('the catalogue is the eighteen reference tubs and cases, at their trade prices, in their place', () => {
   assert.deepEqual(home.products.map((p) => [p.id, p.name, p.price]), [
-    [7001, 'Sour Raspberry Hearts, 2.5 kg tub', '31.50'], [7002, 'Strawberry Cream Foam Hearts, 2.5 kg tub', '29.75'],
-    [7003, 'Salty Licorice Diamonds, 3 kg tub', '36.90'], [7004, 'Sweet Licorice Ropes, 2.5 kg tub', '28.40'],
-    [7005, 'Fruit Gummy Mix, 3 kg tub', '33.60'], [7006, 'Vegan Fruit Stars, 2.5 kg tub', '32.25'],
-    [7007, 'Sour Cola Bottles, 2.5 kg tub', '30.80'], [7008, 'Milk Chocolate Toffee Bites, 2 kg tub', '41.20'],
-    [7009, 'Sugar-Free Fruit Drops, 2 kg tub', '38.60'],
-    [7010, 'Sour Raspberry Hearts, case of 18 × 100 g', '30.60'], [7011, 'Salty Licorice Diamonds, case of 16 × 120 g', '31.20'],
-    [7012, 'Fruit Gummy Mix, case of 20 × 100 g', '33.00'], [7013, 'Foam Bananas, case of 24 × 80 g', '36.00'],
-    [7014, 'Sour Apple Rings, case of 20 × 90 g', '31.00'], [7015, 'Milk Chocolate Raspberry Drops, case of 18 × 100 g', '39.60'],
-    [7016, 'Sugar-Free Licorice Coins, case of 24 × 80 g', '43.20'], [7017, 'Licorice Raspberry Twists, case of 18 × 100 g', '28.80'],
-    [7018, 'Sour Mix, case of 16 × 120 g', '32.00'],
+    [8001, 'Sour Raspberry Hearts, 2.5 kg tub', '31.50'], [8002, 'Strawberry Cream Foam Hearts, 2.5 kg tub', '29.75'],
+    [8003, 'Salty Licorice Diamonds, 3 kg tub', '36.90'], [8004, 'Sweet Licorice Ropes, 2.5 kg tub', '28.40'],
+    [8005, 'Fruit Gummy Mix, 3 kg tub', '33.60'], [8006, 'Vegan Fruit Stars, 2.5 kg tub', '32.25'],
+    [8007, 'Sour Cola Bottles, 2.5 kg tub', '30.80'], [8008, 'Milk Chocolate Toffee Bites, 2 kg tub', '41.20'],
+    [8009, 'Sugar-Free Fruit Drops, 2 kg tub', '38.60'],
+    [8010, 'Sour Raspberry Hearts, case of 18 × 100 g', '30.60'], [8011, 'Salty Licorice Diamonds, case of 16 × 120 g', '31.20'],
+    [8012, 'Fruit Gummy Mix, case of 20 × 100 g', '33.00'], [8013, 'Foam Bananas, case of 24 × 80 g', '36.00'],
+    [8014, 'Sour Apple Rings, case of 20 × 90 g', '31.00'], [8015, 'Milk Chocolate Raspberry Drops, case of 18 × 100 g', '39.60'],
+    [8016, 'Sugar-Free Licorice Coins, case of 24 × 80 g', '43.20'], [8017, 'Licorice Raspberry Twists, case of 18 × 100 g', '28.80'],
+    [8018, 'Sour Mix, case of 16 × 120 g', '32.00'],
   ])
   for (const p of home.products) {
     assert.equal(p.vendor, 'Hallonvik', p.name)
@@ -99,8 +99,8 @@ test('the pack is the product: one variant each, its article number its SKU, and
     assert.match(p.sku, /^HV-3[12]1\d\d$/)
   }
   assert.ok(tubs.every((p) => p.sku.startsWith('HV-311')) && bags.every((p) => p.sku.startsWith('HV-321')), 'tubs 311xx, cases of bags 321xx')
-  assert.deepEqual(home.products.filter((p) => p.inventory === 0).map((p) => p.id), [7016])
-  assert.deepEqual(home.products.filter((p) => p.inventory > 0 && p.inventory < 10).map((p) => p.id), [7013])
+  assert.deepEqual(home.products.filter((p) => p.inventory === 0).map((p) => p.id), [8016])
+  assert.deepEqual(home.products.filter((p) => p.inventory > 0 && p.inventory < 10).map((p) => p.id), [8013])
 })
 
 /** The GTIN-13 check digit of twelve digits, as GS1 computes it: weights 1 and 3 from the left. */
@@ -179,7 +179,7 @@ test('the same allergen facts everywhere: the ingredients, the Allergens and May
     assert.ok(text.includes('Always check the label on the case'))
   }
   // A chat that quoted a product's allergens quoted its rows.
-  const toffee = home.products.find((p) => p.id === 7008)!
+  const toffee = home.products.find((p) => p.id === 8008)!
   const said = history.conversations.flatMap((c) => c.messages).find((m) => m.from === 'bot' && m.text.startsWith('Milk Chocolate Toffee Bites:'))!.text
   assert.ok(said.startsWith(`Milk Chocolate Toffee Bites: ${allergenSentence(['milk', 'soy'], ['hazelnuts'])}`), said)
   assert.equal(spec(toffee, 'May contain'), 'Hazelnuts')
@@ -239,8 +239,8 @@ test('every product has its full spec sheet, in one order, with nutrition per 10
 
 test('the collections are the two formats, the six candy types and three dietary needs; candy type is the Category filter', () => {
   assert.deepEqual(home.collections.map((c) => [c.id, c.title, c.productCount]), [
-    [7901, 'Pick and mix', 9], [7902, 'Bags', 9], [7903, 'Gummies', 3], [7904, 'Licorice', 4], [7905, 'Foam', 2], [7906, 'Sour', 5],
-    [7907, 'Chocolate', 2], [7908, 'Sugar-free', 2], [7909, 'Vegan', 10], [7910, 'Gelatin-free', 12], [7911, 'Palm-oil-free', 17],
+    [8901, 'Pick and mix', 9], [8902, 'Bags', 9], [8903, 'Gummies', 3], [8904, 'Licorice', 4], [8905, 'Foam', 2], [8906, 'Sour', 5],
+    [8907, 'Chocolate', 2], [8908, 'Sugar-free', 2], [8909, 'Vegan', 10], [8910, 'Gelatin-free', 12], [8911, 'Palm-oil-free', 17],
   ])
   assert.deepEqual(home.collections.map((c) => c.title), [...HALLONVIK_COLLECTION_NAMES])
   for (const p of home.products) {
@@ -250,8 +250,8 @@ test('the collections are the two formats, the six candy types and three dietary
   }
   // The Category filter lists by candy type, as the facets read it.
   const sour = applyFilters(home.products, { ...emptyFilters(), category: ['sour'] })
-  assert.deepEqual(ids(sour), [7001, 7007, 7010, 7014, 7018])
-  assert.deepEqual(ids(applyFilters(home.products, { ...emptyFilters(), category: ['sugar-free'] })), [7009, 7016])
+  assert.deepEqual(ids(sour), [8001, 8007, 8010, 8014, 8018])
+  assert.deepEqual(ids(applyFilters(home.products, { ...emptyFilters(), category: ['sugar-free'] })), [8009, 8016])
   const grid = home.theme.templates.collection.find((s) => s.kind === 'collection-grid')!.settings
   assert.deepEqual([grid.filters, grid.facets, grid.sort, grid.quickAdd, grid.cardStyle], [true, 'category,flavor,dietary,price', true, true, 'Boxed'])
 })
@@ -276,15 +276,15 @@ test('the collection page filters by candy type, flavor and dietary need, and by
     assert.deepEqual(ids(applyFilters(home.products, { ...emptyFilters(), dietary: [toHandle(need)] })), ids(home.products.filter((p) => p.collections.includes(need))), need)
   }
   // Sour and vegan: the raspberry hearts and the apple rings, a tub and two cases.
-  assert.deepEqual(ids(applyFilters(home.products, { ...emptyFilters(), category: ['sour'], dietary: ['vegan'] })), [7001, 7010, 7014])
+  assert.deepEqual(ids(applyFilters(home.products, { ...emptyFilters(), category: ['sour'], dietary: ['vegan'] })), [8001, 8010, 8014])
   // A price in the URL is not read while prices are hidden (withoutPrices), and a price sort falls back to the catalogue's order.
   const asked = withoutPrices({ ...emptyFilters('price-desc'), price: ['0-35'], flavor: ['raspberry'] })
-  assert.deepEqual([asked.price, asked.sort, ids(listProducts(home.products, asked))], [[], 'featured', [7001, 7010]])
+  assert.deepEqual([asked.price, asked.sort, ids(listProducts(home.products, asked))], [[], 'featured', [8001, 8010]])
 })
 
 test('the product page puts the allergens in a row of their own under the description, and the rest of the spec sheet under Specifications', () => {
   const blocks = home.theme.templates.product.find((s) => s.kind === 'product-detail')!.blocks
-  const toffee = home.products.find((p) => p.id === 7008)!
+  const toffee = home.products.find((p) => p.id === 8008)!
   const rows = productRows(blocks, toffee, { sizeGuide: false })
   assert.deepEqual(rows.map((r) => [r.title, r.open]), [
     ['Description', true], ['Allergens and ingredients', true], ['Specifications', true], ['Delivery and claims', false],
@@ -304,15 +304,15 @@ test('the search rules change what a search finds, as the catalogue tables say',
   const none = { synonyms: [], redirects: [], pins: [], hiddenProductIds: [] }
   const found = (query: string, withRules = true) => ids(searchStore(query, home.products, withRules ? rules : none).products)
   assert.deepEqual(found('liquorice', false), [])
-  assert.deepEqual(found('liquorice'), [7003, 7004, 7011, 7017, 7016])
+  assert.deepEqual(found('liquorice'), [8003, 8004, 8011, 8017, 8016])
   assert.deepEqual(found('marshmallow', false), [])
-  assert.deepEqual(found('marshmallow'), [7002, 7013])
-  assert.deepEqual(found('salmiak'), [7003, 7011, 7016])
+  assert.deepEqual(found('marshmallow'), [8002, 8013])
+  assert.deepEqual(found('salmiak'), [8003, 8011, 8016])
   assert.deepEqual(found('bulk candy', false), [])
-  assert.deepEqual(found('bulk candy'), [7005, 7001, 7002, 7003, 7004, 7006, 7007, 7008, 7009])
-  assert.deepEqual(found('vegan').slice(0, 3), [7010, 7014, 7006], 'the pinned vegan candy leads')
+  assert.deepEqual(found('bulk candy'), [8005, 8001, 8002, 8003, 8004, 8006, 8007, 8008, 8009])
+  assert.deepEqual(found('vegan').slice(0, 3), [8010, 8014, 8006], 'the pinned vegan candy leads')
   assert.deepEqual([...found('vegan')].sort(), [...found('vegan', false)].sort(), 'the pin reorders, it adds nothing')
-  const store = 'https://2000290-17.uat.maropost.store'
+  const store = 'https://2000290-18.uat.maropost.store'
   assert.equal(searchStore('export', home.products, rules).redirectTo, `${store}/page/export`)
   assert.equal(searchStore('shelf life', home.products, rules).redirectTo, `${store}/page/faq`)
   assert.equal(searchStore('trade account', home.products, rules).redirectTo, `${store}/trade/apply`)
@@ -322,8 +322,8 @@ test('"Goes well with" puts a candy beside the others of its kind first', () => 
   const engine = home.merchandising.engines.find((e) => e.status === 'active')!
   assert.equal(engine.name, 'Goes well with')
   const row = (id: number) => ids(recommendFor(home.products.find((p) => p.id === id)!, home.products, { ...engine, type: engine.type as 'frequently_purchased_together' }).slice(0, 4))
-  assert.deepEqual(row(7001), [7010, 7014, 7007, 7003])
-  assert.deepEqual(row(7008)[0], 7015, 'the other chocolate first')
+  assert.deepEqual(row(8001), [8010, 8014, 8007, 8003])
+  assert.deepEqual(row(8008)[0], 8015, 'the other chocolate first')
 })
 
 test('two campaigns, one over and one to come, so the announcement bar keeps the store\'s words', () => {
@@ -339,9 +339,9 @@ test('the store is a USD trade store with delivery to the US and Canada only, an
   const channel = HALLONVIK_BLUEPRINT.homeChannel
   assert.equal(channel.id, 'hallonvik-demo')
   assert.equal(channel.name, 'Hallonvik Candy (demo)')
-  assert.equal(channel.storeNumber, 17)
-  assert.equal(channel.webStore?.domain, '2000290-17.uat.maropost.store')
-  assert.deepEqual(channel.webStore?.blueprint, { original: 'hallonvik', slot: 7 })
+  assert.equal(channel.storeNumber, 18)
+  assert.equal(channel.webStore?.domain, '2000290-18.uat.maropost.store')
+  assert.deepEqual(channel.webStore?.blueprint, { original: 'hallonvik', slot: 8 })
   assert.equal(channel.webStore?.currency, 'USD')
   assert.equal(channel.webStore?.locale, undefined)
   assert.equal(channel.webStore?.merchandiseConnected, true)
@@ -351,7 +351,7 @@ test('the store is a USD trade store with delivery to the US and Canada only, an
   assert.equal(HALLONVIK_BLUEPRINT.card.kind, 'Candy wholesale')
   assert.deepEqual(HALLONVIK_BLUEPRINT.capabilities, { subscriptions: false, variantPicker: false, sizeGuide: false, vehicleFitment: false })
   assert.equal(HALLONVIK_BLUEPRINT.admin.timezone, 'America/Chicago')
-  assert.deepEqual([HALLONVIK_BLUEPRINT.admin.audienceListId, HALLONVIK_BLUEPRINT.admin.announcementContentId], [907, 9006])
+  assert.deepEqual([HALLONVIK_BLUEPRINT.admin.audienceListId, HALLONVIK_BLUEPRINT.admin.announcementContentId], [908, 9007])
   assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), countries: ['United States', 'Canada'], keepsAddress: true, pickup: false })
   assert.deepEqual(home.plans, [])
   assert.deepEqual(home.sizeCharts, [])
@@ -403,7 +403,7 @@ function servedPaths(snapshot: StoreSnapshot): Set<string> {
 }
 
 test('every header, footer, menu, section, page and chatbot link leads to a page the store serves, at home and installed', () => {
-  for (const [snapshot, domain] of [[home, '2000290-17.uat.maropost.store'], [copy, 'qa-store.example']] as const) {
+  for (const [snapshot, domain] of [[home, '2000290-18.uat.maropost.store'], [copy, 'qa-store.example']] as const) {
     const served = servedPaths(snapshot)
     const links = [
       ...snapshot.chrome.nav, ...snapshot.chrome.mobileNav, ...snapshot.chrome.footerColumns.flatMap((c) => [c.heading, ...c.items]),
@@ -535,15 +535,15 @@ test('the chatbot answers on the confectionery profile, its knowledge agrees wit
 })
 
 test('installed in another store, the same store with that store\'s ids, channel and links', () => {
-  assert.deepEqual(ids(copy.products), home.products.map((p) => p.id - 7000 + 57000))
+  assert.deepEqual(ids(copy.products), home.products.map((p) => p.id - 8000 + 58000))
   assert.ok(copy.products.every((p) => p.channelIds?.length === 1 && p.channelIds[0] === 'qa-store' && p.detail!.salesChannels[0] === 'QA store'))
-  assert.equal(copy.products[0]!.detail!.variantsList[0]!.id, 5700101)
+  assert.equal(copy.products[0]!.detail!.variantsList[0]!.id, 5800101)
   assert.equal(copy.products[0]!.sku, 'HV-31101')
-  assert.deepEqual(copy.merchandising.searchPins.map((p) => p.pinnedProductIds), [['57010', '57014', '57006']])
+  assert.deepEqual(copy.merchandising.searchPins.map((p) => p.pinnedProductIds), [['58010', '58014', '58006']])
   assert.equal(copy.merchandising.redirects[0]!.leadsTo, 'https://qa-store.example/page/export')
-  assert.deepEqual(copy.collections.map((c) => c.id), [57901, 57902, 57903, 57904, 57905, 57906, 57907, 57908, 57909, 57910, 57911])
+  assert.deepEqual(copy.collections.map((c) => c.id), [58901, 58902, 58903, 58904, 58905, 58906, 58907, 58908, 58909, 58910, 58911])
   const text = JSON.stringify(copy)
-  assert.ok(!text.includes('hallonvik-demo') && !text.includes('2000290-17'), 'nothing of the home store is left')
+  assert.ok(!text.includes('hallonvik-demo') && !text.includes('2000290-18'), 'nothing of the home store is left')
   assert.deepEqual(copy.products.map((p) => [p.name, p.price, p.inventory, p.detail!.specs]), home.products.map((p) => [p.name, p.price, p.inventory, p.detail!.specs]))
   // Each product has its own rows: editing one leaves the tub of the same candy as it was.
   const fresh = snapshotFor(HALLONVIK_BLUEPRINT.homeChannel, 'hallonvik', TODAY)

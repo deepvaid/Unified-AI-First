@@ -7,6 +7,7 @@ import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
 import type { AssistantProfileId } from '@/storefront/demoStores'
 import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
+import { DAYBLOOM_CHANNEL_ID } from '@/storefront/daybloomDemo'
 import { NORTHFOLD_CHANNEL_ID } from '@/storefront/northfoldDemo'
 import { TORQLINE_CHANNEL_ID } from '@/storefront/torqlineDemo'
 import { LUMOS_CHANNEL_ID } from '@/storefront/lumosDemo'
@@ -324,6 +325,7 @@ const SEEDED_LISTING: Record<string, Pick<Chatbot, 'conversations' | 'createdOn'
   [LUMOS_CHANNEL_ID]: { conversations: 152, createdOn: 'Nov 24, 2026', lastModified: 'Nov 24, 2026' },
   [AURORA_CHANNEL_ID]: { conversations: 164, createdOn: 'Nov 24, 2026', lastModified: 'Nov 24, 2026' },
   [HALLONVIK_CHANNEL_ID]: { conversations: 87, createdOn: 'Dec 7, 2026', lastModified: 'Dec 7, 2026' },
+  [DAYBLOOM_CHANNEL_ID]: { conversations: 152, createdOn: 'Nov 24, 2026', lastModified: 'Nov 24, 2026' },
 }
 
 /** What of a demo chatbot is kept: whether it is on, and how it is set up. */

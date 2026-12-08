@@ -296,8 +296,9 @@ test('a plan needs a name, sensible numbers and at least one product', () => {
 
 test('the demo store has the reference store\'s two plans, on the products of its Subscription collection', () => {
   const onPlans = vitahealProducts().filter((p) => p.collections.includes('Subscription')).map((p) => p.id)
-  // The five reference products and the Unwind starter kit.
-  assert.equal(onPlans.length, 6)
+  // The reference store's five, the three powders added on 2026-11-25 (Plant Protein, Daily Greens
+  // and Creatine), and the Unwind starter kit (2026-12-07).
+  assert.deepEqual(onPlans, [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014, 2017])
   assert.deepEqual(VITAHEAL_PLANS.map((p) => [p.name, deliverySummary(p), p.discountPct, p.freeShipping, p.isDefault, p.minOrders]), [
     ['3-month supply', '3 units every 3 months', 30, true, true, 3],
     ['Monthly subscription', '1 unit every month', 20, true, false, undefined],

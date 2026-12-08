@@ -35,6 +35,17 @@ const { useNotifications } = await import('@/stores/useNotifications')
 const { useUserProfile } = await import('@/stores/useUserProfile')
 const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useDemoStores } = await import('@/stores/useDemoStores')
+const { DEMO_STORES } = await import('@/storefront/demoStores')
+const { channelStoragePrefix } = await import('@/storefront/demoStorage')
+/**
+ * Every demo store recorded at its current seed, as a browser that has run this version holds
+ * them: nothing is seeded again just after load (useDemoStores reseedStale), so what a test does
+ * straight away is kept.
+ */
+const SEEDS: Record<string, string> = Object.fromEntries(DEMO_STORES.map((b) => [
+  `${channelStoragePrefix(b.homeChannel.id)}installed.v1`,
+  JSON.stringify({ blueprintId: b.id, seedVersion: b.seedVersion, appliedAt: '2026-12-08T09:00:00.000Z' }),
+]))
 const { tradeDiscountFor } = await import('@/b2b/pricing')
 const { DEFAULT_TRADE_SETTINGS } = await import('@/b2b/settings')
 const { VITAHEAL_TRADE_BUYER_EMAIL, VITAHEAL_TRADE_SETTINGS } = await import('@/storefront/vitahealDemo')
@@ -50,13 +61,14 @@ const today = () => localDateKey(Date.now())
 
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
-const keptKeys = () => [...memory.keys()].filter((key) => key.startsWith('mp.')).sort()
+/** What the stores keep, beside the seed version a demo store records on load (useDemoStores, since Vitaheal's seed 2). */
+const keptKeys = () => [...memory.keys()].filter((key) => key.startsWith('mp.') && !key.endsWith('.installed.v1')).sort()
 const savedBrowser = () => Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
 
 /** A tab opening in a browser that holds `saved`. */
 function startApp(saved: Record<string, string> = {}) {
   memory.clear()
-  for (const [key, value] of Object.entries(saved)) memory.set(key, value)
+  for (const [key, value] of Object.entries({ ...SEEDS, ...saved })) memory.set(key, value)
   setActivePinia(createPinia())
   return {
     channels: useSalesChannelsStore(), extras: useProductExtrasStore(), contacts: useContactsStore(), notifications: useNotifications(),

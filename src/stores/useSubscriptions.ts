@@ -4,6 +4,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord } from '@/stores/useSalesChannels'
+import { parseDecimal } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 import type { CheckoutSession, Payment } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
@@ -11,7 +12,7 @@ import { currentBlueprintId, historyFor, snapshotFor } from '@/storefront/demoSt
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/subscriptions/contracts'
 import type { ContractActor, ContractAddress, ContractOrder, SubscriptionContract } from '@/subscriptions/contracts'
-import { planForProduct, plansForProduct, renewalStep, renewalStepOf, unitPriceOf } from '@/subscriptions/plans'
+import { isOnPlan, planForProduct, planRow, plansForProduct, renewalStep, renewalStepOf, unitPriceOf } from '@/subscriptions/plans'
 import type { PlanInput, PlanStatus, RenewalStep, SubscriptionPlan } from '@/subscriptions/plans'
 import { DEFAULT_SELF_SERVICE, copySelfService, isSelfServiceSettings, shopperActions as shopperActionsFor } from '@/subscriptions/settings'
 import type { SelfServiceSettings } from '@/subscriptions/settings'
@@ -35,7 +36,8 @@ function isPlanList(value: unknown): value is SubscriptionPlan[] {
   return Array.isArray(value) && value.every((p: Partial<SubscriptionPlan> | null) =>
     !!p && typeof p.id === 'string' && typeof p.channelId === 'string' && typeof p.name === 'string'
     && typeof p.intervalCount === 'number' && typeof p.unitsPerDelivery === 'number' && typeof p.discountPct === 'number'
-    && Array.isArray(p.benefits) && Array.isArray(p.productIds) && (p.renewals === undefined || Array.isArray(p.renewals)))
+    && Array.isArray(p.benefits) && Array.isArray(p.productIds) && (p.renewals === undefined || Array.isArray(p.renewals))
+    && (p.options === undefined || (Array.isArray(p.options) && p.options.every((o) => !!o && typeof o.id === 'string' && typeof o.intervalCount === 'number' && typeof o.discountPct === 'number'))))
 }
 
 const copy = (plan: SubscriptionPlan): SubscriptionPlan => ({
@@ -43,6 +45,7 @@ const copy = (plan: SubscriptionPlan): SubscriptionPlan => ({
   benefits: [...plan.benefits],
   productIds: [...plan.productIds],
   ...(plan.renewals ? { renewals: plan.renewals.map((rule) => ({ ...rule, renewsAs: { ...rule.renewsAs } })) } : {}),
+  ...(plan.options ? { options: plan.options.map((option) => ({ ...option })) } : {}),
 })
 
 /** Saved subscriptions are only read back when they still look like subscriptions. */
@@ -267,6 +270,11 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     plans.value = plans.value.filter((p) => p.id !== id)
   }
 
+  /** How many shoppers hold an active subscription on a plan, or on one of its delivery options. */
+  function activeSubscribers(planId: string): number {
+    return contracts.value.filter((c) => c.status === 'Active' && isOnPlan(c.plan.id, planId)).length
+  }
+
   // ── Subscriptions ────────────────────────────────────────────────────
   // What shoppers hold. Both the shopper's page and the admin call these, so a
   // change on one shows on the other, with who made it in the history.
@@ -348,14 +356,19 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   /**
-   * Moves a subscription to another plan, at that plan's price for the product (the
-   * variant it holds) today, renewing as the new plan's rule for the product says.
+   * Moves a subscription to another plan (or one of a plan's delivery options), at that
+   * plan's price for the product today, renewing as the new plan's rule for the product
+   * says. The price is the variant it holds; a subscription saved without one goes by its SKU.
    */
   function changePlan(id: string, planId: string, actor: ContractActor): boolean {
     const contract = contractById(id)
-    const found = plans.value.find((p) => p.id === planId)
+    const found = planRow(plans.value, planId)
     const product = useCommerceStore().products.find((p) => p.id === contract?.productId)
-    const unit = contract && product ? unitPriceOf(product, contract.variantId, contract.currency) : null
+    const unit = contract && product
+      ? contract.variantId !== undefined
+        ? unitPriceOf(product, contract.variantId, contract.currency)
+        : parseDecimal(rules.contractUnitPrice(product, contract), contract.currency)
+      : null
     if (!contract || !found || !product || !unit) return false
     const plan = planForProduct(found, product.id)
     const renewal = renewalStep(plan, product.id, storeProducts(contract.channelId), contract.currency)
@@ -438,7 +451,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   return {
-    plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, attachDemo, reseedDemo, restoreDemoHistory,
+    plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, attachDemo, reseedDemo, restoreDemoHistory,
     selfServiceFor, saveSelfService, shopperActions,
     contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo,
     skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, chargeNow,

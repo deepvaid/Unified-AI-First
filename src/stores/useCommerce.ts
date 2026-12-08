@@ -6,7 +6,11 @@ import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
+import { FULFILLMENT_STATUSES, canFulfill, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, startProgress } from '@/commerce/fulfillment'
+import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel } from '@/commerce/fulfillment'
+import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
@@ -18,26 +22,12 @@ import type { Fitment, FitmentRow } from '@/storefront/fitment'
 import type { FaqEntry, ProductRating, ProductReview, SupplementFacts } from '@/storefront/productContent'
 import { numberVariants } from '@/storefront/variants'
 import { VITAHEAL_CHANNEL_ID, vitahealSubscriptionOrders } from '@/storefront/vitahealDemo'
+import { localDateKey } from '@/utils/localDate'
+import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
+import { webOrderFacts } from '@/business/orders'
+import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
+import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
 
-const productNames = [
-  'Nike Air Max 270 - Black/White', 'Patagonia Better Sweater Fleece Vest', 'Apple iPhone 15 Pro Case - Clear',
-  'Samsung 65" QLED 4K Smart TV', 'Levi\'s 501 Original Fit Jeans', 'Sony WH-1000XM5 Headphones',
-  'Instant Pot Duo 7-in-1 Pressure Cooker', 'Kindle Paperwhite 16GB', 'Hydro Flask 32oz Wide Mouth',
-  'Allbirds Tree Runners - Wool White', 'YETI Rambler 20oz Tumbler', 'Dyson V15 Detect Vacuum',
-  'TheraGun Pro Massage Device', 'Lululemon Align Leggings 25"', 'Stanley Adventure Quencher 40oz',
-  'GoPro HERO12 Black Action Camera', 'KitchenAid Stand Mixer 5Qt - Red', 'Vitamix 5200 Blender',
-  'Ember Smart Mug 2 - 14oz', 'Anker 65W USB-C Charging Hub', 'Bose QuietComfort Earbuds II',
-  'Away Carry-On Luggage - Bigger', 'Le Creuset Dutch Oven 5.5qt - Blue', 'Oura Ring Gen 3 - Gold',
-  'Sonos Era 300 Speaker', 'Purple Hybrid Premier 3 Mattress', 'Breville Espresso Machine Pro',
-  'Nespresso Vertuo Next Coffee Maker', 'Peloton Bike+ Guide Bundle', 'Anova Culinary Sous Vide Precision',
-  'Rtic 45 Qt Hard Cooler', 'Zojirushi Rice Cooker 5.5 Cup', 'Weber Genesis E-325s Gas Grill',
-  'Traeger Ranger Portable Pellet Grill', 'DEWALT 20V MAX Cordless Drill', 'Roomba j7+ Self-Emptying Robot',
-  'Philips Hue Starter Kit A19', 'Nest Learning Thermostat - 4th Gen', 'Ring Video Doorbell Pro 2',
-  'Tile Pro Bluetooth Tracker 4-Pack',
-]
-const categories = ['Electronics', 'Apparel', 'Home & Kitchen', 'Sports & Outdoors', 'Beauty & Health', 'Tools & Garden']
-const customerFirstNames = ['James', 'Sofia', 'Liam', 'Emma', 'Noah', 'Olivia', 'Ethan', 'Ava', 'Mason', 'Isabella', 'Logan', 'Mia', 'Lucas', 'Charlotte', 'Aiden', 'Amelia', 'Jackson', 'Harper', 'Sebastian', 'Evelyn', 'Mateo', 'Abigail', 'Jack', 'Emily', 'Owen', 'Ella', 'Theodore', 'Scarlett', 'Henry', 'Grace']
-const customerLastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Williams', 'Brown', 'Davis', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Jackson', 'White', 'Harris', 'Martin', 'Garcia', 'Thompson', 'Robinson', 'Clark', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'Hernandez', 'King', 'Wright', 'Lopez', 'Hill']
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
  * generated web orders, picked for the states their tickets talk about:
@@ -49,24 +39,18 @@ const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] =
   { index: 0, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
   { index: 18, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
   { index: 26, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
-  { index: 21, name: 'Lorem Anderson', email: 'lorem@example.com' },
+  { index: 21, name: 'Laura Anderson', email: 'laura.anderson@example.com' },
 ]
 
-/** Every shopper who also has support tickets — their orders are read beside a ticket. */
-const SERVICE_DESK_SHOPPERS = new Set([
-  ...SERVICE_DESK_CUSTOMERS.map((c) => c.email),
-  'sofia.thompson@email.com',
-  'liam.martinez@email.com',
-  'emma.johnson@email.com',
-])
-
 const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ']
-// Real Maropost order status values
-const orderStatuses = ['Processing', 'Completed', 'Cancelled', 'Refunded', 'On Hold']
-const fulfillmentStatuses = ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved']
 const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888', 'Amex •••• 1234', 'PayPal', 'Shop Pay', 'Apple Pay']
 
-const VENDORS = ['Acme Corp', 'Brand House', 'Global Goods', 'Prime Supplier', 'Local Artisan']
+/** In-store order ids start here: the web orders of 60 days run to about 4,100. (Checkout's own start at 900,000.) */
+const POS_ORDER_ID_BASE = 100_000
+
+/** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
+const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
+
 /**
  * Canonical stocking locations. Ids match useRetail's location seed so stores
  * and warehouses share one keyspace — the same place, however it is reached.
@@ -435,16 +419,6 @@ export const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagr
 const WEB_SEED_CHANNELS = SALES_CHANNELS.filter((c) => c !== 'POS')
 
 /**
- * Local calendar date key. The dashboards bucket days in local time
- * (`startOfDay`/`endOfDay` in useWidgetData), so seeding with `toISOString()`
- * — which is UTC — left today's bucket empty for anyone ahead of UTC and the
- * trend chart dropped to zero on its last point.
- */
-function localDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-/**
  * Channel per web order, weighted so the mix reads like a real storefront
  * (~55% own store, the rest split across marketplaces) instead of the even
  * split a plain `i % channels.length` produces.
@@ -471,10 +445,11 @@ const STREET_NAMES = ['Market St', 'Main St', 'Broadway', 'Oak Ave', 'Elm St', '
 /** Order-detail fulfillment step indicators (legacy: Picked → Pack → Carrier → Shipped). */
 export const FULFILLMENT_STAGES = ['Picked', 'Pack', 'Carrier', 'Shipped'] as const
 export type FulfillmentStage = typeof FULFILLMENT_STAGES[number]
-/** Fulfillment-queue statuses (legacy list statuses). */
-export const FULFILLMENT_QUEUE_STATUSES = ['Picked', 'Packed', 'Label Created', 'Shipped'] as const
-export type FulfillmentQueueStatus = typeof FULFILLMENT_QUEUE_STATUSES[number]
-const WAREHOUSE_LOCATIONS = ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX']
+/** Fulfillment-queue statuses, in the order a fulfillment moves through them (src/commerce/fulfillment.ts). */
+export const FULFILLMENT_QUEUE_STATUSES = FULFILLMENT_STATUSES
+export type FulfillmentQueueStatus = FulfillmentStatus
+/** The account's warehouses, by name: where stock is kept and orders ship from. */
+export const WAREHOUSE_LOCATIONS = ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX']
 
 export interface OrderAddress {
   name: string
@@ -677,8 +652,16 @@ export interface FulfillmentQueueItem {
   salesChannel: string
   productQty: number
   total: string
+  /** The order's currency, for its total. */
+  currency: string
   createdAt: string
-  trackingNumber: string | null
+  /** The carrier, service and tracking number, once a label exists. */
+  parcel: Parcel | null
+  shippedAt: string | null
+  deliveredAt: string | null
+  events: FulfillmentEvent[]
+  /** For an order placed at a store's checkout: the key its progress is kept under in the browser. */
+  savedAs?: string
 }
 
 function buildAddress(name: string, cityState: string, seed: number): OrderAddress {
@@ -715,17 +698,11 @@ function stockStatus(inv: number): string {
   return inv === 0 ? 'Out of Stock' : inv < 20 ? 'Low Stock' : 'In Stock'
 }
 
-/** A draft marked as paid becomes an order numbered after this (`convertDraftToOrder`). */
-const DRAFT_ORDER_ID_BASE = 800_000
-/** A sale rung up on the register takes an id after this (`addPosOrder`), as on master. */
-const POS_SALE_ID_BASE = 100_000
-
 /**
  * In-store orders, ported from the retail store's transaction seed.
  *
  * POS sales are Orders like any other — they simply carry register, location
- * and staff context. Ids start at 2000 so they never collide with the web seed
- * or with the orders drafts become (`DRAFT_ORDER_ID_BASE`).
+ * and staff context. Their ids start at POS_ORDER_ID_BASE, clear of the web orders.
  */
 function buildPosOrders(): Order[] {
   const L = (sku: string, name: string, qty: number, price: number) => ({ sku, name, qty, price })
@@ -750,6 +727,10 @@ function buildPosOrders(): Order[] {
     hasReceipt: boolean
     daysAgo: number
     lines: Array<{ sku: string; name: string; qty: number; price: number }>
+    /** A markdown at the till on the whole sale, in percent. */
+    discountPct?: number
+    /** Minutes after midnight it was rung up (a generated sale; the 22 original ones are timed from now). */
+    minute?: number
   }
 
   const seed: PosSeed[] = [
@@ -786,13 +767,41 @@ function buildPosOrders(): Order[] {
     suspended:      { status: 'On Hold',   paymentStatus: 'Pending',             fulfillmentStatus: 'Not Ready', stage: 'Pack' },
   }
 
+  // The 22 sales the app has always had, then what the five stores rang up over the last 60 days
+  // (src/business/storeSales.ts): about nineteen sales a day between them. There used to be only the 22,
+  // so "Sales today" had one sale in it.
+  const generated: PosSeed[] = storeSaleFacts().map((sale) => ({
+    locationId: sale.locationId,
+    registerId: sale.registerId,
+    staffId: sale.staffId,
+    customerName: sale.customerName,
+    tender: sale.tender,
+    status: sale.status,
+    // One refund in three is for something bought online and brought back to a store.
+    origin: sale.status === 'refunded' && sale.minute % 3 === 0 ? 'boris' : 'in_store',
+    hasReceipt: sale.status !== 'voided' && sale.status !== 'suspended',
+    daysAgo: sale.daysAgo,
+    minute: sale.minute,
+    discountPct: sale.discountPct,
+    lines: sale.lines.map((line) => {
+      const product = STORE_PRODUCTS[line.product]!
+      return L(product.sku, product.name, line.qty, product.price)
+    }),
+  }))
+  const all = [...seed, ...generated]
+  // Receipt numbers count up in the order the sales were rung up; the newest is POS-12048.
+  const rungUp = all
+    .map((sale, index) => ({ index, at: sale.daysAgo * 1440 - (sale.minute ?? 13 * 60) }))
+    .sort((a, b) => b.at - a.at || a.index - b.index)
+  const receiptNumber = new Map(rungUp.map((entry, rank) => [entry.index, 12048 - (all.length - 1) + rank]))
+
   const now = Date.now()
-  return seed.map((t, i) => {
-    const subtotalNum = t.lines.reduce((sum, l) => sum + l.price * l.qty, 0)
-    const gross = Math.round(subtotalNum * 1.1 * 100) / 100
+  const orders = all.map((t, i): Order => {
+    const subtotalNum = Math.round(t.lines.reduce((sum, l) => sum + l.price * l.qty, 0) * (1 - (t.discountPct ?? 0) / 100) * 100) / 100
+    const gross = Math.round(subtotalNum * (1 + STORE_TAX) * 100) / 100
     const totalNum = t.status === 'voided' ? 0 : t.status === 'refunded' ? -gross : gross
     const map = STATUS_MAP[t.status]
-    const at = new Date(now - t.daysAgo * 86_400_000 - (i * 7 + 25) * 60_000)
+    const at = new Date(now - t.daysAgo * 86_400_000 - (t.minute === undefined ? (i * 7 + 25) * 60_000 : 0))
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -809,8 +818,8 @@ function buildPosOrders(): Order[] {
     if (t.status === 'suspended') timeline.push({ id: 5, kind: 'event', text: 'Sale suspended — parked at the register', date })
 
     return {
-      id: 2000 + i,
-      orderNumber: `POS-${12048 - i}`,
+      id: POS_ORDER_ID_BASE + i,
+      orderNumber: `POS-${receiptNumber.get(i)}`,
       customer: { name, email: t.customerName ? `${t.customerName.split(' ')[0]!.toLowerCase()}@email.com` : '—', avatar: initials },
       city: '—',
       itemCount: t.lines.reduce((sum, l) => sum + l.qty, 0),
@@ -833,7 +842,7 @@ function buildPosOrders(): Order[] {
         price: l.price.toFixed(2),
         status: t.status === 'voided' ? 'Cancelled' : 'Shipped',
         coupon: null,
-        discountPct: 0,
+        discountPct: t.discountPct ?? 0,
       })),
       notes: null,
       tags: [],
@@ -859,6 +868,8 @@ function buildPosOrders(): Order[] {
       tenders: [{ type: t.tender, amount: totalNum }],
     }
   })
+  // Newest first, like the web orders.
+  return [...rungUp].reverse().map((entry) => orders[entry.index]!)
 }
 
 /** Saved demo products are only read back when they still look like products. */
@@ -908,27 +919,29 @@ function withChannelProducts(all: Product[], channelId: string, list: Product[],
 const today = (): string => localDateKey(new Date())
 
 export const useCommerceStore = defineStore('commerce', () => {
-  const products = ref<Product[]>(productNames.map((name, i): Product => {
-    const inv = i < 3 ? 0 : Math.floor(Math.random() * 500) + 5
-    // Deterministic, so the storefront's product pages, cart and orders agree across reloads.
-    const price = (15 + ((i * 7919) % 45000) / 100).toFixed(2)
+  // What the shop sells is stated once, in src/business/catalogue.ts: names, categories, brands, prices.
+  const products = ref<Product[]>(CATALOGUE.map((item, i) => {
+    // Deterministic, like the price: stock was drawn with Math.random(), so Inventory's cards, the
+    // products list and Da Vinci's low-stock answer changed on every refresh.
+    const inv = i < 3 ? 0 : 5 + ((i * 7919) % 500)
+    const price = item.price.toFixed(2)
     return {
       id: 1000 + i,
-      name,
-      sku: `SKU-${String(10000 + i).padStart(5, '0')}`,
+      name: item.name,
+      sku: skuAt(i),
       price,
-      compareAtPrice: (parseFloat(price) * 1.2).toFixed(2),
+      compareAtPrice: (item.price * 1.2).toFixed(2),
       inventory: inv,
-      category: categories[i % categories.length]!,
+      category: item.category,
       status: stockStatus(inv),
-      vendor: VENDORS[i % VENDORS.length]!,
+      vendor: item.vendor,
       images: 1,
-      variants: Math.floor(Math.random() * 4) + 1,
+      variants: 1 + ((i * 7) % 4),
       type: 'product',
       publishStatus: i === 0 ? 'Draft' : 'Published',
-      collections: i % 3 === 0 ? [categories[i % categories.length]!] : [categories[i % categories.length]!, categories[(i + 1) % categories.length]!],
+      collections: [item.category],
       salesChannelNames: i % 4 === 0 ? [] : ['Online Store'],
-      productType: PRODUCT_TYPES[i % PRODUCT_TYPES.length]!,
+      productType: /Gift Card/.test(item.name) ? 'Digital' : /Tune-Up|Repair/.test(item.name) ? 'Service' : 'Physical',
     }
   }))
 
@@ -1246,40 +1259,35 @@ export const useCommerceStore = defineStore('commerce', () => {
     resyncTotals(item)
   }
 
-  // One web order per day, indexed by days-ago. First 30 values are the current
-  // 30-day window (index 0 = today), next 30 the previous window. Day-to-day
-  // steps stay gradual so the Overview trend chart reads smooth, while the
-  // week-level swings (strong week → dip → recovery) give the weekly stacked
-  // bars real shape instead of a flat ramp.
-  const WEB_DAILY_TOTALS = [
-    1180, 1040, 1120, 890, 760, 820, 940,
-    680, 590, 520, 610, 700, 640, 560,
-    620, 730, 850, 960, 1040, 900, 810,
-    720, 640, 560, 480, 520, 610, 680,
-    740, 820,
-    760, 700, 640, 580, 620, 690, 730,
-    660, 590, 540, 500, 560, 620, 580,
-    520, 480, 540, 610, 680, 720, 650,
-    590, 540, 490, 450, 500, 560, 610,
-    560, 520,
-  ]
+  // The web orders of the last 60 days, about eighty a day (src/business/orders.ts says what each was
+  // for, what it came to and where it has got to). The first order of each day is one of the 60 the
+  // app has always had: tickets, the fulfilment queue and Maropay point at those by id, so their id,
+  // day, total, state and customer are as they were. The rest are placed by the shop's contacts.
   const seedNow = Date.now()
+  // Newest first. Today counts as a full day at any hour: a chart that falls off a cliff at its last
+  // point, and totals that tick up between two pages, read as faults in a demo.
+  const webFacts = [...webOrderFacts()].sort((a, b) => a.daysAgo - b.daysAgo || b.minute - a.minute || b.id - a.id)
 
   // The generated web orders, then the registers' sales, then the Vitaheal (demo) subscribers' first
   // orders and renewals that its seed keeps (vitahealSubscriptionOrders), so both subscription kinds show.
-  const orders = ref<Order[]>(Array.from({ length: 60 }, (_, i) => {
-    const fName = customerFirstNames[i % customerFirstNames.length]!
-    const lName = customerLastNames[i % customerLastNames.length]!
+  const orders = ref<Order[]>(webFacts.map((fact) => {
+    // An anchor's details cycle by its day, as they always have; a generated order's by its id.
+    const i = fact.anchor ? fact.daysAgo : fact.id
+    const buyer = fact.customer === null ? null : contactFact(fact.customer)
+    // One of the 60 original orders is by one of the shop's first 30 contacts, in turn.
+    const [shopperFirst, shopperLast] = FIRST_SHOPPERS[i % FIRST_SHOPPERS.length]!
+    const fName = buyer?.firstName ?? shopperFirst
+    const lName = buyer?.lastName ?? shopperLast
     const customerName = `${fName} ${lName}`
-    const itemCount = (i * 7) % 4 + 1
-    const shipping = (4.99 + (i % 5) * 3).toFixed(2)
-    const total = WEB_DAILY_TOTALS[i]!.toFixed(2)
-    const subtotal = (WEB_DAILY_TOTALS[i]! - parseFloat(shipping)).toFixed(2)
-    const status = orderStatuses[i % orderStatuses.length]!
-    const fulfillmentStatus = fulfillmentStatuses[i % fulfillmentStatuses.length]!
+    const itemCount = fact.lines.length
+    const shipping = fact.shipping.toFixed(2)
+    const total = fact.total.toFixed(2)
+    const subtotal = fact.subtotal.toFixed(2)
+    const status: string = fact.status
+    const fulfillmentStatus: string = fact.fulfilment
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
-    const city = cities[i % cities.length]!
-    const date = localDateKey(new Date(seedNow - i * 86400000))
+    const city = buyer?.location ?? cities[i % cities.length]!
+    const date = localDateKey(new Date(seedNow - fact.daysAgo * 86400000))
     const shipped = fulfillmentStatus === 'Shipped'
     const paymentStatus = status === 'Refunded' ? 'Refunded' : status === 'Cancelled' ? 'Voided' : 'Paid'
     // Map queue state onto the detail step indicator
@@ -1296,9 +1304,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (status === 'Refunded') timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued`, date })
 
     return {
-      id: i + 1,
-      orderNumber: `#${10000 + i}`,
-      customer: { name: customerName, email: `${fName.toLowerCase()}.${lName.toLowerCase()}@email.com`, avatar: `${fName[0]}${lName[0]}` },
+      id: fact.id,
+      orderNumber: fact.number,
+      customer: { name: customerName, email: buyer?.email ?? `${fName.toLowerCase()}.${lName.toLowerCase()}@email.com`, avatar: `${fName[0]}${lName[0]}` },
       city,
       itemCount,
       subtotal,
@@ -1313,22 +1321,22 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: shipped ? trackingNum : null,
       courier: shipped ? ['UPS', 'FedEx', 'USPS', 'DHL'][i % 4]! : null,
       date,
-      lineItems: Array.from({ length: itemCount }, (_, j): OrderLineItem => ({
-        product: productNames[(i + j) % productNames.length]!,
-        sku: `SKU-${String(10000 + (i + j) % productNames.length).padStart(5, '0')}`,
-        qty: (i + j) % 3 + 1,
-        price: ((i + j) * 37 % 140 + 12).toFixed(2),
+      lineItems: fact.lines.map((line): OrderLineItem => ({
+        product: CATALOGUE[line.product]!.name,
+        sku: skuAt(line.product),
+        qty: line.qty,
+        price: line.price.toFixed(2),
         status: shipped ? 'Shipped' : status === 'Cancelled' ? 'Cancelled' : 'Processing',
-        coupon: (i + j) % 6 === 0 ? 'WELCOME20' : null,
-        discountPct: (i + j) % 6 === 0 ? 20 : 0,
+        coupon: null,
+        discountPct: 0,
       })),
-      notes: i % 7 === 0 ? 'Customer requested gift wrapping.' : null,
+      notes: i % (fact.anchor ? 7 : 23) === 0 ? 'Customer requested gift wrapping.' : null,
       tags: pickOrderTags(i),
       salesChannel: webChannelFor(i),
       currency: 'USD',
       region: city.split(', ')[1] ?? '—',
       country: 'United States',
-      phone: `+1 (${200 + (i * 13) % 700}) 555-${String(1000 + i * 41).slice(-4)}`,
+      phone: buyer?.phone ?? `+1 (${200 + (i * 13) % 700}) 555-${String(1000 + i * 41).slice(-4)}`,
       shippingAddress: buildAddress(customerName, city, i),
       billingAddress: buildAddress(customerName, city, i + 3),
       fulfillmentStage,
@@ -1343,28 +1351,13 @@ export const useCommerceStore = defineStore('commerce', () => {
   // customer changes — totals, dates and statuses stay, so Sales and the
   // dashboards (which sum these orders) are untouched.
   for (const { index, name, email } of SERVICE_DESK_CUSTOMERS) {
-    const order = orders.value[index]
+    // The anchor of `index` days ago has id index + 1.
+    const order = orders.value.find((o) => o.id === index + 1)
     if (!order) continue
     const [first = '', last = ''] = name.split(' ')
     order.customer = { name, email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` }
     order.shippingAddress = { ...order.shippingAddress, name }
     order.billingAddress = { ...order.billingAddress, name }
-  }
-
-  // The generator draws totals (dashboard revenue) and line prices (product pool)
-  // independently, so an order's items don't add up to its subtotal. A support
-  // agent reads both side by side, so for the orders tickets show, the line
-  // prices are rescaled to the subtotal — totals stay exactly as generated.
-  for (const order of orders.value) {
-    if (!SERVICE_DESK_SHOPPERS.has(order.customer.email)) continue
-    const net = (li: OrderLineItem) => li.qty * (1 - li.discountPct / 100)
-    const weights = order.lineItems.map((li) => net(li) * parseFloat(li.price))
-    const sum = weights.reduce((a, b) => a + b, 0)
-    const subtotal = parseFloat(order.subtotal)
-    if (!sum || !subtotal) continue
-    order.lineItems.forEach((li, k) => {
-      li.price = ((weights[k]! / sum) * subtotal / net(li)).toFixed(2)
-    })
   }
 
   /** A shopper's orders, newest first — what a support ticket's Orders panel lists. */
@@ -1395,10 +1388,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     itemCount: number
     lines?: Array<{ sku: string; name: string; qty: number; price: number }>
   }): Order {
-    // Ids of their own (100001-), clear of the seeded sales (2000-), Vitaheal's subscription
-    // orders (3001-), drafts (800001-) and checkouts (900001-). Counting from the highest order
-    // of all took the id the next checkout gets.
-    const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_SALE_ID_BASE) + 1
+    const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_ORDER_ID_BASE - 1) + 1
     const name = payload.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
     const date = new Date().toISOString().split('T')[0]!
@@ -1565,6 +1555,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   function clearPaymentSummary(orderId: number): void {
     if (checkoutOrderIds.has(orderId)) {
       orders.value = orders.value.filter((o) => o.id !== orderId)
+      fulfillments.value = fulfillments.value.filter((f) => f.orderId !== orderId)
+      fulfillmentTimelineIds.delete(orderId)
       checkoutOrderIds.delete(orderId)
       return
     }
@@ -1641,7 +1633,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       shippingAddress: address,
       billingAddress: { ...address },
       fulfillmentStage: 'Picked',
-      fulfilledFromLocation: stockedAt(input.lineItems[0]) ?? WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!,
+      // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
+      fulfilledFromLocation: shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
@@ -1657,12 +1650,29 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
+    // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
+    const savedAs = `${useAccountsStore().activeId}:${order.id}`
+    const progress = progressByOrder.value[savedAs] ?? startProgress(order.fulfilledFromLocation, input.date)
+    // It goes by the order's own number (order #20001 is fulfillment FF-20001), which no seeded fulfillment has.
+    const queueId = Number(input.orderNumber.replace(/\D/g, '')) || order.id
+    // The order takes the progress first, so the queue row is made from the order as it now stands (Completed, once delivered).
+    const placed = getOrderById(order.id)!
+    showOnOrder(placed, progress)
+    // Store orders lead the queue, the newest first, in whatever order they are rebuilt after a reload.
+    const before = fulfillments.value.findIndex((f) => !f.savedAs || f.id < queueId)
+    fulfillments.value.splice(before < 0 ? fulfillments.value.length : before, 0, queueItem(queueId, placed, placed.fulfilledFromLocation, input.date, progress, savedAs))
     return order
   }
 
   function markOrderFulfilled(id: number): void {
     const order = getOrderById(id)
     if (!order || order.fulfillmentStatus === 'Shipped') return
+    // An order with a fulfillment ships through it, so the two cannot disagree.
+    const item = fulfillments.value.find((f) => f.orderId === id)
+    if (item) {
+      markShipped([item.id])
+      return
+    }
     order.fulfillmentStatus = 'Shipped'
     order.fulfillmentStage = 'Shipped'
     order.lineItems.forEach((li) => { li.status = 'Shipped' })
@@ -1679,7 +1689,7 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   const promotions = ref<Promotion[]>([
     { id: 1, title: 'Welcome offer', method: 'Order', mechanism: 'Code', code: 'WELCOME20', discountType: 'Percentage', value: 20, salesChannels: ['Online Store'], startDate: '2026-01-01', endDate: '2026-06-30', usage: 342, limit: 1000, status: 'Active' },
-    { id: 2, title: 'Free shipping over $75', description: 'Waives shipping on qualifying orders.', method: 'Order', mechanism: 'Automatic', discountType: 'Fixed', value: 0, salesChannels: ['Online Store', 'POS'], startDate: '2026-01-01', usage: 1204, limit: null, status: 'Active' },
+    { id: 2, title: 'Free shipping over $150', description: 'Waives shipping on qualifying orders.', method: 'Order', mechanism: 'Automatic', discountType: 'Fixed', value: 0, salesChannels: ['Online Store', 'POS'], startDate: '2026-01-01', usage: 1204, limit: null, status: 'Active' },
     { id: 3, title: 'Black Friday 50', method: 'Order', mechanism: 'Code', code: 'BLACKFRI50', discountType: 'Percentage', value: 50, salesChannels: ['Online Store'], startDate: '2025-11-01', endDate: '2025-11-30', usage: 8921, limit: 10000, status: 'Inactive' },
     { id: 4, title: 'Summer save 15', method: 'Product', mechanism: 'Automatic', discountType: 'Percentage', value: 15, salesChannels: ['Online Store', 'Instagram Shop'], startDate: '2026-06-01', endDate: '2026-08-31', usage: 567, limit: 500, status: 'Active' },
     { id: 5, title: 'VIP $30 off', method: 'Order', mechanism: 'Code', code: 'VIP30OFF', discountType: 'Fixed', value: 30, salesChannels: ['Online Store'], startDate: '2026-01-01', endDate: '2026-12-31', usage: 89, limit: 200, status: 'Active' },
@@ -1760,67 +1770,153 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   // Fulfillment queue — one entry per order being fulfilled (orderId links to `orders`)
+  function queueItem(id: number, order: Order, location: string, createdAt: string, progress: FulfillmentProgress, savedAs?: string): FulfillmentQueueItem {
+    return {
+      id,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      customer: order.customer.name,
+      location,
+      paymentStatus: order.paymentStatus,
+      orderStatus: order.status,
+      salesChannel: order.salesChannel,
+      productQty: order.lineItems.reduce((sum, li) => sum + li.qty, 0),
+      total: order.total,
+      currency: order.currency,
+      createdAt,
+      ...progress,
+      ...(savedAs ? { savedAs } : {}),
+    }
+  }
+
+  /** The seeded queue: nothing in it has been delivered yet. */
+  const SEED_STATUSES = FULFILLMENT_QUEUE_STATUSES.slice(0, 4)
   const fulfillments = ref<FulfillmentQueueItem[]>(Array.from({ length: 18 }, (_, i) => {
     const orderId = (i % 30) + 1
     const source = orders.value.find((o) => o.id === orderId)!
-    return {
-      id: i + 1,
-      orderId,
-      orderNumber: source.orderNumber,
-      customer: source.customer.name,
-      location: WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!,
-      status: FULFILLMENT_QUEUE_STATUSES[i % FULFILLMENT_QUEUE_STATUSES.length]!,
-      paymentStatus: source.paymentStatus,
-      orderStatus: source.status,
-      salesChannel: source.salesChannel,
-      productQty: source.lineItems.reduce((sum, li) => sum + li.qty, 0),
-      total: source.total,
-      createdAt: new Date(Date.now() - (i * 43200000)).toISOString().split('T')[0]!,
-      trackingNumber: i % FULFILLMENT_QUEUE_STATUSES.length === 3 ? source.trackingNumber : null,
-    }
+    const location = WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!
+    const status = SEED_STATUSES[i % SEED_STATUSES.length]!
+    const createdAt = new Date(Date.now() - (i * 43200000)).toISOString().split('T')[0]!
+    const labelled = status === 'Label Created' || status === 'Shipped'
+    return queueItem(i + 1, source, location, createdAt, {
+      ...startProgress(location, createdAt),
+      status,
+      parcel: labelled ? defaultParcel(source.country, orderId, source.trackingNumber ?? undefined) : null,
+      shippedAt: status === 'Shipped' ? createdAt : null,
+    })
   }))
 
-  // ── Fulfillment actions (mock-persistent) ────────────────────────
-  /** Move a fulfillment one stage forward: Picked → Packed → Label Created → Shipped. */
-  function advanceFulfillment(id: number): void {
-    const item = fulfillments.value.find((f) => f.id === id)
-    if (!item) return
-    const index = FULFILLMENT_QUEUE_STATUSES.indexOf(item.status)
-    if (index < 0 || index >= FULFILLMENT_QUEUE_STATUSES.length - 1) return
-    const next = FULFILLMENT_QUEUE_STATUSES[index + 1]!
-    item.status = next
-    if (next === 'Shipped') markShipped([id])
+  // ── Fulfillment actions ──────────────────────────────────────────
+  // The steps and what they mean for the order are rules in src/commerce/fulfillment.ts.
+
+  /**
+   * What the merchant has done to the fulfillments of store orders, by
+   * `<account>:<order id>`. Kept in the browser, so it survives a reload and
+   * reaches the storefront tab, where the shopper's order page follows it.
+   */
+  const progressSlot = slotAt('mp.commerce.fulfillments.v1', browserStorage(), isProgressMap)
+  const progressByOrder = ref<Record<string, FulfillmentProgress>>(progressSlot.load() ?? {})
+  /** The timeline entries a fulfillment added to its order, so they can be taken back. */
+  const fulfillmentTimelineIds = new Map<number, number[]>()
+
+  function fulfillmentById(id: number): FulfillmentQueueItem | undefined {
+    return fulfillments.value.find((f) => f.id === id)
   }
 
-  /** Mark fulfillments shipped (with optional tracking number) and sync their orders. */
+  function progressOf(item: FulfillmentQueueItem): FulfillmentProgress {
+    return { status: item.status, parcel: item.parcel, shippedAt: item.shippedAt, deliveredAt: item.deliveredAt, events: item.events }
+  }
+
+  /**
+   * Puts a fulfillment's progress on its order: status, step, tracking and one
+   * timeline entry per step taken. A cancelled or refunded order is left alone.
+   */
+  function showOnOrder(order: Order, progress: FulfillmentProgress): void {
+    if (!canFulfill(order.status)) return
+    const view = orderView(progress)
+    order.fulfillmentStatus = view.fulfillmentStatus
+    order.fulfillmentStage = view.fulfillmentStage
+    order.trackingNumber = view.trackingNumber
+    order.courier = view.courier
+    order.lineItems.forEach((li) => { li.status = view.lineStatus })
+    if (view.completed && order.status === 'Processing') order.status = 'Completed'
+    else if (!view.completed && order.status === 'Completed') order.status = 'Processing'
+
+    // The first event is the fulfillment's own creation; the steps after it belong on the order too.
+    const steps = progress.events.slice(1)
+    let logged = fulfillmentTimelineIds.get(order.id) ?? []
+    if (steps.length < logged.length) {
+      const gone = new Set(logged)
+      order.timeline = order.timeline.filter((e) => !gone.has(e.id))
+      logged = []
+    }
+    for (const step of steps.slice(logged.length)) {
+      const id = order.timeline.reduce((max, e) => Math.max(max, e.id), 0) + 1
+      order.timeline.push({ id, kind: 'event', text: step.text, date: step.at.split('T')[0]! })
+      logged = [...logged, id]
+    }
+    fulfillmentTimelineIds.set(order.id, logged)
+  }
+
+  function setProgress(item: FulfillmentQueueItem, progress: FulfillmentProgress): void {
+    Object.assign(item, progress)
+    const order = getOrderById(item.orderId)
+    if (!order) return
+    showOnOrder(order, progress)
+    item.orderStatus = order.status
+  }
+
+  /** Takes one step on a fulfillment. False when the step is not the next one, or the order is cancelled or refunded. */
+  function moveFulfillment(id: number, step: (progress: FulfillmentProgress, at: string) => FulfillmentProgress | null): boolean {
+    const item = fulfillmentById(id)
+    const order = item ? getOrderById(item.orderId) : undefined
+    if (!item || (order && !canFulfill(order.status))) return false
+    const next = step(progressOf(item), new Date().toISOString())
+    if (!next) return false
+    setProgress(item, next)
+    if (item.savedAs) progressByOrder.value = { ...progressByOrder.value, [item.savedAs]: next }
+    return true
+  }
+
+  const packFulfillment = (id: number): boolean => moveFulfillment(id, pack)
+  const pickFulfillmentCarrier = (id: number, parcel: Parcel): boolean => moveFulfillment(id, (p, at) => pickCarrier(p, parcel, at))
+  const shipFulfillment = (id: number): boolean => moveFulfillment(id, ship)
+  const deliverFulfillment = (id: number): boolean => moveFulfillment(id, deliver)
+
+  /** Mark fulfillments shipped from wherever they stand (with an optional tracking number) and sync their orders. */
   function markShipped(ids: number[], trackingNumber?: string): void {
     for (const id of ids) {
-      const item = fulfillments.value.find((f) => f.id === id)
+      const item = fulfillmentById(id)
       if (!item) continue
-      item.status = 'Shipped'
-      if (trackingNumber) item.trackingNumber = trackingNumber
-      const order = getOrderById(item.orderId)
-      if (order && order.fulfillmentStatus !== 'Shipped') {
-        order.fulfillmentStatus = 'Shipped'
-        order.fulfillmentStage = 'Shipped'
-        if (trackingNumber) order.trackingNumber = trackingNumber
-        logOrderEvent(order, `Shipped from ${item.location}${trackingNumber ? ` — tracking ${trackingNumber}` : ''}`)
-      }
-      if (!item.trackingNumber) item.trackingNumber = order?.trackingNumber ?? null
+      const country = getOrderById(item.orderId)?.country ?? ''
+      moveFulfillment(id, (p, at) => shipNow(p, defaultParcel(country, item.orderId, trackingNumber), at))
     }
   }
 
+  /** The store's orders of an account are gone (a payments reset): so is what was done to their fulfillments. */
+  function forgetCheckoutFulfillments(accountId: string): void {
+    progressByOrder.value = Object.fromEntries(Object.entries(progressByOrder.value).filter(([key]) => !key.startsWith(`${accountId}:`)))
+  }
+
+  keepInBrowser(progressSlot, () => progressByOrder.value, (saved) => {
+    // Another tab worked a fulfillment (the admin, beside an open storefront): follow it.
+    progressByOrder.value = saved ?? {}
+    for (const item of fulfillments.value) {
+      if (item.savedAs) setProgress(item, progressByOrder.value[item.savedAs] ?? startProgress(item.location, item.createdAt))
+    }
+  })
+
   const draftOrders = ref<DraftOrder[]>(Array.from({ length: 8 }, (_, i) => {
-    const fName = customerFirstNames[(i + 15) % customerFirstNames.length]!
-    const lName = customerLastNames[(i + 15) % customerLastNames.length]!
+    const [fName, lName] = FIRST_SHOPPERS[(i + 15) % FIRST_SHOPPERS.length]!
     const customerName = `${fName} ${lName}`
     const lineItems: DraftLineItem[] = Array.from({ length: (i % 3) + 1 }, (_, j) => {
-      const productIndex = (i * 3 + j) % productNames.length
+      // Gear only: a draft is a phone order for parts and accessories, at the catalogue's prices.
+      const productIndex = GEAR_INDEXES[(i * 7 + j * 3) % GEAR_INDEXES.length]!
       return {
         id: j + 1,
-        name: productNames[productIndex]!,
-        sku: `SKU-${String(10000 + productIndex).padStart(5, '0')}`,
-        price: Math.round((Math.random() * 180 + 20) * 100) / 100,
+        name: CATALOGUE[productIndex]!.name,
+        sku: skuAt(productIndex),
+        price: CATALOGUE[productIndex]!.price,
         qty: (j % 2) + 1,
         custom: false,
       }
@@ -1831,7 +1927,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       id: i + 1,
       draftNumber: `D-${500 + i}`,
       customer: customerName,
-      email: `${fName.toLowerCase()}@example.com`,
+      email: `${fName}.${lName}@email.com`.toLowerCase(),
       phone: `+1 (${300 + (i * 17) % 600}) 555-${String(2000 + i * 53).slice(-4)}`,
       salesChannel: WEB_SEED_CHANNELS[i % WEB_SEED_CHANNELS.length]!,
       items: lineItems.length,
@@ -1907,9 +2003,10 @@ export const useCommerceStore = defineStore('commerce', () => {
   function convertDraftToOrder(id: number): Order | undefined {
     const draft = draftOrders.value.find((d) => d.id === id)
     if (!draft) return undefined
-    // Ids and numbers of their own (800001-, #30001-), clear of the web seed (#10000-), Vitaheal's
-    // subscription orders (3001-, #13001-), the registers (2000-) and checkouts (900001-, #20001-).
-    const orderId = orders.value.reduce((max, o) => (o.id > DRAFT_ORDER_ID_BASE && o.id < 900_000 ? Math.max(max, o.id) : max), DRAFT_ORDER_ID_BASE) + 1
+    // The next web order: the id after the highest web id, the number after the highest web number.
+    const webOrders = orders.value.filter((o) => o.id < POS_ORDER_ID_BASE)
+    const orderId = webOrders.reduce((max, o) => Math.max(max, o.id), 0) + 1
+    const orderNumber = webOrders.reduce((max, o) => Math.max(max, Number(o.orderNumber.slice(1)) || 0), 0) + 1
     const nameParts = draft.customer.trim().split(/\s+/)
     const avatar = `${nameParts[0]?.[0] ?? '?'}${nameParts[1]?.[0] ?? ''}`
     const subtotal = draft.lineItems.reduce((sum, li) => sum + li.price * li.qty, 0)
@@ -1921,7 +2018,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
     const order: Order = {
       id: orderId,
-      orderNumber: `#${30_000 + orderId - DRAFT_ORDER_ID_BASE}`,
+      orderNumber: `#${orderNumber}`,
       customer: { name: draft.customer, email: draft.email, avatar },
       city: `${address.city}, ${address.region}`,
       itemCount: draft.lineItems.length,
@@ -2040,12 +2137,12 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   // Purchasable gift cards — gift-card products sold on the storefront
   const purchasableGiftCards = ref<PurchasableGiftCard[]>([
-    { id: 1, name: 'Digital Gift Card', slug: 'digital-gift-card', kind: 'Digital', denominations: [25, 50, 100, 200], sold: 1240, revenue: 86420, status: 'Active', created: '2025-11-02', taxCategory: 'Standard', brand: 'Acme Corp', tags: ['Featured'], collections: [] },
-    { id: 2, name: 'Birthday eGift Card', slug: 'birthday-egift-card', kind: 'Digital', denominations: [25, 50, 100], sold: 512, revenue: 28900, status: 'Active', created: '2026-01-15', taxCategory: 'Standard', brand: 'Acme Corp', tags: ['Seasonal'], collections: [] },
-    { id: 3, name: 'Holiday Gift Card', slug: 'holiday-gift-card', kind: 'Digital', denominations: [50, 100, 150, 250], sold: 2103, revenue: 174300, status: 'Active', created: '2025-10-20', taxCategory: 'Standard', brand: 'Brand House', tags: ['Seasonal', 'Sale'], collections: [] },
-    { id: 4, name: 'Physical Gift Card', slug: 'physical-gift-card', kind: 'Physical', denominations: [25, 50, 100], sold: 348, revenue: 21750, status: 'Active', created: '2025-09-08', taxCategory: 'Standard', brand: 'Acme Corp', tags: [], collections: [] },
-    { id: 5, name: 'Thank You Gift Card', slug: 'thank-you-gift-card', kind: 'Digital', denominations: [20, 40, 60], sold: 87, revenue: 3480, status: 'Draft', created: '2026-06-30', taxCategory: 'Standard', brand: 'Local Artisan', tags: [], collections: [] },
-    { id: 6, name: 'Corporate Bulk Gift Card', slug: 'corporate-bulk-gift-card', kind: 'Digital', denominations: [100, 250, 500, 1000], sold: 64, revenue: 41200, status: 'Archived', created: '2025-06-14', taxCategory: 'Standard', brand: 'Global Goods', tags: ['Clearance'], collections: [] },
+    { id: 1, name: 'Digital Gift Card', slug: 'digital-gift-card', kind: 'Digital', denominations: [25, 50, 100, 200], sold: 1240, revenue: 86420, status: 'Active', created: '2025-11-02', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Featured'], collections: [] },
+    { id: 2, name: 'Birthday eGift Card', slug: 'birthday-egift-card', kind: 'Digital', denominations: [25, 50, 100], sold: 512, revenue: 28900, status: 'Active', created: '2026-01-15', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Seasonal'], collections: [] },
+    { id: 3, name: 'Holiday Gift Card', slug: 'holiday-gift-card', kind: 'Digital', denominations: [50, 100, 150, 250], sold: 2103, revenue: 174300, status: 'Active', created: '2025-10-20', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Seasonal', 'Sale'], collections: [] },
+    { id: 4, name: 'Physical Gift Card', slug: 'physical-gift-card', kind: 'Physical', denominations: [25, 50, 100], sold: 348, revenue: 21750, status: 'Active', created: '2025-09-08', taxCategory: 'Standard', brand: 'Scooter Village', tags: [], collections: [] },
+    { id: 5, name: 'Thank You Gift Card', slug: 'thank-you-gift-card', kind: 'Digital', denominations: [20, 40, 60], sold: 87, revenue: 3480, status: 'Draft', created: '2026-06-30', taxCategory: 'Standard', brand: 'Scooter Village', tags: [], collections: [] },
+    { id: 6, name: 'Corporate Bulk Gift Card', slug: 'corporate-bulk-gift-card', kind: 'Digital', denominations: [100, 250, 500, 1000], sold: 64, revenue: 41200, status: 'Archived', created: '2025-06-14', taxCategory: 'Standard', brand: 'Scooter Village', tags: ['Clearance'], collections: [] },
   ])
 
   function nextPurchasableGiftCardId(): number {
@@ -2119,7 +2216,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
-    advanceFulfillment, markShipped,
+    fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,
     createPromotion, updatePromotion, duplicatePromotion, setPromotionStatus, deletePromotion, deletePromotions,
     issueGiftCard, updateGiftCard, disableGiftCard, deleteGiftCards,

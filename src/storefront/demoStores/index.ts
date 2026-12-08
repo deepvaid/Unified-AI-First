@@ -7,6 +7,7 @@ import type { DemoStoreBlueprint, DemoStoreId, ThemeIndustry } from './types.ts'
 import { AURORA_BLUEPRINT } from './aurora.ts'
 import { HALLONVIK_BLUEPRINT } from './hallonvik.ts'
 import { LUMOS_BLUEPRINT } from './lumos.ts'
+import { DAYBLOOM_BLUEPRINT } from './daybloom.ts'
 import { NORTHFOLD_BLUEPRINT } from './northfold.ts'
 import { TORQLINE_BLUEPRINT } from './torqline.ts'
 import { VITAHEAL_BLUEPRINT } from './vitaheal.ts'
@@ -16,7 +17,7 @@ export type {
   StoreBlueprintRef, StoreCapabilities, StoreHistory, StoreSnapshot, ThemeCard, ThemeIndustry,
 } from './types.ts'
 
-export const DEMO_STORES: readonly DemoStoreBlueprint[] = [VITAHEAL_BLUEPRINT, NORTHFOLD_BLUEPRINT, TORQLINE_BLUEPRINT, LUMOS_BLUEPRINT, AURORA_BLUEPRINT, HALLONVIK_BLUEPRINT]
+export const DEMO_STORES: readonly DemoStoreBlueprint[] = [VITAHEAL_BLUEPRINT, NORTHFOLD_BLUEPRINT, TORQLINE_BLUEPRINT, LUMOS_BLUEPRINT, AURORA_BLUEPRINT, DAYBLOOM_BLUEPRINT, HALLONVIK_BLUEPRINT]
 
 /** Each industry as the theme library's filter names it, in the order its tabs follow. */
 export const THEME_INDUSTRY_LABELS: Readonly<Record<ThemeIndustry, string>> = {

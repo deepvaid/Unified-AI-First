@@ -126,8 +126,8 @@ function buildNavGroups(accountId: string, pendingApplications: number): NavGrou
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
         { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
-        { title: 'Price Lists', route: `/commerce/${accountId}/products/price-lists` },
-        { title: 'Reservations', route: `/commerce/${accountId}/products/reservations` },
+        { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
+        { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
       ],
     },
     {
@@ -152,7 +152,7 @@ function buildNavGroups(accountId: string, pendingApplications: number): NavGrou
           items: [
             { title: 'Acquisition Forms', route: `/accounts/${accountId}/acquisition/forms` },
             { title: 'Landing Pages', route: `/accounts/${accountId}/landing_pages` },
-            { title: 'Landing Page Templates', route: `/accounts/${accountId}/landing_pages/templates` },
+            { title: 'Landing Page Templates', route: `/accounts/${accountId}/landing_pages/template` },
             { title: 'Lead Ads', route: `/accounts/${accountId}/lead_ads` },
           ],
         },

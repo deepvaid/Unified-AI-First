@@ -49,6 +49,7 @@ const { NORTHFOLD_CUSTOMERS_LIST_ID, useCdpEntitiesStore } = await import('@/sto
 const { NORTHFOLD_CAMPAIGN_CONTENT_ID, useContentStore } = await import('@/stores/useContent')
 const { linePlan } = await import('@/subscriptions/plans')
 const { productRows } = await import('@/storefront/productPage')
+const { CREATED_STORES_KEY } = await import('@/storefront/createdStores')
 const { frozen, readVitaheal } = await import('./fixtures/capture-vitaheal-app.mjs')
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
@@ -83,6 +84,17 @@ const plain = (value: unknown) => JSON.parse(JSON.stringify(value))
 /** Lets the stores' watchers save to the browser. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const keptKeys = () => [...memory.keys()].filter((key) => key.startsWith('mp.')).sort()
+/**
+ * Since Vitaheal's seed version 2 (eight more products, 2026-11-25) a browser's first start
+ * seeds Vitaheal again and records the version it holds (useDemoStores reseedStale): the one
+ * key loading writes. A restore clears it and writes it again. Since seed 3 (US dollars, the
+ * same day) a browser at seed 2 is seeded again too, and since seed 4 (the fast-track work merged
+ * in, 2026-12-08) one at seed 3.
+ */
+const VH_SEED = 'mp.vitaheal-demo.installed.v1'
+const seedRecord = () => JSON.parse(memory.get(VH_SEED) ?? 'null') as { blueprintId: string; seedVersion: number } | null
+/** As a browser holds the store once it has recorded the current seed (4 since 2026-12-08), so nothing is seeded again. */
+const atCurrentSeed = (saved: Record<string, string>) => ({ ...saved, [VH_SEED]: JSON.stringify({ blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-12-08T09:00:00.000Z' }) })
 
 /** The app starting in a browser that holds `saved`. */
 function startApp(saved: Record<string, string> = {}) {
@@ -142,7 +154,7 @@ async function editVitaheal(app: App) {
   await settle()
 }
 
-test('every store seeds Vitaheal as it did before the registry, and writes nothing to the browser on load', async () => {
+test('every store seeds Vitaheal as it did before the registry, and on load writes only the seed version it holds', async () => {
   const app = startApp()
   await settle()
   const channel = app.channels.channels.find((c) => c.id === VH)!
@@ -159,11 +171,18 @@ test('every store seeds Vitaheal as it did before the registry, and writes nothi
   assert.deepEqual(plain(app.subscriptions.plans.filter((plan) => plan.channelId === VH)), fixture.plans)
   assert.equal(app.chatbot.getByChannel(VH)?.id, 101)
   assert.equal(app.chatbot.getByChannel(VH)?.config.assistantProfile, 'wellness')
-  assert.deepEqual(keptKeys(), [])
+  assert.deepEqual(keptKeys(), [VH_SEED])
+  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
+  // The next start finds it up to date: nothing is seeded again, and nothing more is written.
+  const saved = Object.fromEntries(memory)
+  startApp(saved)
+  await settle()
+  assert.deepEqual(Object.fromEntries(memory), saved)
 })
 
 test('the other stores are no demo store: no theme can be applied to them and nothing of theirs is touched', async () => {
   const app = startApp()
+  await settle()
   const before = stateOf(app)
   for (const id of ['neelam-store', 'retest-sales-notification', 'shopify-fashion', 'beta-sales-channel', 'max-test-store', 'pos-store']) {
     assert.equal(app.demoStores.canApply(id), false, id)
@@ -172,11 +191,12 @@ test('the other stores are no demo store: no theme can be applied to them and no
   }
   await settle()
   assert.deepEqual(stateOf(app), before)
-  assert.deepEqual(keptKeys(), [])
+  assert.deepEqual(keptKeys(), [VH_SEED])
 })
 
 test('Restore original store puts back everything it started with, its theme included, and forgets what the browser kept', async () => {
   const app = startApp()
+  await settle()
   const seeded = catalogueOf(app)
   const seededLook = lookOf(app)
   await editVitaheal(app)
@@ -190,22 +210,29 @@ test('Restore original store puts back everything it started with, its theme inc
   assert.deepEqual(catalogueOf(app), seeded)
   // Since the theme library (part 4): the theme goes back too, its copies and drafts removed, with the collections, pages and menus.
   assert.deepEqual(lookOf(app), seededLook)
-  assert.deepEqual(keptKeys().filter((key) => key.startsWith('mp.vitaheal-demo.')), [])
+  // Only the seed version it holds now, written again.
+  assert.deepEqual(keptKeys().filter((key) => key.startsWith('mp.vitaheal-demo.')), [VH_SEED])
+  assert.equal(seedRecord()?.seedVersion, 4)
 })
 
 test('applying the theme a store started from is a restore, and records no applied theme', async () => {
   const app = startApp()
+  await settle()
   const seeded = stateOf(app)
   await editVitaheal(app)
   assert.equal(app.demoStores.blueprintOf(VH)?.id, 'vitaheal')
   assert.equal(app.demoStores.apply(VH, 'vitaheal'), true)
   await settle()
   assert.deepEqual(stateOf(app), seeded)
-  assert.deepEqual(keptKeys(), [])
+  // The record names the theme the store started with: no theme is applied, it only says which seed it holds.
+  assert.deepEqual(keptKeys(), [VH_SEED])
+  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
+  assert.equal(app.demoStores.restoreFacts(VH)?.applied, null)
 })
 
 test('reseeding a store keeps a product it shares with another store, in the other store only', async () => {
   const app = startApp()
+  await settle()
   const vitaheal = app.channels.channels.find((channel) => channel.id === VH)!
   const shared = app.commerce.createProduct({
     name: 'Shared tote', sku: 'SHARED-1', price: '10.00', inventory: 5, category: 'Bags', vendor: 'Test', variants: 1,
@@ -232,8 +259,10 @@ test('what the app before the registry saved in a browser is read under the same
   // Its five v2 keys held kronor data under v1, its products key moved on to v3, its plans key to v2 and its
   // subscriptions key to v3 (2026-12-07); the values are as that browser saved them, under the names read now.
   // Its products have no supplement fields, so their pages show no such rows.
-  const saved = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
-  assert.deepEqual(Object.keys(saved).sort(), VITAHEAL_KEYS)
+  const head = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-saved-head.json', import.meta.url), 'utf8')) as Record<string, string>
+  assert.deepEqual(Object.keys(head).sort(), VITAHEAL_KEYS)
+  // As a browser that has recorded the current seed holds it. At an earlier seed, the store is seeded again (vitahealReseed.test.ts).
+  const saved = atCurrentSeed(head)
   const app = startApp(saved)
   await settle()
   const unwind = app.commerce.products.find((product) => product.id === 2001)!
@@ -247,26 +276,27 @@ test('what the app before the registry saved in a browser is read under the same
   assert.deepEqual(app.chatbot.conversationsFor(101).filter((chat) => chat.id.startsWith('live-')).map((chat) => chat.id), ['live-1795102046839'])
   assert.equal(app.channels.channels.find((channel) => channel.id === VH)?.webStore?.merchandiseConnected, true)
   assert.ok(app.merch.searchRulesFor(VH).synonyms.some((synonym) => synonym.queries.includes('knackered')))
-  // The announcement saved without a store is Vitaheal's.
-  assert.ok(app.emails.campaigns.some((email) => email.id === 34))
+  // The announcement saved without a store is Vitaheal's. (Its id, 34, is also a sample campaign since master added three, so match the tag too.)
+  assert.ok(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG))
   assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), saved)
 
   assert.equal(app.demoStores.restore(VH), true)
   await settle()
-  assert.equal(app.emails.campaigns.some((email) => email.id === 34), false)
+  assert.equal(app.emails.campaigns.some((email) => email.id === 34 && email.config?.tag === STORE_CAMPAIGN_TAG), false)
   assert.equal(app.commerce.products.find((product) => product.id === 2001)?.name, 'Unwind')
-  assert.deepEqual(keptKeys(), [])
+  assert.deepEqual(keptKeys(), [VH_SEED])
 })
 
 test('what a browser kept before the registry is read under the same keys, and not written back', async () => {
   const first = startApp()
+  await settle()
   await editVitaheal(first)
   first.chatbot.recordConversation({ id: 'live-1', chatbotId: 101, visitor: 'Visitor', startedAt: '2026-11-18T10:00:00.000Z', topic: 'Sleep', resolved: true, messages: [] })
   first.storeCampaigns.setEmailCampaign(first.storeCampaigns.campaignsForChannel(VH)[0]!.id, first.emails.createCampaign({ kind: 'email', name: 'Announcement', tag: STORE_CAMPAIGN_TAG, audienceSummary: 'Vitaheal customers' } as Parameters<typeof first.emails.createCampaign>[0]))
   await settle()
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
-  // The keys browsers already hold, and since the theme library (part 4) the theme's edits.
-  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')), [...VITAHEAL_KEYS, keyOf('mp.vitaheal-demo.', 'themes')])
+  // The keys browsers already hold, since the theme library (part 4) the theme's edits, and since seed 2 the seed it holds.
+  assert.deepEqual(Object.keys(saved).filter((key) => key.startsWith('mp.vitaheal-demo.')).sort(), [...VITAHEAL_KEYS, VH_SEED, keyOf('mp.vitaheal-demo.', 'themes')].sort())
 
   const second = startApp(saved)
   await settle()
@@ -284,7 +314,8 @@ test('what a browser kept before the registry is read under the same keys, and n
 test('every store holds for Vitaheal what it held before the registry, in an empty browser and in one with saved changes', async () => {
   for (const scenario of ['fresh', 'saved'] as const) {
     const now = await frozen(async () => {
-      const app = startApp(scenario === 'saved' ? SAVED_HEAD : {})
+      // The saved browser as one that has recorded the current seed; at an earlier one it is seeded again (vitahealReseed.test.ts).
+      const app = startApp(scenario === 'saved' ? atCurrentSeed(SAVED_HEAD) : {})
       await settle()
       return readVitaheal(app)
     })
@@ -330,16 +361,12 @@ test('a duplicated product numbers its variants in its own block from 1, and the
 // A store made from a theme (Part 4: "Start from a theme"): the stores do not seed it
 // on their own, so the app brings it in with useDemoStores().attach once its channel exists.
 const CREATED = 'test-garage'
-const CREATED_KEYS = (kept: string[]) => kept.filter((key) => key.startsWith(`mp.demo-store.${CREATED}.`))
-
-/** What Part 4 will do on every start: put the created store's channel in the list. */
-function addCreatedStore(app: App) {
-  const vitaheal = plain(app.channels.channels.find((channel) => channel.id === VH))
-  app.channels.channels.push({
-    ...vitaheal, id: CREATED, name: 'Test Garage',
-    webStore: { ...vitaheal.webStore, domain: 'test-garage.uat.maropost.store', blueprint: { original: 'vitaheal', slot: 10 } },
-  })
-}
+/** The keys of the created store's parts (not the record of the seed it was made at). */
+const CREATED_KEYS = (kept: string[]) => kept.filter((key) => key.startsWith(`mp.demo-store.${CREATED}.`) && !key.endsWith('.installed.v1'))
+/** Makes the store from the Vitaheal theme, as Create sales channel does. */
+const makeGarage = (app: App) => app.demoStores.create(ACCOUNT, { name: 'Test Garage', type: 'web_store', storeBuilderEnabled: true, theme: 'vitaheal' } as Parameters<typeof app.demoStores.create>[1])
+/** What the browser keeps of the made store itself, and the seed each store holds: the next start brings the store in and seeds neither again. */
+const madeAndSeeded = () => Object.fromEntries(keptKeys().filter((key) => key === CREATED_STORES_KEY || key.endsWith('.installed.v1')).map((key) => [key, memory.get(key)!]))
 
 /** What a merchant changed on the created store, as the stores hold it now. */
 function createdStoreOf(app: App) {
@@ -356,17 +383,20 @@ function createdStoreOf(app: App) {
   })
 }
 
+// A store made from a theme records the seed it was made at (useDemoStores.create, markSeeded), so a
+// blueprint past seed 1 (Vitaheal is at 4) does not seed it again over its changes on the next start.
 test('a store made from a theme comes back after a reload with every change it saved; a reseed still resets it and a restore forgets it', async () => {
   const first = startApp()
+  await settle()
   const vitaheal = readVitaheal(first)
-  addCreatedStore(first)
-  assert.equal(first.demoStores.attach(CREATED), true)
+  const made = first.demoStores.create(ACCOUNT, { name: 'Test Garage', type: 'web_store', storeBuilderEnabled: true, theme: 'vitaheal' } as Parameters<typeof first.demoStores.create>[1])
+  assert.deepEqual([made.id, made.webStore?.blueprint], [CREATED, { original: 'vitaheal', slot: 10 }])
   await settle()
   const seeded = createdStoreOf(first)
   assert.equal(seeded.product, 'Unwind')
   assert.equal(seeded.status, 'Active')
   assert.deepEqual(seeded.contracts, [])
-  assert.deepEqual(keptKeys(), [], 'bringing a store in writes nothing')
+  assert.deepEqual(CREATED_KEYS(keptKeys()), [], 'making a store writes none of its parts')
 
   // A merchant's afternoon on it, and a shopper who subscribes.
   first.commerce.products.find((product) => product.id === 1102001)!.name = 'Unwind (garage)'
@@ -390,9 +420,9 @@ test('a store made from a theme comes back after a reload with every change it s
   assert.deepEqual(CREATED_KEYS(keptKeys()), ['campaigns', 'chatbot', 'conversations', 'merchandising', 'plans', 'products', 'subscriptions'].map((name) => keyOf(`mp.demo-store.${CREATED}.`, name)))
   const saved = Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)!]))
 
-  // The next start: the store is brought in again and reads every change back, writing nothing.
+  // The next start: the store is brought in from the browser again and reads every change back, writing nothing.
   const second = startApp(saved)
-  addCreatedStore(second)
+  await settle()
   assert.equal(second.demoStores.attach(CREATED), true)
   await settle()
   assert.deepEqual(createdStoreOf(second), edited)
@@ -420,13 +450,14 @@ test('a store made from a theme comes back after a reload with every change it s
 
 test('products a browser saved before the supplement fields (the v2 slot) or the starter kit (v3) are not read again: the seed comes back with facts, ratings, badges and the kit', async () => {
   // A store made from the Vitaheal theme saves its products, with one edited.
-  const first = startApp()
-  addCreatedStore(first)
-  assert.equal(first.demoStores.attach(CREATED), true)
+  const first = startApp(atCurrentSeed({}))
+  makeGarage(first)
   first.commerce.products.find((product) => product.id === 1102001)!.name = 'Unwind (garage)'
   await settle()
   // Under the slots they had before 2026-12-07: Vitaheal's as that browser saved them (no supplement fields, no kit).
+  // The browser holds both stores at their current seed, so only the slots decide what is read.
   const before = {
+    ...madeAndSeeded(),
     'mp.vitaheal-demo.products.v2': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'products')]!,
     'mp.vitaheal-demo.products.v3': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'products')]!,
     [`mp.demo-store.${CREATED}.products.v2`]: memory.get(keyOf(`mp.demo-store.${CREATED}.`, 'products'))!,
@@ -435,7 +466,6 @@ test('products a browser saved before the supplement fields (the v2 slot) or the
   assert.ok(before[`mp.demo-store.${CREATED}.products.v2`].includes('Unwind (garage)'))
 
   const app = startApp(before)
-  addCreatedStore(app)
   assert.equal(app.demoStores.attach(CREATED), true)
   await settle()
   for (const id of [2001, 1102001]) {
@@ -446,20 +476,21 @@ test('products a browser saved before the supplement fields (the v2 slot) or the
     assert.ok(unwind.detail?.claimBadges?.length, `${id}: badges`)
   }
   // The starter kit and its refills, which the plans and subscribers name, are there.
-  for (const id of [2009, 2010, 2011]) assert.ok(app.commerce.products.some((product) => product.id === id), `${id}: in the store`)
+  for (const id of [2017, 2018, 2019]) assert.ok(app.commerce.products.some((product) => product.id === id), `${id}: in the store`)
   // The old keys stay as they were, and nothing is written back.
   assert.deepEqual(Object.fromEntries(keptKeys().map((key) => [key, memory.get(key)])), before)
 })
 
 test('plans and subscriptions a browser saved before renewal rules (the plans v1 and subscriptions v2 slots) are not read again, nor written back', async () => {
   // A store made from the Vitaheal theme saves its plans and subscriptions, each with an edit.
-  const first = startApp()
-  addCreatedStore(first)
-  assert.equal(first.demoStores.attach(CREATED), true)
+  const first = startApp(atCurrentSeed({}))
+  makeGarage(first)
   first.subscriptions.plans.find((plan) => plan.channelId === CREATED)!.name = 'Plan (garage)'
   await settle()
   // Both stores' plans and Vitaheal's subscriptions under the slots they had before 2026-12-07, as those browsers saved them.
+  // The browser holds both stores at their current seed, so only the slots decide what is read.
   const before = {
+    ...madeAndSeeded(),
     'mp.vitaheal-demo.plans.v1': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'plans')]!,
     'mp.vitaheal-demo.subscriptions.v2': SAVED_HEAD[keyOf('mp.vitaheal-demo.', 'subscriptions')]!,
     [`mp.demo-store.${CREATED}.plans.v1`]: memory.get(keyOf(`mp.demo-store.${CREATED}.`, 'plans'))!,
@@ -469,7 +500,6 @@ test('plans and subscriptions a browser saved before renewal rules (the plans v1
   assert.ok(before[`mp.demo-store.${CREATED}.plans.v1`].includes('Plan (garage)'))
 
   const app = startApp(before)
-  addCreatedStore(app)
   assert.equal(app.demoStores.attach(CREATED), true)
   await settle()
   const plans = (channelId: string) => app.subscriptions.plans.filter((plan) => plan.channelId === channelId)
@@ -487,15 +517,15 @@ test('plans and subscriptions a browser saved before renewal rules (the plans v1
 })
 
 test('a theme or chatbot a browser saved before the 3-month minimum (the themes v1 and chatbot v2 slots) is not read again, nor written back', async () => {
-  // Vitaheal's theme and chatbot, each edited and saved.
-  const first = startApp()
+  // Vitaheal's theme and chatbot, each edited and saved, in a browser at the current seed (so only the slots decide what is read).
+  const first = startApp(atCurrentSeed({}))
   first.themes.updateSection('theme-vitaheal', 'home', 'vitaheal-home-banner', { hidden: true })
   first.chatbot.getByChannel(VH)!.config.welcomeMessage = 'Hello (edited)'
   await settle()
-  const before = {
+  const before = atCurrentSeed({
     'mp.vitaheal-demo.themes.v1': memory.get(keyOf('mp.vitaheal-demo.', 'themes'))!,
     'mp.vitaheal-demo.chatbot.v2': memory.get(keyOf('mp.vitaheal-demo.', 'chatbot'))!,
-  }
+  })
   assert.ok(before['mp.vitaheal-demo.themes.v1'].includes('"hidden":true'))
   assert.ok(before['mp.vitaheal-demo.chatbot.v2'].includes('Hello (edited)'))
 
@@ -536,7 +566,7 @@ function northfoldOf(app: App) {
   })
 }
 
-test('every store seeds Northfold from its blueprint, connected to Merchandise Cloud, and writes nothing to the browser on load', async () => {
+test('every store seeds Northfold from its blueprint, connected to Merchandise Cloud, and writes nothing of its own to the browser on load', async () => {
   const app = startApp()
   await settle()
   const nf = northfoldOf(app)
@@ -565,7 +595,8 @@ test('every store seeds Northfold from its blueprint, connected to Merchandise C
   assert.equal(nf.chats.length, 3)
   assert.deepEqual(nf.plans, [])
   assert.deepEqual(nf.contracts, [])
-  assert.deepEqual(keptKeys(), [])
+  // Only Vitaheal's seed version (the first start since seed 2); Northfold, at seed 1, writes nothing.
+  assert.deepEqual(keptKeys(), [VH_SEED])
   // Vitaheal is as it was.
   assert.equal(app.chatbot.getByChannel(VH)?.id, 101)
   assert.equal(app.channels.channels.find((c) => c.id === VH)?.webStore?.merchandiseConnected, false)
@@ -621,6 +652,6 @@ test('Restore original store puts Northfold back as seeded, connected again, for
   await settle()
   assert.deepEqual(northfoldOf(second), seeded)
   assert.deepEqual(NORTHFOLD_KEYS(keptKeys()), [])
-  assert.deepEqual(keptKeys(), [], 'Northfold\'s announcement went with it, and nothing else was kept')
+  assert.deepEqual(keptKeys(), [VH_SEED], 'Northfold\'s announcement went with it, and nothing else was kept but Vitaheal\'s seed version')
   assert.deepEqual(readVitaheal(second), vitaheal)
 })

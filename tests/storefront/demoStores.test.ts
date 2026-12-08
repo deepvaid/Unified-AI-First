@@ -236,10 +236,11 @@ for (const blueprint of DEMO_STORES) {
 
 test('the theme library files each demo store under its industry, and its filter offers each industry once with its count', () => {
   assert.deepEqual(Object.fromEntries(DEMO_STORES.map((b) => [b.id, b.industry])), {
-    vitaheal: 'health', northfold: 'apparel', torqline: 'automotive', lumos: 'home', aurora: 'outdoor', hallonvik: 'food',
+    vitaheal: 'health', northfold: 'apparel', torqline: 'automotive', lumos: 'home', aurora: 'outdoor', daybloom: 'health', hallonvik: 'food',
   })
+  // Vitaheal and Daybloom are both health stores: one Health and wellness tab, counting two.
   assert.deepEqual(industriesOf(DEMO_STORES), [
-    { industry: 'health', label: 'Health and wellness', count: 1 },
+    { industry: 'health', label: 'Health and wellness', count: 2 },
     { industry: 'apparel', label: 'Clothing', count: 1 },
     { industry: 'automotive', label: 'Auto parts', count: 1 },
     { industry: 'home', label: 'Home and furniture', count: 1 },

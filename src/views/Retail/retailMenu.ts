@@ -94,13 +94,6 @@ export function retailMenu(accountId: string, locationsRoute: RouteLocationRaw):
       title: 'Setup',
       items: [
         {
-          slug: 'hardware',
-          label: 'Hardware',
-          icon: 'printer',
-          to: { name: 'RetailHardware', params: { accountId } },
-          match: ['RetailHardware'],
-        },
-        {
           slug: 'payments',
           label: 'Payments',
           icon: 'credit-card',
@@ -113,13 +106,6 @@ export function retailMenu(accountId: string, locationsRoute: RouteLocationRaw):
           icon: 'file-text',
           to: { name: 'RetailReceipts', params: { accountId } },
           match: ['RetailReceipts'],
-        },
-        {
-          slug: 'settings',
-          label: 'Settings',
-          icon: 'settings',
-          to: { name: 'RetailSettings', params: { accountId } },
-          match: ['RetailSettings'],
         },
       ],
     },

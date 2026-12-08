@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import type { FlowNode, JourneySettings } from '@/stores/journeyFlowData'
 import { cloneFlowNodes, instantiateTemplate, seedJourneyFlows, templateById } from '@/stores/journeyFlowData'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { localDateKey } from '@/utils/localDate'
+import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { demoSlot } from '@/storefront/demoStorage'
 import { VITAHEAL_CHANNEL_ID } from '@/storefront/vitahealDemo'
@@ -143,12 +145,29 @@ function isCampaignList(value: unknown): value is Campaign[] {
     !!c && typeof c.id === 'number' && typeof c.name === 'string' && typeof c.status === 'string' && !!c.metrics && !!c.config)
 }
 
+/**
+ * The seeded campaigns, dated from today. They were written with fixed dates, so by December the
+ * newest send was in July, three were "scheduled" for the March before and two had been "sending"
+ * since then. A sent campaign keeps its month and day and is the latest one that has passed (Black
+ * Friday stays in late November), a scheduled one is the next to come, and one that is sending is
+ * sending today. A year in a campaign's name follows its date.
+ */
+function inSeason(seeded: Campaign[], today: Date = new Date()): Campaign[] {
+  return seeded.map((campaign) => {
+    if (!campaign.sentDate) return campaign
+    const sentDate = campaign.status === 'Scheduled' ? nextOccurrence(campaign.sentDate, today)
+      : campaign.status === 'Sending' ? localDateKey(today)
+        : lastOccurrence(campaign.sentDate, today)
+    return { ...campaign, sentDate, name: campaign.name.replace(/\b20\d\d\b/, sentDate.slice(0, 4)) }
+  })
+}
+
 export const useCampaignsStore = defineStore('campaigns', () => {
-  const campaigns = ref<Campaign[]>([
+  const campaigns = ref<Campaign[]>(inSeason([
     { id: 1, name: 'Black Friday 2025 — Early Access VIP', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-22', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 287, clicks: 134, unsubscribes: 2, revenue: 18420.50 } },
     { id: 2, name: 'Welcome Series #1 — Glad to Have You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2025-11-15', listName: 'Newsletter Opt-in', metrics: { sent: 4231, opens: 3812, clicks: 1921, unsubscribes: 12, revenue: 9231.00 } },
     { id: 3, name: 'Cyber Monday Flash Sale — 24 Hours Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-25', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 21432, clicks: 8912, unsubscribes: 234, revenue: 98432.75 } },
-    { id: 4, name: 'Product Launch: Nike Air Max 270 Collection', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2025-12-01', listName: 'Product Announcement', metrics: { sent: 32891, opens: 14523, clicks: 4821, unsubscribes: 89, revenue: 34521.00 } },
+    { id: 4, name: 'Product Launch: Boltline Commuter Max', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2025-12-01', listName: 'Product Announcement', metrics: { sent: 32891, opens: 14523, clicks: 4821, unsubscribes: 89, revenue: 34521.00 } },
     { id: 5, name: 'December Holiday Gift Guide 2025', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2025-12-08', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 18921, clicks: 6431, unsubscribes: 156, revenue: 45234.50 } },
     { id: 6, name: 'Year End Recap & Thank You', folderId: null, status: 'Sent', sentDate: '2025-12-30', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 23412, clicks: 2341, unsubscribes: 45, revenue: 12340.00 } },
     { id: 7, name: 'January Sale — New Year, New Deals', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-01-02', listName: 'Master Subscriber List', metrics: { sent: 44891, opens: 16789, clicks: 5432, unsubscribes: 123, revenue: 56789.25 } },
@@ -156,20 +175,20 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 9, name: 'Re-Engagement Campaign — We Miss You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2026-02-14', listName: 'Lapsed 90 Days', metrics: { sent: 4201, opens: 1234, clicks: 312, unsubscribes: 89, revenue: 8912.50 } },
     { id: 10, name: 'Spring Collection Preview — First Look', folderId: 'cmp-seasonal', status: 'Scheduled', sentDate: '2026-03-20', listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 11, name: 'VIP Exclusive — Secret Sale Event', folderId: 'cmp-promotions', status: 'Scheduled', sentDate: '2026-03-15', listName: 'VIP Customer Circle', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
-    { id: 12, name: 'Product Update: Dyson V15 Now In Stock', folderId: 'cmp-announcements', status: 'Draft', sentDate: null, listName: 'Product Announcement', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 12, name: 'Product Update: Boltline Trail 500 Now In Stock', folderId: 'cmp-announcements', status: 'Draft', sentDate: null, listName: 'Product Announcement', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 13, name: 'Abandoned Cart Reminder — Complete Your Order', folderId: 'cmp-automated', status: 'Sending', sentDate: '2026-03-07', listName: 'Abandoned Cart Recovery', metrics: { sent: 1823, opens: 892, clicks: 412, unsubscribes: 8, revenue: 12340.00 } },
     { id: 14, name: 'Customer Feedback Survey — Share Your Thoughts', folderId: null, status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 15, name: 'Flash Sale — 4 Hours Only, 40% Off Sitewide', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-02-28', listName: 'Master Subscriber List', metrics: { sent: 44891, opens: 31234, clicks: 12891, unsubscribes: 489, revenue: 134521.75 } },
-    { id: 16, name: 'New Arrival Alert — Sony WH-1000XM5', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-02-20', listName: 'Product Announcement', metrics: { sent: 32891, opens: 12341, clicks: 3892, unsubscribes: 67, revenue: 23421.00 } },
+    { id: 16, name: 'New Arrival Alert — Halocap Light-Up Helmet', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-02-20', listName: 'Product Announcement', metrics: { sent: 32891, opens: 12341, clicks: 3892, unsubscribes: 67, revenue: 23421.00 } },
     { id: 17, name: 'Loyalty Points Expiring — Use Them Before April', folderId: 'cmp-transactional', status: 'Sent', sentDate: '2026-02-25', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 289, clicks: 198, unsubscribes: 1, revenue: 4521.50 } },
     { id: 18, name: 'Spring Cleaning Sale — Clear Out Old Stock', folderId: 'cmp-promotions', status: 'Scheduled', sentDate: '2026-03-21', listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 19, name: 'Happy Birthday Coupon — A Gift from Us to You', folderId: 'cmp-automated', status: 'Sending', sentDate: '2026-03-07', listName: 'Master Subscriber List', metrics: { sent: 234, opens: 201, clicks: 143, unsubscribes: 0, revenue: 2341.00 } },
     { id: 20, name: 'Earth Day Campaign — Shop Sustainably', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Newsletter Opt-in', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
-    { id: 21, name: 'Mother\'s Day GIft Guide — Perfect Picks for Mom', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 21, name: 'Mother\'s Day Gift Guide — Perfect Picks for Mom', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 22, name: 'Win Back — 30-Day Lapsed Customers', folderId: 'cmp-automated', status: 'Sent', sentDate: '2026-01-15', listName: 'Re-engagement 2024', metrics: { sent: 8912, opens: 2341, clicks: 512, unsubscribes: 234, revenue: 8921.25 } },
     { id: 23, name: 'Product Review Request — How Did We Do?', folderId: 'cmp-transactional', status: 'Sent', sentDate: '2026-02-10', listName: 'Master Subscriber List', metrics: { sent: 1234, opens: 891, clicks: 412, unsubscribes: 3, revenue: 0 } },
     { id: 24, name: 'Weekend Only Deal — Shop Before Monday', folderId: 'cmp-promotions', status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
-    { id: 25, name: 'New Blog: "10 Ways To Boost Your Fitness Routine"', folderId: 'cmp-newsletter', status: 'Draft', sentDate: null, listName: 'Newsletter Opt-in', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 25, name: 'New Blog: "10 Ways To Make Your Commute Easier"', folderId: 'cmp-newsletter', status: 'Draft', sentDate: null, listName: 'Newsletter Opt-in', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     // Mar–Aug 2026 sends. The earlier history mixes 312-recipient VIP notes with
     // 45k blasts, so any "last N sends" chart drew a couple of towers next to
     // invisible slivers; these are the regular full-list campaigns the volume
@@ -183,7 +202,11 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 31, name: 'Summer Commute Guide — Ride Smarter', folderId: 'cmp-newsletter', status: 'Sent', sentDate: '2026-06-16', listName: 'Newsletter Opt-in', metrics: { sent: 33750, opens: 14980, clicks: 3980, unsubscribes: 84, revenue: 27650.75 } },
     { id: 32, name: 'Fourth of July Flash — 4 Hours, 40% Off', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-07-03', listName: 'Master Subscriber List', metrics: { sent: 47910, opens: 22840, clicks: 8120, unsubscribes: 203, revenue: 79340.00 } },
     { id: 33, name: 'Back to School Ride — Student Deals', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-07-28', listName: 'Master Subscriber List', metrics: { sent: 41230, opens: 17920, clicks: 5610, unsubscribes: 142, revenue: 46180.50 } },
-  ])
+    // August to October had no send at all, so Monthly Totals showed three months of silence.
+    { id: 34, name: 'End of Summer Clearance — Last Chance', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-08-20', listName: 'Master Subscriber List', metrics: { sent: 44870, opens: 19240, clicks: 6130, unsubscribes: 168, revenue: 61240.00 } },
+    { id: 35, name: 'Labor Day Ride Sale — Weekend Only', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-09-04', listName: 'Master Subscriber List', metrics: { sent: 45010, opens: 20410, clicks: 6920, unsubscribes: 177, revenue: 72680.50 } },
+    { id: 36, name: 'Fall Commuter Check — Lights, Locks & Tune-Ups', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-14', listName: 'Newsletter Opt-in', metrics: { sent: 18432, opens: 8110, clicks: 2540, unsubscribes: 61, revenue: 24310.25 } },
+  ]))
 
   // ── Emails that announce a store's campaign ──────────────────────────
   // A demo store (Vitaheal (demo)) announces its campaigns by email (store editor ›

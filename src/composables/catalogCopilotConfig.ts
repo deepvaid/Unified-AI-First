@@ -91,10 +91,10 @@ export interface CatalogPreset {
 /** Starting points instead of a blank chat (PRD GTM: "presets instead of a blank chat"). */
 export const CATALOG_PRESETS: Record<'create' | 'enrich' | CatalogField, CatalogPreset[]> = {
   create: [
-    { id: 'trail-runner', label: 'Men’s trail running shoe', icon: 'footprints', hint: 'Sizes and SEO, no price', prompt: 'Create a men’s trail running shoe, Trail Runner Pro, with sizes and SEO' },
-    { id: 'ceramic-mug', label: 'Ceramic coffee mug', icon: 'coffee', hint: '2 colours, $24', prompt: 'Add a ceramic coffee mug called Morning Ritual in white and sage, priced at $24' },
-    { id: 'cotton-tee', label: 'Organic cotton tee', icon: 'shirt', hint: 'Sizes S–XL, 3 colours', prompt: 'New organic cotton tee named Everyday Crew, sizes S to XL, colours black, white and navy' },
-    { id: 'soy-candle', label: 'Soy wax candle', icon: 'flame', hint: 'Brand and price', prompt: 'Draft a soy wax candle called Cedar & Smoke by Local Artisan, $32' },
+    { id: 'folding-scooter', label: 'Folding electric scooter', icon: 'zap', hint: '2 colours and SEO, no price', prompt: 'Create a folding electric scooter, Glide 500, in black and silver with SEO' },
+    { id: 'commuter-helmet', label: 'Commuter helmet', icon: 'hard-hat', hint: 'Sizes S–L, $79', prompt: 'Add a commuter helmet called Halo Lite, sizes S to L, priced at $79' },
+    { id: 'light-set', label: 'Front and rear light set', icon: 'lightbulb', hint: 'Brand and price', prompt: 'Draft a front and rear light set called Night Rider by Brightbeam, $49' },
+    { id: 'folding-lock', label: 'Folding lock', icon: 'lock', hint: '2 colours', prompt: 'New folding lock named Fortress Mini, colours black and orange' },
   ],
   enrich: [
     { id: 'enrich-all', label: 'Improve the whole listing', icon: 'sparkles', hint: 'Description, categories, SEO and tags', prompt: 'Improve the description, categories, SEO and tags' },

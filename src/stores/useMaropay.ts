@@ -7,7 +7,7 @@
  * re-seeds on each load while this state persists, so the summary is
  * re-projected whenever an account activates.
  *
- * Persisted per account under `mp.maropay.v1:<accountId>`. Never persisted:
+ * Persisted per account under `mp.maropay.v2:<accountId>`. Never persisted:
  * step-up tokens, full bank numbers (only last four digits reach state),
  * document contents, and the reviewer's failure switches.
  */
@@ -239,17 +239,17 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   watch(() => accounts.activeId, (id) => activateAccount(id), { immediate: true, flush: 'sync' })
 
-  // Another tab saved this account's record (the storefront's checkout beside the admin, say):
-  // take it, so this tab's next save does not write its older copy over that tab's work. A
-  // removed record is left alone. Projecting again is safe: checkout orders are made once.
+  // Another tab took or changed a payment (the storefront, beside an open admin):
+  // follow it, so its order is here without a reload. A removed record is a reset.
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
-      const id = activeAccountId.value
-      if (!id || event.key !== storageKey(id) || event.newValue === null) return
-      const stored = readStored(id)
-      if (!stored) return
-      state.value = stored
-      hasExplicitState.value = true
+      const accountId = activeAccountId.value
+      if (!accountId || event.key !== storageKey(accountId)) return
+      const stored = readStored(accountId)
+      if (!stored) unproject()
+      hasExplicitState.value = stored !== null
+      now.value = Date.now()
+      state.value = stored ?? emptyState(accountId, now.value)
       project()
     })
   }
@@ -829,6 +829,8 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function applyScenario(key: MaropayScenarioKey): void {
     unproject()
+    // The scenario's own orders take the numbers of the ones just removed, so nothing done to those may stay.
+    commerce.forgetCheckoutFulfillments(state.value.accountId)
     now.value = Date.now()
     stepUp.value = { challenge: null, token: null }
     lastError.value = null
@@ -842,6 +844,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   /** Clears only this account's Maropay state; other demo state (PLG, onboarding) is untouched. */
   function resetScenario(): void {
     unproject()
+    commerce.forgetCheckoutFulfillments(state.value.accountId)
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.removeItem(storageKey(state.value.accountId))

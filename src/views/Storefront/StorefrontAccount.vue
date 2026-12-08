@@ -39,6 +39,7 @@ import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 // (StorefrontTradeStatus): they can answer the store's question or withdraw it here.
 
 const storefront = inject(STOREFRONT)!
+/** A day the way the store writes dates: "Dec 24, 2026", or "24 Dec 2026" for a store that writes amounts its own way. */
 const commerce = useCommerceStore()
 const shopper = useStorefrontShopperStore()
 const subscriptions = useSubscriptionsStore()

@@ -647,6 +647,32 @@
           ],
           "claimBadges": [
             "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "In the box",
+              "value": "30 strips"
+            },
+            {
+              "label": "Size",
+              "value": "One size, for adults"
+            },
+            {
+              "label": "Made of",
+              "value": "A flexible band with a skin-friendly adhesive"
+            },
+            {
+              "label": "How to use it",
+              "value": "Place one strip across the bridge of a clean, dry nose. Remove it within 12 hours."
+            },
+            {
+              "label": "Free from",
+              "value": "Latex and medication"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
           ]
         },
         "rating": {
@@ -1364,6 +1390,1641 @@
       },
       {
         "id": 2009,
+        "name": "Plant Protein",
+        "sku": "VTH-PRO-REF",
+        "price": "36.99",
+        "compareAtPrice": "",
+        "inventory": 204,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 2,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Sport",
+          "Subscription"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/plant-protein-1.jpg",
+          "/storefront/vitaheal/plant-protein-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Protein for muscle and recovery",
+          "url": "plant-protein",
+          "description": "Pea and rice protein with a smooth chocolate taste, 21 g in every scoop. Shake it with water or oat milk after training. The refill bag fits the can and costs less.",
+          "hasVariants": true,
+          "options": [
+            {
+              "name": "Format",
+              "values": [
+                "Can",
+                "Refill bag"
+              ]
+            }
+          ],
+          "variantsList": [
+            {
+              "id": 20091,
+              "title": "Can",
+              "sku": "VTH-PRO-CAN",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "12.80",
+              "price": "39.99",
+              "weight": "1.00",
+              "stock": {
+                "Oxford Warehouse": 84
+              }
+            },
+            {
+              "id": 20092,
+              "title": "Refill bag",
+              "sku": "VTH-PRO-REF",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "11.84",
+              "price": "36.99",
+              "weight": "0.93",
+              "stock": {
+                "Oxford Warehouse": 120
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Sport",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.93",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Plant Protein | Vitaheal",
+            "metaDescription": "Protein for muscle and recovery. Pea and rice protein with a smooth chocolate taste, 21 g in every scoop. Shake it with water or oat milk after training. The refill bag fits the can and costs less.",
+            "urlHandle": "plant-protein",
+            "ogTitle": "Plant Protein",
+            "ogDescription": "Protein for muscle and recovery"
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (30 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "110"
+              },
+              {
+                "ingredient": "Total Fat",
+                "amount": "2 g",
+                "dailyValue": "3%"
+              },
+              {
+                "ingredient": "Total Carbohydrate",
+                "amount": "3 g",
+                "dailyValue": "1%"
+              },
+              {
+                "ingredient": "Total Sugars",
+                "amount": "1 g"
+              },
+              {
+                "ingredient": "Protein",
+                "amount": "21 g",
+                "dailyValue": "42%"
+              },
+              {
+                "ingredient": "Pea and rice protein isolate",
+                "amount": "26 g",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "Cocoa, natural flavor, stevia leaf extract.",
+          "directions": "Shake one scoop with 10 fl oz (about 300 ml) of water or oat milk after training. One serving a day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "What does Plant Protein taste like?",
+              "answer": "Smooth chocolate, from cocoa and a little stevia. It tastes lighter with water and creamier with oat milk."
+            },
+            {
+              "question": "Is Plant Protein vegan?",
+              "answer": "Yes. The protein comes from peas and rice, and nothing in it comes from animals."
+            },
+            {
+              "question": "What is a refill bag?",
+              "answer": "The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 scoop (30 g)"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "30"
+            },
+            {
+              "label": "Protein",
+              "value": "21 g"
+            },
+            {
+              "label": "Pea and rice protein isolate",
+              "value": "26 g"
+            },
+            {
+              "label": "Sugars",
+              "value": "1 g"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Cocoa, natural flavour, sweetener (steviol glycosides)"
+            },
+            {
+              "label": "How to take it",
+              "value": "Shake 1 scoop with 300 ml of water or oat milk after training."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.5,
+          "count": 276
+        },
+        "reviews": [
+          {
+            "author": "Marcus T.",
+            "rating": 5,
+            "date": "2026-11-11",
+            "title": "Not chalky at all",
+            "text": "Shakes up smooth with oat milk and tastes like a light chocolate drink. Nothing gritty is left at the bottom of the bottle."
+          },
+          {
+            "author": "Priya S.",
+            "rating": 4,
+            "date": "2026-10-24",
+            "title": "Good taste, big can",
+            "text": "I like the cocoa flavor with water after the gym. The can takes up a lot of cupboard space, so next time I am getting the refill bag."
+          },
+          {
+            "author": "Dylan R.",
+            "rating": 5,
+            "date": "2026-09-26",
+            "title": "Fair price on a plan",
+            "text": "The refill bag on a monthly plan is the best price I have found for a plant protein. Every delivery has come on time."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2010,
+        "name": "Daily Greens",
+        "sku": "VTH-GRN-REF",
+        "price": "42.99",
+        "compareAtPrice": "",
+        "inventory": 168,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 2,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Longevity",
+          "Subscription"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/daily-greens-1.jpg",
+          "/storefront/vitaheal/daily-greens-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Greens and fibre in one scoop",
+          "url": "daily-greens",
+          "description": "Spirulina, chlorella, spinach and apple fibre in one green scoop. Mix it into water or a smoothie each morning. The refill bag fits the can and costs less.",
+          "hasVariants": true,
+          "options": [
+            {
+              "name": "Format",
+              "values": [
+                "Can",
+                "Refill bag"
+              ]
+            }
+          ],
+          "variantsList": [
+            {
+              "id": 20101,
+              "title": "Can",
+              "sku": "VTH-GRN-CAN",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "14.40",
+              "price": "44.99",
+              "weight": "0.28",
+              "stock": {
+                "Oxford Warehouse": 76
+              }
+            },
+            {
+              "id": 20102,
+              "title": "Refill bag",
+              "sku": "VTH-GRN-REF",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "13.76",
+              "price": "42.99",
+              "weight": "0.24",
+              "stock": {
+                "Oxford Warehouse": 92
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Longevity",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.24",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Daily Greens | Vitaheal",
+            "metaDescription": "Greens and fibre in one scoop. Spirulina, chlorella, spinach and apple fibre in one green scoop. Mix it into water or a smoothie each morning. The refill bag fits the can and costs less.",
+            "urlHandle": "daily-greens",
+            "ogTitle": "Daily Greens",
+            "ogDescription": "Greens and fibre in one scoop"
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (7 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "20"
+              },
+              {
+                "ingredient": "Total Carbohydrate",
+                "amount": "3 g",
+                "dailyValue": "1%"
+              },
+              {
+                "ingredient": "Dietary Fiber",
+                "amount": "1 g",
+                "dailyValue": "4%"
+              },
+              {
+                "ingredient": "Protein",
+                "amount": "2 g",
+                "dailyValue": "4%"
+              },
+              {
+                "ingredient": "Vitamin C (as ascorbic acid)",
+                "amount": "40 mg",
+                "dailyValue": "44%"
+              },
+              {
+                "ingredient": "Spirulina (whole plant powder)",
+                "amount": "2 g",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Chlorella (broken cell wall powder)",
+                "amount": "1.5 g",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Apple fiber",
+                "amount": "1.5 g",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Spinach leaf powder",
+                "amount": "1 g",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "Natural apple flavor, stevia leaf extract.",
+          "directions": "Stir one scoop into a glass (8 fl oz) of water or a smoothie each morning. One serving a day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "What does Daily Greens taste like?",
+              "answer": "Green apple, with a light grassy note from the greens. It tastes mildest in a smoothie or in very cold water."
+            },
+            {
+              "question": "Is Daily Greens vegan?",
+              "answer": "Yes. Spirulina and chlorella are algae, and nothing in it comes from animals."
+            },
+            {
+              "question": "What is a refill bag?",
+              "answer": "The same 30 scoops in a bag, to pour into the can you already have. It costs a little less."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 scoop (7 g)"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "30"
+            },
+            {
+              "label": "Spirulina",
+              "value": "2 g"
+            },
+            {
+              "label": "Chlorella",
+              "value": "1.5 g"
+            },
+            {
+              "label": "Apple fibre",
+              "value": "1.5 g"
+            },
+            {
+              "label": "Spinach",
+              "value": "1 g"
+            },
+            {
+              "label": "Vitamin C",
+              "value": "40 mg (50% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Natural apple flavour, sweetener (steviol glycosides)"
+            },
+            {
+              "label": "How to take it",
+              "value": "Stir 1 scoop into water or a smoothie once a day."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.3,
+          "count": 158
+        },
+        "reviews": [
+          {
+            "author": "Erin W.",
+            "rating": 4,
+            "date": "2026-11-06",
+            "title": "Tastier than I expected",
+            "text": "The apple flavor covers most of the grassy taste. Blended with banana and oat milk, I cannot taste the greens at all."
+          },
+          {
+            "author": "Hugo M.",
+            "rating": 5,
+            "date": "2026-10-16",
+            "title": "Part of my morning",
+            "text": "One scoop into a big glass of cold water while the coffee brews. The lid snaps shut properly, so the powder stays dry."
+          },
+          {
+            "author": "Fiona C.",
+            "rating": 4,
+            "date": "2026-09-21",
+            "title": "Stir it twice",
+            "text": "Mixes well, but some powder settles if the glass stands for a while. Delivery was quick and the refill bag pours neatly into the can."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2011,
+        "name": "Vitamin D3 + K2",
+        "sku": "VTH-VD3-90",
+        "price": "19.99",
+        "compareAtPrice": "",
+        "inventory": 230,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 1,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Immunity"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/vitamin-d3-1.jpg",
+          "/storefront/vitaheal/vitamin-d3-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "For the dark months",
+          "url": "vitamin-d3-k2",
+          "description": "Vitamin D3 with K2 in one small capsule, for the months when the winter sun stays low. Vitamin D contributes to the normal function of the immune system. One capsule a day with a meal.",
+          "hasVariants": false,
+          "options": [],
+          "variantsList": [
+            {
+              "id": 20111,
+              "title": "Default",
+              "sku": "VTH-VD3-90",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "6.40",
+              "price": "19.99",
+              "weight": "0.06",
+              "stock": {
+                "Oxford Warehouse": 230
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Immunity",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.06",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Vitamin D3 + K2 | Vitaheal",
+            "metaDescription": "For the dark months. Vitamin D3 with K2 in one small capsule, for the months when the winter sun stays low. Vitamin D contributes to the normal function of the immune system. One capsule a day with a meal.",
+            "urlHandle": "vitamin-d3-k2",
+            "ogTitle": "Vitamin D3 + K2",
+            "ogDescription": "For the dark months"
+          },
+          "supplementFacts": {
+            "servingSize": "1 capsule",
+            "servingsPerContainer": "90",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "5"
+              },
+              {
+                "ingredient": "Total Fat",
+                "amount": "0.5 g",
+                "dailyValue": "1%"
+              },
+              {
+                "ingredient": "Vitamin D3 (as cholecalciferol from lichen)",
+                "amount": "25 mcg (1,000 IU)",
+                "dailyValue": "125%"
+              },
+              {
+                "ingredient": "Vitamin K2 (as menaquinone-7)",
+                "amount": "75 mcg",
+                "dailyValue": "63%"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet."
+          },
+          "ingredients": "Olive oil, vegetable capsule (hypromellose).",
+          "directions": "Take one capsule a day with a meal.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "How long does a jar last?",
+              "answer": "A jar holds 90 capsules: three months at one a day."
+            },
+            {
+              "question": "Is Vitamin D3 + K2 vegan?",
+              "answer": "Yes. The vitamin D3 comes from lichen, the K2 is made by fermentation, and the capsule is plant cellulose."
+            },
+            {
+              "question": "Why is there olive oil in it?",
+              "answer": "Vitamins D and K dissolve in oil, so each capsule holds them in a drop of olive oil. You will not taste it."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 capsule"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "90"
+            },
+            {
+              "label": "Vitamin D3 (cholecalciferol)",
+              "value": "25 µg (500% NRV)"
+            },
+            {
+              "label": "Vitamin K2 (as MK-7)",
+              "value": "75 µg (100% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Olive oil, vegetable capsule (hypromellose)"
+            },
+            {
+              "label": "How to take it",
+              "value": "Take 1 capsule a day with a meal."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.8,
+          "count": 389
+        },
+        "reviews": [
+          {
+            "author": "Karen O.",
+            "rating": 5,
+            "date": "2026-11-15",
+            "title": "Tiny capsules",
+            "text": "Easy to swallow with breakfast, and no aftertaste. Ninety in a jar means I only reorder a few times a year."
+          },
+          {
+            "author": "Victor A.",
+            "rating": 5,
+            "date": "2026-10-29",
+            "title": "Great price",
+            "text": "Under twenty dollars for three months is hard to beat. The parcel arrived in three days."
+          },
+          {
+            "author": "Linda H.",
+            "rating": 4,
+            "date": "2026-10-07",
+            "title": "Simple routine",
+            "text": "I keep the jar next to the salt and pepper so I remember it at dinner. The print on the label is a little small to read."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2012,
+        "name": "Omega-3",
+        "sku": "VTH-OMG-60",
+        "price": "32.99",
+        "compareAtPrice": "",
+        "inventory": 150,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 1,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Longevity"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/omega-3-1.jpg",
+          "/storefront/vitaheal/omega-3-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Heart and brain, from algae",
+          "url": "omega-3",
+          "description": "Plant-based omega-3 from algae oil: vegan, with no fishy aftertaste. DHA and EPA contribute to the normal function of the heart. Two softgels a day with food.",
+          "hasVariants": false,
+          "options": [],
+          "variantsList": [
+            {
+              "id": 20121,
+              "title": "Default",
+              "sku": "VTH-OMG-60",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "10.56",
+              "price": "32.99",
+              "weight": "0.10",
+              "stock": {
+                "Oxford Warehouse": 150
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Longevity",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.10",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Omega-3 | Vitaheal",
+            "metaDescription": "Heart and brain, from algae. Plant-based omega-3 from algae oil: vegan, with no fishy aftertaste. DHA and EPA contribute to the normal function of the heart. Two softgels a day with food.",
+            "urlHandle": "omega-3",
+            "ogTitle": "Omega-3",
+            "ogDescription": "Heart and brain, from algae"
+          },
+          "supplementFacts": {
+            "servingSize": "2 softgels",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "10"
+              },
+              {
+                "ingredient": "Total Fat",
+                "amount": "1 g",
+                "dailyValue": "1%"
+              },
+              {
+                "ingredient": "Vitamin E (as d-alpha tocopherol from sunflower)",
+                "amount": "6 mg",
+                "dailyValue": "40%"
+              },
+              {
+                "ingredient": "Algae oil",
+                "amount": "1,000 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "DHA (docosahexaenoic acid)",
+                "amount": "400 mg",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "EPA (eicosapentaenoic acid)",
+                "amount": "200 mg",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "Softgel (modified starch, glycerin, carrageenan), sunflower lecithin.",
+          "directions": "Take two softgels a day with food and a glass of water.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "Does it taste of fish?",
+              "answer": "No. The oil comes from algae, not fish, so there is no fishy aftertaste."
+            },
+            {
+              "question": "Is Omega-3 vegan?",
+              "answer": "Yes. The oil comes from algae, and the softgel is made from plant starch rather than gelatin."
+            },
+            {
+              "question": "How long does a jar last?",
+              "answer": "A jar holds 60 softgels: a month at two a day."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "2 softgels"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "30"
+            },
+            {
+              "label": "Algae oil",
+              "value": "1,000 mg"
+            },
+            {
+              "label": "DHA",
+              "value": "400 mg"
+            },
+            {
+              "label": "EPA",
+              "value": "200 mg"
+            },
+            {
+              "label": "Vitamin E",
+              "value": "6 mg (50% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Softgel (modified starch, glycerol, carrageenan), sunflower lecithin"
+            },
+            {
+              "label": "How to take it",
+              "value": "Take 2 softgels a day with food."
+            },
+            {
+              "label": "Suitable for",
+              "value": "Vegans"
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.6,
+          "count": 205
+        },
+        "reviews": [
+          {
+            "author": "Simon E.",
+            "rating": 5,
+            "date": "2026-11-03",
+            "title": "No fishy aftertaste",
+            "text": "I switched from fish oil because of the taste. These have none at all, and the softgels do not stick together in the jar."
+          },
+          {
+            "author": "Hannah G.",
+            "rating": 4,
+            "date": "2026-10-20",
+            "title": "Large but smooth",
+            "text": "The softgels are on the big side, but the coating makes them easy to swallow with a glass of water."
+          },
+          {
+            "author": "Ravi P.",
+            "rating": 5,
+            "date": "2026-09-17",
+            "title": "Glad it is plant-based",
+            "text": "Hard to find a vegan omega-3 at this price. It shipped the next day and came well packed."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2013,
+        "name": "Magnesium",
+        "sku": "VTH-MAG-120",
+        "price": "22.99",
+        "compareAtPrice": "",
+        "inventory": 175,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 1,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Sleep",
+          "Sport"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/magnesium-1.jpg",
+          "/storefront/vitaheal/magnesium-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Muscles and less tiredness",
+          "url": "magnesium",
+          "description": "Magnesium bisglycinate, a gentle form, in two small capsules. Magnesium contributes to normal muscle function and to the reduction of tiredness and fatigue. Take them in the evening, after training or before bed.",
+          "hasVariants": false,
+          "options": [],
+          "variantsList": [
+            {
+              "id": 20131,
+              "title": "Default",
+              "sku": "VTH-MAG-120",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "7.36",
+              "price": "22.99",
+              "weight": "0.12",
+              "stock": {
+                "Oxford Warehouse": 175
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Sleep",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.12",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Magnesium | Vitaheal",
+            "metaDescription": "Muscles and less tiredness. Magnesium bisglycinate, a gentle form, in two small capsules. Magnesium contributes to normal muscle function and to the reduction of tiredness and fatigue. Take them in the evening, after training or before bed.",
+            "urlHandle": "magnesium",
+            "ogTitle": "Magnesium",
+            "ogDescription": "Muscles and less tiredness"
+          },
+          "supplementFacts": {
+            "servingSize": "2 capsules",
+            "servingsPerContainer": "60",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "5"
+              },
+              {
+                "ingredient": "Magnesium (as magnesium bisglycinate)",
+                "amount": "200 mg",
+                "dailyValue": "48%"
+              },
+              {
+                "ingredient": "Glycine (from magnesium bisglycinate)",
+                "amount": "1.2 g",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "Vegetable capsule (hypromellose), rice flour.",
+          "directions": "Take two capsules in the evening with a glass of water, after training or before bed.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "How long does a jar last?",
+              "answer": "A jar holds 120 capsules: two months at two a day."
+            },
+            {
+              "question": "Is Magnesium vegan?",
+              "answer": "Yes. The capsule is made from plant cellulose, and nothing in it comes from animals."
+            },
+            {
+              "question": "What is magnesium bisglycinate?",
+              "answer": "Magnesium bound to glycine, an amino acid. Two capsules hold 200 mg of magnesium, as Supplement facts shows."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "2 capsules"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "60"
+            },
+            {
+              "label": "Magnesium (as bisglycinate)",
+              "value": "200 mg (53% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Vegetable capsule (hypromellose), rice flour"
+            },
+            {
+              "label": "How to take it",
+              "value": "Take 2 capsules in the evening, with water."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.7,
+          "count": 254
+        },
+        "reviews": [
+          {
+            "author": "Diane F.",
+            "rating": 5,
+            "date": "2026-11-12",
+            "title": "Small and easy to swallow",
+            "text": "Two capsules with a glass of water after dinner. No taste, and the jar lasts two months."
+          },
+          {
+            "author": "Oscar L.",
+            "rating": 4,
+            "date": "2026-10-26",
+            "title": "Good value",
+            "text": "A fair price for 120 capsules. I would like a refill pouch, like the powders have."
+          },
+          {
+            "author": "Beth S.",
+            "rating": 5,
+            "date": "2026-09-24",
+            "title": "Easy evening habit",
+            "text": "I keep the jar by the kettle and take two with my evening tea. The order arrived in four days."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2014,
+        "name": "Creatine",
+        "sku": "VTH-CRE-REF",
+        "price": "27.99",
+        "compareAtPrice": "",
+        "inventory": 238,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 2,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Sport",
+          "Subscription"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/creatine-1.jpg",
+          "/storefront/vitaheal/creatine-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Strength for short, hard efforts",
+          "url": "creatine",
+          "description": "Pure creatine monohydrate, unflavoured, 3 g in every scoop. Creatine increases physical performance in short bursts of high-intensity exercise. Stir it into any drink, every day. The refill bag fits the can and costs less.",
+          "hasVariants": true,
+          "options": [
+            {
+              "name": "Format",
+              "values": [
+                "Can",
+                "Refill bag"
+              ]
+            }
+          ],
+          "variantsList": [
+            {
+              "id": 20141,
+              "title": "Can",
+              "sku": "VTH-CRE-CAN",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "9.60",
+              "price": "29.99",
+              "weight": "0.14",
+              "stock": {
+                "Oxford Warehouse": 98
+              }
+            },
+            {
+              "id": 20142,
+              "title": "Refill bag",
+              "sku": "VTH-CRE-REF",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "8.96",
+              "price": "27.99",
+              "weight": "0.10",
+              "stock": {
+                "Oxford Warehouse": 140
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Sport",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.10",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Creatine | Vitaheal",
+            "metaDescription": "Strength for short, hard efforts. Pure creatine monohydrate, unflavoured, 3 g in every scoop. Creatine increases physical performance in short bursts of high-intensity exercise. Stir it into any drink, every day. The refill bag fits the can and costs less.",
+            "urlHandle": "creatine",
+            "ogTitle": "Creatine",
+            "ogDescription": "Strength for short, hard efforts"
+          },
+          "supplementFacts": {
+            "servingSize": "1 scoop (3 g)",
+            "servingsPerContainer": "30",
+            "rows": [
+              {
+                "ingredient": "Calories",
+                "amount": "0"
+              },
+              {
+                "ingredient": "Creatine monohydrate",
+                "amount": "3 g",
+                "dailyValue": "†"
+              },
+              {
+                "ingredient": "Creatine (from creatine monohydrate)",
+                "amount": "2.6 g",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet. † Daily Value not established."
+          },
+          "ingredients": "None. Creatine is unflavored and has no sweetener.",
+          "directions": "Stir one scoop into a glass of water, juice or a shake once a day, at any time of day.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "Does Creatine have a taste?",
+              "answer": "Hardly. It is unflavored and has no sweetener. In plain water it can taste faintly chalky, so many people stir it into juice or a shake."
+            },
+            {
+              "question": "Is Creatine vegan?",
+              "answer": "Yes. Our creatine is made in a lab, not from meat or fish, and nothing in it comes from animals."
+            },
+            {
+              "question": "What is a refill bag?",
+              "answer": "The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden",
+            "no-added-sugar"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 scoop (3 g)"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "30"
+            },
+            {
+              "label": "Creatine monohydrate",
+              "value": "3 g"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "None"
+            },
+            {
+              "label": "How to take it",
+              "value": "Stir 1 scoop into water, juice or a shake once a day."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.7,
+          "count": 198
+        },
+        "reviews": [
+          {
+            "author": "Jake W.",
+            "rating": 5,
+            "date": "2026-11-16",
+            "title": "Mixes into anything",
+            "text": "I stir it into my morning juice and cannot taste it. One level scoop is one serving, so there is no guessing."
+          },
+          {
+            "author": "Maria G.",
+            "rating": 4,
+            "date": "2026-10-31",
+            "title": "A little gritty in water",
+            "text": "Fine in a shake, slightly gritty in plain water unless I stir for a while. The refill bag is a good price."
+          },
+          {
+            "author": "Theo B.",
+            "rating": 5,
+            "date": "2026-10-04",
+            "title": "Small can, easy to carry",
+            "text": "The can fits in my gym bag. I get the refill bag on a monthly plan and each one has arrived on time."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2015,
+        "name": "Vitamin C + Zinc",
+        "sku": "VTH-VCZ-60",
+        "price": "17.99",
+        "compareAtPrice": "",
+        "inventory": 190,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 1,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Immunity"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/vitamin-c-zinc-1.jpg",
+          "/storefront/vitaheal/vitamin-c-zinc-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Immune support through winter",
+          "url": "vitamin-c-zinc",
+          "description": "Vitamin C and zinc in one capsule. Both contribute to the normal function of the immune system. Take one each morning through the cold months.",
+          "hasVariants": false,
+          "options": [],
+          "variantsList": [
+            {
+              "id": 20151,
+              "title": "Default",
+              "sku": "VTH-VCZ-60",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "5.76",
+              "price": "17.99",
+              "weight": "0.07",
+              "stock": {
+                "Oxford Warehouse": 190
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Immunity",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.07",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Vitamin C + Zinc | Vitaheal",
+            "metaDescription": "Immune support through winter. Vitamin C and zinc in one capsule. Both contribute to the normal function of the immune system. Take one each morning through the cold months.",
+            "urlHandle": "vitamin-c-zinc",
+            "ogTitle": "Vitamin C + Zinc",
+            "ogDescription": "Immune support through winter"
+          },
+          "supplementFacts": {
+            "servingSize": "1 capsule",
+            "servingsPerContainer": "60",
+            "rows": [
+              {
+                "ingredient": "Vitamin C (as ascorbic acid)",
+                "amount": "500 mg",
+                "dailyValue": "556%"
+              },
+              {
+                "ingredient": "Zinc (as zinc bisglycinate)",
+                "amount": "10 mg",
+                "dailyValue": "91%"
+              },
+              {
+                "ingredient": "Glycine (from zinc bisglycinate)",
+                "amount": "23 mg",
+                "dailyValue": "†"
+              }
+            ],
+            "footnote": "† Daily Value not established."
+          },
+          "ingredients": "Vegetable capsule (hypromellose), rice flour.",
+          "directions": "Take one capsule each morning with a glass of water.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "How long does a jar last?",
+              "answer": "A jar holds 60 capsules: two months at one a day."
+            },
+            {
+              "question": "Is Vitamin C + Zinc vegan?",
+              "answer": "Yes. The capsule is made from plant cellulose, and nothing in it comes from animals."
+            },
+            {
+              "question": "Can I open the capsule?",
+              "answer": "Yes. Open it and stir the powder into juice or water. It tastes sour, a little like lemon."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 capsule"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "60"
+            },
+            {
+              "label": "Vitamin C",
+              "value": "500 mg (625% NRV)"
+            },
+            {
+              "label": "Zinc (as bisglycinate)",
+              "value": "10 mg (100% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Vegetable capsule (hypromellose), rice flour"
+            },
+            {
+              "label": "How to take it",
+              "value": "Take 1 capsule each morning with water."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.6,
+          "count": 219
+        },
+        "reviews": [
+          {
+            "author": "Zoe P.",
+            "rating": 5,
+            "date": "2026-11-14",
+            "title": "Small price, small capsule",
+            "text": "Under eighteen dollars for two months. The capsules go down easily with my morning water."
+          },
+          {
+            "author": "Felix N.",
+            "rating": 4,
+            "date": "2026-10-28",
+            "title": "Jar could be smaller",
+            "text": "The capsules rattle around in a big jar. Otherwise easy: one each morning before I leave the house."
+          },
+          {
+            "author": "Mona A.",
+            "rating": 5,
+            "date": "2026-10-01",
+            "title": "Arrived well packed",
+            "text": "It came in four days with a seal under the lid. I ordered it with Daily Greens and both came in one box."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2016,
+        "name": "Daily Multi",
+        "sku": "VTH-MUL-60",
+        "price": "24.99",
+        "compareAtPrice": "",
+        "inventory": 160,
+        "category": "Beauty & Health",
+        "vendor": "Vitaheal",
+        "images": 2,
+        "variants": 1,
+        "type": "product",
+        "publishStatus": "Published",
+        "collections": [
+          "Immunity"
+        ],
+        "salesChannelNames": [
+          "Vitaheal (demo)"
+        ],
+        "productType": "Physical",
+        "channelIds": [
+          "vitaheal-demo"
+        ],
+        "imageUrls": [
+          "/storefront/vitaheal/daily-multi-1.jpg",
+          "/storefront/vitaheal/daily-multi-2.jpg"
+        ],
+        "detail": {
+          "subtitle": "Everyday vitamins and minerals",
+          "url": "daily-multi",
+          "description": "Everyday vitamins and minerals in one tablet, to cover the gaps on busy days, with vitamins C and D and zinc for the immune system. One with breakfast.",
+          "hasVariants": false,
+          "options": [],
+          "variantsList": [
+            {
+              "id": 20161,
+              "title": "Default",
+              "sku": "VTH-MUL-60",
+              "manageInventory": true,
+              "allowBackorder": false,
+              "costPrice": "8.00",
+              "price": "24.99",
+              "weight": "0.09",
+              "stock": {
+                "Oxford Warehouse": 160
+              }
+            }
+          ],
+          "taxCategory": "Standard",
+          "material": "",
+          "brand": "Vitaheal",
+          "tag": "Supplements",
+          "collection": "Immunity",
+          "categories": [
+            "Beauty & Health"
+          ],
+          "width": "",
+          "length": "",
+          "height": "",
+          "weight": "0.09",
+          "midCode": "",
+          "hsCode": "2106.90",
+          "countryOfOrigin": "Sweden",
+          "discountable": true,
+          "salesChannels": [
+            "Vitaheal (demo)"
+          ],
+          "seo": {
+            "title": "Daily Multi | Vitaheal",
+            "metaDescription": "Everyday vitamins and minerals. Everyday vitamins and minerals in one tablet, to cover the gaps on busy days, with vitamins C and D and zinc for the immune system. One with breakfast.",
+            "urlHandle": "daily-multi",
+            "ogTitle": "Daily Multi",
+            "ogDescription": "Everyday vitamins and minerals"
+          },
+          "supplementFacts": {
+            "servingSize": "1 tablet",
+            "servingsPerContainer": "60",
+            "rows": [
+              {
+                "ingredient": "Vitamin C (as ascorbic acid)",
+                "amount": "80 mg",
+                "dailyValue": "89%"
+              },
+              {
+                "ingredient": "Vitamin D3 (as cholecalciferol from lichen)",
+                "amount": "10 mcg (400 IU)",
+                "dailyValue": "50%"
+              },
+              {
+                "ingredient": "Folate",
+                "amount": "340 mcg DFE (200 mcg folic acid)",
+                "dailyValue": "85%"
+              },
+              {
+                "ingredient": "Vitamin B12 (as methylcobalamin)",
+                "amount": "2.5 mcg",
+                "dailyValue": "104%"
+              },
+              {
+                "ingredient": "Iodine (as potassium iodide)",
+                "amount": "150 mcg",
+                "dailyValue": "100%"
+              },
+              {
+                "ingredient": "Zinc (as zinc citrate)",
+                "amount": "10 mg",
+                "dailyValue": "91%"
+              }
+            ],
+            "footnote": "Percent Daily Values are based on a 2,000 calorie diet."
+          },
+          "ingredients": "Cellulose, magnesium stearate (from vegetable oil).",
+          "directions": "Take one tablet with breakfast and a glass of water.",
+          "warnings": "Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.",
+          "faq": [
+            {
+              "question": "How long does a jar last?",
+              "answer": "A jar holds 60 tablets: two months at one a day."
+            },
+            {
+              "question": "Is there iron in Daily Multi?",
+              "answer": "No. Everything in it is listed under Supplement facts and Other ingredients, and iron is not one of them."
+            },
+            {
+              "question": "Is Daily Multi vegan?",
+              "answer": "Yes. Its vitamin D3 comes from lichen and its magnesium stearate from vegetable oil. Nothing in it comes from animals."
+            }
+          ],
+          "claimBadges": [
+            "vegan",
+            "third-party-tested",
+            "made-in-sweden"
+          ],
+          "specs": [
+            {
+              "label": "Serving size",
+              "value": "1 tablet"
+            },
+            {
+              "label": "Servings per pack",
+              "value": "60"
+            },
+            {
+              "label": "Vitamin D3",
+              "value": "10 µg (200% NRV)"
+            },
+            {
+              "label": "Vitamin C",
+              "value": "80 mg (100% NRV)"
+            },
+            {
+              "label": "Vitamin B12",
+              "value": "2.5 µg (100% NRV)"
+            },
+            {
+              "label": "Folate",
+              "value": "200 µg (100% NRV)"
+            },
+            {
+              "label": "Zinc",
+              "value": "10 mg (100% NRV)"
+            },
+            {
+              "label": "Iodine",
+              "value": "150 µg (100% NRV)"
+            },
+            {
+              "label": "Other ingredients",
+              "value": "Bulking agent (cellulose), anti-caking agent (magnesium salts of fatty acids)"
+            },
+            {
+              "label": "How to take it",
+              "value": "Take 1 tablet with breakfast."
+            },
+            {
+              "label": "Free from",
+              "value": "Gluten, lactose, soy and added sugar"
+            },
+            {
+              "label": "Made in",
+              "value": "Sweden"
+            }
+          ]
+        },
+        "rating": {
+          "average": 4.5,
+          "count": 176
+        },
+        "reviews": [
+          {
+            "author": "Ella J.",
+            "rating": 5,
+            "date": "2026-11-10",
+            "title": "One tablet and done",
+            "text": "Easy to remember with breakfast. The tablet is a little long, but it goes down with one sip of water."
+          },
+          {
+            "author": "Noah K.",
+            "rating": 4,
+            "date": "2026-10-23",
+            "title": "Slight vitamin smell",
+            "text": "The jar smells a bit like vitamins when you open it, which I expected. Two months for the price is good value."
+          },
+          {
+            "author": "Iris D.",
+            "rating": 5,
+            "date": "2026-09-19",
+            "title": "Quick delivery",
+            "text": "Ordered on a Sunday and it was in my mailbox on Wednesday. Packed with paper, no plastic filler."
+          }
+        ],
+        "status": "In Stock"
+      },
+      {
+        "id": 2017,
         "name": "Unwind Starter Kit",
         "sku": "VTH-UNW-KIT",
         "price": "99.99",
@@ -1398,7 +3059,7 @@
           "options": [],
           "variantsList": [
             {
-              "id": 20091,
+              "id": 20171,
               "title": "Default",
               "sku": "VTH-UNW-KIT",
               "manageInventory": true,
@@ -1502,7 +3163,7 @@
             "inStock": 140
           },
           {
-            "productId": 2010,
+            "productId": 2018,
             "name": "Unwind Refill",
             "sku": "VTH-UNW-RFL",
             "qty": 2,
@@ -1541,7 +3202,7 @@
         "status": "In Stock"
       },
       {
-        "id": 2010,
+        "id": 2018,
         "name": "Unwind Refill",
         "sku": "VTH-UNW-RFL",
         "price": "39.99",
@@ -1573,7 +3234,7 @@
           "options": [],
           "variantsList": [
             {
-              "id": 20101,
+              "id": 20181,
               "title": "Default",
               "sku": "VTH-UNW-RFL",
               "manageInventory": true,
@@ -1690,7 +3351,7 @@
         "status": "In Stock"
       },
       {
-        "id": 2011,
+        "id": 2019,
         "name": "Clear Focus Refill",
         "sku": "VTH-FOC-RFL",
         "price": "38.99",
@@ -1722,7 +3383,7 @@
           "options": [],
           "variantsList": [
             {
-              "id": 20111,
+              "id": 20191,
               "title": "Default",
               "sku": "VTH-FOC-RFL",
               "manageInventory": true,
@@ -1961,6 +3622,22 @@
           ],
           "leadsTo": [],
           "updatedAt": "Nov 16, 2026"
+        },
+        {
+          "id": "vh-syn-immune",
+          "channelId": "vitaheal-demo",
+          "status": "active",
+          "type": "one_way",
+          "queries": [
+            "immune",
+            "cold",
+            "flu",
+            "winter"
+          ],
+          "leadsTo": [
+            "immunity"
+          ],
+          "updatedAt": "Nov 16, 2026"
         }
       ],
       "redirects": [
@@ -2068,6 +3745,22 @@
           ],
           "leadsTo": [],
           "updatedAt": "Nov 16, 2026"
+        },
+        {
+          "id": "vh-syn-immune",
+          "channelId": "vitaheal-demo",
+          "status": "active",
+          "type": "one_way",
+          "queries": [
+            "immune",
+            "cold",
+            "flu",
+            "winter"
+          ],
+          "leadsTo": [
+            "immunity"
+          ],
+          "updatedAt": "Nov 16, 2026"
         }
       ],
       "redirectList": [
@@ -2173,24 +3866,27 @@
           2003,
           2005,
           2006,
-          2009
+          2009,
+          2010,
+          2014,
+          2017
         ],
         "isDefault": true,
         "status": "Active",
         "renewals": [
           {
-            "sourceProductId": 2009,
+            "sourceProductId": 2017,
             "firstUnits": 1,
             "renewsAs": {
-              "productId": 2010,
-              "variantId": 20101,
+              "productId": 2018,
+              "variantId": 20181,
               "qty": 3
             }
           },
           {
             "sourceProductId": 2002,
             "renewsAs": {
-              "productId": 2011,
+              "productId": 2019,
               "qty": 3
             }
           }
@@ -2215,7 +3911,10 @@
           2002,
           2003,
           2005,
-          2006
+          2006,
+          2009,
+          2010,
+          2014
         ],
         "isDefault": false,
         "status": "Active"
@@ -2264,8 +3963,8 @@
             "actor": "merchant",
             "kind": "renewal",
             "order": {
-              "id": 3003,
-              "number": "#13003"
+              "id": 700003,
+              "number": "#40003"
             }
           },
           {
@@ -2274,8 +3973,8 @@
             "actor": "merchant",
             "kind": "renewal",
             "order": {
-              "id": 3002,
-              "number": "#13002"
+              "id": 700002,
+              "number": "#40002"
             }
           },
           {
@@ -2284,8 +3983,8 @@
             "actor": "customer",
             "kind": "start",
             "order": {
-              "id": 3001,
-              "number": "#13001"
+              "id": 700001,
+              "number": "#40001"
             }
           }
         ]
@@ -2683,7 +4382,7 @@
             "country": "United States"
           }
         },
-        "productId": 2009,
+        "productId": 2017,
         "product": "Unwind Starter Kit",
         "sku": "VTH-UNW-KIT",
         "qty": 1,
@@ -2695,8 +4394,8 @@
           "unitsPerDelivery": 1,
           "freeShipping": true,
           "renewsAs": {
-            "productId": 2010,
-            "variantId": 20101,
+            "productId": 2018,
+            "variantId": 20181,
             "name": "Unwind Refill",
             "sku": "VTH-UNW-RFL",
             "qty": 3,
@@ -2718,8 +4417,8 @@
             "actor": "customer",
             "kind": "start",
             "order": {
-              "id": 3004,
-              "number": "#13004"
+              "id": 700004,
+              "number": "#40004"
             }
           }
         ]
@@ -2753,7 +4452,7 @@
           "unitsPerDelivery": 3,
           "freeShipping": true,
           "renewsAs": {
-            "productId": 2011,
+            "productId": 2019,
             "name": "Clear Focus Refill",
             "sku": "VTH-FOC-RFL",
             "qty": 3,

@@ -26,6 +26,8 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // Changed on purpose on 2026-12-08: an order that has not shipped no longer promises an email, which
 // the prototype never sends; the answer says the account page shows the tracking number once it ships.
 // Only the 14 turns that answer about such an order moved; every other turn is as it was.
+// Regenerated on 2026-12-08 when this work was merged with master (sixteen products, the Lumos look):
+// against master's fixture exactly the 71 turns above differ (24 delivery, 33 subscriptions, 14 orders).
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

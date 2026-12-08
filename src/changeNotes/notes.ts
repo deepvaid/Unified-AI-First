@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'commerce-on-main-link',
+    date: '2026-12-08',
+    title: 'Trade accounts, the starter kit and the candy store are on the main link',
+    body: 'Everything in the notes below now runs on the main link, together with Vitaheal’s sixteen products and its new look: supplement labels with stars and reviews, the Unwind Starter Kit that renews as refills, trade accounts and the Hallonvik Candy store. Demo stores saved in this browser are set up again once.',
+    area: 'Platform',
+    to: { name: 'StorefrontHome', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
     id: 'store-pages-open-at-top',
     date: '2026-12-08',
     title: 'Store pages open at their top, and orders keep the address typed at checkout',
@@ -34,7 +42,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'store-orders-without-reload',
     date: '2026-12-07',
     title: 'Orders placed on a store show in the admin straight away',
-    body: 'An order placed on a demo store’s checkout now appears in Commerce › Orders in an admin tab that is already open, without reloading it, and Charge now on a subscription no longer clashes with it. Draft orders marked as paid are numbered from #30001, so they never share a number with a store order.',
+    body: 'An order placed on a demo store’s checkout now appears in Commerce › Orders in an admin tab that is already open, without reloading it, and Charge now on a subscription no longer clashes with it.',
     area: 'Commerce',
     to: { name: 'SalesOrders' },
   },

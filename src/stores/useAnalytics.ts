@@ -1,5 +1,16 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { daysToNow, shiftDateKey } from '@/utils/sampleDates'
+import { parseLocalDateKey } from '@/utils/localDate'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useContactsStore } from '@/stores/useContacts'
+import { EMAIL_FLOOR, IN_STORE, SOURCES, emailShareByDay, sourceOf } from '@/business/attribution'
+import { monthlyTotals } from '@/business/series'
+
+// Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
+// their default "Last 30 days". They move by whole days so the newest row is from the last day.
+const REPORT_SHIFT = daysToNow('2026-07-10T00:00:00')
 
 // --- Shared date-range presets (legacy "Select Date Range" parity) ---
 export type DateRangePreset = 'Last 7 days' | 'Last 30 days' | 'Last 90 days' | 'This month' | 'This year'
@@ -22,15 +33,20 @@ export const DEFAULT_DATE_RANGE: DateRangeValue = { preset: 'Last 30 days' }
 /**
  * True when an ISO date string falls within the given preset window (relative to now).
  * Null/blank/invalid dates are excluded so undated rows drop out of date-filtered reports.
+ *
+ * A window is whole calendar days in local time, today included: "Last 30 days" is today and the 29
+ * days before it, the same 30 days the dashboards count. (It used to compare instants, with a
+ * date-only string read as UTC midnight: east of UTC today's rows were left out until mid-morning,
+ * and a report's count disagreed with the dashboard's.)
  */
 export function isWithinPreset(date: string | null | undefined, preset: DateRangePreset): boolean {
   if (!date) return false
-  const d = new Date(date)
+  const d = parseLocalDateKey(date)
   if (Number.isNaN(d.getTime())) return false
+  d.setHours(0, 0, 0, 0)
   const now = new Date()
   const daysAgo = (n: number) => {
-    const from = new Date(now)
-    from.setDate(now.getDate() - n)
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1))
     return d >= from && d <= now
   }
   switch (preset) {
@@ -54,15 +70,15 @@ export function isWithinPreset(date: string | null | undefined, preset: DateRang
 export function isWithinRange(date: string | null | undefined, value: DateRangeValue): boolean {
   if (value.preset !== 'Custom') return isWithinPreset(date, value.preset)
   if (!date) return false
-  const d = new Date(date)
+  const d = parseLocalDateKey(date)
   if (Number.isNaN(d.getTime())) return false
   if (value.from) {
-    const from = new Date(value.from)
+    const from = parseLocalDateKey(value.from)
     from.setHours(0, 0, 0, 0)
     if (d < from) return false
   }
   if (value.to) {
-    const to = new Date(value.to)
+    const to = parseLocalDateKey(value.to)
     to.setHours(23, 59, 59, 999)
     if (d > to) return false
   }
@@ -90,7 +106,46 @@ export interface SalesChannel {
   revenue: number
   orders: number
   share: number   // % of total revenue
-  delta: number   // % change vs prior period
+  /** % change vs the period before; null when the orders do not go back far enough to say. */
+  delta: number | null
+}
+
+/** A period's sales, by where the orders came from. */
+export interface SalesBySource {
+  channels: SalesChannel[]
+  revenue: number
+  orders: number
+  /** The same length of time just before the period, when the orders cover it. */
+  prior: { revenue: number; orders: number } | null
+}
+
+/** One month of the Monthly Totals report. */
+export interface MonthlyRow {
+  /** "Nov 2026" */
+  date: string
+  revenue: number
+  orders: number
+  subscribers: number
+  sends: number
+}
+
+const SOURCE_ICONS: Record<string, string> = {
+  Email: 'mail', Direct: 'globe', 'Organic search': 'search', 'Paid search': 'mouse-pointer-click',
+  Social: 'share-2', Referral: 'users', [IN_STORE]: 'store',
+}
+
+const DAY_MS = 86_400_000
+
+/** Whole days from a local date key back from today: 0 is today. */
+function daysAgoOf(dateKey: string): number {
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  return Math.round((today - parseLocalDateKey(dateKey).getTime()) / DAY_MS)
+}
+
+/** The days a preset covers when the period before it can be compared, else null. */
+function comparableDays(range: DateRangeValue): number | null {
+  return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : null
 }
 
 export interface RfmSegment {
@@ -337,38 +392,126 @@ export interface AbCampaignReport extends ReportMetricCounts {
 }
 
 export const useAnalyticsStore = defineStore('analytics', () => {
-  const accountMetrics = ref({
-    deliverability: 99.4,
-    monthlyEmailsSent: 1450200,
-    monthlyLimit: 2000000,
-    activeContacts: 450000,
-    revenueAttributed: 1250400.50,
-    totalRevenue: 1250400,
-    activeSubscribers: 450000,
-    avgOpenRate: 24.5,
-    monthlySends: 1450000
+  const commerce = useCommerceStore()
+  const campaigns = useCampaignsStore()
+  const contacts = useContactsStore()
+
+  // --- Where each order came from --------------------------------------------
+  //
+  // Counted from the orders (src/business/attribution.ts): a sale at a register is "In store", a web
+  // order is credited to email in the two weeks after a campaign, as far as the campaign's revenue
+  // calls for, and otherwise to one of the ways shoppers find the site. Sales Summary used to show six
+  // typed-in channel totals that came to $1.25M beside a dashboard reading $24,530.
+  const orderSources = computed(() => {
+    const dayRevenue: number[] = []
+    for (const order of commerce.orders) {
+      if (order.channelType === 'offline_store') continue
+      const daysAgo = daysAgoOf(order.date)
+      if (daysAgo >= 0) dayRevenue[daysAgo] = (dayRevenue[daysAgo] ?? 0) + parseFloat(order.total)
+    }
+    const sends = campaigns.campaigns
+      .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+      .map((campaign) => ({ daysAgo: daysAgoOf(campaign.sentDate!), revenue: campaign.metrics.revenue }))
+      .filter((send) => send.daysAgo >= 0)
+    const emailShare = emailShareByDay(sends, Array.from(dayRevenue, (taken) => taken ?? 0))
+    const sources = new Map<number, string>()
+    for (const order of commerce.orders) {
+      sources.set(order.id, order.channelType === 'offline_store'
+        ? IN_STORE
+        : sourceOf(order.id, emailShare[daysAgoOf(order.date)] ?? EMAIL_FLOOR))
+    }
+    return sources
   })
 
-  // Mock robust chart data series
-  const chartData = ref([
-    { date: 'Jan', gets: 12000, revenue: 3000, orders: 120, subscribers: 450, sends: 12000 },
-    { date: 'Feb', gets: 19000, revenue: 4500, orders: 180, subscribers: 600, sends: 19000 },
-    { date: 'Mar', gets: 15000, revenue: 3200, orders: 130, subscribers: 480, sends: 15000 },
-    { date: 'Apr', gets: 22000, revenue: 5000, orders: 200, subscribers: 700, sends: 22000 },
-    { date: 'May', gets: 28000, revenue: 7500, orders: 300, subscribers: 950, sends: 28000 },
-    { date: 'Jun', gets: 14000, revenue: 2000, orders: 80, subscribers: 350, sends: 14000 },
-    { date: 'Jul', gets: 11000, revenue: 1500, orders: 60, subscribers: 280, sends: 11000 },
-  ])
+  /**
+   * The orders placed by someone who had bought before: an earlier order on record, or a history that
+   * began before the 60 days of orders the account holds (the contact has more orders than are on
+   * record). A register sale with no customer on it counts as a first purchase.
+   */
+  const returningOrderIds = computed(() => {
+    const onRecord = new Map<string, number>()
+    for (const order of commerce.orders) onRecord.set(order.customer.email, (onRecord.get(order.customer.email) ?? 0) + 1)
+    const lifetime = new Map(contacts.contacts.map((contact) => [contact.email, contact.orders]))
+    const seen = new Set<string>()
+    const returning = new Set<number>()
+    const oldestFirst = [...commerce.orders].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    for (const order of oldestFirst) {
+      const email = order.customer.email
+      if (!email.includes('@')) continue
+      if (seen.has(email) || (lifetime.get(email) ?? 0) > (onRecord.get(email) ?? 0)) returning.add(order.id)
+      seen.add(email)
+    }
+    return returning
+  })
 
-  // --- Sales Summary: revenue attributed by channel (sums to accountMetrics.totalRevenue) ---
-  const salesChannels = ref<SalesChannel[]>([
-    { channel: 'Email Marketing', icon: 'mail',          revenue: 512664, orders: 8421, share: 41.0, delta: 12.4 },
-    { channel: 'Direct',          icon: 'globe',         revenue: 275088, orders: 5140, share: 22.0, delta: 4.1 },
-    { channel: 'Organic Search',  icon: 'search',        revenue: 187560, orders: 3980, share: 15.0, delta: 8.7 },
-    { channel: 'Paid Social',     icon: 'megaphone',     revenue: 137544, orders: 2610, share: 11.0, delta: -3.2 },
-    { channel: 'Referral',        icon: 'users',         revenue: 87528,  orders: 1740, share: 7.0,  delta: 1.9 },
-    { channel: 'Affiliate',       icon: 'link',          revenue: 50016,  orders: 980,  share: 4.0,  delta: 15.3 },
-  ])
+  /** Revenue and orders per source for the orders `inPeriod` accepts. */
+  function tallyBySource(inPeriod: (dateKey: string) => boolean): Map<string, { revenue: number; orders: number }> {
+    const tally = new Map<string, { revenue: number; orders: number }>()
+    for (const order of commerce.orders) {
+      if (!inPeriod(order.date)) continue
+      const source = orderSources.value.get(order.id) ?? 'Direct'
+      const row = tally.get(source) ?? { revenue: 0, orders: 0 }
+      row.revenue += parseFloat(order.total)
+      row.orders += 1
+      tally.set(source, row)
+    }
+    return tally
+  }
+
+  /** Sales by source for a report's date range, best channel first, with the change on the period before. */
+  function salesBySource(range: DateRangeValue): SalesBySource {
+    const current = tallyBySource((dateKey) => isWithinRange(dateKey, range))
+    const days = comparableDays(range)
+    const before = days === null ? null : tallyBySource((dateKey) => {
+      const daysAgo = daysAgoOf(dateKey)
+      return daysAgo >= days && daysAgo < days * 2
+    })
+    const sum = (tally: Map<string, { revenue: number; orders: number }>) =>
+      [...tally.values()].reduce((total, row) => ({ revenue: total.revenue + row.revenue, orders: total.orders + row.orders }), { revenue: 0, orders: 0 })
+    const total = sum(current)
+    const channels = [...SOURCES, IN_STORE]
+      .map((source): SalesChannel => {
+        const row = current.get(source) ?? { revenue: 0, orders: 0 }
+        const was = before?.get(source)?.revenue ?? 0
+        return {
+          channel: source,
+          icon: SOURCE_ICONS[source] ?? 'circle',
+          revenue: Math.round(row.revenue),
+          orders: row.orders,
+          share: total.revenue ? Math.round((row.revenue / total.revenue) * 1000) / 10 : 0,
+          delta: before && was > 0 ? Math.round(((row.revenue - was) / was) * 1000) / 10 : null,
+        }
+      })
+      .filter((row) => row.orders > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+    const prior = before ? sum(before) : null
+    return { channels, revenue: Math.round(total.revenue), orders: total.orders, prior: prior && prior.orders ? prior : null }
+  }
+
+  // --- Monthly Totals: the twelve months before this one ----------------------
+  //
+  // A month the orders cover whole is added up from them; an earlier one is the business's usual
+  // month for the season (src/business/series.ts). Subscribers are the subscribed contacts who had
+  // joined by the end of the month, sends are the campaigns sent in it. It used to be seven typed-in
+  // rows, January to July, with revenue of a few thousand dollars.
+  const chartData = computed<MonthlyRow[]>(() => {
+    const firstOrderDay = commerce.orders.reduce((first, order) => (order.date < first ? order.date : first), '9999-12-31')
+    const subscribed = contacts.contacts.filter((contact) => contact.status === 'Subscribed')
+    return monthlyTotals(new Date()).map((month) => {
+      const [year = 0, monthNumber = 1] = month.month.split('-').map(Number)
+      const monthEnd = `${month.month}-31`
+      const ordered = firstOrderDay <= `${month.month}-01` ? commerce.orders.filter((order) => order.date.startsWith(month.month)) : null
+      return {
+        date: new Date(year, monthNumber - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        revenue: ordered ? Math.round(ordered.reduce((sum, order) => sum + parseFloat(order.total), 0)) : month.revenue,
+        orders: ordered ? ordered.length : month.orders,
+        subscribers: subscribed.filter((contact) => contact.createdAt <= monthEnd).length,
+        sends: campaigns.campaigns
+          .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate?.startsWith(month.month))
+          .reduce((sum, campaign) => sum + campaign.metrics.sent, 0),
+      }
+    })
+  })
 
   // --- eRFM: recency / frequency / monetary segmentation ---
   const rfmAnalyzed = ref(48250)
@@ -431,7 +574,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   ])
 
   // --- Transactional email reports (stable seed; was Math.random() inline) ---
-  const transactionalReports = ref<TransactionalReport[]>([
+  const transactionalReports = ref<TransactionalReport[]>(([
     { id: 1,  event: 'Order Confirmation',      type: 'Order',    triggerDate: '2026-07-10', sent: 4820, deliveryRate: 99.6 },
     { id: 2,  event: 'Shipping Notification',   type: 'Shipping', triggerDate: '2026-07-09', sent: 4210, deliveryRate: 99.2 },
     { id: 3,  event: 'Delivery Confirmation',   type: 'Shipping', triggerDate: '2026-07-08', sent: 3980, deliveryRate: 98.8 },
@@ -447,20 +590,20 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     { id: 13, event: 'Return Label Issued',     type: 'Shipping', triggerDate: '2026-06-06', sent: 540,  deliveryRate: 99.0 },
     { id: 14, event: 'Gift Card Delivery',      type: 'Account',  triggerDate: '2026-06-02', sent: 780,  deliveryRate: 99.8 },
     { id: 15, event: 'Two-Factor Code',         type: 'Account',  triggerDate: '2026-05-29', sent: 3410, deliveryRate: 99.9 },
-  ])
+  ] as TransactionalReport[]).map((row) => ({ ...row, triggerDate: shiftDateKey(row.triggerDate, REPORT_SHIFT) })))
 
   // --- Website page reports (stable seed; was Math.random() inline) ---
   const websiteReports = ref<WebsiteReport[]>([
     { id: 1,  path: '/',                              category: 'Landing',  views: 48210, visitors: 31200, avgTime: '2m 14s' },
     { id: 2,  path: '/products',                      category: 'Product',  views: 39840, visitors: 24100, avgTime: '1m 52s' },
-    { id: 3,  path: '/products/nike-air-max-270',     category: 'Product',  views: 28730, visitors: 18900, avgTime: '2m 41s' },
+    { id: 3,  path: '/products/boltline-commuter-max',category: 'Product',  views: 28730, visitors: 18900, avgTime: '2m 41s' },
     { id: 4,  path: '/collections/new-arrivals',      category: 'Product',  views: 21450, visitors: 15300, avgTime: '1m 38s' },
     { id: 5,  path: '/checkout',                      category: 'Checkout', views: 18920, visitors: 12800, avgTime: '3m 09s' },
     { id: 6,  path: '/cart',                          category: 'Checkout', views: 16540, visitors: 11200, avgTime: '1m 27s' },
     { id: 7,  path: '/pricing',                       category: 'Landing',  views: 14320, visitors: 9800,  avgTime: '2m 03s' },
-    { id: 8,  path: '/blog/summer-style-guide',       category: 'Content',  views: 12870, visitors: 9100,  avgTime: '4m 12s' },
+    { id: 8,  path: '/blog/summer-commute-guide',     category: 'Content',  views: 12870, visitors: 9100,  avgTime: '4m 12s' },
     { id: 9,  path: '/about',                         category: 'Content',  views: 9840,  visitors: 7200,  avgTime: '1m 09s' },
-    { id: 10, path: '/products/sony-wh-1000xm5',      category: 'Product',  views: 8730,  visitors: 6400,  avgTime: '2m 55s' },
+    { id: 10, path: '/products/halocap-urban-helmet', category: 'Product',  views: 8730,  visitors: 6400,  avgTime: '2m 55s' },
     { id: 11, path: '/support',                       category: 'Content',  views: 7210,  visitors: 5300,  avgTime: '2m 18s' },
     { id: 12, path: '/checkout/shipping',             category: 'Checkout', views: 6540,  visitors: 4900,  avgTime: '1m 44s' },
     { id: 13, path: '/blog/holiday-gift-guide',       category: 'Content',  views: 5890,  visitors: 4300,  avgTime: '3m 47s' },
@@ -469,7 +612,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   ])
 
   // --- Deliverability test-campaign reports (stable seed; was Math.random() inline) ---
-  const testCampaignReports = ref<TestCampaignReport[]>([
+  const testCampaignReports = ref<TestCampaignReport[]>(([
     { id: 1,  scenario: 'Promotions Tab Placement',  provider: 'Gmail',      scheduledDate: '2026-07-10', placement: 94, spamScore: 0.4 },
     { id: 2,  scenario: 'Focused Inbox Check',        provider: 'Outlook',    scheduledDate: '2026-07-08', placement: 88, spamScore: 0.9 },
     { id: 3,  scenario: 'Bulk Folder Test',           provider: 'Yahoo',      scheduledDate: '2026-07-05', placement: 91, spamScore: 0.6 },
@@ -480,7 +623,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     { id: 8,  scenario: 'Link Reputation Test',       provider: 'Gmail',      scheduledDate: '2026-06-09', placement: 90, spamScore: 0.7 },
     { id: 9,  scenario: 'Authentication (DKIM/SPF)',  provider: 'Apple Mail', scheduledDate: '2026-06-03', placement: 96, spamScore: 0.3 },
     { id: 10, scenario: 'Plain-Text Fallback',        provider: 'Outlook',    scheduledDate: '2026-05-28', placement: 93, spamScore: 0.5 },
-  ])
+  ] as TestCampaignReport[]).map((row) => ({ ...row, scheduledDate: shiftDateKey(row.scheduledDate, REPORT_SHIFT) })))
 
   // --- eRFM report ----------------------------------------------------------
   //
@@ -586,7 +729,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       ],
     },
     {
-      id: 4, campaignId: 4, name: 'Back-in-Stock Alerts — Sneakers', occurrences: [
+      id: 4, campaignId: 4, name: 'Back-in-Stock Alerts — Scooters', occurrences: [
         { id: 1, campaignId: 4, sentAt: '2026-08-26T13:20:00', sent: 1245, delivered: 1238, opens: 812, clicks: 402, bounces: 7, revenue: 8231.0 },
         { id: 2, campaignId: 8, sentAt: '2026-08-19T13:20:00', sent: 1198, delivered: 1190, opens: 764, clicks: 371, bounces: 8, revenue: 7455.5 },
         { id: 3, campaignId: 9, sentAt: '2026-08-12T13:20:00', sent: 1152, delivered: 1149, opens: 745, clicks: 350, bounces: 3, revenue: 6980.0 },
@@ -737,11 +880,12 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   }
 
   return {
-    accountMetrics,
     chartData,
     recurringReports,
     abReports,
-    salesChannels,
+    salesBySource,
+    orderSources,
+    returningOrderIds,
     rfmAnalyzed,
     rfmSegments,
     customReports,

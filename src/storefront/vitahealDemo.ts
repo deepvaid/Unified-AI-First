@@ -26,11 +26,32 @@
 // the copy is written for this prototype, and the pictures are free-licence stock
 // photos kept in public/storefront/vitaheal (credits in its CREDITS.md), never BKM's.
 //
-// Since Akhilesh's ask (2026-11-26) it is a Swedish brand's US store: it sells in US dollars,
-// its kronor prices became US price points (399 kr is $39.99, 279 kr is $27.99), and its
-// checkout, subscribers and delivery are American. It is still made in Sweden, by Vitaheal AB
-// in Stockholm. Shipping is free on every order, as the checkout charges none: until
-// 2026-12-07 the copy said "free shipping over $50", a threshold the checkout never had.
+// Since the feedback round (2026-11-24) the store carries the health-store features
+// first built for Daybloom: a mega menu in the header, a strip of promises on the home
+// page, a table of facts on every product with rows under its description, a line
+// under each collection's title, and the product page's Purchase options block. Its two
+// plans, its prices and its brand are as they were.
+//
+// Since the second feedback round (2026-11-25) it is drawn on the Lumos look: the sections
+// drawing, Inter with uppercase headings, boxed product cards, a hero with a badge and
+// three figures, a carousel of goals, the promises as cards, a search field in the header
+// and the newsletter as a footer column. It keeps its own navy, badges and wordmark, and
+// everything above: the mega menu, the plans and Purchase options, the facts, the
+// promises and the collection lines. Its products, plans and copy did not change.
+//
+// Since the third round (Akhilesh, 2026-11-25) it is a Swedish brand's US store: it sells in
+// US dollars, its kronor prices became US price points (399 kr is $39.99, 279 kr is $27.99),
+// free shipping starts at $50, and its checkout, subscribers and delivery are American. It is
+// still made in Sweden, by Vitaheal AB in Stockholm.
+//
+// Since the fast-track work (2026-12-07, merged with the feedback rounds on 2026-12-08) its
+// products carry a supplement's label where they have one (a facts panel, other ingredients,
+// directions, warnings and questions), stars, three reviews and claim badges; the rest show
+// their facts as a table. It sells an Unwind starter kit, only on the 3-month supply, that
+// renews as refills (two refills, hidden from the storefront, are what renewals send); the
+// 3-month supply asks for three deliveries before a shopper can cancel; and businesses can
+// apply for a trade account. Shipping is free on every order, as the checkout charges none
+// (the copy said "free shipping over $50", a threshold the checkout never had).
 //
 // Everything a visitor can see or click must read like a real store: no internal
 // wording, no link to a missing page, and never BKM's name (the test checks that).
@@ -109,7 +130,7 @@ export const VITAHEAL_CHANNEL: SalesChannel = {
 export const VITAHEAL_ADMIN = {
   /** Revenue of the last 30 days, in the store's currency. */
   revenue: '$184.5K',
-  themeName: 'Vitaheal 1.0',
+  themeName: 'Vitaheal 2.0',
   business: [
     { label: 'Legal name', value: 'Vitaheal AB' },
     { label: 'Business type', value: 'Limited company (aktiebolag)' },
@@ -126,19 +147,53 @@ export const VITAHEAL_ADMIN = {
 
 // ── Theme ────────────────────────────────────────────────────────────────────
 
-/** Navy on white, Figtree, 8px solid buttons, and the two badge colours from the reference theme. */
+/**
+ * Vitaheal's navy and badge colours on the Lumos look: Inter throughout with medium-weight
+ * uppercase headings, uppercase navy buttons with corners of 4, white cards of radius 8
+ * with a soft shadow on a near-white surface, and a pale navy tint behind the goal
+ * carousel. A 1328px page with 56px gutters, a 64px hero headline and 32px section
+ * titles. Drawn with the sections drawing.
+ *
+ * Contrast (WCAG 2.1, checked in tests/storefront/vitahealDemo.test.ts): text on the page
+ * 16.5:1, on the surface 15.8:1, on the tint 15.0:1; muted text on the page 5.8:1, on the
+ * surface 5.5:1, on the tint 5.3:1; white on the navy button 16.0:1, on its hover 12.6:1;
+ * the navy as text on the tint 14.5:1; white on the violet sale badge 4.9:1, and the violet
+ * as a price on a white card 4.9:1; near-black on the lime badge 16.9:1. Form fields are
+ * edged in a mid grey, 3.2:1 on the page and on a card (WCAG 2.1 asks 3:1 of a field's
+ * edge); the hairlines between rows and around cards stay the paler divider.
+ */
 export const VITAHEAL_THEME_STYLES: ThemeStyles = {
   brandColor: '#0a2240',
   accentColor: '#0a2240',
   background: '#ffffff',
-  textColor: '#000000',
-  headingFont: 'Figtree',
-  bodyFont: 'Figtree',
-  cornerRadius: 8,
+  textColor: '#1b1f27',
+  headingFont: 'Inter',
+  bodyFont: 'Inter',
+  cornerRadius: 4,
   buttonStyle: 'solid',
   saleBadgeColor: '#6d52ff',
   customBadgeColor: '#e4ff52',
   soldOutBadgeColor: '#000000',
+  drawing: 'sections',
+  // Read by the sections drawing only.
+  buttonColor: '#0a2240',
+  surfaceColor: '#f8fafc',
+  mutedColor: '#5f6672',
+  dividerColor: '#e5e8ee',
+  headingCase: 'Uppercase',
+  headingWeight: 500,
+  cardColor: '#ffffff',
+  cardRadius: 8,
+  cardShadow: 'Soft',
+  buttonBorderColor: '#0a2240',
+  buttonHoverColor: '#16335c',
+  buttonCase: 'Uppercase',
+  tintColor: '#f1f4f9',
+  measure: 1328,
+  gutter: 56,
+  heroTitleSize: 64,
+  sectionTitleSize: 32,
+  controlBorderColor: '#8c919b',
 }
 
 /** Where the store's photos live, as the browser asks for them (the files are in public/). */
@@ -153,11 +208,12 @@ export const VITAHEAL_PHOTOS = {
   tileSport: `${VITAHEAL_PHOTO_DIR}/tile-sport.jpg`,
   tileLongevity: `${VITAHEAL_PHOTO_DIR}/tile-longevity.jpg`,
   tileHydrate: `${VITAHEAL_PHOTO_DIR}/tile-hydrate.jpg`,
+  tileImmunity: `${VITAHEAL_PHOTO_DIR}/tile-immunity.jpg`,
 } as const
 
 // ── Catalogue ────────────────────────────────────────────────────────────────
 
-export const VITAHEAL_COLLECTION_NAMES = ['Subscription', 'Sport', 'Longevity', 'Sleep', 'Hydrate'] as const
+export const VITAHEAL_COLLECTION_NAMES = ['Subscription', 'Sport', 'Longevity', 'Sleep', 'Hydrate', 'Immunity'] as const
 type VitahealCollection = (typeof VITAHEAL_COLLECTION_NAMES)[number]
 
 interface VariantSeed {
@@ -250,11 +306,11 @@ const CLEAR_FOCUS_INGREDIENTS = 'Vegetable capsule (hypromellose), rice flour.'
 const UNWIND_ID = 2001
 const CLEAR_FOCUS_ID = 2002
 /** One can and two refill bags of Unwind: three months to start, then refills. */
-export const VITAHEAL_STARTER_KIT_ID = 2009
+export const VITAHEAL_STARTER_KIT_ID = 2017
 /** The refill bag the kit's renewals send. Hidden from the storefront. */
-export const VITAHEAL_UNWIND_REFILL_ID = 2010
+export const VITAHEAL_UNWIND_REFILL_ID = 2018
 /** The refill pouch Clear Focus on the 3-month supply renews as. Hidden, and out of stock: the seeded failed renewal waits on it. */
-export const VITAHEAL_CLEAR_FOCUS_REFILL_ID = 2011
+export const VITAHEAL_CLEAR_FOCUS_REFILL_ID = 2019
 
 /** A seeded variant's id on the home channel: the product's id times ten, plus its place from 1. */
 const variantIdOf = (productId: number, index: number): number => productId * 10 + index + 1
@@ -281,14 +337,18 @@ interface ProductSeed {
   facts?: SupplementFacts
   /** The label's "Other ingredients" line; absent with the facts. */
   ingredients?: string
-  directions: string
-  warnings: string
-  faq: FaqEntry[]
-  badges: VitahealBadge[]
-  rating: ProductRating
+  directions?: string
+  warnings?: string
+  faq?: FaqEntry[]
+  badges?: VitahealBadge[]
+  rating?: ProductRating
   /** Three, newest first: taste, routine and delivery, never what it does for anyone's health. */
-  reviews: ProductReview[]
+  reviews?: ProductReview[]
+  /** Without a facts panel: the product's facts as a table of label and value (its page's "Product facts" row). */
+  specs?: [label: string, value: string][]
 }
+
+const FREE_FROM = 'Gluten, lactose, soy and added sugar'
 
 /** In the order the "All" collection lists them. */
 const PRODUCT_SEEDS: ProductSeed[] = [
@@ -396,6 +456,15 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'nasal-strips',
     variants: [{ title: 'Default', sku: 'VTH-NSL-30', price: 19.99, weightKg: 0.04, stock: 210 }],
     collections: ['Sleep', 'Sport'],
+    // Not a supplement, so no facts panel: its facts as a table ("Product facts").
+    specs: [
+      ['In the box', '30 strips'],
+      ['Size', 'One size, for adults'],
+      ['Made of', 'A flexible band with a skin-friendly adhesive'],
+      ['How to use it', 'Place one strip across the bridge of a clean, dry nose. Remove it within 12 hours.'],
+      ['Free from', 'Latex and medication'],
+      ['Made in', 'Sweden'],
+    ],
     directions: 'Wash and dry your nose. Peel the strip off its backing, place it across the bridge of your nose just above the flare of the nostrils, and press the ends down gently. Wear one for up to 12 hours, then peel it off slowly, or loosen it with warm water first.',
     warnings: 'For external use only. Do not use on sunburned, broken or irritated skin. Take the strip off and stop using them if your skin becomes red or itchy.\n\nKeep out of reach of children.',
     faq: [
@@ -532,6 +601,398 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { author: 'Julia R.', rating: 4, date: '2026-10-05', title: 'Arrived on time', text: 'It came in three days. I would like a smaller size to try first.' },
     ],
   },
+  // Added after Rubbecca's second review (25 Nov 2026): general supplements, and powders sold in a
+  // can or a cheaper refill bag. The three powders are on the plans; the capsules are bought once.
+  {
+    id: 2009,
+    name: 'Plant Protein',
+    subtitle: 'Protein for muscle and recovery',
+    description: 'Pea and rice protein with a smooth chocolate taste, 21 g in every scoop. Shake it with water or oat milk after training. The refill bag fits the can and costs less.',
+    photo: 'plant-protein',
+    option: 'Format',
+    variants: [
+      { title: 'Can', sku: 'VTH-PRO-CAN', price: 39.99, weightKg: 1, stock: 84 },
+      { title: 'Refill bag', sku: 'VTH-PRO-REF', price: 36.99, weightKg: 0.93, stock: 120 },
+    ],
+    collections: ['Sport', 'Subscription'],
+    specs: [
+      ['Serving size', '1 scoop (30 g)'],
+      ['Servings per pack', '30'],
+      ['Protein', '21 g'],
+      ['Pea and rice protein isolate', '26 g'],
+      ['Sugars', '1 g'],
+      ['Other ingredients', 'Cocoa, natural flavour, sweetener (steviol glycosides)'],
+      ['How to take it', 'Shake 1 scoop with 300 ml of water or oat milk after training.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 scoop (30 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '110' },
+        { ingredient: 'Total Fat', amount: '2 g', dailyValue: '3%' },
+        { ingredient: 'Total Carbohydrate', amount: '3 g', dailyValue: '1%' },
+        { ingredient: 'Total Sugars', amount: '1 g' },
+        { ingredient: 'Protein', amount: '21 g', dailyValue: '42%' },
+        { ingredient: 'Pea and rice protein isolate', amount: '26 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Cocoa, natural flavor, stevia leaf extract.',
+    directions: 'Shake one scoop with 10 fl oz (about 300 ml) of water or oat milk after training. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Plant Protein taste like?', answer: 'Smooth chocolate, from cocoa and a little stevia. It tastes lighter with water and creamier with oat milk.' },
+      { question: 'Is Plant Protein vegan?', answer: 'Yes. The protein comes from peas and rice, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.5, count: 276 },
+    reviews: [
+      { author: 'Marcus T.', rating: 5, date: '2026-11-11', title: 'Not chalky at all', text: 'Shakes up smooth with oat milk and tastes like a light chocolate drink. Nothing gritty is left at the bottom of the bottle.' },
+      { author: 'Priya S.', rating: 4, date: '2026-10-24', title: 'Good taste, big can', text: 'I like the cocoa flavor with water after the gym. The can takes up a lot of cupboard space, so next time I am getting the refill bag.' },
+      { author: 'Dylan R.', rating: 5, date: '2026-09-26', title: 'Fair price on a plan', text: 'The refill bag on a monthly plan is the best price I have found for a plant protein. Every delivery has come on time.' },
+    ],
+  },
+  {
+    id: 2010,
+    name: 'Daily Greens',
+    subtitle: 'Greens and fibre in one scoop',
+    description: 'Spirulina, chlorella, spinach and apple fibre in one green scoop. Mix it into water or a smoothie each morning. The refill bag fits the can and costs less.',
+    photo: 'daily-greens',
+    option: 'Format',
+    variants: [
+      { title: 'Can', sku: 'VTH-GRN-CAN', price: 44.99, weightKg: 0.28, stock: 76 },
+      { title: 'Refill bag', sku: 'VTH-GRN-REF', price: 42.99, weightKg: 0.24, stock: 92 },
+    ],
+    collections: ['Longevity', 'Subscription'],
+    specs: [
+      ['Serving size', '1 scoop (7 g)'],
+      ['Servings per pack', '30'],
+      ['Spirulina', '2 g'],
+      ['Chlorella', '1.5 g'],
+      ['Apple fibre', '1.5 g'],
+      ['Spinach', '1 g'],
+      ['Vitamin C', '40 mg (50% NRV)'],
+      ['Other ingredients', 'Natural apple flavour, sweetener (steviol glycosides)'],
+      ['How to take it', 'Stir 1 scoop into water or a smoothie once a day.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 scoop (7 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '20' },
+        { ingredient: 'Total Carbohydrate', amount: '3 g', dailyValue: '1%' },
+        { ingredient: 'Dietary Fiber', amount: '1 g', dailyValue: '4%' },
+        { ingredient: 'Protein', amount: '2 g', dailyValue: '4%' },
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '40 mg', dailyValue: '44%' },
+        { ingredient: 'Spirulina (whole plant powder)', amount: '2 g', dailyValue: '†' },
+        { ingredient: 'Chlorella (broken cell wall powder)', amount: '1.5 g', dailyValue: '†' },
+        { ingredient: 'Apple fiber', amount: '1.5 g', dailyValue: '†' },
+        { ingredient: 'Spinach leaf powder', amount: '1 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Natural apple flavor, stevia leaf extract.',
+    directions: 'Stir one scoop into a glass (8 fl oz) of water or a smoothie each morning. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Daily Greens taste like?', answer: 'Green apple, with a light grassy note from the greens. It tastes mildest in a smoothie or in very cold water.' },
+      { question: 'Is Daily Greens vegan?', answer: 'Yes. Spirulina and chlorella are algae, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.3, count: 158 },
+    reviews: [
+      { author: 'Erin W.', rating: 4, date: '2026-11-06', title: 'Tastier than I expected', text: 'The apple flavor covers most of the grassy taste. Blended with banana and oat milk, I cannot taste the greens at all.' },
+      { author: 'Hugo M.', rating: 5, date: '2026-10-16', title: 'Part of my morning', text: 'One scoop into a big glass of cold water while the coffee brews. The lid snaps shut properly, so the powder stays dry.' },
+      { author: 'Fiona C.', rating: 4, date: '2026-09-21', title: 'Stir it twice', text: 'Mixes well, but some powder settles if the glass stands for a while. Delivery was quick and the refill bag pours neatly into the can.' },
+    ],
+  },
+  {
+    id: 2011,
+    name: 'Vitamin D3 + K2',
+    subtitle: 'For the dark months',
+    description: 'Vitamin D3 with K2 in one small capsule, for the months when the winter sun stays low. Vitamin D contributes to the normal function of the immune system. One capsule a day with a meal.',
+    photo: 'vitamin-d3',
+    variants: [{ title: 'Default', sku: 'VTH-VD3-90', price: 19.99, weightKg: 0.06, stock: 230 }],
+    collections: ['Immunity'],
+    specs: [
+      ['Serving size', '1 capsule'],
+      ['Servings per pack', '90'],
+      ['Vitamin D3 (cholecalciferol)', '25 µg (500% NRV)'],
+      ['Vitamin K2 (as MK-7)', '75 µg (100% NRV)'],
+      ['Other ingredients', 'Olive oil, vegetable capsule (hypromellose)'],
+      ['How to take it', 'Take 1 capsule a day with a meal.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '90',
+      rows: [
+        { ingredient: 'Calories', amount: '5' },
+        { ingredient: 'Total Fat', amount: '0.5 g', dailyValue: '1%' },
+        { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '25 mcg (1,000 IU)', dailyValue: '125%' },
+        { ingredient: 'Vitamin K2 (as menaquinone-7)', amount: '75 mcg', dailyValue: '63%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Olive oil, vegetable capsule (hypromellose).',
+    directions: 'Take one capsule a day with a meal.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 90 capsules: three months at one a day.' },
+      { question: 'Is Vitamin D3 + K2 vegan?', answer: 'Yes. The vitamin D3 comes from lichen, the K2 is made by fermentation, and the capsule is plant cellulose.' },
+      { question: 'Why is there olive oil in it?', answer: 'Vitamins D and K dissolve in oil, so each capsule holds them in a drop of olive oil. You will not taste it.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.8, count: 389 },
+    reviews: [
+      { author: 'Karen O.', rating: 5, date: '2026-11-15', title: 'Tiny capsules', text: 'Easy to swallow with breakfast, and no aftertaste. Ninety in a jar means I only reorder a few times a year.' },
+      { author: 'Victor A.', rating: 5, date: '2026-10-29', title: 'Great price', text: 'Under twenty dollars for three months is hard to beat. The parcel arrived in three days.' },
+      { author: 'Linda H.', rating: 4, date: '2026-10-07', title: 'Simple routine', text: 'I keep the jar next to the salt and pepper so I remember it at dinner. The print on the label is a little small to read.' },
+    ],
+  },
+  {
+    id: 2012,
+    name: 'Omega-3',
+    subtitle: 'Heart and brain, from algae',
+    description: 'Plant-based omega-3 from algae oil: vegan, with no fishy aftertaste. DHA and EPA contribute to the normal function of the heart. Two softgels a day with food.',
+    photo: 'omega-3',
+    variants: [{ title: 'Default', sku: 'VTH-OMG-60', price: 32.99, weightKg: 0.1, stock: 150 }],
+    collections: ['Longevity'],
+    specs: [
+      ['Serving size', '2 softgels'],
+      ['Servings per pack', '30'],
+      ['Algae oil', '1,000 mg'],
+      ['DHA', '400 mg'],
+      ['EPA', '200 mg'],
+      ['Vitamin E', '6 mg (50% NRV)'],
+      ['Other ingredients', 'Softgel (modified starch, glycerol, carrageenan), sunflower lecithin'],
+      ['How to take it', 'Take 2 softgels a day with food.'],
+      ['Suitable for', 'Vegans'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '2 softgels',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '10' },
+        { ingredient: 'Total Fat', amount: '1 g', dailyValue: '1%' },
+        { ingredient: 'Vitamin E (as d-alpha tocopherol from sunflower)', amount: '6 mg', dailyValue: '40%' },
+        { ingredient: 'Algae oil', amount: '1,000 mg', dailyValue: '†' },
+        { ingredient: 'DHA (docosahexaenoic acid)', amount: '400 mg', dailyValue: '†' },
+        { ingredient: 'EPA (eicosapentaenoic acid)', amount: '200 mg', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Softgel (modified starch, glycerin, carrageenan), sunflower lecithin.',
+    directions: 'Take two softgels a day with food and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does it taste of fish?', answer: 'No. The oil comes from algae, not fish, so there is no fishy aftertaste.' },
+      { question: 'Is Omega-3 vegan?', answer: 'Yes. The oil comes from algae, and the softgel is made from plant starch rather than gelatin.' },
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 softgels: a month at two a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 205 },
+    reviews: [
+      { author: 'Simon E.', rating: 5, date: '2026-11-03', title: 'No fishy aftertaste', text: 'I switched from fish oil because of the taste. These have none at all, and the softgels do not stick together in the jar.' },
+      { author: 'Hannah G.', rating: 4, date: '2026-10-20', title: 'Large but smooth', text: 'The softgels are on the big side, but the coating makes them easy to swallow with a glass of water.' },
+      { author: 'Ravi P.', rating: 5, date: '2026-09-17', title: 'Glad it is plant-based', text: 'Hard to find a vegan omega-3 at this price. It shipped the next day and came well packed.' },
+    ],
+  },
+  {
+    id: 2013,
+    name: 'Magnesium',
+    subtitle: 'Muscles and less tiredness',
+    description: 'Magnesium bisglycinate, a gentle form, in two small capsules. Magnesium contributes to normal muscle function and to the reduction of tiredness and fatigue. Take them in the evening, after training or before bed.',
+    photo: 'magnesium',
+    variants: [{ title: 'Default', sku: 'VTH-MAG-120', price: 22.99, weightKg: 0.12, stock: 175 }],
+    collections: ['Sleep', 'Sport'],
+    specs: [
+      ['Serving size', '2 capsules'],
+      ['Servings per pack', '60'],
+      ['Magnesium (as bisglycinate)', '200 mg (53% NRV)'],
+      ['Other ingredients', 'Vegetable capsule (hypromellose), rice flour'],
+      ['How to take it', 'Take 2 capsules in the evening, with water.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '2 capsules',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Calories', amount: '5' },
+        { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
+        { ingredient: 'Glycine (from magnesium bisglycinate)', amount: '1.2 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    directions: 'Take two capsules in the evening with a glass of water, after training or before bed.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 120 capsules: two months at two a day.' },
+      { question: 'Is Magnesium vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'What is magnesium bisglycinate?', answer: 'Magnesium bound to glycine, an amino acid. Two capsules hold 200 mg of magnesium, as Supplement facts shows.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.7, count: 254 },
+    reviews: [
+      { author: 'Diane F.', rating: 5, date: '2026-11-12', title: 'Small and easy to swallow', text: 'Two capsules with a glass of water after dinner. No taste, and the jar lasts two months.' },
+      { author: 'Oscar L.', rating: 4, date: '2026-10-26', title: 'Good value', text: 'A fair price for 120 capsules. I would like a refill pouch, like the powders have.' },
+      { author: 'Beth S.', rating: 5, date: '2026-09-24', title: 'Easy evening habit', text: 'I keep the jar by the kettle and take two with my evening tea. The order arrived in four days.' },
+    ],
+  },
+  {
+    id: 2014,
+    name: 'Creatine',
+    subtitle: 'Strength for short, hard efforts',
+    description: 'Pure creatine monohydrate, unflavoured, 3 g in every scoop. Creatine increases physical performance in short bursts of high-intensity exercise. Stir it into any drink, every day. The refill bag fits the can and costs less.',
+    photo: 'creatine',
+    option: 'Format',
+    variants: [
+      { title: 'Can', sku: 'VTH-CRE-CAN', price: 29.99, weightKg: 0.14, stock: 98 },
+      { title: 'Refill bag', sku: 'VTH-CRE-REF', price: 27.99, weightKg: 0.1, stock: 140 },
+    ],
+    collections: ['Sport', 'Subscription'],
+    specs: [
+      ['Serving size', '1 scoop (3 g)'],
+      ['Servings per pack', '30'],
+      ['Creatine monohydrate', '3 g'],
+      ['Other ingredients', 'None'],
+      ['How to take it', 'Stir 1 scoop into water, juice or a shake once a day.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 scoop (3 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '0' },
+        { ingredient: 'Creatine monohydrate', amount: '3 g', dailyValue: '†' },
+        { ingredient: 'Creatine (from creatine monohydrate)', amount: '2.6 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'None. Creatine is unflavored and has no sweetener.',
+    directions: 'Stir one scoop into a glass of water, juice or a shake once a day, at any time of day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does Creatine have a taste?', answer: 'Hardly. It is unflavored and has no sweetener. In plain water it can taste faintly chalky, so many people stir it into juice or a shake.' },
+      { question: 'Is Creatine vegan?', answer: 'Yes. Our creatine is made in a lab, not from meat or fish, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 198 },
+    reviews: [
+      { author: 'Jake W.', rating: 5, date: '2026-11-16', title: 'Mixes into anything', text: 'I stir it into my morning juice and cannot taste it. One level scoop is one serving, so there is no guessing.' },
+      { author: 'Maria G.', rating: 4, date: '2026-10-31', title: 'A little gritty in water', text: 'Fine in a shake, slightly gritty in plain water unless I stir for a while. The refill bag is a good price.' },
+      { author: 'Theo B.', rating: 5, date: '2026-10-04', title: 'Small can, easy to carry', text: 'The can fits in my gym bag. I get the refill bag on a monthly plan and each one has arrived on time.' },
+    ],
+  },
+  {
+    id: 2015,
+    name: 'Vitamin C + Zinc',
+    subtitle: 'Immune support through winter',
+    description: 'Vitamin C and zinc in one capsule. Both contribute to the normal function of the immune system. Take one each morning through the cold months.',
+    photo: 'vitamin-c-zinc',
+    variants: [{ title: 'Default', sku: 'VTH-VCZ-60', price: 17.99, weightKg: 0.07, stock: 190 }],
+    collections: ['Immunity'],
+    specs: [
+      ['Serving size', '1 capsule'],
+      ['Servings per pack', '60'],
+      ['Vitamin C', '500 mg (625% NRV)'],
+      ['Zinc (as bisglycinate)', '10 mg (100% NRV)'],
+      ['Other ingredients', 'Vegetable capsule (hypromellose), rice flour'],
+      ['How to take it', 'Take 1 capsule each morning with water.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '500 mg', dailyValue: '556%' },
+        { ingredient: 'Zinc (as zinc bisglycinate)', amount: '10 mg', dailyValue: '91%' },
+        { ingredient: 'Glycine (from zinc bisglycinate)', amount: '23 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    directions: 'Take one capsule each morning with a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 capsules: two months at one a day.' },
+      { question: 'Is Vitamin C + Zinc vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'Can I open the capsule?', answer: 'Yes. Open it and stir the powder into juice or water. It tastes sour, a little like lemon.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 219 },
+    reviews: [
+      { author: 'Zoe P.', rating: 5, date: '2026-11-14', title: 'Small price, small capsule', text: 'Under eighteen dollars for two months. The capsules go down easily with my morning water.' },
+      { author: 'Felix N.', rating: 4, date: '2026-10-28', title: 'Jar could be smaller', text: 'The capsules rattle around in a big jar. Otherwise easy: one each morning before I leave the house.' },
+      { author: 'Mona A.', rating: 5, date: '2026-10-01', title: 'Arrived well packed', text: 'It came in four days with a seal under the lid. I ordered it with Daily Greens and both came in one box.' },
+    ],
+  },
+  {
+    id: 2016,
+    name: 'Daily Multi',
+    subtitle: 'Everyday vitamins and minerals',
+    description: 'Everyday vitamins and minerals in one tablet, to cover the gaps on busy days, with vitamins C and D and zinc for the immune system. One with breakfast.',
+    photo: 'daily-multi',
+    variants: [{ title: 'Default', sku: 'VTH-MUL-60', price: 24.99, weightKg: 0.09, stock: 160 }],
+    collections: ['Immunity'],
+    specs: [
+      ['Serving size', '1 tablet'],
+      ['Servings per pack', '60'],
+      ['Vitamin D3', '10 µg (200% NRV)'],
+      ['Vitamin C', '80 mg (100% NRV)'],
+      ['Vitamin B12', '2.5 µg (100% NRV)'],
+      ['Folate', '200 µg (100% NRV)'],
+      ['Zinc', '10 mg (100% NRV)'],
+      ['Iodine', '150 µg (100% NRV)'],
+      ['Other ingredients', 'Bulking agent (cellulose), anti-caking agent (magnesium salts of fatty acids)'],
+      ['How to take it', 'Take 1 tablet with breakfast.'],
+      ['Free from', FREE_FROM],
+      ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 tablet',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '80 mg', dailyValue: '89%' },
+        { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '10 mcg (400 IU)', dailyValue: '50%' },
+        { ingredient: 'Folate', amount: '340 mcg DFE (200 mcg folic acid)', dailyValue: '85%' },
+        { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '2.5 mcg', dailyValue: '104%' },
+        { ingredient: 'Iodine (as potassium iodide)', amount: '150 mcg', dailyValue: '100%' },
+        { ingredient: 'Zinc (as zinc citrate)', amount: '10 mg', dailyValue: '91%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Cellulose, magnesium stearate (from vegetable oil).',
+    directions: 'Take one tablet with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 tablets: two months at one a day.' },
+      { question: 'Is there iron in Daily Multi?', answer: 'No. Everything in it is listed under Supplement facts and Other ingredients, and iron is not one of them.' },
+      { question: 'Is Daily Multi vegan?', answer: 'Yes. Its vitamin D3 comes from lichen and its magnesium stearate from vegetable oil. Nothing in it comes from animals.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.5, count: 176 },
+    reviews: [
+      { author: 'Ella J.', rating: 5, date: '2026-11-10', title: 'One tablet and done', text: 'Easy to remember with breakfast. The tablet is a little long, but it goes down with one sip of water.' },
+      { author: 'Noah K.', rating: 4, date: '2026-10-23', title: 'Slight vitamin smell', text: 'The jar smells a bit like vitamins when you open it, which I expected. Two months for the price is good value.' },
+      { author: 'Iris D.', rating: 5, date: '2026-09-19', title: 'Quick delivery', text: 'Ordered on a Sunday and it was in my mailbox on Wednesday. Packed with paper, no plastic filler.' },
+    ],
+  },
+  // The Unwind starter kit and the two refills its renewals send (2026-12-07): ids after the sixteen.
   {
     id: VITAHEAL_STARTER_KIT_ID,
     name: 'Unwind Starter Kit',
@@ -646,10 +1107,9 @@ function kitPart(part: NonNullable<ProductSeed['components']>[number]): KitCompo
 }
 
 /**
- * The products, assigned to this store only: the eight the reference store lists,
- * the Unwind starter kit (sold only on a plan) and two refills hidden from the
- * storefront, which renewals send. `status` is left to useCommerce, which derives
- * it from the stock like every other product's.
+ * The sixteen products, the Unwind starter kit (sold only on a plan) and two refills
+ * hidden from the storefront, which renewals send, assigned to this store only. `status`
+ * is left to useCommerce, which derives it from the stock like every other product's.
  */
 export function vitahealProducts(): Omit<Product, 'status'>[] {
   return PRODUCT_SEEDS.map((seed) => {
@@ -704,24 +1164,37 @@ export function vitahealProducts(): Omit<Product, 'status'>[] {
         },
         ...(seed.facts ? { supplementFacts: { ...seed.facts, rows: seed.facts.rows.map((row) => ({ ...row })) } } : {}),
         ...(seed.ingredients ? { ingredients: seed.ingredients } : {}),
-        directions: seed.directions,
-        warnings: seed.warnings,
-        faq: seed.faq.map((entry) => ({ ...entry })),
-        claimBadges: [...seed.badges],
+        ...(seed.directions ? { directions: seed.directions } : {}),
+        ...(seed.warnings ? { warnings: seed.warnings } : {}),
+        ...(seed.faq ? { faq: seed.faq.map((entry) => ({ ...entry })) } : {}),
+        ...(seed.badges ? { claimBadges: [...seed.badges] } : {}),
+        // Without a facts panel, the product's facts: its page's "Product facts" row shows them as a table.
+        ...(seed.specs ? { specs: seed.specs.map(([label, value]) => ({ label, value })) } : {}),
       },
       ...(seed.components ? { components: seed.components.map(kitPart) } : {}),
       ...(seed.purchaseOption ? { purchaseOption: seed.purchaseOption } : {}),
       ...(seed.hidden ? { hiddenFromStorefront: true } : {}),
-      rating: { ...seed.rating },
-      reviews: seed.reviews.map((review) => ({ ...review })),
+      ...(seed.rating ? { rating: { ...seed.rating } } : {}),
+      ...(seed.reviews ? { reviews: seed.reviews.map((review) => ({ ...review })) } : {}),
     }
   })
 }
 
+/** What each collection page says under its title: what it is for, in one line. */
+const COLLECTION_DESCRIPTIONS: Record<VitahealCollection, string> = {
+  Subscription: 'Save 20% to 30% on every delivery. Skip or pause anytime.',
+  Sport: 'For training days: focus, hydration and easier breathing.',
+  Longevity: 'For the long run: cellular energy, skin and joints, and daily balance.',
+  Sleep: 'Wind down in the evening, sleep deeply and wake up ready.',
+  Hydrate: 'Electrolytes for training, heat and long days.',
+  Immunity: 'Vitamins C and D and zinc, for the dark winter months.',
+}
+
 /** The collections as the admin lists them. On the storefront a collection is its name on the products. */
-export const VITAHEAL_COLLECTIONS: { title: VitahealCollection; productCount: number }[] = VITAHEAL_COLLECTION_NAMES.map((title) => ({
+export const VITAHEAL_COLLECTIONS: { title: VitahealCollection; productCount: number; description: string }[] = VITAHEAL_COLLECTION_NAMES.map((title) => ({
   title,
   productCount: PRODUCT_SEEDS.filter((p) => p.collections.includes(title)).length,
+  description: COLLECTION_DESCRIPTIONS[title],
 }))
 
 // ── Subscription plans ───────────────────────────────────────────────────────
@@ -792,6 +1265,8 @@ interface SubscriberSeed {
   street: string
   postalCode: string
   city: string
+  /** The state, as US addresses write it ('MN'). */
+  region: string
   productId: number
   /** The variant they chose, by title. Absent: the product's lowest-priced one. */
   variant?: string
@@ -803,8 +1278,6 @@ interface SubscriberSeed {
   cancelReason?: string
   /** Why the last renewal was not charged, for a 'Payment failed' one. */
   failure?: FailureReason
-  /** The state, as US addresses write it ('MN'). */
-  region: string
   /** Their first order and renewals are orders in Commerce. */
   withOrders?: true
 }
@@ -821,9 +1294,13 @@ const SUBSCRIBER_SEEDS: SubscriberSeed[] = [
   { name: 'Maya Reyes', email: 'maya.reyes@example.com', street: '2245 Larimer Street', postalCode: '80205', city: 'Denver', region: 'CO', productId: CLEAR_FOCUS_ID, variant: 'Original', planId: 'plan-3-month', startedDaysAgo: 100, status: 'Payment failed', failure: 'out_of_stock', card: 'Visa •••• 9031' },
 ]
 
-/** Where the seeded subscription orders' ids and numbers start: clear of the web seed (1-60), the registers (2000-) and checkouts (900001-). */
-const VITAHEAL_ORDER_ID_BASE = 3000
-const VITAHEAL_ORDER_NUMBER_BASE = 13000
+/**
+ * Where the seeded subscription orders' ids and numbers start: clear of the generated web
+ * orders (ids under 100000, numbers from #10000), the registers (100000-) and checkouts
+ * (900001-, #20001-).
+ */
+const VITAHEAL_ORDER_ID_BASE = 700_000
+const VITAHEAL_ORDER_NUMBER_BASE = 40_000
 
 function daysBefore(today: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = today.slice(0, 10).split('-').map(Number)
@@ -1140,6 +1617,7 @@ export const VITAHEAL_MERCHANDISING: {
     { id: 'vh-syn-insomnia', channelId: VITAHEAL_CHANNEL_ID, status: 'active', type: 'one_way', queries: ['insomnia', 'jet lag', 'restless'], leadsTo: ['sleep'], updatedAt: MERCH_UPDATED },
     { id: 'vh-syn-ageing', channelId: VITAHEAL_CHANNEL_ID, status: 'active', type: 'one_way', queries: ['ageing', 'aging', 'anti-ageing'], leadsTo: ['longevity'], updatedAt: MERCH_UPDATED },
     { id: 'vh-syn-hydration', channelId: VITAHEAL_CHANNEL_ID, status: 'active', type: 'two_way', queries: ['hydration', 'electrolytes', 'rehydrate'], leadsTo: [], updatedAt: MERCH_UPDATED },
+    { id: 'vh-syn-immune', channelId: VITAHEAL_CHANNEL_ID, status: 'active', type: 'one_way', queries: ['immune', 'cold', 'flu', 'winter'], leadsTo: ['immunity'], updatedAt: MERCH_UPDATED },
   ],
   redirects: [
     { id: 'vh-red-returns', channelId: VITAHEAL_CHANNEL_ID, queries: ['returns', 'refund', 'return policy'], leadsTo: `${STORE_URL}/policies/refund-policy`, updatedAt: MERCH_UPDATED },
@@ -1249,37 +1727,74 @@ const COLLECTION_LINKS = [
   { label: 'Sport', href: '/collections/sport' },
   { label: 'Longevity', href: '/collections/longevity' },
   { label: 'Hydrate', href: '/collections/hydrate' },
+  { label: 'Immunity', href: '/collections/immunity' },
+]
+
+const SUBSCRIPTION_LINK = { label: 'Subscription', href: '/collections/subscription' }
+
+/** The header's menu: "Shop" and "About" open a panel of links (the mega menu), "Subscription" goes straight to its collection. */
+const NAV: StorefrontChrome['nav'] = [
+  {
+    label: 'Shop',
+    href: '/collections/all',
+    menu: {
+      columns: [
+        { heading: 'Shop by goal', links: COLLECTION_LINKS },
+        { heading: 'More ways to shop', links: [{ label: 'All products', href: '/collections/all' }, { label: 'Subscribe and save', href: SUBSCRIPTION_LINK.href }] },
+      ],
+      feature: {
+        image: VITAHEAL_PHOTOS.storyUnwind,
+        heading: 'Subscribe and save 20% to 30%',
+        text: 'A fresh pack every month, or a 3-month supply. Skip or pause anytime.',
+        link: { label: 'See subscriptions', href: SUBSCRIPTION_LINK.href },
+      },
+    },
+  },
+  SUBSCRIPTION_LINK,
+  {
+    label: 'About',
+    href: '/page/about',
+    menu: {
+      columns: [
+        { heading: 'About Vitaheal', links: [{ label: 'Our story', href: '/page/about' }, { label: 'Ambassadors', href: '/page/ambassadors' }] },
+        {
+          heading: 'Help',
+          links: [
+            { label: 'Contact', href: '/page/contact' },
+            { label: 'Money-back guarantee', href: '/page/money-back-guarantee' },
+            { label: 'Refund policy', href: '/policies/refund-policy' },
+          ],
+        },
+      ],
+    },
+  },
 ]
 
 export const VITAHEAL_CHROME: StorefrontChrome = {
+  // Drawn in capitals by the theme's heading case; the tab title and the logo link's name read "Vitaheal".
   wordmark: 'Vitaheal',
   wordmarkIcon: null,
   announcementAboveHeader: true,
-  // No search or wishlist until their pages exist (search S13): a demo must not hit a 404.
-  // The account icon opens the shopper's subscriptions (/account).
+  // No wishlist: the store has no wishlist page, and a demo must not hit a 404. The account
+  // icon opens the shopper's subscriptions (/account). The search field shows only once the
+  // store is connected to Merchandise Cloud (it starts unconnected), so it never finds nothing.
   headerTools: ['account'],
+  headerSearch: 'field',
   accountHref: '/account',
   social: [],
-  searchPlaceholder: 'Search...',
-  nav: [
-    { label: 'All products', href: '/collections/all' },
-    ...COLLECTION_LINKS,
-    { label: 'Subscription', href: '/collections/subscription' },
-    { label: 'About', href: '/page/about' },
-  ],
+  searchPlaceholder: 'Search supplements',
+  nav: NAV,
+  // On a phone "Shop" and "About" open in place, then the account and the cart.
   mobileNav: [
-    { label: 'All products', href: '/collections/all' },
-    ...COLLECTION_LINKS,
-    { label: 'Subscription', href: '/collections/subscription' },
-    { label: 'About', href: '/page/about' },
-    { label: 'Contact', href: '/page/contact' },
+    ...NAV,
     { label: 'My subscription', href: '/account' },
     { label: 'Cart', href: '/cart-page' },
   ],
+  // The sections footer draws column headings as plain text, so "All products" is a link of its own.
   footerColumns: [
     {
       heading: { label: 'Shop', href: '/collections/all' },
-      items: [...COLLECTION_LINKS, { label: 'Subscription', href: '/collections/subscription' }],
+      items: [{ label: 'All products', href: '/collections/all' }, ...COLLECTION_LINKS, { label: 'Subscription', href: '/collections/subscription' }],
     },
     {
       heading: { label: 'About Vitaheal', href: '/page/about' },
@@ -1297,12 +1812,13 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
         { label: 'Quality and testing', href: '/page/quality' },
         { label: 'Money-back guarantee', href: '/page/money-back-guarantee' },
         { label: 'Refund policy', href: '/policies/refund-policy' },
-        { label: 'Privacy policy', href: '/policies/privacy-policy' },
-        { label: 'Terms of service', href: '/policies/terms-of-service' },
-        { label: 'Cookies', href: '/page/cookies' },
+        { label: 'Subscription terms', href: '/policies/subscription-terms' },
       ],
     },
   ],
+  // The About page's own heading.
+  tagline: 'Made in Sweden, for every day',
+  newsletterColumn: true,
   newsletter: {
     heading: 'Get the Vitaheal letter',
     placeholder: 'Email address',
@@ -1317,14 +1833,21 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
     busy: 'Signing up...',
     success: 'Thank you. You are on the list.',
   },
+  // The legal pages, in the footer's bottom row beside the copyright.
+  bottomLinks: [
+    { label: 'Privacy policy', href: '/policies/privacy-policy' },
+    { label: 'Terms of service', href: '/policies/terms-of-service' },
+    { label: 'Cookies', href: '/page/cookies' },
+  ],
   copyright: '© 2026 Vitaheal (demo store). Made in Sweden.',
   claimBadges: VITAHEAL_CLAIM_BADGES.map((badge) => ({ ...badge })),
   disclaimer: VITAHEAL_DISCLAIMER,
 }
 
 // ── Navigation menus (store editor › Navigation) ─────────────────────────────
-// Flat for now: nesting ("Shop by Category") arrives with slice S2, which also
-// makes the storefront header read these menus instead of VITAHEAL_CHROME.
+// The main menu lists the header's three links; the links inside the "Shop" and
+// "About" panels are the theme's (the store's Navigation page does not edit them yet).
+// The footer menu lists the About and Help columns, then the legal links in the bottom row.
 
 const MENU_DATE = 'Nov 16, 2026'
 
@@ -1345,9 +1868,7 @@ export const VITAHEAL_MENUS: StoreMenu[] = [
     handle: 'footer-menu',
     status: 'Active',
     updatedAt: MENU_DATE,
-    items: VITAHEAL_CHROME.footerColumns
-      .slice(1)
-      .flatMap((column) => column.items)
+    items: [...VITAHEAL_CHROME.footerColumns.slice(1).flatMap((column) => column.items), ...VITAHEAL_CHROME.bottomLinks!]
       .map((link, i) => ({ id: `mi-vitaheal-footer-${i + 1}`, title: link.label, linkType: 'url' as const, target: link.href })),
   },
 ]
@@ -1445,6 +1966,13 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'The terms that apply when you buy from the Vitaheal store.',
   ),
   entry(
+    'policy',
+    'subscription-terms',
+    'Subscription terms',
+    '<h2>Subscription terms</h2><p>These terms apply when you buy a product on a subscription.</p><h3>What you agree to</h3><p>You ask us to send the product, and charge the payment method you used at checkout, at the interval of the plan you chose: every month, or every 3 months for a 3-month supply. The subscription runs until you cancel it.</p><h3>Price</h3><p>A monthly subscription saves 20% and a 3-month supply saves 30% on the product’s price. Prices are in US dollars.</p><h3>Before each renewal</h3><p>Your <a href="/account">account page</a> shows each upcoming delivery and its date, so you have time to change it.</p><h3>Skip, pause or cancel</h3><p>You can skip a delivery or pause from <a href="/account">your account</a> at any time before the next charge date. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery. A delivery that has already been charged can be returned under our <a href="/policies/refund-policy">refund policy</a>.</p>',
+    'The terms that apply to a subscription at Vitaheal.',
+  ),
+  entry(
     'blog',
     'three-habits-for-better-sleep',
     'Three habits for better sleep',
@@ -1473,8 +2001,22 @@ export const VITAHEAL_BLOG_SEO: BlogSeoSettings = {
 }
 
 // ── Theme templates ──────────────────────────────────────────────────────────
-// Built from the section kinds that exist today; slices S2, S3 and S6 add the sections that build needs.
-// The home page follows the reference store's order: hero, range, a story, goals, a second story.
+// Drawn by the sections drawing (VITAHEAL_THEME_STYLES.drawing), in the Lumos look:
+//   header / footer    Inline, sticky and light; three link columns and the newsletter column.
+//   image-banner       a `badge` above the headline, a second button and three `stat` blocks:
+//                      true facts about the store, never a rating or a count of customers.
+//                      Words on the left (`contentPosition: 'Center left'`, as Lumos): navy on a
+//                      wash of the page colour, the accent words in the brand colour. hero.jpg is
+//                      cropped so the runner sits three-quarters across, past the wash (white
+//                      words over the photo's bright mist read at 1.4:1 to 2.6:1).
+//   collection-grid    on the home page: the goals as a carousel, the name on the photo, on the tint.
+//   featured-products  an `eyebrow` above the title, as a carousel.
+//   icon-row           the promises as centred cards, with an eyebrow.
+//   product-detail     the Purchase options block, then the description and four rows; the
+//                      buy box opens on the lowest-priced choice, with a quantity and a stock line.
+//   collection-grid    on the collection template: boxed cards with quick add, and a price filter
+//                      (every product is the same brand and kind, so price is the one filter that helps).
+// Every section and block id starts with "vitaheal-", so a copy in another store takes its prefix.
 // Shared like the other seeds here, so a store deep-clones them before editing.
 
 /** The storefront link of one of the seeded products. */
@@ -1482,20 +2024,65 @@ function productLink(id: number): string {
   return `/products/${productHandle(PRODUCT_SEEDS.find((p) => p.id === id)!)}`
 }
 
+const HEADER = { menuStyle: 'Inline', sticky: true, colorScheme: 'Light' } as const
+const FOOTER = { showSocial: false, columns: 3, colorScheme: 'Light' } as const
+const SUBSCRIPTION_ROW = 'This product can be bought on a subscription: a monthly delivery saves 20%, and a 3-month supply saves 30%.\n\nYour account page shows each upcoming delivery. Skip a delivery or pause from your account at any time before the next charge date; cancel a monthly subscription at any time, and a 3-month supply after its third delivery.'
+const SHIPPING_AND_RETURNS = 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.\n\nYou can return unopened products within 14 days of delivery for a full refund.'
+/** A row under the product page's buy box that opens and closes. */
+const row = (key: string, settings: Record<string, string | boolean>) => createBlock('collapsible-row', { text: '', open: false, ...settings }, `vitaheal-row-${key}`)
+const header = (template: TemplateType) => createSection('header', { ...HEADER }, `vitaheal-${template}-header`)
+const footer = (template: TemplateType) => createSection('footer', { ...FOOTER }, `vitaheal-${template}-footer`)
+
 export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
   home: [
     createSection('announcement-bar', { text: 'Free shipping on every order · Made in Sweden · 30-day money-back guarantee on Unwind', link: '' }, 'vitaheal-home-announcement'),
-    createSection('header', { menuStyle: 'Centered' }, 'vitaheal-home-header'),
+    header('home'),
     {
       ...createSection('image-banner', {
+        badge: 'Made in Sweden',
         headline: 'Supplements that do one job well',
+        accentWords: 'one job well',
         subheadline: 'Sleep, focus and recovery, made in Sweden and delivered to your door.',
         height: 'Large',
+        contentPosition: 'Center left',
         image: VITAHEAL_PHOTOS.hero,
       }, 'vitaheal-home-banner'),
-      blocks: [createBlock('button', { label: 'Shop all products', link: '/collections/all' }, 'vitaheal-banner-button')],
+      blocks: [
+        createBlock('button', { label: 'Shop all products', link: '/collections/all' }, 'vitaheal-banner-button'),
+        createBlock('button', { label: 'Subscribe and save', link: '/collections/subscription' }, 'vitaheal-banner-subscribe'),
+        // What the plans save (20% a month, 30% on a 3-month supply), the free-shipping line and
+        // the guarantee, as the store's pages state them: the guarantee is Unwind's.
+        createBlock('stat', { value: '20–30%', label: 'Saved on a plan' }, 'vitaheal-banner-stat-plans'),
+        createBlock('stat', { value: 'Free', label: 'Shipping on every order' }, 'vitaheal-banner-stat-shipping'),
+        createBlock('stat', { value: '30 days', label: 'Money back on Unwind' }, 'vitaheal-banner-stat-guarantee'),
+      ],
     },
-    createSection('featured-products', { title: 'Our range', productCount: 8 }, 'vitaheal-home-featured'),
+    {
+      ...createSection('collection-grid', {
+        title: 'Shop by goal',
+        accentWords: 'goal',
+        layout: 'Carousel',
+        tileStyle: 'Label over photo',
+        background: 'Tint',
+        columns: 3,
+        tileRatio: 'Landscape',
+      }, 'vitaheal-home-collections'),
+      blocks: [
+        createBlock('collection', { label: 'Sleep', link: '/collections/sleep', image: VITAHEAL_PHOTOS.tileSleep }, 'vitaheal-collection-sleep'),
+        createBlock('collection', { label: 'Sport', link: '/collections/sport', image: VITAHEAL_PHOTOS.tileSport }, 'vitaheal-collection-sport'),
+        createBlock('collection', { label: 'Immunity', link: '/collections/immunity', image: VITAHEAL_PHOTOS.tileImmunity }, 'vitaheal-collection-immunity'),
+        createBlock('collection', { label: 'Longevity', link: '/collections/longevity', image: VITAHEAL_PHOTOS.tileLongevity }, 'vitaheal-collection-longevity'),
+        createBlock('collection', { label: 'Hydrate', link: '/collections/hydrate', image: VITAHEAL_PHOTOS.tileHydrate }, 'vitaheal-collection-hydrate'),
+      ],
+    },
+    createSection('featured-products', {
+      eyebrow: 'Blended and packed in Sweden',
+      title: 'Our range',
+      collection: 'all',
+      // Twelve of the sixteen: the eight first products and four of the newer ones.
+      productCount: 12,
+      layout: 'Carousel',
+    }, 'vitaheal-home-featured'),
     createSection('image-with-text', {
       heading: 'Unwind is made for the hour before bed',
       body: 'One warm cup about an hour before bed, as part of your evening wind-down. Nothing in it knocks you out.',
@@ -1505,12 +2092,18 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       image: VITAHEAL_PHOTOS.storyUnwind,
     }, 'vitaheal-home-story-unwind'),
     {
-      ...createSection('collection-grid', { title: 'Shop by goal', columns: 3 }, 'vitaheal-home-collections'),
+      ...createSection('icon-row', {
+        eyebrow: 'Why Vitaheal',
+        title: 'The Vitaheal promise',
+        alignment: 'Center',
+        tileStyle: 'Card',
+      }, 'vitaheal-home-promises'),
       blocks: [
-        createBlock('collection', { label: 'Sleep', link: '/collections/sleep', image: VITAHEAL_PHOTOS.tileSleep }, 'vitaheal-collection-sleep'),
-        createBlock('collection', { label: 'Sport', link: '/collections/sport', image: VITAHEAL_PHOTOS.tileSport }, 'vitaheal-collection-sport'),
-        createBlock('collection', { label: 'Longevity', link: '/collections/longevity', image: VITAHEAL_PHOTOS.tileLongevity }, 'vitaheal-collection-longevity'),
-        createBlock('collection', { label: 'Hydrate', link: '/collections/hydrate', image: VITAHEAL_PHOTOS.tileHydrate }, 'vitaheal-collection-hydrate'),
+        // Short titles: four sit side by side, and each should fit on one line.
+        createBlock('feature', { icon: 'shield-check', title: 'Tested in Sweden', text: 'Every batch, before it ships.', link: '/page/about' }, 'vitaheal-promise-tested'),
+        createBlock('feature', { icon: 'clock', title: 'Subscribe and save', text: '20% to 30% off. Skip or pause anytime.', link: '/collections/subscription' }, 'vitaheal-promise-subscribe'),
+        createBlock('feature', { icon: 'truck', title: 'Free shipping', text: 'On every order.', link: '' }, 'vitaheal-promise-shipping'),
+        createBlock('feature', { icon: 'rotate-ccw', title: '30-day guarantee', text: 'Money back on your first Unwind.', link: '/page/money-back-guarantee' }, 'vitaheal-promise-guarantee'),
       ],
     },
     createSection('image-with-text', {
@@ -1521,24 +2114,59 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       imageSide: 'Right',
       image: VITAHEAL_PHOTOS.storyFocus,
     }, 'vitaheal-home-story-focus'),
-    createSection('rich-text', { heading: 'Subscribe and save up to 30%', body: 'Most of our customers subscribe. You get every delivery for less, and you can skip or pause whenever you like. Cancel the monthly subscription at any time, or the 3-month supply after your third delivery.', alignment: 'Center' }, 'vitaheal-home-subscribe'),
-    createSection('newsletter', { headline: 'Get the Vitaheal letter' }, 'vitaheal-home-newsletter'),
-    createSection('footer', { showSocial: false, columns: 3 }, 'vitaheal-home-footer'),
+    footer('home'),
   ],
   product: [
-    createSection('header', { menuStyle: 'Centered' }, 'vitaheal-product-header'),
-    createSection('product-detail', {}, 'vitaheal-product-detail'),
+    header('product'),
+    {
+      // Square is the shape of the pack shots. The buy box opens on the lowest-priced choice
+      // (a bag, a refill), so one click adds it, and shows a quantity and a stock line.
+      ...createSection('product-detail', {
+        galleryLayout: 'Thumbnails',
+        imageRatio: 'Square',
+        sizeGuide: false,
+        fitment: false,
+        showReviews: true,
+        preselectVariant: true,
+        quantity: true,
+        stockLine: true,
+      }, 'vitaheal-product-detail'),
+      blocks: [
+        // How the store's plans are offered. The 3-month supply stays preselected (it is the
+        // store's default plan); the block adds the promise, the terms and the badge on cards.
+        createBlock('purchase-options', {
+          style: 'Cards',
+          defaultSelection: 'One-time purchase',
+          policyText: 'Skip or pause anytime.',
+          termsLink: '/policies/subscription-terms',
+          cardBadge: true,
+        }, 'vitaheal-purchase-options'),
+        // What a supplement's page has to say, from the product's own label: its facts panel
+        // ("Supplement facts"; a product without one shows its facts as a table, "Product facts"),
+        // other ingredients, how to use it, its warnings and a few questions.
+        row('description', { title: 'Description', source: 'description', open: true }),
+        // No title of their own: each row is named for what it shows ("Supplement facts", "How to use").
+        row('facts', { title: '', source: 'facts' }),
+        row('ingredients', { title: '', source: 'ingredients' }),
+        row('directions', { title: '', source: 'directions' }),
+        // Only on a product sold on a plan: Nasal Strips and Balance are bought once.
+        row('subscription', { title: 'How subscriptions work', source: 'custom', text: SUBSCRIPTION_ROW, plansOnly: true }),
+        row('warnings', { title: '', source: 'warnings' }),
+        row('faq', { title: '', source: 'faq' }),
+        row('shipping', { title: 'Shipping and returns', source: 'delivery-returns', text: SHIPPING_AND_RETURNS }),
+      ],
+    },
     createSection('featured-products', { title: 'You may also like' }, 'vitaheal-product-related'),
-    createSection('footer', { showSocial: false, columns: 3 }, 'vitaheal-product-footer'),
+    footer('product'),
   ],
   collection: [
-    createSection('header', { menuStyle: 'Centered' }, 'vitaheal-collection-header'),
-    createSection('collection-grid', {}, 'vitaheal-collection-grid'),
-    createSection('footer', { showSocial: false, columns: 3 }, 'vitaheal-collection-footer'),
+    header('collection'),
+    createSection('collection-grid', { title: '', columns: 4, filters: true, facets: 'price', sort: true, quickAdd: true, cardStyle: 'Boxed' }, 'vitaheal-collection-grid'),
+    footer('collection'),
   ],
   cart: [
-    createSection('header', { menuStyle: 'Centered' }, 'vitaheal-cart-header'),
+    header('cart'),
     createSection('cart-summary', {}, 'vitaheal-cart-summary'),
-    createSection('footer', { showSocial: false, columns: 3 }, 'vitaheal-cart-footer'),
+    footer('cart'),
   ],
 }

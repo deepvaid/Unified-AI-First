@@ -37,7 +37,7 @@ withDefaults(defineProps<{
         color="default"
         class="ms-2 mp-filter-tabs__count"
       >
-        {{ tab.count }}
+        {{ tab.count.toLocaleString('en-US') }}
       </v-chip>
     </v-tab>
   </v-tabs>

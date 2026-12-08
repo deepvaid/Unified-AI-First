@@ -44,11 +44,11 @@ test('its five applications: a grocery chain and a convenience group waiting, a 
   assert.deepEqual(historyFor(HALLONVIK_CHANNEL_ID, TODAY)!.tradeApplications, apps)
   assert.ok(isApplicationList(JSON.parse(JSON.stringify(apps))))
   assert.deepEqual(apps.map((app) => [app.id, app.status, app.business.industry]), [
-    ['ta-7001', 'Pending', 'Grocery chain'],
-    ['ta-7002', 'Pending', 'Convenience stores'],
-    ['ta-7003', 'Info requested', 'Cinema chain'],
-    ['ta-7004', 'Approved', 'Candy shop'],
-    ['ta-7005', 'Rejected', 'Food importer'],
+    ['ta-8001', 'Pending', 'Grocery chain'],
+    ['ta-8002', 'Pending', 'Convenience stores'],
+    ['ta-8003', 'Info requested', 'Cinema chain'],
+    ['ta-8004', 'Approved', 'Candy shop'],
+    ['ta-8005', 'Rejected', 'Food importer'],
   ])
   for (const app of apps) {
     assert.equal(app.channelId, HALLONVIK_CHANNEL_ID)
@@ -76,11 +76,11 @@ test('its five applications: a grocery chain and a convenience group waiting, a 
 })
 
 test('the approved buyer is a pick and mix shop, not the shopper the checkout is filled in with', () => {
-  assert.equal(tradeBuyer(apps, HALLONVIK_CHANNEL_ID, HALLONVIK_TRADE_BUYER_EMAIL)?.id, 'ta-7004')
+  assert.equal(tradeBuyer(apps, HALLONVIK_CHANNEL_ID, HALLONVIK_TRADE_BUYER_EMAIL)?.id, 'ta-8004')
   assert.notEqual(HALLONVIK_TRADE_BUYER_EMAIL, snapshot.checkout.shopper.email)
   assert.notEqual(HALLONVIK_TRADE_BUYER_EMAIL, checkoutProfile('USD').shopper.email)
   assert.equal(tradeBuyer(apps, HALLONVIK_CHANNEL_ID, snapshot.checkout.shopper.email), undefined)
-  assert.deepEqual(apps.filter((app) => tradeBuyer(apps, HALLONVIK_CHANNEL_ID, app.applicant.email)).map((app) => app.id), ['ta-7004'])
+  assert.deepEqual(apps.filter((app) => tradeBuyer(apps, HALLONVIK_CHANNEL_ID, app.applicant.email)).map((app) => app.id), ['ta-8004'])
 })
 
 test('the catalogue prices are the trade prices: no price list, no discount, and so no "Trade price" label', () => {
