@@ -43,6 +43,15 @@
 .mp-story-canvas {
   background: var(--surface-canvas, rgb(var(--v-theme-background)));
   color: var(--on-surface, rgb(var(--v-theme-on-background)));
+  /* The app's content-bed stipple (.mp-content-frame::before in shell-variants.css),
+     so a story sits on the same canvas as the page it comes from. The QA scripts
+     switch it off (scripts/qa-lib.mjs): their screenshots crop on flat edges. */
+  background-image:
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px),
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px);
+  background-size: 22px 22px, 34px 34px;
+  background-position: 0 0, 11px 17px;
+  background-repeat: repeat;
 }
 
 .mp-story-canvas[data-canvas='padded'] {
