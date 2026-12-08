@@ -48,8 +48,8 @@
      put back the plain canvas (scripts/qa-lib.mjs): their screenshots crop on flat
      edges and compare with LiquidSky's. */
   background-image:
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px),
-    radial-gradient(circle, rgba(var(--v-theme-on-surface), var(--mp-canvas-dot-alpha)) 1px, transparent 1.1px);
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px),
+    radial-gradient(circle, rgba(var(--v-theme-on-surface), 0.08) 1px, transparent 1.1px);
   background-size: 22px 22px, 34px 34px;
   background-position: 0 0, 11px 17px;
   background-repeat: repeat;

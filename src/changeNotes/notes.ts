@@ -25,8 +25,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'light-canvas-dots',
     date: '2026-12-08',
-    title: 'The dotted page background shows in light mode',
-    body: 'In light mode the area behind a page’s cards is now the same gray as the side menu, with visible dots, as in dark mode, so the white cards stand out. On the dashboard the title and date row now share the nav bar’s colour instead of a white band. Storybook’s stories sit on the same background.',
+    title: 'Storybook and the dashboard sit on the app’s page background',
+    body: 'Storybook’s stories now sit on the same off-white, dotted background as the app’s pages, in light and dark. The dashboard’s title and date row take the nav bar’s colour instead of a white band.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },
