@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import type { Money } from '@/maropay/money'
-import { deliverySummary, optionLayout } from '@/subscriptions/plans'
-import type { PurchaseOption } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, optionLayout, renewsAsLine } from '@/subscriptions/plans'
+import type { PurchaseOption, RenewalStep } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 
 // The ways to buy a product, on its page. A plan of one fixed delivery is a card
-// of its own, then buying once: each plan card has its saving, what a delivery
-// holds and costs, and, once chosen, its benefits. A plan sold by delivery options
-// follows under its label ("Subscribe and save"), one row per frequency.
+// of its own, then buying once (a product sold only on a plan has no such card):
+// each plan card has its saving, what a delivery holds and costs, and, once chosen,
+// its benefits. A plan that renews the product as another one (a starter kit, then
+// refills) says what each later delivery sends and costs, and its price is the first
+// delivery's; a plan with a minimum number of orders says so. A plan sold by delivery
+// options follows under its label ("Subscribe and save"), one row per frequency.
 // Real radio buttons, so arrow keys move between the rows; the store's theme can
 // ask for plain radio rows or one dropdown instead of cards, and for a line under
 // the options. The store's badge colours come from its theme.
@@ -18,6 +21,8 @@ const props = withDefaults(defineProps<{
   /** The chosen option's id. */
   modelValue: string
   formatMoney: (amount: Money) => string
+  /** What each later delivery sends, by option id, for a plan that renews the product as another one. */
+  renewals?: Record<string, RenewalStep>
   /** How the options are laid out: boxed cards, plain radio rows, or one dropdown. */
   variant?: 'cards' | 'radios' | 'dropdown'
   /** One line under the options: "Pause or cancel any time." */
@@ -27,6 +32,7 @@ const props = withDefaults(defineProps<{
   /** Where "My subscriptions" leads, on a store whose shoppers manage theirs. */
   accountHref?: string
 }>(), {
+  renewals: undefined,
   variant: 'cards',
   policyText: '',
   termsHref: '',
@@ -75,6 +81,8 @@ const inWords = (option: PurchaseOption): string =>
             <span v-if="option.plan?.freeShipping" class="sf-plan__badge sf-plan__badge--ship">Free shipping</span>
           </span>
           <span v-if="option.plan" class="sf-plan__meta">{{ deliverySummary(option.plan) }}</span>
+          <span v-if="renewals?.[option.id]" class="sf-plan__meta">{{ renewsAsLine(renewals[option.id]!, option.price.currency, formatMoney) }}</span>
+          <span v-if="option.plan && minimumText(option.plan)" class="sf-plan__meta">{{ minimumText(option.plan) }}</span>
           <ul v-if="option.plan?.benefits.length && option.id === modelValue" class="sf-plan__benefits">
             <li v-for="benefit in option.plan.benefits" :key="benefit">
               <v-icon size="14" aria-hidden="true">check</v-icon>
@@ -85,7 +93,7 @@ const inWords = (option: PurchaseOption): string =>
         <span class="sf-plan__price">
           <s v-if="option.compareAt"><span class="sf-plans__sr">Usual price </span>{{ formatMoney(option.compareAt) }}</s>
           <strong>{{ formatMoney(option.price) }}</strong>
-          <span v-if="option.plan" class="sf-plan__per">per delivery</span>
+          <span v-if="option.plan" class="sf-plan__per">{{ renewals?.[option.id] ? 'first delivery' : 'per delivery' }}</span>
         </span>
       </label>
 

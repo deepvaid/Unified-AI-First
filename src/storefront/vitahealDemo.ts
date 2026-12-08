@@ -6,13 +6,14 @@
 // in one place; each Pinia store spreads its part into its own seed:
 //
 //   useSalesChannels    VITAHEAL_CHANNEL
-//   useCommerce         vitahealProducts()
+//   useCommerce         vitahealProducts(), vitahealSubscriptionOrders()
 //   useProductExtras    VITAHEAL_COLLECTIONS
 //   useStoreThemes      VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES
 //   useStoreContent     VITAHEAL_CONTENT, VITAHEAL_BLOG_SEO
 //   useStoreNavigation  VITAHEAL_MENUS
 //   useStorefront       VITAHEAL_CHROME
 //   useSubscriptions    VITAHEAL_PLANS, vitahealSubscriptions()
+//   useTradeAccounts    VITAHEAL_TRADE_SETTINGS, vitahealTradeApplications()
 //   useChatbot          VITAHEAL_CHATBOT, VITAHEAL_CONVERSATIONS
 //   useStoreCampaigns   vitahealCampaigns()
 //   useMerchandising    VITAHEAL_MERCHANDISING
@@ -43,12 +44,35 @@
 // free shipping starts at $50, and its checkout, subscribers and delivery are American. It is
 // still made in Sweden, by Vitaheal AB in Stockholm.
 //
+// Since the fast-track work (2026-12-07, merged with the feedback rounds on 2026-12-08) its
+// products carry a supplement's label where they have one (a facts panel, other ingredients,
+// directions, warnings and questions), stars, three reviews and claim badges; the rest show
+// their facts as a table. It sells an Unwind starter kit, only on the 3-month supply, that
+// renews as refills (two refills, hidden from the storefront, are what renewals send); the
+// 3-month supply asks for three deliveries before a shopper can cancel; and businesses can
+// apply for a trade account. Shipping is free on every order, as the checkout charges none
+// (the copy said "free shipping over $50", a threshold the checkout never had).
+//
 // Everything a visitor can see or click must read like a real store: no internal
 // wording, no link to a missing page, and never BKM's name (the test checks that).
 // SKUs and weights are placeholders. It imports only types and the pure rule modules,
 // so Node can run it: `npm run test:storefront` checks it against the reference tables.
+//
+// Since the health and supplements theme (2026-12-07) each product also carries what a
+// supplement's page shows (src/storefront/productContent.ts): its facts panel, other
+// ingredients, directions, warnings, a few questions, the store's claim badges that
+// apply, a rating and three reviews. The facts are made up for these made-up products.
+// The claims are generic words, never a real certifier's name or mark, and the reviews
+// talk about taste, routine and delivery only, never what a product does for anyone's health.
+//
+// Since subscriptions for BKM (2026-12-07) the store also has BKM's subscription shape: an
+// Unwind starter kit sold only on the 3-month supply, which renews as three refill bags, Clear
+// Focus renewing as refill pouches, two refills hidden from the storefront, and three orders
+// before a shopper can cancel the 3-month supply. Every page, plan and chatbot line that used to
+// promise cancelling at any time says so. A few subscribers' orders are seeded too, so Commerce
+// lists first orders and renewals before anyone checks out.
 
-import type { Product, ProductVariant } from '../stores/useCommerce.ts'
+import type { KitComponent, Order, OrderLineItem, Product, ProductVariant } from '../stores/useCommerce.ts'
 import type { ThemeStyles } from '../stores/themeBuilderData.ts'
 import type { SalesChannel } from '../stores/useSalesChannels.ts'
 import type { ContentEntry, BlogSeoSettings } from '../stores/useStoreContent.ts'
@@ -56,14 +80,20 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import { money, toDecimal } from '../maropay/money.ts'
-import { linePlan, nextChargeDate, pricePerDelivery } from '../subscriptions/plans.ts'
-import type { SubscriptionPlan } from '../subscriptions/plans.ts'
-import type { ContractEvent, ContractStatus, SubscriptionContract } from '../subscriptions/contracts.ts'
+import { linePlan, nextChargeDate, planForProduct, pricePerDelivery, renewalStep } from '../subscriptions/plans.ts'
+import type { PurchaseOptionSetting, SubscriptionPlan } from '../subscriptions/plans.ts'
+import { recordFailure, renewalLine } from '../subscriptions/contracts.ts'
+import type { ContractEvent, ContractOrder, ContractStatus, FailureReason, SubscriptionContract } from '../subscriptions/contracts.ts'
+import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
+import { WHOLESALE_GROUP } from '../b2b/settings.ts'
+import type { TradeSettings } from '../b2b/settings.ts'
 import type { StoreCampaign } from './campaigns.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
 import { createBlock, createSection } from './themeSections.ts'
 import type { TemplateType, ThemeSection } from './themeSections.ts'
 import { productHandle } from './handles.ts'
+import type { ClaimBadge, FaqEntry, ProductRating, ProductReview, SupplementFacts } from './productContent.ts'
 
 export const VITAHEAL_CHANNEL_ID = 'vitaheal-demo'
 export const VITAHEAL_CHANNEL_NAME = 'Vitaheal (demo)'
@@ -196,6 +226,95 @@ interface VariantSeed {
   stock: number
 }
 
+/** The claims a Vitaheal product may carry, by id. */
+type VitahealBadge = 'vegan' | 'third-party-tested' | 'made-in-sweden' | 'no-added-sugar'
+
+/**
+ * The store's claim badges, in the order they are shown. Each links to its section of
+ * the Quality and testing page (`/page/quality`), which says what the claim means.
+ * Generic words only: no certifier's name or mark.
+ */
+export const VITAHEAL_CLAIM_BADGES: (ClaimBadge & { id: VitahealBadge })[] = [
+  { id: 'vegan', label: 'Vegan', href: '/page/quality#vegan' },
+  { id: 'third-party-tested', label: 'Third-party tested', href: '/page/quality#third-party-tested' },
+  { id: 'made-in-sweden', label: 'Made in Sweden', href: '/page/quality#made-in-sweden' },
+  { id: 'no-added-sugar', label: 'No added sugar', href: '/page/quality#no-added-sugar' },
+]
+
+/** The statement a US store prints under a supplement's facts and in its footer (21 CFR 101.93). */
+export const VITAHEAL_DISCLAIMER = 'These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.'
+
+/** What every supplement's label warns: the daily serving, who asks a doctor first, children. */
+const SUPPLEMENT_WARNINGS = 'Do not take more than the recommended daily serving. A food supplement is not a substitute for a varied, balanced diet and a healthy lifestyle.\n\nAsk your doctor before use if you are pregnant, nursing, taking medication or have a medical condition. Not for children under 18.\n\nKeep out of reach of children. Store in a cool, dry place with the lid closed.'
+
+/** The warning a US label must carry on a product with iron in it (21 CFR 101.17(e)). */
+const IRON_WARNING = 'WARNING: Accidental overdose of iron-containing products is a leading cause of fatal poisoning in children under 6. Keep this product out of reach of children. In case of accidental overdose, call a doctor or poison control center immediately.'
+
+const NO_DAILY_VALUE = '† Daily Value not established.'
+const CALORIE_DIET = 'Percent Daily Values are based on a 2,000 calorie diet.'
+
+/** Balance and its refill bag are one product, so they share their facts and questions. */
+const BALANCE_FACTS: SupplementFacts = {
+  servingSize: '1 scoop (7 g)',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '20 mcg', dailyValue: '100%' },
+    { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
+    { ingredient: 'Folate (as L-methylfolate)', amount: '400 mcg DFE', dailyValue: '100%' },
+    { ingredient: 'Iron (as iron bisglycinate)', amount: '9 mg', dailyValue: '50%' },
+    { ingredient: 'Magnesium (as magnesium citrate)', amount: '100 mg', dailyValue: '24%' },
+  ],
+  footnote: CALORIE_DIET,
+}
+const BALANCE_FAQ: FaqEntry[] = [
+  { question: 'What does Balance taste like?', answer: 'A light peach flavor, sweetened with stevia leaf extract. It has no added sugar.' },
+  { question: 'What is the difference between Balance and Balance Refill?', answer: 'They hold the same 30 servings. Balance comes in a can; the refill is a bag you pour into the can you already have.' },
+  { question: 'Is Balance vegan?', answer: 'Yes. Its vitamin D3 comes from lichen, and nothing in it comes from animals.' },
+]
+
+/** Unwind, its starter kit and its refill hold the same powder, so they share its label. */
+const UNWIND_FACTS: SupplementFacts = {
+  servingSize: '1 scoop (6 g)',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
+    { ingredient: 'Glycine', amount: '3 g', dailyValue: '†' },
+    { ingredient: 'L-theanine', amount: '200 mg', dailyValue: '†' },
+    { ingredient: 'Lemon balm leaf extract', amount: '150 mg', dailyValue: '†' },
+  ],
+  footnote: NO_DAILY_VALUE,
+}
+const UNWIND_INGREDIENTS = 'Natural raspberry flavor, citric acid, stevia leaf extract.'
+
+/** Clear Focus and its refill hold the same capsules. */
+const CLEAR_FOCUS_FACTS: SupplementFacts = {
+  servingSize: '2 capsules',
+  servingsPerContainer: '30',
+  rows: [
+    { ingredient: 'Vitamin B6 (as pyridoxal 5′-phosphate)', amount: '2 mg', dailyValue: '118%' },
+    { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '25 mcg', dailyValue: '1,042%' },
+    { ingredient: 'L-tyrosine', amount: '500 mg', dailyValue: '†' },
+    { ingredient: 'Citicoline', amount: '250 mg', dailyValue: '†' },
+    { ingredient: 'Rhodiola root extract', amount: '200 mg', dailyValue: '†' },
+  ],
+  footnote: NO_DAILY_VALUE,
+}
+const CLEAR_FOCUS_INGREDIENTS = 'Vegetable capsule (hypromellose), rice flour.'
+
+// Subscriptions for BKM (2026-12-07): a starter kit sold only on the 3-month supply, and two
+// refills the shopper never sees, which renewals send instead (VITAHEAL_PLANS' renewal rules).
+const UNWIND_ID = 2001
+const CLEAR_FOCUS_ID = 2002
+/** One can and two refill bags of Unwind: three months to start, then refills. */
+export const VITAHEAL_STARTER_KIT_ID = 2017
+/** The refill bag the kit's renewals send. Hidden from the storefront. */
+export const VITAHEAL_UNWIND_REFILL_ID = 2018
+/** The refill pouch Clear Focus on the 3-month supply renews as. Hidden, and out of stock: the seeded failed renewal waits on it. */
+export const VITAHEAL_CLEAR_FOCUS_REFILL_ID = 2019
+
+/** A seeded variant's id on the home channel: the product's id times ten, plus its place from 1. */
+const variantIdOf = (productId: number, index: number): number => productId * 10 + index + 1
+
 interface ProductSeed {
   id: number
   name: string
@@ -208,8 +327,25 @@ interface ProductSeed {
   variants: VariantSeed[]
   /** What the product is for first: the product page's breadcrumb uses the first one. */
   collections: VitahealCollection[]
-  /** The product's facts, as its page's "Product facts" row shows them: label and value. */
-  facts: [label: string, value: string][]
+  /** Sold only on a plan (the starter kit). Absent: once or on a plan. */
+  purchaseOption?: PurchaseOptionSetting
+  /** Never shown on the storefront: a refill that only renewals send. */
+  hidden?: boolean
+  /** A kit's parts: another seeded product, in one of its variants (by title) when it has a choice. */
+  components?: { productId: number; variant?: string; qty: number }[]
+  /** Its facts panel; absent for Nasal Strips, which is not a supplement. */
+  facts?: SupplementFacts
+  /** The label's "Other ingredients" line; absent with the facts. */
+  ingredients?: string
+  directions?: string
+  warnings?: string
+  faq?: FaqEntry[]
+  badges?: VitahealBadge[]
+  rating?: ProductRating
+  /** Three, newest first: taste, routine and delivery, never what it does for anyone's health. */
+  reviews?: ProductReview[]
+  /** Without a facts panel: the product's facts as a table of label and value (its page's "Product facts" row). */
+  specs?: [label: string, value: string][]
 }
 
 const FREE_FROM = 'Gluten, lactose, soy and added sugar'
@@ -217,7 +353,7 @@ const FREE_FROM = 'Gluten, lactose, soy and added sugar'
 /** In the order the "All" collection lists them. */
 const PRODUCT_SEEDS: ProductSeed[] = [
   {
-    id: 2001,
+    id: UNWIND_ID,
     name: 'Unwind',
     subtitle: 'Sleep and calm',
     description: 'An evening drink mix for winding down. Stir one scoop into warm water about an hour before bed. Covered by our 30-day money-back guarantee.',
@@ -228,20 +364,25 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Bag', sku: 'VTH-UNW-BAG', price: 39.99, weightKg: 0.28, stock: 96 },
     ],
     collections: ['Sleep', 'Subscription'],
-    facts: [
-      ['Serving size', '1 scoop (6 g)'],
-      ['Servings per pack', '30'],
-      ['Magnesium (as bisglycinate)', '300 mg (80% NRV)'],
-      ['L-theanine', '200 mg'],
-      ['Lemon balm extract', '300 mg'],
-      ['Other ingredients', 'Natural flavour, sweetener (steviol glycosides)'],
-      ['How to take it', 'Stir 1 scoop into warm water about an hour before bed.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
+    directions: 'Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Unwind taste like?', answer: 'A mild raspberry, lightly sweetened with stevia. Most people drink it warm, but it mixes into cold water too.' },
+      { question: 'Is there melatonin or caffeine in it?', answer: 'No. Everything in Unwind is listed under Supplement facts and Other ingredients.' },
+      { question: 'What is the difference between the can and the bag?', answer: 'They hold the same 30 servings. Buy the can once, then refill it from the bag, which costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 312 },
+    reviews: [
+      { author: 'Rachel M.', rating: 5, date: '2026-11-09', title: 'A nice evening habit', text: 'I make a cup after dinner while I tidy the kitchen. The raspberry is gentle and not too sweet, and it dissolves without lumps.' },
+      { author: 'Daniel K.', rating: 5, date: '2026-10-27', title: 'The refill bag is clever', text: 'Bought the can first and now get the bag on subscription. It pours straight into the can with no mess.' },
+      { author: 'Anita S.', rating: 4, date: '2026-10-12', title: 'Good taste, fast delivery', text: 'Arrived in four days and well packed. I like it warm; cold, it tastes a bit flat to me.' },
     ],
   },
   {
-    id: 2002,
+    id: CLEAR_FOCUS_ID,
     name: 'Clear Focus',
     subtitle: 'Focus and steady energy',
     description: 'A daily capsule for long working days and hard training blocks. Take two with breakfast.',
@@ -252,17 +393,21 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-FOC-REF', price: 38.99, weightKg: 0.1, stock: 88 },
     ],
     collections: ['Sport', 'Subscription'],
-    facts: [
-      ['Serving size', '2 capsules'],
-      ['Servings per pack', '30'],
-      ['L-tyrosine', '500 mg'],
-      ['Rhodiola rosea extract', '200 mg'],
-      ['Vitamin B6', '1.4 mg (100% NRV)'],
-      ['Vitamin B12', '2.5 µg (100% NRV)'],
-      ['Other ingredients', 'Vegetable capsule (hypromellose), rice flour'],
-      ['How to take it', 'Take 2 capsules with breakfast.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: CLEAR_FOCUS_FACTS,
+    ingredients: CLEAR_FOCUS_INGREDIENTS,
+    directions: 'Take two capsules with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does Clear Focus contain caffeine?', answer: 'No. There is no caffeine in it.' },
+      { question: 'Can I open the capsules?', answer: 'Yes. You can open a capsule and stir the powder into a cold drink. It tastes slightly bitter.' },
+      { question: 'What is a refill?', answer: 'The same 60 capsules in a paper pouch, to pour into the jar you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 187 },
+    reviews: [
+      { author: 'Tom H.', rating: 5, date: '2026-11-14', title: 'Easy to fit into my morning', text: 'Two capsules with breakfast and that is it. They are small and easy to swallow.' },
+      { author: 'Jenna L.', rating: 4, date: '2026-10-30', title: 'Refills make sense', text: 'I keep the jar on my desk and top it up from the refill pouch. I wish the pouch were resealable.' },
+      { author: 'Chris D.', rating: 5, date: '2026-10-08', title: 'Arrived quickly', text: 'Ordered on a Monday and it was here on Thursday. I can see my next three deliveries on my account page.' },
     ],
   },
   {
@@ -277,15 +422,30 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-NAD-REF', price: 64.99, weightKg: 0.09, stock: 60 },
     ],
     collections: ['Longevity', 'Subscription'],
-    facts: [
-      ['Serving size', '1 capsule'],
-      ['Servings per pack', '30'],
-      ['Nicotinamide riboside', '300 mg'],
-      ['Niacin', '16 mg (100% NRV)'],
-      ['Other ingredients', 'Vegetable capsule (hypromellose), rice flour'],
-      ['How to take it', 'Take 1 capsule each morning.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Riboflavin (vitamin B2)', amount: '1.3 mg', dailyValue: '100%' },
+        { ingredient: 'Nicotinamide riboside chloride', amount: '300 mg', dailyValue: '†' },
+        { ingredient: 'Trans-resveratrol', amount: '150 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), microcrystalline cellulose.',
+    directions: 'Take one capsule each morning with water, with or without food.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does one jar last?', answer: 'A jar holds 30 capsules: a month at one a day. The 3-month supply brings three at a time.' },
+      { question: 'Is Daily NAD+ vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'What is a refill?', answer: 'The same 30 capsules in a paper pouch, to pour into the jar you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.5, count: 96 },
+    reviews: [
+      { author: 'Laura B.', rating: 5, date: '2026-11-02', title: 'One capsule, done', text: 'Easy routine: one with my morning coffee. The jar looks nice enough to leave out on the counter.' },
+      { author: 'Mike P.', rating: 4, date: '2026-10-21', title: 'Good, if pricey', text: 'The capsules are small and have no taste or smell. The subscription brings the price down, which helps.' },
+      { author: 'Helen W.', rating: 5, date: '2026-09-29', title: 'Smooth subscription', text: 'I skipped a delivery from my account page without writing to anyone. The parcel always comes on time.' },
     ],
   },
   {
@@ -296,13 +456,28 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'nasal-strips',
     variants: [{ title: 'Default', sku: 'VTH-NSL-30', price: 19.99, weightKg: 0.04, stock: 210 }],
     collections: ['Sleep', 'Sport'],
-    facts: [
+    // Not a supplement, so no facts panel: its facts as a table ("Product facts").
+    specs: [
       ['In the box', '30 strips'],
       ['Size', 'One size, for adults'],
       ['Made of', 'A flexible band with a skin-friendly adhesive'],
       ['How to use it', 'Place one strip across the bridge of a clean, dry nose. Remove it within 12 hours.'],
       ['Free from', 'Latex and medication'],
       ['Made in', 'Sweden'],
+    ],
+    directions: 'Wash and dry your nose. Peel the strip off its backing, place it across the bridge of your nose just above the flare of the nostrils, and press the ends down gently. Wear one for up to 12 hours, then peel it off slowly, or loosen it with warm water first.',
+    warnings: 'For external use only. Do not use on sunburned, broken or irritated skin. Take the strip off and stop using them if your skin becomes red or itchy.\n\nKeep out of reach of children.',
+    faq: [
+      { question: 'How many strips are in a box?', answer: 'Thirty: one for each night or training session.' },
+      { question: 'Will the strip pull on my skin?', answer: 'It is made to come off cleanly. If it feels firm, wet it with warm water and peel it off slowly.' },
+      { question: 'Can I wear one while I train?', answer: 'Yes. Put it on before you warm up. Sweat can loosen it, so press the ends down again if they lift.' },
+    ],
+    badges: ['made-in-sweden'],
+    rating: { average: 4.4, count: 143 },
+    reviews: [
+      { author: 'Sam G.', rating: 5, date: '2026-11-11', title: 'Stays on all night', text: 'I put one on before bed and it was still in place in the morning. It comes off without pulling.' },
+      { author: 'Olga N.', rating: 4, date: '2026-10-18', title: 'Handy for training', text: 'I keep a few in my gym bag. They lift a little when I sweat a lot, so I press them down again.' },
+      { author: 'Kevin R.', rating: 4, date: '2026-09-30', title: 'Fair price', text: 'Thirty in a box lasts me a month. Delivery was quick and the box fit in the mailbox.' },
     ],
   },
   {
@@ -318,17 +493,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Starter Pack (both flavours)', sku: 'VTH-ELE-STA', price: 49.99, compareAt: 55.98, weightKg: 0.36, stock: 52 },
     ],
     collections: ['Hydrate', 'Sport', 'Subscription'],
-    facts: [
-      ['Serving size', '1 stick (5 g)'],
-      ['Servings per pack', '20'],
-      ['Sodium', '500 mg'],
-      ['Potassium', '200 mg (10% NRV)'],
-      ['Magnesium', '60 mg (16% NRV)'],
-      ['Sugars', '0 g'],
-      ['Other ingredients', 'Natural flavour, citric acid, sweetener (steviol glycosides)'],
-      ['How to take it', 'Mix 1 stick with half a litre of water before, during or after training.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: {
+      servingSize: '1 stick (5 g)',
+      servingsPerContainer: '30 per box',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '60 mg', dailyValue: '67%' },
+        { ingredient: 'Magnesium (as magnesium citrate)', amount: '60 mg', dailyValue: '14%' },
+        { ingredient: 'Sodium (as sodium citrate and sea salt)', amount: '500 mg', dailyValue: '22%' },
+        { ingredient: 'Potassium (as potassium citrate)', amount: '200 mg', dailyValue: '4%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Citric acid, natural flavors, stevia leaf extract. Wild Berries also has beet juice powder for color.',
+    directions: 'Mix one stick into 16 fl oz (about half a liter) of water and drink it before, during or after training. Up to two sticks a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What is in the Starter Pack?', answer: 'One box of each flavor, Lemon & Ginger and Wild Berries: 60 sticks in all, for less than the two boxes cost on their own.' },
+      { question: 'Is there sugar in it?', answer: 'No. It has no added sugar and is sweetened with stevia leaf extract.' },
+      { question: 'Can I drink it on a rest day?', answer: 'Yes. Mix it with water whenever you like, up to two sticks a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 421 },
+    reviews: [
+      { author: 'Ben A.', rating: 5, date: '2026-11-16', title: 'Lemon & Ginger is great', text: 'Fresh and not too salty. One stick dissolves in a bottle of water in a few seconds.' },
+      { author: 'Grace F.', rating: 5, date: '2026-11-01', title: 'The Starter Pack was the right call', text: 'I could not decide on a flavor, so I got both. Now Wild Berries is on my monthly subscription.' },
+      { author: 'Luis C.', rating: 4, date: '2026-10-19', title: 'Easy to carry', text: 'The sticks fit in a running belt. I would like a bigger box.' },
     ],
   },
   {
@@ -343,15 +532,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill', sku: 'VTH-COL-REF', price: 40.99, weightKg: 0.27, stock: 82 },
     ],
     collections: ['Longevity', 'Subscription'],
-    facts: [
-      ['Serving size', '1 scoop (10 g)'],
-      ['Servings per pack', '30'],
-      ['Collagen peptides (bovine)', '10 g'],
-      ['Vitamin C', '80 mg (100% NRV)'],
-      ['Other ingredients', 'None'],
-      ['How to take it', 'Stir 1 scoop into coffee, a smoothie or water once a day.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: {
+      servingSize: '1 scoop (10 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '35' },
+        { ingredient: 'Protein', amount: '9 g', dailyValue: '18%' },
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '80 mg', dailyValue: '89%' },
+        { ingredient: 'Hydrolyzed collagen peptides (bovine)', amount: '9.9 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'None. Collagen+ is unflavored and has no sweetener.',
+    directions: 'Stir one scoop into coffee, a smoothie or water once a day. It dissolves in hot and cold drinks.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Is Collagen+ vegan?', answer: 'No. The collagen comes from cattle, so it does not carry the Vegan badge. Our other powders and capsules are vegan.' },
+      { question: 'Will it change the taste of my coffee?', answer: 'Hardly. It is unflavored and dissolves fully. Some people notice a slightly fuller texture.' },
+      { question: 'What is a refill?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less.' },
+    ],
+    badges: ['third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.6, count: 238 },
+    reviews: [
+      { author: 'Megan J.', rating: 5, date: '2026-11-13', title: 'Disappears in coffee', text: 'No taste at all in my morning coffee, and no clumps if I stir it in before the milk.' },
+      { author: 'Paul V.', rating: 4, date: '2026-10-25', title: 'Good value on subscription', text: 'The 3-month supply is the best price per pack. The scoop is a bit small for the can.' },
+      { author: 'Nora E.', rating: 5, date: '2026-10-03', title: 'Neat refill system', text: 'The refill bag pours cleanly into the can. Delivery took five days.' },
     ],
   },
   {
@@ -362,17 +567,17 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'balance-refill',
     variants: [{ title: 'Default', sku: 'VTH-BAL-REF', price: 41.99, weightKg: 0.26, stock: 68 }],
     collections: ['Longevity'],
-    facts: [
-      ['Serving size', '1 scoop (8 g)'],
-      ['Servings per pack', '30'],
-      ['Iron', '7 mg (50% NRV)'],
-      ['Folate', '200 µg (100% NRV)'],
-      ['Vitamin B6', '1.4 mg (100% NRV)'],
-      ['Magnesium', '150 mg (40% NRV)'],
-      ['Other ingredients', 'Natural raspberry flavour, sweetener (steviol glycosides)'],
-      ['How to take it', 'Stir 1 scoop into water, any time of day.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: BALANCE_FACTS,
+    ingredients: 'Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.',
+    directions: 'Pour the bag into your Balance can. Then stir one scoop into a glass of water once a day, at any time of day.',
+    warnings: `${SUPPLEMENT_WARNINGS}\n\n${IRON_WARNING}`,
+    faq: BALANCE_FAQ,
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 72 },
+    reviews: [
+      { author: 'Amy K.', rating: 5, date: '2026-11-15', title: 'Easy to pour', text: 'The bag has a wide opening, so it pours into the can without spilling.' },
+      { author: 'Tina M.', rating: 5, date: '2026-10-28', title: 'Less to throw away', text: 'I only bought the can once. The empty bag folds flat.' },
+      { author: 'Rosa D.', rating: 4, date: '2026-10-10', title: 'Same as the can', text: 'Same peach flavor as the can, of course. Shipping was free with the rest of my order.' },
     ],
   },
   {
@@ -383,17 +588,17 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'balance',
     variants: [{ title: 'Default', sku: 'VTH-BAL-CAN', price: 41.99, weightKg: 0.3, stock: 90 }],
     collections: ['Longevity'],
-    facts: [
-      ['Serving size', '1 scoop (8 g)'],
-      ['Servings per pack', '30'],
-      ['Iron', '7 mg (50% NRV)'],
-      ['Folate', '200 µg (100% NRV)'],
-      ['Vitamin B6', '1.4 mg (100% NRV)'],
-      ['Magnesium', '150 mg (40% NRV)'],
-      ['Other ingredients', 'Natural raspberry flavour, sweetener (steviol glycosides)'],
-      ['How to take it', 'Stir 1 scoop into water, any time of day.'],
-      ['Free from', FREE_FROM],
-      ['Made in', 'Sweden'],
+    facts: BALANCE_FACTS,
+    ingredients: 'Natural peach flavor, citric acid, beet juice powder for color, stevia leaf extract.',
+    directions: 'Stir one scoop into a glass of water once a day, at any time of day.',
+    warnings: `${SUPPLEMENT_WARNINGS}\n\n${IRON_WARNING}`,
+    faq: BALANCE_FAQ,
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 164 },
+    reviews: [
+      { author: 'Claire T.', rating: 5, date: '2026-11-07', title: 'Like peach iced tea', text: 'I mix it with cold water in the afternoon. Light and not too sweet.' },
+      { author: 'Sara V.', rating: 5, date: '2026-10-22', title: 'A sturdy can', text: 'The lid seals well and the can looks good on my shelf.' },
+      { author: 'Julia R.', rating: 4, date: '2026-10-05', title: 'Arrived on time', text: 'It came in three days. I would like a smaller size to try first.' },
     ],
   },
   // Added after Rubbecca's second review (25 Nov 2026): general supplements, and powders sold in a
@@ -410,7 +615,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill bag', sku: 'VTH-PRO-REF', price: 36.99, weightKg: 0.93, stock: 120 },
     ],
     collections: ['Sport', 'Subscription'],
-    facts: [
+    specs: [
       ['Serving size', '1 scoop (30 g)'],
       ['Servings per pack', '30'],
       ['Protein', '21 g'],
@@ -420,6 +625,34 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['How to take it', 'Shake 1 scoop with 300 ml of water or oat milk after training.'],
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 scoop (30 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '110' },
+        { ingredient: 'Total Fat', amount: '2 g', dailyValue: '3%' },
+        { ingredient: 'Total Carbohydrate', amount: '3 g', dailyValue: '1%' },
+        { ingredient: 'Total Sugars', amount: '1 g' },
+        { ingredient: 'Protein', amount: '21 g', dailyValue: '42%' },
+        { ingredient: 'Pea and rice protein isolate', amount: '26 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Cocoa, natural flavor, stevia leaf extract.',
+    directions: 'Shake one scoop with 10 fl oz (about 300 ml) of water or oat milk after training. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Plant Protein taste like?', answer: 'Smooth chocolate, from cocoa and a little stevia. It tastes lighter with water and creamier with oat milk.' },
+      { question: 'Is Plant Protein vegan?', answer: 'Yes. The protein comes from peas and rice, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.5, count: 276 },
+    reviews: [
+      { author: 'Marcus T.', rating: 5, date: '2026-11-11', title: 'Not chalky at all', text: 'Shakes up smooth with oat milk and tastes like a light chocolate drink. Nothing gritty is left at the bottom of the bottle.' },
+      { author: 'Priya S.', rating: 4, date: '2026-10-24', title: 'Good taste, big can', text: 'I like the cocoa flavor with water after the gym. The can takes up a lot of cupboard space, so next time I am getting the refill bag.' },
+      { author: 'Dylan R.', rating: 5, date: '2026-09-26', title: 'Fair price on a plan', text: 'The refill bag on a monthly plan is the best price I have found for a plant protein. Every delivery has come on time.' },
     ],
   },
   {
@@ -434,7 +667,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill bag', sku: 'VTH-GRN-REF', price: 42.99, weightKg: 0.24, stock: 92 },
     ],
     collections: ['Longevity', 'Subscription'],
-    facts: [
+    specs: [
       ['Serving size', '1 scoop (7 g)'],
       ['Servings per pack', '30'],
       ['Spirulina', '2 g'],
@@ -447,6 +680,37 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
     ],
+    facts: {
+      servingSize: '1 scoop (7 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '20' },
+        { ingredient: 'Total Carbohydrate', amount: '3 g', dailyValue: '1%' },
+        { ingredient: 'Dietary Fiber', amount: '1 g', dailyValue: '4%' },
+        { ingredient: 'Protein', amount: '2 g', dailyValue: '4%' },
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '40 mg', dailyValue: '44%' },
+        { ingredient: 'Spirulina (whole plant powder)', amount: '2 g', dailyValue: '†' },
+        { ingredient: 'Chlorella (broken cell wall powder)', amount: '1.5 g', dailyValue: '†' },
+        { ingredient: 'Apple fiber', amount: '1.5 g', dailyValue: '†' },
+        { ingredient: 'Spinach leaf powder', amount: '1 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Natural apple flavor, stevia leaf extract.',
+    directions: 'Stir one scoop into a glass (8 fl oz) of water or a smoothie each morning. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What does Daily Greens taste like?', answer: 'Green apple, with a light grassy note from the greens. It tastes mildest in a smoothie or in very cold water.' },
+      { question: 'Is Daily Greens vegan?', answer: 'Yes. Spirulina and chlorella are algae, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.3, count: 158 },
+    reviews: [
+      { author: 'Erin W.', rating: 4, date: '2026-11-06', title: 'Tastier than I expected', text: 'The apple flavor covers most of the grassy taste. Blended with banana and oat milk, I cannot taste the greens at all.' },
+      { author: 'Hugo M.', rating: 5, date: '2026-10-16', title: 'Part of my morning', text: 'One scoop into a big glass of cold water while the coffee brews. The lid snaps shut properly, so the powder stays dry.' },
+      { author: 'Fiona C.', rating: 4, date: '2026-09-21', title: 'Stir it twice', text: 'Mixes well, but some powder settles if the glass stands for a while. Delivery was quick and the refill bag pours neatly into the can.' },
+    ],
   },
   {
     id: 2011,
@@ -456,7 +720,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'vitamin-d3',
     variants: [{ title: 'Default', sku: 'VTH-VD3-90', price: 19.99, weightKg: 0.06, stock: 230 }],
     collections: ['Immunity'],
-    facts: [
+    specs: [
       ['Serving size', '1 capsule'],
       ['Servings per pack', '90'],
       ['Vitamin D3 (cholecalciferol)', '25 µg (500% NRV)'],
@@ -465,6 +729,32 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['How to take it', 'Take 1 capsule a day with a meal.'],
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '90',
+      rows: [
+        { ingredient: 'Calories', amount: '5' },
+        { ingredient: 'Total Fat', amount: '0.5 g', dailyValue: '1%' },
+        { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '25 mcg (1,000 IU)', dailyValue: '125%' },
+        { ingredient: 'Vitamin K2 (as menaquinone-7)', amount: '75 mcg', dailyValue: '63%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Olive oil, vegetable capsule (hypromellose).',
+    directions: 'Take one capsule a day with a meal.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 90 capsules: three months at one a day.' },
+      { question: 'Is Vitamin D3 + K2 vegan?', answer: 'Yes. The vitamin D3 comes from lichen, the K2 is made by fermentation, and the capsule is plant cellulose.' },
+      { question: 'Why is there olive oil in it?', answer: 'Vitamins D and K dissolve in oil, so each capsule holds them in a drop of olive oil. You will not taste it.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.8, count: 389 },
+    reviews: [
+      { author: 'Karen O.', rating: 5, date: '2026-11-15', title: 'Tiny capsules', text: 'Easy to swallow with breakfast, and no aftertaste. Ninety in a jar means I only reorder a few times a year.' },
+      { author: 'Victor A.', rating: 5, date: '2026-10-29', title: 'Great price', text: 'Under twenty dollars for three months is hard to beat. The parcel arrived in three days.' },
+      { author: 'Linda H.', rating: 4, date: '2026-10-07', title: 'Simple routine', text: 'I keep the jar next to the salt and pepper so I remember it at dinner. The print on the label is a little small to read.' },
     ],
   },
   {
@@ -475,7 +765,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'omega-3',
     variants: [{ title: 'Default', sku: 'VTH-OMG-60', price: 32.99, weightKg: 0.1, stock: 150 }],
     collections: ['Longevity'],
-    facts: [
+    specs: [
       ['Serving size', '2 softgels'],
       ['Servings per pack', '30'],
       ['Algae oil', '1,000 mg'],
@@ -488,6 +778,34 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
     ],
+    facts: {
+      servingSize: '2 softgels',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '10' },
+        { ingredient: 'Total Fat', amount: '1 g', dailyValue: '1%' },
+        { ingredient: 'Vitamin E (as d-alpha tocopherol from sunflower)', amount: '6 mg', dailyValue: '40%' },
+        { ingredient: 'Algae oil', amount: '1,000 mg', dailyValue: '†' },
+        { ingredient: 'DHA (docosahexaenoic acid)', amount: '400 mg', dailyValue: '†' },
+        { ingredient: 'EPA (eicosapentaenoic acid)', amount: '200 mg', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Softgel (modified starch, glycerin, carrageenan), sunflower lecithin.',
+    directions: 'Take two softgels a day with food and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does it taste of fish?', answer: 'No. The oil comes from algae, not fish, so there is no fishy aftertaste.' },
+      { question: 'Is Omega-3 vegan?', answer: 'Yes. The oil comes from algae, and the softgel is made from plant starch rather than gelatin.' },
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 softgels: a month at two a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 205 },
+    reviews: [
+      { author: 'Simon E.', rating: 5, date: '2026-11-03', title: 'No fishy aftertaste', text: 'I switched from fish oil because of the taste. These have none at all, and the softgels do not stick together in the jar.' },
+      { author: 'Hannah G.', rating: 4, date: '2026-10-20', title: 'Large but smooth', text: 'The softgels are on the big side, but the coating makes them easy to swallow with a glass of water.' },
+      { author: 'Ravi P.', rating: 5, date: '2026-09-17', title: 'Glad it is plant-based', text: 'Hard to find a vegan omega-3 at this price. It shipped the next day and came well packed.' },
+    ],
   },
   {
     id: 2013,
@@ -497,7 +815,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'magnesium',
     variants: [{ title: 'Default', sku: 'VTH-MAG-120', price: 22.99, weightKg: 0.12, stock: 175 }],
     collections: ['Sleep', 'Sport'],
-    facts: [
+    specs: [
       ['Serving size', '2 capsules'],
       ['Servings per pack', '60'],
       ['Magnesium (as bisglycinate)', '200 mg (53% NRV)'],
@@ -505,6 +823,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['How to take it', 'Take 2 capsules in the evening, with water.'],
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '2 capsules',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Calories', amount: '5' },
+        { ingredient: 'Magnesium (as magnesium bisglycinate)', amount: '200 mg', dailyValue: '48%' },
+        { ingredient: 'Glycine (from magnesium bisglycinate)', amount: '1.2 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    directions: 'Take two capsules in the evening with a glass of water, after training or before bed.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 120 capsules: two months at two a day.' },
+      { question: 'Is Magnesium vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'What is magnesium bisglycinate?', answer: 'Magnesium bound to glycine, an amino acid. Two capsules hold 200 mg of magnesium, as Supplement facts shows.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.7, count: 254 },
+    reviews: [
+      { author: 'Diane F.', rating: 5, date: '2026-11-12', title: 'Small and easy to swallow', text: 'Two capsules with a glass of water after dinner. No taste, and the jar lasts two months.' },
+      { author: 'Oscar L.', rating: 4, date: '2026-10-26', title: 'Good value', text: 'A fair price for 120 capsules. I would like a refill pouch, like the powders have.' },
+      { author: 'Beth S.', rating: 5, date: '2026-09-24', title: 'Easy evening habit', text: 'I keep the jar by the kettle and take two with my evening tea. The order arrived in four days.' },
     ],
   },
   {
@@ -519,7 +862,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       { title: 'Refill bag', sku: 'VTH-CRE-REF', price: 27.99, weightKg: 0.1, stock: 140 },
     ],
     collections: ['Sport', 'Subscription'],
-    facts: [
+    specs: [
       ['Serving size', '1 scoop (3 g)'],
       ['Servings per pack', '30'],
       ['Creatine monohydrate', '3 g'],
@@ -527,6 +870,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['How to take it', 'Stir 1 scoop into water, juice or a shake once a day.'],
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 scoop (3 g)',
+      servingsPerContainer: '30',
+      rows: [
+        { ingredient: 'Calories', amount: '0' },
+        { ingredient: 'Creatine monohydrate', amount: '3 g', dailyValue: '†' },
+        { ingredient: 'Creatine (from creatine monohydrate)', amount: '2.6 g', dailyValue: '†' },
+      ],
+      footnote: `${CALORIE_DIET} ${NO_DAILY_VALUE}`,
+    },
+    ingredients: 'None. Creatine is unflavored and has no sweetener.',
+    directions: 'Stir one scoop into a glass of water, juice or a shake once a day, at any time of day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Does Creatine have a taste?', answer: 'Hardly. It is unflavored and has no sweetener. In plain water it can taste faintly chalky, so many people stir it into juice or a shake.' },
+      { question: 'Is Creatine vegan?', answer: 'Yes. Our creatine is made in a lab, not from meat or fish, and nothing in it comes from animals.' },
+      { question: 'What is a refill bag?', answer: 'The same 30 scoops in a bag, to pour into the can you already have. It costs a little less than the can.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 198 },
+    reviews: [
+      { author: 'Jake W.', rating: 5, date: '2026-11-16', title: 'Mixes into anything', text: 'I stir it into my morning juice and cannot taste it. One level scoop is one serving, so there is no guessing.' },
+      { author: 'Maria G.', rating: 4, date: '2026-10-31', title: 'A little gritty in water', text: 'Fine in a shake, slightly gritty in plain water unless I stir for a while. The refill bag is a good price.' },
+      { author: 'Theo B.', rating: 5, date: '2026-10-04', title: 'Small can, easy to carry', text: 'The can fits in my gym bag. I get the refill bag on a monthly plan and each one has arrived on time.' },
     ],
   },
   {
@@ -537,7 +905,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'vitamin-c-zinc',
     variants: [{ title: 'Default', sku: 'VTH-VCZ-60', price: 17.99, weightKg: 0.07, stock: 190 }],
     collections: ['Immunity'],
-    facts: [
+    specs: [
       ['Serving size', '1 capsule'],
       ['Servings per pack', '60'],
       ['Vitamin C', '500 mg (625% NRV)'],
@@ -546,6 +914,31 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['How to take it', 'Take 1 capsule each morning with water.'],
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
+    ],
+    facts: {
+      servingSize: '1 capsule',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '500 mg', dailyValue: '556%' },
+        { ingredient: 'Zinc (as zinc bisglycinate)', amount: '10 mg', dailyValue: '91%' },
+        { ingredient: 'Glycine (from zinc bisglycinate)', amount: '23 mg', dailyValue: '†' },
+      ],
+      footnote: NO_DAILY_VALUE,
+    },
+    ingredients: 'Vegetable capsule (hypromellose), rice flour.',
+    directions: 'Take one capsule each morning with a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 capsules: two months at one a day.' },
+      { question: 'Is Vitamin C + Zinc vegan?', answer: 'Yes. The capsule is made from plant cellulose, and nothing in it comes from animals.' },
+      { question: 'Can I open the capsule?', answer: 'Yes. Open it and stir the powder into juice or water. It tastes sour, a little like lemon.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 219 },
+    reviews: [
+      { author: 'Zoe P.', rating: 5, date: '2026-11-14', title: 'Small price, small capsule', text: 'Under eighteen dollars for two months. The capsules go down easily with my morning water.' },
+      { author: 'Felix N.', rating: 4, date: '2026-10-28', title: 'Jar could be smaller', text: 'The capsules rattle around in a big jar. Otherwise easy: one each morning before I leave the house.' },
+      { author: 'Mona A.', rating: 5, date: '2026-10-01', title: 'Arrived well packed', text: 'It came in four days with a seal under the lid. I ordered it with Daily Greens and both came in one box.' },
     ],
   },
   {
@@ -556,7 +949,7 @@ const PRODUCT_SEEDS: ProductSeed[] = [
     photo: 'daily-multi',
     variants: [{ title: 'Default', sku: 'VTH-MUL-60', price: 24.99, weightKg: 0.09, stock: 160 }],
     collections: ['Immunity'],
-    facts: [
+    specs: [
       ['Serving size', '1 tablet'],
       ['Servings per pack', '60'],
       ['Vitamin D3', '10 µg (200% NRV)'],
@@ -570,6 +963,113 @@ const PRODUCT_SEEDS: ProductSeed[] = [
       ['Free from', FREE_FROM],
       ['Made in', 'Sweden'],
     ],
+    facts: {
+      servingSize: '1 tablet',
+      servingsPerContainer: '60',
+      rows: [
+        { ingredient: 'Vitamin C (as ascorbic acid)', amount: '80 mg', dailyValue: '89%' },
+        { ingredient: 'Vitamin D3 (as cholecalciferol from lichen)', amount: '10 mcg (400 IU)', dailyValue: '50%' },
+        { ingredient: 'Folate', amount: '340 mcg DFE (200 mcg folic acid)', dailyValue: '85%' },
+        { ingredient: 'Vitamin B12 (as methylcobalamin)', amount: '2.5 mcg', dailyValue: '104%' },
+        { ingredient: 'Iodine (as potassium iodide)', amount: '150 mcg', dailyValue: '100%' },
+        { ingredient: 'Zinc (as zinc citrate)', amount: '10 mg', dailyValue: '91%' },
+      ],
+      footnote: CALORIE_DIET,
+    },
+    ingredients: 'Cellulose, magnesium stearate (from vegetable oil).',
+    directions: 'Take one tablet with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'How long does a jar last?', answer: 'A jar holds 60 tablets: two months at one a day.' },
+      { question: 'Is there iron in Daily Multi?', answer: 'No. Everything in it is listed under Supplement facts and Other ingredients, and iron is not one of them.' },
+      { question: 'Is Daily Multi vegan?', answer: 'Yes. Its vitamin D3 comes from lichen and its magnesium stearate from vegetable oil. Nothing in it comes from animals.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.5, count: 176 },
+    reviews: [
+      { author: 'Ella J.', rating: 5, date: '2026-11-10', title: 'One tablet and done', text: 'Easy to remember with breakfast. The tablet is a little long, but it goes down with one sip of water.' },
+      { author: 'Noah K.', rating: 4, date: '2026-10-23', title: 'Slight vitamin smell', text: 'The jar smells a bit like vitamins when you open it, which I expected. Two months for the price is good value.' },
+      { author: 'Iris D.', rating: 5, date: '2026-09-19', title: 'Quick delivery', text: 'Ordered on a Sunday and it was in my mailbox on Wednesday. Packed with paper, no plastic filler.' },
+    ],
+  },
+  // The Unwind starter kit and the two refills its renewals send (2026-12-07): ids after the sixteen.
+  {
+    id: VITAHEAL_STARTER_KIT_ID,
+    name: 'Unwind Starter Kit',
+    subtitle: 'A can and two refills to start',
+    description: 'One can of Unwind and two refill bags: three months of evenings to start with. Sold on the 3-month supply only. After the kit, each delivery is three refill bags for the can you already have.',
+    photo: 'unwind',
+    variants: [{ title: 'Default', sku: 'VTH-UNW-KIT', price: 99.99, weightKg: 0.88, stock: 60 }],
+    collections: ['Sleep', 'Subscription'],
+    purchaseOption: 'subscription',
+    components: [{ productId: UNWIND_ID, variant: 'Can', qty: 1 }, { productId: VITAHEAL_UNWIND_REFILL_ID, qty: 2 }],
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
+    directions: 'Start with the can. When it is empty, pour in one of the refill bags. Stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'What is in the starter kit?', answer: 'One can of Unwind and two refill bags, 90 servings in all: three months at one serving a day.' },
+      { question: 'What comes after the kit?', answer: 'Every 3 months we send three refill bags, at the 3-month supply’s price. You keep using the can from the kit.' },
+      { question: 'Can I buy the kit without subscribing?', answer: 'No. The kit is only sold on the 3-month supply. To try Unwind once, buy a can or a bag on its own.' },
+      { question: 'When can I cancel?', answer: 'Any time after your third delivery, from your account page. You can skip a delivery or pause before then.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.8, count: 64 },
+    reviews: [
+      { author: 'Megan T.', rating: 5, date: '2026-11-12', title: 'Everything in one box', text: 'The can and both bags came in one parcel. The first refill was easy to pour in.' },
+      { author: 'Owen P.', rating: 5, date: '2026-10-30', title: 'Simple to set up', text: 'I picked the kit once and the refill bags now arrive every three months. My account page shows when the next one comes.' },
+      { author: 'Lena F.', rating: 4, date: '2026-10-14', title: 'Good value', text: 'Cheaper than buying the can and the bags one by one. I wish the box were a little smaller.' },
+    ],
+  },
+  {
+    id: VITAHEAL_UNWIND_REFILL_ID,
+    name: 'Unwind Refill',
+    subtitle: 'Sleep and calm',
+    description: 'The refill bag for the Unwind can. After the starter kit, subscribers get three every 3 months.',
+    photo: 'unwind',
+    variants: [{ title: 'Default', sku: 'VTH-UNW-RFL', price: 39.99, weightKg: 0.28, stock: 240 }],
+    collections: [],
+    hidden: true,
+    facts: UNWIND_FACTS,
+    ingredients: UNWIND_INGREDIENTS,
+    directions: 'Pour the bag into your Unwind can. Then stir one scoop into a cup (8 fl oz) of warm water about an hour before bed. One serving a day.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Do I need the can?', answer: 'Yes. The bag refills the can from your starter kit.' },
+      { question: 'How many servings are in a bag?', answer: '30, as in a can: a month at one serving a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden', 'no-added-sugar'],
+    rating: { average: 4.7, count: 41 },
+    reviews: [
+      { author: 'Peter L.', rating: 5, date: '2026-11-10', title: 'Pours cleanly', text: 'The bag tips straight into the can without spilling powder on the counter.' },
+      { author: 'Sofia R.', rating: 5, date: '2026-10-27', title: 'Arrives before I run out', text: 'Three bags turn up every three months, a few days before the last one is empty.' },
+      { author: 'James W.', rating: 4, date: '2026-10-09', title: 'Less packaging', text: 'The bags fold flat once empty. The tear notch could be easier to find.' },
+    ],
+  },
+  {
+    id: VITAHEAL_CLEAR_FOCUS_REFILL_ID,
+    name: 'Clear Focus Refill',
+    subtitle: 'Focus and steady energy',
+    description: 'The refill pouch for the Clear Focus jar. On the 3-month supply, the deliveries after the first are three pouches.',
+    photo: 'clear-focus',
+    variants: [{ title: 'Default', sku: 'VTH-FOC-RFL', price: 38.99, weightKg: 0.1, stock: 0 }],
+    collections: [],
+    hidden: true,
+    facts: CLEAR_FOCUS_FACTS,
+    ingredients: CLEAR_FOCUS_INGREDIENTS,
+    directions: 'Pour the pouch into your Clear Focus jar. Then take two capsules with breakfast and a glass of water.',
+    warnings: SUPPLEMENT_WARNINGS,
+    faq: [
+      { question: 'Do I need the jar?', answer: 'Yes. The pouch refills the jar from your first delivery.' },
+      { question: 'How many capsules are in a pouch?', answer: '60: a month at two a day.' },
+    ],
+    badges: ['vegan', 'third-party-tested', 'made-in-sweden'],
+    rating: { average: 4.6, count: 37 },
+    reviews: [
+      { author: 'Nina B.', rating: 5, date: '2026-11-08', title: 'Easy top-up', text: 'The pouch empties into the jar in seconds. Same small capsules as before.' },
+      { author: 'Adam C.', rating: 4, date: '2026-10-22', title: 'Right amount', text: 'Three pouches every three months is the right amount for me. Delivery took four days.' },
+      { author: 'Ruth M.', rating: 5, date: '2026-10-02', title: 'No more jars', text: 'I keep the one jar on my desk and just refill it. Much less to recycle.' },
+    ],
   },
 ]
 
@@ -579,7 +1079,7 @@ function handleOf(name: string): string {
 
 function toVariant(seed: ProductSeed, v: VariantSeed, index: number): ProductVariant {
   return {
-    id: seed.id * 10 + index + 1,
+    id: variantIdOf(seed.id, index),
     title: v.title,
     sku: v.sku,
     manageInventory: true,
@@ -592,9 +1092,24 @@ function toVariant(seed: ProductSeed, v: VariantSeed, index: number): ProductVar
   }
 }
 
+/** A kit's part as the product keeps it: the part's name (with its variant's title) and its price and stock then. */
+function kitPart(part: NonNullable<ProductSeed['components']>[number]): KitComponent {
+  const seed = PRODUCT_SEEDS.find((p) => p.id === part.productId)!
+  const variant = part.variant ? seed.variants.find((v) => v.title === part.variant)! : seed.variants[0]!
+  return {
+    productId: seed.id,
+    name: part.variant ? `${seed.name} ${part.variant}` : seed.name,
+    sku: variant.sku,
+    qty: part.qty,
+    price: variant.price.toFixed(2),
+    inStock: variant.stock,
+  }
+}
+
 /**
- * The sixteen products, assigned to this store only. `status` is left to
- * useCommerce, which derives it from the stock like every other product's.
+ * The sixteen products, the Unwind starter kit (sold only on a plan) and two refills
+ * hidden from the storefront, which renewals send, assigned to this store only. `status`
+ * is left to useCommerce, which derives it from the stock like every other product's.
  */
 export function vitahealProducts(): Omit<Product, 'status'>[] {
   return PRODUCT_SEEDS.map((seed) => {
@@ -647,16 +1162,27 @@ export function vitahealProducts(): Omit<Product, 'status'>[] {
           ogTitle: seed.name,
           ogDescription: seed.subtitle,
         },
-        // The product's facts: its page's "Product facts" row shows them as a table.
-        specs: seed.facts.map(([label, value]) => ({ label, value })),
+        ...(seed.facts ? { supplementFacts: { ...seed.facts, rows: seed.facts.rows.map((row) => ({ ...row })) } } : {}),
+        ...(seed.ingredients ? { ingredients: seed.ingredients } : {}),
+        ...(seed.directions ? { directions: seed.directions } : {}),
+        ...(seed.warnings ? { warnings: seed.warnings } : {}),
+        ...(seed.faq ? { faq: seed.faq.map((entry) => ({ ...entry })) } : {}),
+        ...(seed.badges ? { claimBadges: [...seed.badges] } : {}),
+        // Without a facts panel, the product's facts: its page's "Product facts" row shows them as a table.
+        ...(seed.specs ? { specs: seed.specs.map(([label, value]) => ({ label, value })) } : {}),
       },
+      ...(seed.components ? { components: seed.components.map(kitPart) } : {}),
+      ...(seed.purchaseOption ? { purchaseOption: seed.purchaseOption } : {}),
+      ...(seed.hidden ? { hiddenFromStorefront: true } : {}),
+      ...(seed.rating ? { rating: { ...seed.rating } } : {}),
+      ...(seed.reviews ? { reviews: seed.reviews.map((review) => ({ ...review })) } : {}),
     }
   })
 }
 
 /** What each collection page says under its title: what it is for, in one line. */
 const COLLECTION_DESCRIPTIONS: Record<VitahealCollection, string> = {
-  Subscription: 'Save 20% to 30% on every delivery. Skip, pause or cancel anytime.',
+  Subscription: 'Save 20% to 30% on every delivery. Skip or pause anytime.',
   Sport: 'For training days: focus, hydration and easier breathing.',
   Longevity: 'For the long run: cellular energy, skin and joints, and daily balance.',
   Sleep: 'Wind down in the evening, sleep deeply and wake up ready.',
@@ -676,7 +1202,13 @@ export const VITAHEAL_COLLECTIONS: { title: VitahealCollection; productCount: nu
 /** The products sold on a plan: the ones in the Subscription collection. */
 const SUBSCRIPTION_PRODUCT_IDS = PRODUCT_SEEDS.filter((p) => p.collections.includes('Subscription')).map((p) => p.id)
 
-/** The reference store's two plans: a prepaid 3-month supply (preselected) and a monthly delivery. */
+/**
+ * The reference store's two plans: a prepaid 3-month supply (preselected) and a monthly delivery.
+ * Since subscriptions for BKM (2026-12-07) the 3-month supply carries BKM's rules: the Unwind
+ * starter kit, which holds a whole delivery, renews as three Unwind refill bags; Clear Focus renews
+ * as three refill pouches; and a shopper takes three orders on it before they can cancel. The kit
+ * holds three months, so the monthly subscription does not sell it.
+ */
 export const VITAHEAL_PLANS: SubscriptionPlan[] = [
   {
     id: 'plan-3-month',
@@ -687,10 +1219,19 @@ export const VITAHEAL_PLANS: SubscriptionPlan[] = [
     unitsPerDelivery: 3,
     discountPct: 30,
     freeShipping: true,
-    benefits: ['Our best price per pack', 'Skip or cancel anytime'],
+    benefits: ['Our best price per pack', 'Cancel any time after your third delivery'],
     productIds: [...SUBSCRIPTION_PRODUCT_IDS],
     isDefault: true,
     status: 'Active',
+    renewals: [
+      {
+        sourceProductId: VITAHEAL_STARTER_KIT_ID,
+        firstUnits: 1,
+        renewsAs: { productId: VITAHEAL_UNWIND_REFILL_ID, variantId: variantIdOf(VITAHEAL_UNWIND_REFILL_ID, 0), qty: 3 },
+      },
+      { sourceProductId: CLEAR_FOCUS_ID, renewsAs: { productId: VITAHEAL_CLEAR_FOCUS_REFILL_ID, qty: 3 } },
+    ],
+    minOrders: 3,
   },
   {
     id: 'plan-monthly',
@@ -700,18 +1241,23 @@ export const VITAHEAL_PLANS: SubscriptionPlan[] = [
     intervalUnit: 'month',
     unitsPerDelivery: 1,
     discountPct: 20,
-    freeShipping: false,
+    freeShipping: true,
     benefits: ['A fresh pack every month', 'Skip or cancel anytime'],
-    productIds: [...SUBSCRIPTION_PRODUCT_IDS],
+    productIds: SUBSCRIPTION_PRODUCT_IDS.filter((id) => id !== VITAHEAL_STARTER_KIT_ID),
     isDefault: false,
     status: 'Active',
   },
 ]
 
 // ── Subscribers ──────────────────────────────────────────────────────────────
-// Eight made-up subscribers, so Commerce › Subscriptions › Subscribers has something
+// Nine made-up subscribers, so Commerce › Subscriptions › Subscribers has something
 // to show before the first purchase. Their dates count back from the day the store
-// is opened, so "next charge" is always ahead and a failed payment is always recent.
+// is opened, so "next charge" is always ahead and a failed renewal is always recent.
+// Among them: one on the starter kit after its first order (renewing as refills),
+// one past the 3-month supply's third order (so they may cancel), a declined card,
+// and a renewal held because the refill it ships is out of stock. Two of them have
+// their orders in Commerce (vitahealSubscriptionOrders), so Sales › Orders lists
+// subscription orders of both kinds before anyone checks out.
 
 interface SubscriberSeed {
   name: string
@@ -722,24 +1268,39 @@ interface SubscriberSeed {
   /** The state, as US addresses write it ('MN'). */
   region: string
   productId: number
+  /** The variant they chose, by title. Absent: the product's lowest-priced one. */
+  variant?: string
   planId: string
   /** Days before today that the subscription started. */
   startedDaysAgo: number
   status: ContractStatus
   card: string
   cancelReason?: string
+  /** Why the last renewal was not charged, for a 'Payment failed' one. */
+  failure?: FailureReason
+  /** Their first order and renewals are orders in Commerce. */
+  withOrders?: true
 }
 
 const SUBSCRIBER_SEEDS: SubscriberSeed[] = [
-  { name: 'Emma Collins', email: 'emma.collins@example.com', street: '418 Maple Avenue', postalCode: '55401', city: 'Minneapolis', region: 'MN', productId: 2001, planId: 'plan-3-month', startedDaysAgo: 200, status: 'Active', card: 'Visa •••• 4242' },
+  { name: 'Emma Collins', email: 'emma.collins@example.com', street: '418 Maple Avenue', postalCode: '55401', city: 'Minneapolis', region: 'MN', productId: UNWIND_ID, planId: 'plan-3-month', startedDaysAgo: 200, status: 'Active', card: 'Visa •••• 4242', withOrders: true },
   { name: 'Jacob Turner', email: 'jacob.turner@example.com', street: '2210 Pecan Street', postalCode: '78701', city: 'Austin', region: 'TX', productId: 2005, planId: 'plan-monthly', startedDaysAgo: 75, status: 'Active', card: 'Mastercard •••• 5454' },
-  { name: 'Olivia Bennett', email: 'olivia.bennett@example.com', street: '75 Beacon Street', postalCode: '02108', city: 'Boston', region: 'MA', productId: 2002, planId: 'plan-monthly', startedDaysAgo: 140, status: 'Active', card: 'Visa •••• 1881' },
+  { name: 'Olivia Bennett', email: 'olivia.bennett@example.com', street: '75 Beacon Street', postalCode: '02108', city: 'Boston', region: 'MA', productId: CLEAR_FOCUS_ID, planId: 'plan-monthly', startedDaysAgo: 140, status: 'Active', card: 'Visa •••• 1881' },
   { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', street: '1630 Pine Street', postalCode: '98101', city: 'Seattle', region: 'WA', productId: 2003, planId: 'plan-3-month', startedDaysAgo: 310, status: 'Active', card: 'Amex •••• 0005' },
   { name: 'Sophie Hayes', email: 'sophie.hayes@example.com', street: '309 Peachtree Lane', postalCode: '30303', city: 'Atlanta', region: 'GA', productId: 2006, planId: 'plan-monthly', startedDaysAgo: 110, status: 'Paused', card: 'Visa •••• 7720' },
-  { name: 'Noah Patel', email: 'noah.patel@example.com', street: '88 Lakeshore Drive', postalCode: '60601', city: 'Chicago', region: 'IL', productId: 2005, planId: 'plan-3-month', startedDaysAgo: 185, status: 'Payment failed', card: 'Mastercard •••• 3102' },
-  { name: 'Lily Carter', email: 'lily.carter@example.com', street: '12 Ocean Avenue', postalCode: '92101', city: 'San Diego', region: 'CA', productId: 2001, planId: 'plan-monthly', startedDaysAgo: 95, status: 'Cancelled', card: 'Visa •••• 6009', cancelReason: 'Too expensive' },
-  { name: 'Henry Walsh', email: 'henry.walsh@example.com', street: '540 Elm Street', postalCode: '05401', city: 'Burlington', region: 'VT', productId: 2002, planId: 'plan-3-month', startedDaysAgo: 30, status: 'Active', card: 'Visa •••• 4242' },
+  { name: 'Noah Patel', email: 'noah.patel@example.com', street: '88 Lakeshore Drive', postalCode: '60601', city: 'Chicago', region: 'IL', productId: 2005, planId: 'plan-3-month', startedDaysAgo: 185, status: 'Payment failed', failure: 'payment', card: 'Mastercard •••• 3102' },
+  { name: 'Lily Carter', email: 'lily.carter@example.com', street: '12 Ocean Avenue', postalCode: '92101', city: 'San Diego', region: 'CA', productId: UNWIND_ID, planId: 'plan-monthly', startedDaysAgo: 95, status: 'Cancelled', card: 'Visa •••• 6009', cancelReason: 'Too expensive' },
+  { name: 'Henry Walsh', email: 'henry.walsh@example.com', street: '540 Elm Street', postalCode: '05401', city: 'Burlington', region: 'VT', productId: VITAHEAL_STARTER_KIT_ID, planId: 'plan-3-month', startedDaysAgo: 30, status: 'Active', card: 'Visa •••• 4242', withOrders: true },
+  { name: 'Maya Reyes', email: 'maya.reyes@example.com', street: '2245 Larimer Street', postalCode: '80205', city: 'Denver', region: 'CO', productId: CLEAR_FOCUS_ID, variant: 'Original', planId: 'plan-3-month', startedDaysAgo: 100, status: 'Payment failed', failure: 'out_of_stock', card: 'Visa •••• 9031' },
 ]
+
+/**
+ * Where the seeded subscription orders' ids and numbers start: clear of the generated web
+ * orders (ids under 100000, numbers from #10000), the registers (100000-) and checkouts
+ * (900001-, #20001-).
+ */
+const VITAHEAL_ORDER_ID_BASE = 700_000
+const VITAHEAL_ORDER_NUMBER_BASE = 40_000
 
 function daysBefore(today: string, days: number): string {
   const [year = 1970, month = 1, day = 1] = today.slice(0, 10).split('-').map(Number)
@@ -748,10 +1309,18 @@ function daysBefore(today: string, days: number): string {
 
 /** The store's seeded subscribers, as of `today` ("YYYY-MM-DD"). */
 export function vitahealSubscriptions(today: string): SubscriptionContract[] {
+  const products = vitahealProducts()
+  let ordersSoFar = 0
+  const nextOrder = (): ContractOrder => {
+    ordersSoFar += 1
+    return { id: VITAHEAL_ORDER_ID_BASE + ordersSoFar, number: `#${VITAHEAL_ORDER_NUMBER_BASE + ordersSoFar}` }
+  }
   return SUBSCRIBER_SEEDS.map((seed, index): SubscriptionContract => {
     const product = PRODUCT_SEEDS.find((p) => p.id === seed.productId)!
-    const plan = VITAHEAL_PLANS.find((p) => p.id === seed.planId)!
+    // As the plan sells this product: the starter kit is one unit of a delivery.
+    const plan = planForProduct(VITAHEAL_PLANS.find((p) => p.id === seed.planId)!, product.id)
     const lowest = product.variants.reduce((min, v) => (v.price < min.price ? v : min))
+    const variant = seed.variant ? product.variants.find((v) => v.title === seed.variant)! : lowest
     const startedOn = daysBefore(today, seed.startedDaysAgo)
 
     // A paused or cancelled subscription stopped being charged on the day it was paused or cancelled.
@@ -764,18 +1333,18 @@ export function vitahealSubscriptions(today: string): SubscriptionContract[] {
       if (!stoppedOn || next <= stoppedOn) due.push(next)
       next = nextChargeDate(next, plan)
     }
-    // A failed payment is the latest charge that came due and did not go through.
+    // A failed renewal is the latest charge that came due and was not taken.
     const failed = seed.status === 'Payment failed' ? due.pop() : undefined
 
+    const placed = (): Pick<ContractEvent, 'order'> => (seed.withOrders ? { order: nextOrder() } : {})
     const history: ContractEvent[] = [
-      { date: startedOn, text: 'Subscription started', actor: 'customer' },
-      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant' })),
+      { date: startedOn, text: 'Subscription started', actor: 'customer', kind: 'start', ...placed() },
+      ...due.map((date): ContractEvent => ({ date, text: `Renewal charged to ${seed.card}`, actor: 'merchant', kind: 'renewal', ...placed() })),
     ]
-    if (failed) history.push({ date: failed, text: `Renewal payment failed: ${seed.card} was declined`, actor: 'merchant' })
     if (stoppedOn && seed.status === 'Paused') history.push({ date: stoppedOn, text: 'Paused. Nothing is charged or sent until it is resumed', actor: 'customer' })
     if (stoppedOn && seed.status === 'Cancelled') history.push({ date: stoppedOn, text: `Cancelled. Reason: ${seed.cancelReason}`, actor: 'customer' })
 
-    return {
+    const contract: SubscriptionContract = {
       id: `sub-${1001 + index}`,
       number: `S-${1001 + index}`,
       channelId: VITAHEAL_CHANNEL_ID,
@@ -786,20 +1355,201 @@ export function vitahealSubscriptions(today: string): SubscriptionContract[] {
       },
       productId: product.id,
       product: product.name,
-      sku: lowest.sku,
+      sku: variant.sku,
+      ...(seed.variant ? { variantId: variantIdOf(product.id, product.variants.indexOf(variant)), variantTitle: variant.title } : {}),
       qty: 1,
-      plan: linePlan(plan),
-      price: toDecimal(pricePerDelivery(money(Math.round(lowest.price * 100), 'USD'), plan)),
+      plan: linePlan(plan, renewalStep(plan, product.id, products, 'USD')),
+      price: toDecimal(pricePerDelivery(money(Math.round(variant.price * 100), 'USD'), plan)),
       currency: 'USD',
       paymentMethod: seed.card,
       methodId: 'card',
-      status: seed.status,
+      status: failed ? 'Active' : seed.status,
       startedOn,
       nextChargeOn: seed.status === 'Cancelled' ? null : failed ?? next,
       ...(seed.cancelReason ? { cancelReason: seed.cancelReason } : {}),
       history: history.reverse(),
     }
+    if (!failed) return contract
+    // Tried on the day it came due, then again as the retry schedule says, up to today.
+    let held = recordFailure(contract, seed.failure ?? 'payment', failed, 'merchant')
+    while (held.failure?.nextRetryOn && held.failure.nextRetryOn <= today) held = recordFailure(held, seed.failure ?? 'payment', held.failure.nextRetryOn, 'merchant')
+    return held
   })
+}
+
+/**
+ * The orders behind the seeded subscribers who have them (SubscriberSeed.withOrders),
+ * as of `today`: each first order tagged Subscription, each renewal Subscription and
+ * Renewal, all delivered. Their ids and numbers are the ones on the subscriptions'
+ * history, so an order and its subscription find each other.
+ */
+export function vitahealSubscriptionOrders(today: string): Order[] {
+  const products = vitahealProducts()
+  return vitahealSubscriptions(today).flatMap((contract) => contract.history
+    .filter((event) => event.order)
+    .reverse()
+    .map((event): Order => {
+      const renewal = event.kind === 'renewal'
+      const { line: { plan, productId, ...line } } = renewal
+        ? renewalLine(contract, products)
+        : {
+          line: {
+            productId: contract.productId, product: contract.product, sku: contract.sku, qty: contract.qty, price: contract.price,
+            ...(contract.variantId !== undefined ? { variantId: contract.variantId } : {}),
+            ...(contract.variantTitle ? { variantTitle: contract.variantTitle } : {}),
+            plan: { ...contract.plan, ...(contract.plan.renewsAs ? { renewsAs: { ...contract.plan.renewsAs } } : {}) },
+          },
+        }
+      const order = event.order!
+      const total = toDecimal(money(Math.round(Number(line.price) * 100) * line.qty, 'USD'))
+      const address = contract.customer.address!
+      const [first = '', last = ''] = contract.customer.name.split(' ')
+      const tracking = `1Z${800000000 + order.id * 7919}`
+      const lineItem: OrderLineItem = { ...line, status: 'Shipped', coupon: null, discountPct: 0, plan, ...(productId !== null ? { productId } : {}) }
+      return {
+        id: order.id,
+        orderNumber: order.number,
+        customer: { name: contract.customer.name, email: contract.customer.email, avatar: `${first[0] ?? ''}${last[0] ?? ''}` },
+        city: `${address.city}, ${address.region}`,
+        itemCount: line.qty,
+        subtotal: total,
+        shipping: '0.00',
+        total,
+        status: 'Completed',
+        fulfillmentStatus: 'Shipped',
+        paymentStatus: 'Paid',
+        paymentMethod: contract.paymentMethod,
+        paymentReference: `pay_${order.id}`,
+        paymentCapturedAt: event.date,
+        trackingNumber: tracking,
+        courier: 'UPS',
+        date: event.date,
+        lineItems: [lineItem],
+        notes: null,
+        tags: renewal ? ['Subscription', 'Renewal'] : ['Subscription'],
+        salesChannel: VITAHEAL_CHANNEL_NAME,
+        currency: 'USD',
+        region: address.region,
+        country: address.country,
+        phone: '—',
+        shippingAddress: { name: contract.customer.name, ...address },
+        billingAddress: { name: contract.customer.name, ...address },
+        fulfillmentStage: 'Shipped',
+        fulfilledFromLocation: 'Oxford Warehouse',
+        timeline: [
+          { id: 1, kind: 'event', text: `Order placed via ${VITAHEAL_CHANNEL_NAME}`, date: event.date },
+          { id: 2, kind: 'event', text: `Payment of $${total} captured (${contract.paymentMethod})`, date: event.date },
+          { id: 3, kind: 'event', text: `Shipped via UPS — tracking ${tracking}`, date: event.date },
+        ],
+        channelType: 'web_store',
+        channelId: VITAHEAL_CHANNEL_ID,
+      }
+    }))
+}
+
+// ── Trade accounts ───────────────────────────────────────────────────────────
+// Vitaheal also sells to gyms, clinics, pharmacies and shops. A business applies on
+// the storefront; once approved it is in the Wholesale customer group and pays 30%
+// less (its price list is built in demoStores/vitaheal.ts, which knows the store it
+// is installed in). Five made-up applications: two waiting, one waiting on the
+// applicant, one approved and one rejected. The rules are in src/b2b/.
+
+export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
+  enabled: true,
+  // A shop for everyone that also sells to trade: every shopper sees prices.
+  access: 'everyone',
+  defaultGroup: WHOLESALE_GROUP,
+  requiredFields: ['phone', 'taxId'],
+  terms: {
+    version: '2026-12',
+    text: 'Trade accounts are for businesses that resell Vitaheal products or use them with their own clients. Trade prices apply to orders placed while signed in to an approved account. Orders ship once payment has arrived. Products are resold in their original packaging, at a price you choose. We may close a trade account that is no longer used for a business.',
+  },
+  notify: true,
+  reapply: { when: 'after-days', days: 30 },
+  minOrder: 250,
+  bankTransfer: true,
+}
+
+/** What the Wholesale group gets off, as the store's trade price list has it. */
+export const VITAHEAL_TRADE_DISCOUNT_PCT = 30
+
+/** The approved trade buyer. Never the checkout's sample shopper: every test payment signs the tab in as that one. */
+export const VITAHEAL_TRADE_BUYER_EMAIL = 'hannah.whitfield@example.com'
+
+/** Who at Vitaheal reviewed the seeded applications. */
+const TRADE_REVIEWER = 'Maja Lindqvist'
+
+const TRADE_APPLICANTS: Record<'gym' | 'pharmacy' | 'shop' | 'clinic' | 'spa', ApplicationInput> = {
+  gym: {
+    applicant: { email: 'marcus.reed@example.com', firstName: 'Marcus', lastName: 'Reed', phone: '+1 512 555 0142' },
+    business: { legalName: 'Riverbend Strength & Conditioning LLC', tradingName: 'Riverbend Strength', type: 'company', industry: 'Gym or fitness studio', website: 'https://riverbendstrength.example', taxId: '74-5550142' },
+    address: { line1: '1200 East 6th Street', city: 'Austin', region: 'TX', postalCode: '78702', country: 'United States' },
+    expectedMonthlySpend: 'About $1,500',
+    notes: 'We run a 400-member gym and want to stock Electrolytes and Clear Focus at the front desk.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  pharmacy: {
+    applicant: { email: 'priya.nair@example.com', firstName: 'Priya', lastName: 'Nair', phone: '+1 617 555 0178' },
+    business: { legalName: 'Harlow Family Pharmacy Inc.', tradingName: 'Harlow Pharmacy', type: 'company', industry: 'Pharmacy', website: 'https://harlowpharmacy.example', taxId: '04-5550178' },
+    address: { line1: '41 Harlow Street', city: 'Boston', region: 'MA', postalCode: '02118', country: 'United States' },
+    expectedMonthlySpend: 'About $3,000',
+    notes: 'Two pharmacies. We would like Nasal Strips and Daily NAD+ on the counter.',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+  shop: {
+    applicant: { email: 'daniel.okafor@example.com', firstName: 'Daniel', lastName: 'Okafor', phone: '+1 503 555 0119' },
+    business: { legalName: 'Green Pantry Natural Foods', tradingName: 'Green Pantry', type: 'sole-trader', industry: 'Health-food shop', website: '', taxId: '93-5550119' },
+    address: { line1: '2217 Alberta Street', city: 'Portland', region: 'OR', postalCode: '97211', country: 'United States' },
+    expectedMonthlySpend: 'About $600',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  clinic: {
+    applicant: { email: VITAHEAL_TRADE_BUYER_EMAIL, firstName: 'Hannah', lastName: 'Whitfield', phone: '+1 303 555 0164' },
+    business: { legalName: 'Front Range Sports Medicine PLLC', tradingName: 'Front Range Sports Medicine', type: 'company', industry: 'Clinic', website: 'https://frontrangesportsmed.example', taxId: '84-5550164' },
+    address: { line1: '1550 Wewatta Street, Suite 300', city: 'Denver', region: 'CO', postalCode: '80202', country: 'United States' },
+    expectedMonthlySpend: 'About $2,000',
+    notes: 'We recommend Collagen+ and Electrolytes to patients in rehab and would like to sell them at the clinic.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  spa: {
+    applicant: { email: 'sofia.marchetti@example.com', firstName: 'Sofia', lastName: 'Marchetti', phone: '+1 802 555 0131' },
+    business: { legalName: 'Alder House Hotel & Spa LLC', tradingName: 'The Spa at Alder House', type: 'company', industry: 'Hotel or spa', website: 'https://alderhouse.example', taxId: '03-5550131' },
+    address: { line1: '9 Mountain Road', city: 'Stowe', region: 'VT', postalCode: '05672', country: 'United States' },
+    expectedMonthlySpend: 'About $800',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+}
+
+/**
+ * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"),
+ * newest first: two waiting, one waiting on the applicant, one approved, one
+ * rejected without sharing why. Each is made with the rules themselves, so its
+ * timeline reads as if it had happened.
+ */
+export function vitahealTradeApplications(today: string): TradeApplication[] {
+  const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
+    submit(TRADE_APPLICANTS[who], { id: `ta-${1000 + n}`, channelId: VITAHEAL_CHANNEL_ID, termsVersion: VITAHEAL_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  return [
+    applied(1, 'gym', 1, '15:42'),
+    applied(2, 'pharmacy', 3, '10:05'),
+    requestInfo(applied(3, 'shop', 6, '18:20'), 'Thanks for applying. Do you sell online as well as in the shop? If you do, please send us the web address.', TRADE_REVIEWER, at(5, '09:30')),
+    approve(applied(4, 'clinic', 24, '11:15'), {
+      group: WHOLESALE_GROUP,
+      message: 'Welcome to Vitaheal trade. Your trade prices show as soon as you sign in.',
+      note: 'Clinic checked against the state register.',
+    }, TRADE_REVIEWER, at(22, '08:50')),
+    reject(applied(5, 'spa', 15, '13:10'), {
+      reason: 'Could not verify the business',
+      message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
+      shareReason: false,
+    }, TRADE_REVIEWER, at(13, '16:05')),
+  ]
 }
 
 // ── Campaigns ────────────────────────────────────────────────────────────────
@@ -924,9 +1674,9 @@ export const VITAHEAL_CHATBOT: Partial<ChatbotConfig> = {
     {
       id: 2, name: 'Help pages', icon: 'globe', items: 5, meta: 'Added 16 Nov 2026', status: 'Active', enabled: true,
       entries: [
-        { title: 'Delivery times and shipping cost', url: '/page/contact', text: 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50.' },
+        { title: 'Delivery times and shipping cost', url: '/page/contact', text: 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.' },
         { title: 'Which countries we ship to', url: '/policies/terms-of-service', text: 'We ship to the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.' },
-        { title: 'How subscriptions work', url: '/page/about', text: 'A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.' },
+        { title: 'How subscriptions work', url: '/page/about', text: 'A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.' },
         { title: 'Contact and opening hours', url: '/page/contact', text: 'Write to hello@vitaheal.example and we answer within one business day. We are here Monday to Friday, 9 am to 5 pm ET.' },
         { title: 'Where our products are made and tested', url: '/page/about', text: 'Everything is blended and packed in Sweden, and every batch is tested before it ships. Refills come in bags, so one can lasts for years.' },
       ],
@@ -995,7 +1745,7 @@ const NAV: StorefrontChrome['nav'] = [
       feature: {
         image: VITAHEAL_PHOTOS.storyUnwind,
         heading: 'Subscribe and save 20% to 30%',
-        text: 'A fresh pack every month, or a 3-month supply. Skip, pause or cancel anytime.',
+        text: 'A fresh pack every month, or a 3-month supply. Skip or pause anytime.',
         link: { label: 'See subscriptions', href: SUBSCRIPTION_LINK.href },
       },
     },
@@ -1058,6 +1808,8 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
       heading: { label: 'Help', href: '/page/contact' },
       items: [
         { label: 'My subscription', href: '/account' },
+        { label: 'FAQ', href: '/page/faq' },
+        { label: 'Quality and testing', href: '/page/quality' },
         { label: 'Money-back guarantee', href: '/page/money-back-guarantee' },
         { label: 'Refund policy', href: '/policies/refund-policy' },
         { label: 'Subscription terms', href: '/policies/subscription-terms' },
@@ -1088,6 +1840,8 @@ export const VITAHEAL_CHROME: StorefrontChrome = {
     { label: 'Cookies', href: '/page/cookies' },
   ],
   copyright: '© 2026 Vitaheal (demo store). Made in Sweden.',
+  claimBadges: VITAHEAL_CLAIM_BADGES.map((badge) => ({ ...badge })),
+  disclaimer: VITAHEAL_DISCLAIMER,
 }
 
 // ── Navigation menus (store editor › Navigation) ─────────────────────────────
@@ -1144,7 +1898,7 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'page',
     'about',
     'About Vitaheal',
-    '<h2>Made in Sweden, for every day</h2><p>Vitaheal makes a small range of supplements for sleep, focus, hydration and healthy ageing. Each product does one job, and we only keep the ingredients that earn their place.</p><h3>How we work</h3><ul><li>Everything is blended and packed in Sweden.</li><li>Every batch is tested before it ships.</li><li>Refills come in bags, so one can lasts for years.</li></ul><p>Most customers subscribe, which saves 20% on every delivery. You can skip, pause or cancel at any time.</p>',
+    '<h2>Made in Sweden, for every day</h2><p>Vitaheal makes a small range of supplements for sleep, focus, hydration and healthy ageing. Each product does one job, and we only keep the ingredients that earn their place.</p><h3>How we work</h3><ul><li>Everything is blended and packed in Sweden.</li><li>Every batch is tested before it ships.</li><li>Refills come in bags, so one can lasts for years.</li></ul><p>Most customers subscribe, which saves 20% to 30% on every delivery. You can skip a delivery or pause at any time. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p>',
     'Vitaheal makes a small range of supplements in Sweden for sleep, focus, hydration and healthy ageing.',
   ),
   entry(
@@ -1175,11 +1929,26 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     '<h2>How we use cookies</h2><p>We use a small number of cookies. Some are needed for the store to work, such as the one that remembers your cart. Others help us understand how the store is used, and we only set those with your consent.</p><h3>Your choices</h3><p>You can change your mind at any time from the cookie settings link in the footer.</p>',
     'Which cookies the Vitaheal store sets and how to change your choices.',
   ),
+  // One section per claim badge, in the badges' order, each with the badge's id as its anchor (a badge links to it).
+  entry(
+    'page',
+    'quality',
+    'Quality and testing',
+    '<h2>How we make and test our products</h2><p>Every Vitaheal product starts with a short list of ingredients, each in an amount we show on the label. We blend and pack in Sweden and check every batch before it leaves us. These are the badges you will see on our products, and what each one means.</p><h3 id="vegan">Vegan</h3><p>Products marked Vegan contain nothing from animals, capsules included. Collagen+ is made from bovine collagen, so it does not carry this badge.</p><h3 id="third-party-tested">Third-party tested</h3><p>An independent laboratory tests a sample of every batch. It checks that the batch contains what the label says, and tests it for heavy metals and microbes. A batch that does not pass is not sold.</p><h3 id="made-in-sweden">Made in Sweden</h3><p>We blend, fill and pack every product in Sweden, then send it to our US warehouse, which ships your order.</p><h3 id="no-added-sugar">No added sugar</h3><p>Products marked No added sugar have no sugar or syrup added. Where a product tastes sweet, it is sweetened with stevia leaf extract.</p><h3>What is in each product</h3><p>Each product page lists the supplement facts, the other ingredients, how to use it and its warnings. Questions? Read our <a href="/page/faq">FAQ</a> or <a href="/page/contact">write to us</a>.</p>',
+    'How Vitaheal makes and tests its products, and what each badge on them means.',
+  ),
+  entry(
+    'page',
+    'faq',
+    'FAQ',
+    '<h2>Frequently asked questions</h2><h3>Shipping</h3><p><strong>How long does delivery take?</strong> Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days.</p><p><strong>Is shipping free?</strong> Yes, on every order, subscription deliveries included.</p><p><strong>Where do you ship?</strong> To the United States, Canada, the United Kingdom, Australia and New Zealand. Duties and taxes may apply outside the US.</p><h3>Subscriptions</h3><p><strong>How does a subscription work?</strong> Your product arrives at the interval you choose and costs 20% to 30% less than buying it once.</p><p><strong>Can I skip, pause or cancel?</strong> You can skip a delivery or pause at any time from your <a href="/account">account page</a>, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.</p><h3>Returns</h3><p><strong>Can I return a product?</strong> You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label. Read our <a href="/policies/refund-policy">refund policy</a>.</p><p><strong>Is there a guarantee?</strong> Your first order of Unwind has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p><h3>Ingredients</h3><p><strong>Where can I see what is in a product?</strong> Each product page lists its supplement facts, other ingredients, how to use it and its warnings.</p><p><strong>Are your products vegan?</strong> All our powders and capsules are vegan except Collagen+, which is made from bovine collagen. Read how we make and test them on our <a href="/page/quality">Quality and testing</a> page.</p><p><strong>Can I take your products if I am pregnant or take medication?</strong> Please ask your doctor or pharmacist before you start any supplement.</p>',
+    'Answers about shipping, subscriptions, returns and ingredients at Vitaheal.',
+  ),
   entry(
     'policy',
     'refund-policy',
     'Refund policy',
-    '<h2>Refund policy</h2><p>You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label.</p><h3>Refunds</h3><p>We refund to your original payment method within 5 business days of receiving the return.</p><h3>Subscriptions</h3><p>You can cancel a subscription before its next charge date. A delivery that has already been charged can be returned under the same 14-day rule.</p><p>Unwind also has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p>',
+    '<h2>Refund policy</h2><p>You can return unopened products within 14 days of delivery for a full refund. Write to us first and we will send a return label.</p><h3>Refunds</h3><p>We refund to your original payment method within 5 business days of receiving the return.</p><h3>Subscriptions</h3><p>You can cancel a monthly subscription before its next charge date, and a 3-month supply after its third delivery. A delivery that has already been charged can be returned under the same 14-day rule.</p><p>Unwind also has a <a href="/page/money-back-guarantee">30-day money-back guarantee</a>.</p>',
     'How returns and refunds work at Vitaheal.',
   ),
   entry(
@@ -1193,14 +1962,14 @@ export const VITAHEAL_CONTENT: ContentEntry[] = [
     'policy',
     'terms-of-service',
     'Terms of service',
-    '<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. We email you before each renewal.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>',
+    '<h2>Terms of service</h2><p>These terms apply when you buy from this store. Prices are in US dollars.</p><h3>Orders</h3><p>An order is confirmed when you receive our confirmation email. We may cancel an order if a product is out of stock, and we refund it in full if we do.</p><h3>Subscriptions</h3><p>A subscription renews at the interval you chose until you cancel it. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery.</p><h3>Delivery</h3><p>We deliver within 3 to 7 business days. Duties and taxes may apply outside the US.</p>',
     'The terms that apply when you buy from the Vitaheal store.',
   ),
   entry(
     'policy',
     'subscription-terms',
     'Subscription terms',
-    '<h2>Subscription terms</h2><p>These terms apply when you buy a product on a subscription.</p><h3>What you agree to</h3><p>You ask us to send the product, and charge the payment method you used at checkout, at the interval of the plan you chose: every month, or every 3 months for a 3-month supply. The subscription runs until you cancel it.</p><h3>Price</h3><p>A monthly subscription saves 20% and a 3-month supply saves 30% on the product’s price. Prices are in US dollars.</p><h3>Before each renewal</h3><p>We email you before each renewal, so you have time to change it.</p><h3>Skip, pause or cancel</h3><p>You can skip a delivery, pause or cancel from <a href="/account">your account</a>, at any time before the next charge date. A delivery that has already been charged can be returned under our <a href="/policies/refund-policy">refund policy</a>.</p>',
+    '<h2>Subscription terms</h2><p>These terms apply when you buy a product on a subscription.</p><h3>What you agree to</h3><p>You ask us to send the product, and charge the payment method you used at checkout, at the interval of the plan you chose: every month, or every 3 months for a 3-month supply. The subscription runs until you cancel it.</p><h3>Price</h3><p>A monthly subscription saves 20% and a 3-month supply saves 30% on the product’s price. Prices are in US dollars.</p><h3>Before each renewal</h3><p>Your <a href="/account">account page</a> shows each upcoming delivery and its date, so you have time to change it.</p><h3>Skip, pause or cancel</h3><p>You can skip a delivery or pause from <a href="/account">your account</a> at any time before the next charge date. You can cancel a monthly subscription at any time, and a 3-month supply after its third delivery. A delivery that has already been charged can be returned under our <a href="/policies/refund-policy">refund policy</a>.</p>',
     'The terms that apply to a subscription at Vitaheal.',
   ),
   entry(
@@ -1257,9 +2026,8 @@ function productLink(id: number): string {
 
 const HEADER = { menuStyle: 'Inline', sticky: true, colorScheme: 'Light' } as const
 const FOOTER = { showSocial: false, columns: 3, colorScheme: 'Light' } as const
-const SUBSCRIPTION_ROW = 'This product can be bought on a subscription: a monthly delivery saves 20%, and a 3-month supply saves 30%.\n\nWe email you before each renewal. Skip a delivery, pause or cancel from your account at any time before the next charge date.'
-const SHIPPING_AND_RETURNS = 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50.\n\nYou can return unopened products within 14 days of delivery for a full refund.'
-const WARNINGS = 'Do not exceed the recommended daily dose. Food supplements are not a substitute for a varied diet. Keep out of reach of children.\n\nIf you are pregnant, breastfeeding, taking medication or have a medical condition, ask your doctor before use.'
+const SUBSCRIPTION_ROW = 'This product can be bought on a subscription: a monthly delivery saves 20%, and a 3-month supply saves 30%.\n\nYour account page shows each upcoming delivery. Skip a delivery or pause from your account at any time before the next charge date; cancel a monthly subscription at any time, and a 3-month supply after its third delivery.'
+const SHIPPING_AND_RETURNS = 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.\n\nYou can return unopened products within 14 days of delivery for a full refund.'
 /** A row under the product page's buy box that opens and closes. */
 const row = (key: string, settings: Record<string, string | boolean>) => createBlock('collapsible-row', { text: '', open: false, ...settings }, `vitaheal-row-${key}`)
 const header = (template: TemplateType) => createSection('header', { ...HEADER }, `vitaheal-${template}-header`)
@@ -1267,7 +2035,7 @@ const footer = (template: TemplateType) => createSection('footer', { ...FOOTER }
 
 export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
   home: [
-    createSection('announcement-bar', { text: 'Free shipping over $50 · Made in Sweden · 30-day money-back guarantee on Unwind', link: '' }, 'vitaheal-home-announcement'),
+    createSection('announcement-bar', { text: 'Free shipping on every order · Made in Sweden · 30-day money-back guarantee on Unwind', link: '' }, 'vitaheal-home-announcement'),
     header('home'),
     {
       ...createSection('image-banner', {
@@ -1285,7 +2053,7 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         // What the plans save (20% a month, 30% on a 3-month supply), the free-shipping line and
         // the guarantee, as the store's pages state them: the guarantee is Unwind's.
         createBlock('stat', { value: '20–30%', label: 'Saved on a plan' }, 'vitaheal-banner-stat-plans'),
-        createBlock('stat', { value: '$50', label: 'Free shipping over' }, 'vitaheal-banner-stat-shipping'),
+        createBlock('stat', { value: 'Free', label: 'Shipping on every order' }, 'vitaheal-banner-stat-shipping'),
         createBlock('stat', { value: '30 days', label: 'Money back on Unwind' }, 'vitaheal-banner-stat-guarantee'),
       ],
     },
@@ -1316,8 +2084,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       layout: 'Carousel',
     }, 'vitaheal-home-featured'),
     createSection('image-with-text', {
-      heading: 'Unwind helps you switch off, sleep deeply and wake up ready',
-      body: 'One warm cup about an hour before bed. Nothing in it knocks you out; it helps your body do what it already knows how to do.',
+      heading: 'Unwind is made for the hour before bed',
+      body: 'One warm cup about an hour before bed, as part of your evening wind-down. Nothing in it knocks you out.',
       buttonLabel: 'Shop Unwind',
       buttonLink: productLink(2001),
       imageSide: 'Left',
@@ -1333,8 +2101,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       blocks: [
         // Short titles: four sit side by side, and each should fit on one line.
         createBlock('feature', { icon: 'shield-check', title: 'Tested in Sweden', text: 'Every batch, before it ships.', link: '/page/about' }, 'vitaheal-promise-tested'),
-        createBlock('feature', { icon: 'clock', title: 'Subscribe and save', text: '20% to 30% off. Skip or cancel anytime.', link: '/collections/subscription' }, 'vitaheal-promise-subscribe'),
-        createBlock('feature', { icon: 'truck', title: 'Free shipping', text: 'On orders over $50.', link: '' }, 'vitaheal-promise-shipping'),
+        createBlock('feature', { icon: 'clock', title: 'Subscribe and save', text: '20% to 30% off. Skip or pause anytime.', link: '/collections/subscription' }, 'vitaheal-promise-subscribe'),
+        createBlock('feature', { icon: 'truck', title: 'Free shipping', text: 'On every order.', link: '' }, 'vitaheal-promise-shipping'),
         createBlock('feature', { icon: 'rotate-ccw', title: '30-day guarantee', text: 'Money back on your first Unwind.', link: '/page/money-back-guarantee' }, 'vitaheal-promise-guarantee'),
       ],
     },
@@ -1358,7 +2126,7 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         imageRatio: 'Square',
         sizeGuide: false,
         fitment: false,
-        showReviews: false,
+        showReviews: true,
         preselectVariant: true,
         quantity: true,
         stockLine: true,
@@ -1369,16 +2137,23 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         createBlock('purchase-options', {
           style: 'Cards',
           defaultSelection: 'One-time purchase',
-          policyText: 'Skip, pause or cancel anytime.',
+          policyText: 'Skip or pause anytime.',
           termsLink: '/policies/subscription-terms',
           cardBadge: true,
         }, 'vitaheal-purchase-options'),
+        // What a supplement's page has to say, from the product's own label: its facts panel
+        // ("Supplement facts"; a product without one shows its facts as a table, "Product facts"),
+        // other ingredients, how to use it, its warnings and a few questions.
         row('description', { title: 'Description', source: 'description', open: true }),
-        row('facts', { title: 'Product facts', source: 'facts' }),
+        // No title of their own: each row is named for what it shows ("Supplement facts", "How to use").
+        row('facts', { title: '', source: 'facts' }),
+        row('ingredients', { title: '', source: 'ingredients' }),
+        row('directions', { title: '', source: 'directions' }),
         // Only on a product sold on a plan: Nasal Strips and Balance are bought once.
         row('subscription', { title: 'How subscriptions work', source: 'custom', text: SUBSCRIPTION_ROW, plansOnly: true }),
+        row('warnings', { title: '', source: 'warnings' }),
+        row('faq', { title: '', source: 'faq' }),
         row('shipping', { title: 'Shipping and returns', source: 'delivery-returns', text: SHIPPING_AND_RETURNS }),
-        row('warnings', { title: 'Warnings', source: 'custom', text: WARNINGS }),
       ],
     },
     createSection('featured-products', { title: 'You may also like' }, 'vitaheal-product-related'),

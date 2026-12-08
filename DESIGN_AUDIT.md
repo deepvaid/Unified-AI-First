@@ -3948,6 +3948,7 @@ independent checker. The other four demo stores' storefronts were pixel-identica
 - "Words on the left" (Lumos's banner layout) can still be added without a photo; `photoFromBanner` would fix it the
   same way.
 - A "New…" row lists the collection in its own order, not strictly newest first.
+
 ## Da Vinci demo readiness — 2026-11-23
 
 A QA pass on the Da Vinci voice workspace and copilot ahead of a prospect demo, on
@@ -4520,3 +4521,403 @@ whole account now describes one business taking about $480,000 a month.
 
 **As agreed, not changed:** the stores sell clothing and are in Sydney, Melbourne, Auckland,
 Vancouver and New York, while the web shop sells scooters.
+
+## Vitaheal in US dollars, merged into the demo stores — 2026-11-30
+
+`feature/vitaheal-demo-pass` (34e716b4, Vitaheal sells in US dollars) merged into
+`feature/demo-stores-themes`. Seven files conflicted: the base changed code this branch had moved
+into the demo store registry.
+
+- **Breaking (saved browser data):** the per-store slots `products`, `campaigns`, `chatbot`,
+  `conversations` and `subscriptions` are now `.v2` for every demo store, not Vitaheal alone
+  (`keepPerChannel`). A store that took Vitaheal as its theme, or was made from it, saved the kronor
+  seed under its own key, so those are not read again either. `plans`, `merchandising`, `merchandise`,
+  `size-charts`, `themes` and `installed` stay `.v1`.
+- The Vitaheal theme's announcement bar ("Free shipping over $50") now lives in
+  `VITAHEAL_THEME_TEMPLATES` (`vitahealDemo.ts`), where this branch moved the theme.
+- The theme library card says "priced in US dollars". Every demo store now sells in US dollars, so no
+  Apply or Restore dialog says prices change; the rule stays and is tested on made-up facts.
+- The snapshots that pin "the registry changed nothing" were captured again from 34e716b4:
+  `vitaheal-app-head.json` with the capture script, `vitaheal-seed.json` (its store-held parts read
+  from that commit's own stores and equal to the blueprint here), and `wellness-replies.json` (the
+  corpus run on that commit's assistant; 49 of 560 turns read differently). `vitaheal-saved-head.json`
+  keeps its values and moves five keys to `.v2`.
+- `public/storefront/vitaheal/theme.jpg` (the theme library picture) needs no change: it is the
+  store's first screen, which shows no prices. Taken again from the merged build
+  (`node scripts/theme-thumbnails.mjs --only=vitaheal`), it came out byte for byte the same.
+
+## Trade accounts: the back office (commerce fast track, slice C) — 2026-12-06
+
+The merchant's side of trade accounts, on `feature/commerce-fast-track`. The rules are in `src/b2b/`
+and the store is `src/stores/useTradeAccounts.ts`.
+
+- **Routes and views.** `WholesaleApplications` (`/accounts/:accountId/wholesale_applications`, the
+  list archetype) and `WholesaleApplicationDetail` (`…/wholesale_applications/:id`, the detail
+  archetype) in `src/views/Contacts/`; `StoreTradeAccounts` (`…/sales_channels/:channelId/trade_accounts`,
+  the form pattern) in the store editor, listed under Selling in `storeEditorMenu.ts`. All three compose
+  existing `Mp*` components; no new reusable component, so no new story.
+- **`MpStatusChip` gets `type="application"`.** Pending is warning (it waits on the merchant), Info
+  requested is brand (it waits on the applicant), Approved is success, Rejected is danger, Withdrawn and
+  Revoked are neutral. Added to the story's type list and `FullMatrix`.
+- **Sidebar.** "Wholesale Applications" in the CDP group. A nav item can now carry a `badge` (the
+  group already could): here the number of pending applications, on the accent pair
+  (`--accent-default` / `--accent-on`), sized from `component.chip.height.sm`.
+- **Permissions.** One row in the catalog, `commerce.wholesale` (view; edit is assign, note and
+  request info; manage is approve, reject and revoke). MCC Admin has all three, Store Operations view
+  and edit. The pages do not check them yet, like the rest of the prototype.
+- **Orders.** An order's details show the buyer's PO number when it has one. A draft order can be
+  raised on a demo store and becomes that store's order, tagged Wholesale for an approved trade buyer.
+- **Contacts.** An approved buyer's contact carries the Wholesale tag and the company's name. It is
+  brought in line from the saved applications as the app starts and after each change, since contacts
+  are not kept in the browser. `addContact` takes `{ onboarding: false }` for a contact the app makes
+  itself, so the "add contacts" step is not ticked.
+- **Renames and breaking changes:** none. No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser in this step; the applicant is sent no email;
+  the pages do not enforce the new permissions.
+
+## Health and supplements theme on Vitaheal (commerce fast track, slice T) — 2026-12-07
+
+The theme page's must-haves on the Vitaheal store, on `feature/commerce-fast-track`. Vitaheal stays on
+the classic drawing; storefront views remain out of system on purpose (P4-8), so the new CSS uses the
+`--sf-*` theme variables, not Marobase tokens.
+
+- **New optional fields (no renames).** `ProductDetail` gains `supplementFacts`, `ingredients`,
+  `directions`, `warnings`, `faq` and `claimBadges`; `Product` gains `rating` and `reviews`;
+  `StorefrontChrome` gains `claimBadges` and `disclaimer`. The types are in the new
+  `src/storefront/productContent.ts`, with the pure rules that read them (stars, badges, review
+  dates, kit contents and saving). `SubscriptionPlan` gains an optional `variantId` (a plan tied to
+  one variant), and a subscription's line an optional `variantId` and `variantTitle`.
+- **Breaking (saved browser data):** the per-store `products` slot moved from `.v2` to `.v3`, so
+  products saved before these fields are not read again. The slot name is shared, so every store's
+  saved products reset once.
+- **Classic product page.** `StorefrontProduct.vue` now uses `StorefrontVariantPicker` for any product
+  with options (it opens on the lowest-priced variant that can be bought, `cheapestSelection`), a
+  was/now price, and `StorefrontProductRows` in place of the Description block for a product with more
+  than a description, with the store's disclaimer under them. Products with nothing more keep the old
+  Description block, so other classic stores look as before. A kit (`Product.components`) lists its
+  parts and saving.
+- **New storefront components, each with a Product story:** `StorefrontRating` (stars read as one
+  image with their label), `StorefrontClaimBadges` (link chips on `--sf-badge-custom`), and
+  `StorefrontSubscribeSave` (the Subscription collection's explainer; its cancel sentence comes from
+  `cancelTermsText` in `src/subscriptions/plans.ts`, the one place it lives). A story for the existing
+  `StorefrontProductCard` and `StorefrontPurchaseOptions`, and a Supplement story for the rows.
+- **Other classic pages.** The home page draws the store's claim badges as a strip under its first
+  banner, from the badge list, not a new section kind, so the builder's section registry and
+  `themeVars.test.ts` are unchanged and stores without badges look as before. The classic footer prints
+  the store's disclaimer above the copyright. A content page opens at the section a link's `#id`
+  names (`/page/quality#vegan`).
+- **Seed copy.** Vitaheal said "Free shipping over $50", a threshold the checkout never had (it charges
+  no shipping); its announcement, FAQ page and chatbot entry now say shipping is free on every order.
+  The pinned fixtures were updated for that string only: `vitaheal-seed.json`, `vitaheal-app-head.json`
+  (`fresh.chatbot`) and `wellness-replies.json` (the 24 turns that quote it).
+- **Review fixes (same day).** So the plans agree with "free on every order, subscription deliveries
+  included", the Monthly subscription ships free too (`freeShipping: true`), and two seeded reviews
+  stopped contradicting the store (free shipping on the 3-month supply only; a shopper moving a
+  delivery date, which only the merchant can). `vitaheal-seed.json` (`products`, `plans`,
+  `subscriptions`) and `vitaheal-app-head.json` (`fresh.products`, `fresh.plans`, `fresh.contracts`)
+  were taken again for those strings and that flag only.
+- **Price labels as a rule.** The classic page's trade / sale / plain price choice moved out of the SFC
+  into `pagePrice()` in `src/storefront/productPage.ts` (new export, tested): a trade price wins over a
+  sale, and only a product with options shows a "was" price.
+- **Chat.** On Vitaheal the store assistant also answers "What's in Unwind?" and "How do I take it?"
+  from the product's own facts, ingredients and directions (`src/chatbot/supplementAnswers.ts`), and
+  never answers a question across the range or about a plan with the label of the page it is asked
+  on. Behaviour change on the classic drawing: a suggested product with options now links to its page
+  ("Choose options") instead of adding a line with no variant, as the sections drawing already did.
+- **Colour pairing.** The kit box and the Subscribe and save panel mix their fill from the theme's own
+  text and background when no `--sf-surface` is set (the classic drawing sets none), and set the ink.
+- **Checked afterwards (lead, 2026-12-07):** the product page, chat answer, home strip, Subscribe
+  and save explainer and badge anchors were checked in a browser, and Northfold shows none of it.
+  The Vitaheal theme picture (`public/storefront/vitaheal/theme.jpg`) was retaken with
+  `npm run build && node scripts/theme-thumbnails.mjs --only=vitaheal` and now shows the badge strip.
+
+## Subscriptions for BKM (commerce fast track, slice B) — 2026-12-07
+
+What BKM needs from subscriptions on day one, on `feature/commerce-fast-track`. The rules are in
+`src/subscriptions/` (pure, tested); storefront views remain out of system on purpose (P4-8), so their
+new CSS uses the `--sf-*` theme variables, not Marobase tokens.
+
+- **New optional fields.** `SubscriptionPlan.renewals` (per product: `{ sourceProductId, firstUnits?,
+  renewsAs: { productId, variantId?, qty } }`) and `minOrders`; `LinePlan.renewsAs` (the renewal step
+  as bought: product, variant, name, SKU, quantity, price) and `minOrders`; `SubscriptionContract.skipped`
+  and `failure` (`{ reason, attempts, lastAttemptOn, nextRetryOn, product? }`, `product` being the
+  name of what failed, so a swap since does not rename it); `ContractEvent.kind`;
+  `Product.purchaseOption` (`'both' | 'subscription'`) and `hiddenFromStorefront`. The stored status
+  `'Payment failed'` is unchanged whatever the failure's reason.
+- **New modules.** `src/subscriptions/settings.ts` (what a store lets subscribers do themselves,
+  `shopperActions`, `changesClosed`) and `src/subscriptions/orders.ts` (order type, the 30-day
+  upcoming-orders export).
+- **Breaking (saved browser data):** the per-store `plans` slot moved from `.v1` to `.v2` and
+  `subscriptions` from `.v2` to `.v3`; a new `subscription-settings.v1`. The slot names are shared, so
+  every store's saved plans and subscriptions reset once. Products moved from `.v3` to `.v4` too: the
+  new fields are optional, but Vitaheal gained the kit and two refills that its plans and subscribers
+  name, and `.v3` had already been saved on the health and supplements theme's preview.
+- **Breaking (code):** `boughtOnce` (`src/storefront/cart.ts`) returns `{ lines, dropped }`: a line on
+  a plan whose product is sold only on a plan is taken out, not bought once. `renewsAsText`
+  (`plans.ts`) was deleted: nothing drew it; the screens use `renewsAsLine` and `stepLabel`.
+- **Rename:** `contractOfOrder` became `contractsOfOrder` (the rule in `contracts.ts` and the
+  `useSubscriptions` method), returning every subscription an order belongs to. The only caller was
+  `OrderDetail.vue`.
+- **New route and page:** `SubscriptionSettings` (`/commerce/:accountId/subscriptions/settings`, the
+  form pattern) with a Settings item under Subscriptions in the sidebar (AppSidebar is QA-mapped;
+  `qa:export` not re-run here).
+- **Merchant screens** compose existing `Mp*` components: `MpFormDrawer`s for swap product, quantity
+  and address on a subscriber; a Failed renewals tab with reason, attempts and next retry; renewal
+  rules and a minimum in the plan drawer; Sold as and Hide from the storefront in the product editor;
+  a subscription card on the order page; an order-type chip and filter on Sales Orders (not on the POS
+  Transactions page). `MpStatusChip` is unchanged: the reason sits as text beside the chip.
+- **Storefront.** New `StorefrontSubscriptionCard` (Product story, `isolateStorage`), taken out of
+  `StorefrontAccount.vue`; the page keeps one open question across the cards and the message line.
+  Skip now sits beside each of the next three deliveries (the film's click was updated). New optional
+  `renewals` prop on `StorefrontPurchaseOptions` (StarterKit story); the options show whenever a plan
+  is offered, so a product sold only on a plan gets its card. Product page, cart, checkout (line,
+  consent, confirmation) and order page state what later deliveries send and cost. A product link on
+  the order page and the card shows only for a product the store's shoppers see.
+- **Behaviour changes:** a product sold only on a plan is not a trade buyer's to order (no Quick order
+  row, Order again leaves it out, its page says so); the chat's suggestion for it reads "Choose a
+  plan" and opens its page; the chat's Skip follows the store's self-service settings; a renewal held
+  for stock or a removed product reads "On hold" to the shopper.
+- **After review (same day):** a product sold only on a plan is never sold once: with no active plan
+  it has no option and its page says it can't be bought now (`purchaseOptions` returns no option). A
+  trade buyer signing in takes the kit out of the cart, and the cart says why. Moving onto a plan with a
+  minimum takes it on, counted from the move. Changes close only inside the cutoff before a charge
+  date still ahead, so an overdue date (renewals are manual) closes nothing. A shopper's early Order now
+  on a product that can't be sent records no failed renewal. The chat names only the changes the store
+  offers when asked about cancelling. The upcoming-orders export counts held renewals' next tries and
+  overdue charges. The order page's subscription card shows Renews as.
+- **Not done here:** nothing was checked in a browser in this step.
+
+## Themes by industry and trade-only prices (commerce fast track, slice D, step 1) — 2026-12-07
+
+The first part of slice D on `feature/commerce-fast-track`: the theme library filtered by industry, and a
+store that shows its prices to approved trade buyers only. No new store yet (step 2 adds the candy
+wholesaler).
+
+- **Industry.** `DemoStoreBlueprint.industry` (`ThemeIndustry`: health, apparel, automotive, home,
+  outdoor, food), with `THEME_INDUSTRY_LABELS` and `industriesOf` in `src/storefront/demoStores/index.ts`.
+  `card.kind` stays the line the card prints, so `ThemeLibraryCard`, Create sales channel and their
+  tests are unchanged. On the Themes page, `MpFilterTabs` sits inside the Theme library card, between
+  `MpSectionHeader` and the library (outside its flex gap, so the tabs' own bottom margin is the only
+  space), "All" first, one tab per industry present with its count, `controls-id` on the grid, and
+  `MpEmptyState` when a filter shows nothing. The store's own theme, while it can be restored, stays in
+  every filter, so a filter never hides Restore.
+- **Who can see prices and order.** `TradeSettings.access` (`'everyone' | 'approved'`,
+  `TRADE_ACCESS_OPTIONS`), edited on Store › Trade accounts as a radio group in `MpFormField` with a hint
+  that says what shoppers see. One rule, `pricesShownTo` (`src/b2b/settings.ts`), read through
+  `pricesShownOn` and `storefront.trade.pricesShown` (`src/views/Storefront/storefrontTrade.ts`). While
+  it is false: no price, sale mark or Add to cart on either drawing's cards, quick add, product page,
+  search, recommendations or chat cards; no price filter or sort (`withoutPrices`, `listingSorts(page,
+  { prices })` in `facets.ts`); no express buttons, instalment lines or payment marks (footer included);
+  the chat assistant is handed products without prices (`withoutPrice` in `storeAssistant.ts`); the cart
+  and checkout show a note instead. Quick order was already for approved buyers only.
+- **New component:** `StorefrontPricesHidden` (Product story): "Sign in to see prices" and, while the
+  store takes applications, "Apply for a trade account". Out of system on purpose (P4-8).
+- **Renames and breaking changes:** `TradeSettings` gains a required `access`, so code that builds
+  settings must set it (Vitaheal's seed says `'everyone'`). `isTradeSettings` now guards
+  `SavedTradeSettings`, whose `access` is optional, and `savedSettings` reads it as everyone. No
+  saved-data slot moved: settings this browser saved before read back unchanged and are not written
+  again. Every store there is today shows its prices to everyone (tested).
+- **Not done here:** nothing was checked in a browser in this step.
+
+## Hallonvik, a candy wholesaler demo store (commerce fast track, slice D, step 2) — 2026-12-07
+
+The second part of slice D on `feature/commerce-fast-track`: a sixth demo store and theme, **Hallonvik
+Candy (demo)** (`hallonvik-demo`, store #17, blueprint slot 7, industry `food`, card kind "Candy
+wholesale"), built by the recipe in `docs/store-builder/demo-stores.md`. A made-up Swedish candy maker
+selling to US and Canadian retailers in US dollars, trade-only (`TradeSettings.access: 'approved'`). The
+plan's working name, Sockerlund, was dropped after a web check: Sockerbit is a Swedish candy brand sold
+in the US, and the names are too close.
+
+- **Seed:** `src/storefront/hallonvikDemo.ts` and `src/storefront/demoStores/hallonvik.ts`. 18 products,
+  one pack and one variant each: nine pick and mix tubs (2 to 3 kg) and nine cases of bags (16 to 24
+  bags of 80 to 120 g), at trade prices per tub or case. Each has spec rows for article number, a GTIN-13
+  in the GS1 restricted-circulation range (prefix 27) with a correct check digit, case pack, net weight,
+  flavor, dietary, allergens, may contain, ingredients, nutrition per 100 g, shelf life, storage, cases
+  per pallet and origin, and a description ending in the same allergen sentence. Candy type is the
+  Category filter (`facets: 'category,price'`); formats and dietary needs are collections. Pages: About,
+  Export, Questions from retailers (FAQ), Contact, Trade terms, Privacy policy. Two campaigns (ended,
+  scheduled), search synonyms and redirects, a "Goes well with" engine.
+- **Trade:** on, approved buyers only, Wholesale by default, phone and tax ID required, a $500 minimum,
+  bank transfer, 30 days before applying again, no price list (the catalogue prices are trade prices,
+  so no "Trade price" label shows; tested). Five applications: two pending, one info requested, one
+  approved (`clara.holm@example.com`), one rejected with the reason shared.
+- **Pictures:** the products are drawn pack shots; `packShot.ts` gains a `tub` shape for pick and mix
+  (the `box` read as a carton). The home banner and three collection tiles are flat SVG drawings made
+  for this prototype, credited in `public/storefront/hallonvik/CREDITS.md`. `theme.jpg` is not captured
+  yet (`npm run themes:thumbnails -- --only=hallonvik`); its test is skipped until then.
+- **Chat:** a `confectionery` assistant profile (`assistantProfiles.ts`) and `src/chatbot/candyAnswers.ts`:
+  allergens, ingredients, dietary facts, nutrition, case packs, shelf life and article numbers from a
+  product's rows, every allergen answer ending "Always check the label on the case"; the minimum order
+  and how to open a trade account from the store's trade settings, which the chat now hands in as
+  `AssistantContext.trade`; never a price to someone who cannot see prices. `ASSISTANT_KINDS` names it
+  "a candy wholesaler".
+- **Registered:** `DemoStoreId`, `AssistantProfileId`, `DEMO_STORES` (appended), CDP list 907, email
+  content 9006, `SEEDED_LISTING`, `STORES` in `scripts/theme-thumbnails.mjs`. Fonts already loaded
+  (Space Grotesk, Figtree): no new font download.
+- **Tests:** `tests/storefront/hallonvikDemo.test.ts`, `tests/b2b/hallonvikTrade.test.ts`,
+  `tests/chatbot/confectioneryAssistant.test.ts`. Updated: the slot list in
+  `demoStoresInstall.test.ts`, the profile ids in `assistantProfiles.test.ts`, `STORES` in
+  `themeSwap.test.ts`, the industries and the trade pages a store serves in `demoStores.test.ts`, who
+  sees prices in `access.test.ts` and `tradeStorefrontApp.test.ts`, the pending and tagged counts in
+  `tradeAccountsApp.test.ts`, and "no other demo store takes trade accounts" in `vitahealTrade.test.ts`.
+- **Renames and breaking changes:** `PackShape` gains `'tub'`; `AssistantContext` gains an optional
+  `trade`. No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser; the theme thumbnail is not captured; flavor is a
+  spec row and a search word, not a filter (`facets.ts` has no flavor group).
+
+## Slice D complete: themes by industry and a trade-only candy store (commerce fast track, step 3) — 2026-12-07
+
+Slice D on `feature/commerce-fast-track` in one place, with what this last step added. Steps 1 and 2
+are the two entries above.
+
+- **Industry on the blueprint:** `DemoStoreBlueprint.industry` (`ThemeIndustry`), labelled by
+  `THEME_INDUSTRY_LABELS`; `card.kind` is unchanged.
+- **The filter:** `MpFilterTabs` in the Theme library card on Store › Themes, "All" first, one tab per
+  industry with its count, `MpEmptyState` when a tab is empty; the card that offers Restore stays in
+  every tab.
+- **`TradeSettings.access`:** "Who can see prices and order", Everyone (the default, and every store
+  but Hallonvik) or Approved trade buyers only, read everywhere through `pricesShownTo`.
+- **The new store:** Hallonvik Candy (demo), `hallonvik-demo`, a candy wholesaler with prices for
+  approved trade buyers only, under Food and drink.
+- **This step:** the candy store's screens. Its product page splits the spec sheet into two open rows,
+  **Allergens and ingredients** first, then **Specifications**: a `collapsible-row` with source `specs`
+  may name its spec rows in a `labels` setting, and one without shows the rest (`productRows`); with no
+  `labels` anywhere, a store's page is exactly as before. The storefront filters gain **Flavor** and
+  **Dietary** (`FacetKey` `flavor` and `dietary` in `facets.ts`), read from a product's Flavor and
+  Dietary spec rows, so they appear only on a store whose products have them; Hallonvik's grid shows
+  `category,flavor,dietary,price`. A closed trade account on a trade-only store now says the store no
+  longer shows prices, not that usual prices are back (`StorefrontTradeStatus`). The FAQ, the chatbot's
+  knowledge and its caution line now say where the allergens are. Tested: the split, the two filters,
+  Hallonvik's filters with prices hidden and shown, and its approved buyer's quick order (18 rows with
+  their packs), $500 minimum, bank transfer, PO number and Wholesale tag.
+- **Renames and breaking changes:** none renamed. `ListingFilters` gains `flavor` and `dietary`
+  (`emptyFilters` and `parseListingQuery` fill them), and `ListingProduct.detail` an optional `specs`. No
+  saved-data slot moved.
+- **Not done here:** nothing was checked in a browser; the Hallonvik theme thumbnail is still to be
+  captured.
+
+## Slice D review fixes (commerce fast track, step 4) — 2026-12-07
+
+What the review of slice D confirmed, fixed on `feature/commerce-fast-track`.
+
+- **Thumbnail:** `public/storefront/hallonvik/theme.jpg` captured with
+  `npm run themes:thumbnails -- --only=hallonvik`; its test in `demoStores.test.ts` runs again.
+- **Apply, Restore and Create say who sees prices:** `themeFacts` reads the theme's
+  `trade.settings.access`; applying a trade-only theme (Hallonvik) to a store that shows prices to
+  everyone adds "Only approved trade buyers who are signed in see prices and can order; everyone else
+  sees the products without prices." and, when the store has no approved buyer (applications stay with
+  the store), "This store has no approved trade buyer yet, so no one can order until it approves an
+  application." The other way round: "Every shopper sees prices and can order." Restore says "Prices and
+  ordering go back to approved trade buyers only." or "Every shopper sees prices and can order again."
+  when that changes back, and Create sales channel's summary of a Hallonvik copy ends "only approved
+  trade buyers see prices and can order". Tested in `themeSummary.test.ts` and `themeSwap.test.ts`,
+  whose `assertRuns` now also checks the store has the theme's trade settings.
+- **Sold out with prices hidden:** the sections product page says "Sold out" above
+  `StorefrontPricesHidden` when the choice cannot be bought, since Add to cart, its only stock signal,
+  is gone. A `PricesHidden` story on `StorefrontProductMain` renders that branch for the smoke check.
+- **Copy:** Hallonvik's chocolate leaves the warehouse with at least 5 months of its 9 left (it said 4),
+  as the FAQ and the chatbot say "at least half"; tested. The "trade-only prices" change note links to
+  Store › Trade accounts on Hallonvik, where the setting is. `StorefrontPricesHidden`'s docs name
+  Hallonvik as the store that sells this way, and its signed-in story signs in on Hallonvik, which no
+  other story in the file shows, so a sign-in a reload leaves behind cannot reach them.
+- **Tests:** the confectionery chat's no-price check reads the whole reply, not just its text.
+- **Renames and breaking changes:** none renamed. `ThemeFacts` gains `tradeOnly` (required);
+  `StoreFacts` gains optional `tradeOnly` and `tradeBuyers`; `RestoreFacts` gains optional `accessBack`.
+  No saved-data slot moved.
+- **Not done here:** nothing was checked in a browser.
+
+## Whole-branch review fixes (commerce fast track, step 5) — 2026-12-07
+
+What the review of the whole `feature/commerce-fast-track` branch confirmed, fixed in the working tree.
+
+- **Maropay follows other tabs:** `useMaropay` listens for its account's record being saved in
+  another tab and takes it (then projects again; checkout orders are made once). An admin tab opened
+  before the storefront's checkout no longer gives Charge now the checkout's order id and number, nor
+  writes its older record over the storefront's checkouts, and it lists the store's new orders without
+  a reload. A removed record (a reset in another tab) is left alone. Tested in
+  `tests/subscriptions/adminTabOrdersApp.test.ts`.
+- **Change plan quotes what it charges:** `unitPriceOf(product, variantId, currency)` in
+  `src/subscriptions/plans.ts` (the variant the subscriber holds, else the lowest price) is what
+  `changePlan` charges and what the shopper's card and the merchant's drawer quote.
+- **Drafts marked as paid** take ids from 800001 and numbers from #30001, clear of the web seed,
+  Vitaheal's subscription orders, the registers and checkouts (`DRAFT_ORDER_ID_BASE` in
+  `useCommerce.ts`); before, they could take a seeded order's number or a later renewal's id.
+- **Copy:** the What's new note on subscriptions no longer names the prospect (a seed test now reads
+  the change notes too); the Subscribe and save explainer no longer opens by promising cancelling at
+  any time when a plan has a minimum; Vitaheal's FAQ, Terms and two reviews no longer promise a
+  reminder email; Hallonvik's FAQ sends a pallet request to the trade desk, since an order has no
+  field for it; the film says nine products sync.
+- **Candy chat:** "Which candy is vegan?" asked on a product page suggests vegan candy instead of
+  answering about that product.
+- **Trade-only and trade buyers:** a subscription card shows no price and no Order now, Try again,
+  Change plan or quantity while the store hides prices from the shopper; the account page does not
+  send such a shopper to subscribe. The chat offers no "Choose a plan" on a kit to a shopper offered
+  no plan (a trade buyer).
+- **Gating:** CDP › Wholesale Applications needs Commerce (crown and Upgrade to unlock without it, no
+  count), and its two routes have the commerce gate. What's new links a note about a store only in an
+  account that has the store. An order's subscription card shows only on an order with a line on a plan.
+- **Breaking (saved browser data):** the per-store `themes` slot moved from `.v1` to `.v2` and
+  `chatbot` from `.v2` to `.v3`, so a theme or chatbot saved before Vitaheal's home text and knowledge
+  base named the 3-month minimum and free shipping is not read again. Every store's saved themes and
+  chatbot settings reset once. `vitaheal-saved-head.json`'s chatbot key moved to `.v3`.
+- **Renames:** none in code. New export `unitPriceOf` (plans.ts).
+- **Not done here:** nothing was checked in a browser.
+
+### MpListRow links keep their href (2026-12-07)
+
+- **Bug (predates this branch):** `MpListRow` with `to` passed `href: undefined` along with `to`. Vue
+  lets fallthrough attributes win, so that `undefined` replaced the `href` the RouterLink renders: every
+  linked row in the app was an `<a>` with no `href`. A click still navigated (the RouterLink's handler),
+  but the row was not in the tab order and had no link role. Found on the What's new page.
+- **Fix:** `linkAttrs` passes only what the tag needs (`to`, or `href`, or `type="button"`).
+- **Checked in a browser:** What's new rows now carry their `href` (seven linked notes).
+
+### Register sales get ids of their own (2026-12-07)
+
+- **Bug (this branch and #31, already fixed on master in `17ff98e8`):** `addPosOrder` took "highest
+  order id + 1". After a storefront checkout (ids from 900001) the next register sale took the id the
+  following checkout gets, so two orders shared an id; with no checkout yet it took the next id in
+  Vitaheal's seeded subscription-order range (3001-).
+- **Fix:** register sales count up from 100001 (`POS_SALE_ID_BASE`, as master does), clear of the
+  seeded sales (2000-), subscription orders (3001-), drafts (800001-) and checkouts (900001-).
+  Their `POS-` numbers are unchanged. When this branch takes master, keep master's version.
+- **Test:** `tests/pos/posOrderIdsApp.test.ts` (checkout, register sale, checkout: all ids and numbers
+  distinct). Failed before the fix.
+- **Checked in the app:** a card sale on the register became order 100001 (POS-12122), opened from
+  Commerce › Orders. Register sales are still kept in memory only (unchanged), so a full reload drops them.
+
+## Commerce fast track merged with master — 2026-12-08
+
+`feature/fast-track-to-master`: the fast track (the entries from "Vitaheal in US dollars, merged into
+the demo stores" to "Whole-branch review fixes" above) merged with master (the Da Vinci, demo
+readiness and "one business" entries above, the feedback round, Daybloom and fulfilment).
+
+- **Vitaheal:** master's look stays (the Lumos look on the sections drawing, sixteen products, mega
+  menu, promises strip, Purchase options block, plans with delivery options). The fast track's
+  label rows, stars, three reviews, claim badges (to the Quality and testing page), FAQ page and FDA
+  line are drawn on it. Product page rows: Description, the facts ("Supplement facts", or "Product
+  facts" without a panel), Other ingredients, How to use, How subscriptions work (only on products
+  sold on a plan), Warnings, FAQ, Shipping and returns; reviews under the product.
+- **Renamed ids (breaking):** Unwind Starter Kit 2009 → 2017, Unwind Refill 2010 → 2018, Clear Focus
+  Refill 2011 → 2019 (master's sixteen hold 2001-2016). Vitaheal's seeded subscription orders 3001-
+  / #13001- → 700001- / #40001-. Drafts marked as paid take the next web order id and number, as on
+  master; the branch's 800001- / #30001- range for them is gone.
+- **Hallonvik moved to slot 8 (breaking):** products 7001-7018 → 8001-8018, collections 7901-7911 →
+  8901-8911, store #17 → #18 (`2000290-18.uat.maropost.store`), customer list 907 → 908, announcement
+  content 9006 → 9007, trade applications `ta-7001`… → `ta-8001`…. Daybloom keeps slot 7, #17, 907 and
+  9006. The library has seven themes; Vitaheal and Daybloom are under Health and wellness.
+- **Seed:** Vitaheal's `seedVersion` 3 → 4; a browser at seeds 1-3 is seeded again.
+- **Copy:** shipping is free on every order (master's "free shipping over $50" is gone; the hero's
+  figure reads "Free / Shipping on every order"). Nothing promises cancelling at any time on the
+  3-month supply, or an email.
+- **Chatbot profiles:** wellness, apparel, auto-parts, home, supplements (Daybloom), confectionery
+  (Hallonvik).
+- **Film (breaking):** `scripts/demo-video/record.mjs` deleted. `npm run demo:video` builds, then
+  records the film `vitaheal-demo` with `record-film.mjs` (`films/vitaheal-demo.mjs`). Master's later
+  scenes (a plan with delivery options, fulfilment, the theme library with Aurora) are not in it.
+  The films were not recorded again, so they show the fast-track look (classic drawing).
+- **Scroll:** store pages open at their top (`src/router/scroll.ts`, master's file).
+- **Links:** docs point at https://future.maropost.com (master's production deploy) instead of
+  ai-first-maropost.vercel.app and branch previews.
+- **Docs:** `CLAUDE.md`, `demo-stores.md`, `demo-stores-qa.md` (new section M.1-M.9),
+  `bkm-build-tracker.md`, `vitaheal-demo-script.md` (fourteen steps), `hallonvik-demo-script.md`.

@@ -38,6 +38,33 @@ test('a store with a wishlist is told Apply and Restore empty it with the cart',
   assert.ok(restoreSummary(facts).includes('The cart is emptied.'))
 })
 
+test('a trade-only theme says who sees prices, and that a store without an approved buyer has no one who can order; a restore says who sees them again', () => {
+  const hallonvik = factsOf('hallonvik')
+  assert.equal(hallonvik.tradeOnly, true)
+  assert.ok(DEMO_STORES.filter((b) => b.id !== 'hallonvik').every((b) => !factsOf(b.id).tradeOnly))
+  const ONLY_TRADE = 'Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.'
+  const NO_BUYER = 'This store has no approved trade buyer yet, so no one can order until it approves an application.'
+  const torqline: StoreFacts = { name: 'Torqline (demo)', blank: false, products: 20, currency: 'USD', activePlans: 0, runs: null, broughtPlans: 0, subscribers: 0, sizeCharts: 0 }
+  const lines = applySummary(torqline, hallonvik)
+  assert.ok(lines.includes(ONLY_TRADE), lines.join('\n'))
+  assert.ok(lines.includes(NO_BUYER), lines.join('\n'))
+  // A store with an approved buyer of its own keeps someone who can order.
+  assert.ok(applySummary({ ...torqline, tradeBuyers: 1 }, hallonvik).includes(ONLY_TRADE))
+  assert.ok(!applySummary({ ...torqline, tradeBuyers: 1 }, hallonvik).includes(NO_BUYER))
+  // Already trade-only, nothing changes; a theme that shows prices to everyone opens them up again.
+  assert.ok(!applySummary({ ...torqline, tradeOnly: true }, hallonvik).some((line) => line.includes('see prices') || line.includes('sees prices')))
+  assert.ok(applySummary({ ...torqline, tradeOnly: true }, factsOf('northfold')).includes('Every shopper sees prices and can order.'))
+  assert.ok(!applySummary(torqline, factsOf('northfold')).some((line) => line.includes('sees prices')))
+
+  const facts = { original: 'Torqline', applied: 'Hallonvik', plans: 0, subscribers: 0, campaigns: 1, sizeCharts: 0, announcesByEmail: true }
+  assert.ok(restoreSummary({ ...facts, accessBack: 'everyone' }).includes('Every shopper sees prices and can order again.'))
+  assert.ok(restoreSummary({ ...facts, original: 'Hallonvik', applied: 'Northfold', accessBack: 'approved' }).includes('Prices and ordering go back to approved trade buyers only.'))
+  assert.ok(restoreSummary({ ...facts, original: null, accessBack: 'everyone' }).includes('Every shopper sees prices and can order again.'))
+  assert.ok(!restoreSummary(facts).some((line) => line.includes('sees prices') || line.startsWith('Prices and ordering')))
+  assert.match(startSummary(hallonvik), /, priced in US dollars; only approved trade buyers see prices and can order$/)
+  assert.match(startSummary(factsOf('northfold')), /, priced in US dollars$/)
+})
+
 test('the theme facts count what each theme brings', () => {
   const northfold = factsOf('northfold')
   assert.equal(northfold.name, 'Northfold')

@@ -19,6 +19,9 @@ src/storefront/productPage.ts decides which price, "was" price and percent off a
 - **On sale**: the price in the theme's sale colour, the usual price struck through and a "−25%"
   badge. A screen reader hears "Sale price $88.00, Usual price $118.00, 25% off".
 - **From**: the variants differ in price and none is chosen yet.
+- **Trade price** (\`trade\`): what an approved trade buyer sees. "Trade price" over their price, in
+  the usual colour, with the store's usual price struck through and no badge. A screen reader hears
+  "Trade price $68.60, Usual price $98.00".
 
 Out of system on purpose (P4-8): it draws with the store's theme variables, not Marobase tokens.
         `,
@@ -43,4 +46,9 @@ export const OnSale: Story = {
 /** Variants at different prices, none chosen yet. */
 export const FromTheLowest: Story = {
   args: { price: '$34.00', from: true },
+}
+
+/** An approved trade buyer: their price, with the store's usual price struck through. */
+export const TradePrice: Story = {
+  args: { price: '$68.60', compareAt: '$98.00', trade: true },
 }

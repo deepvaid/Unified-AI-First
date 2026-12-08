@@ -78,6 +78,6 @@ test('the sections product page can open on the lowest-priced choice, with a qua
 
 test('Vitaheal is seeded with the block: its fixed plans as cards, the promise, the terms and the badge', () => {
   assert.deepEqual(purchaseOptionsSettings({ templates: VITAHEAL_THEME_TEMPLATES }), {
-    style: 'Cards', subscriptionFirst: false, policyText: 'Skip, pause or cancel anytime.', termsLink: '/policies/subscription-terms', cardBadge: true,
+    style: 'Cards', subscriptionFirst: false, policyText: 'Skip or pause anytime.', termsLink: '/policies/subscription-terms', cardBadge: true,
   })
 })

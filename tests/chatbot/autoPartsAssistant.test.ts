@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ASSISTANT_PROFILES, assistantProfile } from '../../src/chatbot/assistantProfiles.ts'
 import { chatLineVehicle, kindAsked, partByNumber, partsNamed, vehiclesCovered } from '../../src/chatbot/partsAnswers.ts'
-import { NEW_CONVERSATION, assistantProduct, assistantReply } from '../../src/chatbot/storeAssistant.ts'
+import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '../../src/chatbot/storeAssistant.ts'
 import type { AssistantContext, AssistantOrder, AssistantReply, AssistantState, AssistantTurn } from '../../src/chatbot/storeAssistant.ts'
 import { addLine } from '../../src/storefront/cart.ts'
 import type { CartLine } from '../../src/storefront/cart.ts'
@@ -248,6 +248,20 @@ test('“what brake pads fit my car?” lists the pads that fit the chosen vehic
   const batteries = chat(['which batteries fit my 2017 CR-V?'])
   assert.deepEqual(cards(batteries), [4013])
   assert.ok(batteries.replies[0]!.kind === 'products' && batteries.replies[0]!.notes?.[4013] === 'Part # TQ-BAT-3510 · $159.99')
+})
+
+test('on a store that shows prices to approved trade buyers only, everyone else is told what fits and the part number, never a price', () => {
+  const unpriced = ctx({ products: products.map(withoutPrice) })
+  assert.ok(unpriced.products.every((p) => p.price === undefined && (p.variants ?? []).every((v) => v.price === undefined)))
+  const pads = chat(['what brake pads fit my car?'], { ...unpriced, vehicle: F150 })
+  assert.ok(pads.replies[0]!.kind === 'products' && pads.replies[0]!.notes?.[4001] === 'Front or rear')
+  assert.equal(chat(['TQ-BRK-4471'], unpriced).replies[0]!.text, 'Part # TQ-BRK-4471 is the Ceramic Brake Pads, Truck & SUV (Front): in stock.')
+  assert.equal(said('will the beam wiper fit my 2019 F-150?', unpriced).split(' Want me')[0], 'Yes. The All-Season Beam Wiper Blade fits your 2019 Ford F-150. Driver 22 in, passenger 22 in. 22 in: part # TQ-WPR-6022.')
+  // Everything else about a product stays.
+  const { price: _, variants, ...rest } = products[0]!
+  const { variants: strippedVariants, ...strippedRest } = withoutPrice(products[0]!)
+  assert.deepEqual(strippedRest, rest)
+  assert.deepEqual(strippedVariants, variants?.map(({ price: _p, ...v }) => v))
 })
 
 test('a vehicle named in the question is used, and every part that fits a 2019 F-150 is counted', () => {

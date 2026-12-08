@@ -3,7 +3,7 @@ import { reactive, useId } from 'vue'
 import type { FacetGroup, FacetKey, ListingNoun } from '@/storefront/facets'
 
 // The filter panel of a product list on the richer theme drawing: one group per
-// filter the products have (Category, Size, Color, Price, Brand; ./facets.ts),
+// filter the products have (Category, Flavor, Dietary, Size, Color, Price, Brand; ./facets.ts),
 // each a disclosure with real checkboxes, so a filter can be combined, taken
 // off, and reached with Tab and Space. Sizes are boxes like the product page's;
 // colours carry their swatch. Each value says how many products it would list

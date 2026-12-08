@@ -9,7 +9,7 @@ import { browserStorage } from '@/stores/demoKeep'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import type { HideBelow } from '@/composables/useResponsiveTableHeaders'
-import { DEMO_STORES } from '@/storefront/demoStores'
+import { DEMO_STORES, industriesOf } from '@/storefront/demoStores'
 import type { DemoStoreBlueprint } from '@/storefront/demoStores'
 import { readInstalled } from '@/storefront/demoStores/install'
 import { earlierLookMessage } from '@/storefront/demoStores/summary'
@@ -18,6 +18,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -130,6 +131,15 @@ const library = computed<LibraryEntry[]>(() => {
     return { blueprint, action, previewHref: storefrontOf(blueprint.homeChannel) }
   })
 })
+
+// The library filtered by industry: All first, then each industry a theme is filed under.
+// The store's own theme, while it can be restored, stays in every view: a filter never hides Restore.
+const industry = ref('all')
+const industryTabs = computed(() => [
+  { key: 'all', label: 'All', count: DEMO_STORES.length },
+  ...industriesOf(DEMO_STORES).map((entry) => ({ key: entry.industry, label: entry.label, count: entry.count })),
+])
+const shownLibrary = computed(() => library.value.filter((entry) => industry.value === 'all' || entry.blueprint.industry === industry.value || entry.action === 'restore'))
 
 const restoreOpen = ref(false)
 
@@ -287,13 +297,23 @@ function foldedMeta(theme: StoreTheme): string {
           : 'Each theme is a whole demo store: its look, products, pages and campaigns.'"
         :heading-level="2"
       />
+      <!-- Outside the library's gap: the tabs' own bottom margin is the space under them. -->
+      <MpFilterTabs v-model="industry" :tabs="industryTabs" aria-label="Filter themes by industry" controls-id="store-themes-library" />
       <div class="store-themes__library">
         <MpAlert v-if="!canApply" tone="info" live="off">
           Themes from the library can be applied to the demo stores and to web stores made with Create sales channel.
           {{ channel.name }} keeps its own theme, but you can preview each one.
         </MpAlert>
-        <v-row>
-          <v-col v-for="entry in library" :key="entry.blueprint.id" cols="12" sm="6" lg="4" class="d-flex">
+        <MpEmptyState
+          v-if="!shownLibrary.length"
+          id="store-themes-library"
+          icon="palette"
+          title="No themes for this industry yet"
+          description="Choose All to see every theme in the library."
+          :heading-level="3"
+        />
+        <v-row v-else id="store-themes-library">
+          <v-col v-for="entry in shownLibrary" :key="entry.blueprint.id" cols="12" sm="6" lg="4" class="d-flex">
             <ThemeLibraryCard
               class="flex-grow-1"
               :card="entry.blueprint.card"

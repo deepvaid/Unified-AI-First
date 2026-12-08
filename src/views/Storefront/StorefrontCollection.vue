@@ -3,11 +3,13 @@ import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { gridSettings, isNewCollection, storeNoun } from '@/storefront/listing'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontNotFound from './StorefrontNotFound.vue'
 import StorefrontProductCard from './StorefrontProductCard.vue'
 import StorefrontProductListing from './StorefrontProductListing.vue'
+import StorefrontSubscribeSave from './StorefrontSubscribeSave.vue'
 import { STOREFRONT } from './storefrontContext'
 import { collectionByHandle, storefrontProducts } from './storefrontCatalog'
 
@@ -15,9 +17,13 @@ import { collectionByHandle, storefrontProducts } from './storefrontCatalog'
 // On the richer theme drawing (Northfold, Torqline) it is the collection template's product
 // grid: filters, sort and quick add (StorefrontProductListing), with the collection's
 // description from Products › Collections under its title. Every other theme keeps the
-// classic page below, which shows that description too when the collection has one.
-// An empty list says what is on its way in the store's own word: "styles" (Northfold),
-// "parts" (Torqline), else "products" (Vitaheal).
+// classic page below, which shows that description too when the collection has one. On
+// either drawing the store's Subscription collection (`subscription`, the handle its menus,
+// chat and account page link to) explains subscribing above its grid (StorefrontSubscribeSave),
+// from the store's active plans. An approved trade buyer is offered no plans (plansOfferedTo),
+// so they get the grid alone; so does everyone who is not one on a store that shows prices to
+// approved trade buyers only. An empty list says what is on its way in the store's own word:
+// "styles" (Northfold), "parts" (Torqline), else "products" (Vitaheal).
 
 const route = useRoute()
 const storefront = inject(STOREFRONT)!
@@ -34,6 +40,16 @@ const intro = computed(() => {
   return own?.description.trim() ?? ''
 })
 const settings = computed(() => gridSettings(storefront.theme.value?.templates.collection))
+
+const subscriptions = useSubscriptionsStore()
+/** The plans the explainer shows: on the Subscription collection only, the store's active ones, the preselected first. */
+const plans = computed(() => {
+  if (String(route.params.handle ?? '') !== 'subscription' || storefront.trade.buyer.value || !storefront.trade.pricesShown.value) return []
+  const channelId = storefront.channel.value.id
+  return subscriptions.plans
+    .filter((p) => p.channelId === channelId && p.status === 'Active')
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+})
 /** What the store calls what it sells: an empty list has nothing of its own to tell by, so the store's catalogue, else its setup. */
 const noun = computed(() => storeNoun(storefrontProducts(commerce.products, storefront.channel.value.id), {
   sizeCharts: storefront.sizeCharts.value.length > 0,
@@ -57,6 +73,9 @@ const noun = computed(() => storeNoun(storefrontProducts(commerce.products, stor
       :show-new="!isNewCollection(title)"
       :scope="isAll ? '' : title"
     >
+      <template #lead>
+        <StorefrontSubscribeSave :plans="plans" />
+      </template>
       <template #empty>
         <div class="sf-collection-v2__empty">
           <p class="sf-collection-v2__empty-title">Nothing here yet</p>
@@ -75,6 +94,7 @@ const noun = computed(() => storeNoun(storefrontProducts(commerce.products, stor
     <h1 class="sf-page-title sf-collection__title">{{ collection.title }}</h1>
     <p v-if="intro" class="sf-collection__intro">{{ intro }}</p>
     <p class="sf-collection__count sf-muted">{{ collection.products.length }} {{ collection.products.length === 1 ? 'product' : 'products' }}</p>
+    <StorefrontSubscribeSave :plans="plans" />
     <div v-if="collection.products.length" class="sf-grid">
       <StorefrontProductCard v-for="product in collection.products" :key="product.id" :product="product" />
     </div>

@@ -23,6 +23,8 @@ import { collectionsOf, productHandle, storefrontProducts } from './storefrontCa
 // On the richer theme drawing (Northfold, Torqline) the results are a product list
 // like a collection's, with filters, sort and quick add (StorefrontProductListing);
 // its sort starts on the best match. Every other theme keeps the classic page below.
+// On a store that shows prices to approved trade buyers only, everyone else gets the
+// best match alone, with no sort by price, and cards without prices.
 // On a store that sells parts, a part number typed whole ("TQ-BRK-4472", "tqbrk4472")
 // opens its product on that variant; a merchant's redirect for the same words comes first,
 // and a blacklisted part is not found this way either. Its box and hints say so.
@@ -39,7 +41,8 @@ const query = computed(() => {
   return String((Array.isArray(q) ? q[0] : q) ?? '').trim()
 })
 const sort = ref<SearchSort>('relevance')
-const result = computed(() => searchStore(query.value, storefrontProducts(commerce.products, channelId.value), merchandising.searchRulesFor(channelId.value), sort.value))
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
+const result = computed(() => searchStore(query.value, storefrontProducts(commerce.products, channelId.value), merchandising.searchRulesFor(channelId.value), pricesShown.value ? sort.value : 'relevance'))
 const collections = computed(() => collectionsOf(commerce.products, channelId.value))
 
 // A part number, on a store that sells parts: the product it numbers, among those search can find.
@@ -170,7 +173,7 @@ watch(query, (q) => {
         <p class="sf-muted" role="status">
           {{ result.products.length }} {{ result.products.length === 1 ? 'product' : 'products' }}<template v-if="result.alsoSearched.length">, including results for {{ result.alsoSearched.join(' and ') }}</template>
         </p>
-        <label v-if="result.products.length > 1" class="sf-results__sort">
+        <label v-if="result.products.length > 1 && pricesShown" class="sf-results__sort">
           <span class="sf-muted">Sort by</span>
           <select v-model="sort" class="sf-input">
             <option v-for="option in SEARCH_SORTS" :key="option.value" :value="option.value">{{ option.label }}</option>

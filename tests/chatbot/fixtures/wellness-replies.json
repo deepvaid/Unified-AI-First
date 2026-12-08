@@ -79,9 +79,9 @@
  },
  "guest · Where is order #20007? My email is linnea.berg@example.com": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "guest · When is my next delivery?": {
   "says": [
@@ -121,21 +121,21 @@
  },
  "guest · How do subscriptions work?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · Can I cancel anytime?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · Do you offer a subscription?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "guest · I can’t sleep": {
   "says": [
@@ -271,21 +271,21 @@
  },
  "guest · Do you ship to Norway?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · Is shipping free?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · How long does delivery take?": {
   "says": [
-   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on orders over $50."
+   "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
   ],
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "guest · Is Unwind covered by a guarantee?": {
   "says": [
@@ -397,9 +397,9 @@
  },
  "guest · anything under 300 kr?": {
   "says": [
-   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery, pause or cancel at any time from your account page, before the next charge date."
+   "A subscription sends your product at the interval you choose and saves 20% to 30% on every delivery. You can skip a delivery or pause at any time from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
   ],
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -426,10 +426,10 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "signedIn · Where is my order?": {
-  "sha": "1842979998887e9b"
+  "sha": "b41d5e657305aff7"
  },
  "signedIn · Track order 20007": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "signedIn · order #20001": {
   "sha": "5988e416f36f5ec9"
@@ -438,10 +438,10 @@
   "sha": "7991e085f48af055"
  },
  "signedIn · 20007": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "signedIn · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "signedIn · When is my next delivery?": {
   "sha": "3cf2268c06f36f2a"
@@ -462,13 +462,13 @@
   "sha": "3cf2268c06f36f2a"
  },
  "signedIn · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "signedIn · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -537,13 +537,13 @@
   "sha": "5a4eaccb01595650"
  },
  "signedIn · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "signedIn · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -600,7 +600,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "signedIn · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -627,10 +627,10 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "promotion · Where is my order?": {
-  "sha": "1842979998887e9b"
+  "sha": "b41d5e657305aff7"
  },
  "promotion · Track order 20007": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "promotion · order #20001": {
   "sha": "5988e416f36f5ec9"
@@ -639,10 +639,10 @@
   "sha": "7991e085f48af055"
  },
  "promotion · 20007": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "promotion · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "promotion · When is my next delivery?": {
   "sha": "3cf2268c06f36f2a"
@@ -663,13 +663,13 @@
   "sha": "3cf2268c06f36f2a"
  },
  "promotion · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "promotion · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -738,13 +738,13 @@
   "sha": "a9b7f71cab5e9609"
  },
  "promotion · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "promotion · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -801,7 +801,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "promotion · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -864,13 +864,13 @@
   "sha": "6749ce6af145ff4d"
  },
  "nothingYet · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "nothingYet · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -939,13 +939,13 @@
   "sha": "5a4eaccb01595650"
  },
  "nothingYet · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "nothingYet · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1002,7 +1002,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "nothingYet · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -1044,7 +1044,7 @@
   "sha": "88765e16d3f12a36"
  },
  "shoppingOff · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "shoppingOff · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1065,13 +1065,13 @@
   "sha": "86d537a56cd94f01"
  },
  "shoppingOff · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I can’t sleep": {
   "sha": "b8d5af00e8fd12ec"
@@ -1083,7 +1083,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "shoppingOff · I need more focus at work": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I get cramps when I train": {
   "sha": "b8d5af00e8fd12ec"
@@ -1140,13 +1140,13 @@
   "sha": "5a4eaccb01595650"
  },
  "shoppingOff · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "shoppingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1203,7 +1203,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "shoppingOff · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -1266,13 +1266,13 @@
   "sha": "500b9a0f16d97622"
  },
  "trackingOff · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "trackingOff · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -1341,13 +1341,13 @@
   "sha": "5a4eaccb01595650"
  },
  "trackingOff · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "trackingOff · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1404,7 +1404,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "trackingOff · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -1446,7 +1446,7 @@
   "sha": "88765e16d3f12a36"
  },
  "notDemo · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "notDemo · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1467,13 +1467,13 @@
   "sha": "86d537a56cd94f01"
  },
  "notDemo · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "notDemo · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -1542,13 +1542,13 @@
   "sha": "5a4eaccb01595650"
  },
  "notDemo · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "notDemo · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1605,7 +1605,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "notDemo · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Hi": {
   "sha": "72dbd2a5f52318e5"
@@ -1647,7 +1647,7 @@
   "sha": "88765e16d3f12a36"
  },
  "wellnessNamed · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "wellnessNamed · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1668,13 +1668,13 @@
   "sha": "86d537a56cd94f01"
  },
  "wellnessNamed · How do subscriptions work?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Can I cancel anytime?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · Do you offer a subscription?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "wellnessNamed · I can’t sleep": {
   "sha": "f08afca6e7580470"
@@ -1743,13 +1743,13 @@
   "sha": "5a4eaccb01595650"
  },
  "wellnessNamed · Do you ship to Norway?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · Is shipping free?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · How long does delivery take?": {
-  "sha": "a2c287420d378630"
+  "sha": "77579f98708aaf0c"
  },
  "wellnessNamed · Is Unwind covered by a guarantee?": {
   "sha": "9d4911eacdb18c19"
@@ -1806,7 +1806,7 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "wellnessNamed · anything under 300 kr?": {
-  "sha": "68885890f0f991e9"
+  "sha": "8d3898247bdaccb8"
  },
  "chat 0 · Where is my order?": {
   "says": [
@@ -1828,9 +1828,9 @@
  },
  "chat 0.3 · 482913": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us. You have 2 orders with us; this is the latest."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does. You have 2 orders with us; this is the latest."
   ],
-  "sha": "6f0144971b0e12ad"
+  "sha": "d9a7a446c48a710a"
  },
  "chat 0.4 · when is my next delivery?": {
   "says": [
@@ -1864,9 +1864,9 @@
  },
  "chat 2.1 · linnea.berg@example.com": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "059b081569a59066"
+  "sha": "f7dabb7498beef6d"
  },
  "chat 3 · order #99999": {
   "says": [

@@ -52,6 +52,44 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // by ten; the eight `subscriptions` are US people at US addresses, priced in USD. `today`,
 // `photoDir`, `collections`, `themeStyles`, `chrome`, `menus`, `blogSeo`, `plans` and
 // `merchandising` were byte-identical.
+//
+// Recaptured on 2026-12-08, when the fast-track branch (whose own history follows) was merged
+// with the feedback rounds above: the blueprint is master's sixteen products on the Lumos look,
+// plus each product's supplement label where it has one, stars, reviews and claim badges, the
+// Unwind starter kit and its two refills (ids 2017-2019), the renewal rule and the three-order
+// minimum on the 3-month supply, trade accounts, and copy that no longer promises cancelling at
+// any time on the 3-month supply, emails, or free shipping only over $50. The fast-track history:
+//
+// Captured again on 2026-11-30 from commit 34e716b4, where Vitaheal moved from kronor to US dollars:
+// the parts a store holds were read from that commit's own stores and agree with the blueprint here.
+// On 2026-12-07 (the health and supplements theme) `products`, `chrome`, `menus` and `content` were
+// taken again from this blueprint: each product gained its supplement facts, ingredients, directions,
+// warnings, questions, badges, rating and reviews, the chrome the claim badges and the FDA line, and
+// the store the Quality and testing and FAQ pages, linked from the footer's Help column. Nothing
+// else in those parts changed, and every other part still agrees with the copy from 34e716b4.
+// The same day the store stopped promising free shipping over $50, a threshold the checkout never
+// had (it charges no shipping): the home announcement in `theme.templates`, the FAQ page in
+// `content` and the chatbot's delivery entry in `chatbot` now say shipping is free on every order.
+// Those three strings were changed by hand to the blueprint's; nothing else in those parts moved.
+// So that the plans agree with that ("subscription deliveries included"), the Monthly subscription
+// ships free as well: `plans` and `subscriptions` were taken again from this blueprint, and the
+// monthly subscribers' plan line now has freeShipping true. Two reviews in `products` stopped
+// contradicting the store (one said only the 3-month supply ships free, one that a shopper can move
+// a delivery date, which only the merchant can); nothing else in those parts moved.
+// Later on 2026-12-07 (subscriptions for BKM) `products`, `plans`, `subscriptions`, `content`,
+// `chatbot`, `theme.templates`, `collections` and `collectionRecords` were taken again from this
+// blueprint: the store gained the Unwind starter kit (sold only on the 3-month supply) and two refills
+// hidden from the storefront; the 3-month supply renews the kit and Clear Focus as refills and asks
+// for three orders before a shopper can cancel, so every "cancel any time" line in the pages, the
+// home text and the chatbot now names that; the subscribers gained the kit, a renewal held for stock
+// and their failed tries (contracts.ts recordFailure). The Sleep and Subscription counts went up by
+// the kit. Nothing else in those parts moved, and every other part still agrees with the copy above.
+// After review the same day the store stopped promising an email before each renewal, which the
+// prototype never sends: that sentence left the FAQ page and the Terms of service in `content`, and
+// two reviews in `products` that spoke of a reminder email now speak of the account page. Those four
+// strings were changed by hand to the blueprint's; nothing else moved.
+// On 2026-12-08 the home page's Unwind story stopped promising deep sleep: its heading and body in
+// `theme.templates` were changed by hand to the blueprint's; nothing else moved.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */
@@ -127,9 +165,9 @@ const ctx = contextFor(blueprint, other, fixture.today)
 const copy: StoreSnapshot = json(blueprint.build(ctx))
 const text = JSON.stringify(copy)
 
-test('a copy takes the store\'s own id block: products 52001-52016, variants *100, collections 52901-', () => {
+test('a copy takes the store\'s own id block: products 52001-52019, variants *100, collections 52901-', () => {
   assert.equal(ctx.home, false)
-  assert.deepEqual(copy.products.map((p) => p.id), Array.from({ length: 16 }, (_, i) => 52001 + i))
+  assert.deepEqual(copy.products.map((p) => p.id), Array.from({ length: 19 }, (_, i) => 52001 + i))
   for (const p of copy.products) {
     assert.ok(p.id >= INSTALL_ID_FLOOR)
     p.detail!.variantsList.forEach((v, i) => assert.equal(v.id, p.id * 100 + i + 1))
@@ -167,6 +205,20 @@ test('every product link, search pin and plan in a copy points at a product of t
   for (const handle of links) assert.ok(handles.has(handle), `/products/${handle} is a product of the copy`)
   for (const pin of copy.merchandising.searchPins) for (const id of pin.pinnedProductIds) assert.ok(ids.has(Number(id)), `pin ${id}`)
   for (const plan of copy.plans) for (const id of plan.productIds) assert.ok(ids.has(id), `plan product ${id}`)
+  // A renewal rule renews as the copy's own refill, in the copy's own variant; a kit is made of the copy's products.
+  const variants = new Set(copy.products.flatMap((p) => p.detail!.variantsList.map((v) => v.id)))
+  const rules = copy.plans.flatMap((plan) => plan.renewals ?? [])
+  assert.equal(rules.length, 2)
+  for (const rule of rules) {
+    assert.ok(ids.has(rule.sourceProductId), `rule for ${rule.sourceProductId}`)
+    assert.ok(ids.has(rule.renewsAs.productId), `renews as ${rule.renewsAs.productId}`)
+    if (rule.renewsAs.variantId !== undefined) {
+      assert.ok(variants.has(rule.renewsAs.variantId), `variant ${rule.renewsAs.variantId}`)
+      assert.ok(copy.products.find((p) => p.id === rule.renewsAs.productId)!.detail!.variantsList.some((v) => v.id === rule.renewsAs.variantId))
+    }
+  }
+  assert.deepEqual(rules.map((rule) => rule.renewsAs.variantId), [52018 * 100 + 1, undefined])
+  for (const part of copy.products.flatMap((p) => p.components ?? [])) assert.ok(ids.has(part.productId), `kit part ${part.productId}`)
 })
 
 test('apart from ids, channel and links, a copy is the same store', () => {

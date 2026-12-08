@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal } from '@/maropay/money'
 import type { Product } from '@/stores/useCommerce'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
-import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { plansOfferedTo } from './storefrontTrade'
 import { fitLabel } from '@/storefront/fitment'
 import type { FitState } from '@/storefront/fitment'
 import { addsDirectly, cardBadge, cardPhoto, cardPrice, choiceSummary, chosenColor, colorsOf, partNumber, soldOut, stockLine, unbrokenHyphens } from '@/storefront/listing'
@@ -11,6 +12,7 @@ import type { CardStyle } from '@/storefront/listing'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { heartLabel, toggleAnnouncement } from '@/storefront/wishlist'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontRating from './StorefrontRating.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 
@@ -22,7 +24,7 @@ import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 // The name is the card's link, and its hit area covers the whole card; the "+"
 // sits above it as a button of its own (a button inside a link is not valid).
 // When the list is filtered by colour, the card leads with that colour's photo
-// and opens the product page in it.
+// and opens the product page in it. A product with a rating shows its stars under its name.
 //
 // The `Dense` style is a parts card (Torqline): a square photo, the name, the part
 // number, how it fits the shopper's vehicle (fitLabel's words with an icon, never
@@ -51,6 +53,10 @@ import { CATEGORY_ICONS, priceOf, productHandle } from './storefrontCatalog'
 // and a full-width Add to cart at the card's foot (straight in, or quick add when there
 // is a choice to make, as Boxed). No heart: Aurora's card scheme has the wishlist off,
 // and the product page keeps its own heart.
+//
+// On a store that shows prices to approved trade buyers only, everyone else gets each
+// card without its price, its sale mark or its Add to cart (storefront.trade.pricesShown),
+// so quick add never opens either.
 
 const props = withDefaults(defineProps<{
   product: Product
@@ -80,9 +86,20 @@ const emit = defineEmits<{
 }>()
 
 const storefront = inject(STOREFRONT)!
-const subscriptions = useSubscriptionsStore()
+const pricesShown = computed(() => storefront.trade.pricesShown.value)
+/** Add to cart (or the "+") is on the card: the list offers quick add, the product can be bought, and this shopper sees prices. */
+const canAdd = computed(() => props.quickAdd && !out.value && pricesShown.value)
 
-const price = computed(() => cardPrice(props.product))
+/**
+ * The card's price. A product at an approved trade buyer's price (storefrontProducts)
+ * reads "Trade price", with the store's usual price struck through where a sale's
+ * "was" price would be, and carries no sale mark.
+ */
+const price = computed(() => {
+  const card = cardPrice(props.product)
+  const usual = retailPriceFor(props.product, card.price)
+  return usual ? { price: card.price, compareAt: usual, salePercent: undefined, from: card.from, trade: true } : { ...card, trade: false }
+})
 const money = (decimal: string) => storefront.formatMoney(parseDecimal(decimal, storefront.currency.value) ?? priceOf(props.product, storefront.currency.value))
 const colors = computed(() => colorsOf(props.product))
 const color = computed(() => chosenColor(props.product, props.colorKeys))
@@ -90,15 +107,16 @@ const photo = computed(() => cardPhoto(props.product, color.value))
 const out = computed(() => soldOut(props.product))
 const href = computed(() => `/products/${productHandle(props.product)}${color.value ? `?color=${color.value.key}` : ''}`)
 
-/** The store sells the product on a subscription plan. */
-const hasPlans = computed(() => subscriptions.offeredFor(storefront.channel.value.id, props.product.id).length > 0)
-/** One mark on the photo: sold out, else the saving, else "Subscribe available" (when the theme asks), else new. */
+/** The store sells the product on a subscription plan, to this shopper (an approved trade buyer is offered none). */
+const hasPlans = computed(() => plansOfferedTo(storefront.channel.value.id, props.product.id).length > 0)
+/** One mark on the photo: sold out, else the saving (to a shopper who sees prices), else "Subscribe available" (when the theme asks), else new. */
 const badge = computed(() => cardBadge(props.product, {
   showNew: props.showNew,
   subscribe: hasPlans.value && !!purchaseOptionsSettings(storefront.theme.value)?.cardBadge,
+  pricesShown: pricesShown.value,
 }))
-/** Add to cart puts the product straight in the cart; otherwise it opens quick add (a dialog). */
-const direct = computed(() => addsDirectly(props.product, storefront.fitOf(props.product), hasPlans.value))
+/** Add to cart puts the product straight in the cart; otherwise it opens quick add (a dialog). A product on a plan, or sold only on one, opens it. */
+const direct = computed(() => addsDirectly(props.product, storefront.fitOf(props.product), hasPlans.value || props.product.purchaseOption === 'subscription'))
 
 /** Up to four dots, then "+2". */
 const DOTS = 4
@@ -149,9 +167,11 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-fcard__name">
       <StorefrontAnchor :href="href" class="sf-fcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
-    <p class="sf-fcard__price">
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
+    <p v-if="pricesShown" class="sf-fcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-fcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-fcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-fcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -169,7 +189,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-fcard__add"
       :class="{ 'is-added': added }"
@@ -186,9 +206,11 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-bcard__name">
       <StorefrontAnchor :href="href" class="sf-bcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
-    <p class="sf-bcard__price">
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
+    <p v-if="pricesShown" class="sf-bcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-bcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-bcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-bcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -217,7 +239,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-bcard__add"
       :class="{ 'is-added': added }"
@@ -234,6 +256,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-dcard__name">
       <StorefrontAnchor :href="href" class="sf-dcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
     <p v-if="number" class="sf-dcard__number">Part # {{ number }}</p>
     <p v-else-if="choices" class="sf-dcard__number">{{ choices }}</p>
     <p v-if="fit" class="sf-dcard__fit" :class="`sf-dcard__fit--${fit.state}`">
@@ -242,9 +265,10 @@ const framed = computed(() => props.cardStyle === 'Framed')
       <span aria-hidden="true">{{ fit.shown }}</span>
     </p>
     <p class="sf-dcard__stock" :class="`sf-dcard__stock--${stock.level}`">{{ stock.text }}</p>
-    <p class="sf-dcard__price">
+    <p v-if="pricesShown" class="sf-dcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-dcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-dcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-dcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -257,7 +281,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     </div>
 
     <button
-      v-if="quickAdd && !out"
+      v-if="canAdd"
       type="button"
       class="sf-dcard__add"
       :class="{ 'is-added': added }"
@@ -274,10 +298,12 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-lcard__name">
       <StorefrontAnchor :href="href" class="sf-lcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
+    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
 
-    <p class="sf-lcard__price">
+    <p v-if="pricesShown" class="sf-lcard__price">
       <template v-if="price.compareAt">
-        <span class="sf-lcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+        <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+        <span v-else class="sf-lcard__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
         <s class="sf-lcard__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
       </template>
       <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -304,7 +330,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
       <v-icon v-else size="44" class="sf-lcard__placeholder" aria-hidden="true">{{ CATEGORY_ICONS[product.category] ?? 'shirt' }}</v-icon>
       <span v-if="badge" class="sf-lcard__badge" :class="`sf-lcard__badge--${badge.kind}`" :aria-hidden="badge.kind === 'sale' ? 'true' : undefined">{{ badge.text }}</span>
       <button
-        v-if="quickAdd && !out"
+        v-if="canAdd"
         type="button"
         class="sf-lcard__quick"
         :class="{ 'is-added': added }"
@@ -537,6 +563,18 @@ const framed = computed(() => props.cardStyle === 'Framed')
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* An approved trade buyer's price, on every card style: "Trade price" in the muted
+   colour before the price, which keeps the text colour (a sale's colour is for sales). */
+.sf-card-trade {
+  font-weight: 500;
+}
+
+.sf-card-trade__label {
+  color: var(--sf-muted, #66625c);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {

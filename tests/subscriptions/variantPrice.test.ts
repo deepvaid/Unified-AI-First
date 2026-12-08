@@ -95,6 +95,12 @@ test('every demo store’s seeded subscribers are priced and named as before', (
     for (const contract of subscriptions) {
       const product = products.find((p) => p.id === contract.productId)
       assert.ok(product, `${contract.number}'s product`)
+      if (contract.variantTitle) {
+        // Seeded on a choice (Vitaheal's S-1009 started on Clear Focus "Original"): priced at that choice.
+        const variant = product.detail?.variantsList?.find((v) => v.title === contract.variantTitle)
+        assert.equal(contractUnitPrice(product, contract), variant?.price, `${blueprint.id} ${contract.number}`)
+        continue
+      }
       assert.equal(contractUnitPrice(product, contract), lowestPrice(product), `${blueprint.id} ${contract.number}`)
       assert.equal(contract.variantTitle, undefined, `${blueprint.id} ${contract.number} names no variant`)
     }

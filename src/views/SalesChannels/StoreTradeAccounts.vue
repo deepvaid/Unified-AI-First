@@ -1,0 +1,206 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useToast } from '@/composables/useToast'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, copySettings } from '@/b2b/settings'
+import type { OptionalTradeField, TradeSettings } from '@/b2b/settings'
+import { canApplyTheme } from '@/storefront/demoStores'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpFormField from '@/components/MpFormField.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpFormSection from '@/components/MpFormSection.vue'
+
+// Store editor › Trade accounts: whether businesses can apply to buy from this
+// store at trade prices, what the application asks, and what an approved buyer
+// gets. The applications themselves are reviewed in CDP › Wholesale
+// Applications; the prices come from a price list that targets the customer group.
+// "Who can see prices and order" makes a wholesale-only store: everyone else sees the
+// catalogue without prices and is asked to sign in or apply. The rules are in
+// src/b2b/settings.ts.
+
+const route = useRoute()
+const toast = useToast()
+const salesChannels = useSalesChannelsStore()
+const trade = useTradeAccountsStore()
+
+function param(name: string): string {
+  const value = route.params[name]
+  return (Array.isArray(value) ? value[0] : value) ?? ''
+}
+const accountId = computed(() => param('accountId') || '2000290')
+const channelId = computed(() => param('channelId'))
+const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
+// Trade settings are kept for the stores that can take a theme (the demo stores and stores made from one).
+const supported = computed(() => canApplyTheme(channel.value))
+const currency = computed(() => channel.value?.webStore?.currency ?? 'USD')
+
+const FIELD_LABELS: Record<OptionalTradeField, string> = {
+  phone: 'Phone number', tradingName: 'Trading name', industry: 'Industry', website: 'Website', taxId: 'Tax ID',
+}
+
+// The form works on a copy; Save writes it to the store.
+const form = ref<TradeSettings>(copySettings(DEFAULT_TRADE_SETTINGS))
+const tried = ref(false)
+watch(channelId, (id) => {
+  form.value = copySettings(trade.settingsFor(id))
+  tried.value = false
+}, { immediate: true })
+
+const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.defaultGroup])])
+/** What shoppers see with the choice made. */
+const accessHint = computed(() => (form.value.access === 'approved'
+  ? 'Shoppers see your products, pictures and descriptions without prices, and are asked to sign in or apply for a trade account. Only approved trade buyers who are signed in see prices and can order.'
+  : 'Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices.'))
+
+const wholeNumber = (value: unknown, least: number): boolean => Number.isInteger(Number(value)) && String(value).trim() !== '' && Number(value) >= least
+const errors = computed(() => {
+  const found: Partial<Record<'termsText' | 'termsVersion' | 'days' | 'minOrder', string>> = {}
+  if (form.value.enabled && !form.value.terms.text.trim()) found.termsText = 'Write the terms an applicant agrees to.'
+  if (form.value.enabled && !form.value.terms.version.trim()) found.termsVersion = 'Give the terms a version, such as 2026-12.'
+  if (form.value.reapply.when === 'after-days' && !wholeNumber(form.value.reapply.days, 1)) found.days = 'Enter a whole number of days, 1 or more.'
+  if (!wholeNumber(form.value.minOrder, 0)) found.minOrder = 'Enter a whole amount, 0 or more.'
+  return found
+})
+const shown = computed(() => (tried.value ? errors.value : {}))
+
+function save(): void {
+  tried.value = true
+  if (Object.keys(errors.value).length) return
+  const { terms, reapply } = form.value
+  trade.saveSettings(channelId.value, {
+    ...form.value,
+    terms: { text: terms.text.trim(), version: terms.version.trim() },
+    // A wait that is not in use keeps a number the rules can read.
+    reapply: { when: reapply.when, days: wholeNumber(reapply.days, 1) ? Number(reapply.days) : DEFAULT_TRADE_SETTINGS.reapply.days },
+    minOrder: Number(form.value.minOrder),
+  })
+  tried.value = false
+  toast.success(`Trade account settings for ${channel.value?.name ?? 'the store'} are saved.`)
+}
+</script>
+
+<template>
+  <div v-if="channel" class="d-flex flex-column ga-5">
+    <MpPageHeader title="Trade accounts" :subtitle="`Let businesses apply to buy from ${channel.name} at trade prices`">
+      <template #actions>
+        <v-btn variant="outlined" prepend-icon="inbox" class="text-none" :to="{ name: 'WholesaleApplications', params: { accountId } }">View applications</v-btn>
+        <v-btn v-if="supported" color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
+      </template>
+    </MpPageHeader>
+
+    <v-card v-if="!supported" flat border rounded="lg">
+      <MpEmptyState
+        icon="briefcase-business"
+        title="Trade accounts are not available on this store"
+        description="In this prototype they work on the demo stores and on stores made from a theme."
+      />
+    </v-card>
+
+    <v-card v-else flat border rounded="lg" class="mp-card-inset">
+      <MpFormGrid :cols="2">
+        <MpFormSection title="Applications" :heading-level="2" />
+        <v-switch
+          v-model="form.enabled"
+          label="Take trade account applications"
+          hint="Adds a link to the application form in the storefront’s footer and under its sign-in form."
+          persistent-hint
+          class="mp-form-grid__full"
+        />
+        <v-switch
+          v-model="form.notify"
+          label="Notify the team about new applications"
+          hint="A new application shows under the bell in the top bar."
+          persistent-hint
+          class="mp-form-grid__full"
+        />
+        <v-select
+          v-model="form.reapply.when"
+          :items="[...REAPPLY_OPTIONS]"
+          item-title="label"
+          item-value="value"
+          label="A rejected applicant can apply again"
+        />
+        <v-text-field
+          v-if="form.reapply.when === 'after-days'"
+          v-model.number="form.reapply.days"
+          label="Days to wait *"
+          type="number"
+          min="1"
+          suffix="days"
+          :error-messages="shown.days"
+        />
+
+        <MpFormSection title="Application form" :heading-level="2" />
+        <MpFormField
+          label="Also required on the form"
+          hint="Name, email, the business’s legal name and type, and its address are always required."
+          class="mp-form-grid__full"
+        >
+          <div class="d-flex flex-wrap ga-4">
+            <v-checkbox
+              v-for="field in OPTIONAL_TRADE_FIELDS"
+              :key="field"
+              v-model="form.requiredFields"
+              :value="field"
+              :label="FIELD_LABELS[field]"
+            />
+          </div>
+        </MpFormField>
+        <v-textarea
+          v-model="form.terms.text"
+          :label="form.enabled ? 'Trade terms *' : 'Trade terms'"
+          rows="5"
+          placeholder="Trade accounts are for businesses that resell our products."
+          hint="An applicant has to accept these before sending the form."
+          persistent-hint
+          class="mp-form-grid__full"
+          :error-messages="shown.termsText"
+        />
+        <v-text-field
+          v-model="form.terms.version"
+          :label="form.enabled ? 'Terms version *' : 'Terms version'"
+          placeholder="2026-12"
+          hint="Kept on each application with the time the terms were accepted. Change it when the terms change."
+          persistent-hint
+          :error-messages="shown.termsVersion"
+        />
+
+        <MpFormSection title="Approved buyers" :heading-level="2" />
+        <MpFormField label="Who can see prices and order" :hint="accessHint" class="mp-form-grid__full">
+          <template #default="{ labelId, descriptionId }">
+            <v-radio-group v-model="form.access" :aria-labelledby="labelId" :aria-describedby="descriptionId">
+              <v-radio v-for="option in TRADE_ACCESS_OPTIONS" :key="option.value" :value="option.value" :label="option.label" />
+            </v-radio-group>
+          </template>
+        </MpFormField>
+        <v-select
+          v-model="form.defaultGroup"
+          :items="groupOptions"
+          label="Default customer group"
+          hint="An approved buyer joins it unless the reviewer picks another. A price list that targets the group sets their prices."
+          persistent-hint
+        />
+        <v-text-field
+          v-model.number="form.minOrder"
+          label="Minimum order *"
+          type="number"
+          min="0"
+          :suffix="currency"
+          hint="A trade order below this amount cannot be placed. Enter 0 for no minimum."
+          persistent-hint
+          :error-messages="shown.minOrder"
+        />
+        <v-switch
+          v-model="form.bankTransfer"
+          label="Approved buyers can pay by bank transfer"
+          hint="Offered at checkout to approved trade buyers only. The order ships once the money has arrived."
+          persistent-hint
+          class="mp-form-grid__full"
+        />
+      </MpFormGrid>
+    </v-card>
+  </div>
+</template>

@@ -4,12 +4,13 @@ import { fromDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
 import { VITAHEAL_CHANNEL_ID, VITAHEAL_PLANS } from '@/storefront/vitahealDemo'
-import { defaultOptionId, planFromOptions, plansForProduct, purchaseOptions } from '@/subscriptions/plans'
-import type { SubscriptionPlan } from '@/subscriptions/plans'
+import { defaultOptionId, planFromOptions, plansForProduct, purchaseOptions, renewalStep } from '@/subscriptions/plans'
+import type { RenewalStep, SubscriptionPlan } from '@/subscriptions/plans'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
 import { STOREFRONT } from './storefrontContext'
 import type { StorefrontContext } from './storefrontContext'
 import { storefrontFrame } from './storefrontStoryFixtures'
+import { vitaheal, vitahealProduct } from './product/productStoryFixtures'
 
 // A plan sold by delivery options, as Commerce › Subscriptions › Plans saves it.
 const SUBSCRIBE_AND_SAVE: SubscriptionPlan = {
@@ -34,6 +35,27 @@ const fixed = purchaseOptions(fromDecimal('27.99', 'USD'), plansForProduct(VITAH
 const dollars = (amount: Money) => formatStorePrice(amount, 'en-US')
 
 const POLICY = { policyText: 'Pause or cancel any time.', termsHref: 'https://example.com/subscription-terms' }
+
+// Electrolytes: every plan is priced from the flavour chosen on the page.
+const electrolytes = vitahealProduct('Vitaheal Electrolytes')
+const variants = electrolytes.detail!.variantsList
+const electrolytePlans = plansForProduct(vitaheal.plans, electrolytes.channelIds![0]!, electrolytes.id)
+const usd = (decimal: string) => fromDecimal(decimal, 'USD')
+const unitOf = (id: number) => {
+  const variant = variants.find((v) => v.id === id)
+  return variant ? usd(variant.price) : null
+}
+/** Electrolytes' options with the given flavour chosen on the page. */
+const optionsFor = (title: string) => purchaseOptions(usd(variants.find((v) => v.title === title)!.price), electrolytePlans, unitOf)
+
+// The Unwind Starter Kit: sold only on the 3-month supply, one kit first, then three refill bags a delivery.
+const kit = vitahealProduct('Unwind Starter Kit')
+const kitPlans = plansForProduct(vitaheal.plans, kit.channelIds![0]!, kit.id)
+const kitOptions = purchaseOptions(usd(kit.price), kitPlans, undefined, kit.purchaseOption)
+const kitRenewals: Record<string, RenewalStep> = Object.fromEntries(kitPlans.flatMap((plan) => {
+  const step = renewalStep(plan, kit.id, vitaheal.products, 'USD')
+  return step ? [[plan.id, step]] : []
+}))
 
 const meta = {
   title: 'Product/Storefront/StorefrontPurchaseOptions',
@@ -61,6 +83,15 @@ Subscriptions › Plans; how they are laid out is the store theme's **Purchase o
 - \`policyText\`, \`termsHref\` and \`accountHref\` make the line under the options. None of them, no line.
 - Which option is chosen first is the page's call (\`defaultOptionId\`): buying once, unless the
   theme's block puts the subscription first.
+- **Every price follows the variant chosen on the page** (\`purchaseOptions\` in
+  src/subscriptions/plans.ts): a plan tied to one variant is priced from that one.
+- An approved trade buyer is offered no plans, so the page shows no options for them.
+- **A product sold only on a plan** (\`Product.purchaseOption: 'subscription'\`, the Unwind
+  Starter Kit) has no one-time option, and its first plan is chosen when no plan is preselected.
+- **A plan that renews the product as another one** (\`renewals\`, by option id) says what each
+  later delivery sends and costs ("Renews as 3 × Unwind Refill, $83.97 per delivery"), and its own
+  price is the first delivery's. A plan with a minimum number of orders says "3 deliveries minimum,
+  then cancel any time".
 
 Out of system on purpose (P4-8): it draws with the store's theme variables, not Marobase tokens.
         `,
@@ -107,4 +138,14 @@ export const Dropdown: Story = {
 /** Vitaheal's plans of one fixed delivery, with no line under them: as the store shows them without the block. */
 export const FixedDeliveryPlans: Story = {
   args: { options: fixed, modelValue: defaultOptionId(fixed), formatMoney: dollars, policyText: '', termsHref: '' },
+}
+
+/** Electrolytes' Starter Pack chosen on the page: every plan of one fixed delivery is priced from its own price. */
+export const StarterPack: Story = {
+  args: { options: optionsFor('Starter Pack (both flavours)'), modelValue: defaultOptionId(optionsFor('Starter Pack (both flavours)')), formatMoney: dollars, policyText: '', termsHref: '' },
+}
+
+/** The Unwind Starter Kit: sold only on the 3-month supply, so no one-time option. One kit first, then three refill bags each delivery, with a three-order minimum. */
+export const StarterKit: Story = {
+  args: { options: kitOptions, modelValue: defaultOptionId(kitOptions), renewals: kitRenewals, formatMoney: dollars, policyText: '', termsHref: '' },
 }

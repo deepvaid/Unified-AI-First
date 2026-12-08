@@ -26,7 +26,14 @@ const base: AssistantContext = {
   email: null,
   orders: [order(), order({ id: 900001, number: '#20001', date: '2026-11-17', fulfillment: 'Shipped', tracking: '1Z999', items: [{ name: 'Unwind', qty: 2 }] })],
   subscriptions: [subscription(), subscription({ id: 'sub-2', number: 'S-2', status: 'Paused', product: 'Unwind' })],
-  products: vitahealProducts().map((p) => ({ id: p.id, name: p.name, subtitle: p.detail!.subtitle, description: p.detail!.description, collections: p.collections })),
+  // With each supplement's label, as the chat widget hands it in, so the label answers (supplementAnswers.ts) are asked too.
+  // Like the widget, without the refills hidden from the storefront.
+  products: vitahealProducts().filter((p) => !p.hiddenFromStorefront).map((p) => ({
+    id: p.id, name: p.name, subtitle: p.detail!.subtitle, description: p.detail!.description, collections: p.collections,
+    ...(p.detail!.supplementFacts ? { supplementFacts: p.detail!.supplementFacts } : {}),
+    ...(p.detail!.ingredients ? { ingredients: p.detail!.ingredients } : {}),
+    ...(p.detail!.directions ? { directions: p.detail!.directions } : {}),
+  })),
   entries: VITAHEAL_CHATBOT.knowledgeSources!.flatMap((s) => (s.entries ?? []).map((e) => ({ ...e, source: s.name }))),
   shoppingEnabled: true,
   trackingEnabled: true,

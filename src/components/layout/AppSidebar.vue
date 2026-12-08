@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { usePlgStore } from '@/stores/usePlg'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { Crown } from 'lucide-vue-next'
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useMobileNav } from '@/composables/useMobileNav'
@@ -40,7 +41,7 @@ const onboardingTotal = computed(() => onboardingStore.totalCount)
 const onboardingProgress = computed(() => onboardingStore.progress)
 
 // ─── Navigation Structure ────────────────────────────────────
-interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms' }
+interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms'; /** A count beside the title: what waits on the merchant there. */ badge?: string }
 interface NavSubGroup { title: string; isSubGroup: true; items: NavItem[] }
 interface NavGroup {
   title: string
@@ -59,7 +60,7 @@ interface InstalledAppItem {
   route: string
 }
 
-function buildNavGroups(accountId: string): NavGroup[] {
+function buildNavGroups(accountId: string, pendingApplications: number): NavGroup[] {
   const onlineSalesRoute = `/accounts/${accountId}/sales_channels?tab=web_store`
   const offlinePhysicalRoute = `/accounts/${accountId}/sales_channels?tab=offline_store`
 
@@ -106,6 +107,7 @@ function buildNavGroups(accountId: string): NavGroup[] {
         { title: 'Segments', route: `/accounts/${accountId}/segments` },
         { title: 'Contact Fields', route: `/accounts/${accountId}/contact_fields` },
         { title: 'Contact Tags', route: `/accounts/${accountId}/tags` },
+        { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
         { title: 'Relational Tables', route: `/accounts/${accountId}/relational_tables` },
         { title: 'SQL Queries', route: `/accounts/${accountId}/sql_queries` },
         { title: 'Secure Lists', route: `/accounts/${accountId}/secure_lists` },
@@ -188,6 +190,7 @@ function buildNavGroups(accountId: string): NavGroup[] {
           items: [
             { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
             { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
+            { title: 'Settings', route: `/commerce/${accountId}/subscriptions/settings` },
           ],
         },
         {
@@ -344,7 +347,11 @@ const resolvedAccountId = computed(() => {
   const isRealAccount = routeAccountId && accountsStore.accounts.some((a) => a.id === routeAccountId)
   return isRealAccount ? routeAccountId : accountsStore.activeId
 })
-const navGroups = computed(() => buildNavGroups(resolvedAccountId.value))
+// Reading the count also starts the trade accounts store in the admin tab, which is what
+// raises the bell's notification when a business applies in the storefront tab.
+const tradeAccounts = useTradeAccountsStore()
+// An account without Commerce has no store to take applications: its item is locked, with no count.
+const navGroups = computed(() => buildNavGroups(resolvedAccountId.value, accountsStore.hasSubscription('commerce') ? tradeAccounts.pendingCount : 0))
 const flyoutGroup = computed(() =>
   flyoutGroupTitle.value
     ? navGroups.value.find((group) => group.title === flyoutGroupTitle.value) ?? null
@@ -874,6 +881,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               :class="{ 'rail-flyout-item--active': ('route' in item) && routeMatches(item.route) }"
               @click="('route' in item) && activateNavItem(item as NavItem)"
             ><span>{{ ('route' in item) ? item.title : '' }}</span>
+              <span v-if="'route' in item && item.badge" class="rail-flyout-item__badge">{{ item.badge }}</span>
               <Crown v-if="isLocked(group)" :size="12" :stroke-width="1.75" />
               <v-tooltip v-if="'route' in item && isItemLocked(item as NavItem)" location="end" text="Upgrade to unlock">
                 <template #activator="{ props: lockTipProps }">
@@ -990,6 +998,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           @pointerdown="'route' in item && onFlyoutChildPointerDown(item as NavItem, $event)"
           @click.stop="'route' in item && onFlyoutChildClick(item as NavItem)"
         ><span>{{ 'route' in item ? (item as NavItem).title : '' }}</span>
+          <span v-if="'route' in item && item.badge" class="rail-flyout-item__badge">{{ item.badge }}</span>
           <Crown v-if="isLocked(flyoutGroup!)" :size="12" :stroke-width="1.75" />
           <v-tooltip v-if="'route' in item && isItemLocked(item as NavItem)" location="end" text="Upgrade to unlock">
             <template #activator="{ props: lockTipProps }">
@@ -1625,6 +1634,22 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   background: var(--sidebar-active-bg);
   color: var(--sidebar-active-text);
   font-weight: var(--mp-fontWeight-semibold);
+}
+
+.rail-flyout-item__badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--mp-component-chip-height-sm);
+  height: var(--mp-component-chip-height-sm);
+  padding-inline: var(--mp-space-6);
+  border-radius: var(--mp-radius-full);
+  background: var(--accent-default);
+  color: var(--accent-on);
+  font-size: var(--mp-fontSize-11);
+  font-weight: var(--mp-fontWeight-semibold);
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-flyout-item svg {

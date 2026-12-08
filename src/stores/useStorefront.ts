@@ -5,6 +5,7 @@ import type { SalesChannel } from './useSalesChannels'
 import { browserStorage } from './demoKeep'
 import { canApplyTheme } from '@/storefront/demoStores'
 import { currentBlueprintId } from '@/storefront/demoStores/install'
+import type { ClaimBadge } from '@/storefront/productContent'
 
 // The shopper-facing storefront's chrome — header, menus and footer — as the store
 // renders it. Neelam-Store's comes from the UAT crawl (docs/rebuild/neelam-store/
@@ -80,6 +81,11 @@ export interface StorefrontChrome {
   newsletterColumn?: boolean
   /** Links in the footer's bottom row, beside the copyright (legal pages). */
   bottomLinks?: StorefrontLink[]
+  // A health and supplements store (Vitaheal).
+  /** The claims its products may carry, in the order they are shown; a product names its own (`ProductDetail.claimBadges`). */
+  claimBadges?: ClaimBadge[]
+  /** One line under a product's facts and in the footer: the FDA statement a US supplements store prints. */
+  disclaimer?: string
 }
 
 /** What StorefrontPreview takes of a store's chrome beyond its wordmark and menu (previewChromeFor). */

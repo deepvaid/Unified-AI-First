@@ -5,7 +5,7 @@ type Tone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'
 
 const props = withDefaults(defineProps<{
   status: string
-  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'priority' | 'connection' | 'stock' | 'report' | 'general'
+  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'general'
   size?: 'sm' | 'md' | 'lg'
   variant?: 'flat' | 'tonal' | 'outlined'
   showIcon?: boolean
@@ -74,6 +74,11 @@ const toneMap: Record<string, Record<string, Tone>> = {
   // A shopper's subscription: paused is the shopper's choice, payment failed needs someone.
   subscription: {
     active: 'success', paused: 'warning', cancelled: 'neutral', 'payment failed': 'danger',
+  },
+  // A trade account application: pending waits on the merchant, info requested on the applicant.
+  application: {
+    pending: 'warning', 'info requested': 'brand', approved: 'success', rejected: 'danger',
+    withdrawn: 'neutral', revoked: 'neutral',
   },
   coupon: {
     active: 'success', expired: 'neutral', scheduled: 'brand',

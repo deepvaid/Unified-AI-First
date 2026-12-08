@@ -39,6 +39,7 @@ export const DAYBLOOM_BLUEPRINT: DemoStoreBlueprint = {
     description: 'The Aurora look for a supplements store in US dollars: a mega menu by goal and format, subscribe-and-save with a delivery every 1, 2 or 3 months, supplement facts on every product, and promises up front.',
     thumbnail: `${DAYBLOOM_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'health',
   build(ctx) {
     const currency = DAYBLOOM_CHANNEL.webStore!.currency!
     return {

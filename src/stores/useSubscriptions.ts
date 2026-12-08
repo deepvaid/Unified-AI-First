@@ -11,19 +11,24 @@ import { DEMO_STORES, canApplyTheme } from '@/storefront/demoStores'
 import { currentBlueprintId, historyFor, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/subscriptions/contracts'
-import type { ContractActor, ContractOrder, SubscriptionContract } from '@/subscriptions/contracts'
-import { isOnPlan, planRow, plansForProduct } from '@/subscriptions/plans'
-import type { PlanInput, PlanStatus, SubscriptionPlan } from '@/subscriptions/plans'
+import type { ContractActor, ContractAddress, ContractOrder, SubscriptionContract } from '@/subscriptions/contracts'
+import { isOnPlan, planForProduct, planRow, plansForProduct, renewalStep, renewalStepOf, unitPriceOf } from '@/subscriptions/plans'
+import type { PlanInput, PlanStatus, RenewalStep, SubscriptionPlan } from '@/subscriptions/plans'
+import { DEFAULT_SELF_SERVICE, copySelfService, isSelfServiceSettings, shopperActions as shopperActionsFor } from '@/subscriptions/settings'
+import type { SelfServiceSettings } from '@/subscriptions/settings'
 
-// The subscription plans stores sell, and the subscriptions shoppers hold on them.
-// Only demo stores have any (src/storefront/demoStores/): each store's plans and
-// subscriptions are kept in this browser in slots of its own, under the keys
-// Vitaheal always used (`mp.vitaheal-demo.plans.v1`, `subscriptions.v1`).
+// The subscription plans stores sell, the subscriptions shoppers hold on them, and
+// what each store lets its subscribers do themselves. Only demo stores have any
+// (src/storefront/demoStores/): each store's plans, subscriptions and self-service
+// settings are kept in this browser in slots of its own (`plans.v2`,
+// `subscriptions.v3`, `subscription-settings.v1`; Vitaheal's under `mp.vitaheal-demo.`).
 // - Plans come with the theme a store runs. When another theme is applied, the
 //   store's own plans (seeded or made in it) stay listed, switched off, beside the
 //   ones it brings. A restore puts the seeded ones back and removes the others.
 // - Subscriptions are history: applying a theme keeps them; only the store's
 //   "Restore original store" puts them back as seeded.
+// - Self-service settings start as DEFAULT_SELF_SERVICE; applying a theme and a
+//   restore put them back to that.
 // The rules are in src/subscriptions/plans.ts and contracts.ts.
 
 /** Saved plans are only read back when they still look like plans. */
@@ -31,7 +36,7 @@ function isPlanList(value: unknown): value is SubscriptionPlan[] {
   return Array.isArray(value) && value.every((p: Partial<SubscriptionPlan> | null) =>
     !!p && typeof p.id === 'string' && typeof p.channelId === 'string' && typeof p.name === 'string'
     && typeof p.intervalCount === 'number' && typeof p.unitsPerDelivery === 'number' && typeof p.discountPct === 'number'
-    && Array.isArray(p.benefits) && Array.isArray(p.productIds)
+    && Array.isArray(p.benefits) && Array.isArray(p.productIds) && (p.renewals === undefined || Array.isArray(p.renewals))
     && (p.options === undefined || (Array.isArray(p.options) && p.options.every((o) => !!o && typeof o.id === 'string' && typeof o.intervalCount === 'number' && typeof o.discountPct === 'number'))))
 }
 
@@ -39,6 +44,7 @@ const copy = (plan: SubscriptionPlan): SubscriptionPlan => ({
   ...plan,
   benefits: [...plan.benefits],
   productIds: [...plan.productIds],
+  ...(plan.renewals ? { renewals: plan.renewals.map((rule) => ({ ...rule, renewsAs: { ...rule.renewsAs } })) } : {}),
   ...(plan.options ? { options: plan.options.map((option) => ({ ...option })) } : {}),
 })
 
@@ -86,12 +92,19 @@ function broughtPlanIds(channel: InstallChannel): Set<string> {
 /** The subscriptions a store had before the demo: a demo store's own, whatever theme it runs. */
 const seededContracts = (channelId: string): SubscriptionContract[] => historyFor(channelId, today())?.subscriptions ?? []
 
-/** What charging a subscription came to: the renewal's order, or why nothing was taken. */
-export type ChargeResult = { ok: true; order: ContractOrder } | { ok: false; message: string }
+/**
+ * What charging a subscription came to: the renewal's order, or why nothing was
+ * taken. `failed` when the renewal could not be sent (its product is gone or out of
+ * stock) and that was recorded on the subscription as a failed renewal; a shopper's
+ * early Order now records nothing, so it has no `failed`.
+ */
+export type ChargeResult = { ok: true; order: ContractOrder } | { ok: false; message: string; failed?: rules.FailureReason }
 
 export const useSubscriptionsStore = defineStore('subscriptions', () => {
   const plans = ref<SubscriptionPlan[]>([])
   const contracts = ref<SubscriptionContract[]>([])
+  /** What each store lets its subscribers do themselves, by sales channel id. */
+  const selfService = ref<Record<string, SelfServiceSettings>>({})
 
   /** The store's plans as seeded now (inside an action or event: it reads the sales channels store). */
   const reseededPlans = (channelId: string): SubscriptionPlan[] => {
@@ -100,16 +113,25 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   // `null` from another tab: it restored the store or applied a theme, so seed it again.
-  const keptPlans = keepPerChannel('plans', 1, isPlanList, {
+  // v2: plans carry renewal rules and a minimum number of orders (2026-12-07); those saved before are not read again.
+  const keptPlans = keepPerChannel('plans', 2, isPlanList, {
     read: (channelId) => rowsOf(plans.value, channelId),
     take: (channelId, saved) => {
       plans.value = withStoreRows(plans.value, channelId, saved ? rowsOf(saved, channelId) : reseededPlans(channelId))
     },
   })
-  const keptContracts = keepPerChannel('subscriptions', 1, isContractList, {
+  // v2: Vitaheal's subscriptions are in US dollars (2026-11-26); those saved in kronor are not read again.
+  // v3: a subscription keeps its renewal step, its minimum orders and why a renewal failed (2026-12-07); those saved before are not read again.
+  const keptContracts = keepPerChannel('subscriptions', 3, isContractList, {
     read: (channelId) => rowsOf(contracts.value, channelId),
     take: (channelId, saved) => {
       contracts.value = withStoreRows(contracts.value, channelId, saved ? rowsOf(saved, channelId) : seededContracts(channelId))
+    },
+  })
+  const keptSelfService = keepPerChannel('subscription-settings', 1, isSelfServiceSettings, {
+    read: (channelId) => selfServiceFor(channelId),
+    take: (channelId, saved) => {
+      selfService.value[channelId] = copySelfService(saved ?? DEFAULT_SELF_SERVICE)
     },
   })
 
@@ -126,8 +148,10 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     attached.add(channel.id)
     plans.value = withStoreRows(plans.value, channel.id, seededPlans(channel))
     contracts.value = withStoreRows(contracts.value, channel.id, seededContracts(channel.id))
+    selfService.value[channel.id] = copySelfService(DEFAULT_SELF_SERVICE)
     keptPlans.attach(channel.id)
     keptContracts.attach(channel.id)
+    keptSelfService.attach(channel.id)
   }
   for (const channel of SEEDED_DEMO_CHANNELS) attachStore(channel)
 
@@ -175,6 +199,10 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
       keptPlans.clear(channelId)
       keptPlans.adopt(channelId)
     }
+    // What subscribers may do themselves starts again from the defaults.
+    keptSelfService.clear(channelId)
+    selfService.value[channelId] = copySelfService(DEFAULT_SELF_SERVICE)
+    keptSelfService.adopt(channelId)
   }
 
   /** Puts the store's subscriptions back as seeded (contract: restoreDemoHistory, a restore only). */
@@ -185,6 +213,15 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     keptContracts.clear(channelId)
     contracts.value = withStoreRows(contracts.value, channelId, seededContracts(channelId))
     keptContracts.adopt(channelId)
+  }
+
+  /** What a store lets its subscribers do themselves; the defaults for a store that keeps none. */
+  function selfServiceFor(channelId: string): SelfServiceSettings {
+    return selfService.value[channelId] ?? DEFAULT_SELF_SERVICE
+  }
+
+  function saveSelfService(channelId: string, next: SelfServiceSettings): void {
+    selfService.value[channelId] = copySelfService(next)
   }
 
   /** The plans a shopper can pick for a product in a store. */
@@ -251,9 +288,9 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return rules.contractsFor(contracts.value, channelId, email)
   }
 
-  /** The subscription an order started or renewed. */
-  function contractOfOrder(orderId: number): SubscriptionContract | undefined {
-    return rules.contractOfOrder(contracts.value, orderId)
+  /** The subscriptions an order started or renewed: one per line it bought on a plan. */
+  function contractsOfOrder(orderId: number): SubscriptionContract[] {
+    return rules.contractsOfOrder(contracts.value, orderId)
   }
 
   /** Puts a changed copy in place. Returns whether the rule changed anything. */
@@ -267,11 +304,50 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return true
   }
 
+  /** What the shopper may do with a subscription today, under its store's self-service settings. */
+  function shopperActions(contract: SubscriptionContract) {
+    return shopperActionsFor(contract, selfServiceFor(contract.channelId), today())
+  }
+
   const skipNext = (id: string, actor: ContractActor) => change(id, (c) => rules.skipNext(c, today(), actor))
+  /** Skips one of the coming deliveries, chosen by its charge date. */
+  const skipDate = (id: string, date: string, actor: ContractActor) => change(id, (c) => rules.skipDate(c, date, today(), actor))
   const reschedule = (id: string, date: string, actor: ContractActor) => change(id, (c) => rules.reschedule(c, date, today(), actor))
   const pause = (id: string, actor: ContractActor) => change(id, (c) => rules.pause(c, today(), actor))
+  /** Pauses for a number of deliveries (a store that limits a shopper's pause): it starts again by itself. */
+  const pauseFor = (id: string, deliveries: number, actor: ContractActor) => change(id, (c) => rules.pauseFor(c, deliveries, today(), actor))
   const resume = (id: string, actor: ContractActor) => change(id, (c) => rules.resume(c, today(), actor))
   const cancel = (id: string, reason: string, actor: ContractActor) => change(id, (c) => rules.cancel(c, reason, today(), actor))
+  const setQty = (id: string, qty: number, actor: ContractActor) => change(id, (c) => rules.setQty(c, qty, today(), actor))
+  const setAddress = (id: string, address: ContractAddress, actor: ContractActor) => change(id, (c) => rules.setAddress(c, address, today(), actor))
+
+  /** A store's products, hidden ones included: what a renewal can ship. */
+  const storeProducts = (channelId: string) => useCommerceStore().products.filter((p) => p.channelIds?.includes(channelId))
+
+  /**
+   * What each later delivery would send after a swap to another of the store's
+   * products (in `variantId`, when it has a choice): as many as each delivery sends
+   * now, at the plan's discount on its price today. Undefined when the store has no
+   * such product or variant. The Swap product drawer prices its choice with it.
+   */
+  function swapStep(contract: SubscriptionContract, productId: number, variantId: number | undefined): RenewalStep | undefined {
+    const product = storeProducts(contract.channelId).find((p) => p.id === productId)
+    if (!product) return undefined
+    // The discount of the plan it is on; a plan deleted since is no discount.
+    const discountPct = plans.value.find((p) => p.id === contract.plan.id)?.discountPct ?? 0
+    const qty = contract.plan.renewsAs?.qty ?? contract.plan.unitsPerDelivery
+    return renewalStepOf(product, { ...(variantId !== undefined ? { variantId } : {}), qty, discountPct }, contract.currency)
+  }
+
+  /**
+   * The merchant swaps what each later delivery sends (swapStep). Also the fix for
+   * a failed renewal whose product is gone or out of stock; Retry then charges it.
+   */
+  function swapProduct(id: string, productId: number, variantId: number | undefined, actor: ContractActor = 'merchant'): boolean {
+    const contract = contractById(id)
+    const step = contract && swapStep(contract, productId, variantId)
+    return !!step && change(id, (c) => rules.swapProduct(c, step, today(), actor))
+  }
 
   /** The other plans a subscription's product is sold on. */
   function plansToChangeTo(contract: SubscriptionContract): SubscriptionPlan[] {
@@ -279,15 +355,24 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return offeredFor(contract.channelId, contract.productId).filter((p) => p.id !== contract.plan.id)
   }
 
-  /** Moves a subscription to another plan, at that plan's price today for the variant it was bought on. */
+  /**
+   * Moves a subscription to another plan (or one of a plan's delivery options), at that
+   * plan's price for the product today, renewing as the new plan's rule for the product
+   * says. The price is the variant it holds; a subscription saved without one goes by its SKU.
+   */
   function changePlan(id: string, planId: string, actor: ContractActor): boolean {
     const contract = contractById(id)
-    // A plan, or one of a plan's delivery options.
-    const plan = planRow(plans.value, planId)
+    const found = planRow(plans.value, planId)
     const product = useCommerceStore().products.find((p) => p.id === contract?.productId)
-    const unit = contract && product ? parseDecimal(rules.contractUnitPrice(product, contract), contract.currency) : null
-    if (!contract || !plan || !unit) return false
-    return change(id, (c) => rules.changePlan(c, plan, unit, today(), actor))
+    const unit = contract && product
+      ? contract.variantId !== undefined
+        ? unitPriceOf(product, contract.variantId, contract.currency)
+        : parseDecimal(rules.contractUnitPrice(product, contract), contract.currency)
+      : null
+    if (!contract || !found || !product || !unit) return false
+    const plan = planForProduct(found, product.id)
+    const renewal = renewalStep(plan, product.id, storeProducts(contract.channelId), contract.currency)
+    return change(id, (c) => rules.changePlan(c, plan, unit, today(), actor, renewal))
   }
 
   /** A checkout just placed its order: each line bought on a plan starts a subscription. */
@@ -308,6 +393,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
         productId: line.productId ?? products.find((p) => p.sku === line.sku)?.id ?? null,
         line: {
           product: line.product, sku: line.sku, qty: line.qty, price: line.price, plan: line.plan,
+          ...(line.variantId !== undefined ? { variantId: line.variantId } : {}),
           ...(line.variantTitle ? { variantTitle: line.variantTitle } : {}),
         },
         currency: session.amount.currency,
@@ -320,14 +406,28 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   /**
-   * Charges the next delivery now, or retries a failed one, on the saved payment
-   * method. It runs through the store's payment provider like a checkout, so the
-   * renewal is an order in Commerce with a payment of its own.
+   * Charges the next delivery now (the merchant's Charge now, the shopper's Order
+   * now), or retries a failed one, on the saved payment method. It first checks the
+   * product the renewal ships (its renewal step's, else its own): when that is gone
+   * or out of stock nothing is taken, and a failed renewal is recorded with the
+   * reason when the merchant charged it, it was a retry, or the charge was due. A
+   * shopper's early Order now only says why and changes nothing, so it cannot put a
+   * healthy subscription on hold (or let them cancel before the plan's minimum).
+   * Otherwise it runs through the store's payment provider like a checkout,
+   * so the renewal is an order in Commerce, shipping that product, with a payment of its own.
    */
   function chargeNow(id: string, actor: ContractActor = 'merchant'): ChargeResult {
     const contract = contractById(id)
-    if (!contract || !rules.allowedActions(contract).some((a) => a === 'charge' || a === 'retry')) {
+    if (!contract || !rules.allowedActions(contract, actor).some((a) => a === 'charge' || a === 'retry')) {
       return { ok: false, message: 'This subscription can’t be charged in its current state.' }
+    }
+    const { line: { productId, plan, ...line }, blocked } = rules.renewalLine(contract, storeProducts(contract.channelId))
+    if (blocked) {
+      const message = `Nothing was charged: ${rules.failureText({ reason: blocked }, contract)}.`
+      const due = contract.nextChargeOn !== null && contract.nextChargeOn <= today()
+      if (actor !== 'merchant' && contract.status !== 'Payment failed' && !due) return { ok: false, message }
+      change(id, (c) => rules.recordFailure(c, blocked, today(), actor))
+      return { ok: false, failed: blocked, message }
     }
     const maropay = useMaropayStore()
     const started = maropay.startCheckout({
@@ -336,10 +436,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
       flow: 'success',
       amount: rules.chargeAmount(contract),
       customer: { name: contract.customer.name, email: contract.customer.email, ...(contract.customer.address ? { address: { ...contract.customer.address } } : {}) },
-      lineItems: [{
-        product: contract.product, sku: contract.sku, qty: contract.qty, price: contract.price, plan: { ...contract.plan },
-        ...(contract.variantTitle ? { variantTitle: contract.variantTitle } : {}),
-      }],
+      lineItems: [{ ...line, plan, ...(productId !== null ? { productId } : {}) }],
       cardLabel: contract.methodId === 'card' ? contract.paymentMethod : null,
       renewalOf: contract.number,
     })
@@ -355,7 +452,8 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
 
   return {
     plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, attachDemo, reseedDemo, restoreDemoHistory,
-    contracts, contractById, contractsOf, contractOfOrder, plansToChangeTo,
-    skipNext, reschedule, pause, resume, cancel, changePlan, startFromCheckout, chargeNow,
+    selfServiceFor, saveSelfService, shopperActions,
+    contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo,
+    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, chargeNow,
   }
 })

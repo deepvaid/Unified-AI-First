@@ -37,12 +37,14 @@ const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { useChatbotStore } = await import('@/stores/useChatbot')
 const { useSubscriptionsStore } = await import('@/stores/useSubscriptions')
 const { useSizeChartsStore } = await import('@/stores/useSizeCharts')
+const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useStorefrontCartStore } = await import('@/stores/useStorefrontCart')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { DEMO_STORES } = await import('@/storefront/demoStores')
 type DemoStoreId = import('@/storefront/demoStores').DemoStoreId
 const { snapshotFor } = await import('@/storefront/demoStores/install')
 const { CREATED_STORES_KEY } = await import('@/storefront/createdStores')
+const { DEFAULT_TRADE_SETTINGS } = await import('@/b2b/settings')
 const { localDateKey } = await import('@/maropay/model')
 
 const ACCOUNT = '2000290'
@@ -51,6 +53,8 @@ const NF = 'northfold-demo'
 const TQ = 'torqline-demo'
 const LM = 'lumos-demo'
 const AU = 'aurora-demo'
+const DB = 'daybloom-demo'
+const HV = 'hallonvik-demo'
 const GARAGE = 'test-garage'
 const today = () => localDateKey(Date.now())
 
@@ -62,7 +66,8 @@ const savedBrowser = () => Object.fromEntries(keptKeys().map((key) => [key, memo
  * Since Vitaheal's seed version 2 (eight more products, 2026-11-25) a browser's first start
  * seeds Vitaheal again and records the version it holds (useDemoStores reseedStale); a restore
  * clears it and writes it again. It names the theme the store started with: no theme is applied.
- * Vitaheal is at seed 3 since it moved to US dollars (the same day).
+ * Vitaheal is at seed 3 since it moved to US dollars (the same day), and at seed 4 since the
+ * fast-track work was merged in (2026-12-08).
  */
 const VH_SEED = 'mp.vitaheal-demo.installed.v1'
 const seedRecord = () => JSON.parse(memory.get(VH_SEED) ?? 'null') as { blueprintId: string; seedVersion: number } | null
@@ -75,7 +80,7 @@ function startApp(saved: Record<string, string> = {}) {
     channels: useSalesChannelsStore(), commerce: useCommerceStore(), extras: useProductExtrasStore(), themes: useStoreThemesStore(),
     content: useStoreContentStore(), nav: useStoreNavigationStore(), storeCampaigns: useStoreCampaignsStore(), merch: useMerchandisingStore(),
     chatbot: useChatbotStore(), subscriptions: useSubscriptionsStore(), sizeCharts: useSizeChartsStore(), cart: useStorefrontCartStore(),
-    demoStores: useDemoStores(),
+    trade: useTradeAccountsStore(), demoStores: useDemoStores(),
   }
 }
 type App = ReturnType<typeof startApp>
@@ -98,17 +103,20 @@ function storeOf(app: App, channelId: string) {
     plans: app.subscriptions.plans.filter((plan) => plan.channelId === channelId),
     contracts: app.subscriptions.contracts.filter((contract) => contract.channelId === channelId),
     sizeCharts: app.sizeCharts.chartsForChannel(channelId),
+    // A store's price lists name it by id (seeded) or by its sales channel's name (made on the price list form).
+    priceLists: app.extras.pricingConfigurations.filter((p) => (p.channelId ? p.channelId === channelId : !!channel && p.salesChannel === channel.name)),
+    trade: { settings: app.trade.settingsFor(channelId), applications: app.trade.applicationsFor(channelId) },
   })
 }
 
-const STORES = [VH, NF, TQ, LM, AU]
+const STORES = [VH, NF, TQ, LM, AU, DB, HV]
 const everyStoreOf = (app: App, ids = STORES) => Object.fromEntries(ids.map((id) => [id, storeOf(app, id)]))
 
 function createGarage(app: App, theme: DemoStoreId | null = 'torqline', merchandiseConnected = false) {
   return app.demoStores.create(ACCOUNT, { name: 'Test Garage', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected, theme })
 }
 
-/** The store runs `blueprintId` as its snapshot has it: its products, theme, currency and chatbot. */
+/** The store runs `blueprintId` as its snapshot has it: its products, theme, currency, chatbot and trade settings (who sees prices). */
 function assertRuns(app: App, channelId: string, blueprintId: DemoStoreId) {
   const channel = app.channels.channels.find((c) => c.id === channelId)!
   const snapshot = snapshotFor(channel, blueprintId, today())
@@ -118,6 +126,7 @@ function assertRuns(app: App, channelId: string, blueprintId: DemoStoreId) {
   assert.equal(app.themes.themeForChannel(channelId)?.status, 'Published')
   assert.equal(channel.webStore?.currency, snapshot.market.currency)
   assert.equal(app.chatbot.getByChannel(channelId)?.config.assistantProfile, snapshot.chatbot.assistantProfile)
+  assert.deepEqual(plain(app.trade.settingsFor(channelId)), plain(snapshot.trade?.settings ?? DEFAULT_TRADE_SETTINGS), `${channelId} has ${blueprintId}'s trade settings`)
   assert.equal(app.demoStores.blueprintOf(channelId)?.id, blueprintId)
 }
 
@@ -151,7 +160,7 @@ for (const storeId of [...STORES, GARAGE]) {
       // Nothing of the store is kept, but Vitaheal's record of the seed it holds (its own theme, not an applied one).
       const kept = keptKeys().filter((key) => key.includes(`${storeId}.`) && !key.endsWith('created-stores.v1'))
       assert.deepEqual(kept, storeId === VH ? [VH_SEED] : [], keptKeys().join())
-      if (storeId === VH) assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 3])
+      if (storeId === VH) assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
     })
   }
 }
@@ -452,6 +461,26 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   app.channels.connectMerchandising(ACCOUNT, VH)
   assert.ok(app.demoStores.restorePreview(VH)?.lines.includes('Merchandise Cloud is disconnected again, as it was when the store started.'))
   assert.ok(!app.demoStores.applyPreview(VH, 'northfold').some((line) => line.startsWith('Search')))
+})
+
+test('the Apply dialog says Hallonvik shows prices to approved trade buyers only, and whether the store has one; Restore says who sees them again', async () => {
+  const app = startApp()
+  const ONLY_TRADE = 'Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.'
+  const NO_BUYER = 'This store has no approved trade buyer yet, so no one can order until it approves an application.'
+  // Trade applications stay with the store: Torqline has none, Vitaheal an approved buyer of its own.
+  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(ONLY_TRADE))
+  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(NO_BUYER))
+  assert.ok(app.demoStores.applyPreview(VH, 'hallonvik').includes(ONLY_TRADE))
+  assert.ok(!app.demoStores.applyPreview(VH, 'hallonvik').includes(NO_BUYER))
+
+  app.demoStores.apply(TQ, 'hallonvik')
+  await settle()
+  assert.ok(app.demoStores.restorePreview(TQ)?.lines.includes('Every shopper sees prices and can order again.'))
+  assert.ok(app.demoStores.applyPreview(TQ, 'northfold').includes('Every shopper sees prices and can order.'))
+  app.demoStores.apply(HV, 'northfold')
+  await settle()
+  assert.ok(app.demoStores.restorePreview(HV)?.lines.includes('Prices and ordering go back to approved trade buyers only.'))
+  assert.ok(!app.demoStores.restorePreview(VH)?.lines.some((line) => line.includes('see prices') || line.includes('sees prices') || line.startsWith('Prices and ordering')))
 })
 
 // ── The shopper's cart ───────────────────────────────────────────────────────

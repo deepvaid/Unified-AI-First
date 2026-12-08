@@ -123,7 +123,8 @@ here already exists when those slices start.
     including the build prompt's cases: Electrolytes at 279 kr is 223,20 kr monthly and
     3 × 195,30 = 585,90 kr as a 3-month supply, shown as "223 kr" and "586 kr").
   - **Seed:** "3-month supply" (3 units every 3 months, 30% off, free shipping, preselected) and
-    "Monthly subscription" (20% off), on the five products of the Subscription collection.
+    "Monthly subscription" (20% off; free shipping since 2026-12-07, when the store's copy began
+    saying every order ships free), on the five products of the Subscription collection.
   - **Admin:** Commerce › Subscriptions › Plans (`/commerce/:accountId/subscriptions/plans`):
     list, create and edit in a drawer with a live example price, pause, delete. The product editor
     has a read-only "Purchase options" card with a link to the plans. Plans are attached to
@@ -516,6 +517,24 @@ here already exists when those slices start.
   - **Not covered:** Safari and Firefox; a screen reader; a real uploaded product picture (the
     test product used the drawn pack shot); creating a new plan through the drawer (checked up
     to its error messages).
+- **Part 10, US dollars (done, 2026-11-26).** Asked for by sales (Akhilesh): the demo in USD.
+  The human chose a Swedish brand with a US store, at US price points, as on
+  `feature/demo-feedback-round`.
+  - Prices: 399 kr became $39.99 (n9 kr is $n.99); the Starter Pack is $49.99, was $55.98;
+    free shipping starts at $50. `webStore` is USD with no locale, so prices read "$39.99".
+  - The checkout is the US one (Ava Brown, San Francisco); a demo store keeps the typed address
+    on its order whatever its currency (`StorefrontLayout.vue`).
+  - Eight US subscribers (Emma Collins and others, with states); the subscriber page writes a US
+    address as "Minneapolis, MN 55401".
+  - Delivery, shipping, payment and contact copy in the policies, pages and chatbot is a US
+    store's (ET hours, business days, ships to the US, Canada, the UK, Australia, New Zealand).
+  - Saved browser data from the kronor store is not read again: the products, subscriptions,
+    chatbot, conversations and campaigns slots moved to v2. Orders placed before stay as placed.
+  - The film was recorded again in dollars. The kronor rules (whole kronor, the Swedish
+    checkout) stay and are still tested; no store uses them now.
+  - The same ask was built on master the day before, as the feedback round's third follow-up
+    (below). When the fast track was merged with master (2026-12-08) the store kept master's
+    version, and shipping became free on every order (see "Merge with master notes").
 - **Feedback round, part 1: order fulfilment (done, 2026-11-24).** Asked for by Jaspreet after
   the demo was shared ("a view of order fulfillments", so merchants see how orders are
   processed). Branch `feature/demo-feedback-round`. It follows the live Fulfillment pages (UAT,
@@ -857,6 +876,9 @@ here already exists when those slices start.
     what to do when kronor show), `demo-stores.md` ("Vitaheal in US dollars") and
     `demo-stores-qa.md` (the rows that expected kronor, Linnea Berg, Stockholm or PostNord, and
     D.66 for a browser that saved the store in kronor).
+- **Merge with master (2026-12-08).** The commerce fast track (trade accounts, the health and
+  supplements theme, subscriptions for BKM, Hallonvik) was merged with master. See "Merge with
+  master notes" below.
 
 **Sales-demo pass (added 2026-11-16, after the audience was confirmed as sales people showing prospects):**
 
@@ -904,7 +926,121 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
   (`detail.imagesByColor`); "Size M · Sand" on cart, checkout and order lines; product cards with
   colour dots, the sale price and quick add; Buy now.
 - **Still open for Vitaheal (T37):** its product page still sells the lowest-priced variant, and its
-  plans price from it.
+  plans price from it. *Done on 2026-12-07: see "Health and supplements theme notes" below.*
+
+### B2B portal notes (2026-12-06)
+
+A B2B ordering portal prototype exists on the Vitaheal store (branch `feature/commerce-fast-track`).
+It is not one of the slices above and adds no requirement row: the requirements report lists B2B as
+not needed for BKM, while sales say BKM takes trade orders by email and spreadsheet today. That
+question is open with Product.
+
+- **What it covers:** a business applies on the storefront (`/trade/apply`, terms accepted, no
+  password); the team reviews it in CDP › Wholesale Applications (approve with a customer group,
+  reject with a reason that can be shared or not, request info, assign, internal notes, reopen,
+  revoke); the store's own rules are on its Trade accounts page; an approved buyer sees the trade
+  prices of the price list for their group, and is offered no subscription plan (a subscription
+  already in their cart is bought once instead, at their price; the starter kit, sold on a plan
+  only, is taken out, and the cart says why).
+- **Beyond the registration requirements, shown as a proposal:** quick order, order again, a PO
+  number, a minimum order, and bank transfer for approved buyers. A draft order raised on the store
+  for an approved buyer is tagged Wholesale.
+- **Not built:** emails to the applicant and the team, a business-buyer switch on a registration
+  form (the storefront has none), document upload, automatic approval, company accounts with several
+  buyers, and permission checks on the new pages. Not built either: a per-product trade-only flag
+  (Slice D uses store-wide trade-only access instead).
+- **Walkthrough:** "Trade accounts" in [vitaheal-demo-script.md](vitaheal-demo-script.md).
+
+### Health and supplements theme notes (2026-12-07)
+
+The theme page's must-haves on the Vitaheal store (branch `feature/commerce-fast-track`, slice T of
+the fast track). It is not one of the slices above: it takes parts of S4, S5, S6, S11 and S13 for
+Vitaheal on its classic drawing, so those slices stay pending. The rows below say what it changed.
+
+- **Product page (classic drawing):** the variant picker (format, flavour, Starter Pack, with the
+  was price struck through), opening on the lowest-priced variant that can be bought; every plan
+  priced from the chosen variant, and the variant carried into the subscription. Under the buy box,
+  rows for the description, supplement facts (a real table), other ingredients, how to use,
+  warnings and FAQ, with the store's FDA statement under them. Stars and claim badges under the
+  title; three reviews under the product.
+- **Product content:** optional fields on a product (facts, other ingredients, directions,
+  warnings, FAQ, claim badges, rating, reviews), seeded for the eight products. There is no admin
+  form for them yet: they come from the seed only.
+- **Store:** four generic claim badges (Vegan, Third-party tested, Made in Sweden, No added sugar),
+  shown on cards, the product page and as a strip under the home banner, each linking to its
+  section of a new Quality and testing page; a FAQ page; both in the footer's Help column, with the
+  FDA statement above the copyright.
+- **Subscribe and save:** the Subscription collection explains subscribing above its grid: what
+  each active plan saves, three steps, and the cancel terms (`cancelTermsText`, one function, so the
+  minimum-orders rule changes it once).
+- **Kits:** a product with components shows what is in it and what it saves on its page and card.
+  No Vitaheal product is a kit yet. *Since subscriptions for BKM (below), the Unwind Starter Kit is one.*
+- **Shipping copy:** the store said "Free shipping over $50" in its announcement, chatbot and FAQ,
+  but the checkout charges no shipping at all (P09). The copy now says shipping is free on every
+  order, both plans carry the "Free shipping" badge, and no review says otherwise. Rates and a
+  free-shipping threshold wait for S10.
+- **Not built:** the cart drawer (T04), a free-shipping progress bar, a subscribe switch on cart
+  lines, the sticky add-to-cart bar (T45), review requests, moderation, photos and filters (P17),
+  a searchable FAQ, lab reports or certificates to download, per-serving and EU prior prices, and
+  the NEW and trial badges (T36).
+
+### Subscriptions for BKM notes (2026-12-07)
+
+What BKM needs from subscriptions on day one, on the Vitaheal store (branch
+`feature/commerce-fast-track`, slice B of the fast track). Like the theme notes above, it takes
+parts of S7 and S8 without finishing either, so both stay pending; the rows below say what changed.
+
+- **Plans:** a shared plan can renew a product as another one (the Unwind Starter Kit, then three
+  Unwind refill bags; Clear Focus, then three refill pouches) and ask for a number of orders before
+  a shopper can cancel (three on the 3-month supply). The renewal is priced from the product it
+  sends, less the plan's discount, and saved on the cart line, the order line and the subscription,
+  so a later edit of the plan does not change an existing subscriber.
+- **Products:** "Subscription only" (the kit has no one-time price) and "Hide from the storefront"
+  (the refills, which only renewals send) in the product editor.
+- **Merchant:** swap product, change quantity and delivery address on a subscriber; Charge now
+  checks the product and its stock first; a Failed renewals tab with the reason, tries and next
+  retry; an export of the next 30 days of renewal orders by product; a subscription card on the
+  order page; an order type on Sales Orders; Commerce › Subscriptions › Settings for what
+  shoppers change themselves.
+- **Shopper:** the product page, cart, checkout, confirmation, order page and account say what each
+  later delivery sends and costs; the account's subscription card has the next three deliveries
+  with Skip, Order now, quantity and address, and holds Cancel back until the minimum; the chat's
+  Skip follows the store's settings and a held renewal is worded by its reason.
+- **Seed:** the kit and two refills (one out of stock), nine subscribers including one on the kit,
+  one past the 3-month supply's third order, a declined card and a renewal held for stock, and four
+  orders behind two of them.
+- **Not built:** a scheduler (renewals are charged by Charge now), retries that run by themselves,
+  emails and texts (P05), the shopper changing the product or the payment method, rule versions.
+- **Walkthrough:** "Subscriptions for BKM" in [vitaheal-demo-script.md](vitaheal-demo-script.md).
+
+### Merge with master notes (2026-12-08)
+
+The fast track (`feature/commerce-fast-track`) was merged with master on
+`feature/fast-track-to-master`. Where the two differed:
+
+- **Look:** Vitaheal keeps master's: the Lumos look on the sections drawing, the sixteen products
+  (2001-2016), the mega menu, the promises strip and the Purchase options block, with plans with
+  delivery options. The health and supplements theme sits on top of it: each product's label where
+  it has one, stars, three reviews, claim badges linking to the Quality and testing page, a FAQ
+  page and the FDA line. The product page rows are Description, the facts ("Supplement facts", or
+  "Product facts" without a panel), Other ingredients, How to use, How subscriptions work (only on
+  products sold on a plan), Warnings, FAQ, Shipping and returns. The home page has no claim-badge
+  strip and the footer no FDA line: the sections drawing does not draw them.
+- **Ids:** the Unwind Starter Kit and its refills are 2017 (kit), 2018 (Unwind Refill) and 2019
+  (Clear Focus Refill), after the sixteen; they were 2009-2011 on the branch. Seeded subscription
+  orders are ids from 700001 and numbers from #40001, clear of master's generated web orders (ids
+  under 100000, numbers from #10000), the registers (100000 and up) and checkouts (900001 and up,
+  #20001 and up). Drafts marked as paid take the next web order id and number, as on master.
+- **Seed:** Vitaheal's seed version is 4, so a browser at seed 1, 2 or 3 is seeded again.
+- **Copy:** shipping is free on every order (master's "free shipping over $50" is gone); nothing
+  promises cancelling at any time on the 3-month supply, or an email.
+- **Stores:** master's Daybloom keeps slot 7 (store #17). Hallonvik moved to slot 8: products
+  8001-8018, collections 8901-8911, store #18, customer list 908, announcement content 9007. The
+  theme library has seven themes; Vitaheal and Daybloom are under Health and wellness.
+- **Film:** `npm run demo:video` records the film `vitaheal-demo`
+  (`scripts/demo-video/films/vitaheal-demo.mjs`, with `record-film.mjs`); `record.mjs` is gone.
+  Master's later scenes (a plan with delivery options, fulfilment, the theme library with Aurora)
+  are not in it. The films were not recorded again after the merge, so they show the classic look.
 
 ## Requirements
 
@@ -929,7 +1065,7 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
 | T17 | Contact page | S13 | not started | Contact page seeded as plain content |
 | T18 | Policy pages | S0 | partial | Refund, privacy and terms served at `/policies/:handle` and linked in the footer. No admin page to edit them, and no `policy` template (S1) |
 | T19 | Collection page | S1 | partial | The classic page shows the collection's description under its title (feedback round, part 3); filters, sort and quick add on the sections drawing. Open: a goal banner with a photo, filters on the classic page, a buying guide under the grid |
-| T20 | Account pages | S8 | partial | The subscriptions page only (demo pass, part 5) |
+| T20 | Account pages | S8 | partial | The subscriptions page (demo pass, part 5); on the demo stores the account also lists the shopper's orders, each with its own page. 2026-12-07: each subscription is a card with Renews as, the next three deliveries with Skip on each, Order now, quantity, delivery address, pause, change plan, and Cancel held back until the plan's minimum with the day it opens; what a shopper may do follows the store's self-service settings. Open: saved addresses, payment methods, profile |
 | T21 | Theme settings | S0 | partial | Figtree and Inconsolata, navy scheme, 8px buttons and the three badge colours are theme settings, with a Badges group in the Styles tab. Open: custom hex colours, border colour, accent font |
 | T22 | Video hero | S3 | partial | A photo hero with headline, subheadline and button (demo pass). Open: video, poster, overlay setting |
 | T23 | Image with text | S3 | partial | Section drawn on the storefront with a seeded photo, placeholder in the builder (demo pass). Open: image picker, registry (S1) |
@@ -939,20 +1075,20 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
 | T27 | Page hero banner | S1 | not started | |
 | T28 | Text and divider | S3 | not started | |
 | T29 | Icons row | S3 | partial | The icon row section on both drawings: up to four promises with an icon, a title, a line and a link (Northfold, Torqline; Daybloom on the classic drawing, feedback round part 3). Open: certification badge images |
-| T30 | FAQ accordion | S3 | not started | |
+| T30 | FAQ accordion | S3 | partial | 2026-12-07: a FAQ row on every Vitaheal product page (questions and answers in a list, in a native disclosure row). Open: an accordion section a merchant can place, and the store's FAQ page as an accordion (it is a plain page) |
 | T31 | Mosaic and quote grid | S3 | not started | |
 | T32 | Instagram feed | S3 | not started | |
 | T33 | Newsletter signup | S1 | not started | Section seeded on the Vitaheal home; the storefront does not draw it yet |
 | T34 | Media gallery | S5 | partial | Large photo with a thumbnail strip, two photos per product (demo pass). Open: zoom lightbox, badge over the image, video |
-| T35 | Rating stars | S5 | not started | |
-| T36 | Subtitle, badges, chips | S5 | partial | Subtitle shows on the card and the product page (S0) |
-| T37 | Button variant picker | S5 | partial | Built for Northfold (demo) on the sections drawing (store themes, part 2): colour swatches and size buttons as real radios, sold-out sizes struck through, "Only 2 left in M", the choice in the URL. Vitaheal's page still sells the lowest-priced variant |
-| T38 | Purchase options | S7 | partial | Plan and one-time cards with savings and free-shipping badges, price per delivery, benefits, a preselected plan (demo pass, part 3). Open: per-variant prices (S5) |
+| T35 | Rating stars | S5 | done | 2026-12-07: stars with the average and count on Vitaheal's cards and under the product title, from a seeded rating; the template's Show reviews setting hides them on the page. Since the merge with master (2026-12-08) Vitaheal's sections cards show them too. The reviews behind a rating are P17 |
+| T36 | Subtitle, badges, chips | S5 | partial | Subtitle shows on the card and the product page (S0). 2026-12-07: claim chips (Vegan, Third-party tested, Made in Sweden, No added sugar) under the title and the first two under each card, linking to the Quality and testing page (under the title only since the merge with master, 2026-12-08: T54). Open: NEW and trial badges, a badge over the photo |
+| T37 | Button variant picker | S5 | done | Built for Northfold (demo) on the sections drawing (store themes, part 2): colour swatches and size buttons as real radios, sold-out sizes struck through, "Only 2 left in M", the choice in the URL. 2026-12-07: on Vitaheal's classic page too (Can / Bag, flavours, Starter Pack), with the price, stock line and plans following the choice; Vitaheal is on the sections page since the merge with master (2026-12-08) |
+| T38 | Purchase options | S7 | done | Plan and one-time cards with savings and free-shipping badges, price per delivery, benefits, a preselected plan (demo pass, part 3). 2026-12-07: priced from the chosen variant, and a plan tied to one variant hides the picker. Later the same day (subscriptions for BKM): a product sold only on a plan (the Unwind Starter Kit) has no one-time card and opens on its plan; a plan that renews the product as another says what each later delivery sends and costs; a plan with a minimum says "3 deliveries minimum, then cancel any time"; an approved trade buyer reads that the kit can't be bought with a trade account |
 | T39 | Add to cart and express pay | S5 | not started | Existing add to cart and express buttons work for the demo store |
 | T40 | Payment icons | S5 | not started | |
 | T41 | Delivery estimator | S10 | not started | |
 | T42 | Guarantee callout | S5 | not started | |
-| T43 | Buy-box accordions | S5 | not started | |
+| T43 | Buy-box accordions | S5 | partial | 2026-12-07: rows under the buy box on Vitaheal: description, Supplement facts, Other ingredients, How to use, Warnings, FAQ, from the product's own fields, with the FDA statement under them. Since the merge with master (2026-12-08), on the sections drawing: Description, the facts ("Supplement facts", or "Product facts" without a panel), Other ingredients, How to use, How subscriptions work (only on a product sold on a plan), Warnings, FAQ, Shipping and returns. Open: rows a merchant arranges in the classic builder |
 | T44 | Add-on offer | S5 | not started | |
 | T45 | Sticky add-to-cart bar | S6 | not started | |
 | T46 | USP marquee | S3 | not started | |
@@ -961,14 +1097,14 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
 | T49 | Ingredient cards | S6 | not started | |
 | T50 | Steps and persona stats | S6 | not started | |
 | T51 | Athlete grid | S6 | not started | |
-| T52 | Curated reviews grid | S6 | not started | |
+| T52 | Curated reviews grid | S6 | partial | 2026-12-07: three seeded reviews in a row under each Vitaheal product, with its average. Open: a section a merchant places and picks quotes for |
 | T53 | Related products | S6 | not started | |
-| T54 | Product card | S5 | partial | Photo, second photo on hover, subtitle and "From" price. Open: rating, badge |
-| P01 | Subscription plans | S7 | partial | Plans with interval, units per delivery and discount, edited in Commerce › Subscriptions › Plans; bought through checkout with consent; order tagged (demo pass, part 3). Plans with delivery options, each with its own discount, on a page of their own, and a Purchase options block in the theme builder (feedback round, part 2). Open: per-variant attachment, contracts (S8) |
-| P02 | Recurring billing | S8 | partial | A subscription per plan line, charged by hand ("Charge now") into a renewal order (demo pass, part 5). Open: a scheduler, "Run renewals due today", the 1, 3, 7 day retry schedule |
-| P03 | Subscriber portal | S8 | partial | `/account`: skip, pause, resume, change plan, cancel with a reason, pay again (demo pass, part 5). Open: reschedule, swap flavour, update payment method |
-| P04 | Subscription pricing rules | S7 | partial | Percentage discount per plan and a free-shipping flag shown as a badge (demo pass, part 3). Open: the flag changing a shipping charge (needs rates, S10) |
-| P05 | Subscription messages | S8 | not started | |
+| T54 | Product card | S5 | partial | Photo, second photo on hover, subtitle and "From" price. 2026-12-07: stars with the count, and the first two claim badges under the card, on the classic drawing. Since the merge with master (2026-12-08) Vitaheal is on the sections drawing, whose card draws the stars but not the claim badges. Open: claim badges on the sections card |
+| P01 | Subscription plans | S7 | partial | Plans with interval, units per delivery and discount, edited in Commerce › Subscriptions › Plans; bought through checkout with consent; order tagged (demo pass, part 3). Plans with delivery options, each with its own discount, on a page of their own, and a Purchase options block in the theme builder (feedback round, part 2). 2026-12-07: renewal rules per product on a shared plan (the Unwind Starter Kit renews as three refill bags, Clear Focus as three refill pouches), the units in the first delivery, and a minimum number of orders before a shopper can cancel, edited in the plan drawer; per product, "Subscription only" and "Hide from the storefront" in the product editor; the checkout consent names the minimum. Open: per-variant attachment in the plan editor, rule versions |
+| P02 | Recurring billing | S8 | partial | A subscription per plan line, charged by hand ("Charge now") into a renewal order (demo pass, part 5). 2026-12-07: a renewal ships the step the subscription saved (three refill bags after the kit) at its saved price, after checking the product and its stock; one it cannot send takes no money and is recorded as a failed renewal with its reason (card declined, out of stock, no longer sold), its tries and the next retry date on the 1, 3, 7 day schedule, listed under Failed renewals, where the merchant retries or swaps the product; an export of the next 30 days of renewal orders by product. Open: a scheduler, "Run renewals due today", retries that run by themselves |
+| P03 | Subscriber portal | S8 | partial | `/account`: skip, pause, resume, change plan, cancel with a reason, pay again (demo pass, part 5). 2026-12-07: order now, skip any of the next three deliveries, change quantity and delivery address, a pause for a number of deliveries where the store limits it, and Cancel held back until the plan's minimum; each as the store's self-service settings (Commerce › Subscriptions › Settings) and its cutoff before a charge allow; a held renewal worded by its reason, with "Try the payment again" only after a declined card; the chat's Skip follows the same settings. Open: reschedule by the shopper, swap flavour or product, update payment method |
+| P04 | Subscription pricing rules | S7 | partial | Percentage discount per plan and a free-shipping flag shown as a badge (demo pass, part 3). 2026-12-07: a renewal that sends another product is priced from that product less the plan's discount ($83.97 for three refill bags), worked out when the line is bought and kept on the subscription, and stated on the product page, cart, checkout, order and account. Open: the flag changing a shipping charge (needs rates, S10), a set renewal price |
+| P05 | Subscription messages | S8 | not started | 2026-12-07: still no emails or texts; the account page and the chat say what happened, and the walkthrough says so |
 | P06 | Market currencies and prices | S9 | not started | Groundwork in S0: one currency and locale per store |
 | P07 | Market URLs | S9 | not started | |
 | P08 | Languages | S9 | not started | |
@@ -976,12 +1112,12 @@ It draws only on themes with `drawing: 'sections'`, so Vitaheal's product page i
 | P10 | VAT per country | S9 | not started | |
 | P11 | Payment methods | S9 | not started | |
 | P12 | Checkout | S9 | not started | Groundwork in the demo pass, part 4: countries, sample shopper and money format follow the store's currency (`checkoutProfile.ts`) |
-| P13 | Structured product content | S4 | partial | A table of facts per product (names and values), edited on the product and shown in a collapsible row ("Supplement facts"), with theme rows for warnings, delivery and the subscription (feedback round, part 3). Open: %NRV columns, allergens in bold, ingredient cards, certificates |
-| P14 | Catalog basics | S0 | done | A product can be added to the store from the admin, with pictures, and is kept across reloads (demo pass, part 2). Eight products, 14 variants with SKU, weight and one compare-at price, five collections, all in the admin and on the Vitaheal storefront only. Sixteen products, 25 variants and six collections since the second review (2026-11-25), still one compare-at price |
+| P13 | Structured product content | S4 | partial | A table of facts per product (names and values), edited on the product and shown in a collapsible row ("Product facts"), with theme rows for warnings, delivery and the subscription (feedback round, part 3). 2026-12-07: optional product fields for supplement facts, other ingredients, directions, warnings, FAQ and claim badges, seeded for Vitaheal's first eight products (and the kit and refills) and drawn on its product page; a product with a facts panel shows it as "Supplement facts", one without (Nasal Strips, the eight added on 2026-11-25) shows its table as "Product facts". Open: editing the label fields in the admin, %NRV columns, allergens in bold, ingredient cards, certificates, comparison rows, per-market content |
+| P14 | Catalog basics | S0 | done | A product can be added to the store from the admin, with pictures, and is kept across reloads (demo pass, part 2). Eight products, 14 variants with SKU, weight and one compare-at price, five collections, all in the admin and on the Vitaheal storefront only. Sixteen products, 25 variants and six collections since the second review (2026-11-25), still one compare-at price. Since the merge with the fast track (2026-12-08): nineteen products and 28 variants, the sixteen then the Unwind Starter Kit (2017) and two refills (2018, 2019) that are listed in the admin but hidden from the storefront |
 | P15 | Add-on discount | S5 | not started | |
 | P16 | Returns and guarantee | S14 | not started | Guarantee terms page seeded |
-| P17 | Reviews | S11 | not started | |
-| P18 | Customer accounts | S8 | partial | Mocked passwordless sign-in (email, then any 6-digit code) and a subscriptions page (demo pass, part 5). Open: orders, order detail, addresses |
+| P17 | Reviews | S11 | partial | 2026-12-07: a seeded rating and three reviews per Vitaheal product, display-only. Open: review requests, moderation, photos, filters, import |
+| P18 | Customer accounts | S8 | partial | Mocked passwordless sign-in (email, then any 6-digit code) and a subscriptions page (demo pass, part 5). On the demo stores the account also lists orders, each with its own page. 2026-12-07: a subscription's delivery address can be changed from the account. Open: saved addresses, payment methods |
 | P19 | Back-in-stock alerts | S14 | not started | |
 | P20 | Email, SMS and signup forms | S14 | not started | |
 | P21 | Pixels and attribution | S12 | not started | |

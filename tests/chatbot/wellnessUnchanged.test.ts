@@ -10,6 +10,24 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // turn, and the words of the guest turns and the chats so a change reads plainly.
 // If a wellness answer is meant to change, regenerate the fixture from the new
 // code on purpose and say so in the commit.
+// Regenerated on 2026-11-30 by running this corpus on commit 34e716b4, which has no apparel profile
+// either: there the store moved to US dollars and US delivery, so 49 of the 560 turns read differently.
+// Changed on purpose on 2026-12-07 (the health and supplements theme): the knowledge entry on delivery
+// now says shipping is free on every order, as the checkout charges, not "on orders over $50". Only
+// the 24 turns that answer with it moved ("Do you ship to Norway?", "Is shipping free?", "How long
+// does delivery take?" in each of the 8 contexts); every other turn is as it was.
+// Changed on purpose later on 2026-12-07 (subscriptions for BKM): the knowledge entry on how subscriptions
+// work no longer promises cancelling at any time; it says the 3-month supply can be cancelled after its
+// third delivery. Only the 33 turns that answer with that entry moved ("How do subscriptions work?",
+// "Can I cancel anytime?", "Do you offer a subscription?" and "anything under 300 kr?" in each of the 8
+// contexts, and "I need more focus at work" with shopping off). The corpus now hands in the store's
+// products as the chat widget does, without the refills hidden from the storefront; the starter kit it
+// adds changes no other answer.
+// Changed on purpose on 2026-12-08: an order that has not shipped no longer promises an email, which
+// the prototype never sends; the answer says the account page shows the tracking number once it ships.
+// Only the 14 turns that answer about such an order moved; every other turn is as it was.
+// Regenerated on 2026-12-08 when this work was merged with master (sixteen products, the Lumos look):
+// against master's fixture exactly the 71 turns above differ (24 delivery, 33 subscriptions, 14 orders).
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

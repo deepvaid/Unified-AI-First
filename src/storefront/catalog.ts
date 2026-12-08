@@ -7,11 +7,14 @@ export interface CatalogProduct {
   price: string
   /** Sales channels this product is assigned to. Absent: it belongs to the account's shared catalogue. */
   channelIds?: string[]
+  /** Never listed, searched or shown to shoppers: a refill that only renewals send. The admin still lists it. */
+  hiddenFromStorefront?: boolean
   detail?: { variantsList: { price: string }[] }
 }
 
 /**
- * The published products a store's shoppers see.
+ * The published products a store's shoppers see, without the ones hidden from
+ * the storefront (a refill that only renewals send).
  *
  * A store that has products assigned to it sells only those. A store with none
  * sells the shared catalogue: every product that is assigned to no store. So a
@@ -21,7 +24,7 @@ export function catalogFor<T extends CatalogProduct>(products: T[], channelId: s
   const assigned = products.filter((p) => p.channelIds?.includes(channelId))
   // A store that can take a theme sells only its own products: a blank one sells nothing yet.
   const pool = assigned.length || ownOnly ? assigned : products.filter((p) => !p.channelIds?.length)
-  return pool.filter((p) => p.publishStatus === 'Published')
+  return pool.filter((p) => p.publishStatus === 'Published' && !p.hiddenFromStorefront)
 }
 
 /** True when the variants don't all cost the same, so a card shows "From" before the lowest price. */

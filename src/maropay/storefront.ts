@@ -14,7 +14,7 @@ import { formatMoney, money } from './money.ts'
 import type { Money } from './money.ts'
 import { PAY_BUTTON_LABELS, defaultCheckoutSettings } from './model.ts'
 import type { MaropayAccountState, MaropayProvider, MethodCategory, PayButtonLabel, Payment, PaymentMethodCatalogEntry, ShopperFlow, StoreBinding } from './model.ts'
-import { CARD_FAMILY, activeConnections, cardGateway, connectionOfferedMethods, isManualKind, lineupFor, methodFacts, providerLabel, storeProvidersFor } from './providers.ts'
+import { CARD_FAMILY, PROVIDER_SPECS, activeConnections, cardGateway, connectionOfferedMethods, isManualKind, lineupFor, methodFacts, providerLabel, storeProvidersFor } from './providers.ts'
 import type { MethodFacts, ProviderConnection, StoreProviderSetup } from './providers.ts'
 import { checkoutMethods } from './readiness.ts'
 
@@ -27,6 +27,9 @@ export const EXPRESS_IDS = ['apple_pay', 'google_pay', 'paypal']
 /** "4 interest-free payments" — whichever provider offers them. */
 export const PAY_IN_4_IDS = ['klarna', 'afterpay_clearpay', 'zip']
 const MONTHLY_IDS = ['affirm']
+
+/** What an approved trade buyer's bank deposit is called at checkout (`tradeBankTransfer`). */
+export const TRADE_BANK_TRANSFER_LABEL = 'Bank transfer'
 
 /** Shopper order when the merchant hasn't arranged a method: cards lead, manual methods close. */
 const CATEGORY_RANK: Record<MethodCategory, number> = { cards: 0, wallets: 1, bnpl: 2, local: 3, manual: 4 }
@@ -48,6 +51,8 @@ export interface ShopperMethod {
   description: string | null
   /** Manual methods: the merchant's payment instructions, shown once the order is placed. */
   instructions: string | null
+  /** Offered to an approved trade buyer alone (`tradeBankTransfer`), by none of the store's own providers. */
+  tradeOnly?: true
 }
 
 export type ShopperMethodBase = Omit<ShopperMethod, 'caption'>
@@ -83,6 +88,12 @@ export interface StorefrontOfferOptions {
   cardsVia?: 'maropay' | 'existing'
   /** How the store writes an amount, for the instalment captions. Absent: Maropay's own "$94.19". */
   format?: (amount: Money) => string
+  /**
+   * The shopper is an approved trade buyer on a store that lets trade buyers pay by bank transfer:
+   * "Bank transfer" closes the list when the store's own providers offer no bank deposit. The store
+   * connects nothing for it, and no other shopper is offered it.
+   */
+  tradeBankTransfer?: boolean
 }
 
 function fraction(amount: Money, parts: number): Money {
@@ -151,6 +162,24 @@ export function resolveShopperMethods(state: MaropayAccountState, channelId: str
       candidates.push(shopperMethod(m, 'maropay', null))
     }
   }
+  // A trade buyer's bank transfer: the bank deposit method as its spec describes it, under its own name.
+  // It is in no lineup, so it sorts after every provider the store arranged.
+  const deposit = options.tradeBankTransfer && !candidates.some((c) => c.id === 'bank_deposit') ? methodFacts(state, 'bank_deposit') : null
+  const depositSpec = PROVIDER_SPECS.bank_deposit.manual
+  if (deposit && depositSpec) {
+    candidates.push({
+      id: deposit.id,
+      providerId: 'bank_deposit',
+      providerLabel: providerLabel('bank_deposit'),
+      label: TRADE_BANK_TRANSFER_LABEL,
+      category: deposit.category,
+      redirects: deposit.redirects,
+      delayed: deposit.delayed,
+      description: depositSpec.checkoutDescription,
+      instructions: depositSpec.paymentInstructions,
+      tradeOnly: true,
+    })
+  }
   // The lineup orders providers; inside a provider's slot the binding's method order applies
   // (Maropay's "Order at checkout"), then the ladder, then the catalogue.
   const lineup = lineupFor(setup, { maropay: maropayOn, processor })
@@ -206,10 +235,12 @@ export function storefrontOffer(state: MaropayAccountState, channelId: string, a
     express: checkout.expressWallets ? methods.filter((m) => EXPRESS_IDS.includes(m.id)) : [],
     payIn4: { labels: labelsOf(PAY_IN_4_IDS), amount: fraction(amount, 4) },
     monthly: { labels: labelsOf(MONTHLY_IDS), amount: fraction(amount, 12) },
+    // A manual method's mark is its kind ("Bank deposit"), whatever the merchant calls it at checkout.
+    // A trade buyer's bank transfer is no provider of the store's, so its mark is the name checkout gives it.
     acceptedMarks: [...new Set(methods.flatMap((m) =>
       m.id === 'card'
         ? (m.providerId === 'maropay' ? [MAROPAY_SHOPPER_LABEL, ...CARD_BRANDS] : CARD_BRANDS)
-        : [isManualKind(m.providerId) ? providerLabel(m.providerId) : m.label]))],
+        : [isManualKind(m.providerId) && !m.tradeOnly ? providerLabel(m.providerId) : m.label]))],
     payButton: checkout.payButtonLabel,
   }
 }

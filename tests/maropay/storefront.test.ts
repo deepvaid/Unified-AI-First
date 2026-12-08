@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { buildScenario } from '../../src/maropay/scenarios.ts'
 import { money } from '../../src/maropay/money.ts'
 import { cardErrors, cardLabel, flowForMethod, paidWithText, payButtonText, resolveShopperMethods, shopperReference, storefrontOffer } from '../../src/maropay/storefront.ts'
-import { activateStore, deactivateStore, markImpactReviewed, reorderLineup, setMethodEnabled, setProviderStatus, simulateMethodApproval, updateCheckoutOptions, validateCheckout } from '../../src/services/maropay/mockAdapter.ts'
+import { activateStore, deactivateStore, markImpactReviewed, reorderLineup, setMethodEnabled, setProviderStatus, simulateMethodApproval, updateCheckoutOptions, updateManualMethod, validateCheckout } from '../../src/services/maropay/mockAdapter.ts'
 import { ATLAS, NOW, channelFacts, context, env } from './fixtures.ts'
 
 const PRICE = money(9995, 'USD')
@@ -202,4 +202,51 @@ test('paid-with reads the brand the shopper chose; only Maropay’s cards carry 
   assert.equal(paidWithText({ provider: 'paypal', methodId: 'paypal', methodLabel: 'PayPal', status: 'captured' }), 'PayPal')
   assert.equal(paidWithText({ provider: 'bank_deposit', methodId: 'bank_deposit', methodLabel: 'Direct bank transfer', status: 'processing' }), 'Direct bank transfer — awaiting payment')
   assert.equal(paidWithText({ provider: 'bank_deposit', methodId: 'bank_deposit', methodLabel: 'Direct bank transfer', status: 'captured' }), 'Direct bank transfer')
+})
+
+// ── Bank transfer for an approved trade buyer ───────────────────────────────
+
+test('bank transfer is offered only with the trade flag: off by default, last in the list, and nothing is connected for it', () => {
+  // A store that never set payments up: Stripe's cards and wallets, and no bank deposit of its own.
+  const state = buildScenario('m01', context())
+  const saved = JSON.stringify(state)
+  assert.deepEqual(storefrontOffer(state, ATLAS, PRICE).methods.map((m) => m.id), ['card', 'apple_pay', 'google_pay'], 'every other shopper')
+  assert.deepEqual(resolveShopperMethods(state, ATLAS, { tradeBankTransfer: false }).map((m) => m.id), ['card', 'apple_pay', 'google_pay'])
+  const offer = storefrontOffer(state, ATLAS, PRICE, { tradeBankTransfer: true })
+  assert.deepEqual(offer.methods.map((m) => [m.id, m.providerId]), [['card', 'stripe'], ['apple_pay', 'stripe'], ['google_pay', 'stripe'], ['bank_deposit', 'bank_deposit']])
+  const transfer = offer.methods[3]!
+  assert.equal(transfer.label, 'Bank transfer')
+  assert.equal(transfer.category, 'manual')
+  assert.match(transfer.caption, /We ship once the money clears/)
+  assert.ok(transfer.instructions, 'the confirmation says how to pay')
+  assert.equal(flowForMethod(transfer), 'manual')
+  assert.equal(payButtonText(transfer, offer.payButton, PRICE), 'Place order')
+  assert.equal(offer.defaultMethodId, 'card', 'the store’s own default still leads')
+  assert.deepEqual(offer.express.map((m) => m.id), ['apple_pay', 'google_pay'])
+  // The footer's marks name it as checkout does, after the marks every shopper sees.
+  assert.deepEqual(offer.acceptedMarks, [...storefrontOffer(state, ATLAS, PRICE).acceptedMarks, 'Bank transfer'])
+  assert.ok(!offer.acceptedMarks.includes('Bank deposit'))
+  assert.equal(JSON.stringify(state), saved, 'the offer changes nothing in the store’s setup')
+})
+
+test('a store with a bank deposit of its own keeps it as it is for a trade buyer: one bank method, under the merchant’s name', () => {
+  const state = buildScenario('m10', context())
+  const usual = storefrontOffer(state, ATLAS, PRICE).methods
+  const trade = storefrontOffer(state, ATLAS, PRICE, { tradeBankTransfer: true }).methods
+  assert.deepEqual(trade, usual)
+  assert.equal(trade.filter((m) => m.id === 'bank_deposit').length, 1)
+  assert.equal(trade.find((m) => m.id === 'bank_deposit')!.label, 'Direct bank transfer')
+  // Its mark stays the kind's name, as for every shopper.
+  const marks = storefrontOffer(state, ATLAS, PRICE, { tradeBankTransfer: true }).acceptedMarks
+  assert.deepEqual(marks, storefrontOffer(state, ATLAS, PRICE).acceptedMarks)
+  assert.ok(marks.includes('Bank deposit') && !marks.includes('Bank transfer'))
+})
+
+test('a merchant who names their own bank deposit “Bank transfer” still shows the kind’s mark to every shopper', () => {
+  const state = buildScenario('m10', context())
+  assert.ok(updateManualMethod(state, ATLAS, 'bank_deposit', { displayName: 'Bank transfer' }, env()).ok)
+  const offer = storefrontOffer(state, ATLAS, PRICE)
+  const own = offer.methods.find((m) => m.id === 'bank_deposit')!
+  assert.deepEqual([own.label, own.tradeOnly], ['Bank transfer', undefined])
+  assert.ok(offer.acceptedMarks.includes('Bank deposit') && !offer.acceptedMarks.includes('Bank transfer'))
 })

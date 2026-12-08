@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
+import { computed, provide } from 'vue'
 import { isolateStorage, overlayDocs } from '@/stories/decorators'
 import type { Product } from '@/stores/useCommerce'
+import { STOREFRONT } from '../storefrontContext'
 import { northfold, northfoldProduct, storefrontFrame } from '../storefrontStoryFixtures'
-import { provideNorthfold, provideVitaheal, vitaheal, vitahealFrame, vitahealProduct } from './productStoryFixtures'
+import { northfoldContext, provideNorthfold, provideVitaheal, vitaheal, vitahealFrame, vitahealProduct } from './productStoryFixtures'
 import StorefrontProductMain from './StorefrontProductMain.vue'
 
 const section = northfold.theme.templates.product.find((s) => s.kind === 'product-detail')!
@@ -77,6 +79,23 @@ export const SoldOutAndLowStock: Story = {
 /** Canvas Market Tote: one look, no choice to make; Add to cart adds it straight away. */
 export const NoChoiceToMake: Story = {
   args: { product: product('Canvas Market Tote') },
+}
+
+/**
+ * For someone signed out on a store that shows prices to approved trade buyers only (as
+ * Hallonvik Candy does; drawn here with Northfold's page): no price, Add to cart, Buy now or
+ * payment marks, but "Sign in to see prices". The tote is sold out, which the page still says.
+ */
+export const PricesHidden: Story = {
+  args: { product: { ...product('Canvas Market Tote'), inventory: 0 } },
+  decorators: [() => ({
+    setup() {
+      const context = northfoldContext()
+      provide(STOREFRONT, { ...context, trade: { ...context.trade, pricesShown: computed(() => false) } })
+      return {}
+    },
+    template: '<story />',
+  })],
 }
 
 /** A phone: the swipe gallery first, then the buy box. */

@@ -3,12 +3,12 @@
 // emails, read with the clock frozen and Math.random seeded so two runs agree.
 //
 // vitaheal-app-head.json is this, read from the tree before the demo store registry
-// (commit 30ff1a0d), once in an empty browser and once in a browser holding
+// (commit 34e716b4, where Vitaheal moved to US dollars), once in an empty browser and once in a browser holding
 // vitaheal-saved-head.json. demoStoresApp.test.ts reads today's stores the same way
 // (readVitaheal, frozen) and compares. Capture it again only for a deliberate change
 // to what Vitaheal is seeded with:
 //
-//   git worktree add ../vitaheal-before 30ff1a0d
+//   git worktree add ../vitaheal-before 34e716b4
 //   node --experimental-strip-types tests/storefront/fixtures/capture-vitaheal-app.mjs ../vitaheal-before/src tests/storefront/fixtures/vitaheal-app-head.json
 //   git worktree remove ../vitaheal-before
 //
@@ -41,6 +41,41 @@
 // channel's market and description, and the seeded chats (its own live chat is as it was).
 // vitaheal-saved-head.json was not touched; at seed 1 or 2 that browser is seeded again
 // (vitahealReseed.test.ts).
+//
+// Patched once more on 2026-12-08, when the fast-track branch (its own notes follow) was merged with
+// the feedback rounds above: `fresh` was taken again from the merged seed (seed version 4), and
+// `saved` is read in a browser that has recorded seed 4. The fast-track branch's notes:
+//
+// On 2026-12-07 (the health and supplements theme) only `fresh.products` was taken again, by
+// running this on today's `src` into a scratch file: each product gained its supplement facts,
+// ingredients, directions, warnings, questions, badges, rating and reviews, and nothing else of
+// it changed. Every other part, and the whole `saved` read, still equal the copy from 34e716b4
+// once what the registry adds on purpose (webStore.blueprint, the chatbot's assistantProfile) is
+// taken out. The saved browser's products key moved to v3 in vitaheal-saved-head.json.
+// The same day the chatbot's delivery entry (`fresh.chatbot`) stopped promising free shipping over
+// $50, which the checkout never charged for; that one string was changed by hand to the seed's
+// ("shipping is free on every order"). The saved read keeps what that browser saved.
+// Also that day the Monthly subscription began to ship free, as the store's FAQ says every
+// subscription delivery does, and two reviews stopped contradicting the store (free shipping on the
+// 3-month supply only; a shopper moving a delivery date). `fresh.products`, `fresh.plans` and
+// `fresh.contracts` were taken again the same way; only those strings and the monthly plan's
+// freeShipping moved. vitaheal-saved-head.json is old saved data and was left as it was.
+// Later that day (subscriptions for BKM) `fresh.products`, `fresh.plans` and `fresh.contracts` were
+// taken again the same way: the store gained the Unwind starter kit and two hidden refills, the
+// 3-month supply renewal rules and a three-order minimum, and the subscribers the kit, a renewal held
+// for stock and their failed tries. In `fresh.chatbot` only the "How subscriptions work" entry moved,
+// by hand to the seed's (it now says when the 3-month supply can be cancelled). The `saved` read was
+// taken too and still equals the copy from 34e716b4. The saved browser's plans key moved to v2 and
+// its subscriptions key to v3 in vitaheal-saved-head.json; their values were left as saved.
+// After review the same day, each seeded failed renewal began to keep the product that failed
+// (`failure.product`); that one field was added to the two failures in `fresh.contracts`, here and
+// in vitaheal-seed.json, as the seed now makes it. The saved browser's products key moved to v4 in
+// vitaheal-saved-head.json (the kit and refills); its value was left as saved.
+// Later still, two reviews in `fresh.products` that spoke of a reminder email the prototype never
+// sends were changed by hand to the seed's (they now speak of the account page). The themes slot
+// moved to v2 and the chatbot's to v3 (the home text and the knowledge base now say when the 3-month
+// supply can be cancelled); the saved browser's chatbot key moved to v3 in vitaheal-saved-head.json,
+// its value left as saved, as with the keys above.
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'

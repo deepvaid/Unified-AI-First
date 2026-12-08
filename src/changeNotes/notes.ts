@@ -1,0 +1,127 @@
+/**
+ * Change notes: what changed in this prototype, as listed on the "What's new" page
+ * (user menu › What's new).
+ *
+ * To add a note: one entry per change someone looking at the prototype would notice,
+ * in plain words, at the top of the list (newest first). `to` says where the change
+ * can be seen.
+ */
+
+export type ChangeArea = 'Commerce' | 'Storefront' | 'Subscriptions' | 'Themes' | 'Platform'
+
+export interface ChangeNote {
+  id: string
+  /** The day of the change, as yyyy-mm-dd. */
+  date: string
+  title: string
+  /** One or two plain sentences: what changed and why it matters to someone giving a demo. */
+  body: string
+  area: ChangeArea
+  /** Where to see it. The page adds the current account, so a note never names one. */
+  to?: { name: string; params?: Record<string, string>; query?: Record<string, string> }
+}
+
+export const CHANGE_NOTES: ChangeNote[] = [
+  {
+    id: 'commerce-on-main-link',
+    date: '2026-12-08',
+    title: 'Trade accounts, the starter kit and the candy store are on the main link',
+    body: 'Everything in the notes below now runs on the main link, together with Vitaheal’s sixteen products and its new look: supplement labels with stars and reviews, the Unwind Starter Kit that renews as refills, trade accounts and the Hallonvik Candy store. Demo stores saved in this browser are set up again once.',
+    area: 'Platform',
+    to: { name: 'StorefrontHome', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'store-pages-open-at-top',
+    date: '2026-12-08',
+    title: 'Store pages open at their top, and orders keep the address typed at checkout',
+    body: 'Opening a product, the cart or the checkout on a store now starts at the top of the page, not where the last page was scrolled, and Back returns to where you were. A Vitaheal order shows the address the shopper typed at checkout, and the store no longer promises an email when an order ships: the account page shows its tracking number.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'store-orders-without-reload',
+    date: '2026-12-07',
+    title: 'Orders placed on a store show in the admin straight away',
+    body: 'An order placed on a demo store’s checkout now appears in Commerce › Orders in an admin tab that is already open, without reloading it, and Charge now on a subscription no longer clashes with it.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'subscription-wording-and-prices',
+    date: '2026-12-07',
+    title: 'Subscription prices and promises match what is charged',
+    body: 'Changing a subscriber’s plan now quotes the price of their own flavour or size, which is what they are charged. The Vitaheal store no longer promises cancelling at any time on the 3-month supply, or reminder emails before a charge, because the prototype does neither.',
+    area: 'Subscriptions',
+    to: { name: 'Subscribers' },
+  },
+  {
+    id: 'list-rows-are-links',
+    date: '2026-12-07',
+    title: 'Linked rows in lists work with the keyboard',
+    body: 'Rows that open another page, such as the notes on this page, activity lists and setup checklists, are real links again: they can be reached with Tab, opened in a new tab, and are read out as links.',
+    area: 'Platform',
+  },
+  {
+    id: 'candy-wholesale-store',
+    date: '2026-12-07',
+    title: 'A sixth demo store: Hallonvik, a candy wholesaler',
+    body: 'Hallonvik Candy is a made-up Swedish candy maker built like a trade catalogue: anyone can browse its pick and mix tubs and cases of bagged candy, but prices and ordering appear only once a business is approved and signs in. Each product has a spec sheet with its GTIN, case pack, allergens, ingredients and nutrition; the collection pages filter by candy type, flavor and dietary needs, and an approved buyer orders by the case on Quick order. Its theme is in the theme library, under Food and drink.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'hallonvik-demo' } },
+  },
+  {
+    id: 'themes-by-industry',
+    date: '2026-12-07',
+    title: 'The theme library can be filtered by industry',
+    body: 'Each demo store theme is now tagged with the industry it suits: health and wellness, clothing, auto parts, home and furniture, outdoor, or food and drink. Tabs on a store’s Themes page show one industry at a time, and the store’s own theme stays in view while it can be restored.',
+    area: 'Themes',
+    to: { name: 'StoreThemes', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'trade-only-prices',
+    date: '2026-12-07',
+    title: 'A store can show prices to approved trade buyers only',
+    body: 'On a store’s Trade accounts page, “Who can see prices and order” can be set to approved trade buyers only, for a store that sells wholesale only. Everyone else sees the products without prices or Add to cart and is asked to sign in or apply for a trade account; prices come back as soon as an approved buyer signs in. The new Hallonvik demo store sells this way; every other store shows prices to everyone until this is changed.',
+    area: 'Commerce',
+    to: { name: 'StoreTradeAccounts', params: { channelId: 'hallonvik-demo' } },
+  },
+  {
+    id: 'subscriptions-for-bkm',
+    date: '2026-12-07',
+    title: 'Subscriptions: a starter kit that renews as refills, and a minimum number of deliveries',
+    body: 'Vitaheal sells an Unwind starter kit that renews as refills, and its 3-month supply asks for three deliveries before a shopper can cancel. The merchant can swap the product, change the quantity or address, order now, see failed renewals with their reason, export the next 30 days of orders and choose what shoppers change themselves; shoppers manage their own subscription on their account page. Renewals are still charged by hand with Charge now, and no emails are sent.',
+    area: 'Subscriptions',
+    to: { name: 'Subscribers' },
+  },
+  {
+    id: 'vitaheal-health-theme',
+    date: '2026-12-07',
+    title: 'The Vitaheal store has the health and supplements theme’s must-haves',
+    body: 'Shoppers choose a flavour or size, read the supplement facts, other ingredients, how to use it, warnings and questions, and see star ratings and reviews. Quality badges lead to a Quality and testing page, and the store has a FAQ page and a subscribe-and-save explainer on its Subscription collection. The store’s chat assistant also answers what is in a product and how to take it, from the product’s own label.',
+    area: 'Storefront',
+    to: { name: 'StorefrontProduct', params: { channelId: 'vitaheal-demo', handle: 'unwind-2001' } },
+  },
+  {
+    id: 'trade-accounts',
+    date: '2026-12-06',
+    title: 'Businesses can apply for a trade account',
+    body: 'A business applies on a store’s storefront, your team approves it in CDP › Wholesale Applications, and trade prices switch on for that buyer. Emails to the applicant are in the product requirements but not built here: they read the outcome on their account page.',
+    area: 'Commerce',
+    to: { name: 'WholesaleApplications' },
+  },
+  {
+    id: 'trade-ordering',
+    date: '2026-12-06',
+    title: 'Trade buyers can order in bulk and pay by bank transfer',
+    body: 'An approved trade buyer has a quick order page, can order again from a past order, add a PO number and pay by bank transfer. This part goes beyond the current product requirements and is shown as a proposal.',
+    area: 'Storefront',
+    to: { name: 'StorefrontQuickOrder', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'change-notes-page',
+    date: '2026-12-06',
+    title: 'Changes to this prototype are now listed here',
+    body: 'Each change you would notice in the prototype gets a short note on this page, newest first, so you can see what is new before a demo.',
+    area: 'Platform',
+  },
+]

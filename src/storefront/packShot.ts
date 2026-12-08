@@ -2,9 +2,9 @@
 // and the store's palette, returned as a data URI an <img> can show. Deterministic,
 // offline, and never a real brand's image. A store picks its shape (its blueprint's
 // `packShot`): a supplements store draws a can, a clothing store a garment on a hanger,
-// a furniture store a sofa.
+// a furniture store a sofa; a candy wholesaler draws its bags and its pick and mix tubs.
 
-export type PackShape = 'can' | 'bag' | 'box' | 'strips' | 'garment' | 'furniture'
+export type PackShape = 'can' | 'bag' | 'box' | 'tub' | 'strips' | 'garment' | 'furniture'
 export type PackView = 'front' | 'angle'
 
 export interface PackShotInput {
@@ -48,6 +48,11 @@ const PACKS: Record<PackShape, PackGeometry> = {
   box: {
     x: 112, width: 176, stripeY: 286, textTop: 204,
     body: (ink) => `<rect x="112" y="104" width="176" height="224" rx="12" fill="${ink}"/>`,
+  },
+  // A pick and mix tub: wider than it is tall, tapering to its foot, under a lid that overhangs it.
+  tub: {
+    x: 118, width: 164, stripeY: 286, textTop: 210,
+    body: (ink) => `<path d="M106 150 L294 150 L278 318 Q277 332 263 332 L137 332 Q123 332 122 318 Z" fill="${ink}"/><rect x="94" y="124" width="212" height="32" rx="8" fill="${ink}" opacity="0.82"/>`,
   },
   strips: {
     x: 96, width: 208, stripeY: 262, textTop: 214,

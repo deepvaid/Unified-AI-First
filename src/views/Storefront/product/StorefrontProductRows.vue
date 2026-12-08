@@ -1,16 +1,22 @@
 <script setup lang="ts">
+import { useId } from 'vue'
 import type { ProductRow } from '@/storefront/productPage'
 
 // The collapsible rows under the buy box (the product template's `collapsible-row`
 // blocks, read by `productRows` in src/storefront/productPage.ts): Description, Fit
-// and sizing, Fabric and care, Delivery and returns, and a part's Specifications,
-// Vehicle fit and Warranty. Each is a native <details>/<summary>, so it opens with
+// and sizing, Fabric and care, Delivery and returns, a part's Specifications,
+// Vehicle fit and Warranty, and a supplement's Supplement facts, Other ingredients,
+// How to use, Warnings and FAQ. Each is a native <details>/<summary>, so it opens with
 // Enter or Space and a screen reader hears whether it is expanded. The fit row ends
 // with "Open the size guide". Specifications are a two-column table; Vehicle fit is
 // the compatibility table (Make, Model, Years, Position), the shopper's vehicle
-// highlighted and labelled "Your vehicle" in words.
+// highlighted and labelled "Your vehicle" in words. Supplement facts are a table as
+// the label prints it: the serving in its caption, a column each for the ingredient,
+// the amount per serving and the % Daily Value, and the footnote under it, which the
+// table names as its description. The FAQ is a list of questions and answers.
 
 defineProps<{ rows: ProductRow[] }>()
+const uid = useId()
 const emit = defineEmits<{
   /** "Open the size guide" in the fit row. */
   'size-guide': []
@@ -66,6 +72,36 @@ const emit = defineEmits<{
             </tr>
           </tbody>
         </table>
+        <template v-if="row.supplementFacts">
+          <table class="sf-row__table sf-row__table--supplement" :aria-describedby="row.supplementFacts.footnote ? `${uid}-${row.id}-footnote` : undefined">
+            <caption class="sf-row__caption">
+              <span class="sf-row__hidden">Supplement facts. </span>
+              <span class="sf-row__serving">Serving size <strong>{{ row.supplementFacts.servingSize }}</strong></span>
+              <span class="sf-row__serving">Servings per container <strong>{{ row.supplementFacts.servingsPerContainer }}</strong></span>
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Ingredient</th>
+                <th scope="col">Amount per serving</th>
+                <th scope="col">% Daily Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="fact in row.supplementFacts.rows" :key="fact.ingredient">
+                <th scope="row">{{ fact.ingredient }}</th>
+                <td>{{ fact.amount }}</td>
+                <td>{{ fact.dailyValue }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="row.supplementFacts.footnote" :id="`${uid}-${row.id}-footnote`" class="sf-row__footnote">{{ row.supplementFacts.footnote }}</p>
+        </template>
+        <dl v-if="row.faq.length" class="sf-row__faq">
+          <div v-for="entry in row.faq" :key="entry.question">
+            <dt>{{ entry.question }}</dt>
+            <dd>{{ entry.answer }}</dd>
+          </div>
+        </dl>
         <p v-if="row.sizeGuide">
           <button type="button" class="sf-row__link" @click="emit('size-guide')">
             <v-icon size="16" aria-hidden="true">ruler</v-icon>
@@ -218,6 +254,63 @@ const emit = defineEmits<{
 
 .sf-row__years {
   white-space: nowrap;
+}
+
+/* Supplement facts: the serving over the table, amounts and % Daily Value lined up at the right. */
+.sf-row__caption {
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--sf-text, #121011);
+  text-align: left;
+}
+
+.sf-row__serving {
+  display: block;
+}
+
+.sf-row__serving strong {
+  font-weight: 600;
+}
+
+.sf-row__table--supplement thead th {
+  color: var(--sf-muted, #66625c);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sf-row__table--supplement tbody th {
+  font-weight: 400;
+}
+
+.sf-row__table--supplement thead th:not(:first-child),
+.sf-row__table--supplement td {
+  text-align: right;
+}
+
+/* An amount stays on one line ("400 mcg DFE"); the headers over them may wrap on a phone. */
+.sf-row__table--supplement td {
+  white-space: nowrap;
+}
+
+.sf-row__footnote {
+  color: var(--sf-muted, #66625c);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* FAQ: each question in bold over its answer. */
+.sf-row__faq {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+.sf-row__faq dt {
+  font-weight: 600;
+}
+
+.sf-row__faq dd {
+  margin: 4px 0 0;
 }
 
 /* The shopper's vehicle: a green wash with its own ink (#17191c on #e6f4ea, 15.5:1; the tag #146c2e, 5.75:1), and the words "Your vehicle". */

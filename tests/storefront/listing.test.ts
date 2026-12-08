@@ -214,12 +214,13 @@ test('a card carries one mark: sold out, else the saving, else "Subscribe availa
   assert.deepEqual(products.map((p) => cardBadge(p)?.kind ?? ''), products.map((p) => (cardPrice(p).salePercent ? 'sale' : isNewArrival(p) ? 'new' : '')))
 })
 
-test('Vitaheal: the eight products on a plan say "Subscribe available" and open quick add; the rest add straight away', () => {
-  const vitaheal = vitahealProducts() as CardProduct[]
+test('Vitaheal: the nine products on a plan (the starter kit among them) say "Subscribe available" and open quick add; the rest add straight away', () => {
+  // The cards shoppers see: the two refills only renewals send are hidden from the storefront.
+  const vitaheal = vitahealProducts().filter((p) => !p.hiddenFromStorefront) as CardProduct[]
   const onPlan = (p: CardProduct) => plansForProduct(VITAHEAL_PLANS, VITAHEAL_CHANNEL_ID, p.id).length > 0
   const name = (p: CardProduct) => (p as CardProduct & { name: string }).name
   assert.deepEqual(vitaheal.filter((p) => cardBadge(p, { subscribe: onPlan(p) })?.kind === 'subscribe').map(name), vitaheal.filter(onPlan).map(name))
-  assert.equal(vitaheal.filter(onPlan).length, 8)
+  assert.equal(vitaheal.filter(onPlan).length, 9)
   // The products with nothing to choose and no plan add straight away; the ones on a plan always ask.
   assert.deepEqual(vitaheal.filter((p) => addsDirectly(p, 'unknown', onPlan(p))).map(name), [
     'Nasal Strips', 'Balance Refill', 'Balance', 'Vitamin D3 + K2', 'Omega-3', 'Magnesium', 'Vitamin C + Zinc', 'Daily Multi',
@@ -235,7 +236,8 @@ test('Vitaheal: the eight products on a plan say "Subscribe available" and open 
   assert.notEqual(cardBadge(vitaminD, { subscribe: onPlan(vitaminD) })?.kind, 'subscribe')
   // Each of those eight also has a format or flavour to choose, so it is Balance, with nothing to
   // choose, that shows the plan is what opens quick add (the film puts Balance on a plan).
-  assert.ok(vitaheal.filter(onPlan).every(needsChoice))
+  // Each has a choice to make on its page, or (the starter kit) is sold only on a plan, whose plan is chosen there.
+  assert.ok(vitaheal.filter(onPlan).every((p) => needsChoice(p) || (p as CardProduct & { purchaseOption?: string }).purchaseOption === 'subscription'))
   const balance = vitaheal.find((p) => name(p) === 'Balance')!
   assert.equal(needsChoice(balance), false)
   assert.equal(addsDirectly(balance, 'unknown', false), true, 'off a plan, Balance adds straight to the cart')

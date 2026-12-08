@@ -8,8 +8,14 @@
 // also puts the store's history back as a restore does (subscribers, chats and the chatbot's
 // on/off, campaign emails, the Merchandise Cloud connection, theme copies) and empties the cart,
 // so nothing is left in kronor; orders stay as they were placed (the blueprint's
-// `marketChangedAt`). What it keeps and drops is pinned here, part by part. A browser at seed 3
-// is left alone.
+// `marketChangedAt`). What it keeps and drops is pinned here, part by part.
+//
+// Seed version 4 (2026-12-08, the fast-track work merged in) brought the Unwind Starter Kit
+// (2017, sold only on a plan) and its two refills (2018 Unwind Refill and 2019 Clear Focus Refill,
+// hidden from the storefront), so the store has nineteen products and shoppers see seventeen. It
+// also seeds a ninth subscriber (S-1009, Maya Reyes, whose renewal failed). A browser at seed 3 is
+// seeded again too; it was in dollars already, so its history stays. A browser at seed 4 is left
+// alone.
 //
 // A store made with Create sales channel from the Vitaheal theme records the seed it was made at
 // (useDemoStores.create, markSeeded), so its next start does not seed it again: see
@@ -98,48 +104,49 @@ const vitaheal = (app: App) => app.channels.channels.find((c) => c.id === VH)!
 
 // ── Which browsers are seeded again ──────────────────────────────────────────
 
-test('only Vitaheal\'s seed version has moved, to 3; every other demo store stays at 1', () => {
-  assert.equal(demoStoreFor('vitaheal').seedVersion, 3)
+test('only Vitaheal\'s seed version has moved, to 4; every other demo store stays at 1', () => {
+  assert.equal(demoStoreFor('vitaheal').seedVersion, 4)
   assert.deepEqual(DEMO_STORES.filter((b) => b.id !== 'vitaheal').map((b) => [b.id, b.seedVersion]), [
-    ['northfold', 1], ['torqline', 1], ['lumos', 1], ['aurora', 1], ['daybloom', 1],
+    ['northfold', 1], ['torqline', 1], ['lumos', 1], ['aurora', 1], ['daybloom', 1], ['hallonvik', 1],
   ])
 })
 
-test('an empty browser seeds sixteen products and records seed 3; the next start seeds nothing again', async () => {
+test('an empty browser seeds nineteen products and records seed 4; the next start seeds nothing again', async () => {
   const first = await startApp()
-  assert.equal(vitahealProducts(first).length, 16)
+  // The sixteen, the Unwind Starter Kit and its two refills.
+  assert.equal(vitahealProducts(first).length, 19)
   assert.deepEqual(Object.keys(browser()), [VH_SEED])
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 3])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
   const saved = browser()
   await startApp(saved)
   assert.deepEqual(browser(), saved)
 })
 
-test('a browser at seed 1 with no record (as the app before the registry left it) is seeded again: sixteen products, seed 3 recorded', async () => {
+test('a browser at seed 1 with no record (as the app before the registry left it) is seeded again: nineteen products, seed 4 recorded', async () => {
   const app = await startApp(SAVED_HEAD)
   const products = vitahealProducts(app)
-  assert.equal(products.length, 16)
-  assert.deepEqual(products.map((p) => p.id), Array.from({ length: 16 }, (_, i) => 2001 + i))
+  assert.equal(products.length, 19)
+  assert.deepEqual(products.map((p) => p.id), Array.from({ length: 19 }, (_, i) => 2001 + i))
   assert.equal(products[0]!.name, 'Unwind', 'the edit made at seed 1 went with the reseed')
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 3])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
 })
 
 test('a browser whose record says seed 1 is seeded again too, and keeps the date it was first recorded', async () => {
   const app = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(1) })
-  assert.equal(vitahealProducts(app).length, 16)
-  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 3, appliedAt: '2026-11-20T09:00:00.000Z' })
+  assert.equal(vitahealProducts(app).length, 19)
+  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-11-20T09:00:00.000Z' })
 })
 
-test('a browser at seed 3 is not seeded again: what it saved is read back and nothing is written', async () => {
-  const saved = { ...SAVED_HEAD, [VH_SEED]: at(3) }
+test('a browser at seed 4 is not seeded again: what it saved is read back and nothing is written', async () => {
+  const saved = { ...SAVED_HEAD, [VH_SEED]: at(4) }
   const app = await startApp(saved)
   assert.equal(vitahealProducts(app).find((p) => p.id === 2001)?.name, 'Unwind (edited)')
-  // It saved the store as it was then: eight products. Restore original store brings the sixteen.
+  // It saved the store as it was then: eight products. Restore original store brings the nineteen.
   assert.equal(vitahealProducts(app).length, 8)
   assert.deepEqual(browser(), saved)
   assert.equal(app.demoStores.restore(VH), true)
   await settle()
-  assert.equal(vitahealProducts(app).length, 16)
+  assert.equal(vitahealProducts(app).length, 19)
 })
 
 test('another demo store, at seed 1 (Northfold), is not seeded again, and its saved changes stay', async () => {
@@ -153,21 +160,21 @@ test('another demo store, at seed 1 (Northfold), is not seeded again, and its sa
   assert.deepEqual(browser(), saved)
 })
 
-test('a store that applied the Vitaheal theme at seed 1 is seeded again too: it sells the sixteen', async () => {
+test('a store that applied the Vitaheal theme at seed 1 is seeded again too: it sells the nineteen', async () => {
   const first = await startApp()
   assert.equal(first.demoStores.apply(NF, 'vitaheal'), true)
   await settle()
   const northfoldSells = (app: App) => app.commerce.products.filter((p) => p.channelIds?.includes(NF))
-  assert.equal(northfoldSells(first).length, 16)
+  assert.equal(northfoldSells(first).length, 19)
   northfoldSells(first)[0]!.name = 'Edited on Northfold'
   await settle()
   const key = `mp.demo-store.${NF}.installed.v1`
   // As the app at seed 1 recorded it.
   const saved = { ...browser(), [key]: JSON.stringify({ ...JSON.parse(memory.get(key)!), seedVersion: 1 }) }
   const app = await startApp(saved)
-  assert.equal(northfoldSells(app).length, 16)
+  assert.equal(northfoldSells(app).length, 19)
   assert.notEqual(northfoldSells(app)[0]!.name, 'Edited on Northfold')
-  assert.deepEqual([JSON.parse(memory.get(key)!).blueprintId, JSON.parse(memory.get(key)!).seedVersion], ['vitaheal', 3])
+  assert.deepEqual([JSON.parse(memory.get(key)!).blueprintId, JSON.parse(memory.get(key)!).seedVersion], ['vitaheal', 4])
 })
 
 // ── What the reseed keeps and drops ──────────────────────────────────────────
@@ -189,7 +196,8 @@ test('the reseed of a browser saved before the registry, in kronor: the catalogu
   app.merch.setActiveChannel(VH)
   // Dropped: what the reviewer changed in the store's products, plans, campaigns, search rules and chatbot settings.
   assert.equal(app.subscriptions.plans.find((p) => p.id === 'plan-3-month')?.name, '3-month supply')
-  assert.deepEqual(app.subscriptions.plans.find((p) => p.id === 'plan-3-month')?.productIds, [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014])
+  // The 3-month supply as seeded, the Unwind Starter Kit (2017) included.
+  assert.deepEqual(app.subscriptions.plans.find((p) => p.id === 'plan-3-month')?.productIds, [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014, 2017])
   const winter = app.storeCampaigns.campaignsForChannel(VH).find((c) => c.id === 'camp-vitaheal-winter')!
   assert.equal(winter.name, 'Winter wellness week')
   // The campaign also forgets the announcement it was sent with, and the email goes too (below).
@@ -199,10 +207,12 @@ test('the reseed of a browser saved before the registry, in kronor: the catalogu
   assert.ok(synonyms.some((s) => s.queries.includes('flu') && s.leadsTo.includes('immunity')), 'the new synonym comes with the reseed')
   assert.notEqual(app.chatbot.getByChannel(VH)?.config.welcomeMessage, 'Hej! (edited)')
   // Saved before seed 3, in kronor: the history comes back as a restore puts it.
-  // The subscribers: the eight seeded, in dollars at US addresses; the one who subscribed in kronor (S-1009) goes.
+  // The subscribers: the nine seeded, in dollars at US addresses; the one who subscribed in kronor as S-1009
+  // (Linnea Berg) goes, and the seed's own S-1009 (Maya Reyes, whose renewal failed) takes the number.
   const contracts = plain(app.subscriptions.contracts.filter((c) => c.channelId === VH))
   assert.deepEqual(contracts, seeded.contracts)
-  assert.deepEqual(contracts.map((c: { number: string }) => c.number).sort(), ['S-1001', 'S-1002', 'S-1003', 'S-1004', 'S-1005', 'S-1006', 'S-1007', 'S-1008'])
+  assert.deepEqual(contracts.map((c: { number: string }) => c.number).sort(), ['S-1001', 'S-1002', 'S-1003', 'S-1004', 'S-1005', 'S-1006', 'S-1007', 'S-1008', 'S-1009'])
+  assert.equal(contracts.some((c: { customer: { email: string } }) => c.customer.email === 'linnea.berg@example.com'), false)
   for (const c of contracts) assert.deepEqual([c.currency, c.customer.address.country], ['USD', 'United States'], c.number)
   // The chats: the seeded ones; the live chat saved in the browser goes.
   assert.deepEqual(plain(app.chatbot.conversationsFor(101)), seeded.chats)
@@ -260,7 +270,7 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
   const first = await startApp()
   const seeded = seededHistoryOf(first)
   const { copyId, emailId } = await reviewersSession(first)
-  assert.equal(first.subscriptions.contracts.filter((c) => c.channelId === VH).length, 9, 'the session added a subscriber')
+  assert.equal(first.subscriptions.contracts.filter((c) => c.channelId === VH).length, 10, 'the session added a subscriber')
   assert.ok(first.chatbot.conversationsFor(101).some((c) => c.id === 'live-review'))
   assert.ok(first.emails.campaigns.some((email) => email.id === emailId))
   const { [VH_SEED]: _, ...atSeed1 } = browser()
@@ -269,7 +279,7 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
 
   const app = await startApp(atSeed1, tab)
   // Dropped: products, plans, store campaigns, search rules, chatbot settings, and the edit to the store's own theme.
-  assert.equal(vitahealProducts(app).length, 16)
+  assert.equal(vitahealProducts(app).length, 19)
   assert.equal(app.commerce.products.find((p) => p.id === 2001)?.name, 'Unwind')
   assert.equal(app.subscriptions.plans.find((p) => p.id === 'plan-monthly')?.name, 'Monthly subscription')
   assert.notEqual(app.storeCampaigns.campaignsForChannel(VH)[0]?.name, 'Campaign (edited)')
@@ -282,7 +292,7 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
   assert.equal(app.themes.themeForChannel(VH)?.id, 'theme-vitaheal')
   assert.equal(app.themes.getTheme(copyId), undefined)
   assert.deepEqual(plain(app.themes.themesForChannel(VH)), seeded.themes)
-  // The subscribers: the eight seeded, in dollars; the one who subscribed in the session goes.
+  // The subscribers: the nine seeded, in dollars; the one who subscribed in the session goes.
   assert.deepEqual(plain(app.subscriptions.contracts.filter((c) => c.channelId === VH)), seeded.contracts)
   assert.equal(app.subscriptions.contracts.some((c) => c.customer.email === 'review@example.com'), false)
   // The chats: the seeded ones, and the chatbot switched on again.
@@ -302,7 +312,7 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
     if (!key.startsWith('mp.vitaheal-demo.')) assert.equal(memory.get(key), value, `${key} is untouched`)
   }
   assert.ok(atSeed1['mp.commerce.fulfillments.v1'], 'the order\'s fulfillment step was kept')
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 3])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
 })
 
 // ── A browser at seed 2: the store in kronor ─────────────────────────────────
@@ -314,8 +324,8 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
  * of its own for the store: its channel was the seed's, SEK and sv-SE. Recorded at `seedVersion`.
  */
 async function kronorBrowser(seedVersion: number): Promise<{ saved: Record<string, string>; tab: Record<string, string> }> {
-  // Made on the store as that browser reads it back (at the current seed nothing is seeded again).
-  const first = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(3) })
+  // Made on the store as that browser reads it back (at the current seed, 4, nothing is seeded again).
+  const first = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(4) })
   const unwind = first.commerce.products.find((p) => p.id === 2001)!
   assert.equal(unwind.price, '399.00', 'the saved store is priced in kronor')
   first.cart.add(VH, unwind, 2)
@@ -334,21 +344,22 @@ async function kronorBrowser(seedVersion: number): Promise<{ saved: Record<strin
 test('a browser at seed 2 holds the store in kronor: its next start seeds it in US dollars, puts its subscribers and chats back and empties the cart; orders stay', async () => {
   const { saved, tab } = await kronorBrowser(2)
   assert.ok(saved['mp.commerce.fulfillments.v1'], 'the order\'s fulfillment step is kept')
-  assert.equal(JSON.parse(saved['mp.vitaheal-demo.subscriptions.v1']!)[0].currency, 'SEK')
+  assert.equal(JSON.parse(saved['mp.vitaheal-demo.subscriptions.v3']!)[0].currency, 'SEK')
   assert.equal(JSON.parse(tab['mp.storefront.cart.v1']!)[VH][0].price, '399.00')
 
   const app = await startApp(saved, tab)
   // The products, in dollars.
   const products = vitahealProducts(app)
-  assert.equal(products.length, 16)
+  assert.equal(products.length, 19)
   assert.equal(products.find((p) => p.id === 2001)?.name, 'Unwind')
   assert.equal(products.find((p) => p.id === 2001)?.price, '39.99')
   // The channel sells in US dollars, with no locale.
   assert.equal(vitaheal(app).webStore?.currency, 'USD')
   assert.equal('locale' in vitaheal(app).webStore!, false)
-  // The seeded subscribers, in dollars at US addresses: the one who subscribed in kronor goes.
+  // The nine seeded subscribers, in dollars at US addresses: the one who subscribed in kronor (Linnea Berg) goes.
   const contracts = app.subscriptions.contracts.filter((c) => c.channelId === VH)
-  assert.deepEqual(contracts.map((c) => c.number).sort(), ['S-1001', 'S-1002', 'S-1003', 'S-1004', 'S-1005', 'S-1006', 'S-1007', 'S-1008'])
+  assert.deepEqual(contracts.map((c) => c.number).sort(), ['S-1001', 'S-1002', 'S-1003', 'S-1004', 'S-1005', 'S-1006', 'S-1007', 'S-1008', 'S-1009'])
+  assert.equal(contracts.some((c) => c.customer.email === 'linnea.berg@example.com'), false)
   for (const c of contracts) {
     assert.equal(c.currency, 'USD', c.number)
     assert.equal(c.customer.address?.country, 'United States', c.number)
@@ -366,11 +377,11 @@ test('a browser at seed 2 holds the store in kronor: its next start seeds it in 
   for (const [key, value] of Object.entries(saved)) {
     if (!key.startsWith('mp.vitaheal-demo.')) assert.equal(memory.get(key), value, `${key} is untouched`)
   }
-  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 3, appliedAt: '2026-11-20T09:00:00.000Z' })
+  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-11-20T09:00:00.000Z' })
 })
 
-test('a browser at seed 3 is not touched: what it saved, its cart included, is read back and nothing is written', async () => {
-  const { saved, tab } = await kronorBrowser(3)
+test('a browser at seed 4 is not touched: what it saved, its cart included, is read back and nothing is written', async () => {
+  const { saved, tab } = await kronorBrowser(4)
   const app = await startApp(saved, tab)
   assert.equal(vitahealProducts(app).find((p) => p.id === 2001)?.price, '399.00')
   assert.equal(app.subscriptions.contracts.filter((c) => c.channelId === VH).length, 9)
@@ -400,11 +411,13 @@ test('the Immunity collection page lists the three Immunity products, and every 
   assert.equal(immunity.title, 'Immunity')
   assert.deepEqual(immunity.products.map((p) => p.name), ['Vitamin D3 + K2', 'Vitamin C + Zinc', 'Daily Multi'])
   const admin = app.extras.collections.filter((c) => c.salesChannels.includes(VH))
+  // The Unwind Starter Kit is in Subscription and Sleep; its refills are in no collection.
   assert.deepEqual(admin.map((c) => [c.id, c.title, c.productCount]), [
-    [23, 'Subscription', 8], [24, 'Sport', 6], [25, 'Longevity', 6], [26, 'Sleep', 3], [27, 'Hydrate', 1], [28, 'Immunity', 3],
+    [23, 'Subscription', 9], [24, 'Sport', 6], [25, 'Longevity', 6], [26, 'Sleep', 4], [27, 'Hydrate', 1], [28, 'Immunity', 3],
   ])
   for (const c of admin) assert.equal(collectionByHandle(app.commerce.products, VH, c.title.toLowerCase())?.products.length, c.productCount, c.title)
-  assert.equal(collectionByHandle(app.commerce.products, VH, 'all')?.products.length, 16)
+  // All: the seventeen a shopper sees, the two refills hidden from the storefront left out.
+  assert.equal(collectionByHandle(app.commerce.products, VH, 'all')?.products.length, 17)
 })
 
 test('once the store is connected to Merchandise Cloud, a search for "flu" finds the Immunity products through the synonym', async () => {
@@ -418,7 +431,7 @@ test('once the store is connected to Merchandise Cloud, a search for "flu" finds
   assert.deepEqual(flu.products.map((p) => p.name).sort(), ['Daily Multi', 'Vitamin C + Zinc', 'Vitamin D3 + K2'])
 })
 
-test('"Our range" on the home page lists twelve of the sixteen, in the store\'s order', async () => {
+test('"Our range" on the home page lists twelve of the seventeen a shopper sees, in the store\'s order', async () => {
   const app = await startApp()
   const range = app.themes.themeForChannel(VH)!.templates.home.find((s) => s.id === 'vitaheal-home-featured')!
   assert.equal(range.settings.productCount, 12)

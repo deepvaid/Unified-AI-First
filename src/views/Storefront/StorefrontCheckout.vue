@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { businessName } from '@/b2b/applications'
+import type { TradeApplication } from '@/b2b/applications'
+import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { sum } from '@/maropay/money'
 import type { CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
 import { isEmail } from '@/maropay/onboarding'
@@ -18,7 +21,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
-import { deliverySummary, nextChargeDate, recurringCharges } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import StorefrontCheckoutSheet from './StorefrontCheckoutSheet.vue'
@@ -28,9 +31,10 @@ import StorefrontExpressButtons from './StorefrontExpressButtons.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontPayButton from './StorefrontPayButton.vue'
 import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
+import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontReceipt from './StorefrontReceipt.vue'
 import { STOREFRONT } from './storefrontContext'
-import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
+import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 
 // The store's checkout (/checkout). One page in the real checkout's order —
 // express buttons, then Contact, Delivery and Payment — beside the order summary.
@@ -39,6 +43,13 @@ import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
 // button's words, and express buttons when they're on. Each payment runs through
 // Maropay like a real one and lands as an order in Commerce and a payment in
 // Maropay Transactions. `?session=` keeps the outcome across a reload.
+// An approved trade buyer (storefront.trade) checks out as themselves: their own
+// email, the address from their application, an optional PO number, bank transfer
+// where the store offers it, and nothing below the store's minimum order. The
+// order carries the PO number and is tagged Wholesale.
+// On a store that shows prices to approved trade buyers only, everyone else gets a short
+// note in place of the checkout, asking them to sign in or apply (StorefrontPricesHidden),
+// and an express link (`?express=`) starts nothing.
 
 const route = useRoute()
 const router = useRouter()
@@ -80,7 +91,8 @@ function delay(ms: number): Promise<void> {
 // there (`?buy=<productId>&variant=<variantId>`); otherwise the cart.
 
 const buyNow = computed(() => {
-  const product = commerce.products.find((p) => p.id === Number(query('buy')) && p.publishStatus === 'Published')
+  // Through the store's own list, so an approved trade buyer buys at their trade price here too.
+  const product = storefrontProducts(commerce.products, channelId.value).find((p) => p.id === Number(query('buy')))
   if (!product) return null
   // A variant counts only where the product has a choice to make, as in the cart.
   const variant = product.detail?.options.length ? product.detail.variantsList.find((v) => String(v.id) === query('variant')) : undefined
@@ -152,12 +164,23 @@ const offer = computed(() => storefront.offerFor(total.value))
 // ── Subscriptions ────────────────────────────────────────────────────
 // A line bought on a plan is charged again each interval, so the shopper has to
 // agree to that here. Express buttons skip this form, so they are not offered.
+// A line that renews as another product is charged that product's price (its
+// renewal step), and a plan with a minimum number of orders is named in the consent.
 
 /** What is charged again, and how often. */
 const recurring = computed(() => recurringCharges(shownLines.value, (line) => lineTotal(line, currency.value)))
 const recurringText = computed(() => recurring.value.map((c) => `${formatMoney(c.amount)} ${c.interval}`).join(' and '))
+/** The plans bought here that hold the shopper to a number of orders before they can cancel, once each: the consent names them. */
+const commitments = computed(() => [...new Map(shownLines.value
+  .flatMap((l) => (l.plan && minimumText(l.plan) ? [[l.plan.id, l.plan] as const] : []))).values()])
+/** The lines that renew as another product (a starter kit, then refills), for the confirmation. */
+const renewing = computed(() => shownLines.value.filter((l) => l.plan?.renewsAs))
+/** What such a line is charged at each later delivery: its renewal step, times its quantity. */
+function renewalCharge(line: CheckoutLineItem) {
+  return recurringCharges([line], (l) => lineTotal(l, currency.value))[0]!.amount
+}
 const consent = ref(false)
-const expressMethods = computed(() => (recurring.value.length ? [] : offer.value.express))
+const expressMethods = computed(() => (recurring.value.length || shortfall.value ? [] : offer.value.express))
 /** The next charge of the soonest plan, for the confirmation. */
 const nextCharge = computed(() => {
   const s = session.value
@@ -199,6 +222,33 @@ const { email: sampleEmail, ...sampleAddress } = profile.shopper
 const contact = reactive({ email: sampleEmail, news: false })
 const delivery = ref<'ship' | 'pickup'>('ship')
 const address = reactive({ ...sampleAddress })
+
+// ── Trade ────────────────────────────────────────────────────────────
+// An approved trade buyer never checks out as the sample shopper: the order is
+// theirs, so the email is the one they are signed in with (it cannot be changed
+// here) and the address comes from their application: where they asked for
+// deliveries, else the business address.
+
+const buyer = computed(() => storefront.trade.buyer.value)
+const poNumber = ref('')
+function fillFromApplication(app: TradeApplication | undefined): void {
+  if (!app) return
+  const to = app.shippingAddress ?? app.address
+  contact.email = app.applicant.email
+  Object.assign(address, {
+    firstName: app.applicant.firstName, lastName: app.applicant.lastName,
+    address1: to.line1, city: to.city, region: to.region, postcode: to.postalCode, country: to.country,
+  })
+}
+// By the application's id: a change another tab saves must not write over an address the buyer is typing.
+watch(() => buyer.value?.id, () => fillFromApplication(buyer.value), { immediate: true })
+/** The countries the store delivers to, and the buyer's own when their application names another. */
+const countries = computed(() => (profile.countries.includes(address.country) ? profile.countries : [...profile.countries, address.country]))
+/** How much more a trade order needs before it reaches the store's minimum; null when it is there, or for any other shopper. */
+const shortfall = computed(() => (buyer.value && lineItems.value.length ? minOrderShortfall(total.value, storefront.trade.settings.value.minOrder) : null))
+const shortText = computed(() => (shortfall.value
+  ? `Trade orders start at ${formatMoney(minOrderAmount(storefront.trade.settings.value.minOrder, currency.value)!)}. Add ${formatMoney(shortfall.value)} more to check out.`
+  : ''))
 const card = ref<CardInput>({ number: '4242 4242 4242 4242', expiry: '12 / 30', cvc: '123' })
 
 /** Every provider's methods, in the store's lineup order — Maropay's beside the merchant's own and the manual ones. */
@@ -236,11 +286,15 @@ function errorFor(key: string): string | null {
 const postcodeLabel = computed(() => (storefront.sectionsDrawing.value && address.country === 'United States' ? 'ZIP code' : 'Postcode'))
 
 const shipTo = computed(() => (delivery.value === 'pickup' ? 'Collect in store' : `${address.address1}, ${address.city}`))
-/** The address goes with the order for a store that keeps it; "Collect in store" stands in for the street on a pickup. */
+/**
+ * The address goes with the order for a store that keeps it, and always for an approved trade
+ * buyer (it is their application's, not a made-up one); "Collect in store" stands in for the
+ * street on a pickup.
+ */
 const customer = computed<CheckoutCustomer>(() => ({
   name: `${address.firstName} ${address.lastName}`.trim(),
   email: contact.email.trim(),
-  ...(profile.keepsAddress
+  ...(profile.keepsAddress || buyer.value
     ? {
         address: delivery.value === 'pickup'
           ? { line1: 'Collect in store', city: '', region: '', postalCode: '', country: address.country }
@@ -295,6 +349,8 @@ async function submit(): Promise<void> {
   if (busy.value) return
   attempted.value = true
   problem.value = null
+  // Below the store's minimum a trade order cannot be placed; the note above the button says how much is missing.
+  if (shortfall.value) return void document.getElementById('sf-co-min')?.focus()
   if (Object.keys(errors.value).length) return void focusFirstError()
   const chosen = method.value
   if (!chosen) return
@@ -313,6 +369,7 @@ async function express(id: string): Promise<void> {
 }
 
 async function pay(chosen: ShopperMethod): Promise<void> {
+  if (shortfall.value) return
   busy.value = true
   await delay(700)
   const started = maropay.startCheckout({
@@ -323,6 +380,9 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     customer: customer.value,
     lineItems: paidLines.value,
     cardLabel: chosen.category === 'cards' ? cardLabel(card.value.number) : null,
+    // The same flag the offer was made with, so the page and the adapter agree on bank transfer.
+    tradeBankTransfer: storefront.trade.bankTransfer.value,
+    ...(buyer.value ? { trade: true as const, poNumber: poNumber.value } : {}),
   })
   if (!started.ok) {
     busy.value = false
@@ -386,7 +446,7 @@ watch(done, async (isDone, wasDone) => {
 
 onMounted(() => {
   const id = query('express')
-  if (id && !session.value) void express(id)
+  if (id && !session.value && storefront.trade.pricesShown.value) void express(id)
 })
 
 // ── After the order ──────────────────────────────────────────────────
@@ -429,6 +489,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
         <v-icon size="18">repeat</v-icon>
         <span>
           Your subscription has started. The next charge is on {{ nextCharge }}.
+          <template v-for="line in renewing" :key="line.sku + line.plan!.id">{{ line.product }} renews as {{ stepLabel(line.plan!.renewsAs!) }}, {{ formatMoney(renewalCharge(line)) }} per delivery. </template>
           <StorefrontAnchor href="/account" class="sf-co__manage">Manage your subscription</StorefrontAnchor>
         </span>
       </p>
@@ -441,6 +502,12 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           · <a :href="adminLinks.payment" target="_blank" rel="noopener">the payment in Maropay</a>
         </template>
       </p>
+    </section>
+
+    <!-- ── Prices for approved trade buyers only ───────────────────── -->
+    <section v-else-if="!storefront.trade.pricesShown.value" class="sf-co__empty">
+      <h1 class="sf-page-title">Checkout</h1>
+      <StorefrontPricesHidden centered />
     </section>
 
     <!-- ── Nothing to buy ───────────────────────────────────────── -->
@@ -472,10 +539,29 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
 
           <section class="sf-co__step" aria-labelledby="sf-co-contact">
             <h2 id="sf-co-contact" class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">1</span> Contact</h2>
+            <p v-if="buyer" class="sf-co__trade">
+              <v-icon size="18" aria-hidden="true">building-2</v-icon>
+              <span>Trade order for <strong>{{ businessName(buyer) }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
+            </p>
             <div class="sf-field">
               <label for="sf-co-email">Email</label>
-              <input id="sf-co-email" v-model="contact.email" class="sf-input" type="email" autocomplete="email" :aria-invalid="!!errorFor('email')" :aria-describedby="errorFor('email') ? 'sf-co-email-err' : undefined">
+              <input
+                id="sf-co-email"
+                v-model="contact.email"
+                class="sf-input"
+                type="email"
+                autocomplete="email"
+                :readonly="!!buyer"
+                :aria-invalid="!!errorFor('email')"
+                :aria-describedby="errorFor('email') ? 'sf-co-email-err' : buyer ? 'sf-co-email-note' : undefined"
+              >
               <span v-if="errorFor('email')" id="sf-co-email-err" class="sf-field__error">{{ errorFor('email') }}</span>
+              <span v-else-if="buyer" id="sf-co-email-note" class="sf-co__hint sf-muted">The email your trade account is in. Sign out to order with another.</span>
+            </div>
+            <div v-if="buyer" class="sf-field">
+              <label for="sf-co-po">PO number (optional)</label>
+              <input id="sf-co-po" v-model="poNumber" class="sf-input" maxlength="40" autocomplete="off" aria-describedby="sf-co-po-note">
+              <span id="sf-co-po-note" class="sf-co__hint sf-muted">Your own purchase order number. It goes on the order.</span>
             </div>
             <label class="sf-co__check">
               <input v-model="contact.news" type="checkbox">
@@ -517,7 +603,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 <label class="sf-field sf-co__full">
                   Country
                   <select v-model="address.country" class="sf-input" autocomplete="country-name">
-                    <option v-for="country in profile.countries" :key="country">{{ country }}</option>
+                    <option v-for="country in countries" :key="country">{{ country }}</option>
                   </select>
                 </label>
                 <div class="sf-field sf-co__full">
@@ -580,6 +666,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               >
               <span>
                 I agree that {{ storeName }} charges my payment method {{ recurringText }} until I cancel.
+                <template v-for="plan in commitments" :key="plan.id">I can cancel the {{ plan.name }} after my {{ ordinal(plan.minOrders!) }} delivery. </template>
                 My payment method is saved for these charges.
               </span>
             </label>
@@ -596,6 +683,12 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           <div v-if="message" class="sf-co__alert" role="alert">
             <v-icon size="18">circle-alert</v-icon>
             <span>{{ message }}</span>
+          </div>
+
+          <!-- A trade order below the store's minimum: said here, and the button places nothing. -->
+          <div v-if="shortfall" id="sf-co-min" class="sf-co__alert" role="alert" tabindex="-1">
+            <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
+            <span>{{ shortText }} <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor></span>
           </div>
 
           <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover the pay button (StorefrontChat). -->
@@ -626,6 +719,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 {{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span>
                 <StorefrontLineText v-if="variantText(line)" :text="variantText(line)" :unbroken="storefront.sellsParts.value" class="sf-co__line-plan" :class="{ 'sf-co__line-part': storefront.sellsParts.value }" />
                 <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
               </span>
               <span>{{ formatMoney(lineTotal(line, currency)) }}</span>
             </li>
@@ -855,6 +949,34 @@ legend.sf-co__step-title {
 
 .sf-co__alert a {
   text-decoration: underline;
+}
+
+.sf-co__alert:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* An approved trade buyer's order says so, on the theme's quiet surface. */
+.sf-co__trade {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--sf-corner, 8px);
+  background: var(--sf-surface, #f7f7f5);
+  color: var(--sf-text, #121011);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sf-co__hint {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.sf-input[readonly] {
+  background: var(--sf-surface, #f7f7f5);
 }
 
 .sf-co__summary {

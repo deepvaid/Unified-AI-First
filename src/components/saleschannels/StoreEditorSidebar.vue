@@ -32,14 +32,15 @@ function toItem(item: (typeof STORE_EDITOR_ITEMS)[number]) {
 }
 
 // Theme is the primary storefront job — surface it under Customize first;
-// Payments and the Chatbot are how the store sells, so they share a Selling group.
+// Payments, the Chatbot and Trade accounts are how the store sells, so they share a Selling group.
 const groups = computed<MpSectionRailGroup[]>(() => {
   const overview = STORE_EDITOR_ITEMS.find((i) => i.slug === 'overview')
   const theme = STORE_EDITOR_ITEMS.find((i) => i.slug === 'themes')
   const payments = STORE_EDITOR_ITEMS.find((i) => i.slug === 'payments')
   const chatbot = STORE_EDITOR_ITEMS.find((i) => i.slug === 'chatbot')
-  const selling = [payments, chatbot].filter((i) => !!i)
-  const rest = STORE_EDITOR_ITEMS.filter((i) => !['overview', 'themes', 'payments', 'chatbot'].includes(i.slug))
+  const trade = STORE_EDITOR_ITEMS.find((i) => i.slug === 'trade')
+  const selling = [payments, chatbot, trade].filter((i) => !!i)
+  const rest = STORE_EDITOR_ITEMS.filter((i) => !['overview', 'themes', 'payments', 'chatbot', 'trade'].includes(i.slug))
   return [
     ...(overview ? [{ items: [toItem(overview)] }] : []),
     ...(theme ? [{ title: 'Customize', items: [toItem(theme)] }] : []),

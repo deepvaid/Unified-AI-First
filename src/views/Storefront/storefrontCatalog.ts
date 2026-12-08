@@ -9,15 +9,27 @@ import { catalogFor, hasPriceRange, isAvailable, lowestPrice, storesWithOwnCatal
 import { formatStorePrice } from '@/storefront/price'
 import { cardPrice, choiceSummary, isNewArrival, partNumber } from '@/storefront/listing'
 import { roundForDisplay } from '@/subscriptions/plans'
+import { withTradePrices } from '@/b2b/pricing'
+import { tradeDiscountOn } from './storefrontTrade'
 
 // What a storefront sells. A store with products assigned to it (Vitaheal (demo)) sells
 // those. The others share the account's published Commerce products: a stand-in,
 // because the real store's catalogue couldn't be crawled (its product search was
 // down), listed in docs/rebuild/neelam-store/GAPS.md. The rule is catalogFor.
+//
+// An approved trade buyer signed in on this tab sees every product at their trade
+// price (./storefrontTrade.ts, src/b2b/pricing.ts): each copy keeps its usual price
+// as `retailPrice`. Everyone else gets the products themselves, at the usual price.
+// Every list, search, recommendation and product page reads its products here.
 
 export function storefrontProducts(products: Product[], channelId: string): Product[] {
+  const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
   // A store that can take a theme (a demo store, one made with Create sales channel) never borrows the shared catalogue.
-  return catalogFor(products, channelId, canApplyTheme(useSalesChannelsStore().channels.find((channel) => channel.id === channelId)))
+  const sold = catalogFor(products, channelId, canApplyTheme(channel))
+  const pct = tradeDiscountOn(channelId)
+  if (!pct) return sold
+  const currency = channel?.webStore?.currency ?? 'USD'
+  return sold.map((product) => withTradePrices(product, pct, currency))
 }
 
 // `/products/<name>-<id>`; the rule lives in src/storefront/handles.ts and is still exported from here.
@@ -58,6 +70,12 @@ export function inStock(product: Product): boolean {
   return isAvailable(product)
 }
 
+/** A product's price as the store's cards read it: "From 399 kr". */
+export function cardPriceText(product: Product, currency: string, locale?: string): string {
+  const price = formatStorePrice(roundForDisplay(parseDecimal(lowestPrice(product), currency) ?? priceOf(product, currency)), locale)
+  return hasPriceRange(product) ? `From ${price}` : price
+}
+
 /** A product as the admin's drawing of the storefront shows it. */
 export interface PreviewProduct {
   /** The product's id: two products may share a name (a women's and a men's piece), never an id. */
@@ -95,13 +113,12 @@ export function previewProducts(products: Product[], channel: Pick<SalesChannel,
   const locale = channel.webStore?.locale
   // The channel given, not the store's copy of it: the same products storefrontProducts sells, without reading the store.
   return catalogFor(products, channel.id, canApplyTheme(channel)).filter(inStock).map((product) => {
-    const price = formatStorePrice(roundForDisplay(parseDecimal(lowestPrice(product), currency) ?? priceOf(product, currency)), locale)
     const was = cardPrice(product).compareAt
     const wasPrice = was ? parseDecimal(was, currency) : null
     return {
       id: product.id,
       name: product.name,
-      price: hasPriceRange(product) ? `From ${price}` : price,
+      price: cardPriceText(product, currency, locale),
       image: product.imageUrls?.[0],
       images: product.imageUrls?.slice(0, 2),
       collections: product.collections,

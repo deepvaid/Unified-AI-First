@@ -33,8 +33,8 @@ import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useDemoStores } from '@/stores/useDemoStores'
-import { deliverySummary, discountRange, optionsSummary, pricePerDelivery, roundForDisplay } from '@/subscriptions/plans'
-import type { SubscriptionPlan } from '@/subscriptions/plans'
+import { deliverySummary, discountRange, optionsSummary, planForProduct, pricePerDelivery, renewalRuleFor, roundForDisplay, stepLabel } from '@/subscriptions/plans'
+import type { PurchaseOptionSetting, SubscriptionPlan } from '@/subscriptions/plans'
 import { mp_layout_breakpointCompact } from '@/design-tokens/generated/tokens'
 import { useCatalogCopilotStore, type CatalogApplyPayload } from '@/stores/useCatalogCopilot'
 import type { CatalogField } from '@/composables/catalogCopilotConfig'
@@ -74,7 +74,10 @@ const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name
 // is priced in its currency, offered its collections, and links to its page there.
 const productStores = useProductStores(accountId)
 const channelOptions = computed(() => [...CHANNELS, ...productStores.stores.value.map((s) => s.name)])
-const storefrontLink = computed(() => (product.value ? productStores.storefrontLink(product.value) : null))
+// A product hidden from the storefront has no page there to open.
+const storefrontLink = computed(() => (product.value && !product.value.hiddenFromStorefront ? productStores.storefrontLink(product.value) : null))
+/** The product is sold by a store with a storefront of its own: it can be kept off that storefront. */
+const inStore = computed(() => productStores.channelIds(form.value.detail.salesChannels).length > 0 || form.value.hiddenFromStorefront)
 const collectionOptions = computed(() => {
   const storeIds = productStores.channelIds(form.value.detail.salesChannels)
   const offered = storeIds.length
@@ -84,20 +87,29 @@ const collectionOptions = computed(() => {
   return [...new Set([...offered.map((c) => c.title), ...form.value.collections])]
 })
 
-// The subscription plans this product is sold on. Plans are edited on their own page.
+// The subscription plans this product is sold on, each as it sells this product (a
+// starter kit is one unit of a delivery), and what it renews as. Plans are edited on their own page.
 const subscriptions = useSubscriptionsStore()
 const purchasePlans = computed(() => {
   const p = product.value
   if (!p) return []
-  return subscriptions.plansWithProduct(p.id).map((plan) => {
-    const store = productStores.stores.value.find((s) => s.id === plan.channelId)?.webStore
-    const unit = store?.currency ? parseDecimal(p.price, store.currency) : null
+  return subscriptions.plansWithProduct(p.id).map((shared) => {
+    const plan = planForProduct(shared, p.id)
+    const webStore = productStores.stores.value.find((s) => s.id === plan.channelId)?.webStore
+    const unit = webStore?.currency ? parseDecimal(p.price, webStore.currency) : null
+    const rule = renewalRuleFor(plan, p.id)
+    const target = rule && store.products.find((other) => other.id === rule.renewsAs.productId)
     return {
       plan,
-      price: unit ? formatStorePrice(roundForDisplay(pricePerDelivery(unit, plan)), store?.locale) : null,
+      price: unit ? formatStorePrice(roundForDisplay(pricePerDelivery(unit, plan)), webStore?.locale) : null,
+      renewsAs: rule && target ? stepLabel({ name: target.name, qty: rule.renewsAs.qty }) : null,
     }
   })
 })
+const SOLD_AS: { title: string; value: PurchaseOptionSetting }[] = [
+  { title: 'One-time and subscription', value: 'both' },
+  { title: 'Subscription only', value: 'subscription' },
+]
 /** A plan in one line: its delivery options and what they take off, or its one delivery, discount and price. */
 function planLine(plan: SubscriptionPlan, price: string | null): string {
   if (plan.options?.length) return [optionsSummary(plan.options), discountRange(plan) === '—' ? '' : `${discountRange(plan)} off`].filter(Boolean).join(' · ')
@@ -135,6 +147,8 @@ const form = ref({
   sku: '',
   price: '',
   publishStatus: 'Published' as PublishStatus,
+  purchaseOption: 'both' as PurchaseOptionSetting,
+  hiddenFromStorefront: false,
   /** Every collection the product is in; the first one leads. */
   collections: [] as string[],
   /** The product's pictures, the first one leading. */
@@ -156,6 +170,8 @@ function load() {
     sku: p.sku,
     price: p.price,
     publishStatus: p.publishStatus,
+    purchaseOption: p.purchaseOption ?? 'both',
+    hiddenFromStorefront: !!p.hiddenFromStorefront,
     collections: [...p.collections],
     images: (p.imageUrls ?? []).filter((url) => !isPlaceholderImage(url)),
     detail,
@@ -392,6 +408,8 @@ async function save() {
     variants: Math.max(1, form.value.detail.variantsList.length),
     type: p.type,
     publishStatus: form.value.publishStatus,
+    purchaseOption: form.value.purchaseOption,
+    hiddenFromStorefront: form.value.hiddenFromStorefront,
     detail: partFacts({ ...form.value.detail, collection: form.value.collections[0] ?? '', seo: { ...form.value.seo } }),
     components: p.components,
     collections: [...form.value.collections],
@@ -760,6 +778,13 @@ function openVariantsWizard() {
         <v-card variant="flat" border rounded="lg" class="ped-card">
           <MpFormSection :heading-level="2" title="Product status" />
           <v-select v-model="form.publishStatus" :items="['Draft', 'Published']" label="Status" />
+          <v-switch
+            v-if="inStore"
+            v-model="form.hiddenFromStorefront"
+            label="Hide from the storefront"
+            hint="Shoppers can’t find or open it. A subscription plan can still renew as it, like a refill."
+            persistent-hint
+          />
         </v-card>
 
         <ProductSizeGuideCard
@@ -775,15 +800,22 @@ function openVariantsWizard() {
           <MpFormSection
             :heading-level="2"
             title="Purchase options"
-            description="Shoppers can buy this product once, or subscribe on a plan."
+            :description="form.purchaseOption === 'subscription' ? 'Shoppers can buy this product on a plan only.' : 'Shoppers can buy this product once, or subscribe on a plan.'"
+          />
+          <v-select
+            v-model="form.purchaseOption"
+            :items="SOLD_AS"
+            label="Sold as"
+            :hint="form.purchaseOption === 'subscription' ? 'The product page offers its plans and no one-time purchase. With no active plan, it can’t be bought.' : undefined"
+            persistent-hint
           />
           <div v-if="purchasePlans.length">
             <MpListRow
-              v-for="{ plan, price } in purchasePlans"
+              v-for="{ plan, price, renewsAs } in purchasePlans"
               :key="plan.id"
               variant="divided"
               :title="plan.name"
-              :subtitle="planLine(plan, price)"
+              :subtitle="`${planLine(plan, price)}${renewsAs ? ` · then ${renewsAs}` : ''}`"
             >
               <template #trailing>
                 <MpStatusChip :status="plan.status" type="general" size="sm" />

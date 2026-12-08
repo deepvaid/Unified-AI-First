@@ -3,11 +3,14 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import { productRows } from '@/storefront/productPage'
 import { northfold, northfoldProduct, storefrontFrame } from '../storefrontStoryFixtures'
 import StorefrontProductRows from './StorefrontProductRows.vue'
+import { vitahealFrame, vitahealProduct } from './productStoryFixtures'
 
 const detail = northfold.theme.templates.product.find((s) => s.kind === 'product-detail')!
 const overshirt = northfoldProduct('Linen Overshirt')
 const scarf = northfoldProduct('Lambswool Scarf')
 const rows = productRows(detail.blocks, overshirt, { sizeGuide: true })
+/** Vitaheal's product template has no rows of its own, so a supplement gets the default ones. */
+const unwind = productRows(undefined, vitahealProduct('Unwind'), { sizeGuide: false })
 
 const meta = {
   title: 'Product/Storefront/StorefrontProductRows',
@@ -30,6 +33,12 @@ care, and Delivery and returns.
   when the product has a size chart.
 - **Fabric and care**: fabric, care and where it is made, as label and value lines.
 - A row with nothing to say for the product is left out.
+- **A supplement** (Vitaheal, on the classic drawing): a template without rows of its own gets the
+  description, then Supplement facts, Other ingredients, How to use, Warnings and FAQ, each only
+  when the product has it. **Supplement facts** is a real table: the serving size and servings per
+  container in its caption, a column each for the ingredient, the amount per serving and the
+  % Daily Value, and the label's footnote under it as the table's description. **FAQ** is a list
+  of questions, each over its answer.
 
 Out of system on purpose (P4-8): it draws with the store's theme variables, not Marobase tokens.
         `,
@@ -64,4 +73,13 @@ export const AllOpen: Story = {
 /** Lambswool Scarf has no size chart: its fit row is its one-size note alone. */
 export const WithoutASizeGuide: Story = {
   args: { rows: productRows(detail.blocks, scarf, { sizeGuide: false }).map((row) => ({ ...row, open: row.source === 'fit' || row.open })) },
+}
+
+/**
+ * Unwind on Vitaheal's product page, every row open: the supplement facts table, the other
+ * ingredients, how to use it, its warnings and its questions. Drawn in Vitaheal's theme.
+ */
+export const Supplement: Story = {
+  decorators: [vitahealFrame('480px', '0px')],
+  args: { rows: unwind.map((row) => ({ ...row, open: true })) },
 }

@@ -8,8 +8,10 @@
 import {
   VITAHEAL_ADMIN, VITAHEAL_BLOG_SEO, VITAHEAL_CHANNEL, VITAHEAL_CHATBOT, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS,
   VITAHEAL_CONTENT, VITAHEAL_CONVERSATIONS, VITAHEAL_MENUS, VITAHEAL_MERCHANDISING, VITAHEAL_PHOTO_DIR, VITAHEAL_PLANS,
-  VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealCampaigns, vitahealProducts, vitahealSubscriptions,
+  VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, VITAHEAL_TRADE_DISCOUNT_PCT, VITAHEAL_TRADE_SETTINGS,
+  vitahealCampaigns, vitahealProducts, vitahealSubscriptions, vitahealTradeApplications,
 } from '../vitahealDemo.ts'
+import { WHOLESALE_GROUP, copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
 import type { ThemeSection } from '../themeSections.ts'
 import type { DemoStoreBlueprint, InstallContext, StoreSnapshot } from './types.ts'
@@ -31,8 +33,12 @@ const VERSION = '2.0'
  * 3 since the store moved to US dollars (2026-11-25): the same reseed reaches a browser at seed 1
  * or 2. Both held the store in kronor, so that reseed also puts back the store's history as a
  * restore does and empties the cart (MARKET_CHANGED_AT). Orders stay as they were placed.
+ *
+ * 4 since the fast-track work was merged in (2026-12-08): each product's label, stars, reviews
+ * and claim badges, the Unwind starter kit and its two refills, the renewal rule and minimum on
+ * the 3-month supply, and the reworded subscription copy reach a browser at seeds 1 to 3.
  */
-const SEED_VERSION = 3
+const SEED_VERSION = 4
 /** The seed from which the store sells in US dollars; seeds 1 and 2 sold in kronor. */
 const MARKET_CHANGED_AT = 3
 const HOME_DOMAIN = VITAHEAL_CHANNEL.webStore!.domain
@@ -43,6 +49,7 @@ const SEEDED_AT = '2026-11-16T09:00:00Z'
 function homeSnapshot(ctx: InstallContext): StoreSnapshot {
   // No locale: prices read "$39.99", and receipts keep US dates.
   const market = { currency: VITAHEAL_CHANNEL.webStore!.currency! }
+  const products = vitahealProducts()
   return {
     theme: {
       id: `theme-${ctx.prefix}`,
@@ -53,7 +60,7 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
       templates: VITAHEAL_THEME_TEMPLATES,
     },
     market,
-    products: vitahealProducts(),
+    products,
     collections: VITAHEAL_COLLECTIONS.map((c, i) => ({ id: ctx.ids.collection(i + 1), title: c.title, productCount: c.productCount, updatedAt: SEEDED_AT, description: c.description })),
     chrome: VITAHEAL_CHROME,
     menus: VITAHEAL_MENUS,
@@ -66,6 +73,28 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
     sizeCharts: [],
     // The order keeps the address typed at checkout, so the shopper's order page and the admin order show it.
     checkout: { ...checkoutProfile(market.currency), keepsAddress: true },
+    trade: {
+      settings: copySettings(VITAHEAL_TRADE_SETTINGS),
+      // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.
+      priceLists: [{
+        id: ctx.ids.product(1),
+        title: 'Wholesale pricing',
+        description: `What approved trade accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
+        salesChannel: ctx.channelName,
+        channelId: ctx.channelId,
+        audienceAttribute: 'Customer Group',
+        audienceOperator: 'Equal',
+        audienceValue: WHOLESALE_GROUP,
+        startDate: '2026-01-01',
+        startTime: '00:00',
+        endDate: '',
+        endTime: '',
+        adjustment: 'Decrease',
+        percentage: VITAHEAL_TRADE_DISCOUNT_PCT,
+        productCount: products.length,
+        status: 'Active',
+      }],
+    },
   }
 }
 
@@ -100,6 +129,12 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
     ...(section.blocks ? { blocks: section.blocks.map((block) => ({ ...block, id: reprefix(block.id) })) } : {}),
   })
   const merch = <T extends { id: string; channelId: string }>(row: T): T => ({ ...row, id: row.id.replace(/^vh-/, `${ctx.prefix}-`), channelId: ctx.channelId })
+  /** A home variant's id in the copy: the same place in its product's list, in the copied product's block. */
+  const variantId = (homeProductId: number, homeVariantId: number): number => {
+    const place = home.products.find((p) => p.id === homeProductId)?.detail?.variantsList.findIndex((v) => v.id === homeVariantId) ?? -1
+    if (place < 0) throw new Error(`Vitaheal blueprint: variant ${homeVariantId} of product ${homeProductId} is referenced but not seeded`)
+    return ctx.ids.variant(productId(homeProductId), place + 1)
+  }
 
   const copy: StoreSnapshot = {
     ...home,
@@ -124,6 +159,8 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
           salesChannels: [ctx.channelName],
           variantsList: p.detail.variantsList.map((v, i) => ({ ...v, id: ctx.ids.variant(id, i + 1) })),
         },
+        // A kit's parts are products of the copy too.
+        ...(p.components ? { components: p.components.map((part) => ({ ...part, productId: productId(part.productId) })) } : {}),
       }
     }),
     menus: home.menus.map((menu) => ({
@@ -145,6 +182,18 @@ function rehome(home: StoreSnapshot, ctx: InstallContext): StoreSnapshot {
       id: `plan-${ctx.prefix}-${plan.id.replace(/^plan-/, '')}`,
       channelId: ctx.channelId,
       productIds: plan.productIds.map(productId),
+      // A renewal rule names the copy's products and variants, never the home store's.
+      ...(plan.renewals ? {
+        renewals: plan.renewals.map((rule) => ({
+          ...rule,
+          sourceProductId: productId(rule.sourceProductId),
+          renewsAs: {
+            ...rule.renewsAs,
+            productId: productId(rule.renewsAs.productId),
+            ...(rule.renewsAs.variantId !== undefined ? { variantId: variantId(rule.renewsAs.productId, rule.renewsAs.variantId) } : {}),
+          },
+        })),
+      } : {}),
     })),
   }
   return mapStrings(copy, relink)
@@ -177,11 +226,12 @@ export const VITAHEAL_BLUEPRINT: DemoStoreBlueprint = {
     description: 'A supplements store on subscription, in US dollars: Inter, uppercase headings, boxed product cards and a mega menu by goal.',
     thumbnail: `${VITAHEAL_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'health',
   build(ctx) {
     const home = homeSnapshot(ctx)
     return ctx.home ? home : rehome(home, ctx)
   },
   history(ctx) {
-    return { subscriptions: vitahealSubscriptions(ctx.today), conversations: VITAHEAL_CONVERSATIONS }
+    return { subscriptions: vitahealSubscriptions(ctx.today), conversations: VITAHEAL_CONVERSATIONS, tradeApplications: vitahealTradeApplications(ctx.today) }
   },
 }

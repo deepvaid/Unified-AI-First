@@ -65,6 +65,55 @@ export function pruneLines(lines: CartLine[], sellableIds: Iterable<number>): { 
   }
 }
 
+/** The price fields `repriceLines` reads, and how `boughtOnce` knows a product sold only on a plan. A commerce `Product` satisfies it. */
+export interface PricedProduct {
+  id: number
+  price: string
+  detail?: { variantsList: { id: number; price: string }[] }
+  purchaseOption?: string
+}
+
+/**
+ * The cart at the prices its shopper is shown now: each line bought once takes
+ * its variant's price, else its product's, from `products`. A line on a plan
+ * keeps its price (one delivery, worked out from the usual price when it was
+ * added), and so does a line whose product or variant is not in `products`.
+ * A shopper offered no plan has none: `boughtOnce`.
+ */
+export function repriceLines(lines: CartLine[], products: readonly PricedProduct[]): CartLine[] {
+  return lines.map((line) => {
+    if (line.plan) return line
+    const product = products.find((p) => p.id === line.productId)
+    const priced = line.variantId === undefined ? product : product?.detail?.variantsList.find((v) => v.id === line.variantId)
+    return priced && priced.price !== line.price ? { ...line, price: priced.price } : line
+  })
+}
+
+/**
+ * The cart for a shopper who is offered no plan (an approved trade buyer): each
+ * line on a plan is bought once instead. It drops its plan and takes its variant's
+ * price, else its product's, from `products`; it keeps its own price only when its
+ * product is not there. Such a line merges with a line bought once of the same
+ * product or variant, up to MAX_QTY. Lines bought once stay as they are. A line on
+ * a plan whose product is sold only on a plan (a starter kit) cannot be bought
+ * once: it is taken out and returned in `dropped`, so the shopper can be told.
+ */
+export function boughtOnce(lines: CartLine[], products: readonly PricedProduct[]): { lines: CartLine[]; dropped: CartLine[] } {
+  const dropped: CartLine[] = []
+  const kept = lines.reduce<CartLine[]>((cart, line) => {
+    if (!line.plan) return addLine(cart, line)
+    const product = products.find((p) => p.id === line.productId)
+    if (product?.purchaseOption === 'subscription') {
+      dropped.push(line)
+      return cart
+    }
+    const { plan: _, ...once } = line
+    const variant = line.variantId === undefined ? undefined : product?.detail?.variantsList.find((v) => v.id === line.variantId)
+    return addLine(cart, { ...once, price: (variant ?? product)?.price ?? line.price })
+  }, [])
+  return { lines: kept, dropped }
+}
+
 /** The product a line was bought from: by its id, or by its SKU for a line saved before lines carried one. */
 export function lineProduct<P extends { id: number; sku: string }>(products: readonly P[], line: { productId?: number; sku: string }): P | undefined {
   return line.productId === undefined ? products.find((p) => p.sku === line.sku) : products.find((p) => p.id === line.productId)

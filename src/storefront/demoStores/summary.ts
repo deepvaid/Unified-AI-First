@@ -3,6 +3,7 @@
 // channel use. Pure: the facts are counted by the caller (useDemoStores), so the
 // copy is tested in Node and every screen says the same thing.
 
+import type { TradeAccess } from '../../b2b/settings.ts'
 import type { AssistantProfileId, StoreSnapshot } from './types.ts'
 
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
@@ -37,6 +38,7 @@ const ASSISTANT_KINDS: Record<AssistantProfileId, string> = {
   apparel: 'a clothing store',
   'auto-parts': 'an auto parts store',
   home: 'a furniture and home store',
+  confectionery: 'a candy wholesaler',
   supplements: 'a supplements store',
 }
 
@@ -63,6 +65,10 @@ export interface StoreFacts {
   /** Subscriptions shoppers hold in the store. */
   subscribers: number
   sizeCharts: number
+  /** It shows prices and ordering to approved trade buyers only now. Absent: to everyone. */
+  tradeOnly?: boolean
+  /** Its approved trade buyers whose access stands: who can still order once prices are for them only. */
+  tradeBuyers?: number
 }
 
 /** What a theme brings into a store: counted from the snapshot it is installed with. */
@@ -79,6 +85,8 @@ export interface ThemeFacts {
   sizeCharts: number
   currency: string
   assistant: AssistantProfileId
+  /** It shows prices and ordering to approved trade buyers only (Hallonvik), and so does the store that takes it. */
+  tradeOnly: boolean
 }
 
 /** What a theme brings, counted from its snapshot. */
@@ -95,6 +103,7 @@ export function themeFacts(name: string, snapshot: StoreSnapshot): ThemeFacts {
     sizeCharts: snapshot.sizeCharts.length,
     currency: snapshot.market.currency,
     assistant: snapshot.chatbot.assistantProfile,
+    tradeOnly: snapshot.trade?.settings.access === 'approved',
   }
 }
 
@@ -127,6 +136,13 @@ export function applySummary(store: StoreFacts, theme: ThemeFacts): string[] {
   if (!store.blank && store.sizeCharts && !theme.sizeCharts) lines.push('This store’s size charts are removed.')
   lines.push(`The chatbot answers as ${ASSISTANT_KINDS[theme.assistant]}.`)
   if (theme.currency !== store.currency) lines.push(`Prices change to ${currencyName(theme.currency)}.`)
+  // Trade applications stay with the store, so a store with no approved buyer has no one who can order.
+  if (theme.tradeOnly && !store.tradeOnly) {
+    lines.push('Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.')
+    if (!store.tradeBuyers) lines.push('This store has no approved trade buyer yet, so no one can order until it approves an application.')
+  } else if (store.tradeOnly && !theme.tradeOnly) {
+    lines.push('Every shopper sees prices and can order.')
+  }
   if (store.searchConnected === false) {
     lines.push(theme.assistant === 'auto-parts'
       ? 'Search, part numbers included, works once this store connects to Merchandise Cloud.'
@@ -166,6 +182,15 @@ export interface RestoreFacts {
   connectionBack?: 'connected' | 'disconnected'
   /** Its storefront has a wishlist, which a restore empties like the cart. */
   wishlist?: boolean
+  /** Who sees prices and can order goes back to how the store started, when that is not how it is now. */
+  accessBack?: TradeAccess
+}
+
+/** "Prices and ordering go back to approved trade buyers only."; nothing when who sees prices does not change. */
+function accessBackLines(facts: RestoreFacts): string[] {
+  if (facts.accessBack === 'approved') return ['Prices and ordering go back to approved trade buyers only.']
+  if (facts.accessBack === 'everyone') return ['Every shopper sees prices and can order again.']
+  return []
 }
 
 /** The restore dialog's one sentence above its list. */
@@ -180,6 +205,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
     return [
       ...(facts.applied ? [`${facts.applied}’s look, products, collections, pages and menus are removed, so the store is blank again.`] : ['The store stays blank.']),
       ...(facts.pricesBackTo ? [`Prices go back to ${currencyName(facts.pricesBackTo)}.`] : []),
+      ...accessBackLines(facts),
       'Its subscription plans, size charts, campaigns, search rules and chatbot are removed.',
       ...(facts.connectionBack ? [`Merchandise Cloud is ${facts.connectionBack} again, as it was when the store was made.`] : []),
       'Duplicated and draft themes are removed.',
@@ -192,6 +218,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
       ? `The theme goes back to ${facts.original}, with its collections, pages and menus.`
       : `The theme goes back to ${facts.original} as it was published, with its collections, pages and menus.`,
     ...(facts.pricesBackTo ? [`Prices go back to ${currencyName(facts.pricesBackTo)}.`] : []),
+    ...accessBackLines(facts),
     'Duplicated and draft themes are removed.',
     'Products you added to this store are removed.',
     'Your edits to its products are undone.',
@@ -241,5 +268,5 @@ export function startSummary(theme: ThemeFacts | null): string {
   const parts = [count(theme.products, 'product'), count(theme.collections, 'collection'), count(theme.pages, 'page')]
   if (theme.campaigns) parts.push(count(theme.campaigns, 'campaign'))
   if (theme.plans) parts.push(count(theme.plans, 'subscription plan'))
-  return `A copy of ${theme.name}: ${listOf(parts)}, priced in ${currencyName(theme.currency)}`
+  return `A copy of ${theme.name}: ${listOf(parts)}, priced in ${currencyName(theme.currency)}${theme.tradeOnly ? '; only approved trade buyers see prices and can order' : ''}`
 }

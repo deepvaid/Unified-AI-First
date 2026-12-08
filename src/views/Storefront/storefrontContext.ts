@@ -2,6 +2,8 @@ import { inject } from 'vue'
 import type { ComputedRef, InjectionKey } from 'vue'
 import { formatMoney } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
+import type { TradeApplication } from '@/b2b/applications'
+import type { TradeSettings } from '@/b2b/settings'
 import type { CheckoutProfile } from '@/storefront/checkoutProfile'
 import type { FitState, FitmentProduct, Vehicle } from '@/storefront/fitment'
 import type { SizeChart, SizedProduct } from '@/storefront/sizeCharts'
@@ -10,6 +12,29 @@ import type { ThemeStyles } from '@/storefront/themeSections'
 import type { StoreTheme } from '@/stores/themeBuilderData'
 import type { SalesChannel } from '@/stores/useSalesChannels'
 import type { StorefrontChrome } from '@/stores/useStorefront'
+
+/**
+ * Trade accounts on a store, as its pages read them (./storefrontTrade.ts). Who is a
+ * trade buyer is decided from the email signed in on this tab and nothing else, and
+ * follows the admin's tab: an approval or a price list change made there shows here.
+ */
+export interface StorefrontTrade {
+  /** The store's trade account settings; off for a store that has none. */
+  settings: ComputedRef<TradeSettings>
+  /** The signed-in shopper's approved application, while their trade access stands; undefined for everyone else. */
+  buyer: ComputedRef<TradeApplication | undefined>
+  /** The percentage the buyer gets off the store's prices today (their customer group's price list); 0 for everyone else. */
+  discount: ComputedRef<number>
+  /** The buyer may pay by bank transfer: the store's setting is on. False for everyone else. */
+  bankTransfer: ComputedRef<boolean>
+  /**
+   * The shopper sees prices and can order (./storefrontTrade.ts pricesShownOn): true unless the
+   * store shows them to approved trade buyers only and this shopper is not one. While false, no
+   * page shows a price, an add to cart, a price filter or sort, an express button or a payment
+   * mark; StorefrontPricesHidden asks the shopper to sign in or apply instead.
+   */
+  pricesShown: ComputedRef<boolean>
+}
 
 /** What StorefrontLayout shares with the storefront pages it frames. */
 export interface StorefrontContext {
@@ -66,6 +91,8 @@ export interface StorefrontContext {
    * its own header heart, which leads to /wishlist-page).
    */
   wishlist: ComputedRef<boolean>
+  /** The store's trade accounts and whether the signed-in shopper is an approved trade buyer. */
+  trade: StorefrontTrade
 }
 
 export const STOREFRONT: InjectionKey<StorefrontContext> = Symbol('storefront')

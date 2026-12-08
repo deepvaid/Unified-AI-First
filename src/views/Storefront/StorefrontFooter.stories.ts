@@ -39,6 +39,12 @@ A tablet stacks the newsletter under the columns. On a phone (600px and narrower
 behind its head: the head is a button the width of the footer, with a "+" (a "−" while open), that
 says whether it is open (\`aria-expanded\`) and which list it opens; the copyright is centred.
 
+### Trade links
+A store that takes trade accounts (Vitaheal: the **Classic** story) adds **Trade accounts**, the
+application page, beside the copyright in every drawing, and **Quick order** for an approved trade
+buyer who is signed in. They come from the store's trade settings, not its chrome, so every other
+store's footer is as it was.
+
 ### Newsletter
 The button is never disabled: an empty or mistyped email, or the consent box left unticked, is said
 under the field it belongs to, and focus goes there. Once signed up, the form gives way to the

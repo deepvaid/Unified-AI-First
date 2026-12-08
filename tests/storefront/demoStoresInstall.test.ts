@@ -71,7 +71,8 @@ function idsOf(blueprint: DemoStoreBlueprint, channel: SalesChannel) {
 
 test('Vitaheal keeps its seeded ids on its home channel', () => {
   const ids = idsOf(vitaheal, vitaheal.homeChannel)
-  assert.deepEqual(ids.products, Array.from({ length: 16 }, (_, i) => 2001 + i))
+  // The sixteen products, then the starter kit and its two refills (2026-12-07).
+  assert.deepEqual(ids.products, Array.from({ length: 19 }, (_, i) => 2001 + i))
   assert.deepEqual(ids.variants.slice(0, 3), [20011, 20012, 20021])
   // The eight added on 2026-11-25 number their variants the same way: Plant Protein's can and refill bag.
   assert.deepEqual(ids.variants.filter((id) => Math.floor(id / 10) === 2009), [20091, 20092])
@@ -79,8 +80,8 @@ test('Vitaheal keeps its seeded ids on its home channel', () => {
 })
 
 test('ids never repeat across every store and blueprint, and each install stays in its block', () => {
-  // Stand-in stores on slots no demo store's own channel has (2-5 and 7 are theirs; 6 is kept for Aurora).
-  const stores = [...DEMO_STORES.map((b) => b.homeChannel), ...[8, 9, 10, 11, 42, 99].map((slot) => store(`store-${slot}`, slot))]
+  // Stand-in stores on slots no demo store's own channel has (2-8 are theirs).
+  const stores = [...DEMO_STORES.map((b) => b.homeChannel), ...[9, 10, 11, 12, 42, 99].map((slot) => store(`store-${slot}`, slot))]
   const seen = { products: new Set<number>(), variants: new Set<number>(), collections: new Set<number>() }
   for (const channel of stores) {
     for (const blueprint of DEMO_STORES) {

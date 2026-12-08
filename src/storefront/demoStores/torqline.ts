@@ -38,6 +38,7 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
     description: 'A bold, practical theme for auto parts: charcoal and safety yellow, condensed uppercase headings, a vehicle finder, fit badges on every part, part-number search, and filters for category, brand and price.',
     thumbnail: `${TORQLINE_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'automotive',
   packShot: { shape: 'box' },
   build(ctx) {
     const currency = TORQLINE_CHANNEL.webStore!.currency!

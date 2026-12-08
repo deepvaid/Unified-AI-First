@@ -41,6 +41,7 @@ export const LUMOS_BLUEPRINT: DemoStoreBlueprint = {
     description: 'A bright, modern theme for furniture and home: Inter type, one indigo accent, a hero with stats, a room carousel, a brand strip, boxed product cards with a wishlist heart, and filters for category, color, brand and price.',
     thumbnail: `${LUMOS_PHOTO_DIR}/theme.jpg`,
   },
+  industry: 'home',
   packShot: { shape: 'furniture' },
   build(ctx) {
     const currency = LUMOS_CHANNEL.webStore!.currency!

@@ -108,6 +108,8 @@ export const PERMISSION_CATALOG: PermissionProduct[] = [
       { id: 'products',    label: 'Products',       permissions: perms('commerce', 'products', ['view', 'create', 'edit', 'delete']) },
       { id: 'inventory',   label: 'Inventory',      permissions: perms('commerce', 'inventory', ['view', 'edit']) },
       { id: 'fulfillment', label: 'Fulfillment',    permissions: perms('commerce', 'fulfillment', ['view', 'manage'], { manage: 'Manage fulfillment workflows' }) },
+      // Trade account applications (CDP › Wholesale Applications). A store's trade settings stay under Store Settings.
+      { id: 'wholesale',   label: 'Wholesale Applications', permissions: perms('commerce', 'wholesale', ['view', 'edit', 'manage'], { edit: 'Assign, note & request info', manage: 'Approve, reject & revoke' }) },
       { id: 'settings',    label: 'Store Settings', permissions: perms('commerce', 'settings', ['view', 'manage'], { manage: 'Manage store configuration' }) },
     ],
   },
@@ -350,6 +352,7 @@ export const SEED_ROLES: Role[] = [
       'commerce.inventory.view', 'commerce.inventory.edit',
       'commerce.fulfillment.view', 'commerce.fulfillment.manage',
       'commerce.products.view',
+      'commerce.wholesale.view', 'commerce.wholesale.edit',
     ],
     updatedAt: '2026-05-02T10:00:00Z',
   },

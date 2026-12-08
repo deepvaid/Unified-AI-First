@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { DEMO_STORES } from '../../src/storefront/demoStores/index.ts'
+import { DEMO_STORES, THEME_INDUSTRY_LABELS, industriesOf } from '../../src/storefront/demoStores/index.ts'
 import { historyFor, snapshotFor } from '../../src/storefront/demoStores/install.ts'
 import type { DemoStoreBlueprint, StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 import { productHandle, toHandle } from '../../src/storefront/handles.ts'
@@ -72,6 +72,8 @@ function servedPaths(snapshot: StoreSnapshot): Set<string> {
     ...snapshot.products.map((p) => `/products/${productHandle(p)}`),
     ...snapshot.content.filter((e) => e.kind === 'page').map((e) => `/page/${e.handle}`),
     ...snapshot.content.filter((e) => e.kind === 'policy').map((e) => `/policies/${e.handle}`),
+    // A store that takes trade accounts has its apply page and, for an approved buyer, Quick order.
+    ...(snapshot.trade?.settings.enabled ? ['/trade/apply', '/quick-order'] : []),
   ])
 }
 
@@ -117,11 +119,19 @@ for (const blueprint of DEMO_STORES) {
     }
   })
 
-  test(`${blueprint.id}: every search pin, plan and size chart a product names is the store's own`, () => {
+  test(`${blueprint.id}: every search pin, plan, renewal rule, kit part and size chart a product names is the store's own`, () => {
     for (const [where, snapshot] of installs) {
       const ids = new Set(snapshot.products.map((p) => p.id))
       for (const pin of snapshot.merchandising.searchPins) for (const id of pin.pinnedProductIds) assert.ok(ids.has(Number(id)), `${where}: pin ${id}`)
       for (const plan of snapshot.plans) for (const id of plan.productIds) assert.ok(ids.has(id), `${where}: plan ${plan.id} product ${id}`)
+      // A renewal rule names the store's own products and variants, so a copy's renewals ship the copy's refills.
+      for (const rule of snapshot.plans.flatMap((plan) => plan.renewals ?? [])) {
+        assert.ok(ids.has(rule.sourceProductId), `${where}: renewal rule for ${rule.sourceProductId}`)
+        const target = snapshot.products.find((p) => p.id === rule.renewsAs.productId)
+        assert.ok(target, `${where}: renews as ${rule.renewsAs.productId}`)
+        if (rule.renewsAs.variantId !== undefined) assert.ok(target.detail?.variantsList.some((v) => v.id === rule.renewsAs.variantId), `${where}: renews in variant ${rule.renewsAs.variantId}`)
+      }
+      for (const part of snapshot.products.flatMap((p) => p.components ?? [])) assert.ok(ids.has(part.productId), `${where}: kit part ${part.productId}`)
       const charts = new Set(snapshot.sizeCharts.map((chart) => chart.id))
       for (const p of snapshot.products) if (p.detail?.sizeChartId) assert.ok(charts.has(p.detail.sizeChartId), `${where}: ${p.name} size chart ${p.detail.sizeChartId}`)
     }
@@ -144,6 +154,10 @@ for (const blueprint of DEMO_STORES) {
   test(`${blueprint.id}: its theme card names a thumbnail in its photo folder`, () => {
     assert.equal(blueprint.card.thumbnail, `${blueprint.photoDir}/theme.jpg`)
     assert.ok(blueprint.card.name && blueprint.card.version && blueprint.card.kind && blueprint.card.description)
+  })
+
+  test(`${blueprint.id}: it is filed under an industry the theme library's filter names`, () => {
+    assert.ok(Object.hasOwn(THEME_INDUSTRY_LABELS, blueprint.industry), `${blueprint.industry} has a label`)
   })
 
   const thumbnailMissing = !existsSync(publicFile(blueprint.card.thumbnail))
@@ -219,3 +233,24 @@ for (const blueprint of DEMO_STORES) {
     }
   })
 }
+
+test('the theme library files each demo store under its industry, and its filter offers each industry once with its count', () => {
+  assert.deepEqual(Object.fromEntries(DEMO_STORES.map((b) => [b.id, b.industry])), {
+    vitaheal: 'health', northfold: 'apparel', torqline: 'automotive', lumos: 'home', aurora: 'outdoor', daybloom: 'health', hallonvik: 'food',
+  })
+  // Vitaheal and Daybloom are both health stores: one Health and wellness tab, counting two.
+  assert.deepEqual(industriesOf(DEMO_STORES), [
+    { industry: 'health', label: 'Health and wellness', count: 2 },
+    { industry: 'apparel', label: 'Clothing', count: 1 },
+    { industry: 'automotive', label: 'Auto parts', count: 1 },
+    { industry: 'home', label: 'Home and furniture', count: 1 },
+    { industry: 'outdoor', label: 'Outdoor', count: 1 },
+    { industry: 'food', label: 'Food and drink', count: 1 },
+  ])
+  // In the label map's order however the themes come, an industry with no theme left out, two themes counted once.
+  assert.deepEqual(industriesOf([{ industry: 'food' }, { industry: 'health' }, { industry: 'food' }]), [
+    { industry: 'health', label: 'Health and wellness', count: 1 },
+    { industry: 'food', label: 'Food and drink', count: 2 },
+  ])
+  assert.deepEqual(industriesOf([]), [])
+})

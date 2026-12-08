@@ -8,7 +8,8 @@ import { VITAHEAL_CHATBOT, VITAHEAL_CONVERSATIONS, vitahealProducts } from '../.
 // The assistant is tested against the demo store's real seed: its products and
 // the knowledge base its chatbot ships with.
 
-const products: AssistantProduct[] = vitahealProducts().map((p) => ({
+// As the chat widget hands them in: without the refills hidden from the storefront.
+const products: AssistantProduct[] = vitahealProducts().filter((p) => !p.hiddenFromStorefront).map((p) => ({
   id: p.id, name: p.name, subtitle: p.detail!.subtitle, description: p.detail!.description, collections: p.collections,
 }))
 const named = (ids: number[]) => ids.map((id) => products.find((p) => p.id === id)!.name)
@@ -162,7 +163,7 @@ test('the help line, and the question back to a request, name protein and immune
 // ── Refills ──────────────────────────────────────────────────────────────────
 
 /** The products as the store hands them to the chat: with their choices ("Can", "Refill bag"). */
-const onTheStore = vitahealProducts().map((p) => assistantProduct(p, `/products/${p.detail!.url}`))
+const onTheStore = vitahealProducts().filter((p) => !p.hiddenFromStorefront).map((p) => assistantProduct(p, `/products/${p.detail!.url}`))
 const onTheStoreNamed = (ids: number[]) => ids.map((id) => onTheStore.find((p) => p.id === id)!.name)
 /** The products that come in a refill, newest first, as the store's Newest sort has them. */
 const REFILLED = 'Creatine, Daily Greens, Plant Protein, Balance Refill, Collagen+, Daily NAD+, Clear Focus and Unwind'
@@ -330,6 +331,45 @@ test('asking to skip, pause or cancel says where that happens', () => {
   assert.match(said('pause my subscription please'), /account page/)
 })
 
+test('asking to cancel before the plan’s minimum orders says when cancelling opens', () => {
+  const held = ctx({ email: LINNEA, subscriptions: [subscription({ cancelOpensOn: '2027-05-18' })] })
+  assert.equal(chat(['How do I cancel my subscription?'], held).replies[0]!.text,
+    'Your next Vitaheal Electrolytes delivery is on 18 Feb 2027. You can pause or change plan on your account page now, and cancel there from 18 May 2027, once your plan’s minimum orders are placed.')
+  // Once it opens (null), the answer is the one it always was.
+  assert.match(chat(['How do I cancel my subscription?'], ctx({ email: LINNEA, subscriptions: [subscription({ cancelOpensOn: null })] })).replies[0]!.text, /pause, change plan or cancel on your account page\.$/)
+})
+
+test('the answer about cancelling names only what the store lets the shopper do now: pause and change plan can be off', () => {
+  const said = (over: Partial<AssistantSubscription>) => chat(['How do I cancel my subscription?'], ctx({ email: LINNEA, subscriptions: [subscription(over)] })).replies[0]!.text
+  assert.equal(said({ cancelOpensOn: '2027-05-18', canPause: false, canChangePlan: false }),
+    'Your next Vitaheal Electrolytes delivery is on 18 Feb 2027. You can cancel on your account page from 18 May 2027, once your plan’s minimum orders are placed.')
+  assert.match(said({ cancelOpensOn: '2027-05-18', canPause: false }), /You can change plan on your account page now, and cancel there from 18 May 2027/)
+  assert.match(said({ cancelOpensOn: null, canPause: false, canChangePlan: false }), /\. You can cancel on your account page\.$/)
+  assert.match(said({ cancelOpensOn: null, canChangePlan: false }), /You can pause or cancel on your account page\.$/)
+})
+
+test('asking to skip when the store does not let shoppers skip, or its cutoff has passed, says so instead of offering it', () => {
+  const closed = ctx({ email: LINNEA, subscriptions: [subscription({ canSkip: false })] })
+  const reply = chat(['I want to skip my next delivery'], closed).replies[0]!
+  assert.equal(reply.text, 'Your next Vitaheal Electrolytes delivery is on 18 Feb 2027. It can’t be skipped from here or your account page, so write to us if you need to change it.')
+  // The card is still there, with the subscription's dates: the widget shows no Skip button on it.
+  assert.ok(reply.kind === 'subscriptions' && reply.subscriptions[0]!.canSkip === false)
+})
+
+test('a renewal on hold is worded by its reason: a declined card is paid again, a product the store can’t send charges nothing', () => {
+  const said = (failure?: AssistantSubscription['failure']) => chat(['when does my subscription renew?'], ctx({
+    email: LINNEA, subscriptions: [subscription({ product: 'Clear Focus', status: 'Payment failed', nextChargeOn: '2026-11-17', ...(failure ? { failure } : {}) })],
+  })).replies[0]!.text
+  assert.equal(said({ reason: 'out_of_stock', says: 'Clear Focus Refill is out of stock' }),
+    'Your Clear Focus delivery is on hold because Clear Focus Refill is out of stock, so nothing was charged. You can wait for it to come back, or cancel on your account page.')
+  assert.equal(said({ reason: 'product_removed', says: 'Clear Focus Refill is no longer sold' }),
+    'Your Clear Focus delivery is on hold because Clear Focus Refill is no longer sold, so nothing was charged. Write to us to choose another product, or cancel on your account page.')
+  // A declined card, and a failure saved before reasons existed, read as they always did.
+  const declined = 'We couldn’t take the last payment for your Clear Focus subscription, so its delivery is on hold. You can pay again on your account page.'
+  assert.equal(said({ reason: 'payment', says: 'Visa •••• 4242 was declined' }), declined)
+  assert.equal(said(), declined)
+})
+
 test('a paused, a failed and a missing subscription each get their own answer', () => {
   const said = (subscriptions: AssistantSubscription[]) => chat(['when does my subscription renew?'], ctx({ email: LINNEA, subscriptions })).replies[0]!
   assert.match(said([subscription({ status: 'Paused' })]).text, /is paused/)
@@ -365,8 +405,8 @@ test('store questions are answered from the knowledge base, with the page they c
   assert.ok(returns.kind === 'answer' && returns.link?.href === '/policies/refund-policy')
 
   const text = (message: string) => chat([message]).replies[0]!.text
-  assert.match(text('Do you ship to Canada?'), /Canada, the United Kingdom/)
-  assert.match(text('Is shipping free?'), /shipping is free on orders over \$50/)
+  assert.match(text('Do you ship to Canada?'), /United States, Canada/)
+  assert.match(text('Is shipping free?'), /shipping is free on every order/)
   assert.match(text('How long does delivery take?'), /3 to 7 business days/)
   assert.match(text('Is Unwind covered by a guarantee?'), /30 days/)
 })
@@ -375,7 +415,9 @@ test('how subscriptions work is a store question, not a look-up of the shopper�
   for (const message of ['How do subscriptions work?', 'Can I cancel anytime?', 'Do you offer a subscription?']) {
     const turn = chat([message])
     assert.equal(turn.replies[0]!.kind, 'answer', message)
-    assert.match(turn.replies[0]!.text, /skip a delivery, pause or cancel/, message)
+    assert.match(turn.replies[0]!.text, /skip a delivery or pause at any time/, message)
+    // The store's knowledge says when the 3-month supply can be cancelled, not "at any time".
+    assert.match(turn.replies[0]!.text, /the 3-month supply after your third delivery\.$/, message)
     assert.equal(turn.state.pending, null)
   }
 })

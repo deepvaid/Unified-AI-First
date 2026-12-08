@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
+import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
-import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
 import { addsDirectly, cardPhoto, cardPrice, soldOutText } from '@/storefront/listing'
 import { galleryFor } from '@/storefront/productPage'
@@ -11,13 +12,14 @@ import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import {
   cheapestInitialSelection, describeVariant, initialSelection, optionKey, optionKind, optionValuesOf, variantAvailable, variantFor,
 } from '@/storefront/variants'
-import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions } from '@/subscriptions/plans'
+import { ONE_TIME, defaultOptionId, linePlan, purchaseOptions, renewalStep } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontDrawer from './StorefrontDrawer.vue'
 import StorefrontFitBanner from './StorefrontFitBanner.vue'
 import StorefrontPurchaseOptions from './StorefrontPurchaseOptions.vue'
 import StorefrontVariantPicker from './StorefrontVariantPicker.vue'
 import { STOREFRONT } from './storefrontContext'
+import { plansOfferedTo } from './storefrontTrade'
 import { priceOf, productHandle } from './storefrontCatalog'
 
 // Quick add from a product list (the "+" on a card, richer theme drawing). A
@@ -53,7 +55,7 @@ const emit = defineEmits<{
 
 const storefront = inject(STOREFRONT)!
 const cart = useStorefrontCartStore()
-const subscriptions = useSubscriptionsStore()
+const commerce = useCommerceStore()
 const channelId = computed(() => storefront.channel.value.id)
 
 const open = ref(false)
@@ -76,13 +78,20 @@ const money = (decimal: string | undefined) => {
   return storefront.formatMoney(parseDecimal(decimal, currency) ?? priceOf(product.value, currency))
 }
 
-/** The chosen variant's price, or the card's until one is chosen. */
+/**
+ * The chosen variant's price, or the card's until one is chosen. At an approved trade
+ * buyer's price it reads "Trade price", with the store's usual price struck through
+ * where a sale's "was" price would be, as on the card.
+ */
 const price = computed(() => {
   if (!product.value) return null
   const v = variant.value
-  if (!v) return cardPrice(product.value)
+  const shown = v ? { price: v.price, from: false } : cardPrice(product.value)
+  const usual = retailPriceFor(product.value, shown.price)
+  if (usual) return { price: shown.price, compareAt: usual, from: shown.from, trade: true }
+  if (!v) return { ...shown, trade: false }
   const compare = v.compareAtPrice || product.value.compareAtPrice
-  return { price: v.price, compareAt: compare && Number.parseFloat(compare) > Number.parseFloat(v.price) ? compare : undefined, from: false }
+  return { price: v.price, compareAt: compare && Number.parseFloat(compare) > Number.parseFloat(v.price) ? compare : undefined, from: false, trade: false }
 })
 
 const photo = computed(() => {
@@ -95,14 +104,16 @@ const photo = computed(() => {
 const shownIn = computed(() => (product.value && photo.value && selection.value ? galleryFor(product.value, selection.value).shownIn : ''))
 
 // ── A product on a subscription plan ──────────────────────────────────────
-const plansOf = (p: Product) => subscriptions.offeredFor(channelId.value, p.id)
+// To this shopper: an approved trade buyer is offered none (plansOfferedTo).
+const plansOf = (p: Product) => plansOfferedTo(channelId.value, p.id)
 /** Its plans, then buying once; none for a product on no plan. Priced on the choice made, else the card's price. */
 const purchase = computed(() => {
   const p = product.value
   const plans = p ? plansOf(p) : []
   if (!p || !plans.length || !price.value) return []
   const currency = storefront.currency.value
-  return purchaseOptions(parseDecimal(price.value.price, currency) ?? priceOf(p, currency), plans)
+  // A product sold only on a plan (a starter kit) has no one-time option.
+  return purchaseOptions(parseDecimal(price.value.price, currency) ?? priceOf(p, currency), plans, undefined, p.purchaseOption)
 })
 /** How the theme's purchase options block lays them out, and which comes first. */
 const buyBox = computed(() => purchaseOptionsSettings(storefront.theme.value))
@@ -115,6 +126,10 @@ watch(() => purchase.value.map((o) => o.id).join(), () => {
   if (purchase.value.length && !option.value) optionId.value = firstOptionId()
 })
 const onPlan = computed(() => !!option.value?.plan)
+/** What later deliveries send on `plan`, when it renews the product as another; the store's hidden products count. */
+const renewalOf = (p: Product, plan: NonNullable<NonNullable<typeof option.value>['plan']>) => renewalStep(
+  plan, p.id, commerce.products.filter((x) => x.channelIds?.includes(channelId.value)), storefront.currency.value,
+)
 
 /** The product template opens on the lowest-priced choice (Vitaheal), so the drawer does too. */
 const preselect = computed(() => storefront.theme.value?.templates.product?.find((s) => s.kind === 'product-detail' && !s.hidden)?.settings.preselectVariant === true)
@@ -210,7 +225,8 @@ async function add(): Promise<void> {
   cart.add(channelId.value, p, 1, {
     variant: v,
     ...vehicleFor(p, v),
-    ...(chosen?.plan ? { plan: linePlan(chosen.plan), price: toDecimal(chosen.price) } : {}),
+    // A line on a plan keeps what later deliveries send and cost (a starter kit, then refills), worked out now.
+    ...(chosen?.plan ? { plan: linePlan(chosen.plan, renewalOf(p, chosen.plan)), price: toDecimal(chosen.price) } : {}),
   })
   stage.value = 'added'
   storefront.announce(`Added to your cart · ${p.name}${line.value ? ` · ${line.value}` : ''}`)
@@ -243,7 +259,8 @@ defineExpose({ start })
           <p v-if="stage === 'added' && onPlan" class="sf-qa__price">{{ storefront.formatMoney(option!.price) }} per delivery</p>
           <p v-else-if="price" class="sf-qa__price">
             <template v-if="price.compareAt">
-              <span class="sf-qa__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
+              <span v-if="price.trade"><span class="sf-qa__trade">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
+              <span v-else class="sf-qa__sale"><span class="sf-sr">Sale price </span>{{ money(price.price) }}</span>
               <s class="sf-qa__was"><span class="sf-sr">Usual price </span>{{ money(price.compareAt) }}</s>
             </template>
             <span v-else><template v-if="price.from">From </template>{{ money(price.price) }}</span>
@@ -383,6 +400,13 @@ defineExpose({ start })
 .sf-qa__was {
   color: var(--sf-muted, #66625c);
   font-weight: 400;
+}
+
+/* An approved trade buyer's price: "Trade price" in the muted colour before it. */
+.sf-qa__trade {
+  color: var(--sf-muted, #66625c);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .sf-qa__details {

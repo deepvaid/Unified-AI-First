@@ -52,7 +52,7 @@ The \`MpStatusChip\` displays the current state of an entity. It automatically a
     status: { control: 'text', description: 'Status text, rendered verbatim. Matched case-insensitively against the tone map for the given type.' },
     type: {
       control: 'select',
-      options: ['order', 'fulfillment', 'payment', 'payout', 'dispute', 'method', 'readiness', 'campaign', 'contact', 'ticket', 'coupon', 'subscription', 'priority', 'connection', 'stock', 'report', 'general'],
+      options: ['order', 'fulfillment', 'payment', 'payout', 'dispute', 'method', 'readiness', 'campaign', 'contact', 'ticket', 'coupon', 'subscription', 'application', 'priority', 'connection', 'stock', 'report', 'general'],
       description: 'Business domain used to resolve the status → color mapping. Unknown statuses fall back to the general map, then neutral.',
     },
     size: { control: 'select', options: ['sm', 'md', 'lg'], description: 'Chip size on the shared sm|md|lg ramp (P2-1). Heights come from component.chip.height.* — 20 / 24 / 32. Use "sm" inside data tables.' },
@@ -179,7 +179,7 @@ export const AllTypes: Story = {
 }
 
 /**
- * The complete status × type matrix: every status string the component maps, for all sixteen
+ * The complete status × type matrix: every status string the component maps, for all eighteen
  * types, with the mapped icon where a type has one, plus the neutral fallback for an unknown
  * status. This is the source of truth for which strings resolve to which tone.
  *
@@ -216,6 +216,7 @@ export const FullMatrix: Story = {
         ticket: ['Open', 'In progress', 'Awaiting reply', 'Resolved', 'Closed', 'On hold', 'Escalated', 'New', 'Pending'],
         coupon: ['Active', 'Expired', 'Scheduled', 'Used', 'Disabled'],
         subscription: ['Active', 'Paused', 'Cancelled', 'Payment failed'],
+        application: ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn', 'Revoked'],
         priority: ['Critical', 'Urgent', 'High', 'Medium', 'Normal', 'Low'],
         connection: [
           'Connected', 'Disconnected', 'Needs setup', 'Sync issue', 'Auth expired', 'Syncing',

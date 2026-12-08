@@ -168,6 +168,8 @@ export const LUMOS_CUSTOMERS_LIST_ID = 905
 export const AURORA_CUSTOMERS_LIST_ID = 906
 /** The list a Daybloom store campaign is announced to (906 is kept for Aurora Outdoor). */
 export const DAYBLOOM_CUSTOMERS_LIST_ID = 907
+/** The Hallonvik Candy (demo) store's trade buyers: who its campaigns are announced to (src/storefront/demoStores/hallonvik.ts). */
+export const HALLONVIK_CUSTOMERS_LIST_ID = 908
 
 export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
   // ── Lists ────────────────────────────────────────────────────────────────────
@@ -194,6 +196,7 @@ export const useCdpEntitiesStore = defineStore('cdpEntities', () => {
     { id: AURORA_CUSTOMERS_LIST_ID, name: 'Aurora Outdoor customers', type: 'Normal', addToManageSubscription: true, brand: 'Aurora', displayName: 'Aurora Outdoor', description: 'Everyone who has ordered from the Aurora Outdoor (demo) store.', postUrl: '', fromName: 'Aurora Outdoor', fromEmail: 'hello@aurora.example', replyTo: 'hello@aurora.example', language: 'English', address: '88 Larkspur Lane, Denver, CO 80205', carts: blankCarts(), count: 2871, created: '2026-11-24' },
     // The Daybloom (demo) store's customers: a store campaign is announced to them.
     { id: DAYBLOOM_CUSTOMERS_LIST_ID, name: 'Daybloom customers', type: 'Normal', addToManageSubscription: true, brand: 'Daybloom', displayName: 'Daybloom', description: 'Everyone who has ordered from the Daybloom (demo) store.', postUrl: '', fromName: 'Daybloom', fromEmail: 'hello@daybloom.example', replyTo: 'hello@daybloom.example', language: 'English', address: '410 Barton Springs Road, Austin, TX 78704', carts: blankCarts(), count: 3962, created: '2026-11-24' },
+    { id: HALLONVIK_CUSTOMERS_LIST_ID, name: 'Hallonvik trade buyers', type: 'Normal', addToManageSubscription: true, brand: 'Hallonvik', displayName: 'Hallonvik Candy', description: 'Every business with a trade account at the Hallonvik Candy (demo) store.', postUrl: '', fromName: 'Hallonvik Candy', fromEmail: 'trade@hallonvik.example.com', replyTo: 'trade@hallonvik.example.com', language: 'English', address: '400 North 1st Street, Suite 210, Minneapolis, MN 55401', carts: blankCarts(), count: 412, created: '2026-12-07' },
   ])
 
   function addList(input: Omit<CdpList, 'id' | 'count' | 'created'>): CdpList {

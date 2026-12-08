@@ -39,7 +39,8 @@ const REFERENCE: [id: number, name: string, option: string | null, prices: Recor
 const POWDERS = ['Plant Protein', 'Daily Greens', 'Creatine']
 
 test('the eight new products are 2009-2016, after Balance, at the reference prices, formats and goals', () => {
-  assert.deepEqual(products.slice(8).map((p) => p.id), REFERENCE.map(([id]) => id))
+  // Then the starter kit and its two refills (2017-2019, subscriptions for BKM), which vitahealDemo.test.ts checks.
+  assert.deepEqual(products.slice(8, 16).map((p) => p.id), REFERENCE.map(([id]) => id))
   assert.equal(products[7]!.name, 'Balance')
   for (const [id, name, option, prices, goals] of REFERENCE) {
     const p = byId(id)
@@ -52,13 +53,17 @@ test('the eight new products are 2009-2016, after Balance, at the reference pric
     p.detail!.variantsList.forEach((v, i) => assert.equal(v.id, id * 10 + i + 1, `${name} variant ${i + 1}`))
   }
   // No compare-at price among them: the Starter Pack stays the only one.
-  assert.ok(products.slice(8).every((p) => p.detail!.variantsList.every((v) => !v.compareAtPrice)))
+  assert.ok(products.slice(8, 16).every((p) => p.detail!.variantsList.every((v) => !v.compareAtPrice)))
 })
 
 test('the three powders are on both plans, after the first five; the capsules and tablets are bought once', () => {
-  assert.deepEqual(products.slice(8).filter((p) => onPlan(p.id)).map((p) => p.name), POWDERS)
-  for (const plan of VITAHEAL_PLANS) assert.deepEqual(plan.productIds, [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014], plan.name)
-  assert.equal(products.filter((p) => onPlan(p.id)).length, 8)
+  assert.deepEqual(products.slice(8, 16).filter((p) => onPlan(p.id)).map((p) => p.name), POWDERS)
+  // The Unwind starter kit (2017) is on the 3-month supply only.
+  assert.deepEqual(Object.fromEntries(VITAHEAL_PLANS.map((plan) => [plan.name, plan.productIds])), {
+    '3-month supply': [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014, 2017],
+    'Monthly subscription': [2001, 2002, 2003, 2005, 2006, 2009, 2010, 2014],
+  })
+  assert.equal(products.filter((p) => onPlan(p.id)).length, 9)
   // The plans read the Subscription collection: on a plan exactly when it is in it.
   for (const p of products) assert.equal(onPlan(p.id), p.collections.includes('Subscription'), p.name)
 })

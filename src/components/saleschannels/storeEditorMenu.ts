@@ -22,6 +22,7 @@ export const STORE_EDITOR_ITEMS: StoreEditorItem[] = [
   { slug: 'assets', label: 'Assets', icon: 'image', routeName: 'StoreAssets', match: ['StoreAssets'] },
   { slug: 'payments', label: 'Payments', icon: 'wallet', routeName: 'StorePayments', match: ['StorePayments', 'StorePaymentsMaropay'] },
   { slug: 'chatbot', label: 'Chatbot', icon: 'bot-message-square', routeName: 'StoreChatbot', match: ['StoreChatbot'] },
+  { slug: 'trade', label: 'Trade accounts', icon: 'briefcase-business', routeName: 'StoreTradeAccounts', match: ['StoreTradeAccounts'] },
 ]
 
 /** Section root for the current route — used by the store switcher to land on the same section. */

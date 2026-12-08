@@ -184,10 +184,14 @@ export interface CardBadge {
  * (a product on a subscription plan, on a store whose theme asks for the badge:
  * `subscribe`), else "New" (unless `showNew` is off). None when nothing applies.
  */
-export function cardBadge(product: CardProduct, { showNew = true, subscribe = false }: { showNew?: boolean; subscribe?: boolean } = {}): CardBadge | null {
+export function cardBadge(
+  product: CardProduct,
+  { showNew = true, subscribe = false, pricesShown = true }: { showNew?: boolean; subscribe?: boolean; pricesShown?: boolean } = {},
+): CardBadge | null {
   if (soldOut(product)) return { kind: 'sold-out', text: 'Sold out' }
   const { salePercent } = cardPrice(product)
-  if (salePercent) return { kind: 'sale', text: `−${salePercent}%` }
+  // A saving tells a price: never to a shopper the store shows no prices (pricesShown false).
+  if (salePercent && pricesShown) return { kind: 'sale', text: `−${salePercent}%` }
   if (subscribe) return { kind: 'subscribe', text: 'Subscribe available' }
   if (showNew && isNewArrival(product)) return { kind: 'new', text: 'New' }
   return null

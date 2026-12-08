@@ -8,6 +8,7 @@ import {
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useContactsStore } from '@/stores/useContacts'
 import { useToast } from '@/composables/useToast'
+import { CUSTOMER_GROUPS } from '@/b2b/settings'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -85,7 +86,7 @@ const audienceValueOptions = computed(() => {
   if (form.value.audienceAttribute === 'Contact Tags') {
     return Array.from(new Set(contacts.contacts.flatMap((c) => c.tags)))
   }
-  return ['VIP', 'Wholesale', 'Staff']
+  return [...CUSTOMER_GROUPS]
 })
 
 // Time is meaningless without its date — same rule UAT enforces by disabling.

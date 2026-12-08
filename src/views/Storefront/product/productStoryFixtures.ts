@@ -3,6 +3,7 @@ import type { Decorator } from '@storybook/vue3'
 import { money } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import type { StorefrontOffer } from '@/maropay/storefront'
+import type { Product } from '@/stores/useCommerce'
 import { demoStoreFor } from '@/storefront/demoStores'
 import { snapshotFor } from '@/storefront/demoStores/install'
 import { fitState } from '@/storefront/fitment'
@@ -17,6 +18,7 @@ import { STOREFRONT } from '../storefrontContext'
 import type { StorefrontContext } from '../storefrontContext'
 import { announce } from '../storefrontAnnouncer'
 import { northfold } from '../storefrontStoryFixtures'
+import { storefrontTrade } from '../storefrontTrade'
 
 // What StorefrontLayout gives the pages of Northfold (demo), for the product page
 // stories: its channel, theme, size charts and money, from the store's seed. Payment
@@ -77,6 +79,7 @@ export function northfoldContext(): StorefrontContext {
     fitOf: () => 'unknown',
     chooseVehicle: () => {},
     wishlist: computed(() => false),
+    trade: storefrontTrade(() => NORTHFOLD.homeChannel.id),
   }
 }
 
@@ -148,6 +151,7 @@ export function torqlineContext(initial: Vehicle | null = null): StorefrontConte
     fitOf: (product) => fitState(product, vehicle.value),
     chooseVehicle: () => { vehicleDrawerOpen.value = true },
     wishlist: computed(() => false),
+    trade: storefrontTrade(() => TORQLINE.homeChannel.id),
   }
 }
 
@@ -172,10 +176,11 @@ const VITAHEAL = demoStoreFor('vitaheal')
 /** Vitaheal as its home channel is seeded, on a fixed day. */
 export const vitaheal = snapshotFor(VITAHEAL.homeChannel, 'vitaheal', '2026-11-20')
 
-export function vitahealProduct(name: string) {
+/** One of Vitaheal's products, as the store sells it. */
+export function vitahealProduct(name: string): Product {
   const product = vitaheal.products.find((p) => p.name === name)
   if (!product) throw new Error(`No Vitaheal product "${name}"`)
-  return product
+  return { ...product, status: product.inventory > 0 ? 'In Stock' : 'Out of Stock' }
 }
 
 const vitahealTheme: StoreTheme = {
@@ -216,6 +221,7 @@ export function vitahealContext(): StorefrontContext {
     fitOf: () => 'unknown',
     chooseVehicle: () => {},
     wishlist: computed(() => false),
+    trade: storefrontTrade(() => VITAHEAL.homeChannel.id),
   }
 }
 

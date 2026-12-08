@@ -1,0 +1,178 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useDemoStores } from '@/stores/useDemoStores'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useProductStores } from '@/composables/useProductStores'
+import { useToast } from '@/composables/useToast'
+import { DEFAULT_SELF_SERVICE, copySelfService, selfServiceErrors } from '@/subscriptions/settings'
+import type { SelfServiceSettings } from '@/subscriptions/settings'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpFormSection from '@/components/MpFormSection.vue'
+import MpAlert from '@/components/MpAlert.vue'
+
+/**
+ * Commerce › Subscriptions › Settings: what a store's subscribers can change
+ * themselves, on their account page and in the store's chat. Cancelling is always
+ * on; a plan's minimum orders can only delay it. Each store keeps its own settings.
+ * The rules are in src/subscriptions/settings.ts.
+ */
+const route = useRoute()
+const subscriptions = useSubscriptionsStore()
+const demoStores = useDemoStores()
+const toast = useToast()
+
+const accountId = computed(() => {
+  const value = route.params.accountId
+  return (Array.isArray(value) ? value[0] : value) ?? '2000290'
+})
+
+// The stores whose theme sells on subscription, as the plans page offers them.
+const productStores = useProductStores(accountId)
+const stores = computed(() => productStores.stores.value.filter((s) => demoStores.blueprintOf(s.id)?.capabilities.subscriptions))
+const storeId = ref('')
+const storeName = computed(() => stores.value.find((s) => s.id === storeId.value)?.name ?? 'the store')
+
+// The form works on a copy; Save writes it to the store's settings.
+const form = ref<SelfServiceSettings>(copySelfService(DEFAULT_SELF_SERVICE))
+const tried = ref(false)
+watch(stores, (list) => {
+  if (!list.some((s) => s.id === storeId.value)) storeId.value = list[0]?.id ?? ''
+}, { immediate: true })
+watch(storeId, (id) => {
+  form.value = copySelfService(subscriptions.selfServiceFor(id))
+  tried.value = false
+}, { immediate: true })
+
+const errors = computed(() => (tried.value ? selfServiceErrors(form.value) : {}))
+
+/** The longest pause, typed: empty is until the subscriber resumes it. */
+const maxPause = computed({
+  get: () => form.value.maxPauseDeliveries ?? '',
+  set: (value: number | string) => {
+    form.value.maxPauseDeliveries = value === '' || value === null ? null : Number(value)
+  },
+})
+
+function addReason(): void {
+  form.value.cancelReasons = [...form.value.cancelReasons, '']
+}
+
+function removeReason(index: number): void {
+  form.value.cancelReasons = form.value.cancelReasons.filter((_, i) => i !== index)
+}
+
+function save(): void {
+  tried.value = true
+  if (Object.keys(selfServiceErrors(form.value)).length) return
+  subscriptions.saveSelfService(storeId.value, {
+    ...form.value,
+    cutoffDays: Number(form.value.cutoffDays),
+    cancelReasons: form.value.cancelReasons.map((reason) => reason.trim()),
+  })
+  form.value = copySelfService(subscriptions.selfServiceFor(storeId.value))
+  tried.value = false
+  toast.success(`Subscription settings for ${storeName.value} are saved.`)
+}
+</script>
+
+<template>
+  <div class="d-flex flex-column ga-5">
+    <MpPageHeader
+      eyebrow="Commerce · Subscriptions"
+      title="Subscription settings"
+      subtitle="What subscribers can change themselves, on their account page and in the store’s chat."
+    >
+      <template #actions>
+        <v-btn v-if="stores.length" color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
+      </template>
+    </MpPageHeader>
+
+    <v-card v-if="!stores.length" flat border rounded="lg">
+      <MpEmptyState
+        icon="repeat"
+        title="No store sells subscriptions"
+        description="Subscription settings belong to a store whose theme sells on subscription. This account has no such store yet."
+      />
+    </v-card>
+
+    <v-card v-else flat border rounded="lg" class="mp-card-inset">
+      <MpFormGrid :cols="2">
+        <v-select
+          v-if="stores.length > 1"
+          v-model="storeId"
+          :items="stores"
+          item-title="name"
+          item-value="id"
+          label="Store"
+          hint="Each store keeps its own settings. Switching store drops changes that are not saved."
+          persistent-hint
+          class="mp-form-grid__full"
+        />
+
+        <MpFormSection title="What subscribers can do" :heading-level="2" />
+        <v-switch v-model="form.skip" label="Skip a delivery" class="mp-form-grid__full" />
+        <v-switch v-model="form.pause" label="Pause" class="mp-form-grid__full" />
+        <v-switch v-model="form.changeFrequency" label="Change how often it is delivered" hint="Moves them to another of the product’s plans." persistent-hint class="mp-form-grid__full" />
+        <v-switch v-model="form.changeQuantity" label="Change the quantity" class="mp-form-grid__full" />
+        <v-switch
+          :model-value="true"
+          disabled
+          label="Cancel"
+          hint="Always on. A plan that asks for a number of orders first only delays it."
+          persistent-hint
+          class="mp-form-grid__full"
+        />
+
+        <MpFormSection title="Timing" :heading-level="2" />
+        <v-text-field
+          v-model.number="form.cutoffDays"
+          label="Changes close before a charge *"
+          type="number"
+          min="0"
+          max="30"
+          suffix="days"
+          :hint="errors.cutoffDays ? undefined : 'Skipping, pausing or changing a delivery closes this many days before it is charged. 0: up to the day itself.'"
+          persistent-hint
+          :error-messages="errors.cutoffDays"
+        />
+        <v-text-field
+          v-model="maxPause"
+          label="Longest pause"
+          type="number"
+          min="1"
+          max="12"
+          suffix="deliveries"
+          :disabled="!form.pause"
+          :hint="errors.maxPauseDeliveries ? undefined : 'A pause ends by itself after this many deliveries. Empty: until the subscriber resumes it.'"
+          persistent-hint
+          :error-messages="errors.maxPauseDeliveries"
+        />
+
+        <MpFormSection title="Cancel reasons" :heading-level="2" description="What a subscriber picks from when they cancel. You pick from the same list." />
+        <div v-for="(_, index) in form.cancelReasons" :key="index" class="mp-form-grid__trailing mp-form-grid__full">
+          <v-text-field
+            v-model="form.cancelReasons[index]"
+            :aria-label="`Cancel reason ${index + 1}`"
+            placeholder="Moving abroad"
+          />
+          <v-btn
+            icon="trash-2"
+            variant="text"
+            size="small"
+            density="comfortable"
+            :disabled="form.cancelReasons.length === 1"
+            :aria-label="`Remove ${form.cancelReasons[index]?.trim() || `reason ${index + 1}`}`"
+            @click="removeReason(index)"
+          />
+        </div>
+        <MpAlert v-if="errors.cancelReasons" tone="error" class="mp-form-grid__full">{{ errors.cancelReasons }}</MpAlert>
+        <div class="mp-form-grid__full">
+          <v-btn variant="outlined" prepend-icon="plus" class="text-none" @click="addReason">Add reason</v-btn>
+        </div>
+      </MpFormGrid>
+    </v-card>
+  </div>
+</template>

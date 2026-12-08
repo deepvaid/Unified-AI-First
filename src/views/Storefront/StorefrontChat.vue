@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { minOrderAmount } from '@/b2b/ordering'
 import { assistantProfile } from '@/chatbot/assistantProfiles'
 import { chatLineVehicle } from '@/chatbot/partsAnswers'
-import { NEW_CONVERSATION, assistantProduct, assistantReply } from '@/chatbot/storeAssistant'
-import type { AssistantAction, AssistantContext, AssistantReply, AssistantState } from '@/chatbot/storeAssistant'
+import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '@/chatbot/storeAssistant'
+import type { AssistantAction, AssistantContext, AssistantReply, AssistantState, AssistantSubscription } from '@/chatbot/storeAssistant'
 import { money, parseDecimal } from '@/maropay/money'
 import { useChatbotStore } from '@/stores/useChatbot'
 import type { Chatbot } from '@/stores/useChatbot'
@@ -16,11 +17,12 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
 import { cheapestSelection, optionKind, variantFor } from '@/storefront/variants'
-import { allowedActions, chargeAmount, dayLabel } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, dayLabel, failureText, shopperStatusLabel } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
-import { inStock, previewProducts, productFromHandle, productHandle, storefrontProducts } from './storefrontCatalog'
+import { cardPriceText, inStock, productFromHandle, productHandle, storefrontProducts } from './storefrontCatalog'
+import { plansOfferedTo } from './storefrontTrade'
 
 // The store's chatbot, as its shoppers meet it: a launcher in the corner and a
 // chat panel. How it looks and what it opens with come from the chatbot's own
@@ -29,7 +31,15 @@ import { inStock, previewProducts, productFromHandle, productHandle, storefrontP
 // orders, subscriptions, products and pages. Nothing is sent anywhere.
 //
 // It can also act: add a suggested product to the cart, and skip a subscription's
-// next delivery. Each chat is saved to the chatbot's Conversations in the admin.
+// next delivery when the store's self-service settings let the shopper (the same
+// rule as the account page, subscriptions.shopperActions). A renewal held because
+// the store cannot send the product reads "On hold", worded by its reason. Each
+// chat is saved to the chatbot's Conversations in the admin.
+// On a store that shows prices to approved trade buyers only, everyone else gets
+// product cards without a price or Add to cart (View only), and the assistant is
+// handed the products without their prices, so no answer names one. The assistant is also
+// told the store's minimum trade order, whether it takes applications and whether the
+// shopper is an approved buyer, which a candy wholesaler's answers from.
 // What it knows about the kind of store (wellness, apparel, auto parts) is the
 // chatbot's assistant profile; a clothing store's assistant also reads the store's
 // size charts and the product page the shopper is on. An auto-parts store's reads
@@ -99,10 +109,18 @@ function context(): AssistantContext {
       status: c.status,
       nextChargeOn: c.nextChargeOn,
       price: storefront.formatExact(chargeAmount(c)),
-      canSkip: allowedActions(c).includes('skip'),
+      // As the store's self-service settings and its cutoff allow, the same as on the account page.
+      canSkip: subscriptions.shopperActions(c).includes('skip'),
+      canPause: subscriptions.shopperActions(c).includes('pause'),
+      canChangePlan: subscriptions.shopperActions(c).includes('changePlan'),
+      cancelOpensOn: cancelOpensOn(c),
+      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c) } } : {}),
     })),
     // A parts store hands in its sold-out parts too, so their part numbers are found (and said to be sold out).
-    products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => assistantProduct(p, `/products/${productHandle(p)}`)),
+    products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => {
+      const product = assistantProduct(p, `/products/${productHandle(p)}`)
+      return storefront.trade.pricesShown.value ? product : withoutPrice(product)
+    }),
     entries: cfg.value.knowledgeSources
       .filter((s) => s.enabled && s.status === 'Active')
       .flatMap((s) => (s.entries ?? []).map((e) => ({ title: e.title, text: e.text, url: e.url, source: s.name }))),
@@ -116,6 +134,19 @@ function context(): AssistantContext {
     ...(storefront.channel.value.webStore?.locale ? {} : { formatDay: usDay }),
     // An auto-parts store keeps the shopper's vehicle (null until one is chosen) and writes its prices.
     ...(storefront.sellsParts.value ? { vehicle: storefront.vehicle.value, formatPrice: partPrice } : {}),
+    trade: tradeContext(),
+  }
+}
+
+/** The store's trade accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
+function tradeContext(): NonNullable<AssistantContext['trade']> {
+  const trade = storefront.trade
+  const minimum = minOrderAmount(trade.settings.value.minOrder, storefront.currency.value)
+  return {
+    minOrder: minimum ? storefront.formatExact(minimum) : null,
+    applying: trade.settings.value.enabled,
+    approved: !!trade.buyer.value,
+    pricesShown: trade.pricesShown.value,
   }
 }
 
@@ -268,15 +299,18 @@ watch(() => storefront.vehicle.value, async (vehicle) => {
 
 // ── Cards ────────────────────────────────────────────────────────────
 
+/** What the store sells, as this shopper is shown it: at their trade price for an approved trade buyer, so a card's Add to cart charges it. */
+const sold = computed(() => storefrontProducts(commerce.products, channelId.value))
+
 function productById(id: number): Product | undefined {
-  return commerce.products.find((p) => p.id === id)
+  return sold.value.find((p) => p.id === id)
 }
 
-/** Price as the store's product cards read it ("From 399 kr"), by id: a women's and a men's piece may share a name. */
-const priceText = computed(() => {
-  const list = previewProducts(commerce.products, storefront.channel.value) ?? []
-  return (product: Product): string => list.find((p) => p.id === product.id)?.price ?? ''
-})
+/** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out, or while prices are hidden. */
+function priceText(product: Product): string {
+  const store = storefront.channel.value.webStore
+  return inStock(product) && storefront.trade.pricesShown.value ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
+}
 
 /**
  * The product page opens on the lowest-priced choice (its product-detail section's
@@ -286,17 +320,23 @@ const opensOnCheapest = computed(() => storefront.sectionsDrawing.value
   && storefront.theme.value?.templates.product?.find((s) => s.kind === 'product-detail')?.settings.preselectVariant === true)
 
 /**
- * On the richer theme drawing, a piece sold in colours or sizes is chosen on its
- * page: the card links there ("Choose a size") instead of adding a line without one.
- * Other options (a format, a flavour) are too, unless the page opens on the cheapest
- * choice: then the card adds it, as the classic drawing's always did.
+ * A piece sold in colours or sizes is chosen on its page, on either drawing: the card
+ * links there ("Choose a size") instead of adding a line without one. Other options (a
+ * format, a flavour) are too, unless the page opens on the cheapest choice: then the card
+ * adds it. So is a product sold only on a plan (a starter kit): its plan is chosen on its
+ * page ("Choose a plan").
  */
 function choiceNeeded(product: Product): string | null {
-  if (!storefront.sectionsDrawing.value) return null
+  if (product.purchaseOption === 'subscription') return 'Choose a plan'
   const kinds = (product.detail?.options ?? []).filter((o) => o.values.length > 1).map(optionKind)
   if (kinds.includes('size')) return 'Choose a size'
   if (kinds.includes('color')) return 'Choose a color'
   return kinds.length && !opensOnCheapest.value ? 'Choose options' : null
+}
+
+/** Whether this shopper can buy it at all: a product sold only on a plan cannot be bought by someone offered no plan (an approved trade buyer, plansOfferedTo). */
+function buyable(product: Product): boolean {
+  return product.purchaseOption !== 'subscription' || plansOfferedTo(channelId.value, product.id).length > 0
 }
 
 const added = ref<number[]>([])
@@ -317,9 +357,21 @@ function live(id: string) {
   return subscriptions.contractById(id)
 }
 
+/** Whether the shopper may skip it now: the store's self-service settings and cutoff decide, as on the account page. */
+function canSkip(id: string): boolean {
+  const contract = live(id)
+  return !!contract && subscriptions.shopperActions(contract).includes('skip')
+}
+
+/** A card's status as the shopper reads it: a renewal held because the product can't be sent is "On hold". */
+function statusOf(card: AssistantSubscription): string {
+  const contract = live(card.id)
+  return contract ? shopperStatusLabel(contract) : shopperStatusLabel(card)
+}
+
 async function skip(id: string): Promise<void> {
   const before = live(id)
-  if (!before || !subscriptions.skipNext(id, 'customer')) return
+  if (!before || !canSkip(id) || !subscriptions.skipNext(id, 'customer')) return
   say('bot', `Done. I skipped that delivery, so your next ${before.product} delivery is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
   record()
   await settle()
@@ -512,12 +564,16 @@ watch(() => route.fullPath, track, { flush: 'post' })
                   <StorefrontAnchor :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn sf-chat__btn--quiet" @click="followed">
                     View<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
                   </StorefrontAnchor>
-                  <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
-                    {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
-                  </StorefrontAnchor>
-                  <button v-else type="button" class="sf-chat__btn" :disabled="added.includes(id) || !inStock(productById(id)!)" @click="addToCart(productById(id)!)">
-                    {{ !inStock(productById(id)!) ? 'Sold out' : added.includes(id) ? 'Added' : 'Add to cart' }}<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
-                  </button>
+                  <!-- No way to buy here while the store shows prices to approved trade buyers only and this shopper is not one,
+                       nor for a product this shopper cannot buy (a starter kit, to a trade buyer): View only. -->
+                  <template v-if="storefront.trade.pricesShown.value && buyable(productById(id)!)">
+                    <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
+                      {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
+                    </StorefrontAnchor>
+                    <button v-else type="button" class="sf-chat__btn" :disabled="added.includes(id) || !inStock(productById(id)!)" @click="addToCart(productById(id)!)">
+                      {{ !inStock(productById(id)!) ? 'Sold out' : added.includes(id) ? 'Added' : 'Add to cart' }}<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
+                    </button>
+                  </template>
                 </div>
               </li>
             </template>
@@ -537,12 +593,12 @@ watch(() => route.fullPath, track, { flush: 'post' })
                 <div><dt>Plan</dt><dd>{{ live(card.id)?.plan.name ?? card.plan }}</dd></div>
                 <div>
                   <dt>{{ (live(card.id)?.status ?? card.status) === 'Active' ? 'Next delivery' : 'Status' }}</dt>
-                  <dd>{{ (live(card.id)?.status ?? card.status) === 'Active' ? day((live(card.id)?.nextChargeOn ?? card.nextChargeOn)!) : (live(card.id)?.status ?? card.status) }}</dd>
+                  <dd>{{ (live(card.id)?.status ?? card.status) === 'Active' ? day((live(card.id)?.nextChargeOn ?? card.nextChargeOn)!) : statusOf(card) }}</dd>
                 </div>
                 <div><dt>Per delivery</dt><dd>{{ card.price }}</dd></div>
               </dl>
               <div class="sf-chat__card-actions">
-                <button v-if="live(card.id) && allowedActions(live(card.id)!).includes('skip')" type="button" class="sf-chat__btn" @click="skip(card.id)">
+                <button v-if="canSkip(card.id)" type="button" class="sf-chat__btn" @click="skip(card.id)">
                   Skip next delivery
                 </button>
                 <StorefrontAnchor href="/account" class="sf-chat__btn sf-chat__btn--quiet" @click="followed">Manage subscription</StorefrontAnchor>

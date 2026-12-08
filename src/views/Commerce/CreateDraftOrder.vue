@@ -11,6 +11,8 @@ import {
   type OrderAddress,
   type Product,
 } from '@/stores/useCommerce'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { canApplyTheme } from '@/storefront/demoStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpFormDrawer from '@/components/MpFormDrawer.vue'
@@ -60,6 +62,12 @@ const customer = ref('')
 const email = ref('')
 const phone = ref('')
 const salesChannel = ref('')
+// The demo stores take staff-keyed orders too: a draft raised on one becomes that store's order.
+const salesChannels = useSalesChannelsStore()
+const channelOptions = computed(() => [
+  ...SALES_CHANNELS,
+  ...salesChannels.webStoreChannels(accountId.value).filter(canApplyTheme).map((channel) => channel.name),
+])
 
 function onContactSelect(contact: SeedContact | null) {
   selectedContact.value = contact
@@ -330,7 +338,7 @@ onMounted(() => {
 
             <v-select
               v-model="salesChannel"
-              :items="SALES_CHANNELS"
+              :items="channelOptions"
               label="Sales channel *"
               hide-details
               class="mb-4 cdo-channel"

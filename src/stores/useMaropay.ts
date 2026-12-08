@@ -195,6 +195,8 @@ export const useMaropayStore = defineStore('maropay', () => {
       currency: payment.amount.currency,
       payment: orderSummary(payment),
       ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
+      ...(session.trade ? { trade: true as const } : {}),
+      ...(session.poNumber ? { poNumber: session.poNumber } : {}),
       timeline: [
         { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
         { text: paymentLine(payment), date: session.order.date },

@@ -95,6 +95,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/sql_queries', name: 'SQLQueries', component: () => import('@/views/Contacts/SQLQueries.vue') },
   { path: '/accounts/:accountId/secure_lists', name: 'SecureLists', component: () => import('@/views/Contacts/SecureLists.vue') },
   { path: '/accounts/:accountId/web_tracking', name: 'WebTracking', component: () => import('@/views/Contacts/WebTracking.vue') },
+  // Trade account applications businesses send from a store's storefront: the queue, and one application.
+  { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
 
   // Commerce Cloud landing (shown when active account is not subscribed to commerce)
   { path: '/accounts/:accountId/commerce-cloud', name: 'CommerceCloudLanding', component: () => import('@/views/Commerce/CommerceCloudLanding.vue') },
@@ -142,6 +145,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/subscriptions/plans/:planId', name: 'SubscriptionPlanEdit', component: () => import('@/views/Commerce/SubscriptionPlanEditor.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/subscribers', name: 'Subscribers', component: () => import('@/views/Commerce/Subscribers.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions/subscribers/:subscriptionId', name: 'SubscriptionDetail', component: () => import('@/views/Commerce/SubscriptionDetail.vue'), meta: sharedCommerceGate },
+  { path: '/commerce/:accountId/subscriptions/settings', name: 'SubscriptionSettings', component: () => import('@/views/Commerce/SubscriptionSettings.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/subscriptions', redirect: (to) => `/commerce/${to.params.accountId}/subscriptions/subscribers` },
   { path: '/commerce/:accountId/fulfillments', name: 'Fulfillments', component: () => import('@/views/Commerce/Fulfillments.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/fulfillments/:fulfillmentId(\\d+)', name: 'FulfillmentDetail', component: () => import('@/views/Commerce/FulfillmentDetail.vue'), meta: sharedCommerceGate },
@@ -279,6 +283,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'payments', name: 'StorePayments', component: () => import('@/views/SalesChannels/StorePaymentsPage.vue') },
       // The store's chatbot: its status and links into the one builder, or the way to add one.
       { path: 'chatbot', name: 'StoreChatbot', component: () => import('@/views/SalesChannels/StoreChatbotPage.vue') },
+      // The store's trade accounts: whether businesses can apply, what the form asks, and what an approved buyer gets.
+      { path: 'trade_accounts', name: 'StoreTradeAccounts', component: () => import('@/views/SalesChannels/StoreTradeAccounts.vue') },
       // Maropay on this store: activation checklist, methods, capture and the switch itself.
       { path: 'payments/maropay', name: 'StorePaymentsMaropay', component: () => import('@/views/Maropay/StoreMaropayPage.vue') },
     ],
@@ -304,6 +310,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".
       { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },
+      // A store's trade accounts: the application a business sends (only while the store takes them), and an approved
+      // trade buyer's order on one page. Anyone else is told what each is for.
+      { path: 'trade/apply', name: 'StorefrontTradeApply', component: () => import('@/views/Storefront/StorefrontTradeApply.vue') },
+      { path: 'quick-order', name: 'StorefrontQuickOrder', component: () => import('@/views/Storefront/StorefrontQuickOrder.vue') },
       // Takes the payment through the store's Maropay setup; query: buy/qty/variant (express buy-now), express, session.
       { path: 'checkout', name: 'StorefrontCheckout', component: () => import('@/views/Storefront/StorefrontCheckout.vue'), meta: { minimalChrome: true } },
       { path: ':pathMatch(.*)*', name: 'StorefrontNotFound', component: () => import('@/views/Storefront/StorefrontNotFound.vue') },
@@ -476,6 +486,9 @@ const routes: RouteRecordRaw[] = [
 
   // Notifications — the bell's "See all" page (mirrors the real product's URL shape)
   { path: '/accounts/:accountId/notifications', name: 'Notifications', component: () => import('@/views/Notifications/NotificationsView.vue') },
+
+  // What's new — change notes for people who demo the prototype (user menu › What's new)
+  { path: '/accounts/:accountId/whats-new', name: 'WhatsNew', component: () => import('@/views/WhatsNew/WhatsNew.vue') },
 
   // PLG — trial signup, plan selection, mock hosted checkout
   // The orb / one-question-at-a-time signup, kept for comparison. `/signup` is now the real trial journey (trialLabRoutes).

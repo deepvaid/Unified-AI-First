@@ -1,33 +1,38 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { reorderLines } from '@/b2b/ordering'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { OrderAddress, OrderLineItem } from '@/stores/useCommerce'
 import { useStoreContentStore } from '@/stores/useStoreContent'
-import { lineTotal } from '@/stores/useStorefrontCart'
+import { lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { lineProduct } from '@/storefront/cart'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { lineDetailText, lineImage, lineProductQuery, orderOfShopper, orderParam, orderSums, placedOn, withQuery } from '@/storefront/shopperOrders'
-import { deliverySummary } from '@/subscriptions/plans'
+import { deliverySummary, renewsAsLine } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
 import StorefrontSignIn from './StorefrontSignIn.vue'
 import { STOREFRONT } from './storefrontContext'
-import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
+import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 
 // One of the shopper's orders (/account/orders/:number): where it is, what was in it
 // (each line in the size and colour bought, with its photo), what it cost with the
 // code that took something off, where it goes, and who to ask. Only the signed-in
 // shopper's own order on this store opens; anything else is "We can't find that
 // order", so a guessed number never shows someone else's. Signed out, the page asks
-// the shopper to sign in first (StorefrontSignIn).
+// the shopper to sign in first (StorefrontSignIn). For an approved trade buyer,
+// "Order again" puts what can still be bought back in the cart, at today's price,
+// and goes there; the cart names what could not be.
 
 const route = useRoute()
+const router = useRouter()
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
+const cart = useStorefrontCartStore()
 const shopper = useStorefrontShopperStore()
 const content = useStoreContentStore()
 const chatbots = useChatbotStore()
@@ -45,10 +50,15 @@ function productOfLine(line: OrderLineItem) {
   return lineProduct(commerce.products, line)
 }
 
-/** The product's page, opened on the size and colour bought; none once the store no longer sells it. */
+/**
+ * The product's page, opened on the size and colour bought; none once the store no
+ * longer sells it, or for a product its shoppers never see (a refill only renewals
+ * send). The same list the product page opens from, so a link never leads to "not found".
+ */
+const listed = computed(() => new Set(storefrontProducts(commerce.products, channelId.value).map((p) => p.id)))
 function productHref(line: OrderLineItem): string | null {
   const product = productOfLine(line)
-  if (!product || product.publishStatus !== 'Published') return null
+  if (!product || !listed.value.has(product.id)) return null
   return withQuery(`/products/${productHandle(product)}`, lineProductQuery(product, line))
 }
 
@@ -68,6 +78,20 @@ function totalOf(line: OrderLineItem) {
 
 function unitPrice(line: OrderLineItem) {
   return lineTotal({ price: line.price, qty: 1 }, order.value!.currency)
+}
+
+// ── Order again ─────────────────────────────────────────────────────
+// Each line the store still sells and has in stock goes back in the cart, bought
+// once, at the price this shopper is shown today (src/b2b/ordering.ts). The cart
+// page names the lines that could not be put back.
+async function orderAgain(): Promise<void> {
+  if (!order.value) return
+  const { lines, unavailable } = reorderLines(order.value, storefrontProducts(commerce.products, channelId.value))
+  for (const line of lines) cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
+  cart.noteUnavailable(channelId.value, unavailable)
+  const count = lines.reduce((n, line) => n + line.qty, 0)
+  if (count) storefront.announce(`Added ${count} ${count === 1 ? 'item' : 'items'} to your cart.`)
+  await router.push(storefront.link('/cart-page'))
 }
 
 /** Collect in store stands where the street would be. */
@@ -142,9 +166,12 @@ async function signedIn(): Promise<void> {
       <header class="sf-ord__head">
         <div>
           <h1 id="sf-ord-title" class="sf-ord__title" tabindex="-1">Order {{ order.orderNumber }}</h1>
-          <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}</p>
+          <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}<template v-if="order.poNumber"> · PO number {{ order.poNumber }}</template></p>
         </div>
-        <StorefrontOrderStatus :status="status" />
+        <div class="sf-ord__head-side">
+          <StorefrontOrderStatus :status="status" />
+          <button v-if="storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
+        </div>
       </header>
 
       <section class="sf-ord__status" :class="`sf-ord__status--${status.key}`" aria-label="Where your order is">
@@ -169,6 +196,7 @@ async function signedIn(): Promise<void> {
                 <span v-else class="sf-ord__line-name">{{ line.product }}</span>
                 <StorefrontLineText v-if="detailOfLine(line)" :text="detailOfLine(line)" :unbroken="storefront.sellsParts.value" class="sf-ord__line-variant" :class="{ 'sf-ord__line-part': storefront.sellsParts.value }" />
                 <span v-if="line.plan" class="sf-muted">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-muted">{{ renewsAsLine(line.plan.renewsAs, order.currency, formatMoney) }}</span>
                 <span class="sf-muted">Qty {{ line.qty }}<template v-if="line.qty > 1"> · {{ formatMoney(unitPrice(line)) }} each</template></span>
               </span>
               <span class="sf-ord__line-total">{{ formatMoney(totalOf(line)) }}</span>
@@ -275,6 +303,20 @@ async function signedIn(): Promise<void> {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px 24px;
+}
+
+/* The order's status, and "Order again" beside it. */
+.sf-ord__head-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.sf-ord__again {
+  height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
 }
 
 /* Headings take focus only from the page itself, after a sign-in; no ring for that. */

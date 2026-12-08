@@ -10,6 +10,9 @@ import type { StoreMenu } from '../../stores/useStoreNavigation.ts'
 import type { BlogSeoSettings, ContentEntry } from '../../stores/useStoreContent.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../../stores/useMerchandising.ts'
+import type { PricingConfiguration } from '../../stores/useProductExtras.ts'
+import type { TradeApplication } from '../../b2b/applications.ts'
+import type { TradeSettings } from '../../b2b/settings.ts'
 import type { SubscriptionPlan } from '../../subscriptions/plans.ts'
 import type { SubscriptionContract } from '../../subscriptions/contracts.ts'
 import type { StoreCampaign } from '../campaigns.ts'
@@ -18,7 +21,7 @@ import type { PackShape } from '../packShot.ts'
 import type { TemplateType, ThemeSection, ThemeStyles } from '../themeSections.ts'
 
 /** The demo stores, each also a theme in the library. A new one is added here and to DEMO_STORES. */
-export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'daybloom'
+export type DemoStoreId = 'vitaheal' | 'northfold' | 'torqline' | 'lumos' | 'aurora' | 'daybloom' | 'hallonvik'
 
 /**
  * Set on a web store that can take a theme from the library: the three demo
@@ -33,7 +36,7 @@ export interface StoreBlueprintRef {
 }
 
 /** The chatbot knowledge a store's assistant answers with (src/chatbot/assistantProfiles.ts). */
-export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home' | 'supplements'
+export type AssistantProfileId = 'wellness' | 'apparel' | 'auto-parts' | 'home' | 'supplements' | 'confectionery'
 
 /** What a store sells and shows, for docs, tests and the theme card. Features switch on from the data itself. */
 export interface StoreCapabilities {
@@ -143,17 +146,25 @@ export interface StoreSnapshot {
   plans: SubscriptionPlan[]
   sizeCharts: SizeChart[]
   checkout: SnapshotCheckout
+  /**
+   * Trade accounts, for a store that takes them: its settings, and the price lists
+   * that give a customer group its prices (each names this store, and takes its id
+   * from the store's product block). Absent: trade accounts are off.
+   */
+  trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
 }
 
 /** What happened in a store before the demo: seeded on its home channel only, never cloned. */
 export interface StoreHistory {
   subscriptions: SubscriptionContract[]
   conversations: Omit<ChatbotConversation, 'id' | 'chatbotId'>[]
+  /** The trade account applications the store had received. Absent: none. */
+  tradeApplications?: TradeApplication[]
 }
 
 /** What the store's own admin page says about it. Stays with the home channel; never cloned. */
 export interface AdminFacts {
-  /** Revenue of the last 30 days, in the store's currency: "1.9M kr". */
+  /** Revenue of the last 30 days, in the store's currency: "$184.5K". */
   revenue: string
   /** The theme name the admin shows while the store runs its own theme: "Vitaheal 1.0". */
   themeName: string
@@ -165,6 +176,9 @@ export interface AdminFacts {
   /** IANA time zone the store's emails are scheduled in. */
   timezone: string
 }
+
+/** The industry a theme is for: what the theme library filters by (THEME_INDUSTRY_LABELS in index.ts names each). */
+export type ThemeIndustry = 'health' | 'apparel' | 'automotive' | 'home' | 'outdoor' | 'food'
 
 /** How the theme shows in the library. */
 export interface ThemeCard {
@@ -197,6 +211,8 @@ export interface DemoStoreBlueprint {
   photoDir: string
   capabilities: StoreCapabilities
   card: ThemeCard
+  /** The industry the theme library files it under; `card.kind` stays the line its card prints. */
+  industry: ThemeIndustry
   /** The drawing a product saved without photos gets in this store. Absent: a can (Vitaheal's supplements). */
   packShot?: { shape: PackShape }
   /** Vitaheal only: the ids it was seeded with before the id blocks existed, kept on its home channel. */

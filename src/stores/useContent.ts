@@ -31,6 +31,8 @@ export const LUMOS_CAMPAIGN_CONTENT_ID = 9004
 export const AURORA_CAMPAIGN_CONTENT_ID = 9005
 /** The email content a Daybloom store campaign is announced with (9005 is kept for Aurora Outdoor). */
 export const DAYBLOOM_CAMPAIGN_CONTENT_ID = 9006
+/** The Hallonvik Candy (demo) store's campaign announcement (src/storefront/demoStores/hallonvik.ts). */
+export const HALLONVIK_CAMPAIGN_CONTENT_ID = 9007
 
 export interface ContentItem {
   id: number
@@ -223,6 +225,17 @@ function seedContent(): ContentItem[] {
     name: 'Daybloom: campaign announcement',
     editorType: 'Drag & Drop',
     createdAt: new Date(Date.now() - 21_600_000).toISOString(),
+    updatedAt: new Date(Date.now() - 300_000).toISOString(),
+    folderId: null,
+    archived: false,
+    usedByCampaigns: 0,
+  })
+  // The Hallonvik Candy (demo) store's, just after that.
+  out.push({
+    id: HALLONVIK_CAMPAIGN_CONTENT_ID,
+    name: 'Hallonvik Candy: campaign announcement',
+    editorType: 'Drag & Drop',
+    createdAt: new Date(Date.now() - 43_200_000).toISOString(),
     updatedAt: new Date(Date.now() - 300_000).toISOString(),
     folderId: null,
     archived: false,

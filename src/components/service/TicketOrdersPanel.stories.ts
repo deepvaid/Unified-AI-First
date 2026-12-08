@@ -37,7 +37,7 @@ come from Commerce (\`ordersForCustomer(email)\`), and the ticket keeps which on
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Default — ticket #1524 (Rajan Bhanot): three orders, #10000 linked. Click one to drill in. */
+/** Default — ticket #1524 (Rohan Bhatia): three orders, #10000 linked. Click one to drill in. */
 export const Default: Story = {
   render: (args) => ({
     components: { TicketOrdersPanel },

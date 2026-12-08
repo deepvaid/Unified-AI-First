@@ -56,7 +56,7 @@ You work in **slices**. Each run of this prompt does exactly one slice (section 
    **Never edit that report's statuses.** Record prototype progress in the tracker.
 6. The page archetypes at `/templates` (`src/views/Templates/`) before building any admin page.
 
-The same report, rendered: https://ai-first-maropost.vercel.app/bkm-health-requirements.html
+The same report, rendered: https://future.maropost.com/bkm-health-requirements.html
 
 ## 3. Ground rules
 
