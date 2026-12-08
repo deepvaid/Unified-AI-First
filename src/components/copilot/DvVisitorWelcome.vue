@@ -4,10 +4,11 @@ import MpOptionCard from '@/components/MpOptionCard.vue'
 import { normalizeVisitorName, visitorNameError } from '@/visitor/visitorName'
 
 /**
- * DvVisitorWelcome — the first screen of the shared link: what to call the visitor (optional), and how
- * they want to start: talk to Da Vinci, or open Maropost. A glass card over the orb, part of the Da Vinci
- * page, not a dialog and not a page of its own. The name is a stranger's, so it is only passed on once it
- * has passed the check in `src/visitor/visitorName.ts`; an empty field is a guest.
+ * DvVisitorWelcome — the first screen of the shared link: what to call the visitor, and how they want to
+ * start: talk to Da Vinci, or open Maropost. A glass card over the orb, part of the Da Vinci page, not a
+ * dialog and not a page of its own. The name is needed for either way in: Da Vinci greets every visitor
+ * by it. It is a stranger's, so it is only passed on once it has passed the check in
+ * `src/visitor/visitorName.ts`.
  *
  * Both events are sent from inside the click or the Enter key, with nothing awaited first: a browser
  * lets a page play sound only from within such a gesture, and the greeting is spoken on the back of it.
@@ -20,23 +21,27 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  /** "Talk to Da Vinci": the name that passed the check, tidied, or null for a guest. */
-  talk: [name: string | null]
+  /** "Talk to Da Vinci": the name that passed the check, tidied. */
+  talk: [name: string]
   /** "Open Maropost": the same, then the dashboard. */
-  openApp: [name: string | null]
+  openApp: [name: string]
 }>()
 
 const titleId = useId()
 const questionId = useId()
 const name = ref(props.initialName)
-const error = computed(() => visitorNameError(name.value))
+// Said only once a way in was chosen with the field empty: a screen that opens on an error reads as a fault.
+const asked = ref(false)
+const error = computed(() => visitorNameError(name.value) ?? (asked.value && !name.value.trim() ? 'Tell us what to call you first.' : null))
 const kept = computed(() => normalizeVisitorName(name.value))
 const field = ref<{ focus: () => void } | null>(null)
 const talkCard = ref<{ $el: HTMLElement } | null>(null)
 
 function choose(way: 'talk' | 'openApp') {
-  // Something typed that is not a name: the reason is already under the field; send them back to it.
-  if (error.value) {
+  // No name yet, or something that is not one: the reason goes under the field, and so does the cursor.
+  // The cards stay clickable for this: a card that is switched off cannot say why.
+  if (!kept.value) {
+    asked.value = true
     field.value?.focus()
     return
   }
@@ -63,10 +68,11 @@ defineExpose({ focus })
       <v-text-field
         ref="field"
         v-model="name"
-        label="What should we call you?"
+        label="What should we call you? *"
         placeholder="First name"
-        hint="Optional. Da Vinci greets you by name."
+        hint="Da Vinci greets you by name."
         persistent-hint
+        required
         autocomplete="given-name"
         autocapitalize="words"
         spellcheck="false"

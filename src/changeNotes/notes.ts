@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'first-screen-name-required',
+    date: '2026-12-09',
+    title: 'The first screen needs a name, and Da Vinci says it',
+    body: 'The link’s first screen now asks for a name before either way in, Talk to Da Vinci or Open Maropost, so every visitor is greeted by name. When the voice service is not answering, the browser’s own voice says the greeting, name included, in place of a recording without it.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'first-screen-two-ways-in',
     date: '2026-12-09',
     title: 'The link’s first screen offers Da Vinci or Maropost',

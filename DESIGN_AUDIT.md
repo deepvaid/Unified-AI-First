@@ -4981,3 +4981,27 @@ is by marketing source (Email, Direct, Paid search), not by sales channel, and n
 - **API:** `daysAgoOf` is exported from `useAnalytics`. `CatalogueProduct.cost` is new and optional.
 - **Not done:** Sales Summary's "Revenue by Channel" still means marketing source; calendar months;
   per-location overheads; a dashboard widget; a real accounting connection.
+
+## The first screen needs a name, and Da Vinci says it — 2026-12-09
+
+Ross, on the live link: "It doesn't say HI (name), just skips over it" and "they shouldn't be able to
+skip over it". Two causes: the voice key is dead and the stand-in recording has no name in it, and the
+first screen (PR #67) let a visitor start with the name field empty.
+
+- **The name is required** for both ways in on `DvVisitorWelcome`. Label "What should we call you? *";
+  the cards stay clickable and an empty or invalid field gets the reason under it and the cursor
+  ("Tell us what to call you first."). **Breaking:** `talk` and `openApp` carry `[name: string]`, never
+  null.
+- **No way round it:** the "Go to dashboard" pill is not shown while the first screen is open; the
+  screen's own Open Maropost is the way there. Esc already did nothing.
+- **The voice always says the name.** The greeting no longer passes a recorded stand-in: when the voice
+  service does not answer, `speak()` falls through to the browser's voice, which reads the whole
+  greeting. Decided by Deepak on 2026-12-09, reversing the 2026-12-08 choice of a recorded clip.
+  **Removed (breaking):** `SpeakOptions.fallbackText`.
+- **Removed (breaking), orphaned by the above:** `useUserProfile().skipNamePrompt`, `.namePromptNeeded`;
+  `readSkipped`, `writeSkipped`, `VISITOR_SKIPPED_KEY` in `src/visitor/visitorName.ts`.
+- **Unchanged:** a visitor who opens an app page by its own address is a Guest until they add a name
+  from the user menu. `public/davinci/greeting-guest.wav` is still the greeting for a visitor without a
+  name on the guided setup paths, and is still the trimmed stopgap.
+- **Open:** a fresh voice key. With it, Da Vinci's own voice says the name, and the clip can be
+  recorded properly (`scripts/bake-greeting.mjs`).

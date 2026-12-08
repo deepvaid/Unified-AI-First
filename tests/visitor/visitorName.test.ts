@@ -2,14 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   VISITOR_NAME_KEY,
-  VISITOR_SKIPPED_KEY,
   firstNameOf,
   initialsOf,
   normalizeVisitorName,
-  readSkipped,
   readVisitorName,
   visitorNameError,
-  writeSkipped,
   writeVisitorName,
 } from '../../src/visitor/visitorName.ts'
 import type { NameStorage } from '../../src/visitor/visitorName.ts'
@@ -118,22 +115,10 @@ test('the name is kept in the browser, and checked again when read', () => {
   assert.equal(readVisitorName(memoryStorage({ [VISITOR_NAME_KEY]: '  Priya ' })), 'Priya')
 })
 
-test('skipping is remembered, and forgotten again', () => {
-  const storage = memoryStorage()
-  assert.equal(readSkipped(storage), false)
-  writeSkipped(storage, true)
-  assert.equal(storage.data.get(VISITOR_SKIPPED_KEY), '1')
-  assert.equal(readSkipped(storage), true)
-  writeSkipped(storage, false)
-  assert.equal(readSkipped(storage), false)
-})
-
 test('a browser that blocks storage breaks nothing', () => {
   for (const storage of [blocked, null, undefined]) {
     assert.equal(readVisitorName(storage), null)
-    assert.equal(readSkipped(storage), false)
     assert.doesNotThrow(() => writeVisitorName(storage, 'Sarah'))
     assert.doesNotThrow(() => writeVisitorName(storage, null))
-    assert.doesNotThrow(() => writeSkipped(storage, true))
   }
 })
