@@ -79,9 +79,9 @@
  },
  "guest · Where is order #20007? My email is linnea.berg@example.com": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "guest · When is my next delivery?": {
   "says": [
@@ -426,10 +426,10 @@
   "sha": "f0dd5a2e57726c22"
  },
  "signedIn · Where is my order?": {
-  "sha": "2f9322768b275c9a"
+  "sha": "b1dc1f4bd45e5a37"
  },
  "signedIn · Track order 20007": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "signedIn · order #20001": {
   "sha": "1cd28613d622bb7d"
@@ -438,10 +438,10 @@
   "sha": "7991e085f48af055"
  },
  "signedIn · 20007": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "signedIn · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "signedIn · When is my next delivery?": {
   "sha": "c578e81d3b050251"
@@ -627,10 +627,10 @@
   "sha": "f0dd5a2e57726c22"
  },
  "promotion · Where is my order?": {
-  "sha": "2f9322768b275c9a"
+  "sha": "b1dc1f4bd45e5a37"
  },
  "promotion · Track order 20007": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "promotion · order #20001": {
   "sha": "1cd28613d622bb7d"
@@ -639,10 +639,10 @@
   "sha": "7991e085f48af055"
  },
  "promotion · 20007": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "promotion · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "promotion · When is my next delivery?": {
   "sha": "c578e81d3b050251"
@@ -1044,7 +1044,7 @@
   "sha": "88765e16d3f12a36"
  },
  "shoppingOff · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "shoppingOff · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1446,7 +1446,7 @@
   "sha": "88765e16d3f12a36"
  },
  "notDemo · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "notDemo · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1647,7 +1647,7 @@
   "sha": "88765e16d3f12a36"
  },
  "wellnessNamed · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "wellnessNamed · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1828,9 +1828,9 @@
  },
  "chat 0.3 · 482913": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us. You have 2 orders with us; this is the latest."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does. You have 2 orders with us; this is the latest."
   ],
-  "sha": "44641d0b7f9694c0"
+  "sha": "a067dcfecd005bc6"
  },
  "chat 0.4 · when is my next delivery?": {
   "says": [
@@ -1864,9 +1864,9 @@
  },
  "chat 2.1 · linnea.berg@example.com": {
   "says": [
-   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. You will get an email as soon as it leaves us."
+   "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, 585,90 kr. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "16953d3c7f91aa05"
+  "sha": "7b667e6ec4212497"
  },
  "chat 3 · order #99999": {
   "says": [

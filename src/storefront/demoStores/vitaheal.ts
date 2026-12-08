@@ -46,7 +46,8 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
     chatbot: { config: VITAHEAL_CHATBOT, assistantProfile: 'wellness' },
     plans: VITAHEAL_PLANS,
     sizeCharts: [],
-    checkout: checkoutProfile(market.currency),
+    // The order keeps the address typed at checkout, so the shopper's order page and the admin order show it.
+    checkout: { ...checkoutProfile(market.currency), keepsAddress: true },
     trade: {
       settings: copySettings(VITAHEAL_TRADE_SETTINGS),
       // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.

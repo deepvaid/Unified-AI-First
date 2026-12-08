@@ -41,6 +41,8 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // prototype never sends: that sentence left the FAQ page and the Terms of service in `content`, and
 // two reviews in `products` that spoke of a reminder email now speak of the account page. Those four
 // strings were changed by hand to the blueprint's; nothing else moved.
+// On 2026-12-08 the home page's Unwind story stopped promising deep sleep: its heading and body in
+// `theme.templates` were changed by hand to the blueprint's; nothing else moved.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

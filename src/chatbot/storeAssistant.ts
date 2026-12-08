@@ -420,7 +420,7 @@ function orderLine(order: AssistantOrder, day: (date: string) => string): string
   if (/cancel/i.test(order.status)) return `${placed} It was cancelled, so nothing will be sent.`
   if (/refund/i.test(order.status)) return `${placed} It has been refunded.`
   if (/shipped/i.test(order.fulfillment)) return `${placed} It has shipped${order.tracking ? `, tracking number ${order.tracking}` : ''}.`
-  return `${placed} We are packing it and it has not shipped yet. You will get an email as soon as it leaves us.`
+  return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.`
 }
 
 function answerOrder(question: string, email: string, ctx: AssistantContext): AssistantReply[] {

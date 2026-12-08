@@ -1497,8 +1497,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
     },
     createSection('featured-products', { title: 'Our range', productCount: 8 }, 'vitaheal-home-featured'),
     createSection('image-with-text', {
-      heading: 'Unwind helps you switch off, sleep deeply and wake up ready',
-      body: 'One warm cup about an hour before bed. Nothing in it knocks you out; it helps your body do what it already knows how to do.',
+      heading: 'Unwind is made for the hour before bed',
+      body: 'One warm cup about an hour before bed, as part of your evening wind-down. Nothing in it knocks you out.',
       buttonLabel: 'Shop Unwind',
       buttonLink: productLink(2001),
       imageSide: 'Left',

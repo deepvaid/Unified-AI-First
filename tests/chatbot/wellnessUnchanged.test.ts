@@ -23,6 +23,9 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // contexts, and "I need more focus at work" with shopping off). The corpus now hands in the store's
 // products as the chat widget does, without the refills hidden from the storefront; the starter kit it
 // adds changes no other answer.
+// Changed on purpose on 2026-12-08: an order that has not shipped no longer promises an email, which
+// the prototype never sends; the answer says the account page shows the tracking number once it ships.
+// Only the 14 turns that answer about such an order moved; every other turn is as it was.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'store-pages-open-at-top',
+    date: '2026-12-08',
+    title: 'Store pages open at their top, and orders keep the address typed at checkout',
+    body: 'Opening a product, the cart or the checkout on a store now starts at the top of the page, not where the last page was scrolled, and Back returns to where you were. A Vitaheal order shows the address the shopper typed at checkout, and the store no longer promises an email when an order ships: the account page shows its tracking number.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
     id: 'store-orders-without-reload',
     date: '2026-12-07',
     title: 'Orders placed on a store show in the admin straight away',

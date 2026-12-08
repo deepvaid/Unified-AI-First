@@ -76,5 +76,5 @@ export function shopperOrderStatus(order: ShopperOrder): ShopperOrderStatus {
   if (/^pending$/i.test(order.paymentStatus) && order.paymentProvider !== 'cod') {
     return { key: 'awaiting-payment', label: 'Awaiting payment', message: 'We will pack your order as soon as your payment arrives.', tracking: null }
   }
-  return { key: 'preparing', label: 'Preparing', message: 'We are packing your order. You will get an email as soon as it ships.', tracking: null }
+  return { key: 'preparing', label: 'Preparing', message: 'We are packing your order. Its tracking number shows here once it ships.', tracking: null }
 }
