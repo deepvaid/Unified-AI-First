@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'future-maropost-links',
+    date: '2026-12-08',
+    title: 'Links point at future.maropost.com',
+    body: 'The showcase reel, the theme deck and the QA reference now link to future.maropost.com, the prototype’s main address. The old address still opens the same prototype.',
+    area: 'Platform',
+  },
+  {
     id: 'commerce-on-main-link',
     date: '2026-12-08',
     title: 'Trade accounts, the starter kit and the candy store are on the main link',

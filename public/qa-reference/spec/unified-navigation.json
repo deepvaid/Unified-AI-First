@@ -11,7 +11,7 @@
     {
       "id": "patterns-app-shell-appsidebar--expanded",
       "label": "Expanded",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appsidebar--expanded",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appsidebar--expanded",
       "png": {
         "light": "png/unified-navigation/patterns-app-shell-appsidebar--expanded--light.png",
         "dark": "png/unified-navigation/patterns-app-shell-appsidebar--expanded--dark.png"
@@ -132,7 +132,7 @@
     {
       "id": "patterns-app-shell-appsidebar--collapsed-rail",
       "label": "Collapsed rail",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appsidebar--collapsed-rail",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appsidebar--collapsed-rail",
       "png": {
         "light": "png/unified-navigation/patterns-app-shell-appsidebar--collapsed-rail--light.png",
         "dark": "png/unified-navigation/patterns-app-shell-appsidebar--collapsed-rail--dark.png"

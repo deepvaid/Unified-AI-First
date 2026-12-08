@@ -12,7 +12,7 @@
     {
       "id": "molecules-mpnotificationsmenu--open-panel",
       "label": "Panel open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpnotificationsmenu--open-panel",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpnotificationsmenu--open-panel",
       "png": {
         "light": "png/notifications/molecules-mpnotificationsmenu--open-panel--light.png",
         "dark": "png/notifications/molecules-mpnotificationsmenu--open-panel--dark.png"
@@ -22,7 +22,7 @@
     {
       "id": "molecules-mpnotificationsmenu--empty",
       "label": "Nothing new",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpnotificationsmenu--empty",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpnotificationsmenu--empty",
       "png": {
         "light": "png/notifications/molecules-mpnotificationsmenu--empty--light.png",
         "dark": "png/notifications/molecules-mpnotificationsmenu--empty--dark.png"

@@ -10,7 +10,7 @@
     {
       "id": "patterns-data-table--default",
       "label": "Header and cell rhythm",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--default",
       "png": {
         "light": "png/grid-table/patterns-data-table--default--light.png",
         "dark": "png/grid-table/patterns-data-table--default--dark.png"
@@ -20,7 +20,7 @@
     {
       "id": "patterns-form-fields--sizes",
       "label": "Compact field for a cell editor",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--sizes",
       "png": {
         "light": "png/grid-table/patterns-form-fields--sizes--light.png",
         "dark": "png/grid-table/patterns-form-fields--sizes--dark.png"

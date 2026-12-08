@@ -13,7 +13,7 @@
     {
       "id": "molecules-mprowactionsmenu--open-menu",
       "label": "Row actions menu open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
       "png": {
         "light": "png/table-actions/molecules-mprowactionsmenu--open-menu--light.png",
         "dark": "png/table-actions/molecules-mprowactionsmenu--open-menu--dark.png"
@@ -115,7 +115,7 @@
     {
       "id": "molecules-mpdatatabletoolbar--with-single-filter",
       "label": "Toolbar with Filter button",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpdatatabletoolbar--with-single-filter",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdatatabletoolbar--with-single-filter",
       "png": {
         "light": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--light.png",
         "dark": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--dark.png"

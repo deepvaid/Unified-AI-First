@@ -9,7 +9,7 @@
     {
       "id": "atoms-mpsegmentedcontrol--default",
       "label": "Default",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpsegmentedcontrol--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsegmentedcontrol--default",
       "png": {
         "light": "png/segmented-control/atoms-mpsegmentedcontrol--default--light.png",
         "dark": "png/segmented-control/atoms-mpsegmentedcontrol--default--dark.png"
@@ -19,7 +19,7 @@
     {
       "id": "atoms-mpsegmentedcontrol--sizes",
       "label": "Sizes",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpsegmentedcontrol--sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsegmentedcontrol--sizes",
       "png": {
         "light": "png/segmented-control/atoms-mpsegmentedcontrol--sizes--light.png",
         "dark": "png/segmented-control/atoms-mpsegmentedcontrol--sizes--dark.png"

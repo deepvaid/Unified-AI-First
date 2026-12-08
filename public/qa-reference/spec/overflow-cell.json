@@ -9,7 +9,7 @@
     {
       "id": "patterns-data-table--overflow-cell",
       "label": "Overflow cell",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--overflow-cell",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell",
       "png": {
         "light": "png/overflow-cell/patterns-data-table--overflow-cell--light.png",
         "dark": "png/overflow-cell/patterns-data-table--overflow-cell--dark.png"
@@ -78,7 +78,7 @@
     {
       "id": "patterns-data-table--overflow-cell-open",
       "label": "Overflow cell, list shown",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-data-table--overflow-cell-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell-open",
       "png": {
         "light": "png/overflow-cell/patterns-data-table--overflow-cell-open--light.png",
         "dark": "png/overflow-cell/patterns-data-table--overflow-cell-open--dark.png"

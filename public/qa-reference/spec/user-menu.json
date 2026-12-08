@@ -11,7 +11,7 @@
     {
       "id": "patterns-app-shell-appbar--profile-menu-open",
       "label": "Profile menu open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-app-shell-appbar--profile-menu-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-appbar--profile-menu-open",
       "png": {
         "light": "png/user-menu/patterns-app-shell-appbar--profile-menu-open--light.png",
         "dark": "png/user-menu/patterns-app-shell-appbar--profile-menu-open--dark.png"

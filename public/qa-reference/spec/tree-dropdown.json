@@ -10,7 +10,7 @@
     {
       "id": "patterns-form-fields--selected-with-checkmark",
       "label": "Field and menu panel",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
       "png": {
         "light": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--light.png",
         "dark": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--dark.png"
@@ -20,7 +20,7 @@
     {
       "id": "molecules-mpformfield--default",
       "label": "Selection control with its label",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpformfield--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformfield--default",
       "png": {
         "light": "png/tree-dropdown/molecules-mpformfield--default--light.png",
         "dark": "png/tree-dropdown/molecules-mpformfield--default--dark.png"
@@ -30,7 +30,7 @@
     {
       "id": "molecules-mprowactionsmenu--open-menu",
       "label": "Menu row density",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
       "png": {
         "light": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--light.png",
         "dark": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--dark.png"

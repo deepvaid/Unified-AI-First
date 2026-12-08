@@ -10,7 +10,7 @@
     {
       "id": "patterns-form-fields--date-field",
       "label": "Date field",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--date-field",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--date-field",
       "png": {
         "light": "png/date-picker/patterns-form-fields--date-field--light.png",
         "dark": "png/date-picker/patterns-form-fields--date-field--dark.png"
@@ -99,7 +99,7 @@
     {
       "id": "patterns-form-fields--date-field-open",
       "label": "Calendar open",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/patterns-form-fields--date-field-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--date-field-open",
       "png": {
         "light": "png/date-picker/patterns-form-fields--date-field-open--light.png",
         "dark": "png/date-picker/patterns-form-fields--date-field-open--dark.png"

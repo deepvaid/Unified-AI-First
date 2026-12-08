@@ -10,7 +10,7 @@
     {
       "id": "product-onboarding-onboardingprogressbanner--default",
       "label": "On Get started",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/product-onboarding-onboardingprogressbanner--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--default",
       "png": {
         "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--light.png",
         "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--dark.png"
@@ -129,7 +129,7 @@
     {
       "id": "product-onboarding-onboardingprogressbanner--on-task-page",
       "label": "On a task page",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/product-onboarding-onboardingprogressbanner--on-task-page",
+      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--on-task-page",
       "png": {
         "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--light.png",
         "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--dark.png"

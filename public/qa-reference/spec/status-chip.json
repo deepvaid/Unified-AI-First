@@ -10,7 +10,7 @@
     {
       "id": "atoms-mpstatuschip--variants",
       "label": "Variants",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpstatuschip--variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatuschip--variants",
       "png": {
         "light": "png/status-chip/atoms-mpstatuschip--variants--light.png",
         "dark": "png/status-chip/atoms-mpstatuschip--variants--dark.png"
@@ -20,7 +20,7 @@
     {
       "id": "atoms-mpstatuschip--sizes",
       "label": "Sizes",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpstatuschip--sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatuschip--sizes",
       "png": {
         "light": "png/status-chip/atoms-mpstatuschip--sizes--light.png",
         "dark": "png/status-chip/atoms-mpstatuschip--sizes--dark.png"
@@ -30,7 +30,7 @@
     {
       "id": "atoms-mpstatuschip--all-types",
       "label": "All status types",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/atoms-mpstatuschip--all-types",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatuschip--all-types",
       "png": {
         "light": "png/status-chip/atoms-mpstatuschip--all-types--light.png",
         "dark": "png/status-chip/atoms-mpstatuschip--all-types--dark.png"

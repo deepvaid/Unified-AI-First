@@ -10,7 +10,7 @@
     {
       "id": "molecules-mpconfirmdialog--danger",
       "label": "Destructive confirm",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpconfirmdialog--danger",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--danger",
       "png": {
         "light": "png/alert-modal/molecules-mpconfirmdialog--danger--light.png",
         "dark": "png/alert-modal/molecules-mpconfirmdialog--danger--dark.png"
@@ -231,7 +231,7 @@
     {
       "id": "molecules-mpconfirmdialog--with-consequences",
       "label": "With consequences list",
-      "url": "https://ai-first-maropost.vercel.app/storybook/?path=/story/molecules-mpconfirmdialog--with-consequences",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--with-consequences",
       "png": {
         "light": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--light.png",
         "dark": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--dark.png"
