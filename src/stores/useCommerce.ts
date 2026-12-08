@@ -46,9 +46,9 @@ const customerLastNames = ['Anderson', 'Thompson', 'Martinez', 'Johnson', 'Willi
  * shoppers here, so their tickets match by email without an entry.
  */
 const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] = [
-  { index: 0, name: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com' },
-  { index: 18, name: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com' },
-  { index: 26, name: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com' },
+  { index: 0, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
+  { index: 18, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
+  { index: 26, name: 'Rohan Bhatia', email: 'rohan.bhatia@example.com' },
   { index: 21, name: 'Lorem Anderson', email: 'lorem@example.com' },
 ]
 

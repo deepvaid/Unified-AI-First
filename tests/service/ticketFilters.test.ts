@@ -90,9 +90,9 @@ test('applied filters read as one chip per field, never status', () => {
   assert.deepEqual(
     filterChips(filters({
       priority: ['Low', 'High'], tags: ['Refund', 'VIP', 'Loyalty'], agent: UNASSIGNED,
-      contact: 'Rajan Bhanot - rjbhanot38@gmail.com', createdWithin: '7d', readStatus: 'Unread',
+      contact: 'Rohan Bhatia - rohan.bhatia@example.com', createdWithin: '7d', readStatus: 'Unread',
     })).map(c => c.label),
-    ['Priority: Low, High', 'Tags: Refund +2', 'Unassigned', 'Contact: Rajan Bhanot', 'Created: Last 7 days', 'Unread only'],
+    ['Priority: Low, High', 'Tags: Refund +2', 'Unassigned', 'Contact: Rohan Bhatia', 'Created: Last 7 days', 'Unread only'],
   )
   assert.equal(filterChips(filters({ createdFrom: '2026-10-01', createdTo: '2026-10-20' }))[0]?.label, 'Created: Oct 1 – Oct 20')
   assert.equal(filterChips(filters({ createdTo: '2026-10-20' }))[0]?.label, 'Created: until Oct 20')

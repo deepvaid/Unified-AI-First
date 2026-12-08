@@ -227,28 +227,28 @@ export const useTicketsStore = defineStore('tickets', () => {
       body: 'You have been selected to receive a $1,000 gift card. Reply with your bank details to claim it today.',
     }),
     seedTicket({
-      id: 1524, subject: 'Need help cancelling my order', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1524, subject: 'Need help cancelling my order', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Low', channel: 'Email', assignee: 'Chris Parker', createdAt: '2026-08-31T08:25:00Z',
       body: 'need help to cancel order',
       linkedOrderId: 1, // #10000 — still processing, so it can be cancelled
     }),
     seedTicket({
-      id: 1523, subject: 'Where is my refund?', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1523, subject: 'Where is my refund?', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Medium', channel: 'Email', type: 'Payment', assignee: 'Chris Parker', tags: ['Refund'],
       linkedOrderId: 19, // #10018 — already refunded
       createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
       replies: [
-        { author: 'Chris Parker', body: 'Hi Rajan — your refund was issued today and should appear within 3–5 business days.' },
+        { author: 'Chris Parker', body: 'Hi Rohan — your refund was issued today and should appear within 3–5 business days.' },
         { author: 'Deepak Vaidya', body: 'Refund approved by finance on 30 Aug. Waiting on the bank, 5–7 days.', note: true, pinned: true },
       ],
     }),
     seedTicket({
-      id: 1522, subject: 'Help with cancellation', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1522, subject: 'Help with cancellation', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Low', channel: 'Email', unread: true, createdAt: '2026-08-31T06:44:00Z',
       body: 'need help of cancellation',
     }),
     seedTicket({
-      id: 1521, subject: 'Need help with order cancellation', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1521, subject: 'Need help with order cancellation', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Medium', channel: 'Webstore', type: 'Customer Request', unread: true,
       createdAt: '2026-08-31T05:12:00Z', body: 'Need help with order cancellation — I ordered the wrong size.',
     }),
@@ -279,7 +279,7 @@ export const useTicketsStore = defineStore('tickets', () => {
       body: 'Attachment test — please confirm you can open the file.',
     }),
     seedTicket({
-      id: 1515, subject: 'New mail', customer: 'Rajan Bhanot', email: 'rjbhanot38@gmail.com',
+      id: 1515, subject: 'New mail', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'New', priority: 'Low', channel: 'Email', unread: true, createdAt: '2026-08-27T09:05:00Z',
       body: 'New mail',
     }),
