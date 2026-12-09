@@ -48,7 +48,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── components/            ← components and their co-located stories (see Component Inventory); a few Product parts have no story yet (DESIGN_AUDIT.md)
 │   │   ├── Mp*.vue / ModuleLandingPage.vue ← 30 top-level design-system components
 │   │   ├── layout/            ← AppBar (top bar) + AppSidebar (left nav, collapsible rail)
-│   │   ├── copilot/           ← 21 Dv* Da Vinci surfaces (4 Catalog Co-Pilot) + voice/ (7 orbit voice components)
+│   │   ├── copilot/           ← 25 Dv* Da Vinci surfaces (4 Catalog Co-Pilot; `DvPlaceCard` and `DvTourListCard` are the way to a page and the guided tours Da Vinci offers) + voice/ (7 orbit voice components)
 │   │   ├── dashboards/        ← 7 dashboard containers + widgets/ (5) + wizard/ (2)
 │   │   ├── marketing/         ← Journey flow column, mini preview, add-step menu
 │   │   ├── maropay/           ← 23 Maropay* product surfaces (Product/Maropay stories), incl. the Maropay card a store's Payments page sells from, the overview's money panel and the setup timeline
@@ -60,7 +60,8 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), what a product costs the shop (`cost` in `catalogue.ts`, on 33 of the 40), its ad spend and shipping cost per order (`profile.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
 │   ├── maropay/               ← Maropay domain logic — pure TS, node:test-importable (see docs/maropay/)
 │   ├── marketplace/           ← Marketplace sales channels (Amazon, Walmart, eBay, TikTok Shop, Temu through Cresco's Marketplace Maximizer) — pure TS, node:test-importable: the marketplaces offered (`catalog.ts`), a channel's connection and its Syncing / Connected / Sync issue state (`connection.ts`), listings (`listings.ts`), tracking sent back, returns and cancellations (`afterSale.ts`), the activity feed (`activity.ts`), the seeded Amazon and eBay channels that own the shop's Amazon and eBay orders (`seeds.ts`) and what the browser keeps (`storage.ts`, `pending.ts`); kept per account by `src/stores/useSalesChannels.ts` and `useMarketplaces.ts`. Cresco's own screens are simulated in `src/views/Partners/CrescoConnect.vue` (see docs/marketplace/)
-│   ├── davinci/               ← Da Vinci rules — pure TS, node:test-importable (prompt routing, chart-request resolution, follow-ups, history; tests/davinci/)
+│   ├── navigation/            ← The side menu as data (`appMenu.ts`: `buildNavGroups`) — pure TS, node:test-importable; `AppSidebar` draws it and Da Vinci's places are built from it
+│   ├── davinci/               ← Da Vinci rules — pure TS, node:test-importable (prompt routing, the places it can take someone to, chart-request resolution, follow-ups, history; tests/davinci/)
 │   ├── services/maropay/      ← Deterministic mock adapter for the payments partner
 │   ├── commerce/              ← Order fulfillment rules — pure TS, node:test-importable: the steps a fulfillment takes (pack, pick carrier, ship, deliver), what each shows on its order, carriers and tracking numbers (`fulfillment.ts`)
 │   ├── subscriptions/         ← Subscription rules — pure TS, node:test-importable: plans (price per delivery, display rounding, charge dates, purchase options; a plan of one fixed delivery, or one with delivery options that each have a discount; renewal rules such as a starter kit that renews as refills, a minimum number of orders before cancelling) and the subscriptions shoppers hold on them (`contracts.ts`: skip, skip a chosen date, pause, change plan, swap product, quantity, address, cancel, renewals, failed renewals with their reason), what shoppers may change themselves (`settings.ts`) and order types plus the 30-day upcoming-orders export (`orders.ts`)
@@ -94,6 +95,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── stores/                ← 6 Pinia stores with mock data
 │   ├── plugins/vuetify.ts     ← Vuetify theme (light + dark) + global defaults
 │   ├── router/index.ts        ← All routes (90+)
+│   ├── router/access.ts       ← Whether the account may open a page: the gate's own rule (`meta.requires` / `requiresAny`), for anything that offers a page before going there
 │   ├── router/scroll.ts       ← Where the window scrolls after a navigation: a storefront page opened from another starts at its top, Back and Forward return to the saved place, a filter, sort or product choice keeps it, admin pages as before (`tests/storefront/scroll.test.ts`)
 │   └── styles/
 │       ├── global.scss        ← Global overrides, utilities, hover effects
@@ -445,7 +447,7 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run qa:compare` | Design vs LiquidSky build: side-by-side screenshots + a plain list of differences → `output/qa-compare/` (git-ignored; needs `LIQUIDSKY_STORYBOOK` in `.env.local`) |
 | `npm run test:maropay` | Maropay domain + adapter tests (`node:test` over `tests/maropay/`) |
 | `npm run test:business` | The demo business's generators in `src/business/` — orders, in-store sales and contacts come to the stated revenue and counts, lines add up, order sources and visits split as stated (`node:test` over `tests/business/`) |
-| `npm run test:davinci` | Da Vinci routing, chart-request, history and conversation tests, and what a segment, campaign or product request means (`node:test` over `tests/davinci/`) |
+| `npm run test:davinci` | Da Vinci routing, chart-request, history and conversation tests, what a segment, campaign or product request means, which page a request asks the way to and which tour it asks for (every menu page has a place), and the pages the advisor may name (`node:test` over `tests/davinci/`) |
 | `npm run test:catalog` | Da Vinci Catalog Co-Pilot draft-generator tests (`node:test` over `tests/davinci-catalog/`) |
 | `npm run test:commerce` | Order fulfillment: the steps in `src/commerce/fulfillment.ts`, and fulfillments as the app keeps them (a fulfillment per store order, what the order and the shopper show, a reload, two tabs) (`node:test` over `tests/commerce/`) |
 | `npm run test:chatbot` | Chatbot brand-colour contrast, the builder-preview responder, and the store assistant that answers shoppers on the Vitaheal (demo) storefront (`src/chatbot/storeAssistant.ts`: orders, subscriptions, a product for a wellness need, store questions; what is in a supplement and how to take it, `src/chatbot/supplementAnswers.ts`), the apparel assistant on the Northfold (demo) and Aurora Outdoor (demo) storefronts (`src/chatbot/clothingAnswers.ts`: size and fit from the size chart, fabric and care, and for outdoor wear waterproofing, warmth, layering and boot sizes), the auto-parts assistant on the Torqline (demo) storefront (`src/chatbot/partsAnswers.ts`: whether a part fits a vehicle, setting the shopper's vehicle, part numbers, a mechanic for safety work), the home assistant on the Lumos Home (demo) storefront (`src/chatbot/homeAnswers.ts`: sizes and whether a piece fits a space, materials, care, assembly, warranty, delivery), the supplements assistant on the Daybloom (demo) storefront (the wellness answers with that store's goals and subscription pages), and the candy wholesaler's assistant on the Hallonvik Candy (demo) storefront (`src/chatbot/candyAnswers.ts`: allergens, ingredients, case packs, shelf life, minimum order, trade accounts; never a price to someone who cannot see prices) (`node:test` over `tests/chatbot/`) |
@@ -541,8 +543,12 @@ Example: `[feat]: add MpDateRangePicker component with story`
   prompt (`promptRouting`), which metric and view a chart request means and what to tell the merchant when
   it can't be drawn as asked (`widgetRequest`), clarification slots, follow-up chips, conversation history
   records and their caps (`history`), which segment a request describes and how many contacts it holds
-  (`segmentRequest`), the occasion and goal a campaign request states (`campaignBrief`), and which catalogue
-  product a request names (`productMatch`). Add a row to `tests/davinci/` for any misroute. The audit that started
+  (`segmentRequest`), the occasion and goal a campaign request states (`campaignBrief`), which catalogue
+  product a request names (`productMatch`), the places it can take someone to (`places`: every page of the
+  side menu, built from `src/navigation/appMenu.ts`, and of Settings, each with what it is for and the words
+  people use for it; a page added to the menu needs a note there) and which request asks the way to one or
+  asks for a guided tour (`wayfinding`). Whether the account may open a page is the router's own rule,
+  `src/router/access.ts`. Add a row to `tests/davinci/` for any misroute. The audit that started
   it is `docs/davinci-copilot-audit-2026-09.md`; the change log is in `DESIGN_AUDIT.md`.
 - **`docs/davinci-catalog/decisions.md`** — Da Vinci Catalog Co-Pilot in the Products module
   (PRD: Da Vinci Catalog Management): decisions, PRD → prototype map, demo guide with the

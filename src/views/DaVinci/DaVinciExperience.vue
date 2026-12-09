@@ -4,7 +4,7 @@
 // fullPage route: the app shell + copilot drawer are unmounted, so this view
 // owns the mic exclusively and provides its own exits (Esc / close).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import DvOrbCanvas from '@/components/copilot/voice/DvOrbCanvas.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
@@ -82,6 +82,7 @@ const inputText = ref('')
 // mic live or not: an empty orb gave a first-time visitor (and a presenter) nothing to go on. They used to
 // appear only while the text field had focus.
 const STARTERS: DvQuickReply[] = [
+  { label: 'Show me around', value: 'Show me around', icon: 'route' },
   { label: 'How’s revenue this week?', value: "How's revenue this week?", icon: 'trending-up' },
   { label: 'What needs my attention today?', value: 'What needs my attention today?', icon: 'list-checks' },
   { label: 'Draft a flash sale campaign for my VIPs', value: 'Draft a flash sale campaign for my VIP customers', icon: 'megaphone' },
@@ -1102,11 +1103,29 @@ function onCardAction(payload: { card: DvCardDescriptor; action: string }) {
       return
     }
   }
+  // A button that opens a page ("Open Profit", an insight's action): this page is full-screen, so going
+  // there leaves it. Da Vinci goes along, docked beside the page it opens, and says where they are.
+  const destination = intents.cardDestination(payload.card, payload.action)
+  if (destination && !('refused' in destination)) {
+    handOffTo(destination.to, destination.line)
+    return
+  }
+  // A tour leaves this page too, as its own Start button does.
+  if (payload.action.startsWith('tour:')) endLive()
   // Shared with the drawer: creates the segment / copies the draft and navigates, then reports
   // what actually happened — and stays quiet when nothing did.
   void intents.performCardAction(payload.card, payload.action).then((toast) => {
     if (toast) pushToast(toast)
   })
+}
+
+/** Leaves for a page of the app with Da Vinci docked beside it: the queued line is said on arrival. */
+function handOffTo(to: RouteLocationRaw, line: string) {
+  endLive()
+  copilot.queueResume(line)
+  copilot.setWidthMode('panel')
+  copilot.open()
+  void router.push(to)
 }
 
 function newChat() {

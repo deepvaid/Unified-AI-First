@@ -1,0 +1,64 @@
+// Whether a request asks the way somewhere, or asks to be shown around. Pure: no Vue, no
+// Pinia, no `@/` imports, so `npm run test:davinci` runs it in Node. promptRouting.ts calls
+// these; the places themselves are in places.ts and the tours in src/tour/tour.ts.
+
+import { matchPlaces } from './places.ts'
+import type { Place } from './places.ts'
+import type { TourId } from '../tour/tour.ts'
+
+/**
+ * A request that can only be asking for a page: "take me to…", "go to…", "open the…",
+ * "where is…", "where do I find…", "how do I get to…". It is answered with the place even
+ * where another lane would have had a go ("go to the sales summary report").
+ */
+const HARD_WAY = /^(?:please |can you |could you )?(?:take|bring|get) me (?:to|into|back to)\b|\b(?:go|navigate|jump|head) (?:to|into|back to)\b|\bopen (?:the|my|up)\b|\bwhere(?:’s|'s| is| are)\b|\bwhere (?:do|can|would|should) i (?:find|go|change|set up|manage|edit|add|create)\b|\bhow (?:do|can) i (?:get to|find|reach)\b|\bwhich (?:page|screen)\b/i
+
+/**
+ * A request that may be asking for a page or for an answer here: "where do I see…",
+ * "show me the … page", a bare "open …". The lanes that answer here go first (a chart
+ * that can be drawn, a figure that can be given); a place is offered when they have nothing.
+ */
+const SOFT_WAY = /\bwhere (?:do|can) i (?:see|view|check|look at|track)\b|\bshow me (?:the |my )?.*\b(?:page|screen|settings|list)\b|^open\b/i
+
+export type WayStrength = 'hard' | 'soft'
+
+export function asksTheWay(text: string): WayStrength | null {
+  const said = text.trim()
+  return HARD_WAY.test(said) ? 'hard' : SOFT_WAY.test(said) ? 'soft' : null
+}
+
+/** The places a request asks the way to: none unless it asks the way at all. */
+export function wayTo(text: string, strength: WayStrength): Place[] {
+  return asksTheWay(text) && (strength === 'soft' || asksTheWay(text) === 'hard') ? matchPlaces(text) : []
+}
+
+// ── Tours ────────────────────────────────────────────────────────────────────
+
+/** Asks to be shown around, whatever the subject: with no tour named, all of them are offered. */
+const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|the) (?:guided |quick )?tour\b|\btake (?:a|the) (?:guided |quick )?tour\b|\b(?:a|the) guided tour\b|\bwhat tours\b|\bwhich tours\b/i
+
+/** Asks how one thing works: a tour only when the thing is one a tour covers. */
+const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i
+
+const TOUR_SUBJECT: Record<TourId, RegExp> = {
+  b2b: /\b(?:b2b|trade accounts?|trade ordering|wholesale)\b/i,
+  profit: /\bprofit\b/i,
+  marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,
+  subscriptions: /\b(?:subscriptions?|subscribers?|renewals?)\b/i,
+}
+
+/** The tour a request names, if it names one. */
+export function tourSubject(text: string): TourId | null {
+  return (Object.keys(TOUR_SUBJECT) as TourId[]).find((id) => TOUR_SUBJECT[id].test(text)) ?? null
+}
+
+/**
+ * Whether a request asks for a tour: `{ tour }` names the one it means, `{ tour: null }`
+ * means "show me around" with none named, and `null` means it asks for no tour.
+ */
+export function tourAsked(text: string): { tour: TourId | null } | null {
+  const subject = tourSubject(text)
+  if (SHOW_AROUND.test(text)) return { tour: subject }
+  if (WALK_THROUGH.test(text) && subject) return { tour: subject }
+  return null
+}

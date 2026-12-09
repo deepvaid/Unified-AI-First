@@ -1,6 +1,6 @@
 // Which lane answers a prompt: a dashboard widget draft, one of Da Vinci's canned
-// intents, or the Gemini advisor. Pure — unit-tested under `node --test`
-// (tests/davinci/routing.test.ts).
+// intents, the way to a page, a guided tour, or the Gemini advisor. Pure — unit-tested
+// under `node --test` (tests/davinci/routing.test.ts).
 //
 // The rule the old code broke: an explicit chart request ("Create a revenue by channel
 // widget") must never lose to a keyword intent (the revenue card), and a question
@@ -9,6 +9,9 @@
 
 import type { DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
 import type { DashboardDatePreset } from '../stores/dashboards/types.ts'
+import type { TourId } from '../tour/tour.ts'
+import { matchPlaces } from './places.ts'
+import { asksTheWay, tourAsked } from './wayfinding.ts'
 import { namesOnlyMetric, normalizePrompt, parseWidgetRequest, resolveWidgetRequest, type WidgetResolution } from './widgetRequest.ts'
 
 export type DvIntentKind = 'campaign' | 'product' | 'revenue' | 'segment' | 'engine' | 'journey' | 'fallback'
@@ -209,9 +212,31 @@ export type RouteDecision =
   | { lane: 'widget'; resolution: WidgetResolution }
   | { lane: 'widget-hint' }
   | { lane: 'intent'; intent: Exclude<DvIntentKind, 'fallback'> }
+  /** The way to a page: one place id, or the two that fit as well as each other (src/davinci/places.ts). */
+  | { lane: 'navigate'; places: string[] }
+  /** A guided tour: the one the request names, or `null` for "show me around" (all of them are offered). */
+  | { lane: 'tour'; tour: TourId | null }
   | { lane: 'gemini' }
 
+/**
+ * A tour, or the way to a page, comes first when it is asked for in so many words ("take me to
+ * orders", "where is the audit log", "show me around"). A softer ask ("where do I see profit by
+ * channel?") lets the lanes that can answer here go first, a chart that can be drawn or a figure that
+ * can be given, and is offered the page only when they have nothing.
+ */
 export function routePrompt(text: string, ctx: RouteContext): RouteDecision {
+  const tour = tourAsked(text)
+  if (tour) return { lane: 'tour', tour: tour.tour }
+  const way = asksTheWay(text)
+  const places = way ? matchPlaces(text).map((place) => place.id) : []
+  if (way === 'hard' && places.length) return { lane: 'navigate', places }
+
+  const decision = answerHere(text, ctx)
+  return places.length && (decision.lane === 'gemini' || decision.lane === 'widget-hint') ? { lane: 'navigate', places } : decision
+}
+
+/** The lanes that answer in the conversation itself: a widget draft, a canned intent, or the advisor. */
+function answerHere(text: string, ctx: RouteContext): RouteDecision {
   const t = prepare(text)
   if (isExplainQuestion(t)) return { lane: 'gemini' }
 

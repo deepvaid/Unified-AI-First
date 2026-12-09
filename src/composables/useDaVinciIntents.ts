@@ -7,7 +7,7 @@ import type { DaVinciToastInput } from '@/composables/useDaVinciToasts'
 import { generateCreateDraft, generateEnrichDraft, type CatalogVocab } from '@/composables/useCatalogGenerator'
 import { useCommerceStore, type Product } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
-import { useAccountsStore } from '@/stores/useAccounts'
+import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
 import { productSales } from '@/stores/dashboards/productMix'
@@ -19,6 +19,13 @@ import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName } from '@/davinci/productMatch'
 import { answerSegmentRequest } from '@/davinci/segmentRequest'
+import { PLACES, placeById, type Place } from '@/davinci/places'
+import { asksTheWay } from '@/davinci/wayfinding'
+import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
+import { useDemoTourStore } from '@/stores/useDemoTour'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { allTours, tourFor, type Tour, type TourId } from '@/tour/tour'
+import type { RouteLocationRaw } from 'vue-router'
 import { fallbackSpeech, productSpeech, segmentSpeech } from './dvIntentData'
 
 // Unified Da Vinci intent layer — port of the Marojarvis prototype's regex
@@ -100,6 +107,37 @@ export type DvCardDescriptor =
         routeName?: string
       }
     }
+  /** The way to a page: one place, or the two that fit as well as each other. */
+  | { type: 'place'; props: { places: DvPlaceRef[] } }
+  /** Guided tours to start: the one asked about, or all of them. */
+  | { type: 'tours'; props: { tours: DvTourRef[] } }
+
+/** A place as a card shows it. Plain data, so it reads the same after the conversation is restored. */
+export interface DvPlaceRef {
+  /** The place's id in src/davinci/places.ts. */
+  id: string
+  label: string
+  /** "Analytics › Profit". */
+  trail: string
+  about: string
+  /** This account's plan does not include the page: it is named, not opened. */
+  locked: boolean
+  /** "Commerce Cloud": what would open it, when it is locked. */
+  missing?: string
+  /** The guided tour the page belongs to, when the account can take it. */
+  tour?: { id: TourId; name: string }
+}
+
+/** A guided tour as a card lists it. */
+export interface DvTourRef {
+  id: TourId
+  /** "Profit tour". */
+  name: string
+  steps: number
+  pitch: string
+  locked: boolean
+  missing?: string
+}
 
 export interface DvQuickReply {
   label: string
@@ -643,9 +681,17 @@ export function useDaVinciIntents() {
       return handle(text)
     }
 
-    const result = await askGeminiResult(trimmed, opts.history ?? [], { context: opts.context, signal: opts.signal })
+    const result = await askGeminiResult(trimmed, opts.history ?? [], {
+      context: opts.context,
+      signal: opts.signal,
+      // The pages it may name when asked where something is done: checked again here before a button is shown.
+      places: PLACES.map(({ id, label }) => ({ id, label })),
+    })
     if (!result.ok) return buildFallback(result.failure)
     const smart = result.reply
+    // The page it names is offered only when the merchant asked where something is: asked for advice or a
+    // figure, the model still tends to name one, and a button nobody asked for is noise.
+    const named = smart.placeId && asksTheWay(trimmed) ? placeById(smart.placeId) : undefined
 
     return {
       intent: 'fallback',
@@ -665,11 +711,141 @@ export function useDaVinciIntents() {
                 routeName: smart.action?.routeName,
               },
             },
+            ...(named ? [placeCard([named])] : []),
           ]
-        : [],
+        : named ? [placeCard([named])] : [],
       quickReplies: SUGGESTION_CHIPS,
       pending: null,
     }
+  }
+
+  // ── The way to a page, and guided tours ───────────────────────────────────
+  // Both are answered here, without the advisor: the places are src/davinci/places.ts, the
+  // tours src/tour/tour.ts, and what this account may open is the router's own rule.
+
+  function placeRef(place: Place): DvPlaceRef {
+    const access = routeAccess(router, accounts, place.to(currentAccountId()), place.needs)
+    const tour = place.tour && access.open ? tourRef(tourFor(place.tour)) : null
+    return {
+      id: place.id,
+      label: place.label,
+      trail: place.trail,
+      about: place.about,
+      locked: !access.open,
+      missing: access.open ? undefined : cloudsNamed(access.missing),
+      tour: tour && !tour.locked ? { id: tour.id, name: tour.name } : undefined,
+    }
+  }
+
+  function placeCard(places: Place[]): DvCardDescriptor {
+    return { type: 'place', props: { places: places.map(placeRef) } }
+  }
+
+  /**
+   * A tour is locked when the account it runs in cannot open one of its pages: the first such page
+   * says what it needs. A tour of a demo store runs in that store's own account, as the tour itself
+   * goes there (src/stores/useDemoTour.ts); a tour of the admin alone runs in the account in use.
+   */
+  function tourRef(tour: Tour): DvTourRef {
+    const storeAccountId = tour.channelId ? useSalesChannelsStore().channels.find((channel) => channel.id === tour.channelId)?.accountId : undefined
+    const storeAccount = accounts.accounts.find((account) => account.id === storeAccountId)
+    const accountId = storeAccount?.id ?? currentAccountId()
+    const subscriptions: Subscriptions = storeAccount
+      ? {
+          hasSubscription: (key) => storeAccount.subscriptions.includes(key),
+          hasAnySubscription: (keys) => keys.some((key) => storeAccount.subscriptions.includes(key)),
+        }
+      : accounts
+    let missing: SubscriptionKey[] | null = null
+    for (const step of tour.steps) {
+      const params = { accountId, ...(step.side === 'Storefront' && tour.channelId ? { channelId: tour.channelId } : {}), ...step.to.params }
+      const access = routeAccess(router, subscriptions, { name: step.to.name, params, query: step.to.query })
+      if (!access.open) {
+        missing = access.missing
+        break
+      }
+    }
+    return {
+      id: tour.id,
+      name: tour.name,
+      steps: tour.steps.length,
+      pitch: tour.pitch,
+      locked: !!missing,
+      missing: missing?.length ? cloudsNamed(missing) : undefined,
+    }
+  }
+
+  /** "Profit is under Analytics." A page with no menu above it is in the side menu itself. */
+  function whereLine(place: DvPlaceRef): string {
+    const above = place.trail.split(' › ').slice(0, -1)
+    if (above[0] === 'User menu') return `${place.label} is in the user menu.`
+    return above.length ? `${place.label} is under ${above.join(' › ')}.` : `${place.label} is in the side menu.`
+  }
+
+  const notInPlan = (label: string, missing: string | undefined): string =>
+    missing
+      ? `${label} is part of ${missing}, which this account does not have, so I can’t open it for you.`
+      : `${label} is not available in this account, so I can’t open it for you.`
+
+  /** What is said aloud: the trail's arrows are not words. */
+  const spoken = (text: string): string => text.replace(/ › /g, ', ')
+
+  /** The answer to "take me to…": the page (or the two that fit), what it is for, and a card to open it. */
+  function placeAnswer(ids: string[]): DvIntentResult {
+    const places = ids.map((id) => placeById(id)).filter((place): place is Place => !!place)
+    if (!places.length) return buildFallback()
+    const refs = places.map(placeRef)
+    const [only] = refs
+    const reply = refs.length > 1 ? 'There are two places for that.'
+      : only!.locked ? notInPlan(only!.label, only!.missing)
+        : `${whereLine(only!)} ${only!.about}`
+    return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
+  }
+
+  const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
+
+  /** The answer to "show me around" (every tour) or "how does … work?" (the one that covers it). */
+  function tourAnswer(id: TourId | null): DvIntentResult {
+    const tours = (id ? [tourFor(id)] : allTours()).map(tourRef)
+    const [only] = tours
+    const reply = id
+      ? only!.locked ? notInPlan(`The ${only!.name}`, only!.missing) : only!.pitch
+      : `Here are ${NUMBER_WORDS[tours.length] ?? tours.length} short tours. Pick one and I will lead you through it, page by page.`
+    return { intent: 'fallback', reply, speech: reply, cards: [{ type: 'tours', props: { tours } }], pending: null }
+  }
+
+  /**
+   * Where a card's button leads, when it leads to a page: the page and the line Da Vinci says on
+   * arrival, or why this account cannot open it. `null` for a button that opens no page.
+   */
+  function cardDestination(card: DvCardDescriptor, action: string): { to: RouteLocationRaw; line: string } | { refused: DaVinciToastInput } | null {
+    const accountId = currentAccountId()
+    if (card.type === 'place' && action.startsWith('open:')) {
+      const place = placeById(action.slice('open:'.length))
+      if (!place) return null
+      const to = place.to(accountId)
+      const access = routeAccess(router, accounts, to, place.needs)
+      if (!access.open) return { refused: { tone: 'warning', title: `${place.label} is not in this account’s plan`, sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined } }
+      return { to, line: `This is ${place.label}. ${place.about}` }
+    }
+    if (card.type === 'insight' && card.props.routeName) {
+      const to = { name: card.props.routeName, params: { accountId } }
+      const access = routeAccess(router, accounts, to)
+      if (!access.open) return { refused: { tone: 'warning', title: 'That page is not in this account’s plan', sub: access.missing.length ? `It is part of ${cloudsNamed(access.missing)}.` : undefined } }
+      return { to, line: 'Here it is. I’m still with you if you need anything else.' }
+    }
+    return null
+  }
+
+  /** Starts a guided tour from a card: offered afresh, then straight to its first step. */
+  function startTour(id: string): boolean {
+    const tour = allTours().find((entry) => entry.id === id)
+    if (!tour || tourRef(tour).locked) return false
+    const tours = useDemoTourStore()
+    tours.offer(tour.id)
+    const to = tours.start()
+    if (to) void router.push(to)
+    return !!to
   }
 
   function reset() {
@@ -733,10 +909,16 @@ export function useDaVinciIntents() {
         return null
       }
     }
-    if (card.type === 'insight' && card.props.routeName) {
-      const name = card.props.routeName
-      void router.push({ name, params: { accountId } })
-      return { title: `Opening ${name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}` }
+    if ((card.type === 'place' || card.type === 'tours') && action.startsWith('tour:')) {
+      return startTour(action.slice('tour:'.length)) ? null : { tone: 'warning', title: 'That tour is not in this account’s plan' }
+    }
+    // A page: only one this account may open (the router would turn it away after the fact).
+    const destination = cardDestination(card, action)
+    if (destination) {
+      if ('refused' in destination) return destination.refused
+      void router.push(destination.to)
+      if (card.type !== 'insight' || !card.props.routeName) return null
+      return { title: `Opening ${card.props.routeName.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}` }
     }
     if (card.type === 'content' && (action === 'copy' || action === 'use')) {
       const copied = await copyText(card.props.content)
@@ -778,6 +960,9 @@ export function useDaVinciIntents() {
     claimsPendingSlot,
     offline: () => buildFallback('offline'),
     handle,
+    placeAnswer,
+    tourAnswer,
+    cardDestination,
     performCardAction,
     answer,
     reset,

@@ -5,6 +5,7 @@ import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
+import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { scrollBehavior } from './scroll'
@@ -592,13 +593,8 @@ router.beforeEach((to) => {
     params: { accountId: accounts.activeId },
   }
 
-  const anyOf = to.meta.requiresAny
-  if (anyOf && !accounts.hasAnySubscription(anyOf)) return denied
-
-  const required = to.meta.requires
-  if (!required) return true
-  if (accounts.hasSubscription(required)) return true
-  return denied
+  // One rule, shared with whatever offers a page before going there (src/router/access.ts).
+  return metaAccess(to.meta, accounts).open ? true : denied
 })
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.

@@ -5133,3 +5133,32 @@ mock's** (a first pass with a dark panel, tinted alert cards and status chips wa
   cost against $450k of monthly revenue. The watch list shows it as a count with the value in the
   note. On the 1st to 3rd of a month the figures are thin and break-even shows no projection.
 
+## Da Vinci takes you to a page when you ask, and offers the tours — 2026-12-09
+
+- **The menu is a module.** `NavItem`, `NavSubGroup`, `NavGroup` and `buildNavGroups` moved, unchanged,
+  from `AppSidebar.vue` to `src/navigation/appMenu.ts`, so the sidebar and Da Vinci read one menu.
+- **Places** (`src/davinci/places.ts`): every page of the side menu and of Settings, plus Failed
+  renewals, Marketplaces and What's new, each with an id (its trail), what it is for, the words people
+  use for it and, where it belongs to one, its guided tour. A page added to the menu must get a note
+  there; `tests/davinci/places.test.ts` fails until it does.
+- **Two new lanes** in `routePrompt`: `navigate` (the place ids) and `tour` (a tour id, or none for
+  "show me around"). A tour ask goes first; then a plain ask for a page ("take me to", "where is",
+  "open the"); a softer one ("where do I see", "show me the … page", a bare "open …") only where the
+  answer would otherwise be the advisor or the "can't chart that" hint, so a chart that can be drawn
+  and a figure that can be given still win. No existing routing row changed.
+- **New cards:** `DvPlaceCard` (one or two places, **Open <page>**, **Take the tour** where the page
+  has one, "Not in this plan" with no button where the account cannot open it) and `DvTourListCard`
+  (the tours, **Start**). Card types `place` and `tours` in `DvCardDescriptor`; their props are plain
+  data and come back from history as they were said.
+- **One access rule** (`src/router/access.ts`): `metaAccess` is what the router's own gate now calls,
+  and `routeAccess` answers the same question for a page before going there. Da Vinci's places use it,
+  and so does the insight card's action button, which used to push a route the gate then turned away.
+- **Opening a page from the full-screen Da Vinci page** docks Da Vinci beside the page and says where
+  you are ("This is Profit. …"); the insight card's button now does the same. From the docked drawer
+  the page changes and the drawer stays.
+- **The advisor may name a place.** `/api/gemini` takes `places` (id and label, sent by the app) and
+  returns `placeId`: one of the ids it was sent, or nothing. The server cleans the list and never
+  passes on an id it was not given; the app looks the place up again, checks access, and shows the
+  card only when the question asked where something is. `routeName` on the insight card is unchanged.
+- **Starters:** "Show me around" is the first of five on the Da Vinci page.
+

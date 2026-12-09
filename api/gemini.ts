@@ -1,4 +1,4 @@
-// Vercel serverless function: POST /api/gemini { text, history? } → { reply, speech, card? }.
+// Vercel serverless function: POST /api/gemini { text, history?, context?, places? } → { reply, speech, card?, placeId? }.
 // Keeps GEMINI_API_KEY server-side (Vercel env var), so the key is never shipped
 // to the browser. Mirrored by a Vite dev middleware (vite.config.ts) for local dev.
 import { generateReply, GeminiError, type GeminiTurn } from '../src/server/gemini.js'
@@ -22,11 +22,12 @@ export default async function handler(req: any, res: any) {
     return
   }
   try {
-    const { text, history, context, mode } = (await readJson(req)) as {
+    const { text, history, context, mode, places } = (await readJson(req)) as {
       text?: string
       history?: GeminiTurn[]
       context?: string
       mode?: string
+      places?: unknown
     }
     const result = await generateReply(text ?? '', {
       apiKey: process.env.GEMINI_API_KEY,
@@ -34,6 +35,7 @@ export default async function handler(req: any, res: any) {
       history,
       context: typeof context === 'string' ? context : undefined,
       mode: mode === 'design-system' ? 'design-system' : 'default',
+      places,
     })
     res.statusCode = 200
     res.setHeader('Content-Type', 'application/json')

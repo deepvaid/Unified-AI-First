@@ -292,3 +292,66 @@ test('a request to make a segment is a segment, whatever goal it describes', () 
   // …and so is a journey that merely targets a segment.
   assert.equal(classifyIntent('Create a win-back journey for my lapsed segment'), 'journey')
 })
+
+// ── The way to a page ────────────────────────────────────────────────────────
+// Asked for in so many words, the page is offered whatever else the words could mean.
+const wayPrompts: Array<[string, string[]]> = [
+  ['take me to orders', ['commerce/orders/sales-orders']],
+  ['Go to the profit report', ['analytics/profit']],
+  ['Where is the audit log?', ['settings/audit-log']],
+  ['Open the price lists', ['products/price-lists']],
+  ['where are the trade applications', ['cdp/wholesale-applications']],
+  ['How do I get to billing?', ['settings/account-billing']],
+  ['take me to the dashboard', ['dashboards/home']],
+  ['where is Amazon', ['commerce/sales-channels/marketplaces']],
+  ['where are my orders', ['commerce/orders/sales-orders']],
+  // Two pages fit as well as each other: both are offered.
+  ['Take me to subscriptions', ['commerce/subscriptions/subscribers', 'commerce/subscriptions/plans']],
+]
+for (const [prompt, places] of wayPrompts) {
+  test(`the way to a page: "${prompt}"`, () => {
+    assert.deepEqual(lane(prompt), { lane: 'navigate', places })
+    assert.deepEqual(lane(prompt, { onDashboard: false }), { lane: 'navigate', places })
+  })
+}
+
+test('a softer ask for a page lets a chart or a figure answer first, and is offered the page when they cannot', () => {
+  // No profit metric to chart: the page it is on.
+  assert.deepEqual(lane('Where do I see profit by channel?'), { lane: 'navigate', places: ['analytics/profit'] })
+  assert.deepEqual(lane('where can I see the campaign reports'), { lane: 'navigate', places: ['analytics/campaign-reports'] })
+  assert.deepEqual(lane('show me the orders page'), { lane: 'navigate', places: ['commerce/orders/sales-orders'] })
+  // A chart that can be drawn is drawn.
+  const drawn = lane('where can I see revenue by channel')
+  assert.equal(drawn.lane, 'widget')
+  // "open orders" on a dashboard is the orders metric, as before; anywhere else it is the Orders page.
+  assert.equal(lane('open orders').lane, 'widget')
+  assert.deepEqual(lane('open orders', { onDashboard: false }), { lane: 'navigate', places: ['commerce/orders/sales-orders'] })
+})
+
+test('what only looks like asking the way is answered as before', () => {
+  assert.deepEqual(lane("How's revenue this week?"), { lane: 'intent', intent: 'revenue' })
+  assert.equal(lane('Show me orders').lane, 'widget')
+  assert.equal(lane('Show me orders', { onDashboard: false }).lane, 'gemini')
+  assert.deepEqual(lane('How do I run a campaign?'), { lane: 'gemini' })
+  assert.deepEqual(lane('Draft a flash sale campaign for my VIPs'), { lane: 'intent', intent: 'campaign' })
+  assert.deepEqual(lane('show me my segments'), { lane: 'intent', intent: 'segment' })
+  assert.equal(lane('go to sales by channel report').lane, 'widget')
+  // A page is asked for but none is named: the advisor answers (and may name a place itself).
+  assert.deepEqual(lane('Where do I change who my emails come from?'), { lane: 'gemini' })
+  assert.deepEqual(lane('How do I connect Amazon?'), { lane: 'gemini' })
+  assert.deepEqual(lane('Where is my order?'), { lane: 'gemini' })
+  assert.deepEqual(lane('take me to the moon'), { lane: 'gemini' })
+})
+
+// ── Guided tours ─────────────────────────────────────────────────────────────
+test('asking to be shown around offers the tours; asking how one thing works offers its tour', () => {
+  assert.deepEqual(lane('Show me around'), { lane: 'tour', tour: null })
+  assert.deepEqual(lane('Give me a tour'), { lane: 'tour', tour: null })
+  assert.deepEqual(lane('How does B2B ordering work?'), { lane: 'tour', tour: 'b2b' })
+  assert.deepEqual(lane('walk me through subscriptions'), { lane: 'tour', tour: 'subscriptions' })
+  assert.deepEqual(lane('Show me how marketplaces work'), { lane: 'tour', tour: 'marketplaces' })
+  assert.deepEqual(lane('take the tour of profit'), { lane: 'tour', tour: 'profit' })
+  // How something else works stays a question for the advisor.
+  assert.deepEqual(lane('How does segmentation work?'), { lane: 'gemini' })
+})
+
