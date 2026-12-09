@@ -76,8 +76,14 @@ const formatDay = (key: string) => new Intl.DateTimeFormat('en-US', { month: 'sh
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 type Tab = 'overview' | 'products' | 'orders' | 'fulfilment' | 'returns' | 'cancellations' | 'activity'
 const TABS: Tab[] = ['overview', 'products', 'orders', 'fulfilment', 'returns', 'cancellations', 'activity']
-// A link can open a tab (?tab=products); switching tabs here leaves the address alone.
+// A link can open a tab (?tab=products), also while the page is already open (the guided tour moves from
+// one tab to the next, and back to the overview when a link drops it); switching tabs here leaves the
+// address alone.
 const activeTab = ref<Tab>(TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'overview')
+watch(() => route.query.tab, (tab, was) => {
+  if (TABS.includes(tab as Tab)) activeTab.value = tab as Tab
+  else if (was) activeTab.value = 'overview'
+})
 const tabs = computed(() => [
   { label: 'Overview', key: 'overview' },
   { label: 'Products', key: 'products', count: counts.value.total },

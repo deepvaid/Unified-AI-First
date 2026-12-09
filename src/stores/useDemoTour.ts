@@ -5,26 +5,31 @@ import type { RouteLocationRaw } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import { quickOrderRows } from '@/b2b/ordering'
 import { WHOLESALE_GROUP } from '@/b2b/settings'
+import { countListings } from '@/marketplace/listings'
 import { productHandle } from '@/storefront/handles'
 import {
   backward, currentStep, forward, offered, readTour, resized, started, stepCount, tourFor, writeTour,
 } from '@/tour/tour'
-import type { TourId, TourPage, TourProgress } from '@/tour/tour'
+import type { TourId, TourPlace, TourProgress, TourResolver, TourSetup, TourStep } from '@/tour/tour'
 import { storefrontProducts } from '@/views/Storefront/storefrontCatalog'
+import { useAccountsStore } from './useAccounts'
 import { useCommerceStore } from './useCommerce'
+import { useMarketplacesStore } from './useMarketplaces'
+import type { MarketplaceChannel } from './useMarketplaces'
+import { useProfitStore } from './useProfit'
 import { useSalesChannelsStore } from './useSalesChannels'
 import { useStorefrontCartStore } from './useStorefrontCart'
 import { useStorefrontShopperStore } from './useStorefrontShopper'
+import { useSubscriptionsStore } from './useSubscriptions'
 import { useTradeAccountsStore } from './useTradeAccounts'
 
-// The guided tour as the app runs it (the rules are src/tour/tour.ts): where this tab is
-// in the tour, the page each step opens, and what the tour does so that the page has
-// something to show — it signs the visitor in on the store as an approved trade buyer,
-// and puts a sample order in an empty cart before the checkout. What the visitor did
-// themself comes first: an application they sent is the one the admin step opens, and an
-// account they approved is the one they stay signed in with.
-
-const DEFAULT_ACCOUNT = '2000290'
+// A guided tour as the app runs it (the tours and their steps are data, in
+// src/tour/tour.ts): where this tab is in the tour, the route each step opens, and what
+// the tour does so that the page has something to show. A step names its set-up and, when
+// its page is a record picked on the spot, its resolver; each is a few lines here. What
+// the visitor did themself comes first: an application they sent is the one the admin
+// step opens, an account they approved is the one they stay signed in with, and figures
+// they entered are left alone.
 
 function tabStorage(): Storage | undefined {
   try {
@@ -51,11 +56,20 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   const count = computed(() => (progress.value ? stepCount(progress.value) : ''))
   const isOffered = computed(() => progress.value?.status === 'offered')
 
-  // ── The store the tour runs on ─────────────────────────────────────
+  // ── The account and the store the tour runs on ─────────────────────
 
-  const channelId = (): string => tour.value!.channelId
-  const accountId = (): string => useSalesChannelsStore().channels.find((c) => c.id === channelId())?.accountId ?? DEFAULT_ACCOUNT
-  const storePage = (name: string, params: Record<string, string> = {}): RouteLocationRaw => ({ name, params: { accountId: accountId(), channelId: channelId(), ...params } })
+  /** The tour's store; '' for a tour of the admin alone, whose set-ups never ask for it. */
+  const channelId = (): string => tour.value?.channelId ?? ''
+  /** The account of the tour's store; the account in use for a tour without one. */
+  const accountId = (): string => useSalesChannelsStore().channels.find((c) => c.id === channelId())?.accountId ?? useAccountsStore().activeId
+
+  /** A step's page as a route: the account always, the tour's store on a Storefront step. */
+  function route(side: TourStep['side'], place: TourPlace): RouteLocationRaw {
+    const store = side === 'Storefront' && channelId() ? { channelId: channelId() } : {}
+    return { name: place.name, params: { accountId: accountId(), ...store, ...place.params }, ...(place.query ? { query: place.query } : {}) }
+  }
+
+  // ── Set-ups: what a step needs done first ──────────────────────────
 
   /** The application the visitor sent from this tab, if they did: the newest for the email they are signed in with. */
   function ownApplication() {
@@ -98,54 +112,78 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }
 
-  /** The page a step opens, after the tour has set the store up for it. */
-  function open(page: TourPage): RouteLocationRaw {
+  const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
+    // Back from a later step: the account the tour signed in has no form to fill, so it is signed out again.
+    signOutTourBuyer() {
+      const shopper = useStorefrontShopperStore()
+      if (signedInByTour && shopper.emailFor(channelId()) === signedInByTour) shopper.signOut(channelId())
+      signedInByTour = null
+    },
+    signInBuyer: () => signInAsBuyer(),
+    signInBuyerSaying: () => signInAsBuyer(true),
+    signInBuyerFillCart() {
+      signInAsBuyer()
+      fillEmptyCart()
+    },
+    // Net income needs operating costs and a tax rate. Figures the account entered are never replaced.
+    fillProfitSample() {
+      const profit = useProfitStore()
+      if (profit.inputs.operating || profit.inputs.taxRatePct !== null) return
+      profit.fillSample()
+      note.value = 'Sample operating costs and a tax rate are filled in.'
+    },
+    noteListingsRetried(place) {
+      const channel = useSalesChannelsStore().channels.find((c) => c.id === place.params?.channelId)
+      if (!channel?.marketplace) return
+      const failed = countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed
+      if (!failed) note.value = 'These listings were already retried in this browser, so none is waiting.'
+    },
+    noteRenewalFixed(place) {
+      const contract = useSubscriptionsStore().contractById(place.params?.subscriptionId ?? '')
+      if (contract && contract.status !== 'Payment failed') note.value = 'This renewal was already fixed in this browser.'
+    },
+    signInSubscriber() {
+      const who = tour.value?.shopper
+      if (!who) return
+      useStorefrontShopperStore().signIn(channelId(), who.email)
+      note.value = `You are signed in as ${who.name}, a subscriber.`
+    },
+  }
+
+  // ── Resolvers: a step whose page is a record picked now ────────────
+
+  const RESOLVERS: Record<TourResolver, () => RouteLocationRaw | null> = {
+    tradeApplication() {
+      const apps = useTradeAccountsStore().applicationsFor(channelId())
+      const mine = ownApplication()
+      const shown = mine ?? apps.find((app) => app.status === 'Pending') ?? apps[0]
+      if (mine) note.value = 'This is the application you just sent.'
+      return shown ? { name: 'WholesaleApplicationDetail', params: { accountId: accountId(), id: shown.id } } : null
+    },
+    firstProduct() {
+      const [first] = storefrontProducts(useCommerceStore().products, channelId())
+      return first ? route('Storefront', { name: 'StorefrontProduct', params: { handle: productHandle(first) } }) : null
+    },
+    wholesaleOrder() {
+      const placed = useCommerceStore().orders
+        .filter((order) => order.channelId === channelId() && order.tags.includes(WHOLESALE_GROUP))
+        .reduce<{ id: number } | null>((latest, order) => (!latest || order.id > latest.id ? order : latest), null)
+      if (placed) return { name: 'OrderDetail', params: { accountId: accountId(), orderId: String(placed.id) } }
+      note.value = 'No trade order has been placed in this tab yet. Go back a step and place one to see it here.'
+      return null
+    },
+  }
+
+  /** The page a step opens, after the tour has set things up for it. */
+  function open(at: TourStep): RouteLocationRaw {
     note.value = ''
-    switch (page) {
-      case 'store-home':
-        return storePage('StorefrontHome')
-      case 'store-apply': {
-        // Back from a later step: the account the tour signed in has no form to fill, so it is signed out again.
-        const shopper = useStorefrontShopperStore()
-        if (signedInByTour && shopper.emailFor(channelId()) === signedInByTour) shopper.signOut(channelId())
-        signedInByTour = null
-        return storePage('StorefrontTradeApply')
-      }
-      case 'admin-application': {
-        const apps = useTradeAccountsStore().applicationsFor(channelId())
-        const mine = ownApplication()
-        const shown = mine ?? apps.find((app) => app.status === 'Pending') ?? apps[0]
-        if (mine) note.value = 'This is the application you just sent.'
-        return shown
-          ? { name: 'WholesaleApplicationDetail', params: { accountId: accountId(), id: shown.id } }
-          : { name: 'WholesaleApplications', params: { accountId: accountId() } }
-      }
-      case 'store-product': {
-        signInAsBuyer(true)
-        const [first] = storefrontProducts(useCommerceStore().products, channelId())
-        return first ? storePage('StorefrontProduct', { handle: productHandle(first) }) : storePage('StorefrontHome')
-      }
-      case 'store-quick-order':
-        signInAsBuyer()
-        return storePage('StorefrontQuickOrder')
-      case 'store-checkout':
-        signInAsBuyer()
-        fillEmptyCart()
-        return storePage('StorefrontCheckout')
-      case 'admin-order': {
-        const placed = useCommerceStore().orders
-          .filter((order) => order.channelId === channelId() && order.tags.includes(WHOLESALE_GROUP))
-          .reduce<{ id: number } | null>((latest, order) => (!latest || order.id > latest.id ? order : latest), null)
-        if (placed) return { name: 'OrderDetail', params: { accountId: accountId(), orderId: String(placed.id) } }
-        note.value = 'No trade order has been placed in this tab yet. Go back a step and place one to see it here.'
-        return { name: 'SalesOrders', params: { accountId: accountId() } }
-      }
-    }
+    if (at.setup) SETUPS[at.setup](at.to)
+    return (at.resolve ? RESOLVERS[at.resolve]() : null) ?? route(at.side, at.to)
   }
 
   /** Where the tour is now, as a page to go to; null when it is not on a step. */
   function here(): RouteLocationRaw | null {
-    return step.value ? open(step.value.page) : null
+    return step.value ? open(step.value) : null
   }
 
   // ── Moving through it ──────────────────────────────────────────────

@@ -1,32 +1,63 @@
-// A guided tour of the prototype: a link (`?tour=b2b`) offers it, and a small card then
-// leads the visitor from page to page, in the storefront and in the admin. Pure: the
-// tours, their steps, where a tab is in one and what the tab keeps. No Vue, no Pinia,
-// no `@/` imports, so `npm run test:tour` runs it in Node. The app's side (which page a
-// step opens, who is signed in on the store, what is in the cart) is
-// src/stores/useDemoTour.ts; the card is src/components/tour/DemoTourCard.vue.
+// Guided tours of the prototype: a link (`?tour=b2b`, `?tour=profit`, …) offers one, and a
+// small card then leads the visitor from page to page, in the storefront and in the admin.
+// Pure: the tours, their steps as data (the page each opens, and what has to be set up for
+// it), where a tab is in one and what the tab keeps. No Vue, no Pinia, no `@/` imports, so
+// `npm run test:tour` runs it in Node. The app's side (turning a step into a route, signing a
+// shopper in, filling a cart) is src/stores/useDemoTour.ts; the card is
+// src/components/tour/DemoTourCard.vue.
 
 /** What the tab keeps (sessionStorage): the tour it was offered, and where it is in it. */
 export const TOUR_KEY = 'mp_demo_tour'
 
-export type TourId = 'b2b'
+export type TourId = 'b2b' | 'profit' | 'marketplaces' | 'subscriptions'
 
-/** A page a step opens. The app turns it into a route (src/stores/useDemoTour.ts). */
-export type TourPage =
-  | 'store-home'
-  | 'store-apply'
-  | 'admin-application'
-  | 'store-product'
-  | 'store-quick-order'
-  | 'store-checkout'
-  | 'admin-order'
+/** The page a step opens: a route by its name. The app adds the account, and the tour's store on a Storefront step. */
+export interface TourPlace {
+  name: string
+  params?: Record<string, string>
+  query?: Record<string, string>
+}
+
+/**
+ * What the app does before a step's page opens, so the page has something to show
+ * (src/stores/useDemoTour.ts has each one). The card says what was done.
+ */
+export type TourSetup =
+  /** The buyer the tour signed in is signed out again, so the application form shows. */
+  | 'signOutTourBuyer'
+  /** The visitor is an approved trade buyer on the store; the card says who only when the tour signed them in. */
+  | 'signInBuyer'
+  /** The same, and the card always says who: the step that first shows trade prices. */
+  | 'signInBuyerSaying'
+  /** The same as `signInBuyer`, and an empty cart gets a sample order past the store's minimum. */
+  | 'signInBuyerFillCart'
+  /** Sample operating costs and a tax rate, only when the account has entered none. */
+  | 'fillProfitSample'
+  /** Says so when the channel's rejected listings were already retried in this browser. */
+  | 'noteListingsRetried'
+  /** Says so when the step's subscription is no longer a failed renewal in this browser. */
+  | 'noteRenewalFixed'
+  /** The visitor is signed in on the store as the tour's `shopper`. */
+  | 'signInSubscriber'
+
+/** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
+export type TourResolver =
+  /** The application the visitor sent from this tab, else the first one still waiting. */
+  | 'tradeApplication'
+  /** The first product the store sells. */
+  | 'firstProduct'
+  /** The newest order an approved trade buyer placed on the store. */
+  | 'wholesaleOrder'
 
 export interface TourStep {
   id: string
-  page: TourPage
-  /** Whose screen it is: the card says so, because the tour crosses between the two. */
+  /** Whose screen it is: the card says so, because a tour crosses between the two. */
   side: 'Storefront' | 'Admin'
   title: string
   body: string
+  to: TourPlace
+  setup?: TourSetup
+  resolve?: TourResolver
 }
 
 export interface Tour {
@@ -35,8 +66,10 @@ export interface Tour {
   name: string
   /** What the offer says before it starts. */
   pitch: string
-  /** The demo store the tour runs on. */
-  channelId: string
+  /** The demo store the tour runs on; none for a tour of the admin alone. */
+  channelId?: string
+  /** The shopper `signInSubscriber` signs in on that store. */
+  shopper?: { email: string; name: string }
   steps: readonly TourStep[]
   /** What the card says after the last step. */
   closing: { title: string; body: string }
@@ -50,52 +83,59 @@ export const B2B_TOUR: Tour = {
   steps: [
     {
       id: 'store',
-      page: 'store-home',
       side: 'Storefront',
       title: 'One store for shoppers and the trade',
       body: 'Torqline sells parts to drivers at the prices you see. Repair shops and fleets buy here too, at their own prices. The footer has the way in: Trade accounts.',
+      to: { name: 'StorefrontHome' },
     },
     {
       id: 'apply',
-      page: 'store-apply',
       side: 'Storefront',
       title: 'A business applies',
       body: 'Who they are, their tax ID and where to ship. Fill it in and send it if you like, or go on: an application from a repair shop is already waiting.',
+      to: { name: 'StorefrontTradeApply' },
+      setup: 'signOutTourBuyer',
     },
     {
       id: 'review',
-      page: 'admin-application',
       side: 'Admin',
       title: 'Your team approves it',
       body: 'Every application lands here. Approving puts the business in a customer group, and that group’s price list sets what it pays: 25% less on this store.',
+      to: { name: 'WholesaleApplications' },
+      resolve: 'tradeApplication',
     },
     {
       id: 'prices',
-      page: 'store-product',
       side: 'Storefront',
       title: 'Trade prices on every page',
       body: 'Back on the store, signed in as an approved account. Each part shows the trade price beside the usual one, in lists, search and the cart.',
+      to: { name: 'StorefrontHome' },
+      setup: 'signInBuyerSaying',
+      resolve: 'firstProduct',
     },
     {
       id: 'quick-order',
-      page: 'store-quick-order',
       side: 'Storefront',
       title: 'A whole order on one page',
       body: 'Quick order lists every part number. Type one to find its row, type quantities, and add the lot. Trade orders start at $300.',
+      to: { name: 'StorefrontQuickOrder' },
+      setup: 'signInBuyer',
     },
     {
       id: 'checkout',
-      page: 'store-checkout',
       side: 'Storefront',
       title: 'PO number and bank transfer',
       body: 'The buyer adds their purchase order number and can pay by bank transfer as well as by card. Place the order to see it arrive in the admin.',
+      to: { name: 'StorefrontCheckout' },
+      setup: 'signInBuyerFillCart',
     },
     {
       id: 'order',
-      page: 'admin-order',
       side: 'Admin',
       title: 'The order, with all the others',
       body: 'Trade orders arrive in Commerce tagged Wholesale, with the PO number, beside the orders from every other sales channel.',
+      to: { name: 'SalesOrders' },
+      resolve: 'wholesaleOrder',
     },
   ],
   closing: {
@@ -104,7 +144,167 @@ export const B2B_TOUR: Tour = {
   },
 }
 
-const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR }
+export const PROFIT_TOUR: Tour = {
+  id: 'profit',
+  name: 'Profit tour',
+  pitch: 'Five short steps: from revenue to net income, then what each sales channel and each store really earns.',
+  steps: [
+    {
+      id: 'statement',
+      side: 'Admin',
+      title: 'From revenue to net income',
+      body: 'Profit starts at what the business sold and takes off each cost in turn: goods, payment and marketplace fees, shipping, marketing. What is left is contribution profit.',
+      to: { name: 'ProfitReport' },
+    },
+    {
+      id: 'sources',
+      side: 'Admin',
+      title: 'Where each figure comes from',
+      body: 'Every line says whether it is from your data, estimated, entered or still needed. Press Refine on Cost of goods to see how it is worked out.',
+      to: { name: 'ProfitReport' },
+    },
+    {
+      id: 'net-income',
+      side: 'Admin',
+      title: 'Down to net income',
+      body: 'Operating costs and a tax rate take the report from contribution profit to net income. Enter your own in the card beside the statement; they repeat every month.',
+      to: { name: 'ProfitReport' },
+      setup: 'fillProfitSample',
+    },
+    {
+      id: 'channels',
+      side: 'Admin',
+      title: 'What each sales channel earns',
+      body: 'The same statement for every sales channel, side by side: the online store, the marketplaces and the shops. Pick a row to open its own statement below.',
+      to: { name: 'ProfitReport', query: { by: 'channel' } },
+    },
+    {
+      id: 'locations',
+      side: 'Admin',
+      title: 'Store by store',
+      body: 'And by location: online orders and each shop. The rows add up to the whole business, so nothing is counted twice.',
+      to: { name: 'ProfitReport', query: { by: 'location' } },
+    },
+  ],
+  closing: {
+    title: 'That is the Profit report',
+    body: 'It reads the same orders as every other report, so the figures agree. Have a look around.',
+  },
+}
+
+export const MARKETPLACES_TOUR: Tour = {
+  id: 'marketplaces',
+  name: 'Marketplaces tour',
+  pitch: 'Five short steps: Amazon and eBay as sales channels, a rejected listing fixed, and another marketplace connected.',
+  steps: [
+    {
+      id: 'channels',
+      side: 'Admin',
+      title: 'Marketplaces are sales channels',
+      body: 'Amazon and eBay sit beside the web stores and the shops. Both sync through Marketplace Maximizer: products and stock go out, orders come in.',
+      to: { name: 'SalesChannels', query: { tab: 'marketplace' } },
+    },
+    {
+      id: 'issue',
+      side: 'Admin',
+      title: 'eBay has a sync issue',
+      body: 'eBay rejected 3 listings, so the channel says Sync issue. Everything else on it keeps selling.',
+      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' } },
+      setup: 'noteListingsRetried',
+    },
+    {
+      id: 'retry',
+      side: 'Admin',
+      title: 'Fix it and send again',
+      body: 'Each rejected listing says what to fix in Maropost. Retry sends them to eBay again, and the channel goes back to Connected.',
+      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products' } },
+      setup: 'noteListingsRetried',
+    },
+    {
+      id: 'orders',
+      side: 'Admin',
+      title: 'Its orders are Maropost orders',
+      body: 'Amazon’s orders land in Commerce with every other order. Tracking goes back to Amazon, and returns and cancellations come in, on the tabs beside this one.',
+      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-amazon' }, query: { tab: 'orders' } },
+    },
+    {
+      id: 'connect',
+      side: 'Admin',
+      title: 'Connect another marketplace',
+      body: 'Pick a marketplace, then continue to Marketplace Maximizer to sign in to the seller account and choose what to list. Walmart, TikTok Shop and Temu are offered too.',
+      to: { name: 'CreateSalesChannel', query: { type: 'marketplace' } },
+    },
+  ],
+  closing: {
+    title: 'That is selling on marketplaces',
+    body: 'Marketplace listings, stock and orders live with everything else in Maropost. Have a look around.',
+  },
+}
+
+export const SUBSCRIPTIONS_TOUR: Tour = {
+  id: 'subscriptions',
+  name: 'Subscriptions tour',
+  pitch: 'Six short steps: a starter kit sold on a plan, a failed renewal fixed, and what the shopper can change themself.',
+  channelId: 'vitaheal-demo',
+  shopper: { email: 'henry.walsh@example.com', name: 'Henry Walsh' },
+  steps: [
+    {
+      id: 'kit',
+      side: 'Storefront',
+      title: 'A product sold on a plan',
+      body: 'The Unwind Starter Kit is sold only on the 3-month supply. The first delivery is the kit; each later one is refills, and the page says what they cost.',
+      to: { name: 'StorefrontProduct', params: { handle: 'unwind-starter-kit-2017' } },
+    },
+    {
+      id: 'plans',
+      side: 'Admin',
+      title: 'The plans behind it',
+      body: 'A plan sets how often it delivers, the discount, what later deliveries send and how many must be taken before cancelling.',
+      to: { name: 'SubscriptionPlans' },
+    },
+    {
+      id: 'failed',
+      side: 'Admin',
+      title: 'Subscribers and failed renewals',
+      body: 'Every subscriber, across stores. Failed renewals lists the ones whose last renewal was not charged, with the reason and the next retry.',
+      to: { name: 'Subscribers', query: { tab: 'failed' } },
+    },
+    {
+      id: 'fix',
+      side: 'Admin',
+      title: 'Fix one',
+      body: 'Maya Reyes’s renewal is on hold: what it sends is out of stock. Swap the product, then retry the renewal, and the subscription is active again.',
+      to: { name: 'SubscriptionDetail', params: { subscriptionId: 'sub-1009' } },
+      setup: 'noteRenewalFixed',
+    },
+    {
+      id: 'account',
+      side: 'Storefront',
+      title: 'The shopper manages their own',
+      body: 'On the store’s account page a subscriber can skip a delivery, pause, or change the quantity or address, without writing in.',
+      to: { name: 'StorefrontAccount' },
+      setup: 'signInSubscriber',
+    },
+    {
+      id: 'settings',
+      side: 'Admin',
+      title: 'What shoppers may change',
+      body: 'Each of those can be switched off for a store. Switch off Skip a delivery here and it is gone from every account page.',
+      to: { name: 'SubscriptionSettings' },
+    },
+  ],
+  closing: {
+    title: 'That is subscriptions',
+    body: 'Plans, renewals and the shopper’s account page run on the same products and orders as the rest. Have a look around.',
+  },
+}
+
+const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR, profit: PROFIT_TOUR, marketplaces: MARKETPLACES_TOUR, subscriptions: SUBSCRIPTIONS_TOUR }
+
+/** Every tour there is, in the order they are offered. */
+export function allTours(): Tour[] {
+  return Object.values(TOURS)
+}
 
 /** Whether it names a tour there is: an own key, so "constructor" names none. */
 const isTourId = (id: string): id is TourId => Object.prototype.hasOwnProperty.call(TOURS, id)

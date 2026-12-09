@@ -15,4 +15,5 @@ test('the recorded clip is the guest greeting, served from the davinci folder', 
 test('on a tour link the greeting names the visitor and the tour', () => {
   assert.equal(tourGreetingFor('Sarah', 'B2B tour'), "Hi Sarah — welcome to Maropost. I'm Da Vinci. I've set up a short B2B tour for you. Start it whenever you're ready.")
   assert.notEqual(tourGreetingFor('there', 'B2B tour'), GUEST_GREETING, 'never the recorded clip')
+  assert.equal(tourGreetingFor('Ross', 'Profit tour'), "Hi Ross — welcome to Maropost. I'm Da Vinci. I've set up a short Profit tour for you. Start it whenever you're ready.")
 })

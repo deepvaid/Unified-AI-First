@@ -1,12 +1,21 @@
-// The guided tour's rules (src/tour/tour.ts): which tour a link names, the steps, where a
-// tab is in one, and what the tab keeps.
+// The guided tours' rules (src/tour/tour.ts): which tour a link names, each tour's steps and
+// the pages they open, where a tab is in one, and what the tab keeps.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { MARKETPLACES } from '../../src/marketplace/catalog.ts'
+import { EBAY_CHANNEL_ID, AMAZON_CHANNEL_ID, seededMarketplaceChannels } from '../../src/marketplace/seeds.ts'
 import {
-  B2B_TOUR, TOUR_KEY, backward, currentStep, forward, offered, readTour, resized, started, stepCount, tourFor, tourFromQuery, writeTour,
+  B2B_TOUR, MARKETPLACES_TOUR, PROFIT_TOUR, SUBSCRIPTIONS_TOUR, TOUR_KEY, allTours, backward, currentStep, forward, offered, readTour,
+  resized, started, stepCount, tourFor, tourFromQuery, writeTour,
 } from '../../src/tour/tour.ts'
-import type { TourProgress } from '../../src/tour/tour.ts'
+import type { TourId, TourProgress } from '../../src/tour/tour.ts'
 import { TORQLINE_CHANNEL_ID, TORQLINE_TRADE_DISCOUNT_PCT, TORQLINE_TRADE_SETTINGS } from '../../src/storefront/torqlineDemo.ts'
+import { VITAHEAL_CHANNEL_ID, VITAHEAL_STARTER_KIT_ID, vitahealProducts, vitahealSubscriptions } from '../../src/storefront/vitahealDemo.ts'
+import { productHandle } from '../../src/storefront/handles.ts'
+
+const TOUR_IDS: TourId[] = ['b2b', 'profit', 'marketplaces', 'subscriptions']
+const ROUTES = readFileSync(new URL('../../src/router/index.ts', import.meta.url), 'utf8')
 
 function tab() {
   const data = new Map<string, string>()
@@ -24,7 +33,11 @@ const blocked = {
   removeItem: () => { throw new Error('blocked') },
 }
 
-test('a link names the tour with ?tour=b2b, however it is typed; anything else names none', () => {
+test('a link names a tour with ?tour=, however it is typed; anything else names none', () => {
+  for (const id of TOUR_IDS) {
+    assert.equal(tourFromQuery(id), id)
+    assert.equal(tourFromQuery(` ${id.toUpperCase()} `), id)
+  }
   assert.equal(tourFromQuery('b2b'), 'b2b')
   assert.equal(tourFromQuery('B2B'), 'b2b')
   assert.equal(tourFromQuery(' b2b '), 'b2b')
@@ -37,23 +50,109 @@ test('a link names the tour with ?tour=b2b, however it is typed; anything else n
 test('the B2B tour runs on the parts store, in seven steps that cross between the storefront and the admin', () => {
   assert.equal(tourFor('b2b'), B2B_TOUR)
   assert.equal(B2B_TOUR.channelId, TORQLINE_CHANNEL_ID)
-  assert.deepEqual(B2B_TOUR.steps.map((step) => [step.id, step.page, step.side]), [
-    ['store', 'store-home', 'Storefront'],
-    ['apply', 'store-apply', 'Storefront'],
-    ['review', 'admin-application', 'Admin'],
-    ['prices', 'store-product', 'Storefront'],
-    ['quick-order', 'store-quick-order', 'Storefront'],
-    ['checkout', 'store-checkout', 'Storefront'],
-    ['order', 'admin-order', 'Admin'],
+  assert.deepEqual(B2B_TOUR.steps.map((step) => [step.id, step.side, step.to.name, step.setup ?? '', step.resolve ?? '']), [
+    ['store', 'Storefront', 'StorefrontHome', '', ''],
+    ['apply', 'Storefront', 'StorefrontTradeApply', 'signOutTourBuyer', ''],
+    ['review', 'Admin', 'WholesaleApplications', '', 'tradeApplication'],
+    ['prices', 'Storefront', 'StorefrontHome', 'signInBuyerSaying', 'firstProduct'],
+    ['quick-order', 'Storefront', 'StorefrontQuickOrder', 'signInBuyer', ''],
+    ['checkout', 'Storefront', 'StorefrontCheckout', 'signInBuyerFillCart', ''],
+    ['order', 'Admin', 'SalesOrders', '', 'wholesaleOrder'],
   ])
-  assert.equal(new Set(B2B_TOUR.steps.map((step) => step.id)).size, 7)
-  for (const step of B2B_TOUR.steps) {
-    assert.ok(step.title.length <= 40, `${step.id}: a short title`)
-    assert.ok(step.body.length <= 190, `${step.id}: two sentences or so (${step.body.length})`)
+  // Its words are the ones the tour went live with.
+  assert.deepEqual(B2B_TOUR.steps.map((step) => step.title), [
+    'One store for shoppers and the trade', 'A business applies', 'Your team approves it', 'Trade prices on every page',
+    'A whole order on one page', 'PO number and bank transfer', 'The order, with all the others',
+  ])
+})
+
+test('there are four tours, each named, pitched and closed, with short steps of its own', () => {
+  assert.deepEqual(allTours().map((tour) => [tour.id, tour.name, tour.steps.length]), [
+    ['b2b', 'B2B tour', 7], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
+  ])
+  for (const tour of allTours()) {
+    assert.equal(tourFor(tour.id), tour)
+    assert.match(tour.name, / tour$/, 'the button reads "Start the … tour"')
+    assert.ok(tour.pitch.length > 40 && tour.pitch.length <= 130, `${tour.id}: a one-line pitch (${tour.pitch.length})`)
+    assert.ok(tour.closing.title && tour.closing.body.length <= 160, `${tour.id}: a closing card`)
+    assert.equal(new Set(tour.steps.map((step) => step.id)).size, tour.steps.length, `${tour.id}: step ids are its own`)
+    for (const step of tour.steps) {
+      assert.ok(step.title.length <= 40, `${tour.id}/${step.id}: a short title`)
+      assert.ok(step.body.length <= 190, `${tour.id}/${step.id}: two sentences or so (${step.body.length})`)
+      assert.doesNotMatch(`${step.title} ${step.body}`, /[<>{}]/, `${tour.id}/${step.id}: plain words`)
+    }
   }
 })
 
-test('what the steps say about the store is what the store is seeded with', () => {
+test('every step opens a page the app has, and a Storefront step belongs to a tour with a store', () => {
+  for (const tour of allTours()) {
+    for (const step of tour.steps) {
+      assert.ok(ROUTES.includes(`name: '${step.to.name}'`), `${tour.id}/${step.id}: route ${step.to.name}`)
+      if (step.side === 'Storefront') {
+        assert.ok(tour.channelId, `${tour.id}/${step.id}: a store to open`)
+        assert.match(step.to.name, /^Storefront/, `${tour.id}/${step.id}`)
+      } else {
+        assert.doesNotMatch(step.to.name, /^Storefront/, `${tour.id}/${step.id}`)
+      }
+      // The account is the app's to fill in.
+      assert.equal(step.to.params?.accountId, undefined)
+    }
+  }
+  assert.equal(PROFIT_TOUR.channelId, undefined, 'a tour of the admin alone')
+  assert.equal(MARKETPLACES_TOUR.channelId, undefined)
+  assert.equal(SUBSCRIPTIONS_TOUR.channelId, VITAHEAL_CHANNEL_ID)
+})
+
+test('the Profit tour stays on the report: the statement, net income with sample costs, then by channel and by location', () => {
+  assert.deepEqual(PROFIT_TOUR.steps.map((step) => [step.id, step.to.name, step.to.query?.by ?? '', step.setup ?? '']), [
+    ['statement', 'ProfitReport', '', ''],
+    ['sources', 'ProfitReport', '', ''],
+    ['net-income', 'ProfitReport', '', 'fillProfitSample'],
+    ['channels', 'ProfitReport', 'channel', ''],
+    ['locations', 'ProfitReport', 'location', ''],
+  ])
+  assert.ok(PROFIT_TOUR.steps.every((step) => step.side === 'Admin'))
+})
+
+test('the Marketplaces tour says what the seeded channels show: eBay with three rejected listings, Amazon healthy', () => {
+  const channels = seededMarketplaceChannels(Date.parse('2026-12-09T12:00:00Z'))
+  const ebay = channels.find((channel) => channel.id === EBAY_CHANNEL_ID)!
+  const amazon = channels.find((channel) => channel.id === AMAZON_CHANNEL_ID)!
+  assert.deepEqual([ebay.status, ebay.marketplace!.failing, amazon.status, amazon.marketplace!.failing], ['sync_issue', 3, 'connected', 0])
+  const [list, issue, retry, orders, connect] = MARKETPLACES_TOUR.steps
+  assert.deepEqual([list!.to.name, list!.to.query], ['SalesChannels', { tab: 'marketplace' }])
+  assert.deepEqual([issue!.to.name, issue!.to.params, issue!.to.query, issue!.setup], ['SalesChannelDetail', { channelId: EBAY_CHANNEL_ID }, undefined, 'noteListingsRetried'])
+  assert.ok(issue!.body.includes(`${ebay.marketplace!.failing} listings`))
+  assert.deepEqual([retry!.to.params, retry!.to.query, retry!.setup], [{ channelId: EBAY_CHANNEL_ID }, { tab: 'products' }, 'noteListingsRetried'])
+  assert.deepEqual([orders!.to.params, orders!.to.query], [{ channelId: AMAZON_CHANNEL_ID }, { tab: 'orders' }])
+  assert.deepEqual([connect!.to.name, connect!.to.query], ['CreateSalesChannel', { type: 'marketplace' }])
+  // The marketplaces it says are offered are offered.
+  for (const brand of ['Walmart', 'TikTok Shop', 'Temu']) {
+    assert.ok(connect!.body.includes(brand) && MARKETPLACES.some((marketplace) => marketplace.brandLabel === brand), brand)
+  }
+})
+
+test('the Subscriptions tour says what Vitaheal is seeded with: the kit, Maya Reyes out of stock, Henry Walsh subscribed', () => {
+  const contracts = vitahealSubscriptions('2026-12-09')
+  const [kit, plans, failed, fix, account, settings] = SUBSCRIPTIONS_TOUR.steps
+  const starter = vitahealProducts().find((product) => product.id === VITAHEAL_STARTER_KIT_ID)!
+  assert.equal(kit!.to.params!.handle, productHandle(starter))
+  assert.ok(kit!.body.includes(starter.name) && starter.purchaseOption === 'subscription')
+  assert.equal(plans!.to.name, 'SubscriptionPlans')
+  assert.deepEqual([failed!.to.name, failed!.to.query], ['Subscribers', { tab: 'failed' }])
+
+  const maya = contracts.find((contract) => contract.id === fix!.to.params!.subscriptionId)!
+  assert.deepEqual([maya.customer.name, maya.status, maya.failure?.reason], ['Maya Reyes', 'Payment failed', 'out_of_stock'])
+  assert.ok(fix!.body.includes('Maya Reyes') && fix!.body.includes('out of stock'))
+  assert.equal(fix!.setup, 'noteRenewalFixed')
+
+  assert.deepEqual([account!.to.name, account!.setup], ['StorefrontAccount', 'signInSubscriber'])
+  const henry = contracts.find((contract) => contract.customer.email === SUBSCRIPTIONS_TOUR.shopper!.email)!
+  assert.deepEqual([henry.customer.name, henry.status, henry.productId], [SUBSCRIPTIONS_TOUR.shopper!.name, 'Active', VITAHEAL_STARTER_KIT_ID])
+  assert.equal(settings!.to.name, 'SubscriptionSettings')
+})
+
+test('what the B2B steps say about the store is what the store is seeded with', () => {
   const said = B2B_TOUR.steps.map((step) => step.body).join(' ')
   assert.ok(said.includes(`${TORQLINE_TRADE_DISCOUNT_PCT}% less`))
   assert.ok(said.includes(`$${TORQLINE_TRADE_SETTINGS.minOrder}`))
@@ -133,4 +232,24 @@ test('a browser that blocks storage, or has none, keeps nothing and does not thr
   assert.doesNotThrow(() => writeTour(blocked, null))
   assert.equal(readTour(undefined), null)
   assert.doesNotThrow(() => writeTour(undefined, offered('b2b')))
+})
+
+test('every tour runs from its first step to its closing card, and a saved step of one is not read as another\'s', () => {
+  for (const tour of allTours()) {
+    let at: TourProgress = started(offered(tour.id))
+    assert.equal(stepCount(at), `1 of ${tour.steps.length}`)
+    const seen: string[] = []
+    while (at.status === 'running') {
+      seen.push(currentStep(at)!.id)
+      at = forward(at)
+    }
+    assert.deepEqual(seen, tour.steps.map((step) => step.id), tour.id)
+    assert.deepEqual([at.status, at.step], ['finished', tour.steps.length - 1])
+  }
+  // Step 7 of 7 exists in the B2B tour only: saved under a five-step tour it is not a step.
+  const storage = tab()
+  storage.data.set(TOUR_KEY, JSON.stringify({ id: 'profit', status: 'running', step: 6, small: false }))
+  assert.equal(readTour(storage), null)
+  storage.data.set(TOUR_KEY, JSON.stringify({ id: 'profit', status: 'running', step: 4, small: false }))
+  assert.deepEqual(readTour(storage), { id: 'profit', status: 'running', step: 4, small: false })
 })

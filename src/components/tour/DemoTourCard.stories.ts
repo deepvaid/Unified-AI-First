@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
-import { B2B_TOUR } from '@/tour/tour'
+import { B2B_TOUR, PROFIT_TOUR } from '@/tour/tour'
 import DemoTourCard from './DemoTourCard.vue'
 
 const review = B2B_TOUR.steps[2]!
@@ -27,7 +27,7 @@ const meta = {
       description: {
         component: `
 ## Overview
-The card of a guided tour. A link with \`?tour=b2b\` offers the B2B tour; the card then names each step
+The card of a guided tour. A link with \`?tour=b2b\` (or \`profit\`, \`marketplaces\`, \`subscriptions\`) offers that tour; the card then names each step
 as the visitor is taken from page to page, in the storefront and in the admin, and closes with where to
 go next. The steps and their words are \`src/tour/tour.ts\`; what each step opens is
 \`src/stores/useDemoTour.ts\`; \`DemoTourHost\` docks the card at the bottom of the window, once, in
@@ -79,6 +79,18 @@ export const LastStep: Story = {
 /** After the last step: where to go next. */
 export const Closing: Story = {
   args: { mode: 'closing', title: B2B_TOUR.closing.title, body: B2B_TOUR.closing.body },
+}
+
+/** A tour of the admin alone: every step is on the same side, and one says what the tour filled in. */
+export const AdminOnlyTour: Story = {
+  args: {
+    tourName: PROFIT_TOUR.name,
+    count: '3 of 5',
+    side: PROFIT_TOUR.steps[2]!.side,
+    title: PROFIT_TOUR.steps[2]!.title,
+    body: PROFIT_TOUR.steps[2]!.body,
+    note: 'Sample operating costs and a tax rate are filled in.',
+  },
 }
 
 /** Shrunk to its pill, out of the page's way. */
