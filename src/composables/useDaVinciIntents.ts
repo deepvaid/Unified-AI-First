@@ -312,7 +312,10 @@ export function useDaVinciIntents() {
     return {
       intent: 'revenue',
       reply,
-      speech: `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(revenue)}, across ${count(current.length)} orders.`,
+      // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
+      speech: Math.round(revenueChange) === 0
+        ? `Revenue is about level with last week — ${money(revenue)}, across ${count(current.length)} orders.`
+        : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(revenue)}, across ${count(current.length)} orders.`,
       cards: [
         {
           type: 'kpis',

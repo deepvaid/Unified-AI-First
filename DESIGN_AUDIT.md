@@ -5064,3 +5064,6 @@ looks.
 - **Fix, found while filming:** a tour link opened on the Da Vinci page while a conversation was already
   on it (from What's new, after a chat) showed no way to start the tour: the Start button was hidden with
   the starter prompts, and the tour card waits on that page. The button now shows whenever a tour is offered.
+- **Fix, found while filming:** Da Vinci said "Revenue is down 0 percent this week" when the week was
+  0.3% down, because the spoken line rounds to whole percent. A change that rounds to nothing is now said
+  as "about level with last week". The written reply keeps its one decimal.
