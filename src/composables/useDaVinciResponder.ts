@@ -35,7 +35,7 @@ export type DvFlowTurn =
   /** No flow claimed the message; `notices` are pause acknowledgements to show before the answer. */
   | { kind: 'pass'; notices: DvFlowResponse[] }
 
-export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'gemini'
+export type DvReplyLane = 'slot' | 'widget' | 'widget-hint' | 'intent' | 'navigate' | 'tour' | 'gemini'
 
 export interface DvReplyPlan {
   lane: DvReplyLane
@@ -158,6 +158,9 @@ export function useDaVinciResponder() {
     if (route.lane === 'intent') {
       return { lane: 'intent', route, steps: INTENT_STEPS[route.intent], status: 'Working on it…', paceMs: 1200 }
     }
+    // The way to a page, or a tour: looked up, not worked out, so there are no tool steps and little to wait for.
+    if (route.lane === 'navigate') return { lane: 'navigate', route, steps: [], status: 'Finding the page…', paceMs: 600 }
+    if (route.lane === 'tour') return { lane: 'tour', route, steps: [], status: 'Working on it…', paceMs: 600 }
     return { lane: 'gemini', route, steps: INTENT_STEPS.fallback, status: 'Working on it…', paceMs: 1200 }
   }
 
@@ -266,6 +269,8 @@ export function useDaVinciResponder() {
   ): Promise<DvAssistantTurn> {
     if (replyPlan.lane === 'widget' && replyPlan.route?.lane === 'widget') return widgetTurn(replyPlan.route, text, replyPlan.steps)
     if (replyPlan.lane === 'widget-hint') return hintTurn()
+    if (replyPlan.route?.lane === 'navigate') return fromIntentResult(intents.placeAnswer(replyPlan.route.places))
+    if (replyPlan.route?.lane === 'tour') return fromIntentResult(intents.tourAnswer(replyPlan.route.tour))
     if (replyPlan.lane === 'gemini') {
       return fromIntentResult(await intents.answer(text, { history: opts.history, context: contextBlock.value, signal: opts.signal }))
     }

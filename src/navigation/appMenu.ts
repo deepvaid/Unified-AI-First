@@ -1,0 +1,234 @@
+// The side menu's pages: every module, its groups and its pages, for an account. Pure: types
+// and one function, no Vue and no `@/` imports, so Node can read it (Da Vinci's list of places,
+// src/davinci/places.ts, is built from it). The sidebar (src/components/layout/AppSidebar.vue)
+// draws it; whether an item is locked for the account is the sidebar's to decide.
+
+import type { SubscriptionKey } from '../stores/useAccounts.ts'
+
+export interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms'; /** A count beside the title: what waits on the merchant there. */ badge?: string }
+export interface NavSubGroup { title: string; isSubGroup: true; items: NavItem[] }
+export interface NavGroup {
+  title: string
+  icon: string
+  singleRoute?: string
+  badge?: string
+  requires?: SubscriptionKey | SubscriptionKey[]
+  dividerAfter?: boolean
+  items: (NavItem | NavSubGroup)[]
+}
+
+export function buildNavGroups(accountId: string, pendingApplications: number): NavGroup[] {
+  const onlineSalesRoute = `/accounts/${accountId}/sales_channels?tab=web_store`
+  const offlinePhysicalRoute = `/accounts/${accountId}/sales_channels?tab=offline_store`
+
+  return [
+    {
+      title: 'Dashboards',
+      icon: 'layout-dashboard',
+      singleRoute: `/accounts/${accountId}/dashboard`,
+      items: [
+        { title: 'Home', route: `/accounts/${accountId}/dashboard` },
+        { title: 'Manage', route: `/accounts/${accountId}/dashboards` },
+        { title: 'Live', route: `/accounts/${accountId}/analytics/live_view` },
+      ],
+    },
+    {
+      title: 'Analytics',
+      icon: 'line-chart',
+      dividerAfter: true,
+      singleRoute: `/accounts/${accountId}/analytics/monthly_totals`,
+      items: [
+        { title: 'Monthly Totals', route: `/accounts/${accountId}/analytics/monthly_totals` },
+        { title: 'Sales by Order', route: `/accounts/${accountId}/analytics/orders` },
+        { title: 'Dispatched Orders', route: `/accounts/${accountId}/analytics/dispatched_orders` },
+        { title: 'Sales Summary', route: `/accounts/${accountId}/analytics/sales_summary` },
+        { title: 'Profit', route: `/accounts/${accountId}/analytics/profit` },
+        { title: 'eRFM Report', route: `/accounts/${accountId}/erfm_report` },
+        { title: 'Campaign Reports', route: `/accounts/${accountId}/reports` },
+        { title: 'Recurring Campaign Reports', route: `/accounts/${accountId}/reports/recurring_campaign_report` },
+        { title: 'A/B Campaign Reports', route: `/accounts/${accountId}/ab_reports` },
+        { title: 'Test Campaign Reports', route: `/accounts/${accountId}/analytics/test_campaign_reports` },
+        { title: 'Website Reports', route: `/accounts/${accountId}/analytics/website_reports` },
+        { title: 'Journey Reports', route: `/accounts/${accountId}/analytics/journey_reports` },
+        { title: 'Custom Reports', route: `/accounts/${accountId}/analytics/custom_reports` },
+        { title: 'Transactional Email Reports', route: `/accounts/${accountId}/analytics/transactional_reports` },
+        { title: 'Log Inspector', route: `/accounts/${accountId}/analytics/log_inspector` },
+      ],
+    },
+    {
+      title: 'CDP',
+      icon: 'users',
+      singleRoute: `/accounts/${accountId}/contacts`,
+      items: [
+        { title: 'All Contacts', route: `/accounts/${accountId}/contacts` },
+        { title: 'Contact Lists', route: `/accounts/${accountId}/lists` },
+        { title: 'Segments', route: `/accounts/${accountId}/segments` },
+        { title: 'Contact Fields', route: `/accounts/${accountId}/contact_fields` },
+        { title: 'Contact Tags', route: `/accounts/${accountId}/tags` },
+        { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
+        { title: 'Relational Tables', route: `/accounts/${accountId}/relational_tables` },
+        { title: 'SQL Queries', route: `/accounts/${accountId}/sql_queries` },
+        { title: 'Secure Lists', route: `/accounts/${accountId}/secure_lists` },
+        { title: 'Web Tracking', route: `/accounts/${accountId}/web_tracking` },
+      ],
+    },
+    {
+      title: 'Products',
+      icon: 'package',
+      requires: ['commerce', 'retail'],
+      dividerAfter: true,
+      singleRoute: `/commerce/${accountId}/products`,
+      items: [
+        { title: 'Product Recommendations', route: `/commerce/${accountId}/product_recommendations`, requires: 'commerce' },
+        { title: 'Products', route: `/commerce/${accountId}/products` },
+        { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
+        { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
+        { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
+        { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
+        { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
+      ],
+    },
+    {
+      title: 'Marketing',
+      icon: 'megaphone',
+      singleRoute: `/accounts/${accountId}/marketing`,
+      items: [
+        {
+          title: 'Campaigns',
+          isSubGroup: true,
+          items: [
+            { title: 'Email Campaigns', route: `/accounts/${accountId}/campaigns` },
+            { title: 'SMS Campaigns', route: `/accounts/${accountId}/sms_campaigns`, plgLock: 'sms' },
+            { title: 'Transactional Email', route: `/accounts/${accountId}/transactional_campaigns` },
+            { title: 'Transactional SMS', route: `/accounts/${accountId}/transactional_sms`, plgLock: 'sms' },
+            { title: 'Campaign Tags', route: `/accounts/${accountId}/campaign_tags` },
+          ],
+        },
+        {
+          title: 'Acquisition',
+          isSubGroup: true,
+          items: [
+            { title: 'Acquisition Forms', route: `/accounts/${accountId}/acquisition/forms` },
+            { title: 'Landing Pages', route: `/accounts/${accountId}/landing_pages` },
+            { title: 'Landing Page Templates', route: `/accounts/${accountId}/landing_pages/template` },
+            { title: 'Lead Ads', route: `/accounts/${accountId}/lead_ads` },
+          ],
+        },
+        {
+          title: 'Automation',
+          isSubGroup: true,
+          items: [
+            { title: 'Journeys', route: `/accounts/${accountId}/journeys` },
+            { title: 'Data Journeys', route: `/accounts/${accountId}/data_journeys` },
+          ],
+        },
+        { title: 'Content', route: `/accounts/${accountId}/content` },
+      ],
+    },
+    {
+      title: 'Commerce',
+      icon: 'shopping-cart',
+      requires: ['commerce', 'retail'],
+      singleRoute: `/commerce/${accountId}/orders`,
+      items: [
+        // Web storefronts are Commerce Cloud only; POS channels live under Retail.
+        { title: 'Sales Channels', route: onlineSalesRoute, requires: 'commerce' },
+        {
+          title: 'Orders',
+          isSubGroup: true,
+          items: [
+            { title: 'Sales Orders', route: `/commerce/${accountId}/orders` },
+            { title: 'Draft Orders', route: `/commerce/${accountId}/orders/drafts` },
+            { title: 'Fulfillment', route: `/commerce/${accountId}/fulfillments` },
+          ],
+        },
+        {
+          title: 'Subscriptions',
+          isSubGroup: true,
+          items: [
+            { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
+            { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
+            { title: 'Settings', route: `/commerce/${accountId}/subscriptions/settings` },
+          ],
+        },
+        {
+          title: 'Promotions',
+          isSubGroup: true,
+          items: [
+            { title: 'Promotions', route: `/commerce/${accountId}/promotions` },
+            { title: 'Custom Gift Cards', route: `/commerce/${accountId}/custom_gift_cards` },
+            { title: 'Purchasable Gift Cards', route: `/commerce/${accountId}/purchasable_gift_cards` },
+          ],
+        },
+      ],
+    },
+    {
+      // Retail is a POS-operations workspace: the global entry opens it, the
+      // in-workspace rail carries operations, catalog links and setup.
+      title: 'Retail',
+      icon: 'store',
+      requires: 'retail',
+      singleRoute: `/commerce/${accountId}/retail`,
+      items: [
+        { title: 'Overview', route: `/commerce/${accountId}/retail` },
+        { title: 'Transactions', route: `/commerce/${accountId}/retail/transactions` },
+        { title: 'POS Preview', route: `/commerce/${accountId}/retail/pos-preview` },
+        { title: 'Stores', route: offlinePhysicalRoute },
+      ],
+    },
+    {
+      // Maropay is the account's payments workspace (rail shell): the global
+      // entry opens the overview; setup, stores and settings live in the rail.
+      title: 'Maropay',
+      icon: 'wallet',
+      requires: 'commerce',
+      singleRoute: `/accounts/${accountId}/maropay`,
+      items: [
+        { title: 'Overview', route: `/accounts/${accountId}/maropay` },
+        { title: 'Transactions', route: `/accounts/${accountId}/maropay/transactions` },
+        { title: 'Payouts', route: `/accounts/${accountId}/maropay/payouts` },
+        { title: 'Disputes', route: `/accounts/${accountId}/maropay/disputes` },
+        { title: 'Settings', route: `/accounts/${accountId}/maropay/settings` },
+      ],
+    },
+    {
+      // Merchandising is channel-scoped (like Sales Channels): the global entry
+      // opens the channel selector; sections live in the in-workspace rail.
+      title: 'Merchandise',
+      icon: 'sliders-horizontal',
+      requires: 'commerce',
+      singleRoute: `/commerce/${accountId}/merchandising`,
+      items: [
+        { title: 'Select sales channel', route: `/commerce/${accountId}/merchandising` },
+      ],
+    },
+    {
+      title: 'Service',
+      icon: 'headset',
+      requires: 'service',
+      singleRoute: `/service/${accountId}/tickets`,
+      items: [
+        { title: 'Tickets', route: `/service/${accountId}/tickets` },
+      ],
+    },
+    {
+      title: 'Da Vinci AI',
+      icon: 'sparkles',
+      badge: 'NEW',
+      singleRoute: `/accounts/${accountId}/da-vinci`,
+      dividerAfter: true,
+      items: [
+        { title: 'Overview', route: `/accounts/${accountId}/da-vinci` },
+        { title: 'Chatbots', route: `/accounts/${accountId}/chatbot`, requires: ['service', 'commerce'] },
+        { title: 'Ask Da Vinci', route: `/accounts/${accountId}/da-vinci/copilot`, requires: 'davinci' },
+        { title: 'AI experience', route: `/accounts/${accountId}/da-vinci/experience`, requires: 'davinci' },
+      ],
+    },
+    {
+      title: 'Apps',
+      icon: 'puzzle',
+      singleRoute: `/accounts/${accountId}/app_store`,
+      items: [],
+    },
+  ]
+}

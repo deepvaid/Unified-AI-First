@@ -177,6 +177,27 @@ test('a stored list is trusted only where it is well-formed', () => {
   assert.deepEqual(parseHistory(raw).map((conversation) => conversation.id), ['good', 'older'])
 })
 
+test('a place card and a list of tours come back as they were said', () => {
+  // Cards inside an answer are plain data: ids and words, with nothing to look up again.
+  const places = { type: 'place', props: { places: [
+    { id: 'analytics/profit', label: 'Profit', trail: 'Analytics › Profit', about: 'From revenue to net income.', locked: false, tour: { id: 'profit', name: 'Profit tour' } },
+    { id: 'products/price-lists', label: 'Price Lists', trail: 'Products › Price Lists', about: 'Prices for a group of customers.', locked: true, missing: 'Commerce Cloud' },
+  ] } }
+  const tours = { type: 'tours', props: { tours: [{ id: 'b2b', name: 'B2B tour', steps: 7, pitch: 'Seven short steps.', locked: false }] } }
+  const thread = [
+    user('u1', 'Where do I see profit by channel?'),
+    bot('a1', 'You’ll find Profit under Analytics.', [{ type: 'intentCards', props: { cards: [places] } } as never]),
+    user('u2', 'Show me around'),
+    bot('a2', 'Here are four short tours.', [{ type: 'intentCards', props: { cards: [tours] } } as never]),
+  ]
+  const saved = buildRecord('c1', thread, undefined, NOW)!
+  const [restored] = parseHistory(JSON.stringify([saved]))
+  assert.ok(restored, 'the conversation is read back')
+  const cardsOf = (index: number) => (restored!.messages[index]!.componentData![0]!.props as unknown as { cards: unknown[] }).cards
+  assert.deepEqual(cardsOf(1), [places])
+  assert.deepEqual(cardsOf(3), [tours])
+})
+
 test('an old row missing its counters still loads', () => {
   const { icon: _icon, draftedCount: _d, addedCount: _a, questions: _q, ...bare } = record({ id: 'c1' })
   const [loaded] = parseHistory(JSON.stringify([bare]))

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'davinci-takes-you-there',
+    date: '2026-12-09',
+    title: 'Da Vinci takes you to a page when you ask',
+    body: 'Ask Da Vinci in your own words, “take me to orders” or “where do I see profit by channel?”, and it says where the page is and offers a button that opens it, with Da Vinci docked beside the page. “Show me around” lists the four guided tours, and “how does B2B ordering work?” offers the one that covers it. A page the account’s plan does not include is named, not opened.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'tours-profit-marketplaces-subscriptions',
     date: '2026-12-09',
     title: 'Guided tours for Profit, Marketplaces and Subscriptions',

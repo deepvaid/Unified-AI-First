@@ -5,6 +5,8 @@ import DvKpiRow from '../DvKpiRow.vue'
 import DvChartCard from '../DvChartCard.vue'
 import DvSegmentCard from '../DvSegmentCard.vue'
 import DvInsightCard from '../DvInsightCard.vue'
+import DvPlaceCard from '../DvPlaceCard.vue'
+import DvTourListCard from '../DvTourListCard.vue'
 import type { DvCardDescriptor } from '@/composables/useDaVinciIntents'
 import { useCopilotStore } from '@/stores/useCopilot'
 
@@ -54,6 +56,18 @@ function onAction(card: DvCardDescriptor, action: string) {
         v-else-if="card.type === 'insight'"
         v-bind="card.props"
         @action="onAction(card, 'action')"
+      />
+      <!-- The button names what it acts on: a card can hold two places, or several tours. -->
+      <DvPlaceCard
+        v-else-if="card.type === 'place'"
+        :places="card.props.places"
+        @open="onAction(card, `open:${$event}`)"
+        @tour="onAction(card, `tour:${$event}`)"
+      />
+      <DvTourListCard
+        v-else-if="card.type === 'tours'"
+        :tours="card.props.tours"
+        @start="onAction(card, `tour:${$event}`)"
       />
     </template>
   </div>

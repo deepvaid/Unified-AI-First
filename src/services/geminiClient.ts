@@ -14,6 +14,8 @@ export interface GeminiReply {
   card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error' }
   /** One in-app destination for the card, allow-listed server-side (route name + verb-first label). */
   action?: { label: string; routeName: string }
+  /** The page the answer is about, one of the `places` sent with the question (src/davinci/places.ts). */
+  placeId?: string
 }
 
 export interface AskGeminiOptions {
@@ -25,6 +27,8 @@ export interface AskGeminiOptions {
   mode?: 'default' | 'design-system'
   /** How long to wait before giving up as "busy". Defaults to 12s; tests shorten it. */
   timeoutMs?: number
+  /** The pages the advisor may name when asked where something is done: id and label only. */
+  places?: { id: string; label: string }[]
 }
 
 /** Why no reply came back: retry-able soon (rate limit, slow answer) vs. simply unreachable. */
@@ -54,7 +58,7 @@ export async function askGeminiResult(
     const resp = await fetch('/api/gemini', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, history, context: opts.context, mode: opts.mode }),
+      body: JSON.stringify({ text, history, context: opts.context, mode: opts.mode, places: opts.places }),
       signal: controller.signal,
     })
     if (!resp.ok) return { ok: false, failure: resp.status === 429 || resp.status === 504 ? 'busy' : 'offline' }
@@ -67,6 +71,8 @@ export async function askGeminiResult(
         speech: typeof data.speech === 'string' && data.speech.trim() ? data.speech : data.reply,
         card: data.card,
         action: data.card && data.action?.label && data.action?.routeName ? data.action : undefined,
+        // Only an id that was offered: the server checks it too, and the caller looks the place up again.
+        placeId: typeof data.placeId === 'string' && opts.places?.some((place) => place.id === data.placeId) ? data.placeId : undefined,
       },
     }
   } catch (err) {

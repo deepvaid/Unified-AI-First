@@ -28,7 +28,46 @@ export interface GenerateOptions {
   context?: string
   /** Persona/grounding preset. 'design-system' answers from doc excerpts with a larger context cap. */
   mode?: GeminiMode
+  /**
+   * The pages of the app the model may name when asked where something is done (default mode
+   * only): the app's own list (src/davinci/places.ts), sent with the question, so this module
+   * stays free of app imports. Cleaned by `usablePlaces` before it reaches the prompt.
+   */
+  places?: unknown
 }
+
+/** A page the model may name: its id in the app's list, and what the app calls it. */
+export interface GeminiPlace {
+  id: string
+  label: string
+}
+
+const PLACE_ID = /^[a-z0-9][a-z0-9/-]{0,79}$/
+const MAX_PLACES = 150
+
+/**
+ * The places as they may enter the prompt: well-formed ids, short one-line labels, no id twice,
+ * and no more than the app has pages. Anything else in the list is dropped, not repaired.
+ */
+export function usablePlaces(raw: unknown): GeminiPlace[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const places: GeminiPlace[] = []
+  for (const entry of raw.slice(0, MAX_PLACES)) {
+    const id = (entry as GeminiPlace | null)?.id
+    const label = (entry as GeminiPlace | null)?.label
+    if (typeof id !== 'string' || typeof label !== 'string' || !PLACE_ID.test(id) || seen.has(id)) continue
+    const name = label.replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (!name) continue
+    seen.add(id)
+    places.push({ id, label: name })
+  }
+  return places
+}
+
+/** What the model is told about the places, after the instruction and the workspace context. */
+const placesBlock = (places: GeminiPlace[]): string =>
+  `Pages of Maropost (id | name). Set "placeId" only when the merchant asks where in Maropost something is done, found, seen or changed ("where do I…", "which page…", "how do I get to…"): then it is the id of that one page, and "reply" names the page as it is written here. For advice, explanations, figures, what to do next and every other question, "placeId" is "none". Never name a page that is not in this list.\n${places.map((place) => `${place.id} | ${place.label}`).join('\n')}`
 
 export interface GeminiReply {
   reply: string
@@ -36,6 +75,8 @@ export interface GeminiReply {
   card?: { headline: string; description: string; severity?: 'info' | 'success' | 'warning' | 'error' }
   /** One optional in-app destination the card can link to (allow-listed route name). */
   action?: { label: string; routeName: GeminiActionRoute }
+  /** The page the answer is about: one of the ids sent in `places`, never anything else. */
+  placeId?: string
 }
 
 /**
@@ -106,8 +147,9 @@ const CONTEXT_LABELS: Record<GeminiMode, string> = {
   'design-system': 'Documentation excerpts (trusted, from the design-system repo docs — cite them freely):',
 }
 
-type ParsedModelOutput = Partial<Omit<GeminiReply, 'card'>> & {
+type ParsedModelOutput = Partial<Omit<GeminiReply, 'card' | 'placeId'>> & {
   card?: Partial<GeminiReply['card'] & { routeName?: string; actionLabel?: string }>
+  placeId?: unknown
 }
 
 /**
@@ -152,7 +194,10 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
   const mode: GeminiMode = opts.mode === 'design-system' ? 'design-system' : 'default'
   const instruction = mode === 'design-system' ? DESIGN_SYSTEM_INSTRUCTION : SYSTEM_INSTRUCTION
   const context = (opts.context ?? '').trim().slice(0, CONTEXT_CAPS[mode])
-  const systemText = context ? `${instruction}\n\n${CONTEXT_LABELS[mode]}\n${context}` : instruction
+  // The places are a block of their own, after the context: the context's cap is the context's alone.
+  const places = mode === 'default' ? usablePlaces(opts.places) : []
+  const grounded = context ? `${instruction}\n\n${CONTEXT_LABELS[mode]}\n${context}` : instruction
+  const systemText = places.length ? `${grounded}\n\n${placesBlock(places)}` : grounded
 
   const body = {
     systemInstruction: { parts: [{ text: systemText }] },
@@ -185,8 +230,10 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
             },
             required: ['headline', 'description', 'routeName', 'actionLabel'],
           },
+          // Required with an explicit "none", for the reason `routeName` is: an optional field never comes back.
+          ...(places.length ? { placeId: { type: 'string', enum: [...places.map((place) => place.id), 'none'] } } : {}),
         },
-        required: ['reply', 'speech'],
+        required: places.length ? ['reply', 'speech', 'placeId'] : ['reply', 'speech'],
       },
     },
   }
@@ -246,5 +293,8 @@ export async function generateReply(text: string, opts: GenerateOptions): Promis
       ? { label: label.slice(0, 40), routeName: routeName as GeminiActionRoute }
       : undefined
 
-  return { reply, speech, card, action }
+  // Only a place that was offered: the model's word alone never becomes a page.
+  const placeId = typeof parsed.placeId === 'string' && places.some((place) => place.id === parsed.placeId) ? parsed.placeId : undefined
+
+  return { reply, speech, card, action, ...(placeId ? { placeId } : {}) }
 }
