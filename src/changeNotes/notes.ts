@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'b2b-tour-link',
+    date: '2026-12-09',
+    title: 'A link that walks a visitor through B2B ordering',
+    body: 'Add ?tour=b2b to the link (with &name= for a personal one) and Da Vinci greets the visitor, then a small card leads them through seven steps on the parts store: a business applies for a trade account, the team approves it, and it orders at trade prices with a PO number and bank transfer. They can leave the tour at any step.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience', query: { tour: 'b2b' } },
+  },
+  {
+    id: 'torqline-trade-accounts',
+    date: '2026-12-09',
+    title: 'The parts store takes trade accounts, and Quick order finds a part number',
+    body: 'Torqline Auto Parts (demo) now sells to repair shops and fleets: five seeded applications, 25% off for approved accounts, a $300 minimum and bank transfer. Quick order has a field that narrows the list to a part number or a name, on every store with trade accounts.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'torqline-demo' } },
+  },
+  {
     id: 'first-screen-name-required',
     date: '2026-12-09',
     title: 'The first screen needs a name, and Da Vinci says it',

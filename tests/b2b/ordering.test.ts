@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { money } from '../../src/maropay/money.ts'
-import { minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from '../../src/b2b/ordering.ts'
+import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows, reorderLines } from '../../src/b2b/ordering.ts'
 import type { OrderableProduct, OrderableVariant } from '../../src/b2b/ordering.ts'
 import { withTradePrices } from '../../src/b2b/pricing.ts'
 
@@ -49,6 +49,26 @@ test('quick order shows the buyer\'s own price, with the usual one beside it', (
     ['VTH-ELE-BER', '19.59', '27.99'],
     ['VTH-NSL-30', '13.99', '19.99'],
   ])
+})
+
+test('quick order finds a row by its SKU, however it is typed, or by the words of its name and option', () => {
+  const rows = [
+    { name: 'Ceramic Brake Pads', variantTitle: 'Front', sku: 'TQ-BRK-4471' },
+    { name: 'Ceramic Brake Pads', variantTitle: 'Rear', sku: 'TQ-BRK-4472' },
+    { name: 'Cabin Air Filter', variantTitle: '', sku: 'TQ-FLT-2160' },
+  ]
+  const found = (typed: string): string[] => findQuickOrderRows(rows, typed).map((row) => row.sku)
+  assert.deepEqual(found(''), ['TQ-BRK-4471', 'TQ-BRK-4472', 'TQ-FLT-2160'])
+  assert.deepEqual(found('   '), ['TQ-BRK-4471', 'TQ-BRK-4472', 'TQ-FLT-2160'])
+  assert.deepEqual(found('TQ-BRK-4472'), ['TQ-BRK-4472'])
+  assert.deepEqual(found('tq brk 4472'), ['TQ-BRK-4472'])
+  assert.deepEqual(found('tqbrk44'), ['TQ-BRK-4471', 'TQ-BRK-4472'])
+  assert.deepEqual(found('2160'), ['TQ-FLT-2160'])
+  assert.deepEqual(found('brake rear'), ['TQ-BRK-4472'])
+  assert.deepEqual(found('FILTER'), ['TQ-FLT-2160'])
+  assert.deepEqual(found('wiper'), [])
+  // What comes back is a new list: the rows themselves are not changed.
+  assert.notEqual(findQuickOrderRows(rows, ''), rows)
 })
 
 test('a product sold only on a subscription plan is not a trade buyer’s to order: no quick order row, and order again leaves it out', () => {

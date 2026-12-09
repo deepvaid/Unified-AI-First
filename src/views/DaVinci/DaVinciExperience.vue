@@ -20,7 +20,7 @@ import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import type { DvCardDescriptor, DvIntentResult, DvQuickReply } from '@/composables/useDaVinciIntents'
 import { geminiHistory, makeId } from '@/davinci/conversation'
 import { describeBrowser } from '@/davinci/browserName'
-import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor } from '@/davinci/greeting'
+import { GUEST_GREETING, GUEST_GREETING_CLIP, greetingFor, tourGreetingFor } from '@/davinci/greeting'
 import { isSignOff } from '@/davinci/phrases'
 import { useDaVinciResponder, type DvAssistantTurn, type DvFlowResponse } from '@/composables/useDaVinciResponder'
 import {
@@ -48,6 +48,7 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { dashboardTipSeen, markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { markStartChosen, startChosen } from '@/visitor/startChoice'
+import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,6 +60,11 @@ const campaignOnboarding = useDaVinciCampaignOnboarding()
 const setupOnboarding = useDaVinciSetupOnboarding()
 const { pushToast } = useDaVinciToasts()
 const profile = useUserProfile()
+// A tour link (`?tour=b2b`): the greeting names the tour, and one button under it starts it, in place of
+// the starter prompts. Only on the plain path: the guided setup and campaign pages have their own start.
+const tour = useDemoTourStore()
+const tourNav = useDemoTourNav()
+const tourOffered = computed(() => tour.isOffered && plainPath.value)
 const copilot = useCopilotStore()
 const onboarding = useDaVinciOnboardingStore()
 const setupStore = useDaVinciSetupStore()
@@ -194,7 +200,7 @@ const greetingReady = () =>
 let grantProbeCleanup: (() => void) | null = null
 // Personalized greeting — spoken aloud on open, and captioned on screen. The words are in
 // src/davinci/greeting.ts, shared with the script that records the clip.
-const greetingText = computed(() => greetingFor(profile.firstName))
+const greetingText = computed(() => (tourOffered.value ? tourGreetingFor(profile.firstName, tour.tour!.name) : greetingFor(profile.firstName)))
 // Diagnostic overlay: append ?debug=1 to the URL to see voices / chosen voice
 // (local vs REMOTE) / last TTS lifecycle event / speaking state on the page itself.
 const showDebug = computed(() => route.query.debug === '1')
@@ -1607,7 +1613,16 @@ onBeforeUnmount(() => {
 
         <!-- Starting points, until the conversation begins — also while the mic is live, which is when
              someone new to Da Vinci needs to know what they can say. -->
-        <div v-if="!hasThread" class="dvx__starters">
+        <div v-if="!hasThread && tourOffered" class="dvx__starters">
+          <span class="dvx__starters-label">A tour for you</span>
+          <div class="dvx__chips">
+            <v-btn variant="flat" size="large" prepend-icon="route" class="dvx__welcome-primary" @click="tourNav.start()">
+              Start the {{ tour.tour!.name }}
+            </v-btn>
+            <v-btn variant="text" size="large" @click="tour.end()">Not now</v-btn>
+          </div>
+        </div>
+        <div v-else-if="!hasThread" class="dvx__starters">
           <span class="dvx__starters-label">{{ voice.sttSupported ? 'Try saying' : 'Try asking' }}</span>
           <div class="dvx__chips">
             <button

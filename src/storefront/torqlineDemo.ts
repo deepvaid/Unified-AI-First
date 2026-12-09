@@ -2,7 +2,8 @@
 //
 // Torqline is a fictional online auto parts store: brakes, filters, oil and fluids,
 // batteries, bulbs, wipers, spark plugs and a few accessories, priced in US dollars,
-// with no subscriptions. Each part lists the vehicles it fits (`detail.fitment`,
+// with no subscriptions. It also sells to the trade: repair shops and fleets apply
+// for a trade account and, once approved, pay 25% less. Each part lists the vehicles it fits (`detail.fitment`,
 // rows against src/storefront/vehicles.ts), so a shopper who picks a vehicle sees
 // what fits it. Every name, part, part number and line of copy was written for this
 // store, and its part brands (Torqline, Haltmark, Voltaro, Lumvane) are made up; the
@@ -32,6 +33,10 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
+import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
+import { WHOLESALE_GROUP } from '../b2b/settings.ts'
+import type { TradeSettings } from '../b2b/settings.ts'
 import type { StoreCampaign } from './campaigns.ts'
 import type { InstallContext, SnapshotCollection } from './demoStores/types.ts'
 import type { Fitment, FitmentRow } from './fitment.ts'
@@ -828,6 +833,115 @@ export function torqlineCollections(ctx: InstallContext): SnapshotCollection[] {
     updatedAt: TORQLINE_SEEDED_AT,
     description: COLLECTION_DESCRIPTIONS[title],
   }))
+}
+
+// ── Trade accounts ───────────────────────────────────────────────────────────
+// Torqline also sells to repair shops, mobile mechanics and fleets. A business applies
+// on the storefront; once approved it is in the Wholesale customer group and pays 25%
+// less (its price list is built in demoStores/torqline.ts, which knows the store it is
+// installed in), orders by part number on Quick order, and can pay by bank transfer.
+// Five made-up applications: two waiting, one waiting on the applicant, one approved
+// and one rejected. The rules are in src/b2b/.
+
+export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
+  enabled: true,
+  // A parts store for everyone that also sells to the trade: every shopper sees prices.
+  access: 'everyone',
+  defaultGroup: WHOLESALE_GROUP,
+  requiredFields: ['phone', 'taxId'],
+  terms: {
+    version: '2026-12',
+    text: 'Trade accounts are for businesses that fit or resell parts: repair shops, mobile mechanics, fleets and parts counters. Trade prices apply to orders placed while signed in to an approved account. The smallest trade order is $300. Orders ship once payment has arrived, by card or bank transfer. Unopened parts can be returned within 30 days. We may close a trade account that is no longer used for a business.',
+  },
+  notify: true,
+  reapply: { when: 'after-days', days: 30 },
+  minOrder: 300,
+  bankTransfer: true,
+}
+
+/** What the Wholesale group gets off, as the store's trade price list has it. */
+export const TORQLINE_TRADE_DISCOUNT_PCT = 25
+
+/** The approved trade buyer: a tire and brake shop. Never the checkout's sample shopper: every test payment signs the tab in as that one. */
+export const TORQLINE_TRADE_BUYER_EMAIL = 'nina.kowalski@example.com'
+
+/** The first application still waiting for the team: the one a walkthrough of the admin opens. */
+export const TORQLINE_TRADE_PENDING_ID = 'ta-4001'
+
+/** Who at Torqline reviewed the seeded applications. */
+const TRADE_REVIEWER = 'Dana Whitlock'
+
+const TRADE_APPLICANTS: Record<'repair' | 'fleet' | 'mobile' | 'tire' | 'reseller', ApplicationInput> = {
+  repair: {
+    applicant: { email: 'elena.vargas@example.com', firstName: 'Elena', lastName: 'Vargas', phone: '+1 520 555 0147' },
+    business: { legalName: 'Vargas Auto Repair LLC', tradingName: 'Vargas Auto Repair', type: 'company', industry: 'Independent repair shop', website: 'https://vargasautorepair.example', taxId: '86-5550147' },
+    address: { line1: '3410 East Speedway Boulevard', city: 'Tucson', region: 'AZ', postalCode: '85716', country: 'United States' },
+    expectedMonthlySpend: 'About $2,500',
+    notes: 'Four bays and three technicians. We go through brake pads, rotors and oil filters every week and want one supplier for them.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  fleet: {
+    applicant: { email: 'tom.becker@example.com', firstName: 'Tom', lastName: 'Becker', phone: '+1 414 555 0126' },
+    business: { legalName: 'Lakeshore Delivery Co.', tradingName: 'Lakeshore Delivery', type: 'company', industry: 'Fleet operator', website: 'https://lakeshoredelivery.example', taxId: '39-5550126' },
+    address: { line1: '880 South Harbor Drive', city: 'Milwaukee', region: 'WI', postalCode: '53204', country: 'United States' },
+    expectedMonthlySpend: 'About $6,000',
+    notes: 'We run 60 pickups and vans and service them in our own workshop. Orders would go on a purchase order each month.',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+  mobile: {
+    applicant: { email: 'jamal.carter@example.com', firstName: 'Jamal', lastName: 'Carter', phone: '+1 404 555 0163' },
+    business: { legalName: 'Carter Mobile Mechanics', tradingName: 'Carter Mobile Mechanics', type: 'sole-trader', industry: 'Mobile mechanic', website: '', taxId: '58-5550163' },
+    address: { line1: '215 Edgewood Avenue', city: 'Atlanta', region: 'GA', postalCode: '30303', country: 'United States' },
+    expectedMonthlySpend: 'About $900',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  tire: {
+    applicant: { email: TORQLINE_TRADE_BUYER_EMAIL, firstName: 'Nina', lastName: 'Kowalski', phone: '+1 614 555 0192' },
+    business: { legalName: 'Northside Tire & Brake Inc.', tradingName: 'Northside Tire & Brake', type: 'company', industry: 'Tire and brake shop', website: 'https://northsidetirebrake.example', taxId: '31-5550192' },
+    address: { line1: '4725 North High Street', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States' },
+    expectedMonthlySpend: 'About $4,000',
+    notes: 'Two shops in Columbus. Mostly brakes, wipers and batteries, ordered a couple of times a week.',
+    termsAccepted: true,
+    marketingConsent: true,
+  },
+  reseller: {
+    applicant: { email: 'greg.lawson@example.com', firstName: 'Greg', lastName: 'Lawson', phone: '+1 702 555 0118' },
+    business: { legalName: 'Bargain Bay Parts', tradingName: 'Bargain Bay Parts', type: 'sole-trader', industry: 'Online reseller', website: '', taxId: '88-5550118' },
+    address: { line1: '1900 Industrial Road, Unit 12', city: 'Las Vegas', region: 'NV', postalCode: '89102', country: 'United States' },
+    expectedMonthlySpend: 'About $10,000',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+}
+
+/**
+ * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
+ * first: a repair shop and a fleet waiting, a mobile mechanic asked a question, a tire
+ * and brake shop approved, and an online reseller rejected without sharing why. Each
+ * is made with the rules themselves, so its timeline reads as if it had happened.
+ */
+export function torqlineTradeApplications(today: string): TradeApplication[] {
+  const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
+    submit(TRADE_APPLICANTS[who], { id: `ta-${4000 + n}`, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  return [
+    applied(1, 'repair', 1, '16:10'),
+    applied(2, 'fleet', 2, '11:25'),
+    requestInfo(applied(3, 'mobile', 6, '19:05'), 'Thanks for applying. Which address should orders ship to: your home base, or the supplier counter you collect from?', TRADE_REVIEWER, at(5, '09:40')),
+    approve(applied(4, 'tire', 26, '10:30'), {
+      group: WHOLESALE_GROUP,
+      message: 'Welcome to Torqline trade. Your trade prices show as soon as you sign in, and Quick order lists every part number.',
+      note: 'Both shops checked against the state business register.',
+    }, TRADE_REVIEWER, at(24, '08:45')),
+    reject(applied(5, 'reseller', 14, '13:50'), {
+      reason: 'Could not verify the business',
+      message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
+      shareReason: false,
+    }, TRADE_REVIEWER, at(12, '15:20')),
+  ]
 }
 
 // ── Campaigns ────────────────────────────────────────────────────────────────

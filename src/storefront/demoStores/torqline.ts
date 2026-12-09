@@ -1,14 +1,17 @@
 // The Torqline Auto Parts (demo) store as a blueprint: an auto parts store in US
-// dollars, with vehicle fitment, part numbers, specifications and no subscriptions.
+// dollars, with vehicle fitment, part numbers, specifications, trade accounts for
+// repair shops and fleets, and no subscriptions.
 // Its data is in src/storefront/torqlineDemo.ts, built from the install context, so on
 // its home channel it has ids 4001-4021 and installed in another store it has that
 // store's ids, channel and domain, and every link follows them.
 
 import {
   TORQLINE_ADMIN, TORQLINE_BLOG_SEO, TORQLINE_CHANNEL, TORQLINE_CHATBOT, TORQLINE_CHROME, TORQLINE_CONVERSATIONS,
-  TORQLINE_PHOTO_DIR, TORQLINE_SEEDED_AT, TORQLINE_THEME_STYLES, torqlineCampaigns, torqlineCollections, torqlineContent,
-  torqlineMenus, torqlineMerchandising, torqlineProducts, torqlineThemeTemplates,
+  TORQLINE_PHOTO_DIR, TORQLINE_SEEDED_AT, TORQLINE_THEME_STYLES, TORQLINE_TRADE_DISCOUNT_PCT, TORQLINE_TRADE_SETTINGS,
+  torqlineCampaigns, torqlineCollections, torqlineContent, torqlineMenus, torqlineMerchandising, torqlineProducts,
+  torqlineThemeTemplates, torqlineTradeApplications,
 } from '../torqlineDemo.ts'
+import { WHOLESALE_GROUP, copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
 import type { DemoStoreBlueprint } from './types.ts'
 
@@ -42,6 +45,7 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
   packShot: { shape: 'box' },
   build(ctx) {
     const currency = TORQLINE_CHANNEL.webStore!.currency!
+    const products = torqlineProducts(ctx)
     return {
       theme: {
         id: `theme-${ctx.prefix}`,
@@ -53,7 +57,7 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
       },
       // No locale: prices read "$54.99", and receipts keep US dates.
       market: { currency },
-      products: torqlineProducts(ctx),
+      products,
       collections: torqlineCollections(ctx),
       chrome: TORQLINE_CHROME,
       menus: torqlineMenus(ctx),
@@ -67,9 +71,31 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
       // Delivery only: the store has no shop to collect from. The order keeps the address
       // typed at checkout, so the shopper's order page and the admin order show it.
       checkout: { ...checkoutProfile(currency), keepsAddress: true, pickup: false },
+      trade: {
+        settings: copySettings(TORQLINE_TRADE_SETTINGS),
+        // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.
+        priceLists: [{
+          id: ctx.ids.product(1),
+          title: 'Wholesale pricing',
+          description: `What approved trade accounts pay: ${TORQLINE_TRADE_DISCOUNT_PCT}% less than the store price.`,
+          salesChannel: ctx.channelName,
+          channelId: ctx.channelId,
+          audienceAttribute: 'Customer Group',
+          audienceOperator: 'Equal',
+          audienceValue: WHOLESALE_GROUP,
+          startDate: '2026-01-01',
+          startTime: '00:00',
+          endDate: '',
+          endTime: '',
+          adjustment: 'Decrease',
+          percentage: TORQLINE_TRADE_DISCOUNT_PCT,
+          productCount: products.length,
+          status: 'Active',
+        }],
+      },
     }
   },
-  history() {
-    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS }
+  history(ctx) {
+    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS, tradeApplications: torqlineTradeApplications(ctx.today) }
   },
 }

@@ -7,6 +7,7 @@ import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tok
 import AppBar from '@/components/layout/AppBar.vue'
 import MpDaVinciBot from '@/components/MpDaVinciBot.vue'
 import MpToastStack from '@/components/MpToastStack.vue'
+import DemoTourHost from '@/components/tour/DemoTourHost.vue'
 import {
   useAppTheme,
   applySidebarTheme,
@@ -284,6 +285,9 @@ const copilotDrawerWidth = computed(() => {
 
     <!-- Shared toast stack (WP-C1) — mounted once, Teleports to body itself. -->
     <MpToastStack />
+
+    <!-- The guided tour's card (a `?tour=` link): on every page, the storefront included. -->
+    <DemoTourHost />
   </v-app>
 </template>
 

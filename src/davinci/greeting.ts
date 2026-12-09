@@ -7,6 +7,14 @@ export function greetingFor(firstName: string): string {
   return `Hi ${firstName} — welcome to Maropost. I'm Da Vinci, how can I help you?`
 }
 
+/**
+ * The greeting on a tour link (`?tour=b2b`): the same welcome, then the tour by its name
+ * ("B2B tour"), which the page offers on a button under it. Always said live.
+ */
+export function tourGreetingFor(firstName: string, tourName: string): string {
+  return `Hi ${firstName} — welcome to Maropost. I'm Da Vinci. I've set up a short ${tourName} for you. Start it whenever you're ready.`
+}
+
 /** The greeting for a visitor without a name, and the one that is recorded. */
 export const GUEST_GREETING = greetingFor('there')
 

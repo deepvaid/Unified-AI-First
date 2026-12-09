@@ -78,6 +78,25 @@ export function quickOrderRows<P extends OrderableProduct>(products: readonly P[
   })
 }
 
+/** A SKU or part number as it is compared: "tq brk 4471" finds "TQ-BRK-4471". */
+const plainCode = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The rows a buyer is looking for: those whose SKU holds what was typed (case,
+ * spaces and dashes aside), or whose name and option hold every word of it.
+ * Every row while nothing is typed.
+ */
+export function findQuickOrderRows<R extends Pick<QuickOrderRow, 'name' | 'variantTitle' | 'sku'>>(rows: readonly R[], typed: string): R[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return [...rows]
+  const code = plainCode(typed)
+  return rows.filter((row) => {
+    if (code && plainCode(row.sku).includes(code)) return true
+    const text = `${row.name} ${row.variantTitle}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+}
+
 // ── Order again ──────────────────────────────────────────────────────────────
 
 /** The fields these rules read from a past order's line. A commerce `OrderLineItem` satisfies it. */

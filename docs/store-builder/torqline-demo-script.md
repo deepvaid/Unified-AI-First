@@ -44,6 +44,24 @@ to a part, and the store follows at once.
 | 15 | Admin, Merchandising | Open **Merchandising** for the store: **Synonyms**, **Redirects**, **Pinning**. | "The rules behind search: 'disc' finds the rotors, 'returns' opens the refund policy, and an oil change search leads with oil and filters." |
 | 16 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Northfold**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store. Apply Northfold and this store sells clothing, with sizes and a size guide; orders stay. Restore puts everything back for the next demo: Torqline's look, the battery's fitment, the campaign, the rules. The shopper's vehicle is forgotten too." |
 
+## Trade accounts (B2B)
+
+The store also sells to repair shops and fleets. The quickest way to show it is the guided tour: open
+`/?tour=b2b` (add `&name=Sam` for a personal link), give a name, and follow the card through seven
+steps. By hand, the same story:
+
+| # | Where | Do | Say |
+|---|---|---|---|
+| T1 | Store, footer | Press **Trade accounts**. | "A business applies here: who they are, their tax ID, where to ship." |
+| T2 | Admin, CDP › Wholesale Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
+| T3 | Store, account | Sign in as `nina.kowalski@example.com` (any six digits as the code), an approved account. | "Every page now shows the trade price beside the usual one." |
+| T4 | Store, **Quick order** | Type `tq brk` in the field, then quantities. | "A whole order on one page, found by part number. Trade orders start at $300." |
+| T5 | Store, checkout | Type a PO number, choose **Bank transfer**, place the order. | "Their own purchase order number, and payment by bank transfer." |
+| T6 | Admin, Commerce › Orders | Open the new order. | "It arrives tagged Wholesale with the PO number, beside every other channel's orders." |
+
+Seeded: two applications waiting (a repair shop, a fleet), one asked a question, one approved
+(Northside Tire & Brake), one rejected. **Restore original store** puts them back.
+
 ## More to show if they ask
 
 - **Universal fit:** motor oil, brake fluid, the tire gauge and the jump starter fit any vehicle, and
