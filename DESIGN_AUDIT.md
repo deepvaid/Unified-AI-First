@@ -5067,3 +5067,21 @@ looks.
 - **Fix, found while filming:** Da Vinci said "Revenue is down 0 percent this week" when the week was
   0.3% down, because the spoken line rounds to whole percent. A change that rounds to nothing is now said
   as "about level with last week". The written reply keeps its one decimal.
+
+## Guided tours for Profit, Marketplaces and Subscriptions — 2026-12-09
+
+- **Tours are data.** A step in `src/tour/tour.ts` now carries the route it opens (`to`: name, params,
+  query) and, by name, a set-up (`TourSetup`) or a resolver (`TourResolver`) that
+  `src/stores/useDemoTour.ts` implements. **Removed (breaking):** `TourPage` and `TourStep.page`.
+  `Tour.channelId` is optional (a tour of the admin alone has no store); `Tour.shopper` names who
+  `signInSubscriber` signs in. `allTours()` lists them. The B2B tour's steps, words and behaviour are
+  unchanged.
+- **Three new tours**, offered by `?tour=profit`, `?tour=marketplaces` and `?tour=subscriptions` like
+  the B2B one. Profit (5 steps, admin only) fills sample operating costs and a tax rate only when the
+  account has entered none, and says so. Marketplaces (5) and Subscriptions (6) say on the card when
+  the listing or the renewal a step points at was already fixed in this browser.
+- **Pages that take a view from the address:** Analytics › Profit reads `?by=channel|location`;
+  Subscribers reads `?tab=failed`; a marketplace channel now follows `?tab=` while it is open (it read
+  it once). Switching views on the page still leaves the address alone.
+- **Rule for a step's route:** the account is always added; the tour's store is added on a Storefront
+  step only. An admin step that needs a channel names it in its own `params`.

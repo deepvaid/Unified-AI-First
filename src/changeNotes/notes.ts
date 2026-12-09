@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'tours-profit-marketplaces-subscriptions',
+    date: '2026-12-09',
+    title: 'Guided tours for Profit, Marketplaces and Subscriptions',
+    body: 'Three more tours work like the B2B one: add ?tour=profit, ?tour=marketplaces or ?tour=subscriptions to the link and Da Vinci offers it, then a card leads through five or six steps. Profit goes from the statement to net income, by sales channel and by location; Marketplaces fixes a rejected eBay listing and connects another marketplace; Subscriptions goes from the starter kit to a failed renewal and the shopper’s account page.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience', query: { tour: 'profit' } },
+  },
+  {
     id: 'first-screen-redesign',
     date: '2026-12-09',
     title: 'The first screen has a new look',

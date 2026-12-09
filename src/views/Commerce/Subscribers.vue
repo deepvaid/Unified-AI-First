@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
@@ -50,6 +50,11 @@ function price(contract: SubscriptionContract): string {
 // reason (a declined card, or a product out of stock or no longer sold), so its tab says what it holds.
 const TAB_LABELS: Partial<Record<ContractStatus, string>> = { 'Payment failed': 'Failed renewals' }
 const activeTab = ref('all')
+// A link can open the failed renewals (?tab=failed), as the guided tour does; switching tabs here leaves
+// the address alone.
+watch(() => route.query.tab, (tab) => {
+  if (tab === 'failed') activeTab.value = 'Payment failed'
+}, { immediate: true })
 const counts = computed(() => statusCounts(subscriptions.contracts))
 const tabs = computed(() => [
   { label: 'All', key: 'all', count: subscriptions.contracts.length },

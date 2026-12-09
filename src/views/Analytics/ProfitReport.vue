@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
@@ -50,6 +51,13 @@ const SCOPES = computed(() => [
   { value: 'location', label: 'Locations' },
 ])
 const scope = ref<string | null>('whole')
+// A link can open a split (?by=channel, ?by=location), as the guided tour's steps do, and a link that
+// drops it again goes back to the whole business; choosing a scope here leaves the address alone.
+const route = useRoute()
+watch(() => route.query.by, (by, was) => {
+  if (by === 'channel' || by === 'location') scope.value = by
+  else if (was === 'channel' || was === 'location') scope.value = 'whole'
+}, { immediate: true })
 const split = computed<SplitBy | null>(() => (scope.value === 'channel' || scope.value === 'location' ? scope.value : null))
 const groups = computed(() => (split.value ? profit.groupsFor(window.value, split.value) : []))
 
