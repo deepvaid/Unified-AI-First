@@ -5005,3 +5005,35 @@ first screen (PR #67) let a visitor start with the name field empty.
   name on the guided setup paths, and is still the trimmed stopgap.
 - **Open:** a fresh voice key. With it, Da Vinci's own voice says the name, and the clip can be
   recorded properly (`scripts/bake-greeting.mjs`).
+
+## A guided B2B tour, and trade accounts on the parts store — 2026-12-09
+
+Asked for as a link that can go to a customer interested in the wholesale side.
+
+- **New: a guided tour.** `?tour=b2b` on the link (with `&name=` for a personal one) offers the B2B
+  tour: Da Vinci's greeting names it, and one button under the greeting starts it in place of the four
+  starter prompts. A card then leads through seven steps on Torqline Auto Parts (demo), crossing between
+  the storefront and the admin: the store, the trade application, the approval, trade prices, Quick
+  order, checkout with a PO number and bank transfer, and the order in Commerce. Rules in
+  `src/tour/tour.ts` (`npm run test:tour`), the app's side in `src/stores/useDemoTour.ts`, kept for the
+  tab under `mp_demo_tour`.
+- **New components (Product/Tour):** `DemoTourCard` (presentational: `mode` offer | step | closing,
+  shrinks to a pill) and `DemoTourHost` (docks it at the bottom start of the page's own area, at the end
+  on a store's checkout; mounted once in `App.vue`). Not modal; a step change is announced politely.
+  Sized on `component.coachmark.*`; no new tokens.
+- **What the tour does for the visitor, and says on the card:** it signs them in on the store as an
+  approved trade buyer (the seeded one, unless they approved their own application), and puts a sample
+  order in an empty cart before the checkout. An application the visitor sent is the one the admin step
+  opens.
+- **Torqline takes trade accounts.** Settings (everyone sees prices, $300 minimum, bank transfer), a
+  Wholesale price list at 25% off, five seeded applications (`ta-4001` to `ta-4005`). The store's
+  `seedVersion` is unchanged: trade settings, applications and price lists are seeded apart from the
+  catalogue, so they reach a browser that saved the store without resetting what it changed.
+- **Quick order finds a row.** A field above the table narrows it to a SKU ("part number" on a store
+  whose parts list vehicles) or a name; `findQuickOrderRows` in `src/b2b/ordering.ts`. On every store
+  with trade accounts. Quantities typed on a hidden row still count.
+- **Tests changed:** three trade tests that said only Vitaheal and Hallonvik take trade accounts now
+  count Torqline; a theme-swap test uses Lumos as the store without trade accounts.
+- **Known limits:** the tour's store sells car and truck parts in US dollars. A reload in the middle of
+  a step keeps the step but not the card's note. Da Vinci itself has no B2B answer of its own; those
+  questions still go to the AI service.

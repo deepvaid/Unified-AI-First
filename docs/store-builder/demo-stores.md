@@ -374,7 +374,7 @@ seed (not of the showcase store as it is now):
 - its chatbot settings and the assistant profile the chatbot answers with;
 - its subscription plans, size charts and checkout profile;
 - its trade account settings and the price lists that give a customer group its prices (Vitaheal,
-  and Hallonvik, which has settings and no price list: `StoreSnapshot.trade`);
+  Torqline, and Hallonvik, which has settings and no price list: `StoreSnapshot.trade`);
 - its currency and locale.
 
 Do not confuse the library with the store's own themes. The **Themes installed** table on a

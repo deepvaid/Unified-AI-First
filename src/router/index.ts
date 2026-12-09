@@ -4,6 +4,8 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
 import { useUserProfile } from '@/stores/useUserProfile'
+import { useDemoTourStore } from '@/stores/useDemoTour'
+import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { scrollBehavior } from './scroll'
 
@@ -557,13 +559,21 @@ const router = createRouter({
 // A personal link: `?name=Sarah` on the address a visitor opens, on any page, says who they are. It is
 // read once, on the way in, and dropped from the address (the first navigation replaces the entry), so
 // a forwarded link does not carry the name. Only a real name is kept: see src/visitor/visitorName.ts.
+//
+// A tour link: `?tour=b2b` offers that guided tour (src/tour/tour.ts) in this tab, and is dropped from
+// the address the same way. It is read on any link, so the What's new page can offer the tour too. A
+// tour the app does not have is ignored.
 router.beforeEach((to, from) => {
-  if (from !== START_LOCATION || !('name' in to.query)) return true
+  const arriving = from === START_LOCATION && 'name' in to.query
+  if (!arriving && !('tour' in to.query)) return true
   const given = Array.isArray(to.query.name) ? to.query.name[0] : to.query.name
-  if (typeof given === 'string') useUserProfile().setName(given)
+  if (arriving && typeof given === 'string') useUserProfile().setName(given)
+  const tour = tourFromQuery(to.query.tour)
+  if (tour) useDemoTourStore().offer(tour)
   const query = { ...to.query }
-  delete query.name
-  return { path: to.path, query, hash: to.hash, replace: true }
+  if (arriving) delete query.name
+  delete query.tour
+  return { path: to.path, query, hash: to.hash, replace: from === START_LOCATION }
 })
 
 router.beforeEach((to) => {
