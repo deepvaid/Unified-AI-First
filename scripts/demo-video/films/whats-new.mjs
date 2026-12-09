@@ -1,8 +1,11 @@
 /**
- * What is new in the prototype, end to end, in one narrated film: the link's first screen,
- * the Profit report, marketplaces, subscriptions, and B2B ordering as the guided tour
- * (`?tour=b2b`) leads through it on the parts store. About seven minutes. The films
- * `subscriptions`, `trade`, `hallonvik` and `marketplace` stay the reference for each flow.
+ * What is new in the prototype, end to end, in one narrated film: profit on the dashboard,
+ * each cost as a share of revenue, the Profit report's Overview and percentages, the menu
+ * with B2B under Commerce, Live View's map, Da Vinci taking you to any page, and the guided
+ * tours for Marketplaces, Subscriptions and Profit. About six minutes. The film before this
+ * one (the link, Profit, marketplaces, subscriptions and the B2B tour) is in git history;
+ * the films `subscriptions`, `trade`, `hallonvik` and `marketplace` stay the reference for
+ * each flow.
  * `npm run demo:film -- --film=whats-new` (after `npm run build`; the voice needs
  * GEMINI_API_KEY, `--silent` films it without).
  */
@@ -10,58 +13,48 @@ const FAST = process.argv.includes('--fast')
 
 /** What the film says, in order. A line's number here is its number for `--revoice`. */
 export const narration = {
-  intro: 'Here is what is new in the Maropost prototype this week. Five changes, shown end to end, in about seven minutes.',
-  link: 'First, the link. It now opens on a short welcome that asks who you are.',
-  linkName: 'On a personal link, the name is already filled in. Change it, and Da Vinci uses the name you give.',
-  greet: 'Choose Talk to Da Vinci, and it greets you by name, out loud.',
-  // What Da Vinci itself says on the page (src/davinci/greeting.ts), heard in the film as it is on the link.
-  daVinci: 'Hi Sarah — welcome to Maropost. I’m Da Vinci, how can I help you?',
-  ask: 'Ask it a question, by voice or by typing, and it answers from the store’s own numbers.',
-  profit: 'Second, a Profit report. It goes from revenue down to net income, with every cost on its own line.',
-  profitLine: 'Each line says where its figure comes from. Cost of goods uses your cost prices, and estimates the products that have none.',
-  profitCosts: 'Add what the business costs to run each month, and a tax rate, and the report reaches net income.',
-  profitChannels: 'Split it by sales channel to see what each one really earns: the online store, the marketplaces, and the shops.',
-  profitOne: 'Pick a channel, and its own statement opens underneath.',
-  profitStores: 'Or by location, store by store.',
-  profitPeriod: 'And compare this period with the one before.',
-  marketplaces: 'Third, marketplaces. Amazon and eBay are sales channels now, with their listings, orders and sync activity in one place.',
-  mpFix: 'When a marketplace rejects a listing, Maropost says what to fix. One click sends them again.',
-  mpOrders: 'Tracking goes back to the marketplace, returns come in, and its orders are Maropost orders.',
-  mpConnect: 'Connecting another marketplace takes a minute, through Marketplace Maximizer.',
-  mpDone: 'Walmart is now a sales channel, syncing its first listings.',
-  subShop: 'Fourth, subscriptions. A shopper subscribes on the store. Here, a starter kit that renews as refills.',
-  subCart: 'The cart and the checkout say what each later delivery sends and costs, before the shopper agrees.',
-  subscribers: 'The merchant sees every subscriber, and each renewal that failed, with the reason.',
-  subFix: 'This one failed because a refill is out of stock. Swap the product, retry the renewal, and the subscription is active again.',
-  shopper: 'On the store, shoppers manage their own subscription. They can skip a delivery, pause, or change the plan.',
-  tour: 'And fifth, B2B ordering, with a guided tour you can send to a customer. Da Vinci offers it, and one click starts it.',
-  store: 'The parts store sells to shoppers, and to repair shops and fleets at their own prices.',
-  apply: 'A business applies for a trade account on the store, with its tax number and delivery address.',
-  applySend: 'It accepts the trade terms and sends the form. The store says the application is in review.',
-  approve: 'The application lands in the admin. Approving it puts the business in a customer group, with its own price list.',
-  prices: 'Back on the store, an approved account sees its trade price on every page, beside the usual one.',
-  pricesList: 'In every list, in search, and in the cart.',
-  quickOrder: 'Quick order is a whole order on one page. Type a part number to find it, then the quantities.',
-  quickMin: 'Trade orders have a minimum. The page says how much is still missing, until the order passes it.',
-  checkout: 'At checkout, the buyer adds a purchase order number, and can pay by bank transfer.',
-  order: 'The order arrives in Commerce, tagged Wholesale, with the purchase order number on it.',
-  priceList: 'The discount comes from a price list for the Wholesale group, which the merchant can change at any time.',
-  close: 'All of this is listed under What’s new, in the user menu, and it is live on the main link today.',
+  intro: 'Here is what is new in the Maropost prototype since this morning. Six changes, shown end to end.',
+  dash: 'First, profit on the dashboard. Open Maropost, and the Overview now leads with profit for the month so far.',
+  attention: 'At the top, what needs attention: four products are running low on stock, and returning customers are spending more.',
+  kpis: 'Then net revenue, gross margin, contribution profit and returning-customer revenue, each against the same days last month.',
+  dollar: 'Second, where each dollar goes. Every cost is its own share of net revenue: goods, payment fees, marketplace fees, shipping and marketing.',
+  dollarLeft: 'What is left is contribution profit, before fixed costs and tax.',
+  category: 'Beside it, where the profit comes from, category by category, with each one’s margin.',
+  breakeven: 'Break-even shows how far the month has come against its fixed costs, and where it is on pace to finish.',
+  watch: 'And a watch list: low stock, slow stock, the refund rate, orders not yet sent, and what the ads bring back.',
+  widgets: 'These are ordinary dashboard widgets. Resize them, move them, remove them, or add them again.',
+  report: 'The Profit report now opens on the same view, with the month’s fixed costs one click away.',
+  statement: 'The statement has its own tab. Every line shows its amount and its share of revenue, down to net income as a margin.',
+  sample: 'Sample operating costs and a tax rate are already in, so net income shows on a first visit. Change them, or clear them.',
+  channels: 'By sales channel, each cost shows its share under its amount, so the channels compare at a glance.',
+  menu: 'Third, the menu. The products now run in the product order: Commerce, Retail, Marketing, Service, Merchandise, Maropay and Da Vinci AI.',
+  menuB2B: 'Commerce has its own B2B group: Wholesale Applications, with how many are waiting, and Price Lists. And each group in a menu shows its name.',
+  live: 'Fourth, Live View. Its map draws again, from outlines kept in the app, so it needs no outside map service.',
+  way: 'Fifth, Da Vinci takes you where you want to go. Ask in your own words.',
+  wayCard: 'It says where the page is, and offers a button. Nothing moves until you press it.',
+  wayDocked: 'The page opens with Da Vinci beside it, saying what the page is for.',
+  wayProfit: 'Ask again from there. Where do I see profit by channel? It points at Profit, and offers the Profit tour as well.',
+  wayTwo: 'When two pages fit what you asked, it offers both.',
+  tours: 'And sixth, three more guided tours. Ask Da Vinci to show you around, and it lists all four.',
+  mpStart: 'Here is the Marketplaces tour. A small card leads the way, page by page.',
+  mpIssue: 'eBay has rejected three listings, so the channel shows a sync issue.',
+  mpRetry: 'Each rejected listing says what to fix. Retry sends them to eBay again.',
+  mpOrders: 'Amazon’s orders arrive as Maropost orders. Tracking goes back, and returns come in.',
+  mpConnect: 'And another marketplace connects in a few steps, through Marketplace Maximizer.',
+  subAsk: 'Ask how subscriptions work, and Da Vinci offers the Subscriptions tour.',
+  subKit: 'It starts on the store: a starter kit sold on a plan, which renews as refills.',
+  subPlans: 'Then the plans behind it, and every subscriber, with the renewals that failed and why.',
+  subFix: 'A failed renewal opens with what went wrong, and what to do about it.',
+  subShopper: 'On the store, the shopper manages their own subscription: skip, pause, quantity and address.',
+  subSettings: 'And the merchant chooses what shoppers may change.',
+  profitTour: 'The Profit tour walks the report you saw earlier. Each tour has its own link, ready to send.',
+  close: 'All of this is listed under What’s new, in the user menu, and it is on the main link today.',
 }
 
 export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, say, said, card, click, type, moveTo, go, closeMessages, startFilming }) {
   const L = narration
-  const VITA = `/accounts/${ACCOUNT}/sales_channels/vitaheal-demo/storefront`
-  const TORQ = `/accounts/${ACCOUNT}/sales_channels/torqline-demo/storefront`
-  const CHANNELS = `/accounts/${ACCOUNT}/sales_channels`
-  const SUBSCRIBERS = `/commerce/${ACCOUNT}/subscriptions/subscribers`
-  const PO = 'PO-2026-204'
-  // A new business with an email no seed uses, so it applies from scratch.
-  const APPLICANT = {
-    email: 'owen.hartley@example.com', firstName: 'Owen', lastName: 'Hartley', phone: '+1 303 555 0148',
-    legalName: 'Hartley Motor Works LLC', tradingName: 'Hartley Motor Works', industry: 'Repair shop', taxId: '84-5550148',
-    street: '1820 Blake Street', city: 'Denver', region: 'CO', zip: '80202',
-  }
+  const DAVINCI = `/accounts/${ACCOUNT}/da-vinci/experience`
+  const PROFIT = `/accounts/${ACCOUNT}/analytics/profit`
 
   /** Waits until the window has stopped scrolling (a smooth scroll ends at its own pace). */
   const settle = () => page.evaluate(() => new Promise((resolve) => {
@@ -122,445 +115,466 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   }
   const button = (name, exact = true) => page.getByRole('button', { name, exact })
-  const tab = (name) => page.getByRole('tab', { name: new RegExp(`^${name}`) })
-  const field = (id) => page.locator(`#sf-ta-${id}`)
-  /** Opens a Vuetify select in a form drawer by its label and picks an option by its exact name. */
-  async function choose(label, option) {
-    await click(page.locator('.mp-form-drawer .v-select', { hasText: label }), 500)
-    await click(page.getByRole('option', { name: option, exact: true }), 700)
+  /** Only what is on screen: the docked Da Vinci drawer stays mounted (off-screen, inert) beside the full page. */
+  const seen = (selector) => page.locator(selector).filter({ visible: true })
+  /** Types a request to Da Vinci and sends it. */
+  async function ask(box, words) {
+    await type(box, words, 300)
+    await box.press('Enter')
   }
   /** The tour card's own buttons. */
   const tourButton = (name) => page.locator('.demo-tour-host').getByRole('button', { name, exact: true })
   /** The tour's next step, once the line being spoken has ended. */
-  async function nextStep(arrived) {
+  async function nextStep(arrived, label = 'Next') {
     await said(300)
     await hideCaption()
     await closeMessages()
-    await click(tourButton('Next'), 300)
+    await click(tourButton(label), 300)
     if (arrived) await arrived.waitFor()
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await pause(900)
   }
+  /** Closes Da Vinci's docked panel, if it is open: the tour's own card leads from here. */
+  async function closeDocked() {
+    // The drawer is always mounted; when it is put away it is off-screen and inert.
+    const close = page.locator('.dv-panel__icon-btn[aria-label="Close"]:not([inert] *)').filter({ visible: true })
+    if (await close.count()) await click(close.first(), 500)
+  }
+  /** Rests the pointer on the tour card's title, where the step is said. */
+  const atCard = () => pointAt(page.locator('.demo-tour__title'))
 
   return [
-    // ── The link ─────────────────────────────────────────────────────────
+    // ── Profit on the dashboard ──────────────────────────────────────────
     ['Title', async () => {
       // Da Vinci's voice has no service to ask while filming. The page is given quiet audio instead
       // (40 seconds of the stream it expects, longer than any scene stays), so it shows its words as it
-      // does while it speaks, and never reaches the microphone a recording browser does not have;
-      // the film's own sound carries them.
+      // does while it speaks, and never reaches the microphone a recording browser does not have.
       await page.route('**/api/tts', (route) => route.fulfill({ status: 200, contentType: 'audio/L16;rate=24000', body: Buffer.alloc(24000 * 2 * 40) }))
+      // After a greeting, Da Vinci listens. A recording browser has no microphone, and the page would say so in
+      // red; this one listens quietly and hears nothing, as a visitor's does while they type.
+      await page.context().addInitScript(() => {
+        class QuietRecognition {
+          start() { setTimeout(() => this.onaudiostart?.(), 50) }
+          stop() { this.onend?.() }
+          abort() { this.onerror?.({ error: 'aborted' }); this.onend?.() }
+        }
+        window.SpeechRecognition = QuietRecognition
+        window.webkitSpeechRecognition = QuietRecognition
+      })
       await page.goto(`${ORIGIN}/?name=Ross`)
       await page.waitForLoadState('networkidle')
       await page.getByPlaceholder('First name').waitFor()
-      await card('What’s new', 'The link, Profit, marketplaces, subscriptions and B2B ordering, end to end', 'Maropost prototype · 9 December')
+      await card('What’s new', 'Profit on the dashboard, each cost as a share of revenue, the menu, Live View, Da Vinci finding any page, and three more tours', 'Maropost prototype · 9 December, afternoon')
       await startFilming()
       await say('Merchant', L.intro, { caption: false })
       await pause(2500)
     }],
 
-    ['The link', async () => {
-      await say('Visitor', L.link, { caption: 'The link opens on a welcome that asks who you are' })
-      await rest(WIDTH / 2 + 420, HEIGHT / 2)
-      await pause(2600)
-      await say('Visitor', L.linkName, { caption: 'A personal link fills the name in; change it and Da Vinci follows' })
-      await pause(1800)
-      await type(page.getByPlaceholder('First name'), 'Sarah', 900)
-      await said(200)
-      await say('Visitor', L.greet, { caption: 'Talk to Da Vinci, and it greets you by name' })
-      await moveTo(page.locator('.dv-visitor-welcome__option--recommended'))
-      await said(200)
-      await click(page.locator('.dv-visitor-welcome__option--recommended'), 0)
-      await say('Visitor', L.daVinci, { caption: 'Da Vinci greets every visitor by name' })
-      await page.getByText('Hi Sarah — welcome to Maropost', { exact: false }).first().waitFor()
-      await rest(WIDTH / 2 + 320, HEIGHT / 2 + 60)
-      await said(300)
-    }],
-
-    ['Ask Da Vinci', async () => {
-      await say('Visitor', L.ask, { caption: 'Ask a question: it answers from the store’s own numbers' })
-      await click(page.getByRole('button', { name: /revenue this week/ }), 300)
-      await page.getByText(/^Revenue is (up|down)/).first().waitFor()
-      await rest()
-      await pause(4200)
-    }],
-
-    // ── Profit ───────────────────────────────────────────────────────────
-    ['Profit', async () => {
-      // The report opens on its Overview; this film shows the statement. A first visit already has the
-      // sample costs in, so they are cleared here for "Down to net income" to add them.
-      await visit(`/accounts/${ACCOUNT}/analytics/profit?tab=statement`)
-      await page.getByRole('heading', { name: 'Profit', exact: true }).first().waitFor()
-      await page.getByRole('button', { name: 'Clear', exact: true }).click()
-      await say('Merchant', L.profit, { caption: 'Profit: from revenue to net income' })
-      await pause(1200)
-      await show(page.locator('.profit-report__main'), 2800)
-    }],
-
-    ['Where a figure comes from', async () => {
-      await say('Merchant', L.profitLine, { caption: 'Each line says where its figure comes from' })
-      await click(button('Refine: Cost of goods'), 600)
-      await page.locator('.mp-form-drawer').getByText('how this figure is worked out', { exact: false }).waitFor()
-      await rest(WIDTH / 2 - 200, HEIGHT / 2)
-      await pause(4200)
-      await said(200)
-      await click(page.locator('.mp-form-drawer').getByRole('button', { name: 'Close', exact: true }).last(), 600)
-    }],
-
-    ['Down to net income', async () => {
-      await say('Merchant', L.profitCosts, { caption: 'Operating costs and a tax rate take it to net income' })
-      const sample = button('Fill sample figures')
-      await show(sample, 500)
-      await click(sample, 1200)
-      await closeMessages()
-      await pointAt(page.locator('.profit-statement__rows').getByText('Net income', { exact: true }).first())
-      await pause(3200)
-    }],
-
-    ['By channel and by store', async () => {
-      await said(200)
-      await toTop()
-      const scope = page.getByRole('group', { name: 'Show profit for' })
-      await say('Merchant', L.profitChannels, { caption: 'By sales channel: what each one really earns' })
-      await click(scope.getByRole('button', { name: 'Sales channels' }), 1200)
-      await pointAt(page.locator('main tbody tr').first().locator('td, th').first())
-      await pause(3600)
-      await say('Merchant', L.profitOne, { caption: 'Pick a channel for its own statement' })
-      await click(page.locator('main tbody tr', { hasText: 'Amazon' }).first().locator('td, th').first(), 900)
-      await show(page.locator('.profit-report__main'), 2400)
-      await said(200)
-      await toTop()
-      await say('Merchant', L.profitStores, { caption: 'By location, store by store' })
-      await click(scope.getByRole('button', { name: 'Locations' }), 1200)
-      await pointAt(page.locator('main tbody tr').first().locator('td, th').first())
+    ['Open Maropost', async () => {
+      await say('Merchant', L.dash, { caption: 'Profit leads the dashboard’s Overview' })
       await pause(1600)
-      await say('Merchant', L.profitPeriod, { caption: 'This period against the one before' })
-      await click(page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'Previous 30 days' }), 2400)
+      const open = page.locator('.dv-visitor-welcome__option:not(.dv-visitor-welcome__option--recommended)')
+      await moveTo(open)
+      await pause(600)
+      await click(open, 0)
+      await page.getByRole('heading', { name: 'Where each dollar goes' }).first().waitFor()
+      await rest()
+      await pause(1800)
     }],
 
-    // ── Marketplaces ─────────────────────────────────────────────────────
-    ['Marketplaces', async () => {
-      await visit(`${CHANNELS}?tab=marketplace`)
-      await page.getByText('Sync issue', { exact: true }).first().waitFor()
-      await say('Merchant', L.marketplaces, { caption: 'Amazon and eBay are sales channels' })
-      await rest()
+    ['What needs attention', async () => {
+      await say('Merchant', L.attention, { caption: 'What needs attention, first' })
+      await click(page.getByRole('button', { name: /things need your attention/ }), 600)
+      await pointAt(page.getByText(/products have under 10 days of stock/).first())
       await pause(2400)
-      await moveTo(page.getByText('Sync issue', { exact: true }).first())
-      await pause(2200)
-    }],
-
-    ['Fix a rejected listing', async () => {
-      await said(200)
-      await hideCaption()
-      await click(page.getByRole('link', { name: 'eBay', exact: true }), 600)
-      await page.getByRole('heading', { name: 'eBay', exact: true }).waitFor()
-      await say('Merchant', L.mpFix, { caption: 'A rejected listing says what to fix; Retry sends it again' })
-      await rest()
-      await pause(1600)
-      await click(button('Review listings'), 600)
-      await rest(WIDTH - 80, HEIGHT - 260)
-      await pause(3000)
-      await click(button('Retry 3 failed'), 400)
-      await rest()
-      await pause(3600)
-    }],
-
-    ['Orders, tracking and returns', async () => {
-      await visit(`${CHANNELS}/marketplace-amazon`, 600)
-      await page.getByRole('heading', { name: 'Amazon', exact: true }).waitFor()
-      await say('Merchant', L.mpOrders, { caption: 'Tracking out, returns in, and its orders are Maropost orders' })
-      await rest()
-      await pause(1600)
-      await click(tab('Fulfilment'), 2200)
-      await click(tab('Returns'), 2200)
-      await click(tab('Orders'), 2000)
-    }],
-
-    ['Connect another marketplace', async () => {
-      await visit(`${CHANNELS}?tab=marketplace`, 600)
-      await say('Merchant', L.mpConnect, { caption: 'Connect Walmart through Marketplace Maximizer' })
-      await click(button('Connect more marketplaces'), 600)
-      await click(page.getByRole('button', { name: /^Walmart US/ }), 1200)
-      await click(button('Continue to Cresco', false), 300)
-      await button('Continue').waitFor()
-      await rest()
-      await pause(1400)
-      await click(button('Continue'), 500)
-      await click(button('Connect Walmart account'), 1800)
-      await click(button('Continue'), 600)
-      await rest()
-      await pause(1200)
-      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }))
+      await pointAt(page.getByText(/Returning-customer revenue is up/).first())
       await pause(1600)
       await said(200)
-      await hideCaption()
-      await click(page.getByRole('button', { name: /^Send \d+ products/ }), 400)
-      await button('Return to Maropost').waitFor()
-      await pause(1400)
-      await click(button('Return to Maropost'), 400)
-      await page.getByRole('heading', { name: 'Walmart US', exact: true }).waitFor()
-      await say('Merchant', L.mpDone, { caption: 'Walmart US is a sales channel' })
-      await rest()
-      await pause(3600)
+      await click(page.getByRole('button', { name: /things need your attention/ }), 600)
     }],
 
-    // ── Subscriptions ────────────────────────────────────────────────────
-    ['A shopper subscribes', async () => {
-      await visit(VITA)
-      await say('Shopper', L.subShop, { caption: 'A shopper subscribes: a starter kit that renews as refills' })
-      await rest(WIDTH / 2, HEIGHT / 2)
-      await pause(1800)
-      await go(`${VITA}/products/unwind-starter-kit-2017`, 1200)
-      await page.locator('.sf-plans').waitFor()
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-      await pause(1400)
-      await show(page.locator('.sf-plans'), 900)
-      await pointAt(page.locator('.sf-plan__meta', { hasText: /^Renews as/ }))
-      await pause(3000)
+    ['The month so far', async () => {
+      await say('Merchant', L.kpis, { caption: 'Each figure against the same days last month' })
+      for (const name of ['Net revenue', 'Gross margin', 'Contribution profit', 'Returning-customer revenue']) {
+        await pointAt(page.locator('main').getByRole('heading', { name, exact: true }).first())
+        await pause(1100)
+      }
+      await pause(600)
     }],
 
-    ['The cart and the agreement', async () => {
+    ['Where each dollar goes', async () => {
+      const widget = page.locator('.v-card', { has: page.getByRole('heading', { name: 'Where each dollar goes' }) }).first()
       await said(200)
-      await hideCaption()
-      const add = page.locator('.sf-pm__add')
-      await show(add, 300)
-      await click(add, 600)
-      const viewCart = page.locator('.sf-pm__view-cart')
-      await viewCart.waitFor()
-      await click(viewCart, 0)
-      const recurring = page.locator('.sf-cart__recurring')
-      await recurring.waitFor()
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-      await say('Shopper', L.subCart, { caption: 'The cart and checkout say what later deliveries cost' })
-      await pointAt(recurring)
-      await pause(2800)
-      await click(page.getByRole('button', { name: 'Checkout', exact: true }), 0)
-      const consent = page.locator('.sf-co__consent label span').first()
-      await consent.waitFor()
-      await show(consent, 600)
-      await pointAt(consent)
-      await pause(2600)
-    }],
-
-    ['Failed renewals', async () => {
-      await visit(SUBSCRIBERS)
-      await page.getByRole('heading', { name: 'Subscribers' }).waitFor()
-      await say('Merchant', L.subscribers, { caption: 'Subscribers, and the renewals that failed' })
-      await rest()
-      await pause(1800)
-      await click(tab('Failed renewals'), 900)
-      await pointAt(page.locator('main tbody tr', { hasText: 'Noah Patel' }).getByText('Card declined'))
-      await pause(2200)
-    }],
-
-    ['Fix one', async () => {
-      await said(200)
-      await hideCaption()
-      await click(page.getByRole('link', { name: 'Maya Reyes' }), 0)
-      const onHold = page.getByText('The last renewal is on hold: out of stock', { exact: true })
-      await onHold.waitFor()
-      await say('Merchant', L.subFix, { caption: 'Out of stock: swap the product, then retry the renewal' })
-      await pointAt(onHold)
-      await pause(1800)
-      await click(page.locator('.mp-alert').getByRole('button', { name: 'Swap product', exact: true }), 600)
-      await choose('Each renewal sends', 'Clear Focus')
-      await choose('Variant', 'Refill')
-      await page.locator('.mp-form-drawer .mp-alert', { hasText: 'Each renewal sends' }).waitFor()
-      await pause(1200)
-      await click(page.locator('.mp-form-drawer').getByRole('button', { name: 'Swap product', exact: true }), 900)
-      await closeMessages()
-      await click(button('Retry renewal').first(), 500)
-      const dialog = page.getByRole('dialog')
-      await dialog.getByRole('button', { name: 'Retry renewal' }).waitFor()
-      await pause(1000)
-      await click(dialog.getByRole('button', { name: 'Retry renewal' }), 0)
-      await page.locator('.mp-toast').getByRole('button', { name: 'View order' }).waitFor()
-      await pointAt(page.locator('main .v-chip', { hasText: /^\s*Active\s*$/ }).first())
-      await pause(2400)
-    }],
-
-    ['The shopper’s account', async () => {
-      await said(300)
-      // Signed in as a subscriber, as the code sign-in would leave the tab.
-      await page.evaluate(() => {
-        document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('storefrontShopper').signIn('vitaheal-demo', 'henry.walsh@example.com')
-      })
-      await visit(`${VITA}/account`)
-      await page.locator('.sf-sub').first().waitFor()
-      await say('Shopper', L.shopper, { caption: 'Shoppers manage their own subscription' })
-      await showAt(page.locator('.sf-sub').first(), 110, 800)
-      await pointAt(page.locator('.sf-sub__dates'))
-      await pause(1800)
-      for (const name of ['Pause', 'Change quantity']) {
-        await moveTo(button(name))
+      await say('Merchant', L.dollar, { caption: 'Each cost as its own share of net revenue' })
+      await showAt(widget, 70, 600)
+      for (const name of ['Cost of goods', 'Payment fees', 'Marketplace fees', 'Shipping and packaging', 'Marketing']) {
+        await pointAt(widget.getByText(name, { exact: true }).first())
         await pause(900)
+      }
+      await said(200)
+      await say('Merchant', L.dollarLeft, { caption: 'What is left: contribution profit' })
+      await pointAt(widget.getByText('Left as contribution profit', { exact: true }))
+      await pause(2400)
+    }],
+
+    ['Where the profit comes from', async () => {
+      const widget = page.locator('.v-card', { has: page.getByRole('heading', { name: 'Where your profit comes from' }) }).first()
+      await said(200)
+      await say('Merchant', L.category, { caption: 'Gross profit and margin by category' })
+      await pointAt(widget.getByText('Electric Scooters', { exact: true }).first())
+      await pause(1400)
+      await pointAt(widget.getByText('Helmets', { exact: true }).first())
+      await pause(1600)
+    }],
+
+    ['Break-even and the watch list', async () => {
+      const breakeven = page.locator('.v-card', { has: page.getByRole('heading', { name: 'Break-even this month' }) }).first()
+      const watch = page.locator('.v-card', { has: page.getByRole('heading', { name: 'Watch list' }) }).first()
+      await said(200)
+      await say('Merchant', L.breakeven, { caption: 'Break-even against the month’s fixed costs' })
+      await showAt(breakeven, 90, 600)
+      await pointAt(breakeven.getByText('On pace to finish at', { exact: true }))
+      await pause(2400)
+      await say('Merchant', L.watch, { caption: 'A watch list: stock, refunds, orders and ads' })
+      for (const name of ['Low on stock', 'Slow stock', 'Refund rate', 'Orders overdue for dispatch', 'Marketing efficiency']) {
+        await pointAt(watch.getByText(name, { exact: true }).first())
+        await pause(900)
+      }
+    }],
+
+    ['Ordinary widgets', async () => {
+      await said(200)
+      await toTop()
+      await say('Merchant', L.widgets, { caption: 'Ordinary widgets: resize, move, remove, add' })
+      await click(button('Actions for Where each dollar goes'), 900)
+      await moveTo(page.getByRole('group', { name: 'Widget size' }))
+      await pause(1800)
+      await page.keyboard.press('Escape')
+      await rest()
+      await pause(1200)
+    }],
+
+    // ── The Profit report ────────────────────────────────────────────────
+    ['The Profit report', async () => {
+      await visit(PROFIT)
+      await page.getByRole('tab', { name: 'Overview', selected: true }).waitFor()
+      await say('Merchant', L.report, { caption: 'Profit opens on the same view' })
+      await pointAt(page.getByRole('button', { name: 'Edit fixed costs' }))
+      await pause(2600)
+    }],
+
+    ['Every line as a share', async () => {
+      await said(200)
+      await hideCaption()
+      await click(page.getByRole('tab', { name: 'Statement' }), 1200)
+      await say('Merchant', L.statement, { caption: 'Every line: its amount and its share of revenue' })
+      const rows = page.locator('.profit-statement__rows')
+      await showAt(rows, 120, 600)
+      await pointAt(rows.locator('.ps-row__share').nth(1))
+      await pause(1600)
+      const net = rows.locator('.ps-row__share').last()
+      await show(net, 400)
+      await pointAt(net)
+      await pause(2400)
+    }],
+
+    ['Sample costs', async () => {
+      await said(200)
+      await say('Merchant', L.sample, { caption: 'Sample costs and a tax rate are already in' })
+      const costs = page.getByRole('heading', { name: 'Monthly operating costs' })
+      await show(costs, 600)
+      await pointAt(costs)
+      await pause(1800)
+      await moveTo(button('Clear'))
+      await pause(1600)
+    }],
+
+    ['By sales channel', async () => {
+      await said(200)
+      await toTop()
+      await say('Merchant', L.channels, { caption: 'Each cost’s share, channel by channel' })
+      await click(page.getByRole('group', { name: 'Show profit for' }).getByRole('button', { name: 'Sales channels' }), 1200)
+      const amazon = page.locator('main tbody tr', { hasText: 'Amazon' }).first()
+      await showAt(amazon, 260, 600)
+      await pointAt(amazon.locator('td').nth(2))
+      await pause(2000)
+      await pointAt(page.locator('main tbody tr', { hasText: 'POS' }).first().locator('td').nth(2))
+      await pause(2000)
+    }],
+
+    // ── The menu ─────────────────────────────────────────────────────────
+    ['The menu', async () => {
+      await said(300)
+      await hideCaption()
+      await toTop()
+      await click(button('Expand sidebar'), 900)
+      await say('Merchant', L.menu, { caption: 'The menu, in the product order' })
+      const nav = page.getByRole('group', { name: 'Main navigation' })
+      for (const name of ['Commerce', 'Retail', 'Marketing', 'Service', 'Merchandise', 'Maropay', 'Da Vinci AI']) {
+        await pointAt(nav.getByRole('button', { name, exact: true }))
+        await pause(450)
       }
       await pause(800)
     }],
 
-    // ── B2B ordering ─────────────────────────────────────────────────────
-    ['The B2B tour', async () => {
-      // A tour link, opened inside the app: Da Vinci offers the tour under its greeting.
-      await visit(`/accounts/${ACCOUNT}/da-vinci/experience?tour=b2b`)
-      const start = page.getByRole('button', { name: 'Start the B2B tour' })
-      await start.waitFor()
-      // The earlier answer is still on the page: a new chat leaves the greeting and the offer.
-      await click(page.getByRole('button', { name: /new chat/i }).first(), 500)
+    ['B2B under Commerce', async () => {
+      await said(200)
+      const commerce = page.getByRole('group', { name: 'Main navigation' }).getByRole('button', { name: 'Commerce', exact: true })
+      await say('Merchant', L.menuB2B, { caption: 'B2B has its own place under Commerce' })
+      await click(commerce, 700)
+      // Straight across into the menu that opened: a pointer passing over another product opens that one instead.
+      const from = await commerce.boundingBox()
+      await page.mouse.move(from.x + from.width + 70, from.y + from.height / 2, { steps: FAST ? 2 : 15 })
+      const flyout = page.locator('.sidebar-expanded-flyout')
+      await pointAt(flyout.locator('.rail-flyout-subhead', { hasText: 'B2B' }))
+      await pause(1200)
+      await moveTo(flyout.locator('.rail-flyout-item', { hasText: 'Wholesale Applications' }))
+      await pause(1600)
+      await moveTo(flyout.locator('.rail-flyout-item', { hasText: 'Price Lists' }))
+      await pause(1200)
+      for (const name of ['Orders', 'Subscriptions', 'Promotions']) {
+        await pointAt(flyout.locator('.rail-flyout-subhead', { hasText: name }))
+        await pause(700)
+      }
+      await said(200)
+      await hideCaption()
+      await click(flyout.locator('.rail-flyout-item', { hasText: 'Wholesale Applications' }), 1400)
+      await page.getByRole('heading', { name: /Wholesale Applications/ }).first().waitFor()
+      await rest()
+      await pause(1600)
+      // Back to the narrow menu, as the rest of the film shows it.
+      await click(button('Collapse sidebar'), 600)
+    }],
+
+    // ── Live View ────────────────────────────────────────────────────────
+    ['Live View', async () => {
+      await visit(`/accounts/${ACCOUNT}/analytics/live_view`)
+      await page.locator('.leaflet-container').waitFor()
+      await say('Merchant', L.live, { caption: 'Live View’s map draws again' })
+      await showAt(page.getByRole('heading', { name: 'Sessions by location' }), 120, 800)
+      await moveTo(page.locator('.leaflet-container'))
+      await pause(1200)
+      await click(button('Zoom in'), 1400)
+      await click(button('Zoom out'), 1600)
+      await rest()
+    }],
+
+    // ── Da Vinci takes you there ─────────────────────────────────────────
+    ['Da Vinci takes you there', async () => {
+      await visit(DAVINCI)
+      const composer = page.getByPlaceholder('Message Da Vinci…')
+      await composer.waitFor()
+      await say('Visitor', L.way, { caption: 'Ask Da Vinci the way, in your own words' })
+      await pause(1200)
+      await ask(composer, 'take me to orders')
+      const open = seen('.dv-place-card').getByRole('button', { name: 'Open Sales Orders' })
+      await open.waitFor()
+      await said(200)
+      await say('Visitor', L.wayCard, { caption: 'Where the page is, and a button: nothing moves until you press it' })
+      await pointAt(seen('.dv-place-card').getByText('Commerce › Orders › Sales Orders').first())
+      await pause(2200)
+      await moveTo(open)
+      await said(200)
+      await hideCaption()
+      await click(open, 0)
+      await page.getByRole('heading', { name: 'Sales Orders' }).first().waitFor()
+      await pause(1200)
+      await say('Visitor', L.wayDocked, { caption: 'The page opens, with Da Vinci beside it' })
+      await pointAt(page.getByText(/^This is Sales Orders/).filter({ visible: true }).first())
+      await pause(2400)
+    }],
+
+    ['Ask again from there', async () => {
+      const docked = page.getByPlaceholder('Ask Da Vinci…')
+      await said(200)
+      await say('Visitor', L.wayProfit, { caption: '“Where do I see profit by channel?”' })
+      await ask(docked, 'where do I see profit by channel?')
+      const open = seen('.dv-place-card').getByRole('button', { name: 'Open Profit' }).last()
+      await open.waitFor()
+      await pause(800)
+      await moveTo(seen('.dv-place-card').getByRole('button', { name: 'Take the Profit tour' }).last())
+      await pause(1400)
+      await moveTo(open)
+      await said(200)
+      await hideCaption()
+      await click(open, 0)
+      await page.getByRole('heading', { name: 'Profit', exact: true }).first().waitFor()
+      await rest(WIDTH / 2, HEIGHT / 2)
+      await pause(1800)
+    }],
+
+    ['Two places', async () => {
+      const docked = page.getByPlaceholder('Ask Da Vinci…')
+      await say('Visitor', L.wayTwo, { caption: 'Two pages fit: it offers both' })
+      await ask(docked, 'take me to subscriptions')
+      const last = seen('.dv-place-card').last()
+      await last.getByRole('button', { name: 'Open Subscription plans' }).waitFor()
+      await pointAt(last.getByText('Subscribers', { exact: true }).first())
+      await pause(1400)
+      await pointAt(last.getByText('Subscription plans', { exact: true }).first())
+      await pause(2000)
+    }],
+
+    // ── Guided tours ─────────────────────────────────────────────────────
+    ['Show me around', async () => {
+      await visit(DAVINCI)
+      // The conversation so far is on the page too: a new chat starts it clean.
+      await click(page.getByRole('button', { name: /new chat/i }).first(), 600)
       await closeMessages()
-      await rest(WIDTH / 2 + 360, HEIGHT / 2)
-      await say('Visitor', L.tour, { caption: 'A link with ?tour=b2b offers a guided B2B tour' })
+      const composer = page.getByPlaceholder('Message Da Vinci…')
+      await say('Visitor', L.tours, { caption: 'Four guided tours, from Da Vinci' })
+      await ask(composer, 'Show me around')
+      const list = seen('.dv-tour-list')
+      await list.getByRole('button', { name: 'Start the Marketplaces tour' }).waitFor()
+      for (const name of ['B2B tour', 'Profit tour', 'Marketplaces tour', 'Subscriptions tour']) {
+        await pointAt(list.getByText(new RegExp(`^${name}`)).first())
+        await pause(700)
+      }
+      await pause(800)
+    }],
+
+    ['Marketplaces tour', async () => {
+      await said(200)
+      await hideCaption()
+      const start = seen('.dv-tour-list').getByRole('button', { name: 'Start the Marketplaces tour' })
+      await click(start, 300)
+      await page.locator('.demo-tour__card').waitFor()
+      await page.getByText('Sync issue', { exact: true }).first().waitFor()
+      await closeDocked()
+      await pause(900)
+      await say('Merchant', L.mpStart, { caption: 'The Marketplaces tour: a card leads the way' })
+      await atCard()
       await pause(2600)
+    }],
+
+    ['eBay’s sync issue', async () => {
+      await nextStep(page.getByRole('heading', { name: 'eBay', exact: true }))
+      await say('Merchant', L.mpIssue, { caption: 'eBay rejected three listings: a sync issue' })
+      await pointAt(page.locator('main').getByText('Sync issue', { exact: true }).first())
+      await pause(2600)
+    }],
+
+    ['Retry', async () => {
+      await nextStep(button('Retry 3 failed'))
+      await say('Merchant', L.mpRetry, { caption: 'What to fix, and Retry sends them again' })
+      await atCard()
+      await pause(1600)
+      await click(button('Retry 3 failed'), 400)
+      await rest()
+      await pause(2600)
+    }],
+
+    ['Amazon’s orders', async () => {
+      await nextStep(page.getByRole('heading', { name: 'Amazon', exact: true }))
+      await say('Merchant', L.mpOrders, { caption: 'Its orders are Maropost orders' })
+      await rest()
+      await pause(1400)
+      await moveTo(page.getByRole('tab', { name: /^Fulfilment/ }))
+      await pause(1000)
+      await moveTo(page.getByRole('tab', { name: /^Returns/ }))
+      await pause(1400)
+    }],
+
+    ['Connect another', async () => {
+      await nextStep(page.getByRole('heading', { name: 'Create sales channel' }))
+      await say('Merchant', L.mpConnect, { caption: 'Connect another marketplace' })
+      await moveTo(page.getByRole('button', { name: /^Walmart US/ }))
+      await pause(1200)
+      await moveTo(page.getByRole('button', { name: /^TikTok Shop US/ }))
+      await pause(1600)
+      await said(200)
+      await hideCaption()
+      await click(tourButton('Finish'), 1400)
+    }],
+
+    ['Da Vinci offers a tour', async () => {
+      await click(tourButton('Talk to Da Vinci'), 0)
+      const composer = page.getByPlaceholder('Message Da Vinci…')
+      await composer.waitFor()
+      await click(page.getByRole('button', { name: /new chat/i }).first(), 600)
+      await closeMessages()
+      await say('Visitor', L.subAsk, { caption: '“How do subscriptions work?”' })
+      await ask(composer, 'How do subscriptions work?')
+      const start = seen('.dv-tour-list').getByRole('button', { name: 'Start the Subscriptions tour' }).last()
+      await start.waitFor()
+      await pause(900)
       await moveTo(start)
       await said(200)
       await hideCaption()
       await click(start, 300)
-      await page.locator('.demo-tour__card').waitFor()
-      await pause(900)
-      await say('Shopper', L.store, { caption: 'One store for shoppers and the trade' })
-      await pointAt(page.locator('.demo-tour__title'))
-      await pause(3200)
-    }],
-
-    ['A business applies', async () => {
-      await nextStep(page.getByRole('heading', { name: 'Apply for a trade account' }))
-      await say('Buyer', L.apply, { caption: 'A repair shop applies for a trade account' })
-      await type(field('email'), APPLICANT.email, 200)
-      await type(field('firstName'), APPLICANT.firstName, 150)
-      await type(field('lastName'), APPLICANT.lastName, 150)
-      await type(field('phone'), APPLICANT.phone, 300)
-      await show(field('legalName'), 300)
-      await type(field('legalName'), APPLICANT.legalName, 150)
-      await field('businessType').selectOption({ index: 1 })
-      await type(field('taxId'), APPLICANT.taxId, 400)
-      await show(field('address-line1'), 300)
-      await type(field('address-line1'), APPLICANT.street, 150)
-      await type(field('address-city'), APPLICANT.city, 150)
-      await type(field('address-region'), APPLICANT.region, 150)
-      await type(field('address-postalCode'), APPLICANT.zip, 400)
-    }],
-
-    ['The terms, and sent', async () => {
-      await said(200)
-      await say('Buyer', L.applySend, { caption: 'Trade terms accepted, and the application is in review' })
-      const terms = field('terms')
-      await show(terms, 400)
-      await click(terms, 700)
-      await hideCaption()
-      await click(button('Send application'), 400)
-      await page.getByRole('heading', { name: /Application sent/i }).waitFor()
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-      await pause(2600)
-    }],
-
-    ['The team approves', async () => {
-      await nextStep(page.getByRole('heading', { name: /Hartley Motor Works/ }).first())
-      await say('Merchant', L.approve, { caption: 'Approving puts the business in a customer group' })
-      await pause(2400)
-      await click(button('Approve'), 500)
-      const dialog = page.locator('.mp-dialog__card', { hasText: 'Approve this application?' })
-      await dialog.getByText('25% off', { exact: false }).waitFor()
-      await pointAt(dialog.getByText('25% off', { exact: false }))
-      await pause(2600)
-      await said(200)
-      await click(dialog.getByRole('button', { name: 'Approve', exact: true }), 300)
-      await page.locator('main').getByText('Approved', { exact: true }).first().waitFor()
-      await pause(1400)
-    }],
-
-    ['Trade prices', async () => {
-      const usual = page.locator('s', { hasText: '$64.99' }).first()
-      await nextStep(usual)
-      await say('Buyer', L.prices, { caption: 'Trade prices on every page' })
-      await pointAt(usual)
-      await pause(3400)
-      await said(200)
-      await hideCaption()
-      await go(`${TORQ}/collections/brakes`, 1200)
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-      await say('Buyer', L.pricesList, { caption: 'In every list, in search and in the cart' })
-      await page.evaluate(() => window.scrollTo({ top: 320, behavior: 'smooth' }))
-      await settle()
-      await pointAt(page.locator('main s').first())
-      await pause(2400)
-    }],
-
-    ['Quick order', async () => {
-      await said(200)
-      await hideCaption()
-      // Back to the tour's own step: Next from "Trade prices" opens Quick order.
-      await click(tourButton('Next'), 300)
-      await page.getByRole('heading', { name: 'Quick order' }).waitFor()
+      await page.locator('.sf-plans').waitFor()
+      await closeDocked()
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await pause(900)
-      await say('Buyer', L.quickOrder, { caption: 'Quick order: a whole order by part number' })
-      await pause(1400)
-      await type(page.locator('#sf-qo-find'), 'tq brk', 900)
-      await pointAt(page.locator('.sf-qo__found'))
-      await pause(1400)
-      const quantities = page.locator('.sf-qo__qty')
-      await said(200)
-      await say('Buyer', L.quickMin, { caption: 'The minimum order, and how much is still missing' })
-      await type(quantities.nth(0), '1', 500)
-      const missing = page.locator('.sf-qo__min')
-      await missing.waitFor()
-      await show(missing, 300)
-      await pointAt(missing)
+    }],
+
+    ['The starter kit', async () => {
+      await say('Shopper', L.subKit, { caption: 'A starter kit sold on a plan' })
+      await show(page.locator('.sf-plans'), 600)
+      await pointAt(page.locator('.sf-plan__meta', { hasText: /^Renews as/ }).first())
       await pause(2600)
-      await show(quantities.nth(0), 300)
-      await type(quantities.nth(0), '6', 300)
-      await type(quantities.nth(1), '6', 600)
-      await missing.waitFor({ state: 'detached' })
-      await show(page.locator('.sf-qo__total'), 1600)
-      await said(200)
-      await hideCaption()
-      await click(page.getByRole('button', { name: 'Add to cart' }), 300)
-      await page.getByRole('button', { name: 'Checkout', exact: true }).waitFor()
-      await pause(1400)
     }],
 
-    ['Checkout', async () => {
-      await nextStep(page.locator('#sf-co-po'))
-      await say('Buyer', L.checkout, { caption: 'A PO number, and payment by bank transfer' })
-      await showAt(page.getByRole('heading', { name: 'Contact' }), 40, 800)
-      await type(page.locator('#sf-co-po'), PO, 1000)
-      const bank = page.locator('.sf-co__option-head', { hasText: 'Bank transfer' })
-      await show(bank, 600)
-      await click(bank, 1400)
-      await said(200)
-      await hideCaption()
-      const place = page.getByRole('button', { name: 'Place order' })
-      await show(place, 400)
-      await click(place, 300)
-      await page.locator('#sf-co-done').waitFor()
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-      await pause(2200)
-    }],
-
-    ['The order in Commerce', async () => {
-      await nextStep(page.locator('main').getByText(PO, { exact: true }).first())
-      await say('Merchant', L.order, { caption: 'The order, tagged Wholesale, with its PO number' })
-      await pointAt(page.locator('main').getByText(PO, { exact: true }).first())
+    ['Plans and failed renewals', async () => {
+      await nextStep(page.getByRole('heading', { name: /plans/i }).first())
+      await say('Merchant', L.subPlans, { caption: 'The plans, and the renewals that failed' })
+      await rest()
       await pause(2400)
-      await pointAt(page.locator('main').getByText('Wholesale', { exact: true }).first())
-      await pause(2200)
+      await nextStep(page.getByRole('heading', { name: 'Subscribers' }).first())
+      await pointAt(page.locator('main tbody tr').first().locator('td').nth(1))
+      await pause(2400)
+    }],
+
+    ['A failed renewal', async () => {
+      const onHold = page.getByText('The last renewal is on hold: out of stock', { exact: true })
+      await nextStep(onHold)
+      await say('Merchant', L.subFix, { caption: 'What went wrong, and what to do' })
+      await pointAt(onHold)
+      await pause(1600)
+      await moveTo(page.locator('.mp-alert').getByRole('button', { name: 'Swap product', exact: true }))
+      await pause(1800)
+    }],
+
+    ['The shopper’s account', async () => {
+      await nextStep(page.locator('.sf-sub').first())
+      await say('Shopper', L.subShopper, { caption: 'Shoppers manage their own subscription' })
+      await pointAt(page.locator('.sf-sub__dates'))
+      await pause(1400)
+      for (const name of ['Pause', 'Change quantity', 'Change address']) {
+        await moveTo(button(name))
+        await pause(700)
+      }
+    }],
+
+    ['What shoppers may change', async () => {
+      await nextStep(page.getByRole('heading', { name: 'Subscription settings' }))
+      await say('Merchant', L.subSettings, { caption: 'What shoppers may change, store by store' })
+      await pointAt(page.getByText('Skip a delivery', { exact: true }).first())
+      await pause(2400)
       await said(200)
       await hideCaption()
-      await click(tourButton('Finish'), 1800)
+      await click(tourButton('Finish'), 1200)
       await click(page.locator('.demo-tour-host').getByRole('button', { name: 'End the tour' }), 400)
     }],
 
-    ['The price list', async () => {
-      await visit(`/commerce/${ACCOUNT}/price-lists`)
-      const list = page.locator('main tbody tr', { hasText: 'Torqline' }).first()
-      await list.waitFor()
-      await say('Merchant', L.priceList, { caption: 'The trade discount is a price list the merchant controls' })
-      await pointAt(list.locator('td, th').nth(1))
-      await pause(3600)
+    ['The Profit tour', async () => {
+      // A tour link, opened inside the app: Da Vinci offers the tour under its greeting.
+      await visit(`${DAVINCI}?tour=profit`)
+      const start = page.getByRole('button', { name: 'Start the Profit tour' }).filter({ visible: true }).first()
+      await start.waitFor()
+      await click(page.getByRole('button', { name: /new chat/i }).first(), 500)
+      await page.locator('.mp-toast').first().waitFor().catch(() => {})
+      await closeMessages()
+      await rest(WIDTH / 2 + 360, HEIGHT / 2)
+      await say('Visitor', L.profitTour, { caption: 'Each tour has its own link: ?tour=profit' })
+      await pause(2000)
+      await moveTo(start)
+      await pause(2400)
     }],
 
     ['Close', async () => {
       await said(300)
-      await card('Where to find it', 'User menu › What’s new · future.maropost.com/?tour=b2b', 'Maropost prototype')
+      await card('Where to find it', 'User menu › What’s new. To send a tour, end the link with tour=b2b, tour=profit, tour=marketplaces or tour=subscriptions.', 'Maropost prototype')
       await say('Merchant', L.close, { caption: false })
       await said(1200)
     }],
