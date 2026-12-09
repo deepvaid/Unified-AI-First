@@ -5061,3 +5061,6 @@ looks.
   events, an empty field for a new visitor, a filled one from `?name=` or for a returning visitor.
 - **Known:** at 375 by 667 the card is taller than the screen by about 50px; the page's centre column
   scrolls, nothing is clipped.
+- **Fix, found while filming:** a tour link opened on the Da Vinci page while a conversation was already
+  on it (from What's new, after a chat) showed no way to start the tour: the Start button was hidden with
+  the starter prompts, and the tour card waits on that page. The button now shows whenever a tour is offered.
