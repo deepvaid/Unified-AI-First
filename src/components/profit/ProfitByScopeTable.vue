@@ -3,12 +3,13 @@ import { computed } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { amountOf, type SplitBy, type Statement } from '@/profit/statement'
+import { amountOf, shareOf, type SplitBy, type Statement } from '@/profit/statement'
 import { formatCurrency } from '@/utils/formatCurrency'
 
 /**
  * ProfitByScopeTable — every sales channel, or every store, side by side: what each sold, what selling
- * it cost, and what was left. Choosing a row shows that channel's or store's own statement.
+ * it cost (each cost also as a share of that row's net revenue), and what was left. Choosing a row shows
+ * that channel's or store's own statement.
  */
 const props = defineProps<{
   groups: ReadonlyArray<{ label: string; statement: Statement }>
@@ -25,6 +26,7 @@ const noun = computed(() => (props.by === 'channel' ? 'sales channel' : 'locatio
 
 const rows = computed(() => props.groups.map(({ label, statement }) => ({
   label,
+  statement,
   revenue: statement.revenue,
   cogs: amountOf(statement, 'cogs'),
   fees: amountOf(statement, 'paymentFees') + amountOf(statement, 'marketplaceFees'),
@@ -39,6 +41,11 @@ const maxRevenue = computed(() => Math.max(...rows.value.map((row) => row.revenu
 /** A cost as a minus with a true minus sign; nothing spent reads as a dash. */
 const cost = (amount: number): string => (amount === 0 ? '—' : `−${formatCurrency(-amount)}`)
 const money = (amount: number): string => (amount < 0 ? `−${formatCurrency(-amount)}` : formatCurrency(amount))
+/** A cost as a share of its row's net revenue: "60.0%". Nothing spent, or nothing sold, shows no share. */
+function share(statement: Statement, amount: number): string {
+  const part = shareOf(statement, amount)
+  return part === null || amount === 0 ? '' : `${(Math.abs(part) * 100).toFixed(1)}%`
+}
 
 // The name, what it sold and what was left always show; the costs in between drop out as the table
 // narrows, and are on the row's own statement.
@@ -60,7 +67,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
     <div class="profit-scopes__head">
       <MpSectionHeader
         :title="by === 'channel' ? 'Profit by sales channel' : 'Profit by location'"
-        :description="`What each ${noun} sold and kept, ${period}. Choose one to see its statement.`"
+        :description="`What each ${noun} sold and kept, ${period}, with each cost as a share of its revenue. Choose one to see its statement.`"
       />
     </div>
 
@@ -93,10 +100,22 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
           <span class="num font-weight-medium">{{ money(item.revenue) }}</span>
         </div>
       </template>
-      <template #item.cogs="{ item }"><span class="num">{{ cost(item.cogs) }}</span></template>
-      <template #item.fees="{ item }"><span class="num">{{ cost(item.fees) }}</span></template>
-      <template #item.shipping="{ item }"><span class="num">{{ cost(item.shipping) }}</span></template>
-      <template #item.marketing="{ item }"><span class="num">{{ cost(item.marketing) }}</span></template>
+      <template #item.cogs="{ item }">
+        <span class="num">{{ cost(item.cogs) }}</span>
+        <span v-if="share(item.statement, item.cogs)" class="profit-scopes__share num">{{ share(item.statement, item.cogs) }}<span class="d-sr-only"> of its revenue</span></span>
+      </template>
+      <template #item.fees="{ item }">
+        <span class="num">{{ cost(item.fees) }}</span>
+        <span v-if="share(item.statement, item.fees)" class="profit-scopes__share num">{{ share(item.statement, item.fees) }}<span class="d-sr-only"> of its revenue</span></span>
+      </template>
+      <template #item.shipping="{ item }">
+        <span class="num">{{ cost(item.shipping) }}</span>
+        <span v-if="share(item.statement, item.shipping)" class="profit-scopes__share num">{{ share(item.statement, item.shipping) }}<span class="d-sr-only"> of its revenue</span></span>
+      </template>
+      <template #item.marketing="{ item }">
+        <span class="num">{{ cost(item.marketing) }}</span>
+        <span v-if="share(item.statement, item.marketing)" class="profit-scopes__share num">{{ share(item.statement, item.marketing) }}<span class="d-sr-only"> of its revenue</span></span>
+      </template>
       <template #item.contribution="{ item }">
         <span class="num font-weight-bold" :class="{ 'text-error': item.contribution < 0 }">{{ money(item.contribution) }}</span>
       </template>
@@ -148,6 +167,13 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
   height: 100%;
   border-radius: var(--mp-radius-full);
   background: var(--pos);
+}
+
+/* A cost's share of the row's net revenue, under the amount. */
+.profit-scopes__share {
+  display: block;
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
 }
 
 .profit-scopes :deep(.profit-scopes__row--selected) > td {

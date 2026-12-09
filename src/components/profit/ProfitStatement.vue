@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import { formatCurrency } from '@/utils/formatCurrency'
-import type { LineKey, Provenance, Statement, StatementLine } from '@/profit/statement'
+import { shareOf, type LineKey, type Provenance, type Statement, type StatementLine } from '@/profit/statement'
 
 /**
  * ProfitStatement — from revenue to net income, one line at a time, for the whole business or for one
  * sales channel or store. Every line says where its figure comes from (counted from the account's data,
- * estimated, typed in, or still needed), draws its step of the waterfall, and offers one thing to do:
- * see the working, improve an estimate, or give what is missing.
+ * estimated, typed in, or still needed), draws its step of the waterfall, shows its amount and its
+ * share of net revenue, and offers one thing to do: see the working, improve an estimate, or give what
+ * is missing.
  */
 const props = defineProps<{
   statement: Statement
@@ -58,7 +59,17 @@ const overheads = computed(() => steps(props.statement.lines.filter((line) => OV
 const whole = computed(() => overheads.value.length > 0)
 
 const total = (amount: number) => `${Math.max(0, Math.min(100, (amount / Math.max(props.statement.revenue, 1)) * 100))}%`
-const marginLabel = computed(() => `${(props.statement.margin * 100).toFixed(1)}% of revenue`)
+
+/**
+ * An amount as a share of net revenue: "60.0%". A cost reads as its size, since its amount already
+ * carries the minus; a total keeps its sign, so a loss shows as one.
+ */
+function share(amount: number | null, signed = false): string {
+  const part = shareOf(props.statement, amount)
+  if (part === null) return '—'
+  const size = `${(Math.abs(part) * 100).toFixed(1)}%`
+  return signed && part < 0 ? `−${size}` : size
+}
 
 /** One segment per line: confirmed first, then estimated, then needed. */
 const segments = computed(() => {
@@ -84,6 +95,17 @@ const progressLabel = computed(() => {
     </div>
 
     <div class="profit-statement__rows">
+      <!-- Names the two figure columns; each share also says what it is a share of, for a screen reader and a phone. -->
+      <div class="ps-row ps-row--head" aria-hidden="true">
+        <div />
+        <div />
+        <div class="ps-row__figures">
+          <div class="ps-row__heading">Amount</div>
+          <div class="ps-row__heading">% of revenue</div>
+        </div>
+        <div />
+      </div>
+
       <div v-for="row in sold" :key="row.line.key" class="ps-row">
         <div class="ps-row__label">
           <span class="ps-row__name">{{ row.line.label }}</span>
@@ -92,7 +114,10 @@ const progressLabel = computed(() => {
         <div class="ps-row__track" aria-hidden="true">
           <div v-if="row.bar" class="ps-row__bar" :class="`ps-row__bar--${row.line.provenance}`" :style="row.bar" />
         </div>
-        <div class="ps-row__amount num">{{ money(row.line.amount) }}</div>
+        <div class="ps-row__figures">
+          <div class="ps-row__amount num">{{ money(row.line.amount) }}</div>
+          <div class="ps-row__share num">{{ share(row.line.amount) }}<span class="ps-row__of"> of revenue</span></div>
+        </div>
         <v-btn size="small" variant="outlined" class="ps-row__action" :aria-label="`${ACTION[row.line.action]}: ${row.line.label}`" @click="emit('act', row.line.key)">
           {{ ACTION[row.line.action] }}
         </v-btn>
@@ -103,8 +128,11 @@ const progressLabel = computed(() => {
         <div class="ps-row__track" aria-hidden="true">
           <div class="ps-row__bar ps-row__bar--total" :style="{ left: '0%', width: total(statement.contribution) }" />
         </div>
-        <div class="ps-row__amount num">{{ money(statement.contribution) }}</div>
-        <div class="ps-row__note">{{ marginLabel }}</div>
+        <div class="ps-row__figures">
+          <div class="ps-row__amount num">{{ money(statement.contribution) }}</div>
+          <div class="ps-row__share num">{{ share(statement.contribution, true) }}<span class="ps-row__of"> of revenue</span></div>
+        </div>
+        <div />
       </div>
 
       <template v-if="whole">
@@ -117,7 +145,10 @@ const progressLabel = computed(() => {
             <span v-if="row.line.provenance === 'needed'" class="ps-row__empty">Not added yet</span>
             <div v-else-if="row.bar" class="ps-row__bar" :class="`ps-row__bar--${row.line.provenance}`" :style="row.bar" />
           </div>
-          <div class="ps-row__amount num">{{ money(row.line.amount) }}</div>
+          <div class="ps-row__figures">
+            <div class="ps-row__amount num">{{ money(row.line.amount) }}</div>
+            <div class="ps-row__share num">{{ share(row.line.amount) }}<span v-if="row.line.amount !== null" class="ps-row__of"> of revenue</span></div>
+          </div>
           <v-btn
             size="small"
             :variant="row.line.action === 'add' ? 'flat' : 'outlined'"
@@ -137,12 +168,18 @@ const progressLabel = computed(() => {
             <div class="ps-row__track" aria-hidden="true">
               <div class="ps-row__bar ps-row__bar--total" :style="{ left: '0%', width: total(statement.netIncome) }" />
             </div>
-            <div class="ps-row__amount num">{{ money(statement.netIncome) }}</div>
-            <div class="ps-row__note">{{ ((statement.netIncome / Math.max(statement.revenue, 1)) * 100).toFixed(1) }}% of revenue</div>
+            <div class="ps-row__figures">
+              <div class="ps-row__amount num">{{ money(statement.netIncome) }}</div>
+              <div class="ps-row__share num">{{ share(statement.netIncome, true) }}<span class="ps-row__of"> of revenue</span></div>
+            </div>
+            <div />
           </template>
           <template v-else>
             <div class="ps-row__waiting">Add {{ statement.missing }} more {{ statement.missing === 1 ? 'input' : 'inputs' }} to see net income</div>
-            <div class="ps-row__amount num">—</div>
+            <div class="ps-row__figures">
+              <div class="ps-row__amount num">—</div>
+              <div class="ps-row__share num">—</div>
+            </div>
             <div />
           </template>
         </div>
@@ -219,9 +256,26 @@ const progressLabel = computed(() => {
    down the card without a fixed width per column. */
 .profit-statement__rows {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto auto;
   align-items: center;
   column-gap: var(--mp-space-20);
+}
+
+/* The amount and its share of revenue: two columns of the grid here, one stacked cell on a phone. */
+.ps-row__figures {
+  display: contents;
+}
+
+.ps-row--head {
+  min-height: 0;
+  padding-block: 0 var(--mp-space-8);
+}
+
+.ps-row__heading {
+  text-align: right;
+  font-size: var(--mp-fontSize-12);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
 }
 
 .ps-row {
@@ -321,15 +375,30 @@ const progressLabel = computed(() => {
   white-space: nowrap;
 }
 
-.ps-row__action {
-  justify-self: end;
+.ps-row__share {
+  text-align: right;
+  font-size: var(--mp-fontSize-13);
+  color: var(--on-surface-muted);
+  white-space: nowrap;
 }
 
-.ps-row__note {
+.ps-row--total .ps-row__share {
+  font-weight: var(--mp-fontWeight-semibold);
+  color: var(--on-surface);
+}
+
+/* "of revenue": the column heading says it where there is one, so here it is for a screen reader only. */
+.ps-row__of {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ps-row__action {
   justify-self: end;
-  font-size: var(--mp-fontSize-12);
-  color: var(--on-surface-muted);
-  text-align: right;
 }
 
 .ps-row__waiting {
@@ -406,9 +475,25 @@ const progressLabel = computed(() => {
     grid-row: 1;
   }
 
-  .ps-row__amount {
+  .ps-row--head {
+    display: none;
+  }
+
+  .ps-row__figures {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--mp-space-2);
     grid-column: 2;
     grid-row: 1;
+  }
+
+  /* No column heading on a phone: each share says what it is a share of. */
+  .ps-row__of {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
 
   .ps-row__track,
@@ -417,8 +502,7 @@ const progressLabel = computed(() => {
     grid-row: 2;
   }
 
-  .ps-row__action,
-  .ps-row__note {
+  .ps-row__action {
     grid-column: 2;
     grid-row: 2;
   }

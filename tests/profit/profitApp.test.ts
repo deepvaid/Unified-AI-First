@@ -57,8 +57,9 @@ test('the whole business keeps about a fifth of its revenue before overheads', (
   assert.ok(statement.detail.cogs.coverage > 0.78 && statement.detail.cogs.coverage < 0.92, `coverage ${statement.detail.cogs.coverage}`)
   assert.equal(amountOf(statement, 'marketing'), -(adSpend('Paid search') + adSpend('Social')))
   assert.ok(Math.abs(amountOf(statement, 'shipping') + statement.detail.shipping.orders * BUSINESS.shippingCostPerOrder) <= 0.5)
-  assert.deepEqual(statement.progress, { total: 8, confirmed: 4, estimated: 2, needed: 2 })
-  assert.equal(statement.netIncome, null)
+  // A first visit has the sample operating costs and tax rate in, so nothing is still needed.
+  assert.deepEqual(statement.progress, { total: 8, confirmed: 6, estimated: 2, needed: 0 })
+  assert.ok(statement.netIncome! > 0)
   // Seven catalogue products have no cost price; the demo stores' own lines have none either.
   assert.ok(statement.detail.cogs.missing.length >= 7)
 })
@@ -124,6 +125,38 @@ test('what the merchant gives is kept for the account, and brings net income', (
   again.profit.setShippingCost(12)
   assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'shipping')!.provenance, 'entered')
   again.profit.clearInputs()
-  assert.equal(memory.has(PROFIT_KEY), false)
   assert.equal(again.profit.statementFor(0).netIncome, null)
+  // A clear is kept: the sample figures do not come back on the next visit.
+  assert.ok(memory.has(PROFIT_KEY))
+  assert.equal(startApp().profit.statementFor(0).netIncome, null)
+})
+
+test('the owner view is the month so far over the same orders, and the same on every start', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const view = profit.ownerView
+  assert.deepEqual(view.kpis.map((kpi) => kpi.key), ['revenue', 'grossMargin', 'contribution', 'orders', 'returning'])
+  assert.ok(view.alerts.length >= 1 && view.alerts.length <= 3)
+  // A first visit has the sample fixed costs in, so break-even shows.
+  assert.equal(view.breakEven!.fixedCosts, operatingTotal(SAMPLE_OPERATING))
+  assert.ok(view.breakEven!.covered > 0)
+
+  // Categories add up to net revenue: the shop's six, the stores' range and what delivery brought.
+  const revenue = Number(view.kpis[0]!.value.replace(/[$,]/g, ''))
+  assert.ok(revenue > 0)
+  assert.ok(Math.abs(view.categories.reduce((sum, row) => sum + row.revenue, 0) - revenue) <= 1)
+  const labels = view.categories.map((row) => row.label)
+  for (const label of ['Electric Scooters', 'E-Bikes', 'Helmets', 'Accessories', 'In-store range']) assert.ok(labels.includes(label), label)
+  // Scooters and e-bikes keep less of a sale than gear does.
+  const margin = Object.fromEntries(view.categories.map((row) => [row.label, row.margin]))
+  assert.ok(margin['Electric Scooters']! < margin['Helmets']!)
+
+  // Some products sell faster than the shelf holds; a few orders in a hundred are refunded.
+  assert.ok(view.watch.lowStock.count >= 1 && view.watch.lowStock.count < 40)
+  assert.ok(view.watch.refunds.rate > 0.01 && view.watch.refunds.rate < 0.06, `refund rate ${view.watch.refunds.rate}`)
+  assert.ok(view.watch.adReturn! > 5)
+
+  assert.equal(JSON.stringify(startApp().profit.ownerView), JSON.stringify(view))
+  profit.clearInputs()
+  assert.equal(profit.ownerView.breakEven, null)
 })

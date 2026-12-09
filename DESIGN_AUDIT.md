@@ -5086,6 +5086,53 @@ looks.
 - **Rule for a step's route:** the account is always added; the tour's store is added on a Storefront
   step only. An admin step that needs a channel names it in its own `params`.
 
+## Profit on the dashboard, an Overview on the Profit report, and shares of revenue — 2026-12-09
+
+Ross asked for profit on the dashboard, after Nelson's "owner view" mock. Deepak's decisions: the
+widgets lead the Overview as real widgets, comparisons are against the same days last month only (the
+demo holds 60 days of orders), the demo starts with sample fixed costs in, the statement shows each
+line as a share of revenue, and **the widgets use the dashboard's own cards and colours, not the
+mock's** (a first pass with a dark panel, tinted alert cards and status chips was dropped for that).
+
+- **The owner view** (`src/profit/ownerView.ts`, pure, `tests/profit/ownerView.test.ts`): the month so
+  far against the same days last month. Five figures (net revenue, gross margin, contribution profit,
+  orders, returning-customer revenue), break-even against the month's fixed costs with a projection
+  from day 4, gross profit by category (rows add up to net revenue; register products are "In-store
+  range", what is on no product line is "Delivery and adjustments"), a watch list, and one to three
+  alerts picked by rule. Only the days both months hold are compared (a shorter month, or where the
+  60-day history ends).
+- **No new widget types.** The figures are nine `commerce_profit_*` metrics on existing types: `kpi`
+  (five), `gauge` (break-even), `bar_list` (by category), `breakdown` (watch list) and `attention`
+  (alerts). `timeBasis` gains `'month'`: these widgets keep to the calendar month whatever the
+  dashboard's range, and their card says "This month so far". `DashboardKpiData.comparisonLabel` lets a
+  KPI name what its change is measured against ("vs Nov 1–9"); `DashboardAttentionItem.query` lets an
+  alert's button land on a tab.
+- **Dashboard seeds.** Eight of them lead the commerce/retail Overview (orders and their average value
+  are already in the row below); the existing sixteen move down 14 rows. **Storage key bumped**
+  `mp.dashboard-hub.v31` → `v33`: saved layouts start again (`v32` was a first pass of this change,
+  never released). `MAX_WIDGETS_PER_DASHBOARD` 24 → 32, so the Overview's 24 leave room for the
+  merchant's and Da Vinci's.
+- **Fix, found while building:** a saved layout holding a widget type or metric this build does not
+  have stopped the whole dashboard with "Dashboard failed to load". Such a widget is now left out when
+  the saved layout is read (`isKnownWidget` in `src/stores/useDashboards.ts`).
+- **Analytics › Profit** has two tabs. Overview (default) draws the same widgets with the dashboard's
+  own card (`DashboardWidgetCard`, no actions); Statement is the page as it was. `?tab=statement` opens
+  it, and `?by=` implies it. The Profit tour's first three steps and the film script name the tab.
+- **Shares of revenue.** `shareOf(statement, amount)` in `src/profit/statement.ts`. `ProfitStatement`
+  has a "% of revenue" column on every row (a cost as its size, a total with its sign); the note beside
+  the two totals went, since the column says it. `ProfitByScopeTable` shows each cost's share under it.
+- **Breaking, in `src/profit/`:** `StatementOptions.windowsAgo` is now `adSpend` (the period's spend by
+  source; `adSpendBetween(from, to)` in `src/business/profile.ts` gives it for any run of days, and the
+  two 30-day windows keep their figures). `readInputs` returns `startingInputs()` (sample costs, 25%
+  tax) when nothing readable is saved, and `writeInputs` always saves, so a clear is kept.
+- **Not from the mock, because the demo has no data for it:** a last-year comparison, refund reasons,
+  promo codes on orders, email revenue per send. "Dead stock" is stock with over 90 days of cover;
+  the refund rate is the last 30 days against the 30 before (the generator gives the newest three
+  days no refunds, so a young month would always look better).
+- **Known:** the demo's stock is a formula, not tied to sales, so slow stock comes to about $1.3M at
+  cost against $450k of monthly revenue. The watch list shows it as a count with the value in the
+  note. On the 1st to 3rd of a month the figures are thin and break-even shows no projection.
+
 ## Da Vinci takes you to a page when you ask, and offers the tours — 2026-12-09
 
 - **The menu is a module.** `NavItem`, `NavSubGroup`, `NavGroup` and `buildNavGroups` moved, unchanged,

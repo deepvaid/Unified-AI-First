@@ -5,6 +5,7 @@ import { useFoldersStore } from '@/stores/useFolders'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useProfitStore } from '@/stores/useProfit'
 import { useRetailStore, STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { useTicketsStore } from '@/stores/useTickets'
 import {
@@ -30,6 +31,7 @@ import { parseLocalDateKey } from '@/utils/localDate'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { IN_STORE, SOURCES } from '@/business/attribution'
 import { REVENUE_30D } from '@/business/profile'
+import { breakEvenGauge, categoryBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
@@ -43,6 +45,10 @@ function formatNumber(value: number, unit: DashboardMetricUnit): string {
   if (unit === 'percent') return formatPercent(value)
   return formatGroupedNumber(value, value >= 1000 ? 0 : 1)
 }
+
+/** Where an owner-view alert's button goes, and the icon its row carries. */
+const PROFIT_ALERT_ROUTES: Record<AlertTarget, string> = { products: 'Products', inventory: 'Inventory', orders: 'SalesOrders', statement: 'ProfitReport' }
+const PROFIT_ALERT_ICONS: Record<OwnerAlert['tone'], string> = { error: 'trending-down', warning: 'package', success: 'trending-up', info: 'info' }
 
 /** Compact count for donut centres and their legends: 40k · 24.9k · 812. */
 function formatCompactCount(value: number): string {
@@ -341,6 +347,7 @@ export function useWidgetData(
   const commerce = useCommerceStore()
   const contacts = useContactsStore()
   const merchandising = useMerchandisingStore()
+  const profit = useProfitStore()
   const retail = useRetailStore()
   const tickets = useTicketsStore()
 
@@ -349,6 +356,21 @@ export function useWidgetData(
     const filters = toValue(filtersRef)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
+    /** One of the owner view's five figures as the dashboard's KPI card takes it. */
+    const profitKpi = (key: KpiKey): DashboardWidgetData => {
+      const kpi = profit.ownerView.kpis.find((entry) => entry.key === key)!
+      return {
+        kind: 'kpi',
+        unit: kpi.unit,
+        value: kpi.amount,
+        formattedValue: kpi.value,
+        delta: kpi.changeBy,
+        deltaLabel: kpi.change ?? 'New this month',
+        helperText: kpi.caption,
+        sparkline: kpi.series,
+        comparisonLabel: `vs ${profit.ownerView.period.previousLabel}`,
+      }
+    }
     /** A contact who was already in the audience when the period on screen began. */
     const joinedBeforeWindow = (contact: { createdAt?: string }) => parseLocalDateKey(contact.createdAt) < dateWindow.currentStart
     /** A campaign that had already gone out when the period on screen began. */
@@ -1361,6 +1383,43 @@ export function useWidgetData(
           ],
         }
       }
+      // The owner view (src/profit/ownerView.ts): the calendar month so far, whatever the dashboard's
+      // range, each figure against the same days last month.
+      case 'commerce_profit_alerts': {
+        // "Nothing needs your attention" is the banner's own caught-up state, not a row in it.
+        const alerts = profit.ownerView.alerts.filter((alert) => alert.action)
+        return {
+          kind: 'attention',
+          items: alerts.map((alert, index): DashboardAttentionItem => ({
+            id: `profit-alert-${index}`,
+            severity: alert.tone === 'error' || alert.tone === 'warning' ? 'warning' : 'info',
+            title: alert.title.replace(/\.$/, ''),
+            context: alert.body,
+            occurredAt: new Date().toISOString(),
+            actionLabel: alert.action!.label,
+            dataSource: 'commerce',
+            routeName: PROFIT_ALERT_ROUTES[alert.action!.target],
+            ...(alert.action!.target === 'statement' ? { query: { tab: 'statement' } } : {}),
+            icon: PROFIT_ALERT_ICONS[alert.tone],
+          })),
+        }
+      }
+      case 'commerce_profit_net_revenue':
+        return profitKpi('revenue')
+      case 'commerce_profit_gross_margin':
+        return profitKpi('grossMargin')
+      case 'commerce_profit_contribution':
+        return profitKpi('contribution')
+      case 'commerce_profit_orders':
+        return profitKpi('orders')
+      case 'commerce_profit_returning':
+        return profitKpi('returning')
+      case 'commerce_profit_breakeven':
+        return breakEvenGauge(profit.ownerView)
+      case 'commerce_profit_by_category':
+        return categoryBarList(profit.ownerView)
+      case 'commerce_profit_watch_list':
+        return watchBreakdown(profit.ownerView)
       case 'overview_tabs': {
         const orderRows = [...commerce.orders]
           .sort((left, right) => (right.date ?? '').localeCompare(left.date ?? ''))

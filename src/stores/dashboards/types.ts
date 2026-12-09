@@ -129,6 +129,16 @@ export type DashboardMetricId =
   | 'analytics_sessions_by_country'
   | 'commerce_customers_over_time'
   | 'commerce_sales_by_product'
+  // The owner view: this month so far (src/profit/ownerView.ts).
+  | 'commerce_profit_alerts'
+  | 'commerce_profit_net_revenue'
+  | 'commerce_profit_gross_margin'
+  | 'commerce_profit_contribution'
+  | 'commerce_profit_orders'
+  | 'commerce_profit_returning'
+  | 'commerce_profit_breakeven'
+  | 'commerce_profit_by_category'
+  | 'commerce_profit_watch_list'
 
 export interface DashboardLayout {
   x: number
@@ -266,6 +276,8 @@ export interface DashboardKpiData {
   secondaryStat?: string
   /** Real windowed values for the card's mini area chart (Shopify home-metric style). */
   sparkline?: number[]
+  /** What the delta is measured against, when it is not the dashboard's own comparison: "vs Nov 1–9". */
+  comparisonLabel?: string
 }
 
 export interface DashboardSeriesData {
@@ -307,6 +319,8 @@ export interface DashboardAttentionItem {
   actionLabel: string
   dataSource: DashboardDataSource
   routeName: string
+  /** Where on that page the action lands (the Profit report's statement: `{ tab: 'statement' }`). */
+  query?: Record<string, string>
   /** Lucide icon shown in the tinted tile; falls back to a per-severity icon. */
   icon?: string
 }
