@@ -40,6 +40,12 @@ export const emptyInputs = (): ProfitInputs => ({ operating: null, taxRatePct: n
 export const SAMPLE_OPERATING: OperatingCosts = { rent: 9_000, wages: 38_000, ownerPay: 12_000, software: 2_400, loanInterest: 1_100, other: 4_500 }
 export const SAMPLE_TAX_RATE = 25
 
+/**
+ * What the report starts from in a browser that has kept nothing: the demo shop's running costs and tax
+ * rate, as if the merchant had typed them in, so break-even and net income show on a first visit.
+ */
+export const startingInputs = (): ProfitInputs => ({ ...emptyInputs(), operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE })
+
 /** No bucket is this large, and a typo with three extra noughts should not be kept. */
 export const MAX_MONTHLY_COST = 10_000_000
 
@@ -51,7 +57,7 @@ export function operatingTotal(operating: OperatingCosts): number {
 
 // ── What the browser keeps ───────────────────────────────────────────────────
 
-export type InputStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+export type InputStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export const PROFIT_STORAGE_PREFIX = 'mp.profit.v1'
 export const profitStorageKey = (accountId: string): string => `${PROFIT_STORAGE_PREFIX}:${accountId}`
@@ -70,13 +76,16 @@ function readOperating(value: unknown): OperatingCosts | null {
   return costs
 }
 
-/** The saved inputs, each checked again: storage can hold an older shape or be edited by hand. */
+/**
+ * The saved inputs, each checked again: storage can hold an older shape or be edited by hand. Nothing
+ * readable saved is a first visit, which starts from startingInputs(); a clear is saved, so it stays.
+ */
 export function readInputs(storage: InputStorage | null | undefined, accountId: string): ProfitInputs {
   try {
     const raw = storage?.getItem(profitStorageKey(accountId))
-    if (!raw) return emptyInputs()
+    if (!raw) return startingInputs()
     const saved = JSON.parse(raw) as Partial<Record<keyof ProfitInputs, unknown>> | null
-    if (!saved || typeof saved !== 'object') return emptyInputs()
+    if (!saved || typeof saved !== 'object') return startingInputs()
     return {
       operating: readOperating(saved.operating),
       taxRatePct: isAmount(saved.taxRatePct, 100) ? saved.taxRatePct : null,
@@ -84,16 +93,14 @@ export function readInputs(storage: InputStorage | null | undefined, accountId: 
       accounting: ACCOUNTING_PROVIDERS.some((provider) => provider.id === saved.accounting) ? (saved.accounting as AccountingProvider) : null,
     }
   } catch {
-    return emptyInputs()
+    return startingInputs()
   }
 }
 
-/** Keeps the inputs; nothing given yet keeps nothing. A browser that blocks storage loses them on reload. */
+/** Keeps the inputs, cleared ones too. A browser that blocks storage loses them on reload. */
 export function writeInputs(storage: InputStorage | null | undefined, accountId: string, inputs: ProfitInputs): void {
   try {
-    const nothing = inputs.operating === null && inputs.taxRatePct === null && inputs.shippingCostPerOrder === null && inputs.accounting === null
-    if (nothing) storage?.removeItem(profitStorageKey(accountId))
-    else storage?.setItem(profitStorageKey(accountId), JSON.stringify(inputs))
+    storage?.setItem(profitStorageKey(accountId), JSON.stringify(inputs))
   } catch {
     // Blocked or full: the inputs live in memory for this page.
   }

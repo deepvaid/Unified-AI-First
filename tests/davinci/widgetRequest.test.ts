@@ -52,6 +52,16 @@ const rows: Row[] = [
   ['Show ticket volume over time', 'service_ticket_volume', 'timeseries', 'area', null],
   ['Show revenue as a table', 'commerce_revenue', 'kpi', undefined, /instead of a table/],
   ['Da Vinci, show orders', 'commerce_orders', 'kpi', undefined, null],
+  // The owner view's profit widgets, each by its own words.
+  ['Add a break-even widget', 'commerce_profit_breakeven', 'gauge', undefined, null],
+  ['Show profit by category', 'commerce_profit_by_category', 'bar_list', undefined, null],
+  ['Add the watch list', 'commerce_profit_watch_list', 'breakdown', undefined, null],
+  ['Show contribution profit', 'commerce_profit_contribution', 'kpi', undefined, null],
+  ['Show my gross margin', 'commerce_profit_gross_margin', 'kpi', undefined, null],
+  ['Show break-even for the last 90 days', 'commerce_profit_breakeven', 'gauge', undefined, /covers this month so far, not last 90 days/],
+  // …and they take nothing from the figures that were there before.
+  ['Show revenue', 'commerce_revenue', 'kpi', undefined, null],
+  ['Show retail gross profit', 'retail_gross_profit', 'kpi', undefined, null],
 ]
 
 for (const [prompt, metricId, type, variant, note] of rows) {
@@ -143,6 +153,7 @@ test('time-basis labels say what the widget spans', () => {
   assert.equal(timeBasisLabel(get('commerce_recent_orders'), 'last_30_days'), 'Most recent')
   assert.equal(timeBasisLabel(get('commerce_best_sellers'), 'last_30_days'), 'All time')
   assert.equal(timeBasisLabel(get('commerce_revenue_over_time'), 'last_7_days'), 'Last 7 days')
+  assert.equal(timeBasisLabel(get('commerce_profit_contribution'), 'last_7_days'), 'This month so far')
 })
 
 test('draftForMetric saves what a card shows, in the metric\'s own default look', () => {

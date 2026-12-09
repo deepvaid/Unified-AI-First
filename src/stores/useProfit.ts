@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
-import { PAID_SOURCES, type PaidSource } from '@/business/profile'
+import { PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
   SAMPLE_OPERATING,
@@ -13,8 +13,9 @@ import {
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
+import { buildOwnerView, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
-import { buildStatement, splitSales, type SaleFact, type SplitBy, type Statement } from '@/profit/statement'
+import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
@@ -52,10 +53,15 @@ export const useProfitStore = defineStore('profit', () => {
     return costs
   })
 
+  /** The shop's own catalogue by SKU: a product's category, and what is on the shelf. */
+  const catalogueBySku = computed(() => new Map(commerce.products.slice(0, CATALOGUE.length).map((product) => [product.sku, product])))
+
   // ── Orders as sale facts ───────────────────────────────────────────────────
   const isPaidSource = (source: string | undefined): source is PaidSource => PAID_SOURCES.includes(source as PaidSource)
+  /** A paid web order still in the warehouse. */
+  const WAITING = ['Not Ready', 'Ready For Fulfillment', 'Unapproved']
 
-  function toFact(order: Order): SaleFact {
+  function toFact(order: Order, daysAgo: number): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue.
@@ -74,30 +80,43 @@ export const useProfitStore = defineStore('profit', () => {
       lines: counts
         ? order.lineItems.map((line) => {
             // A demo store's own product (it carries a product id) is not in the shop's catalogue.
-            const unitCost = line.productId === undefined ? costBySku.value.get(line.sku) : undefined
+            const own = line.productId === undefined
+            const unitCost = own ? costBySku.value.get(line.sku) : undefined
             return {
               label: line.product,
               revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100),
               cost: unitCost === undefined ? null : unitCost * line.qty,
+              category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
+              sku: line.sku,
+              qty: line.qty,
             }
           })
         : [],
       payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
       shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
       paidSource: isPaidSource(source) ? source : null,
+      daysAgo,
+      returning: analytics.returningOrderIds.has(order.id),
+      refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
+      awaitingDispatch: counts && kind !== 'store' && WAITING.includes(order.fulfillmentStatus),
     }
   }
 
-  /** The sales of each window: today and the 29 days before, and the 30 days before those. */
-  const facts = computed<[SaleFact[], SaleFact[]]>(() => {
-    const windows: [SaleFact[], SaleFact[]] = [[], []]
+  /** Every sale the account's orders hold, each with how many days ago it was. */
+  const sales = computed<OwnerSale[]>(() => {
+    const held: OwnerSale[] = []
     for (const order of commerce.orders) {
       const daysAgo = daysAgoOf(order.date)
-      if (daysAgo < 0 || daysAgo >= WINDOW_DAYS * 2) continue
-      windows[daysAgo < WINDOW_DAYS ? 0 : 1].push(toFact(order))
+      if (daysAgo >= 0 && daysAgo < WINDOW_DAYS * 2) held.push(toFact(order, daysAgo))
     }
-    return windows
+    return held
   })
+
+  /** The sales of each window: today and the 29 days before, and the 30 days before those. */
+  const facts = computed<[OwnerSale[], OwnerSale[]]>(() => [
+    sales.value.filter((sale) => sale.daysAgo < WINDOW_DAYS),
+    sales.value.filter((sale) => sale.daysAgo >= WINDOW_DAYS),
+  ])
 
   // ── What the merchant has told the report ──────────────────────────────────
   const inputs = ref<ProfitInputs>(readInputs(browserStorage(), accounts.activeId))
@@ -146,21 +165,32 @@ export const useProfitStore = defineStore('profit', () => {
 
   // ── Statements ─────────────────────────────────────────────────────────────
   const wholeStatements = computed<[Statement, Statement]>(() => [
-    buildStatement(facts.value[0], facts.value[0], inputs.value, { whole: true, windowsAgo: 0 }),
-    buildStatement(facts.value[1], facts.value[1], inputs.value, { whole: true, windowsAgo: 1 }),
+    buildStatement(facts.value[0], facts.value[0], inputs.value, { whole: true, adSpend: adSpendBetween(0, WINDOW_DAYS) }),
+    buildStatement(facts.value[1], facts.value[1], inputs.value, { whole: true, adSpend: adSpendBetween(WINDOW_DAYS, WINDOW_DAYS * 2) }),
   ])
 
   const splitStatements = computed(() => {
     const split = (window: ProfitWindow, by: SplitBy): ProfitGroup[] =>
       splitSales(facts.value[window], by).map((group) => ({
         label: group.label,
-        statement: buildStatement(group.facts, facts.value[window], inputs.value, { whole: false, windowsAgo: window }),
+        statement: buildStatement(group.facts, facts.value[window], inputs.value, { whole: false, adSpend: adSpendBetween(window * WINDOW_DAYS, (window + 1) * WINDOW_DAYS) }),
       }))
     return {
       channel: [split(0, 'channel'), split(1, 'channel')] as const,
       location: [split(0, 'location'), split(1, 'location')] as const,
     }
   })
+
+  // ── The owner view: this month so far (src/profit/ownerView.ts) ────────────
+  const stock = computed<StockRow[]>(() => [...catalogueBySku.value.values()].map((product) => ({
+    sku: product.sku,
+    label: product.name,
+    onHand: product.inventory,
+    price: parseFloat(product.price),
+    unitCost: costBySku.value.get(product.sku) ?? null,
+  })))
+
+  const ownerView = computed<OwnerView>(() => buildOwnerView(sales.value, stock.value, inputs.value, new Date()))
 
   /** The whole business's statement for a window. */
   const statementFor = (window: ProfitWindow): Statement => wholeStatements.value[window]
@@ -169,6 +199,7 @@ export const useProfitStore = defineStore('profit', () => {
 
   return {
     inputs,
+    ownerView,
     statementFor,
     groupsFor,
     saveOperating,

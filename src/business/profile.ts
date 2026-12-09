@@ -55,6 +55,20 @@ export function adSpend(source: PaidSource, windowsAgo: 0 | 1 = 0): number {
 }
 
 /**
+ * Ad spend per source over the days `from` (inclusive) to `to` (exclusive) days ago: each day carries a
+ * thirtieth of its 30-day window's spend, so the two whole windows come to adSpend().
+ */
+export function adSpendBetween(from: number, to: number): Record<PaidSource, number> {
+  const spend = {} as Record<PaidSource, number>
+  for (const source of PAID_SOURCES) {
+    let total = 0
+    for (let daysAgo = Math.max(0, from); daysAgo < Math.min(to, BUSINESS.historyDays); daysAgo++) total += adSpend(source, daysAgo < 30 ? 0 : 1) / 30
+    spend[source] = Math.round(total)
+  }
+  return spend
+}
+
+/**
  * How a week's web sales are spread over its days, by days ago modulo 7 (mean 1). Keyed by days ago,
  * not by weekday, so the whole history is the same on every load and simply moves on a day each day.
  */

@@ -6,6 +6,7 @@ import {
   isDashboardSourceAvailable,
 } from '@/stores/dashboards/metricCatalog'
 import {
+  SIZE_PRESETS,
   getDefaultPreset,
   getPreset,
   type WidgetSize,
@@ -43,12 +44,14 @@ interface PersistedDashboardStateV3 {
 
 type AnyPersistedDashboardState = PersistedDashboardStateV1 | PersistedDashboardStateV2 | PersistedDashboardStateV3
 
-// v31: Overview default layout re-ordered to the approved design reference
-// (equal-height left/right bands). Persisted layouts win over seeds, so a
-// changed default arrangement needs a key bump to take effect.
-const STORAGE_KEY = 'mp.dashboard-hub.v31'
+// v33: the owner view's profit widgets lead the Overview (what to act on, four
+// profit figures, break-even, profit by category, the watch list). Persisted
+// layouts win over seeds, so a changed default arrangement needs a key bump to
+// take effect. (v32 was a first pass of the same change, never released.)
+const STORAGE_KEY = 'mp.dashboard-hub.v33'
 const LEGACY_STORAGE_KEY_V1 = 'mp.dashboard-hub.v1'
-const MAX_WIDGETS_PER_DASHBOARD = 24
+// The Overview starts with 24 of its own; the rest is room for the merchant's and Da Vinci's.
+const MAX_WIDGETS_PER_DASHBOARD = 32
 const PERSIST_DEBOUNCE_MS = 250
 
 function nowIso(): string {
@@ -135,11 +138,20 @@ function seededRefreshedAt(): string {
   return new Date(Date.now() - minutesAgo * 60_000).toISOString()
 }
 
+/**
+ * A saved widget this build can draw: its type has a size and its metric is in the catalogue. A layout
+ * saved by another build can hold one that is neither, and a single such widget stopped the whole
+ * dashboard from loading.
+ */
+function isKnownWidget(widget: DashboardWidget): boolean {
+  return widget.type in SIZE_PRESETS && Boolean(getMetricDescriptor(widget.metricId))
+}
+
 function normalizePersistedDashboard(dashboard: Dashboard): Dashboard {
   return {
     ...dashboard,
     filters: normalizeDashboardFilters(dashboard.filters),
-    widgets: dashboard.widgets.map((widget) =>
+    widgets: dashboard.widgets.filter(isKnownWidget).map((widget) =>
       widget.lastRefreshedAt ? widget : { ...widget, lastRefreshedAt: seededRefreshedAt() },
     ),
   }
@@ -212,6 +224,29 @@ function comparisonWidgets(y: number): DashboardWidget[] {
   ]
 }
 
+/** Grid rows the owner view takes at the head of the Overview; everything else starts below them. */
+const OWNER_VIEW_ROWS = 14
+
+/**
+ * The owner view (src/profit/ownerView.ts), this month so far, in the dashboard's own widgets: what to
+ * act on, four profit figures (orders and their average value are in the row below), then break-even,
+ * where the profit comes from and the watch list side by side.
+ */
+function ownerViewWidgets(): DashboardWidget[] {
+  return [
+    makeWidget('Needs your attention', 'commerce_profit_alerts', 'attention', createLayout(0, 0, 12, 1, 6, 1)),
+    makeWidget('Net revenue', 'commerce_profit_net_revenue', 'kpi', createLayout(0, 1, 3, 4)),
+    makeWidget('Gross margin', 'commerce_profit_gross_margin', 'kpi', createLayout(3, 1, 3, 4)),
+    makeWidget('Contribution profit', 'commerce_profit_contribution', 'kpi', createLayout(6, 1, 3, 4)),
+    makeWidget('Returning-customer revenue', 'commerce_profit_returning', 'kpi', createLayout(9, 1, 3, 4)),
+    makeWidget('Break-even this month', 'commerce_profit_breakeven', 'gauge', createLayout(0, 5, 4, 9, 3, 5)),
+    { ...makeWidget('Where your profit comes from', 'commerce_profit_by_category', 'bar_list', createLayout(4, 5, 4, 9, 3, 5)), subtitle: 'Gross profit and margin by category · this month' },
+    { ...makeWidget('Watch list', 'commerce_profit_watch_list', 'breakdown', createLayout(8, 5, 4, 9, 3, 5)), subtitle: 'Stock, refunds, orders and ads' },
+  ]
+}
+
+const belowOwnerView = (widget: DashboardWidget): DashboardWidget => ({ ...widget, layout: { ...widget.layout, y: widget.layout.y + OWNER_VIEW_ROWS } })
+
 function buildHomeWidgets(account: Account): DashboardWidget[] {
   const widgets: DashboardWidget[] = []
 
@@ -222,7 +257,7 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
   // SCOP-312's palette comparison stays satisfied — demo_channel_trend and
   // demo_channel_mix are both in this set.
   if (account.subscriptions.includes('commerce') || account.subscriptions.includes('retail')) {
-    widgets.push(
+    const overview: DashboardWidget[] = [
       makeWidget('Revenue', 'commerce_revenue', 'kpi', createLayout(0, 0, 3, 4)),
       makeWidget('Orders', 'commerce_orders', 'kpi', createLayout(3, 0, 3, 4)),
       makeWidget('Average Order Value', 'commerce_aov', 'kpi', createLayout(6, 0, 3, 4)),
@@ -244,7 +279,8 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
       // (without it the campaign/revenue columns render as the meter list).
       { ...makeWidget('Top campaigns', 'marketing_top_campaigns', 'table', createLayout(0, 44, 7, 7)), dimension: 'table', subtitle: 'By revenue · sent campaigns' },
       { ...makeWidget('Live activity', 'marketing_live_activity', 'activity', createLayout(7, 44, 5, 7)), subtitle: 'Realtime events across your account' },
-    )
+    ]
+    widgets.push(...ownerViewWidgets(), ...overview.map(belowOwnerView))
   } else {
     widgets.push(
       makeWidget('Total Revenue', 'analytics_total_revenue', 'kpi', createLayout(0, 0, 3, 4)),

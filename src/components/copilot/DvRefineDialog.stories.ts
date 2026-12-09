@@ -94,5 +94,5 @@ export const TableDraft: Story = {
 
 /** The dashboard is full, so the draft cannot be added: the reason shows and "Add to dashboard" is disabled. */
 export const DashboardFull: Story = {
-  args: { error: 'Overview already has 24 widgets, the most a dashboard can hold. Remove one, or add this to another dashboard.' },
+  args: { error: 'Overview already has 32 widgets, the most a dashboard can hold. Remove one, or add this to another dashboard.' },
 }

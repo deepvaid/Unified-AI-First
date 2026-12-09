@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUSINESS, PAID_SOURCES, adSpend } from '../../src/business/profile.ts'
+import { BUSINESS, PAID_SOURCES, adSpend, adSpendBetween } from '../../src/business/profile.ts'
 import { CATALOGUE, CATEGORIES, GEAR_INDEXES, VEHICLE_INDEXES, isVehicle } from '../../src/business/catalogue.ts'
 import { ANCHOR_TOTALS, FULFILMENT_STATUSES, ORDER_STATUSES, webOrderFacts } from '../../src/business/orders.ts'
 import { CONTACT_COUNT, FIRST_SHOPPERS, contactFact, contactFacts } from '../../src/business/contacts.ts'
@@ -51,6 +51,17 @@ test('ad spend is about 7% of web revenue, on the two paid sources, and a little
   assert.ok(near(spend, BUSINESS.webRevenue30d * 0.07, 0.02))
   assert.equal(adSpend('Paid search', 1), Math.round(16_800 * BUSINESS.previousWindowShare))
   assert.ok(BUSINESS.shippingCostPerOrder > 5 && BUSINESS.shippingCostPerOrder < 15)
+})
+
+test('ad spend over a run of days: the two windows come to their totals, and a part of one to its share', () => {
+  for (const source of PAID_SOURCES) {
+    assert.equal(adSpendBetween(0, 30)[source], adSpend(source))
+    assert.equal(adSpendBetween(30, 60)[source], adSpend(source, 1))
+    assert.equal(adSpendBetween(0, 9)[source], Math.round((adSpend(source) * 9) / 30))
+    // Across the two windows, each day at its own window's rate; nothing before the history starts.
+    assert.equal(adSpendBetween(28, 32)[source], Math.round((adSpend(source) * 2 + adSpend(source, 1) * 2) / 30))
+    assert.equal(adSpendBetween(55, 90)[source], adSpendBetween(55, 60)[source])
+  }
 })
 
 test('the draft product cannot be bought, and scooters and e-bikes are the only vehicles', () => {

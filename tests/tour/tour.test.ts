@@ -103,11 +103,12 @@ test('every step opens a page the app has, and a Storefront step belongs to a to
   assert.equal(SUBSCRIPTIONS_TOUR.channelId, VITAHEAL_CHANNEL_ID)
 })
 
-test('the Profit tour stays on the report: the statement, net income with sample costs, then by channel and by location', () => {
-  assert.deepEqual(PROFIT_TOUR.steps.map((step) => [step.id, step.to.name, step.to.query?.by ?? '', step.setup ?? '']), [
-    ['statement', 'ProfitReport', '', ''],
-    ['sources', 'ProfitReport', '', ''],
-    ['net-income', 'ProfitReport', '', 'fillProfitSample'],
+test('the Profit tour stays on the report\'s statement: the statement, net income with sample costs, then by channel and by location', () => {
+  // The report opens on its Overview; a step says which view it is about (a split opens the statement too).
+  assert.deepEqual(PROFIT_TOUR.steps.map((step) => [step.id, step.to.name, step.to.query?.tab ?? step.to.query?.by ?? '', step.setup ?? '']), [
+    ['statement', 'ProfitReport', 'statement', ''],
+    ['sources', 'ProfitReport', 'statement', ''],
+    ['net-income', 'ProfitReport', 'statement', 'fillProfitSample'],
     ['channels', 'ProfitReport', 'channel', ''],
     ['locations', 'ProfitReport', 'location', ''],
   ])

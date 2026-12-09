@@ -6,7 +6,7 @@
 // pure and node:test can load it (tests/profit/). Amounts on a statement are whole dollars, and the
 // lines add up to the totals under them exactly.
 
-import { PAID_SOURCES, adSpend, BUSINESS } from '../business/profile.ts'
+import { PAID_SOURCES, BUSINESS } from '../business/profile.ts'
 import type { PaidSource } from '../business/profile.ts'
 import { accountingName, operatingTotal } from './inputs.ts'
 import type { ProfitInputs } from './inputs.ts'
@@ -46,7 +46,7 @@ export interface SaleFact {
 }
 
 /** What a kept sale adds to net revenue: what was charged, less the tax passed on. */
-const netOf = (fact: SaleFact): number => (fact.counts ? fact.booked - fact.tax : 0)
+export const netOf = (fact: SaleFact): number => (fact.counts ? fact.booked - fact.tax : 0)
 
 // ── The statement ────────────────────────────────────────────────────────────
 
@@ -102,8 +102,8 @@ export interface Statement {
 export interface StatementOptions {
   /** The whole business: overheads and tax apply, and all ad spend is its own. */
   whole: boolean
-  /** Which 30-day window the facts are from: 0 is the last 30 days, 1 the 30 before. */
-  windowsAgo: 0 | 1
+  /** What the period's ads cost, by source (adSpendBetween in src/business/profile.ts). */
+  adSpend: Record<PaidSource, number>
 }
 
 /** The cost share assumed where nothing sold in a period has a cost price at all. */
@@ -113,15 +113,15 @@ const dollars = (amount: number): number => Math.round(amount) || 0
 const minus = (amount: number): number => 0 - dollars(amount) || 0
 const sum = <T>(items: readonly T[], of: (item: T) => number): number => items.reduce((total, item) => total + of(item), 0)
 
-type Book = 'online' | 'store'
-const bookOf = (fact: SaleFact): Book => (fact.kind === 'store' ? 'store' : 'online')
+export type Book = 'online' | 'store'
+export const bookOf = (fact: SaleFact): Book => (fact.kind === 'store' ? 'store' : 'online')
 
 /**
  * The cost share of revenue on the lines that do have a cost price, for the web catalogue and for the
  * stores' range. Taken over every sale of the period, not the scope's own, so an estimate is made the
  * same way for a channel as for the business and the channels add up to the whole.
  */
-function costShares(all: readonly SaleFact[]): Record<Book, number> {
+export function costShares(all: readonly SaleFact[]): Record<Book, number> {
   const tally: Record<Book, { cost: number; revenue: number }> = { online: { cost: 0, revenue: 0 }, store: { cost: 0, revenue: 0 } }
   for (const fact of all) {
     if (!fact.counts) continue
@@ -199,7 +199,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   const marketing = PAID_SOURCES.map((source) => {
     const everywhere = broughtBy(all, source)
     const share = options.whole ? 1 : everywhere > 0 ? broughtBy(scope, source) / everywhere : 0
-    return { source, share, spend: adSpend(source, options.windowsAgo) * share }
+    return { source, share, spend: options.adSpend[source] * share }
   })
 
   const lines: StatementLine[] = [
@@ -297,4 +297,9 @@ export function splitSales(facts: readonly SaleFact[], by: SplitBy): SaleGroup[]
 /** One line's amount on a statement; 0 where the statement has no such line. */
 export function amountOf(statement: Statement, key: LineKey): number {
   return statement.lines.find((line) => line.key === key)?.amount ?? 0
+}
+
+/** An amount as a share of the statement's net revenue: 1 for revenue itself, a minus for a cost. Null while either is unknown. */
+export function shareOf(statement: Statement, amount: number | null): number | null {
+  return amount === null || statement.revenue <= 0 ? null : amount / statement.revenue
 }

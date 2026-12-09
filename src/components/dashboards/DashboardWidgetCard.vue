@@ -121,6 +121,7 @@ const widgetSubtitle = computed(() => {
   const basis = metricDescriptor.value?.timeBasis
   if (basis === 'sends' && data.value.kind === 'series') return `Last ${data.value.labels.length} sends`
   if (basis === 'latest') return 'Most recent'
+  if (basis === 'month') return 'This month so far'
   if (basis === 'all_time') return widget.metricId === 'marketing_top_campaigns' ? 'All time · by revenue' : 'All time'
 
   // Only a time series is grain-driven; KPIs, bars, tables and the dotted v2 widgets follow the range.
@@ -152,6 +153,7 @@ function handleItemAction(item: DashboardAttentionItem | DashboardInsightItem) {
   router.push({
     name: item.routeName,
     params: { accountId: props.accountId },
+    query: 'query' in item ? item.query : undefined,
   })
 }
 
@@ -286,7 +288,7 @@ function handleAttentionCollapse(collapsed: boolean) {
         :compact="isCompactHeight"
         :title="widget.title"
         :subtitle="widgetSubtitle"
-        :comparison-label="kpiComparisonLabel"
+        :comparison-label="data.comparisonLabel ?? kpiComparisonLabel"
         :icon="metricIcon"
         :ai-generated="!!widget.aiProvenance"
         :data-source="widget.dataSource"

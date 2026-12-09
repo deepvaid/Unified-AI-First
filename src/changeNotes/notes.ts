@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'profit-on-dashboard',
+    date: '2026-12-09',
+    title: 'Profit on the dashboard, and an Overview on the Profit report',
+    body: 'The dashboard’s Overview now leads with profit for the month so far, against the same days last month: what needs attention, net revenue, gross margin, contribution profit and returning-customer revenue, then break-even against the month’s fixed costs, gross profit by category and a watch list (low stock, slow stock, refund rate, orders not sent, what ads bring). Analytics › Profit opens on the same view, with the statement on its own tab. They are ordinary dashboard widgets, so they can be moved, removed and added again. Saved dashboard layouts start again once.',
+    area: 'Commerce',
+    to: { name: 'Dashboard' },
+  },
+  {
+    id: 'profit-statement-percentages',
+    date: '2026-12-09',
+    title: 'Profit statement: every line as a share of revenue',
+    body: 'On Analytics › Profit › Statement each line now shows its amount and its share of net revenue, down to contribution profit and net income as margins. The sales channel and location table shows each cost’s share under its amount. The report also starts with sample operating costs ($67,000 a month) and a 25% tax rate already in, so net income and break-even show on a first visit; change or clear them in the costs card.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport', query: { tab: 'statement' } },
+  },
+  {
     id: 'tours-profit-marketplaces-subscriptions',
     date: '2026-12-09',
     title: 'Guided tours for Profit, Marketplaces and Subscriptions',
@@ -76,7 +92,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     title: 'Profit: from revenue to net income, by sales channel and store',
     body: 'Analytics › Profit shows what the business sold and what it kept: cost of goods, payment and marketplace fees, shipping, marketing, contribution profit, then operating costs, tax and net income. Each line says whether it is from your data, estimated, entered or still needed. Switch to Sales channels or Locations to compare each one and open its own statement.',
     area: 'Commerce',
-    to: { name: 'ProfitReport' },
+    to: { name: 'ProfitReport', query: { tab: 'statement' } },
   },
   {
     id: 'shareable-link-visitor-name',

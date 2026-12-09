@@ -1,5 +1,6 @@
 // Sales for the profit stories: a small business with a web store, a marketplace and two stores, so a
 // story shows every kind of line without the app's stores behind it.
+import { adSpendBetween } from '@/business/profile'
 import { SAMPLE_OPERATING, SAMPLE_TAX_RATE, emptyInputs, type ProfitInputs } from '@/profit/inputs'
 import { buildStatement, splitSales, type SaleFact, type SplitBy, type Statement } from '@/profit/statement'
 
@@ -36,10 +37,10 @@ export const FROM_ACCOUNTING: ProfitInputs = { ...ALL_GIVEN, accounting: 'xero' 
 export const STORY_PERIOD = 'Nov 9 – Dec 8, 2026'
 
 export const wholeStatement = (inputs: ProfitInputs = NOTHING_GIVEN): Statement =>
-  buildStatement(STORY_SALES, STORY_SALES, inputs, { whole: true, windowsAgo: 0 })
+  buildStatement(STORY_SALES, STORY_SALES, inputs, { whole: true, adSpend: adSpendBetween(0, 30) })
 
 export const groupStatements = (by: SplitBy): Array<{ label: string; statement: Statement }> =>
   splitSales(STORY_SALES, by).map((group) => ({
     label: group.label,
-    statement: buildStatement(group.facts, STORY_SALES, NOTHING_GIVEN, { whole: false, windowsAgo: 0 }),
+    statement: buildStatement(group.facts, STORY_SALES, NOTHING_GIVEN, { whole: false, adSpend: adSpendBetween(0, 30) }),
   }))
