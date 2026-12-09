@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BUSINESS, adSpend } from '../../src/business/profile.ts'
+import { BUSINESS, adSpend, adSpendBetween } from '../../src/business/profile.ts'
 import { SAMPLE_OPERATING, SAMPLE_TAX_RATE, emptyInputs, operatingTotal } from '../../src/profit/inputs.ts'
 import type { ProfitInputs } from '../../src/profit/inputs.ts'
-import { ONLINE_LOCATION, amountOf, buildStatement, splitSales } from '../../src/profit/statement.ts'
+import { ONLINE_LOCATION, amountOf, buildStatement, shareOf, splitSales } from '../../src/profit/statement.ts'
 import type { SaleFact, Statement } from '../../src/profit/statement.ts'
 
 let nextId = 1
@@ -26,8 +26,8 @@ function sale(over: Partial<SaleFact> & { lines: SaleFact['lines'] }): SaleFact 
 }
 
 const line = (revenue: number, cost: number | null, label = 'Scooter') => ({ label, revenue, cost })
-const whole = { whole: true, windowsAgo: 0 } as const
-const part = { whole: false, windowsAgo: 0 } as const
+const whole = { whole: true, adSpend: adSpendBetween(0, 30) }
+const part = { whole: false, adSpend: adSpendBetween(0, 30) }
 const none = emptyInputs()
 const filled: ProfitInputs = { ...none, operating: SAMPLE_OPERATING, taxRatePct: SAMPLE_TAX_RATE }
 const spend = adSpend('Paid search') + adSpend('Social')
@@ -195,7 +195,7 @@ test('one channel or store stops at contribution profit: overheads are the busin
 
 test('the 30 days before use that window\'s ad spend', () => {
   const facts = business()
-  const before = buildStatement(facts, facts, none, { whole: true, windowsAgo: 1 })
+  const before = buildStatement(facts, facts, none, { whole: true, adSpend: adSpendBetween(30, 60) })
   assert.equal(lineOf(before, 'marketing').amount, -(adSpend('Paid search', 1) + adSpend('Social', 1)))
   assert.ok(adSpend('Paid search', 1) < adSpend('Paid search'))
 })
@@ -204,4 +204,17 @@ test('nothing sold is a statement of noughts, not a fault', () => {
   const statement = buildStatement([], [], none, part)
   assert.deepEqual([statement.revenue, statement.contribution, statement.margin, statement.netIncome], [0, 0, 0, null])
   assert.equal(Object.is(lineOf(statement, 'cogs').amount, -0), false)
+})
+
+test('a line as a share of net revenue: revenue is the whole, and the lines add up to the margin', () => {
+  const facts = business()
+  const statement = buildStatement(facts, facts, none, whole)
+  assert.equal(shareOf(statement, lineOf(statement, 'revenue').amount), 1)
+  const sold = statement.lines.filter((entry) => entry.key !== 'operating' && entry.key !== 'tax')
+  const shares = sold.reduce((sum, entry) => sum + shareOf(statement, entry.amount)!, 0)
+  assert.ok(Math.abs(shares - statement.margin) < 1e-9)
+  assert.ok(shareOf(statement, lineOf(statement, 'cogs').amount)! < 0)
+  // Still needed, or nothing sold: no share to show.
+  assert.equal(shareOf(statement, lineOf(statement, 'operating').amount), null)
+  assert.equal(shareOf(buildStatement([], [], none, part), 0), null)
 })

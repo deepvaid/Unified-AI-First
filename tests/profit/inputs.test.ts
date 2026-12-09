@@ -8,13 +8,14 @@ import {
   operatingTotal,
   profitStorageKey,
   readInputs,
+  startingInputs,
   writeInputs,
 } from '../../src/profit/inputs.ts'
 import type { InputStorage, ProfitInputs } from '../../src/profit/inputs.ts'
 
 function memoryStorage(seed: Record<string, string> = {}): InputStorage & { data: Map<string, string> } {
   const data = new Map(Object.entries(seed))
-  return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value), removeItem: (key) => void data.delete(key) }
+  return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) }
 }
 
 const given: ProfitInputs = { operating: SAMPLE_OPERATING, taxRatePct: 25, shippingCostPerOrder: 11.4, accounting: 'quickbooks' }
@@ -29,16 +30,19 @@ test('inputs are kept per account, and come back as they were given', () => {
   const storage = memoryStorage()
   writeInputs(storage, '2000290', given)
   assert.deepEqual(readInputs(storage, '2000290'), given)
-  assert.deepEqual(readInputs(storage, '2000291'), emptyInputs())
+  assert.deepEqual(readInputs(storage, '2000291'), startingInputs())
   assert.deepEqual([...storage.data.keys()], [profitStorageKey('2000290')])
   assert.equal(profitStorageKey('2000290'), 'mp.profit.v1:2000290')
 })
 
-test('nothing given keeps nothing', () => {
+test('a first visit starts from the sample costs and tax rate, and a clear is kept', () => {
   const storage = memoryStorage()
-  writeInputs(storage, '2000290', given)
+  assert.deepEqual(readInputs(storage, '2000290'), { operating: SAMPLE_OPERATING, taxRatePct: 25, shippingCostPerOrder: null, accounting: null })
+  assert.deepEqual(readInputs(storage, '2000290'), startingInputs())
+  assert.equal(storage.data.size, 0) // reading keeps nothing
   writeInputs(storage, '2000290', emptyInputs())
-  assert.equal(storage.data.size, 0)
+  assert.equal(storage.data.size, 1)
+  assert.deepEqual(readInputs(storage, '2000290'), emptyInputs())
 })
 
 test('what cannot be an input is dropped, the rest is kept', () => {
@@ -49,19 +53,19 @@ test('what cannot be an input is dropped, the rest is kept', () => {
   assert.deepEqual(read({ ...given, operating: { ...SAMPLE_OPERATING, rent: 'lots' } }), { ...given, operating: null })
   assert.deepEqual(read({ ...given, operating: { rent: 1 } }), { ...given, operating: null }) // a bucket missing
   assert.deepEqual(read({ ...given, operating: { ...SAMPLE_OPERATING, wages: 1e12 } }), { ...given, operating: null })
-  assert.deepEqual(read(null), emptyInputs())
-  assert.deepEqual(read('profit'), emptyInputs())
-  assert.deepEqual(readInputs(memoryStorage({ [profitStorageKey('a')]: '{not json' }), 'a'), emptyInputs())
+  // Nothing readable is a first visit.
+  assert.deepEqual(read(null), startingInputs())
+  assert.deepEqual(read('profit'), startingInputs())
+  assert.deepEqual(readInputs(memoryStorage({ [profitStorageKey('a')]: '{not json' }), 'a'), startingInputs())
 })
 
 test('a browser that blocks storage breaks nothing', () => {
   const blocked: InputStorage = {
     getItem: () => { throw new Error('blocked') },
     setItem: () => { throw new Error('blocked') },
-    removeItem: () => { throw new Error('blocked') },
   }
   for (const storage of [blocked, null, undefined]) {
-    assert.deepEqual(readInputs(storage, 'a'), emptyInputs())
+    assert.deepEqual(readInputs(storage, 'a'), startingInputs())
     assert.doesNotThrow(() => writeInputs(storage, 'a', given))
     assert.doesNotThrow(() => writeInputs(storage, 'a', emptyInputs()))
   }

@@ -407,6 +407,7 @@ function buildNote(
     if (metric.timeBasis === 'sends') parts.push(`${metric.label} is plotted per send (your latest sends), so it doesn't follow a date range.`)
     else if (metric.timeBasis === 'all_time') parts.push(`${metric.label} covers all time, not ${phrase}.`)
     else if (metric.timeBasis === 'latest') parts.push(`${metric.label} lists the most recent records, whatever the date range.`)
+    else if (metric.timeBasis === 'month') parts.push(`${metric.label} covers this month so far, not ${phrase}.`)
     else if (dashboardRange && preset !== dashboardRange) {
       parts.push(`Widgets follow this dashboard’s date range (${DASHBOARD_RANGE_LABELS[dashboardRange]}), not ${phrase} — change it from the dashboard’s date picker.`)
     }
@@ -600,6 +601,7 @@ export function timeBasisLabel(metric: DashboardMetricDescriptor, range: Dashboa
   if (metric.timeBasis === 'sends') return 'Latest sends'
   if (metric.timeBasis === 'all_time') return 'All time'
   if (metric.timeBasis === 'latest') return 'Most recent'
+  if (metric.timeBasis === 'month') return 'This month so far'
   return DASHBOARD_RANGE_LABELS[range]
 }
 

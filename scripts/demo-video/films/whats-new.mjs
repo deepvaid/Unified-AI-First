@@ -187,8 +187,11 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
 
     // ── Profit ───────────────────────────────────────────────────────────
     ['Profit', async () => {
-      await visit(`/accounts/${ACCOUNT}/analytics/profit`)
+      // The report opens on its Overview; this film shows the statement. A first visit already has the
+      // sample costs in, so they are cleared here for "Down to net income" to add them.
+      await visit(`/accounts/${ACCOUNT}/analytics/profit?tab=statement`)
       await page.getByRole('heading', { name: 'Profit', exact: true }).first().waitFor()
+      await page.getByRole('button', { name: 'Clear', exact: true }).click()
       await say('Merchant', L.profit, { caption: 'Profit: from revenue to net income' })
       await pause(1200)
       await show(page.locator('.profit-report__main'), 2800)

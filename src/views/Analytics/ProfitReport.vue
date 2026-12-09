@@ -5,6 +5,7 @@ import { useDisplay } from 'vuetify'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -17,9 +18,12 @@ import { ACCOUNTING_PROVIDERS, accountingName, type AccountingProvider, type Ope
 import type { LineKey, SplitBy } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { WINDOW_DAYS, useProfitStore, type ProfitWindow } from '@/stores/useProfit'
+import ProfitOverview from './ProfitOverview.vue'
 
-// Analytics › Profit: from revenue to net income, for the whole business or split by sales channel or
-// by store. The rules are in src/profit/, the figures in src/stores/useProfit.ts.
+// Analytics › Profit, in two views. Overview is the owner view: this month so far in alerts, break-even,
+// five figures, profit by category and a watch list (./ProfitOverview.vue). Statement goes from revenue
+// to net income, for the whole business or split by sales channel or by store. The rules are in
+// src/profit/, the figures in src/stores/useProfit.ts.
 const profit = useProfitStore()
 const accounts = useAccountsStore()
 const toast = useToast()
@@ -59,6 +63,20 @@ watch(() => route.query.by, (by, was) => {
   else if (was === 'channel' || was === 'location') scope.value = 'whole'
 }, { immediate: true })
 const split = computed<SplitBy | null>(() => (scope.value === 'channel' || scope.value === 'location' ? scope.value : null))
+
+// ── Two views: the month at a glance, and the statement ────────────────────────
+type Tab = 'overview' | 'statement'
+const TABS = [
+  { label: 'Overview', key: 'overview' },
+  { label: 'Statement', key: 'statement' },
+]
+const tab = ref<Tab>('overview')
+// A link can open the statement (?tab=statement), and a link to a split (?by=) is a link to it too; a
+// link that drops them goes back to the overview. Switching here leaves the address alone.
+watch(() => [route.query.tab, route.query.by], ([to, by], was) => {
+  if (to === 'statement' || by === 'channel' || by === 'location') tab.value = 'statement'
+  else if (was?.some(Boolean)) tab.value = 'overview'
+}, { immediate: true })
 const groups = computed(() => (split.value ? profit.groupsFor(window.value, split.value) : []))
 
 // The row whose statement shows under the comparison: the largest, until another is chosen.
@@ -84,6 +102,13 @@ function onAct(key: LineKey) {
   // Operating costs have their own card beside the statement; every other line opens its working.
   if (key === 'operating') costsCard.value?.focus()
   else drawerLine.value = key
+}
+
+/** Break-even's "Edit fixed costs": the whole business's statement, with the cursor in the costs card. */
+function editCosts() {
+  tab.value = 'statement'
+  scope.value = 'whole'
+  nextTick(() => costsCard.value?.focus())
 }
 
 function saveOperating(operating: OperatingCosts) {
@@ -131,49 +156,56 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
 
 <template>
   <div class="profit-report d-flex flex-column gap-5">
-    <MpPageHeader title="Profit" subtitle="From revenue to net income, for the business and for each sales channel and store">
-      <template #actions>
+    <MpPageHeader title="Profit" subtitle="The month at a glance, and the statement from revenue to net income for the business and each sales channel and store">
+      <template v-if="tab === 'statement'" #actions>
         <MpSegmentedControl v-model="periodKey" :items="PERIODS" ariaLabel="Period" />
+      </template>
+      <template #tabs>
+        <MpFilterTabs :model-value="tab" :tabs="TABS" aria-label="Profit views" controls-id="profit-tab-panel" @update:model-value="tab = $event as Tab" />
       </template>
     </MpPageHeader>
 
-    <MpSegmentedControl v-model="scope" :items="SCOPES" ariaLabel="Show profit for" class="align-self-start" />
+    <ProfitOverview v-if="tab === 'overview'" id="profit-tab-panel" @edit-costs="editCosts" />
 
-    <!-- Every sales channel, or every store, side by side. -->
-    <ProfitByScopeTable v-if="split" :groups="groups" :by="split" :selected="selected" :period="period" @select="choose" />
+    <div v-else id="profit-tab-panel" class="d-flex flex-column gap-5">
+      <MpSegmentedControl v-model="scope" :items="SCOPES" ariaLabel="Show profit for" class="align-self-start" />
 
-    <!-- The whole business: its accounting software can fill what no order can tell. -->
-    <template v-else>
-      <MpAlert v-if="connected" tone="success" live="off" :title="`Connected to ${connected}`">
-        Operating costs, interest and tax come from your accounts.
-        <template #actions>
-          <v-btn variant="text" size="small" @click="disconnect">Disconnect</v-btn>
-        </template>
-      </MpAlert>
-      <MpAlert v-else tone="info" live="off" icon="plug" title="Fastest route: connect your accounting software">
-        Xero, QuickBooks or MYOB fills operating costs, interest and tax with real figures, with no typing.
-        <template #actions>
-          <v-btn color="primary" variant="flat" size="small" @click="openConnect">Connect accounting</v-btn>
-        </template>
-      </MpAlert>
-    </template>
+      <!-- Every sales channel, or every store, side by side. -->
+      <ProfitByScopeTable v-if="split" :groups="groups" :by="split" :selected="selected" :period="period" @select="choose" />
 
-    <div v-if="statement" ref="statementCard" class="profit-report__main" :class="{ 'profit-report__main--whole': !split }">
-      <ProfitStatement :statement="statement" :title="statementTitle" :period="period" @act="onAct" />
-      <ProfitOperatingCosts
-        v-if="!split"
-        ref="costsCard"
-        :operating="profit.inputs.operating"
-        :accounting="connected"
-        @save="saveOperating"
-        @fill-sample="profit.fillSample()"
-        @clear="profit.clearInputs()"
-      />
+      <!-- The whole business: its accounting software can fill what no order can tell. -->
+      <template v-else>
+        <MpAlert v-if="connected" tone="success" live="off" :title="`Connected to ${connected}`">
+          Operating costs, interest and tax come from your accounts.
+          <template #actions>
+            <v-btn variant="text" size="small" @click="disconnect">Disconnect</v-btn>
+          </template>
+        </MpAlert>
+        <MpAlert v-else tone="info" live="off" icon="plug" title="Fastest route: connect your accounting software">
+          Xero, QuickBooks or MYOB fills operating costs, interest and tax with real figures, with no typing.
+          <template #actions>
+            <v-btn color="primary" variant="flat" size="small" @click="openConnect">Connect accounting</v-btn>
+          </template>
+        </MpAlert>
+      </template>
+
+      <div v-if="statement" ref="statementCard" class="profit-report__main" :class="{ 'profit-report__main--whole': !split }">
+        <ProfitStatement :statement="statement" :title="statementTitle" :period="period" @act="onAct" />
+        <ProfitOperatingCosts
+          v-if="!split"
+          ref="costsCard"
+          :operating="profit.inputs.operating"
+          :accounting="connected"
+          @save="saveOperating"
+          @fill-sample="profit.fillSample()"
+          @clear="profit.clearInputs()"
+        />
+      </div>
+
+      <v-card v-else flat border rounded="lg">
+        <MpEmptyState icon="bar-chart-3" title="No sales in this period" description="The statement shows here once orders are recorded." />
+      </v-card>
     </div>
-
-    <v-card v-else flat border rounded="lg">
-      <MpEmptyState icon="bar-chart-3" title="No sales in this period" description="The statement shows here once orders are recorded." />
-    </v-card>
 
     <ProfitLineDrawer
       v-if="statement"
