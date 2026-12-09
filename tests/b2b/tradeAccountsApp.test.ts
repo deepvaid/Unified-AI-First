@@ -112,18 +112,18 @@ test('on load Vitaheal has trade accounts on, five applications and its price li
   await settle()
   assert.deepEqual(plain(app.trade.settingsFor(VH)), plain(VITAHEAL_TRADE_SETTINGS))
   assert.deepEqual(app.trade.applicationsFor(VH).map((a) => a.status), ['Pending', 'Pending', 'Info requested', 'Approved', 'Rejected'])
-  // Vitaheal's two, and the two the candy wholesaler Hallonvik is seeded with.
-  assert.equal(app.trade.pendingCount, 4)
+  // Vitaheal's two, the two the candy wholesaler Hallonvik is seeded with, and the parts store Torqline's two.
+  assert.equal(app.trade.pendingCount, 6)
   assert.equal(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)?.customerGroup, 'Wholesale')
   assert.equal(app.trade.buyerFor(VH, 'ava.brown@example.com'), undefined)
   // The other stores: off, with no applications.
-  for (const id of [NF, 'torqline-demo', 'lumos-demo', 'aurora-demo', 'neelam-store', 'retest-sales-notification']) {
+  for (const id of [NF, 'lumos-demo', 'aurora-demo', 'neelam-store', 'retest-sales-notification']) {
     assert.deepEqual(plain(app.trade.settingsFor(id)), plain(DEFAULT_TRADE_SETTINGS), id)
     assert.deepEqual(app.trade.applicationsFor(id), [], id)
     assert.equal(discountOf(app, id), 0, id)
   }
   // The price lists the page always showed are still there, with Vitaheal's after them.
-  assert.deepEqual(app.extras.pricingConfigurations.map((p) => [p.id, p.salesChannel]), [[1, 'Online Store'], [2, 'Online Store'], [3, 'POS'], [2001, 'Vitaheal (demo)']])
+  assert.deepEqual(app.extras.pricingConfigurations.map((p) => [p.id, p.salesChannel]), [[1, 'Online Store'], [2, 'Online Store'], [3, 'POS'], [2001, 'Vitaheal (demo)'], [4001, 'Torqline Auto Parts (demo)']])
   assert.equal(discountOf(app, VH), 30)
   assert.equal(discountOf(app, VH, 'VIP'), 0)
   assert.deepEqual(tradeNotes(app), [], 'seeded applications are old news')
@@ -142,7 +142,7 @@ test('an application sent on the storefront is saved for the store; the same ema
   assert.equal(sent.application.termsVersion, '2026-12')
   assert.match(sent.application.id, /^ta-[a-z0-9]+-\d+$/)
   assert.equal(shop.trade.applicationsFor(VH)[0]?.id, sent.application.id)
-  assert.equal(shop.trade.pendingCount, 5)
+  assert.equal(shop.trade.pendingCount, 7)
   await settle()
   assert.deepEqual(keptKeys(), [APPLICATIONS_KEY])
   // The tab it was sent in is told too (an admin testing the form in its own tab).
@@ -175,7 +175,7 @@ test('the admin tab hears of an application sent in the storefront tab, and its 
   fromAnotherTab(APPLICATIONS_KEY, saved)
   await settle()
   assert.equal(admin.trade.applicationById(sent.application.id)?.status, 'Pending')
-  assert.equal(admin.trade.pendingCount, 5)
+  assert.equal(admin.trade.pendingCount, 7)
   assert.deepEqual(plain(tradeNotes(admin).map(({ id, title, to, read }) => ({ id, title, to, read }))), [{
     id: `trade-app-${sent.application.id}`,
     title: 'New trade account application from Summit Yoga Studio LLC on Vitaheal (demo)',
@@ -219,7 +219,7 @@ test('the merchant\'s actions carry the name of who is signed in, and reach the 
   const gymNow = admin.trade.applicationById(gym)!
   assert.deepEqual(gymNow.timeline.slice(0, 3).map((e) => [e.by, e.actor]), [[name, 'merchant'], [name, 'merchant'], [name, 'merchant']])
   assert.deepEqual([gymNow.status, gymNow.reviewer, gymNow.internalNotes[0]?.by], ['Info requested', 'Maja Lindqvist', name])
-  assert.equal(admin.trade.pendingCount, 3, 'the reopened pharmacy, and Hallonvik\'s two')
+  assert.equal(admin.trade.pendingCount, 5, 'the reopened pharmacy, Hallonvik\'s two and Torqline\'s two')
   await settle()
   const saved = memory.get(APPLICATIONS_KEY)!
 
@@ -286,8 +286,8 @@ test('contacts follow the saved applications: the seeded buyer has one on load, 
   await settle()
   assert.deepEqual(facts(later, 'marcus.reed@example.com'), ['Marcus', 'Reed', 'Riverbend Strength', ['Wholesale']])
   assert.deepEqual(facts(later, VITAHEAL_TRADE_BUYER_EMAIL)?.[3], ['Wholesale'])
-  // With Hallonvik's seeded buyer.
-  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 3)
+  // With Hallonvik's seeded buyer and Torqline's.
+  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 4)
 
   // Another tab revokes one: this tab hears of it and the tag comes off; the contact stays.
   const other = startApp(saved)
@@ -373,7 +373,7 @@ test('a store\'s price lists are kept in the browser, so the storefront tab pric
   await settle()
   assert.equal(discountOf(store, VH), 35)
   assert.equal(discountOf(store, VH, 'VIP'), 10)
-  assert.deepEqual(store.extras.pricingConfigurations.map((p) => p.salesChannel), ['Online Store', 'Online Store', 'POS', 'Vitaheal (demo)', 'Vitaheal (demo)'])
+  assert.deepEqual(store.extras.pricingConfigurations.map((p) => p.salesChannel), ['Online Store', 'Online Store', 'POS', 'Vitaheal (demo)', 'Vitaheal (demo)', 'Torqline Auto Parts (demo)'])
   assert.deepEqual(savedBrowser(), saved, 'reading it back writes nothing')
 
   // The merchant ends the list while the storefront is open: its tab follows.
@@ -445,7 +445,7 @@ test('applying Vitaheal to another store switches its trade accounts on with a p
 
   // A business applies there; applying another theme keeps the application and takes the settings and prices away.
   assert.equal(app.trade.submit(NF, form()).ok, true)
-  assert.equal(app.demoStores.apply(NF, 'torqline'), true)
+  assert.equal(app.demoStores.apply(NF, 'lumos'), true)
   await settle()
   assert.equal(app.trade.settingsFor(NF).enabled, false)
   assert.equal(app.trade.applicationsFor(NF).length, 1)
@@ -470,6 +470,6 @@ test('a store that cannot take a theme is left alone', async () => {
     assert.equal(app.trade.settingsFor(id).enabled, false, id)
   }
   await settle()
-  assert.equal(app.extras.pricingConfigurations.length, 4)
+  assert.equal(app.extras.pricingConfigurations.length, 5)
   assert.deepEqual(keptKeys(), [])
 })

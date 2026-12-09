@@ -467,16 +467,16 @@ test('the Apply dialog says Hallonvik shows prices to approved trade buyers only
   const app = startApp()
   const ONLY_TRADE = 'Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.'
   const NO_BUYER = 'This store has no approved trade buyer yet, so no one can order until it approves an application.'
-  // Trade applications stay with the store: Torqline has none, Vitaheal an approved buyer of its own.
-  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(ONLY_TRADE))
-  assert.ok(app.demoStores.applyPreview(TQ, 'hallonvik').includes(NO_BUYER))
+  // Trade applications stay with the store: Lumos has none, Vitaheal an approved buyer of its own.
+  assert.ok(app.demoStores.applyPreview(LM, 'hallonvik').includes(ONLY_TRADE))
+  assert.ok(app.demoStores.applyPreview(LM, 'hallonvik').includes(NO_BUYER))
   assert.ok(app.demoStores.applyPreview(VH, 'hallonvik').includes(ONLY_TRADE))
   assert.ok(!app.demoStores.applyPreview(VH, 'hallonvik').includes(NO_BUYER))
 
-  app.demoStores.apply(TQ, 'hallonvik')
+  app.demoStores.apply(LM, 'hallonvik')
   await settle()
-  assert.ok(app.demoStores.restorePreview(TQ)?.lines.includes('Every shopper sees prices and can order again.'))
-  assert.ok(app.demoStores.applyPreview(TQ, 'northfold').includes('Every shopper sees prices and can order.'))
+  assert.ok(app.demoStores.restorePreview(LM)?.lines.includes('Every shopper sees prices and can order again.'))
+  assert.ok(app.demoStores.applyPreview(LM, 'northfold').includes('Every shopper sees prices and can order.'))
   app.demoStores.apply(HV, 'northfold')
   await settle()
   assert.ok(app.demoStores.restorePreview(HV)?.lines.includes('Prices and ordering go back to approved trade buyers only.'))

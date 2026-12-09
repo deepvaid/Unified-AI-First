@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
-import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
+import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { parseDecimal, sum, zero } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
@@ -22,7 +22,9 @@ import { useStorefrontDiscount } from './storefrontDiscount'
 // quantity to type. "Add to cart" adds every row that has a quantity and goes to
 // the cart. The rows are src/b2b/ordering.ts; the prices are the ones every other
 // page shows this buyer (storefrontProducts). Anyone else is told what the page is
-// for and where to apply or sign in.
+// for and where to apply or sign in. A field above the table narrows the rows to a
+// SKU (a part number, on a parts store) or a name; a quantity typed on a row that is
+// then hidden still counts.
 
 const router = useRouter()
 const storefront = inject(STOREFRONT)!
@@ -40,6 +42,12 @@ const signedIn = computed(() => shopper.emailFor(channelId.value))
 
 const rows = computed<QuickOrderRow<Product>[]>(() => quickOrderRows(storefrontProducts(commerce.products, channelId.value)))
 const asMoney = (decimal: string): Money => parseDecimal(decimal, currency.value) ?? zero(currency.value)
+
+/** What the buyer typed to find a row; the table shows the rows it matches. */
+const find = ref('')
+const shown = computed(() => findQuickOrderRows(rows.value, find.value))
+/** A parts store's SKUs are part numbers, and that is the word its buyers use. */
+const codeName = computed(() => (rows.value.some((row) => row.product.detail?.fitment) ? 'part number' : 'SKU'))
 
 /** The row's choice as a cart line says it ("Size M · Black", "Lemon & Ginger"); "" for a product without a choice. */
 function optionOf(row: QuickOrderRow<Product>): string {
@@ -114,6 +122,11 @@ async function addAll(): Promise<void> {
       <p v-if="!rows.length" class="sf-qo__empty">This store has nothing to order yet.</p>
 
       <form v-else class="sf-qo__form" novalidate @submit.prevent="addAll">
+        <div class="sf-qo__find">
+          <label for="sf-qo-find" class="sf-qo__sr">Find a product by {{ codeName }} or name</label>
+          <input id="sf-qo-find" v-model="find" class="sf-input" type="search" autocomplete="off" :placeholder="`Find by ${codeName} or name`">
+          <p class="sf-muted sf-qo__found" role="status">{{ find.trim() ? `Showing ${shown.length} of ${rows.length}` : '' }}</p>
+        </div>
         <!-- Wider than a phone: scrolls sideways inside its own region, which a keyboard can reach. -->
         <div class="sf-qo__scroll" role="region" aria-labelledby="sf-qo-caption" tabindex="0">
           <table class="sf-qo__table">
@@ -122,14 +135,14 @@ async function addAll(): Promise<void> {
               <tr>
                 <th scope="col">Product</th>
                 <th scope="col">Option</th>
-                <th scope="col">SKU</th>
+                <th scope="col">{{ codeName === 'SKU' ? 'SKU' : 'Part number' }}</th>
                 <th scope="col" class="sf-qo__num">{{ tradePriced ? 'Trade price' : 'Price' }}</th>
                 <th scope="col">Quantity</th>
                 <th scope="col" class="sf-qo__num">Line total</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in rows" :key="row.key" :class="{ 'is-out': !row.inStock }">
+              <tr v-for="row in shown" :key="row.key" :class="{ 'is-out': !row.inStock }">
                 <th scope="row" class="sf-qo__name">
                   <StorefrontAnchor :href="`/products/${productHandle(row.product)}`">{{ row.name }}</StorefrontAnchor>
                 </th>
@@ -156,6 +169,9 @@ async function addAll(): Promise<void> {
                   <span v-if="!row.inStock" class="sf-qo__out">Out of stock</span>
                 </td>
                 <td class="sf-qo__num sf-qo__line">{{ qtyOf(row) ? formatMoney(lineTotal(row)) : '—' }}</td>
+              </tr>
+              <tr v-if="!shown.length">
+                <td colspan="6" class="sf-qo__none">Nothing matches “{{ find.trim() }}”. <button type="button" class="sf-qo__clear" @click="find = ''">Show everything</button></td>
               </tr>
             </tbody>
           </table>
@@ -238,6 +254,46 @@ async function addAll(): Promise<void> {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+.sf-qo__find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.sf-qo__find .sf-input {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.sf-qo__found {
+  margin: 0;
+  min-height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sf-qo__none {
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.sf-qo__clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sf-qo__clear:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
 }
 
 .sf-qo__scroll {

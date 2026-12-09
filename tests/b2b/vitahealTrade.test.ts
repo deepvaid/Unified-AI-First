@@ -102,8 +102,8 @@ test('a store that takes Vitaheal as its theme gets the settings and a price lis
   assert.equal(historyFor('test-garage', TODAY), undefined)
 })
 
-test('no other demo store but the candy wholesaler Hallonvik takes trade accounts', () => {
-  for (const blueprint of DEMO_STORES.filter((b) => b.id !== 'vitaheal' && b.id !== 'hallonvik')) {
+test('no other demo store but the candy wholesaler Hallonvik and the parts store Torqline takes trade accounts', () => {
+  for (const blueprint of DEMO_STORES.filter((b) => !['vitaheal', 'hallonvik', 'torqline'].includes(b.id))) {
     assert.equal(snapshotFor(blueprint.homeChannel, blueprint.id, TODAY).trade, undefined, blueprint.id)
     assert.equal(historyFor(blueprint.homeChannel.id, TODAY)?.tradeApplications, undefined, blueprint.id)
   }
