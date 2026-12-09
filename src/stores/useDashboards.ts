@@ -48,9 +48,10 @@ type AnyPersistedDashboardState = PersistedDashboardStateV1 | PersistedDashboard
 // profit figures, break-even, profit by category, the watch list). Persisted
 // layouts win over seeds, so a changed default arrangement needs a key bump to
 // take effect. (v32 was a first pass of the same change, never released.)
-const STORAGE_KEY = 'mp.dashboard-hub.v33'
+// v34: "Where each dollar goes" (each cost as a share of revenue) joins them.
+const STORAGE_KEY = 'mp.dashboard-hub.v34'
 const LEGACY_STORAGE_KEY_V1 = 'mp.dashboard-hub.v1'
-// The Overview starts with 24 of its own; the rest is room for the merchant's and Da Vinci's.
+// The Overview starts with 25 of its own; the rest is room for the merchant's and Da Vinci's.
 const MAX_WIDGETS_PER_DASHBOARD = 32
 const PERSIST_DEBOUNCE_MS = 250
 
@@ -225,12 +226,13 @@ function comparisonWidgets(y: number): DashboardWidget[] {
 }
 
 /** Grid rows the owner view takes at the head of the Overview; everything else starts below them. */
-const OWNER_VIEW_ROWS = 14
+const OWNER_VIEW_ROWS = 21
 
 /**
  * The owner view (src/profit/ownerView.ts), this month so far, in the dashboard's own widgets: what to
- * act on, four profit figures (orders and their average value are in the row below), then break-even,
- * where the profit comes from and the watch list side by side.
+ * act on, four profit figures (orders and their average value are in the row below), then each cost as
+ * a share of revenue beside where the profit comes from, and break-even beside the watch list. Four
+ * across was tried: at a quarter of the grid the lists cut their labels short.
  */
 function ownerViewWidgets(): DashboardWidget[] {
   return [
@@ -239,9 +241,10 @@ function ownerViewWidgets(): DashboardWidget[] {
     makeWidget('Gross margin', 'commerce_profit_gross_margin', 'kpi', createLayout(3, 1, 3, 4)),
     makeWidget('Contribution profit', 'commerce_profit_contribution', 'kpi', createLayout(6, 1, 3, 4)),
     makeWidget('Returning-customer revenue', 'commerce_profit_returning', 'kpi', createLayout(9, 1, 3, 4)),
-    makeWidget('Break-even this month', 'commerce_profit_breakeven', 'gauge', createLayout(0, 5, 4, 9, 3, 5)),
-    { ...makeWidget('Where your profit comes from', 'commerce_profit_by_category', 'bar_list', createLayout(4, 5, 4, 9, 3, 5)), subtitle: 'Gross profit and margin by category · this month' },
-    { ...makeWidget('Watch list', 'commerce_profit_watch_list', 'breakdown', createLayout(8, 5, 4, 9, 3, 5)), subtitle: 'Stock, refunds, orders and ads' },
+    { ...makeWidget('Where each dollar goes', 'commerce_profit_cost_shares', 'bar_list', createLayout(0, 5, 6, 9, 3, 5)), subtitle: 'Each cost as a share of net revenue · this month' },
+    { ...makeWidget('Where your profit comes from', 'commerce_profit_by_category', 'bar_list', createLayout(6, 5, 6, 9, 3, 5)), subtitle: 'Gross profit and margin by category · this month' },
+    makeWidget('Break-even this month', 'commerce_profit_breakeven', 'gauge', createLayout(0, 14, 5, 7, 3, 5)),
+    { ...makeWidget('Watch list', 'commerce_profit_watch_list', 'breakdown', createLayout(5, 14, 7, 7, 3, 5)), subtitle: 'Stock, refunds, orders and ads' },
   ]
 }
 

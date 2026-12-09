@@ -1,6 +1,7 @@
 // The owner view: this month so far, against the same days last month. The figures behind the Profit
 // report's Overview and the dashboard's profit widgets: five headline figures, break-even against the
-// month's fixed costs, gross profit by product category, a watch list and up to three things to act on.
+// month's fixed costs, each cost as a share of revenue, gross profit by product category, a watch list
+// and up to three things to act on.
 // Both pages draw them with the dashboard's own widgets, so the last part of this file hands each over
 // in the shape its widget takes.
 //
@@ -13,8 +14,8 @@ import type { DashboardBarListData, DashboardBreakdownData, DashboardGaugeData }
 import { formatCurrency } from '../utils/formatCurrency.ts'
 import { operatingTotal } from './inputs.ts'
 import type { ProfitInputs } from './inputs.ts'
-import { amountOf, bookOf, buildStatement, costShares, netOf } from './statement.ts'
-import type { SaleFact, SaleLine } from './statement.ts'
+import { amountOf, bookOf, buildStatement, costShares, netOf, shareOf } from './statement.ts'
+import type { LineKey, SaleFact, SaleLine } from './statement.ts'
 
 // ── What a sale is, to this view ─────────────────────────────────────────────
 
@@ -125,6 +126,20 @@ export interface OwnerKpi {
   series: number[]
 }
 
+/** The statement's lines between net revenue and contribution profit: what selling itself costs. */
+const SELLING_COSTS: readonly LineKey[] = ['cogs', 'paymentFees', 'marketplaceFees', 'shipping', 'marketing']
+
+/** One of those costs for the month so far, on its own. */
+export interface CostHead {
+  key: LineKey
+  /** The statement's own name for the line: "Cost of goods". */
+  label: string
+  /** What it took, in whole dollars. */
+  amount: number
+  /** Its share of net revenue, 0 to 1. */
+  share: number
+}
+
 interface Figures {
   revenue: number
   grossMargin: number
@@ -133,6 +148,7 @@ interface Figures {
   orders: number
   aov: number
   returning: number
+  costs: CostHead[]
 }
 
 /** `scope`'s figures. Estimates use `all`, the period the scope is a part of, as the statement does. */
@@ -149,6 +165,9 @@ function figuresOf(scope: readonly OwnerSale[], range: DayRange, inputs: ProfitI
     orders,
     aov: orders > 0 ? revenue / orders : 0,
     returning: revenue > 0 ? fromReturning / revenue : 0,
+    costs: statement.lines
+      .filter((line) => SELLING_COSTS.includes(line.key) && line.amount !== null)
+      .map((line) => ({ key: line.key, label: line.label, amount: -line.amount!, share: -(shareOf(statement, line.amount) ?? 0) })),
   }
 }
 
@@ -373,6 +392,10 @@ export interface OwnerView {
   kpis: OwnerKpi[]
   /** Null until the merchant has given the month's fixed costs. */
   breakEven: BreakEven | null
+  /** What selling cost this month so far, a line each as the statement has them; with `left` they add up to net revenue. */
+  costs: CostHead[]
+  /** Contribution profit: what those costs leave of net revenue, and its share of it. */
+  left: { amount: number; share: number }
   /** Gross profit by category, the largest first; they add up to net revenue and to `grossProfit`. */
   categories: CategoryRow[]
   /** Net revenue less cost of goods, this month so far, and its share of revenue. */
@@ -465,6 +488,8 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
     period,
     kpis,
     breakEven,
+    costs: now.costs,
+    left: { amount: now.contribution, share: now.margin },
     categories,
     grossProfit: Math.round(now.revenue * now.grossMargin),
     grossMargin: now.grossMargin,
@@ -489,6 +514,25 @@ export function breakEvenGauge(view: OwnerView): DashboardGaugeData {
     footerStats: [
       { label: 'Month gone', value: wholePercent(even.monthShare) },
       { label: 'On pace to finish at', value: even.projection ? wholePercent(even.projection.share) : 'Too early' },
+    ],
+  }
+}
+
+/**
+ * "Where each dollar goes": a bar per cost, each as long as its own share of net revenue, then what is
+ * left. The bars do not build on one another, so a small cost reads as small.
+ */
+export function costShareBarList(view: OwnerView): DashboardBarListData {
+  const row = (label: string, amount: number, share: number) => ({
+    label,
+    value: `${formatCurrency(amount)} · ${percent(share)}`,
+    pct: Math.max(0, Math.min(100, share * 100)),
+  })
+  return {
+    kind: 'bar_list',
+    rows: [
+      ...view.costs.map((cost) => row(cost.label, cost.amount, cost.share)),
+      { ...row('Left as contribution profit', view.left.amount, view.left.share), meta: 'Before fixed costs and tax' },
     ],
   }
 }

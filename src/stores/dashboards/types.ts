@@ -137,6 +137,7 @@ export type DashboardMetricId =
   | 'commerce_profit_orders'
   | 'commerce_profit_returning'
   | 'commerce_profit_breakeven'
+  | 'commerce_profit_cost_shares'
   | 'commerce_profit_by_category'
   | 'commerce_profit_watch_list'
 

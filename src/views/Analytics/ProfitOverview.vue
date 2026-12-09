@@ -10,7 +10,8 @@ import { useProfitStore } from '@/stores/useProfit'
 import { formatCurrency } from '@/utils/formatCurrency'
 
 // Analytics › Profit › Overview: the owner view. This month so far against the same days last month:
-// what to act on, five headline figures, break-even, where the profit comes from and a watch list.
+// what to act on, five headline figures, each cost as a share of revenue, where the profit comes from,
+// break-even and a watch list.
 // The rules are in src/profit/ownerView.ts. Every block is one of the dashboard's own widgets, drawn by
 // the dashboard's own card, so the report and the dashboard's Overview show the same thing the same way.
 const emit = defineEmits<{
@@ -39,8 +40,9 @@ const KPIS = [
   widgetFor('commerce_profit_returning'),
 ]
 const LISTS = [
-  widgetFor('commerce_profit_breakeven'),
+  widgetFor('commerce_profit_cost_shares', 'Each cost as a share of net revenue · this month'),
   widgetFor('commerce_profit_by_category', 'Gross profit and margin by category · this month'),
+  widgetFor('commerce_profit_breakeven'),
   widgetFor('commerce_profit_watch_list', 'Stock, refunds, orders and ads'),
 ]
 
@@ -100,7 +102,7 @@ const FILTERS: DashboardFilterState = { rangePreset: 'last_30_days', grain: 'dai
 }
 
 /* How many cards share a row follows the page's own width (the Profit report is the container): the five
-   figures go two and two and one, then three and two, then all five; the three lists go side by side. */
+   figures go two and two and one, then three and two, then all five; the four lists go two by two. */
 @container (min-width: #{$mp-layout-tableColumnsSm}) and (max-width: #{$mp-layout-tableColumnsMd - 0.02px}) {
   .profit-overview__kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,6 +125,10 @@ const FILTERS: DashboardFilterState = { rangePreset: 'last_30_days', grain: 'dai
   .profit-overview__kpis > :nth-child(n + 4) {
     grid-column: span 3;
   }
+
+  .profit-overview__lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @container (min-width: #{$mp-layout-tableColumnsLg}) {
@@ -131,7 +137,7 @@ const FILTERS: DashboardFilterState = { rangePreset: 'last_30_days', grain: 'dai
   }
 
   .profit-overview__lists {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

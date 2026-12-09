@@ -31,7 +31,7 @@ import { parseLocalDateKey } from '@/utils/localDate'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { IN_STORE, SOURCES } from '@/business/attribution'
 import { REVENUE_30D } from '@/business/profile'
-import { breakEvenGauge, categoryBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
+import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import { averageRate, clickRate, delivered, formatRate, openRate } from '@/marketing/campaignRates'
@@ -1416,6 +1416,8 @@ export function useWidgetData(
         return profitKpi('returning')
       case 'commerce_profit_breakeven':
         return breakEvenGauge(profit.ownerView)
+      case 'commerce_profit_cost_shares':
+        return costShareBarList(profit.ownerView)
       case 'commerce_profit_by_category':
         return categoryBarList(profit.ownerView)
       case 'commerce_profit_watch_list':
