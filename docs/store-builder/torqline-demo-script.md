@@ -53,7 +53,7 @@ steps. By hand, the same story:
 | # | Where | Do | Say |
 |---|---|---|---|
 | T1 | Store, footer | Press **Trade accounts**. | "A business applies here: who they are, their tax ID, where to ship." |
-| T2 | Admin, CDP › Wholesale Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
+| T2 | Admin, Commerce › B2B › Wholesale Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
 | T3 | Store, account | Sign in as `nina.kowalski@example.com` (any six digits as the code), an approved account. | "Every page now shows the trade price beside the usual one." |
 | T4 | Store, **Quick order** | Type `tq brk` in the field, then quantities. | "A whole order on one page, found by part number. Trade orders start at $300." |
 | T5 | Store, checkout | Type a PO number, choose **Bank transfer**, place the order. | "Their own purchase order number, and payment by bank transfer." |

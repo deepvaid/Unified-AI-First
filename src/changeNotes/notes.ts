@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'menu-order-and-b2b',
+    date: '2026-12-09',
+    title: 'B2B has its own place under Commerce, and the menu follows the product order',
+    body: 'Commerce now has a B2B group with Wholesale Applications (it shows how many are waiting) and Price Lists, which were under CDP and Products. The products in the side menu run Commerce, Retail, Marketing, Service, Merchandise, Maropay, Da Vinci AI. Each group inside a menu now shows its name (Orders, Subscriptions, B2B, Promotions). Nothing else moved, and every link and tour opens the same pages as before.',
+    area: 'Platform',
+    to: { name: 'WholesaleApplications' },
+  },
+  {
+    id: 'profit-cost-shares',
+    date: '2026-12-09',
+    title: 'Profit: each cost as its own share of revenue',
+    body: 'Analytics › Profit › Overview and the dashboard’s Overview have a new card, “Where each dollar goes”: cost of goods, payment fees, marketplace fees, shipping and marketing for the month so far, each with its own bar and its share of net revenue, then what is left as contribution profit. It is a dashboard widget like the others, so it can be moved, removed and added again. Saved dashboard layouts start again once more.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
+    id: 'live-view-map',
+    date: '2026-12-09',
+    title: 'Live View: the map draws again',
+    body: 'The “Sessions by location” map showed “API key required” on every tile, because the map service it loaded from stopped serving them without a key. The map is now drawn from country outlines kept in the app, so it needs no outside service, and it follows light and dark.',
+    area: 'Platform',
+    to: { name: 'LiveView' },
+  },
+  {
     id: 'davinci-takes-you-there',
     date: '2026-12-09',
     title: 'Da Vinci takes you to a page when you ask',

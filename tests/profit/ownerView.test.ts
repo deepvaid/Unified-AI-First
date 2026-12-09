@@ -11,6 +11,7 @@ import {
   buildOwnerView,
   businessDaysSince,
   categoryBarList,
+  costShareBarList,
   ownerPeriod,
   statusOf,
   watchBreakdown,
@@ -143,6 +144,46 @@ test('break-even: what contribution profit has covered of the month\'s fixed cos
     { label: 'Month gone', value: '29%' },
     { label: 'On pace to finish at', value: `${Math.round(even.projection!.share * 100)}%` },
   ])
+})
+
+test('each cost of selling as its own share of net revenue, and what they leave', () => {
+  // Web orders by card and one on Amazon: cost of goods, payment fees, marketplace fees, shipping and ads.
+  const sales = [
+    ...Array.from({ length: 30 }, (_, i) => sale(i % 9, { lines: [line(1000, 400)] })),
+    sale(2, { channel: 'Amazon', kind: 'marketplace', lines: [line(1000, 400)] }),
+  ]
+  const view = buildOwnerView(sales, [], none, TODAY)
+  const statement = buildStatement(sales, sales, none, { whole: true, adSpend: adSpendBetween(0, 9) })
+
+  // The statement's own lines, in its order, each a positive amount with its share of revenue.
+  assert.deepEqual(view.costs.map((cost) => cost.label), ['Cost of goods', 'Payment fees', 'Marketplace fees', 'Shipping and packaging', 'Marketing'])
+  for (const cost of view.costs) {
+    assert.equal(cost.amount, -amountOf(statement, cost.key))
+    assert.ok(cost.amount > 0, cost.label)
+    assert.ok(Math.abs(cost.share - cost.amount / statement.revenue) < 1e-9, cost.label)
+  }
+  // With what is left they are the whole of net revenue.
+  assert.deepEqual(view.left, { amount: statement.contribution, share: statement.margin })
+  assert.equal(view.costs.reduce((sum, cost) => sum + cost.amount, 0) + view.left.amount, statement.revenue)
+  assert.ok(Math.abs(view.costs.reduce((sum, cost) => sum + cost.share, 0) + view.left.share - 1) < 1e-9)
+
+  // As the dashboard's bar list: a bar as long as the cost's own share, and what is left last.
+  const bars = costShareBarList(view)
+  assert.deepEqual(bars.rows.map((row) => row.label), [...view.costs.map((cost) => cost.label), 'Left as contribution profit'])
+  const goods = view.costs[0]!
+  assert.deepEqual([bars.rows[0]!.value, bars.rows[0]!.pct], ['$12,400 · 40.0%', goods.share * 100])
+  assert.ok(bars.rows[1]!.pct < bars.rows[0]!.pct)
+  assert.equal(bars.rows.at(-1)!.meta, 'Before fixed costs and tax')
+  assert.ok(Math.abs(bars.rows.reduce((sum, row) => sum + row.pct, 0) - 100) < 1e-6)
+})
+
+test('a month with no marketplace sales has no marketplace row, and a month with nothing sold draws no bars', () => {
+  const view = buildOwnerView([sale(1)], [], none, TODAY)
+  assert.ok(!view.costs.some((cost) => cost.key === 'marketplaceFees'))
+
+  // Ads were still paid for, so what is left is below zero; there is no revenue to take a share of.
+  const empty = costShareBarList(buildOwnerView([], [], none, TODAY))
+  assert.ok(empty.rows.every((row) => row.pct === 0 && row.value.endsWith(' · 0.0%')))
 })
 
 test('break-even waits for fixed costs, and does not project from the first three days', () => {

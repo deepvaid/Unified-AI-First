@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ApexOptions } from 'apexcharts'
+import type { FeatureCollection } from 'geojson'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import MpKpiCard from '@/components/MpKpiCard.vue'
@@ -350,29 +351,39 @@ function renderMarkers(): void {
   }
 }
 
-onMounted(() => {
+// The countries are drawn from an outline kept in the app (Natural Earth, 1:110m), not from a tile
+// server: the map needs no key and no network, and its colours follow the theme (see the styles).
+const WORLD_BOUNDS: L.LatLngBoundsExpression = [[-60, -180], [84, 180]]
+/** What the card opens on: the inhabited world, about as wide as the card is (2 to 1). */
+const OPENING_BOUNDS: L.LatLngBoundsExpression = [[-50, -170], [74, 180]]
+
+onMounted(async () => {
   if (!mapContainer.value) return
   leafletMap = L.map(mapContainer.value, {
     center: [25, 10],
     zoom: 1,
-    minZoom: 1,
-    maxZoom: 10,
-    zoomSnap: 0.5,
-    worldCopyJump: true,
+    // A narrow card is smaller than the world at zoom 1; let it zoom out far enough to show every market.
+    minZoom: 0,
+    maxZoom: 5,
+    zoomSnap: 0.25,
+    maxBounds: WORLD_BOUNDS,
+    maxBoundsViscosity: 1,
     attributionControl: true,
     zoomControl: true,
   })
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: 'abcd',
-    maxZoom: 20,
-  }).addTo(leafletMap)
   renderMarkers()
 
-  const bounds = L.latLngBounds(topLocations.value.map((l) => [l.lat, l.lng] as [number, number]))
-  if (bounds.isValid()) {
-    leafletMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 3, animate: false })
-  }
+  // The markets are spread over the world, so the card opens on all of it, whatever its width.
+  leafletMap.fitBounds(OPENING_BOUNDS, { animate: false })
+
+  const world = (await import('@/assets/geo/world-110m.json')).default as FeatureCollection
+  // The page may have been left while the outline loaded.
+  if (!leafletMap) return
+  L.geoJSON(world, {
+    interactive: false,
+    attribution: 'Map data: <a href="https://www.naturalearthdata.com">Natural Earth</a>',
+    style: { className: 'live-map__land' },
+  }).addTo(leafletMap)
 })
 
 onBeforeUnmount(() => {
@@ -776,6 +787,13 @@ const recentActivity = computed(() => [
   background: var(--surface-secondary);
 }
 
+:deep(path.live-map__land) {
+  fill: var(--surface-primary);
+  fill-opacity: 1;
+  stroke: var(--border-default);
+  stroke-width: 1px;
+}
+
 :deep(.live-map__marker) {
   background: transparent !important;
   border: none !important;
@@ -827,6 +845,7 @@ const recentActivity = computed(() => [
   font-size: 10px;
   opacity: 0.7;
   background: rgba(var(--v-theme-surface), 0.8) !important;
+  color: rgb(var(--v-theme-on-surface));
 }
 
 :deep(.leaflet-control-zoom) {

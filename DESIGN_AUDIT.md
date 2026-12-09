@@ -5162,3 +5162,38 @@ mock's** (a first pass with a dark panel, tinted alert cards and status chips wa
   card only when the question asked where something is. `routeName` on the insight card is unchanged.
 - **Starters:** "Show me around" is the first of five on the Da Vinci page.
 
+## Menu order, B2B under Commerce, the live map and cost shares — 2026-12-09
+
+Four points from Ross and Akhilesh after the profit work went live.
+
+- **Menu order** (`src/navigation/appMenu.ts`): the product groups run Commerce, Retail, Marketing,
+  Service, Merchandise, Maropay, Da Vinci AI (they ran Marketing, Commerce, Retail, Maropay,
+  Merchandise, Service, Da Vinci AI). Dashboards, Analytics, CDP, Products and Apps did not move.
+- **Moved: Wholesale Applications and Price Lists → Commerce › B2B.** A new sub-group. They were
+  CDP › Wholesale Applications and Products › Price Lists. Routes, route names and view files are
+  unchanged. Da Vinci's place ids follow the trail, so `cdp/wholesale-applications` is now
+  `commerce/b2b/wholesale-applications` and `products/price-lists` is `commerce/b2b/price-lists`.
+  The Price Lists pages' eyebrow says Commerce.
+- **A count on a sub-group item.** `AppSidebar`'s flyouts drew an item's `badge` only in groups with
+  no sub-groups; the sub-group items draw it too, so the pending applications count came along.
+- **Sub-group names in the flyouts** (`.rail-flyout-subhead`). A sub-group's pages were only set
+  apart by a rule, so "B2B" would have been nowhere on screen, and "Plans" and "Settings" never said
+  they were about subscriptions. Each sub-group now has its name over its pages (11px, muted,
+  sentence case; the card's own header stays uppercase), in the rail's flyout and the expanded
+  menu's. This shows in Marketing's and Commerce's menus.
+- **Live View's map has no tile server.** CARTO's keyless basemap began answering every tile with
+  "API key required". The map is still Leaflet (pins, popups, zoom) over `L.geoJSON` of
+  `src/assets/geo/world-110m.json`: Natural Earth 1:110m country outlines (public domain), made from
+  the `world-atlas` package by `scripts/geo/world-outline.mjs`, 160 KB and loaded with the page only.
+  Land and borders are `--surface-primary` and `--border-default` on the `--surface-secondary` bed, so
+  the map follows the theme, which the tiles never did. Zoom is 0 to 5: the outlines are too coarse
+  past that, and a narrow card needs less than zoom 1 to show every market. It opens on the
+  inhabited world (50°S to 74°N), which is about as wide as the card, not on the pins' own bounds.
+- **New widget `commerce_profit_cost_shares`, "Where each dollar goes".** `OwnerView` gains `costs`
+  (the statement's lines between net revenue and contribution profit, each a positive amount and its
+  share of net revenue) and `left` (contribution profit and its share); `costShareBarList` hands them
+  to the existing `bar_list` widget, a bar as long as the cost's own share. No new component. It is
+  first of the four cards on Profit › Overview, which now go two by two, and it is in the dashboard's
+  default Overview beside "Where your profit comes from", with break-even and the watch list on the
+  row below (`OWNER_VIEW_ROWS` 14 → 21). Four across was tried on the dashboard and cut labels short.
+- **Dashboard storage key v33 → v34**: saved layouts start again once.

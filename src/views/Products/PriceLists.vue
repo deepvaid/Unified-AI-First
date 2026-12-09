@@ -139,7 +139,7 @@ function doDelete() {
 <template>
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
-      eyebrow="Products"
+      eyebrow="Commerce"
       title="Price lists"
       :subtitle="`${store.pricingConfigurations.filter(p => p.status === 'Active').length} active of ${store.pricingConfigurations.length}`"
     >

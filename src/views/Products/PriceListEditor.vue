@@ -158,7 +158,7 @@ async function save(status: 'Draft' | 'Active') {
 <template>
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
-      eyebrow="Products · Price lists"
+      eyebrow="Commerce · Price lists"
       :title="isEdit ? 'Edit price list' : 'New price list'"
       subtitle="Adjust prices for one sales channel and audience over a scheduled window."
       :back-to="listPath"

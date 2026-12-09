@@ -65,7 +65,6 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
         { title: 'Segments', route: `/accounts/${accountId}/segments` },
         { title: 'Contact Fields', route: `/accounts/${accountId}/contact_fields` },
         { title: 'Contact Tags', route: `/accounts/${accountId}/tags` },
-        { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
         { title: 'Relational Tables', route: `/accounts/${accountId}/relational_tables` },
         { title: 'SQL Queries', route: `/accounts/${accountId}/sql_queries` },
         { title: 'Secure Lists', route: `/accounts/${accountId}/secure_lists` },
@@ -84,8 +83,67 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
         { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
-        { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
         { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
+      ],
+    },
+    {
+      title: 'Commerce',
+      icon: 'shopping-cart',
+      requires: ['commerce', 'retail'],
+      singleRoute: `/commerce/${accountId}/orders`,
+      items: [
+        // Web storefronts are Commerce Cloud only; POS channels live under Retail.
+        { title: 'Sales Channels', route: onlineSalesRoute, requires: 'commerce' },
+        {
+          title: 'Orders',
+          isSubGroup: true,
+          items: [
+            { title: 'Sales Orders', route: `/commerce/${accountId}/orders` },
+            { title: 'Draft Orders', route: `/commerce/${accountId}/orders/drafts` },
+            { title: 'Fulfillment', route: `/commerce/${accountId}/fulfillments` },
+          ],
+        },
+        {
+          title: 'Subscriptions',
+          isSubGroup: true,
+          items: [
+            { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
+            { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
+            { title: 'Settings', route: `/commerce/${accountId}/subscriptions/settings` },
+          ],
+        },
+        {
+          // Selling to other businesses: who may buy on trade terms, and what they pay.
+          title: 'B2B',
+          isSubGroup: true,
+          items: [
+            { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
+            { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
+          ],
+        },
+        {
+          title: 'Promotions',
+          isSubGroup: true,
+          items: [
+            { title: 'Promotions', route: `/commerce/${accountId}/promotions` },
+            { title: 'Custom Gift Cards', route: `/commerce/${accountId}/custom_gift_cards` },
+            { title: 'Purchasable Gift Cards', route: `/commerce/${accountId}/purchasable_gift_cards` },
+          ],
+        },
+      ],
+    },
+    {
+      // Retail is a POS-operations workspace: the global entry opens it, the
+      // in-workspace rail carries operations, catalog links and setup.
+      title: 'Retail',
+      icon: 'store',
+      requires: 'retail',
+      singleRoute: `/commerce/${accountId}/retail`,
+      items: [
+        { title: 'Overview', route: `/commerce/${accountId}/retail` },
+        { title: 'Transactions', route: `/commerce/${accountId}/retail/transactions` },
+        { title: 'POS Preview', route: `/commerce/${accountId}/retail/pos-preview` },
+        { title: 'Stores', route: offlinePhysicalRoute },
       ],
     },
     {
@@ -126,54 +184,23 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
       ],
     },
     {
-      title: 'Commerce',
-      icon: 'shopping-cart',
-      requires: ['commerce', 'retail'],
-      singleRoute: `/commerce/${accountId}/orders`,
+      title: 'Service',
+      icon: 'headset',
+      requires: 'service',
+      singleRoute: `/service/${accountId}/tickets`,
       items: [
-        // Web storefronts are Commerce Cloud only; POS channels live under Retail.
-        { title: 'Sales Channels', route: onlineSalesRoute, requires: 'commerce' },
-        {
-          title: 'Orders',
-          isSubGroup: true,
-          items: [
-            { title: 'Sales Orders', route: `/commerce/${accountId}/orders` },
-            { title: 'Draft Orders', route: `/commerce/${accountId}/orders/drafts` },
-            { title: 'Fulfillment', route: `/commerce/${accountId}/fulfillments` },
-          ],
-        },
-        {
-          title: 'Subscriptions',
-          isSubGroup: true,
-          items: [
-            { title: 'Subscribers', route: `/commerce/${accountId}/subscriptions/subscribers` },
-            { title: 'Plans', route: `/commerce/${accountId}/subscriptions/plans` },
-            { title: 'Settings', route: `/commerce/${accountId}/subscriptions/settings` },
-          ],
-        },
-        {
-          title: 'Promotions',
-          isSubGroup: true,
-          items: [
-            { title: 'Promotions', route: `/commerce/${accountId}/promotions` },
-            { title: 'Custom Gift Cards', route: `/commerce/${accountId}/custom_gift_cards` },
-            { title: 'Purchasable Gift Cards', route: `/commerce/${accountId}/purchasable_gift_cards` },
-          ],
-        },
+        { title: 'Tickets', route: `/service/${accountId}/tickets` },
       ],
     },
     {
-      // Retail is a POS-operations workspace: the global entry opens it, the
-      // in-workspace rail carries operations, catalog links and setup.
-      title: 'Retail',
-      icon: 'store',
-      requires: 'retail',
-      singleRoute: `/commerce/${accountId}/retail`,
+      // Merchandising is channel-scoped (like Sales Channels): the global entry
+      // opens the channel selector; sections live in the in-workspace rail.
+      title: 'Merchandise',
+      icon: 'sliders-horizontal',
+      requires: 'commerce',
+      singleRoute: `/commerce/${accountId}/merchandising`,
       items: [
-        { title: 'Overview', route: `/commerce/${accountId}/retail` },
-        { title: 'Transactions', route: `/commerce/${accountId}/retail/transactions` },
-        { title: 'POS Preview', route: `/commerce/${accountId}/retail/pos-preview` },
-        { title: 'Stores', route: offlinePhysicalRoute },
+        { title: 'Select sales channel', route: `/commerce/${accountId}/merchandising` },
       ],
     },
     {
@@ -189,26 +216,6 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
         { title: 'Payouts', route: `/accounts/${accountId}/maropay/payouts` },
         { title: 'Disputes', route: `/accounts/${accountId}/maropay/disputes` },
         { title: 'Settings', route: `/accounts/${accountId}/maropay/settings` },
-      ],
-    },
-    {
-      // Merchandising is channel-scoped (like Sales Channels): the global entry
-      // opens the channel selector; sections live in the in-workspace rail.
-      title: 'Merchandise',
-      icon: 'sliders-horizontal',
-      requires: 'commerce',
-      singleRoute: `/commerce/${accountId}/merchandising`,
-      items: [
-        { title: 'Select sales channel', route: `/commerce/${accountId}/merchandising` },
-      ],
-    },
-    {
-      title: 'Service',
-      icon: 'headset',
-      requires: 'service',
-      singleRoute: `/service/${accountId}/tickets`,
-      items: [
-        { title: 'Tickets', route: `/service/${accountId}/tickets` },
       ],
     },
     {

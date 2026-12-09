@@ -108,6 +108,17 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
     drilldown: { routeName: 'ProfitReport', label: 'Open the Profit report' },
   },
   {
+    id: 'lib-profit-cost-shares',
+    title: 'Where each dollar goes',
+    description: 'Cost of goods, fees, shipping and marketing this month, each as a share of net revenue',
+    category: 'commerce',
+    type: 'bar_list',
+    icon: 'chart-bar-big',
+    metricId: 'commerce_profit_cost_shares',
+    dataSource: 'commerce',
+    drilldown: { routeName: 'ProfitReport', label: 'Open the Profit report' },
+  },
+  {
     id: 'lib-profit-by-category',
     title: 'Where your profit comes from',
     description: 'Gross profit and margin by product category this month',

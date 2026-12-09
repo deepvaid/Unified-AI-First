@@ -108,7 +108,7 @@ export const PERMISSION_CATALOG: PermissionProduct[] = [
       { id: 'products',    label: 'Products',       permissions: perms('commerce', 'products', ['view', 'create', 'edit', 'delete']) },
       { id: 'inventory',   label: 'Inventory',      permissions: perms('commerce', 'inventory', ['view', 'edit']) },
       { id: 'fulfillment', label: 'Fulfillment',    permissions: perms('commerce', 'fulfillment', ['view', 'manage'], { manage: 'Manage fulfillment workflows' }) },
-      // Trade account applications (CDP › Wholesale Applications). A store's trade settings stay under Store Settings.
+      // Trade account applications (Commerce › B2B › Wholesale Applications). A store's trade settings stay under Store Settings.
       { id: 'wholesale',   label: 'Wholesale Applications', permissions: perms('commerce', 'wholesale', ['view', 'edit', 'manage'], { edit: 'Assign, note & request info', manage: 'Approve, reject & revoke' }) },
       { id: 'settings',    label: 'Store Settings', permissions: perms('commerce', 'settings', ['view', 'manage'], { manage: 'Manage store configuration' }) },
     ],

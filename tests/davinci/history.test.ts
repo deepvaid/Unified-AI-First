@@ -181,7 +181,7 @@ test('a place card and a list of tours come back as they were said', () => {
   // Cards inside an answer are plain data: ids and words, with nothing to look up again.
   const places = { type: 'place', props: { places: [
     { id: 'analytics/profit', label: 'Profit', trail: 'Analytics › Profit', about: 'From revenue to net income.', locked: false, tour: { id: 'profit', name: 'Profit tour' } },
-    { id: 'products/price-lists', label: 'Price Lists', trail: 'Products › Price Lists', about: 'Prices for a group of customers.', locked: true, missing: 'Commerce Cloud' },
+    { id: 'commerce/b2b/price-lists', label: 'Price Lists', trail: 'Commerce › B2B › Price Lists', about: 'Prices for a group of customers.', locked: true, missing: 'Commerce Cloud' },
   ] } }
   const tours = { type: 'tours', props: { tours: [{ id: 'b2b', name: 'B2B tour', steps: 7, pitch: 'Seven short steps.', locked: false }] } }
   const thread = [

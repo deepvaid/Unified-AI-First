@@ -55,6 +55,8 @@ const rows: Row[] = [
   // The owner view's profit widgets, each by its own words.
   ['Add a break-even widget', 'commerce_profit_breakeven', 'gauge', undefined, null],
   ['Show profit by category', 'commerce_profit_by_category', 'bar_list', undefined, null],
+  ['Show costs as a share of revenue', 'commerce_profit_cost_shares', 'bar_list', undefined, null],
+  ['Add a cost breakdown', 'commerce_profit_cost_shares', 'bar_list', undefined, null],
   ['Add the watch list', 'commerce_profit_watch_list', 'breakdown', undefined, null],
   ['Show contribution profit', 'commerce_profit_contribution', 'kpi', undefined, null],
   ['Show my gross margin', 'commerce_profit_gross_margin', 'kpi', undefined, null],
