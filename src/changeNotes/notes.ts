@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'first-screen-redesign',
+    date: '2026-12-09',
+    title: 'The first screen has a new look',
+    body: 'The link’s first screen has a larger two-tone headline, one large name field, and the two ways in no longer look alike: Talk to Da Vinci is the solid blue card, Open Maropost the quiet one. As a name is typed, the line under the field says how Da Vinci will greet it. What it asks and how it behaves are unchanged.',
+    area: 'Platform',
+    to: { name: 'DaVinciExperience' },
+  },
+  {
     id: 'b2b-tour-link',
     date: '2026-12-09',
     title: 'A link that walks a visitor through B2B ordering',

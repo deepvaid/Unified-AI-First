@@ -5037,3 +5037,27 @@ Asked for as a link that can go to a customer interested in the wholesale side.
 - **Known limits:** the tour's store sells car and truck parts in US dollars. A reload in the middle of
   a step keeps the step but not the card's note. Da Vinci itself has no B2B answer of its own; those
   questions still go to the AI service.
+
+## The first screen, redesigned — 2026-12-09
+
+The link's first screen (`DvVisitorWelcome`) keeps what it asks and how it behaves, and changes how it
+looks.
+
+- **Headline:** centred, two tones ("Welcome to the future of" in the page's secondary ink, "Maropost"
+  in ink), on the `display.md` size, line height and tracking, down to `display.sm` on a phone. A line
+  under it says what the name is for.
+- **Field:** the large size (`density="default"`, 48). Its hint says the greeting back once the field
+  holds a name: "Da Vinci will say “Hi Sarah”." (`firstNameOf`).
+- **Two ways in, no longer equals:** Talk to Da Vinci is `MpOptionCard emphasis="prominent"`, Open
+  Maropost the default card. The "How would you like to start?" heading is now the group's
+  `aria-label`. "Press Enter to talk to Da Vinci" sits under the cards, hidden on touch devices.
+- **New prop:** `MpOptionCard` gains `emphasis?: 'default' | 'prominent'` (the system's one
+  visual-weight word). Prominent paints the card in `--accent-default` with every word and icon in
+  `--accent-on`, hovers to `--accent-hover`, and draws a selected ring inside the card in the
+  foreground colour. At most one prominent card in a group.
+- **Tokens:** none added. Two pairs added to `$contrastPairs`: `accent.cyan.hover` under
+  `accent.cyan.onAccent`, light (7.08:1) and dark (9.50:1), for the hovered prominent card.
+- **Unchanged:** the name is required for both ways in, the error strings, Enter and Esc, focus, the
+  events, an empty field for a new visitor, a filled one from `?name=` or for a returning visitor.
+- **Known:** at 375 by 667 the card is taller than the screen by about 50px; the page's centre column
+  scrolls, nothing is clipped.
