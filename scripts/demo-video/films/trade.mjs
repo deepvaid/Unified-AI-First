@@ -1,6 +1,6 @@
 /**
  * Trade accounts on Vitaheal: a business applies on the store, the team approves it in
- * CDP › Wholesale Applications, and the buyer orders at trade prices with Quick order, a
+ * Commerce › B2B › Wholesale Applications, and the buyer orders at trade prices with Quick order, a
  * PO number and bank transfer. Steps T1 to T7 of docs/store-builder/vitaheal-demo-script.md,
  * in one tab: the store's sign-in is kept per tab, so the applicant stays signed in while
  * the film moves to the admin and back.
@@ -179,7 +179,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await go(`/accounts/${ACCOUNT}/wholesale_applications`, 300)
       const row = page.getByRole('link', { name: `${APPLICANT.firstName} ${APPLICANT.lastName}` })
       await row.waitFor()
-      await caption('Merchant', 'In CDP › Wholesale Applications, it waits under Pending')
+      await caption('Merchant', 'In Commerce › B2B › Wholesale Applications, it waits under Pending')
       await pause(1200)
       await pointAt(row)
       await pause(2200)
@@ -311,7 +311,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
     }],
 
     ['Close', async () => {
-      await card('Where to find it', 'The store’s footer, and CDP › Wholesale Applications', 'Maropost prototype')
+      await card('Where to find it', 'The store’s footer, and Commerce › B2B › Wholesale Applications', 'Maropost prototype')
       await pause(3000)
     }],
   ]

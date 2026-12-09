@@ -20,7 +20,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 
 /**
- * CDP › Wholesale Applications: the businesses that applied for a trade
+ * Commerce › B2B › Wholesale Applications: the businesses that applied for a trade
  * account on a store's storefront, one row each. Pending comes first because it is
  * what waits on the team. Approving gives the buyer a customer group, and a price
  * list that targets the group gives them their prices. The rules are in src/b2b/.

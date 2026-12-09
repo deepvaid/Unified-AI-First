@@ -15,8 +15,8 @@ import MpFormSection from '@/components/MpFormSection.vue'
 
 // Store editor › Trade accounts: whether businesses can apply to buy from this
 // store at trade prices, what the application asks, and what an approved buyer
-// gets. The applications themselves are reviewed in CDP › Wholesale
-// Applications; the prices come from a price list that targets the customer group.
+// gets. The applications themselves are reviewed in Commerce › B2B ›
+// Wholesale Applications; the prices come from a price list that targets the customer group.
 // "Who can see prices and order" makes a wholesale-only store: everyone else sees the
 // catalogue without prices and is asked to sign in or apply. The rules are in
 // src/b2b/settings.ts.

@@ -35,9 +35,9 @@ const PLANS: DvPlaceRef = {
   tour: { id: 'subscriptions', name: 'Subscriptions tour' },
 }
 const PRICE_LISTS: DvPlaceRef = {
-  id: 'products/price-lists',
+  id: 'commerce/b2b/price-lists',
   label: 'Price Lists',
-  trail: 'Products › Price Lists',
+  trail: 'Commerce › B2B › Price Lists',
   about: 'Prices for a group of customers, such as the trade discount the Wholesale group gets on a store.',
   locked: true,
   missing: 'Commerce Cloud or Retail Cloud',

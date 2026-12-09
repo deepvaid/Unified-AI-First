@@ -685,6 +685,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                   </button>
                 </template>
                 <template v-else>
+                  <div class="rail-flyout-subhead">{{ sub.title }}</div>
                   <button
                     v-for="child in sub.items"
                     :key="child.title"
@@ -694,6 +695,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                     @click="goTo(child.route); railHoveredSubGroup = null"
                     @mouseenter="railHoveredSubGroup = null"
                   ><span>{{ child.title }}</span>
+                    <span v-if="child.badge" class="rail-flyout-item__badge">{{ child.badge }}</span>
                     <Crown v-if="isLocked(group)" :size="12" :stroke-width="1.75" />
                     <v-tooltip v-if="isItemLocked(child)" location="end" text="Upgrade to unlock">
                       <template #activator="{ props: lockTipProps }">
@@ -736,6 +738,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
                 @click="goTo(child.route)"
               ><span>{{ child.title }}</span>
+                <span v-if="child.badge" class="rail-flyout-item__badge">{{ child.badge }}</span>
                 <Crown v-if="isLocked(group)" :size="12" :stroke-width="1.75" />
                 <v-tooltip v-if="isItemLocked(child)" location="end" text="Upgrade to unlock">
                   <template #activator="{ props: lockTipProps }">
@@ -800,6 +803,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               </button>
             </template>
             <template v-else>
+              <div class="rail-flyout-subhead">{{ sub.title }}</div>
               <button
                 v-for="child in sub.items"
                 :key="child.title"
@@ -810,6 +814,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 @pointerdown="onFlyoutChildPointerDown(child, $event); expandedHoveredCascade = null"
                 @click.stop="onFlyoutChildClick(child); expandedHoveredCascade = null"
               ><span>{{ child.title }}</span>
+                <span v-if="child.badge" class="rail-flyout-item__badge">{{ child.badge }}</span>
                 <Crown v-if="isLocked(flyoutGroup!)" :size="12" :stroke-width="1.75" />
                 <v-tooltip v-if="isItemLocked(child)" location="end" text="Upgrade to unlock">
                   <template #activator="{ props: lockTipProps }">
@@ -854,6 +859,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             @pointerdown="onFlyoutChildPointerDown(child, $event)"
             @click.stop="onFlyoutChildClick(child)"
           ><span>{{ child.title }}</span>
+            <span v-if="child.badge" class="rail-flyout-item__badge">{{ child.badge }}</span>
             <Crown v-if="isLocked(flyoutGroup!)" :size="12" :stroke-width="1.75" />
             <v-tooltip v-if="isItemLocked(child)" location="end" text="Upgrade to unlock">
               <template #activator="{ props: lockTipProps }">
@@ -1442,6 +1448,16 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 .rail-flyout-divider {
   margin: var(--mp-space-4) var(--mp-space-6);
   border-top: 1px solid var(--sidebar-border);
+}
+
+/* A sub-group's name over its pages ("Orders", "B2B"): without it "Plans" and "Settings" do not say
+   what they belong to. Quieter than the card's header: sentence case, no rule. */
+.rail-flyout-subhead {
+  padding: var(--mp-space-6) var(--mp-component-listItem-paddingInline) var(--mp-space-2);
+  font-size: var(--mp-fontSize-11);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: 1.25;
+  color: var(--sidebar-muted);
 }
 
 .rail-cascade-wrap {
