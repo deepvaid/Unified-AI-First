@@ -56,6 +56,7 @@ Chooser tiles that are page landmarks pass \`heading-level\` so the title is a r
 ### 🔴 Don'ts
 - **Don't** re-implement the selected ring in views — pass \`selected\` instead.
 - **Don't** nest interactive controls inside the card body; the whole card is the click target.
+- **Don't** make more than one card of a group \`emphasis="prominent"\`: it marks the one recommended option.
 
 ### A11y
 - **Provides (selection mode):** the root is a keyboard-operable toggle button — \`role="button"\`, \`tabindex="0"\`, Enter/Space re-dispatch a native click (so fallthrough \`@click\` handlers fire), and a \`:focus-visible\` ring in the primary theme color; \`aria-pressed\` reflects the selection, and the selected state is marked by both a ring **and** a check icon, so it is never color-only. *(Fixed in the Phase 4 a11y pass.)*
@@ -76,6 +77,7 @@ Chooser tiles that are page landmarks pass \`heading-level\` so the title is a r
     to: { control: 'object', description: 'Navigation mode: RouteLocationRaw — the card renders as a router-link anchor and drops role/aria-pressed.' },
     href: { control: 'text', description: 'Navigation mode: plain anchor target.' },
     headingLevel: { control: 'select', options: [2, 3], description: 'Render the title as a real heading — chooser tiles are page landmarks.' },
+    emphasis: { control: 'inline-radio', options: ['default', 'prominent'], description: 'Visual weight. `prominent` is a solid accent card for the one recommended option of a group.' },
     'title-append': { control: false, description: 'Slot — inline beside the title (a "New" chip, a count).', table: { category: 'slots' } },
     title: { control: 'text', description: 'Option name, bold, next to the optional icon avatar.' },
     description: { control: 'text', description: 'One-line supporting copy under the title row.' },
@@ -118,6 +120,19 @@ export const Variants: Story = {
       label: 'plain action — neither',
       args: { icon: 'file', title: 'Start from scratch', description: 'A blank canvas.' },
     },
+  ]),
+}
+
+/**
+ * `emphasis="prominent"` paints the card solid in the accent, with every word and icon in the accent's
+ * own foreground. Use it for the one recommended option of a pair, so the two are not read as equals:
+ * never for more than one card in a group.
+ */
+export const Emphasis: Story = {
+  render: grid({ MpOptionCard }, [
+    { label: 'default', args: { icon: 'layout-dashboard', title: 'Open Maropost', description: 'Go straight to the dashboard.' } },
+    { label: 'prominent', args: { emphasis: 'prominent', icon: 'audio-lines', title: 'Talk to Da Vinci', description: 'Ask how sales are going, out loud or by typing.' } },
+    { label: 'prominent, selected', args: { emphasis: 'prominent', selected: true, icon: 'layout-template', title: 'Use a template', description: 'Start from a proven layout.' } },
   ]),
 }
 

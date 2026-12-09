@@ -14,16 +14,21 @@ const meta = {
         component: `
 ## Overview
 The first screen of the shared link: a glass card over the orb on the Da Vinci page (\`DaVinciExperience\`),
-shown once per tab. It asks what to call the visitor, and how they want to start:
+shown once per tab. A two-tone headline, one large field that asks what to call the visitor, and the
+two ways in, which are not drawn as equals:
 
-- **Talk to Da Vinci** (recommended, the accent border): Da Vinci greets them by name.
-- **Open Maropost**: straight to the dashboard and the full application.
+- **Talk to Da Vinci** (recommended): the solid accent card (\`MpOptionCard emphasis="prominent"\`).
+  Da Vinci greets them by name.
+- **Open Maropost**: the quiet card. Straight to the dashboard and the full application.
+
+The line under the field says the greeting back as the name is typed: "Da Vinci greets you by name."
+becomes "Da Vinci will say “Hi Sarah”." once the field holds a name.
 
 The name is needed for either way in, so every visitor is greeted by it. Both cards stay clickable: with
 the field empty, or holding something that is not a name (see \`src/visitor/visitorName.ts\`), a card
 keeps the visitor here, says why under the field and puts the cursor in it. A card that is switched off
 could not say why. A personal \`?name=\` link fills the name in (\`initialName\`); it can still be changed.
-Enter talks to Da Vinci. Esc clears the field.
+Enter talks to Da Vinci, and the screen says so to someone at a keyboard. Esc clears the field.
 
 Both events are sent from inside the click, so the page can start the spoken greeting on the back of it.
 `,
@@ -43,6 +48,7 @@ export const NameFromLink: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByLabelText(/What should we call you/)).toHaveValue('Sarah')
+    await expect(canvas.getByText('Da Vinci will say “Hi Sarah”.')).toBeVisible()
     await expect(canvas.getByRole('button', { name: /Talk to Da Vinci/ })).toHaveFocus()
   },
 }

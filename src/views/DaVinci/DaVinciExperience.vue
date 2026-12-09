@@ -61,7 +61,8 @@ const setupOnboarding = useDaVinciSetupOnboarding()
 const { pushToast } = useDaVinciToasts()
 const profile = useUserProfile()
 // A tour link (`?tour=b2b`): the greeting names the tour, and one button under it starts it, in place of
-// the starter prompts. Only on the plain path: the guided setup and campaign pages have their own start.
+// the starter prompts. It shows with a conversation on the page too (a tour link opened from What's new
+// after a chat): the tour card waits on this page, so this button is the only way to start. Only on the plain path: the guided setup and campaign pages have their own start.
 const tour = useDemoTourStore()
 const tourNav = useDemoTourNav()
 const tourOffered = computed(() => tour.isOffered && plainPath.value)
@@ -1613,7 +1614,7 @@ onBeforeUnmount(() => {
 
         <!-- Starting points, until the conversation begins — also while the mic is live, which is when
              someone new to Da Vinci needs to know what they can say. -->
-        <div v-if="!hasThread && tourOffered" class="dvx__starters">
+        <div v-if="tourOffered" class="dvx__starters">
           <span class="dvx__starters-label">A tour for you</span>
           <div class="dvx__chips">
             <v-btn variant="flat" size="large" prepend-icon="route" class="dvx__welcome-primary" @click="tourNav.start()">
