@@ -5005,3 +5005,12 @@ first screen (PR #67) let a visitor start with the name field empty.
   name on the guided setup paths, and is still the trimmed stopgap.
 - **Open:** a fresh voice key. With it, Da Vinci's own voice says the name, and the clip can be
   recorded properly (`scripts/bake-greeting.mjs`).
+
+## The greeting clip says "Hi there" — 2026-12-09
+
+`public/davinci/greeting-guest.wav` is recorded again with `scripts/bake-greeting.mjs`, now that the
+voice service answers: "Hi there — welcome to Maropost. I'm Da Vinci, how can I help you?" in the same
+voice and pace as before (Charon, tempo 1.12, 4.4 seconds). It replaces the stopgap that was the old
+"Hi Ross" recording with the name cut off. It is the greeting for a visitor without a name, which
+since the first screen asks for one is only the guided setup and trial paths. A greeting by name is
+never a recording: the voice service says it live.
