@@ -93,7 +93,7 @@ import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../
 import { createBlock, createSection } from './themeSections.ts'
 import type { TemplateType, ThemeSection } from './themeSections.ts'
 import { productHandle } from './handles.ts'
-import type { ClaimBadge, FaqEntry, ProductRating, ProductReview, SupplementFacts } from './productContent.ts'
+import type { ClaimBadge, FaqEntry, ProductBenefit, ProductRating, ProductReview, ProductStory, SupplementFacts } from './productContent.ts'
 
 export const VITAHEAL_CHANNEL_ID = 'vitaheal-demo'
 export const VITAHEAL_CHANNEL_NAME = 'Vitaheal (demo)'
@@ -349,6 +349,138 @@ interface ProductSeed {
 }
 
 const FREE_FROM = 'Gluten, lactose, soy and added sugar'
+
+/**
+ * Each product's story and three benefits, for its page's "explained" section and
+ * benefit pillars (2026-12-11, after the Flawless › Heal preset), by the product's
+ * photo name: the starter kit and Unwind's refill tell Unwind's, Clear Focus Refill
+ * Clear Focus's, and Balance Refill Balance's. Facts about the formula and the routine,
+ * and only the health claims the product's own description already makes.
+ */
+const STORYTELLING: Record<string, { story: ProductStory; benefits: ProductBenefit[] }> = {
+  unwind: {
+    story: { title: 'A warm cup, an hour before bed', body: 'Unwind is a raspberry drink mix you stir into warm water as part of your evening. Each scoop holds magnesium bisglycinate, glycine, L-theanine and lemon balm, with no melatonin and no caffeine, sweetened with stevia rather than sugar.' },
+    benefits: [
+      { icon: 'moon', title: 'An evening ritual', text: 'One scoop in warm water, about an hour before bed.' },
+      { icon: 'leaf', title: 'Nothing hidden', text: 'No melatonin, no caffeine and no added sugar.' },
+      { icon: 'recycle', title: 'Refill, don’t rebuy', text: 'Buy the can once, then refill it from the bag.' },
+    ],
+  },
+  'clear-focus': {
+    story: { title: 'Two capsules with breakfast', body: 'Clear Focus pairs vitamins B6 and B12 with L-tyrosine, citicoline and rhodiola root, in a small vegetable capsule. There is no caffeine in it, so it sits beside your morning coffee rather than adding to it.' },
+    benefits: [
+      { icon: 'clock', title: 'Part of breakfast', text: 'Two small capsules with water, once a day.' },
+      { icon: 'coffee', title: 'No caffeine', text: 'Nothing in it to add to the coffee you already drink.' },
+      { icon: 'recycle', title: 'Refill pouch', text: 'Top up the jar from a paper pouch that costs less.' },
+    ],
+  },
+  'daily-nad': {
+    story: { title: 'One capsule, every morning', body: 'Daily NAD+ is built around 300 mg of nicotinamide riboside, an NAD+ precursor, with riboflavin and trans-resveratrol in a plant cellulose capsule. A jar holds a month of mornings; the 3-month supply brings three at a time.' },
+    benefits: [
+      { icon: 'sun', title: 'One each morning', text: 'With water, with or without food.' },
+      { icon: 'flask-conical', title: '300 mg per capsule', text: 'Of nicotinamide riboside, an NAD+ precursor.' },
+      { icon: 'leaf', title: 'A plant capsule', text: 'Made from cellulose: nothing in it comes from animals.' },
+    ],
+  },
+  'nasal-strips': {
+    story: { title: 'Nothing to swallow', body: 'Each strip sits across the bridge of the nose and gently lifts it open as it straightens. There is no medication and no latex in it: thirty strips in a box, for nights and for training.' },
+    benefits: [
+      { icon: 'wind', title: 'Drug-free', text: 'No medication and no latex, just a flexible band.' },
+      { icon: 'moon', title: 'For nights', text: 'Wear one for up to 12 hours, then peel it off slowly.' },
+      { icon: 'dumbbell', title: 'For training', text: 'One size for adults, on before a run or a ride.' },
+    ],
+  },
+  electrolytes: {
+    story: { title: 'One stick, half a liter of water', body: 'Vitaheal Electrolytes puts sodium, potassium and magnesium in a single stick, with vitamin C and no added sugar. Mix it into 16 fl oz of water before, during or after training, in Lemon & Ginger or Wild Berries.' },
+    benefits: [
+      { icon: 'droplets', title: 'Three electrolytes', text: 'Sodium, potassium and magnesium in every stick.' },
+      { icon: 'leaf', title: 'No added sugar', text: 'Vegan, and sweetened without sugar.' },
+      { icon: 'package', title: 'Made to carry', text: 'One stick a bottle, for the gym bag or the trail.' },
+    ],
+  },
+  collagen: {
+    story: { title: 'One scoop, any drink', body: 'Collagen+ is hydrolyzed collagen peptides with vitamin C, in an unflavoured powder. It dissolves in hot and cold drinks, so it goes into your coffee, a smoothie or a glass of water.' },
+    benefits: [
+      { icon: 'coffee', title: 'In your coffee', text: 'Unflavoured, it dissolves in hot and cold drinks.' },
+      { icon: 'flask-conical', title: '9 g of protein', text: 'In every scoop, from collagen peptides.' },
+      { icon: 'sparkles', title: 'With vitamin C', text: '80 mg in every scoop.' },
+    ],
+  },
+  balance: {
+    story: { title: 'One scoop, any time of day', body: 'Balance is a daily blend made for women: vitamin D3 from lichen, vitamin B6, folate, iron and magnesium, in a light peach drink. Stir it into a glass of water whenever suits you.' },
+    benefits: [
+      { icon: 'heart', title: 'Made for women', text: 'Folate, iron and vitamin D3 in one daily scoop.' },
+      { icon: 'sun', title: 'Any time of day', text: 'One scoop in a glass of water, whenever suits you.' },
+      { icon: 'recycle', title: 'A refill bag', text: 'Pour it into the can you already have.' },
+    ],
+  },
+  'plant-protein': {
+    story: { title: '21 g of protein after training', body: 'Plant Protein is pea and rice protein with a smooth chocolate taste. Shake one scoop with water or oat milk after training; the refill bag fits the can and costs less.' },
+    benefits: [
+      { icon: 'dumbbell', title: '21 g a scoop', text: 'From pea and rice protein isolate.' },
+      { icon: 'leaf', title: 'Plant-based', text: 'Vegan, and free from gluten, lactose and soy.' },
+      { icon: 'recycle', title: 'A refill bag', text: 'It fits the can and costs less.' },
+    ],
+  },
+  'daily-greens': {
+    story: { title: 'A green scoop each morning', body: 'Daily Greens brings spirulina, chlorella, spinach and apple fibre together in one scoop, with vitamin C. Stir it into water or a smoothie each morning.' },
+    benefits: [
+      { icon: 'sprout', title: 'Four greens', text: 'Spirulina, chlorella, spinach and apple fibre.' },
+      { icon: 'sun', title: 'Every morning', text: 'One scoop in water or a smoothie.' },
+      { icon: 'recycle', title: 'A refill bag', text: 'It fits the can and costs less.' },
+    ],
+  },
+  'vitamin-d3': {
+    story: { title: 'For the months the sun stays low', body: 'Vitamin D3 from lichen with vitamin K2 as MK-7, in one small capsule with olive oil. Vitamin D contributes to the normal function of the immune system. One capsule a day with a meal.' },
+    benefits: [
+      { icon: 'sun', title: '1,000 IU of D3', text: 'From lichen, so it is vegan.' },
+      { icon: 'shield-check', title: 'With K2', text: '75 mcg of vitamin K2 as MK-7.' },
+      { icon: 'package', title: '90 capsules', text: 'Three months in one bottle, at one a day.' },
+    ],
+  },
+  'omega-3': {
+    story: { title: 'Omega-3 from algae, not fish', body: 'Our omega-3 comes from algae oil, so it is vegan and has no fishy aftertaste. Two softgels give 400 mg of DHA and 200 mg of EPA. DHA and EPA contribute to the normal function of the heart.' },
+    benefits: [
+      { icon: 'leaf', title: 'From algae', text: 'Vegan, with no fishy aftertaste.' },
+      { icon: 'heart', title: 'DHA and EPA', text: '400 mg DHA and 200 mg EPA in two softgels.' },
+      { icon: 'clock', title: 'With a meal', text: 'Two softgels a day, with food.' },
+    ],
+  },
+  magnesium: {
+    story: { title: 'A gentle form, in the evening', body: 'Magnesium bisglycinate is a gentle form of magnesium, in two small capsules. Magnesium contributes to normal muscle function and to the reduction of tiredness and fatigue. Take them after training or before bed.' },
+    benefits: [
+      { icon: 'moon', title: 'In the evening', text: 'Two capsules after training or before bed.' },
+      { icon: 'leaf', title: 'A gentle form', text: 'Magnesium bisglycinate, 200 mg a serving.' },
+      { icon: 'package', title: 'Small capsules', text: 'Easy to swallow, two a serving.' },
+    ],
+  },
+  creatine: {
+    story: { title: '3 g, every day', body: 'Pure creatine monohydrate, unflavoured, 3 g in every scoop. Creatine increases physical performance in short bursts of high-intensity exercise. Stir it into any drink, at any time of day.' },
+    benefits: [
+      { icon: 'dumbbell', title: 'For short, hard efforts', text: '3 g of creatine monohydrate a day.' },
+      { icon: 'coffee', title: 'Any drink', text: 'Unflavoured: water, juice or a shake.' },
+      { icon: 'recycle', title: 'A refill bag', text: 'It fits the can and costs less.' },
+    ],
+  },
+  'vitamin-c-zinc': {
+    story: { title: 'One capsule through the cold months', body: '500 mg of vitamin C and 10 mg of zinc as zinc bisglycinate, in one capsule. Both contribute to the normal function of the immune system. Take one each morning.' },
+    benefits: [
+      { icon: 'shield-check', title: 'C and zinc', text: '500 mg vitamin C and 10 mg zinc.' },
+      { icon: 'sun', title: 'Each morning', text: 'One capsule with a glass of water.' },
+      { icon: 'leaf', title: 'A vegan capsule', text: 'Nothing in it comes from animals.' },
+    ],
+  },
+  'daily-multi': {
+    story: { title: 'One tablet with breakfast', body: 'Daily Multi covers everyday vitamins and minerals in one tablet: vitamins C and D and zinc for the immune system, with folate, vitamin B12 and iodine. Take one with breakfast.' },
+    benefits: [
+      { icon: 'sun', title: 'With breakfast', text: 'One tablet and a glass of water.' },
+      { icon: 'sparkles', title: 'Six essentials', text: 'Vitamins C, D3 and B12, folate, iodine and zinc.' },
+      { icon: 'leaf', title: 'Vegan', text: 'Vitamin D3 from lichen: nothing from animals.' },
+    ],
+  },
+}
+/** A refill or kit tells its product's story. */
+const STORY_OF: Record<string, string> = { 'balance-refill': 'balance' }
 
 /** In the order the "All" collection lists them. */
 const PRODUCT_SEEDS: ProductSeed[] = [
@@ -1106,6 +1238,12 @@ function kitPart(part: NonNullable<ProductSeed['components']>[number]): KitCompo
   }
 }
 
+/** A product's story and benefits (STORYTELLING), copied, by its photo name. */
+function storytellingOf(seed: ProductSeed): { story?: ProductStory; benefits?: ProductBenefit[] } {
+  const told = STORYTELLING[STORY_OF[seed.photo] ?? seed.photo]
+  return told ? { story: { ...told.story }, benefits: told.benefits.map((benefit) => ({ ...benefit })) } : {}
+}
+
 /**
  * The sixteen products, the Unwind starter kit (sold only on a plan) and two refills
  * hidden from the storefront, which renewals send, assigned to this store only. `status`
@@ -1170,6 +1308,7 @@ export function vitahealProducts(): Omit<Product, 'status'>[] {
         ...(seed.badges ? { claimBadges: [...seed.badges] } : {}),
         // Without a facts panel, the product's facts: its page's "Product facts" row shows them as a table.
         ...(seed.specs ? { specs: seed.specs.map(([label, value]) => ({ label, value })) } : {}),
+        ...storytellingOf(seed),
       },
       ...(seed.components ? { components: seed.components.map(kitPart) } : {}),
       ...(seed.purchaseOption ? { purchaseOption: seed.purchaseOption } : {}),
@@ -2024,6 +2163,75 @@ function productLink(id: number): string {
   return `/products/${productHandle(PRODUCT_SEEDS.find((p) => p.id === id)!)}`
 }
 
+// ── Storytelling sections (2026-12-11) ──────────────────────────────────────
+
+/** What the store promises, as its scrolling strips say it: every claim is one the store makes elsewhere. */
+const VITAHEAL_PROMISES = [
+  'Blended and packed in Sweden',
+  'Every batch third-party tested',
+  'Free shipping on every order',
+  'Skip or pause anytime',
+  '30-day money-back guarantee on Unwind',
+]
+
+/** How the store compares with typical alternatives: generic columns, never a named brand, and only what the Quality and testing page says of Vitaheal. */
+function vitahealComparison(template: TemplateType): ThemeSection {
+  const rows: [feature: string, ours: string, first: string, second: string][] = [
+    ['Every batch tested by an independent lab', 'Yes', 'Sometimes', 'No'],
+    ['The amount of every ingredient on the label', 'Yes', 'Sometimes', 'No'],
+    ['Refills, so one can lasts for years', 'Yes', 'No', 'No'],
+    ['Skip or pause a subscription anytime', 'Yes', 'Sometimes', 'No'],
+    ['Made in', 'Sweden', 'Varies', 'Varies'],
+  ]
+  return {
+    ...createSection('comparison-table', {
+      eyebrow: 'Why choose us',
+      title: 'How Vitaheal compares',
+      subtitle: 'What you get from us, beside a typical supplement from the supermarket shelf.',
+      ourLabel: 'Vitaheal',
+      firstLabel: 'Typical store brand',
+      secondLabel: 'Typical gummy',
+      badge: 'Our pick',
+    }, `vitaheal-${template}-compare`),
+    blocks: rows.map(([feature, ours, first, second], index) => createBlock('comparison-row', { feature, ours, first, second }, `vitaheal-${template}-compare-${index + 1}`)),
+  }
+}
+
+/** The store's figures: each one the store states elsewhere (its Quality and testing page, its range, its guarantee). */
+function vitahealStats(template: TemplateType): ThemeSection {
+  const stats: [value: string, label: string][] = [
+    ['100%', 'Of batches tested by an independent lab'],
+    ['16', 'Products, every amount on the label'],
+    ['30 days', 'Money-back guarantee on Unwind'],
+  ]
+  return {
+    ...createSection('stats-strip', { eyebrow: 'By the numbers', title: 'Made carefully, tested every time', background: 'Tint' }, `vitaheal-${template}-stats`),
+    blocks: stats.map(([value, label], index) => createBlock('stat', { value, label }, `vitaheal-${template}-stat-${index + 1}`)),
+  }
+}
+
+/** The store's own questions, answered as its FAQ page, chat and policies answer them. */
+function vitahealFaq(template: TemplateType): ThemeSection {
+  const questions: [question: string, answer: string][] = [
+    ['Are your products tested?', 'Yes. An independent laboratory tests a sample of every batch: that it contains what the label says, and for heavy metals and microbes. A batch that does not pass is not sold.'],
+    ['Are your products vegan?', 'Most are. Products marked Vegan contain nothing from animals, capsules included. Collagen+ is made from bovine collagen, so it is not.'],
+    ['Which product is right for me?', 'Start with your goal in the menu: Sleep, Sport, Immunity, Longevity or Hydrate. Our chat can suggest a product too. If you take medication or have a medical condition, ask your doctor first.'],
+    ['How long does delivery take?', 'Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.'],
+    ['Can I skip or pause my subscription?', 'Yes, from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery.'],
+    ['What if Unwind is not right for me?', 'Tell us within 30 days of delivery and we will refund your first can or bag. The guarantee covers your first order of Unwind, once per household.'],
+  ]
+  return {
+    ...createSection('faq', {
+      eyebrow: 'FAQ',
+      title: 'Questions, answered',
+      subtitle: 'Anything else? Our chat answers in seconds, and we reply to email within one business day.',
+      linkLabel: 'See all questions',
+      link: '/page/faq',
+    }, `vitaheal-${template}-faq`),
+    blocks: questions.map(([question, answer], index) => createBlock('faq-item', { question, answer }, `vitaheal-${template}-faq-${index + 1}`)),
+  }
+}
+
 const HEADER = { menuStyle: 'Inline', sticky: true, colorScheme: 'Light' } as const
 const FOOTER = { showSocial: false, columns: 3, colorScheme: 'Light' } as const
 const SUBSCRIPTION_ROW = 'This product can be bought on a subscription: a monthly delivery saves 20%, and a 3-month supply saves 30%.\n\nYour account page shows each upcoming delivery. Skip a delivery or pause from your account at any time before the next charge date; cancel a monthly subscription at any time, and a 3-month supply after its third delivery.'
@@ -2056,6 +2264,11 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         createBlock('stat', { value: 'Free', label: 'Shipping on every order' }, 'vitaheal-banner-stat-shipping'),
         createBlock('stat', { value: '30 days', label: 'Money back on Unwind' }, 'vitaheal-banner-stat-guarantee'),
       ],
+    },
+    // The store's promises scrolling past under the banner (2026-12-11, after the Flawless › Heal preset).
+    {
+      ...createSection('marquee', { style: 'Solid' }, 'vitaheal-home-marquee'),
+      blocks: VITAHEAL_PROMISES.map((text, index) => createBlock('marquee-item', { text }, `vitaheal-home-marquee-${index + 1}`)),
     },
     {
       ...createSection('collection-grid', {
@@ -2091,21 +2304,28 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       imageSide: 'Left',
       image: VITAHEAL_PHOTOS.storyUnwind,
     }, 'vitaheal-home-story-unwind'),
+    // The store's promise as three numbered pillars (2026-12-11; an icon row of four before). Free
+    // shipping and the guarantee scroll past in the strip under the banner.
     {
-      ...createSection('icon-row', {
+      ...createSection('benefit-pillars', {
         eyebrow: 'Why Vitaheal',
         title: 'The Vitaheal promise',
-        alignment: 'Center',
-        tileStyle: 'Card',
+        background: 'Page',
       }, 'vitaheal-home-promises'),
       blocks: [
-        // Short titles: four sit side by side, and each should fit on one line.
-        createBlock('feature', { icon: 'shield-check', title: 'Tested in Sweden', text: 'Every batch, before it ships.', link: '/page/about' }, 'vitaheal-promise-tested'),
-        createBlock('feature', { icon: 'clock', title: 'Subscribe and save', text: '20% to 30% off. Skip or pause anytime.', link: '/collections/subscription' }, 'vitaheal-promise-subscribe'),
-        createBlock('feature', { icon: 'truck', title: 'Free shipping', text: 'On every order.', link: '' }, 'vitaheal-promise-shipping'),
-        createBlock('feature', { icon: 'rotate-ccw', title: '30-day guarantee', text: 'Money back on your first Unwind.', link: '/page/money-back-guarantee' }, 'vitaheal-promise-guarantee'),
+        createBlock('feature', { icon: 'shield-check', title: 'Tested, batch by batch', text: 'An independent lab tests a sample of every batch before it ships.' }, 'vitaheal-promise-tested'),
+        createBlock('feature', { icon: 'leaf', title: 'Short labels', text: 'A few ingredients in each product, every amount on the label.' }, 'vitaheal-promise-labels'),
+        createBlock('feature', { icon: 'clock', title: 'Subscribe and save', text: '20% to 30% off every delivery. Skip or pause anytime.' }, 'vitaheal-promise-subscribe'),
       ],
     },
+    // The running campaign (Winter wellness week) with its code and a countdown; hidden while none runs.
+    createSection('campaign-banner', {
+      eyebrow: 'Limited time',
+      title: '',
+      buttonLabel: 'Shop the offer',
+      buttonLink: '/collections/all',
+      background: 'Solid',
+    }, 'vitaheal-home-campaign'),
     createSection('image-with-text', {
       heading: 'Clear Focus keeps your mind sharp and your energy steady',
       body: 'Two capsules with breakfast, for long days at a desk or a long session on the road. No jitters, no afternoon dip.',
@@ -2114,6 +2334,16 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
       imageSide: 'Right',
       image: VITAHEAL_PHOTOS.storyFocus,
     }, 'vitaheal-home-story-focus'),
+    vitahealStats('home'),
+    // Three customers in their own words, from three products' reviews.
+    {
+      ...createSection('testimonials', { eyebrow: 'Reviews', title: 'What customers say', count: 3, background: 'Page' }, 'vitaheal-home-reviews'),
+      blocks: [
+        createBlock('quote', { text: 'I make a cup after dinner while I tidy the kitchen. The raspberry is gentle and not too sweet, and it dissolves without lumps.', author: 'Rachel M.', detail: 'Unwind', rating: 5 }, 'vitaheal-home-quote-unwind'),
+        createBlock('quote', { text: 'Two capsules with breakfast and that is it. They are small and easy to swallow.', author: 'Tom H.', detail: 'Clear Focus', rating: 5 }, 'vitaheal-home-quote-focus'),
+        createBlock('quote', { text: 'Fresh and not too salty. One stick dissolves in a bottle of water in a few seconds.', author: 'Ben A.', detail: 'Vitaheal Electrolytes', rating: 5 }, 'vitaheal-home-quote-electrolytes'),
+      ],
+    },
     footer('home'),
   ],
   product: [
@@ -2130,6 +2360,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         preselectVariant: true,
         quantity: true,
         stockLine: true,
+        // Once Add to cart scrolls away, a bar at the foot of the window keeps it.
+        stickyBar: true,
       }, 'vitaheal-product-detail'),
       blocks: [
         // How the store's plans are offered. The 3-month supply stays preselected (it is the
@@ -2156,6 +2388,24 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         row('shipping', { title: 'Shipping and returns', source: 'delivery-returns', text: SHIPPING_AND_RETURNS }),
       ],
     },
+    // Under the buy box, the product's story told the way a supplement brand's page tells it
+    // (2026-12-11, after the Flawless › Heal preset): the store's promises scrolling past, the
+    // product explained, three reasons to choose it, what is in a serving, how the store
+    // compares, its figures, the product's reviews and the store's questions. Each reads the
+    // product where it can, so every product's page differs; a product without a facts panel
+    // (Nasal Strips) has no ingredient cards.
+    {
+      ...createSection('marquee', { style: 'Solid' }, 'vitaheal-product-marquee'),
+      blocks: VITAHEAL_PROMISES.map((text, index) => createBlock('marquee-item', { text }, `vitaheal-product-marquee-${index + 1}`)),
+    },
+    createSection('product-story', { eyebrow: '{product}, explained', imageSide: 'Left' }, 'vitaheal-product-story'),
+    // The product's own benefits, so the section keeps no features of its own.
+    { ...createSection('benefit-pillars', { eyebrow: 'Why it works for you', title: 'Why {product}', source: 'Product', background: 'Page' }, 'vitaheal-product-benefits'), blocks: [] },
+    createSection('ingredient-cards', { eyebrow: 'In every serving', title: 'What’s in {product}', background: 'Tint' }, 'vitaheal-product-ingredients'),
+    vitahealComparison('product'),
+    vitahealStats('product'),
+    createSection('testimonials', { eyebrow: 'Reviews', title: 'What customers say', count: 3, source: 'Product', background: 'Page' }, 'vitaheal-product-reviews'),
+    vitahealFaq('product'),
     createSection('featured-products', { title: 'You may also like' }, 'vitaheal-product-related'),
     footer('product'),
   ],

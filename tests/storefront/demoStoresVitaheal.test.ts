@@ -90,6 +90,16 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // strings were changed by hand to the blueprint's; nothing else moved.
 // On 2026-12-08 the home page's Unwind story stopped promising deep sleep: its heading and body in
 // `theme.templates` were changed by hand to the blueprint's; nothing else moved.
+// Recaptured a fourth time, on 2026-12-11 (seed version 5, the storytelling sections after the
+// Flawless › Heal preset), by a one-off script that built the blueprint at the fixture's `today` and
+// checked first that the products differed only in their new `detail.story` and `detail.benefits`, and
+// the theme only in `templates.product`: the product page gained a scrolling strip, the product's story,
+// benefit pillars, ingredient cards, a comparison table, figures, its reviews and the store's FAQ, and
+// the buy box a bar at the foot of the window (`stickyBar`). Only those two parts were written.
+// The same day (part 2) `theme.templates.home` alone was taken again the same way, after checking the
+// products, chrome, menus, content, plans, campaigns, merchandising, styles and the other templates
+// were unchanged: the home page gained the scrolling strip, the promise as benefit pillars (the icon
+// row went), the campaign countdown, the figures and three quotes.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

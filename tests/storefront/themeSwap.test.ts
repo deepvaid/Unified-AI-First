@@ -160,7 +160,7 @@ for (const storeId of [...STORES, GARAGE]) {
       // Nothing of the store is kept, but Vitaheal's record of the seed it holds (its own theme, not an applied one).
       const kept = keptKeys().filter((key) => key.includes(`${storeId}.`) && !key.endsWith('created-stores.v1'))
       assert.deepEqual(kept, storeId === VH ? [VH_SEED] : [], keptKeys().join())
-      if (storeId === VH) assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
+      if (storeId === VH) assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 5])
     })
   }
 }

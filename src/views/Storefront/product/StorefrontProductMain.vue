@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal, zero } from '@/maropay/money'
@@ -88,12 +88,22 @@ import StorefrontProductRows from './StorefrontProductRows.vue'
 // 'Square' | 'Landscape'), sizeGuide (true unless false), fitment, preselectVariant (open
 // on the lowest-priced choice; a choice in the URL still wins), quantity (a quantity
 // stepper beside Add to cart) and stockLine ("In stock, ready to ship" under the price),
-// each false unless true.
+// each false unless true. stickyBar: once Add to cart has scrolled out of view, a bar
+// at the foot of the window keeps the product, the choice, the price and the same
+// button (it adds the same choice and plan, or asks for a missing choice, as the buy
+// box does); it goes while the buy box's button is in view, and lifts the chat
+// launcher above itself (--sf-bottom-bar).
+//
+// Reviews: the three under the product, unless the page shows them in a section of its
+// own (`reviewsElsewhere`: a testimonials section that reads the product); the stars
+// under the title stay either way.
 
 const props = defineProps<{
   product: Product
   /** The template's product-detail section: its settings and `collapsible-row` blocks. */
   section: ThemeSection
+  /** The page shows the product's reviews in a section of its own, so they are not repeated under the photos. */
+  reviewsElsewhere?: boolean
 }>()
 
 const route = useRoute()
@@ -163,7 +173,7 @@ const badges = computed(() => claimBadgesFor(storefront.chrome.value.claimBadges
 const showReviews = computed(() => settings.value.showReviews !== false)
 const rating = computed(() => (showReviews.value ? props.product.rating : undefined))
 /** One row of reviews, newest first as seeded. */
-const reviews = computed(() => (showReviews.value ? (props.product.reviews ?? []).slice(0, 3) : []))
+const reviews = computed(() => (showReviews.value && !props.reviewsElsewhere ? (props.product.reviews ?? []).slice(0, 3) : []))
 /** A kit's parts (Product.components), and what it saves against buying them one by one, at the usual price. */
 const kitParts = computed(() => props.product.components ?? [])
 const kitSave = computed(() => kitSaving(kitParts.value, asMoney(usualPrice.value ?? price.value.price)))
@@ -382,6 +392,65 @@ onBeforeUnmount(() => {
   infoObserver?.disconnect()
 })
 watch(stickyHeader, placeInfo)
+
+// ── The bar at the foot of the window (the section's `stickyBar`) ───────────
+/** Add to cart and the buttons beside it, watched: the bar shows once they have scrolled up out of view. */
+const actions = ref<HTMLElement | null>(null)
+const pastActions = ref(false)
+const bar = ref<HTMLElement | null>(null)
+const barWanted = computed(() => settings.value.stickyBar === true && pricesShown.value && !planOnly.value)
+const barShown = computed(() => barWanted.value && pastActions.value)
+/** What the bar says is chosen: "Bag · 3-month supply". */
+const barChoice = computed(() => [chosenVariant.value ? describeVariant(chosenVariant.value, options.value) : '', plan.value ? option.value!.name : ''].filter(Boolean).join(' · '))
+/** The price one buys at now: a delivery's on a plan, else the choice's. */
+const barPrice = computed(() => (plan.value && option.value ? storefront.formatMoney(option.value.price) : storefront.formatMoney(asMoney(price.value.price))))
+const barImage = computed(() => gallery.value.images[0] ?? '')
+
+// Measured on scroll (once a frame), not by an IntersectionObserver: a jump past the buttons (a
+// link to a section, the browser putting the page back where it was) crosses no edge, so an
+// observer would never hear of it.
+let measureFrame = 0
+function measureActions(): void {
+  if (measureFrame) return
+  measureFrame = window.requestAnimationFrame(() => {
+    measureFrame = 0
+    // Past the buttons: above the window's top, not below its foot (the page has not reached them yet).
+    const box = actions.value?.getBoundingClientRect()
+    pastActions.value = !!box && box.height > 0 && box.bottom < 0
+  })
+}
+onMounted(() => {
+  if (!barWanted.value) return
+  window.addEventListener('scroll', measureActions, { passive: true })
+  window.addEventListener('resize', measureActions)
+  measureActions()
+})
+watch(barWanted, (wanted) => {
+  window.removeEventListener('scroll', measureActions)
+  window.removeEventListener('resize', measureActions)
+  if (!wanted) return
+  window.addEventListener('scroll', measureActions, { passive: true })
+  window.addEventListener('resize', measureActions)
+  measureActions()
+})
+
+/** The chat launcher sits above the bar while it shows. */
+function setBottomBar(height: number): void {
+  if (height) document.documentElement.style.setProperty('--sf-bottom-bar', `${height}px`)
+  else document.documentElement.style.removeProperty('--sf-bottom-bar')
+}
+watch(barShown, async (shown) => {
+  if (!shown) return setBottomBar(0)
+  await nextTick()
+  setBottomBar(bar.value?.offsetHeight ?? 0)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', measureActions)
+  window.removeEventListener('resize', measureActions)
+  window.cancelAnimationFrame(measureFrame)
+  setBottomBar(0)
+})
+
 </script>
 
 <template>
@@ -480,7 +549,7 @@ watch(stickyHeader, placeInfo)
         :account-href="buyBox ? '/account' : ''"
       />
 
-      <div class="sf-pm__actions" data-sf-clear>
+      <div ref="actions" class="sf-pm__actions" data-sf-clear>
         <!-- Without Add to cart, the one place this buy box says the choice cannot be bought. -->
         <p v-if="!pricesShown && soldOut" class="sf-pm__soldout">Sold out</p>
         <div class="sf-pm__buy" :class="{ 'sf-pm__buy--qty': settings.quantity === true && pricesShown }">
@@ -561,6 +630,31 @@ watch(stickyHeader, placeInfo)
         </li>
       </ul>
     </section>
+
+    <Transition name="sf-pm-bar">
+      <div v-if="barShown" ref="bar" class="sf-pm-bar" role="region" :aria-label="`Buy ${product.name}`">
+        <!-- The buy box's own button: it adds the same choice and plan, or moves focus to a choice still to make. -->
+        <div class="sf-pm-bar__inner">
+          <img v-if="barImage" class="sf-pm-bar__image" :src="barImage" alt="">
+          <div class="sf-pm-bar__text">
+            <p class="sf-pm-bar__name">{{ product.name }}</p>
+            <p class="sf-pm-bar__meta">
+              <span v-if="barChoice">{{ barChoice }} · </span><span class="sf-pm-bar__price">{{ barPrice }}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            class="sf-button sf-pm-bar__add"
+            :class="{ 'is-sold-out': soldOut }"
+            :aria-disabled="soldOut ? 'true' : undefined"
+            @click="addToCart"
+          >
+            <v-icon v-if="justAdded && !soldOut" size="18" aria-hidden="true">check</v-icon>
+            {{ addLabel }}
+          </button>
+        </div>
+      </div>
+    </Transition>
 
     <StorefrontDrawer v-if="chart" v-model="guideOpen" title="Size guide" :description="product.name" size="lg" @close="onGuideClosed">
       <StorefrontSizeGuide :chart="chart" :size="chosenSize" :fit-note="fitNote" :audience="audience" />
@@ -1012,6 +1106,108 @@ watch(stickyHeader, placeInfo)
   .sf-pm__review-list {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+}
+
+/* ── The bar at the foot of the window ───────────────────────────────────── */
+.sf-pm-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 25;
+  border-top: 1px solid var(--sf-divider, #e5e5e5);
+  background: var(--sf-bg, #ffffff);
+  color: var(--sf-text, #121011);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.sf-pm-bar__inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: var(--sf-measure, 1200px);
+  margin: 0 auto;
+  padding: 12px var(--sf-gutter, 24px) calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.sf-pm-bar__image {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--sf-card-radius, 8px);
+  background: var(--sf-surface, #f4f4f4);
+  object-fit: cover;
+}
+
+.sf-pm-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-pm-bar__name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  text-transform: var(--sf-heading-case, none);
+  white-space: nowrap;
+}
+
+.sf-pm-bar__meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--sf-muted, #66625c);
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-pm-bar__price {
+  color: var(--sf-text, #121011);
+  font-weight: 600;
+}
+
+.sf-pm-bar__add {
+  flex-shrink: 0;
+  min-width: 200px;
+}
+
+.sf-pm-bar-enter-active,
+.sf-pm-bar-leave-active {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.sf-pm-bar-enter-from,
+.sf-pm-bar-leave-to {
+  opacity: 0;
+  transform: translateY(100%);
+}
+
+@media (max-width: 600px) {
+  .sf-pm-bar__inner {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .sf-pm-bar__image {
+    display: none;
+  }
+
+  .sf-pm-bar__add {
+    min-width: 0;
+    padding-inline: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-pm-bar-enter-active,
+  .sf-pm-bar-leave-active {
+    transition: none;
   }
 }
 </style>

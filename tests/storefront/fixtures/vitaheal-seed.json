@@ -219,6 +219,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "A warm cup, an hour before bed",
+          "body": "Unwind is a raspberry drink mix you stir into warm water as part of your evening. Each scoop holds magnesium bisglycinate, glycine, L-theanine and lemon balm, with no melatonin and no caffeine, sweetened with stevia rather than sugar."
+        },
+        "benefits": [
+          {
+            "icon": "moon",
+            "title": "An evening ritual",
+            "text": "One scoop in warm water, about an hour before bed."
+          },
+          {
+            "icon": "leaf",
+            "title": "Nothing hidden",
+            "text": "No melatonin, no caffeine and no added sugar."
+          },
+          {
+            "icon": "recycle",
+            "title": "Refill, don’t rebuy",
+            "text": "Buy the can once, then refill it from the bag."
+          }
         ]
       },
       "rating": {
@@ -398,6 +419,27 @@
           "vegan",
           "third-party-tested",
           "made-in-sweden"
+        ],
+        "story": {
+          "title": "Two capsules with breakfast",
+          "body": "Clear Focus pairs vitamins B6 and B12 with L-tyrosine, citicoline and rhodiola root, in a small vegetable capsule. There is no caffeine in it, so it sits beside your morning coffee rather than adding to it."
+        },
+        "benefits": [
+          {
+            "icon": "clock",
+            "title": "Part of breakfast",
+            "text": "Two small capsules with water, once a day."
+          },
+          {
+            "icon": "coffee",
+            "title": "No caffeine",
+            "text": "Nothing in it to add to the coffee you already drink."
+          },
+          {
+            "icon": "recycle",
+            "title": "Refill pouch",
+            "text": "Top up the jar from a paper pouch that costs less."
+          }
         ]
       },
       "rating": {
@@ -567,6 +609,27 @@
           "vegan",
           "third-party-tested",
           "made-in-sweden"
+        ],
+        "story": {
+          "title": "One capsule, every morning",
+          "body": "Daily NAD+ is built around 300 mg of nicotinamide riboside, an NAD+ precursor, with riboflavin and trans-resveratrol in a plant cellulose capsule. A jar holds a month of mornings; the 3-month supply brings three at a time."
+        },
+        "benefits": [
+          {
+            "icon": "sun",
+            "title": "One each morning",
+            "text": "With water, with or without food."
+          },
+          {
+            "icon": "flask-conical",
+            "title": "300 mg per capsule",
+            "text": "Of nicotinamide riboside, an NAD+ precursor."
+          },
+          {
+            "icon": "leaf",
+            "title": "A plant capsule",
+            "text": "Made from cellulose: nothing in it comes from animals."
+          }
         ]
       },
       "rating": {
@@ -715,6 +778,27 @@
           {
             "label": "Made in",
             "value": "Sweden"
+          }
+        ],
+        "story": {
+          "title": "Nothing to swallow",
+          "body": "Each strip sits across the bridge of the nose and gently lifts it open as it straightens. There is no medication and no latex in it: thirty strips in a box, for nights and for training."
+        },
+        "benefits": [
+          {
+            "icon": "wind",
+            "title": "Drug-free",
+            "text": "No medication and no latex, just a flexible band."
+          },
+          {
+            "icon": "moon",
+            "title": "For nights",
+            "text": "Wear one for up to 12 hours, then peel it off slowly."
+          },
+          {
+            "icon": "dumbbell",
+            "title": "For training",
+            "text": "One size for adults, on before a run or a ride."
           }
         ]
       },
@@ -907,6 +991,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "One stick, half a liter of water",
+          "body": "Vitaheal Electrolytes puts sodium, potassium and magnesium in a single stick, with vitamin C and no added sugar. Mix it into 16 fl oz of water before, during or after training, in Lemon & Ginger or Wild Berries."
+        },
+        "benefits": [
+          {
+            "icon": "droplets",
+            "title": "Three electrolytes",
+            "text": "Sodium, potassium and magnesium in every stick."
+          },
+          {
+            "icon": "leaf",
+            "title": "No added sugar",
+            "text": "Vegan, and sweetened without sugar."
+          },
+          {
+            "icon": "package",
+            "title": "Made to carry",
+            "text": "One stick a bottle, for the gym bag or the trail."
+          }
         ]
       },
       "rating": {
@@ -1080,6 +1185,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "One scoop, any drink",
+          "body": "Collagen+ is hydrolyzed collagen peptides with vitamin C, in an unflavoured powder. It dissolves in hot and cold drinks, so it goes into your coffee, a smoothie or a glass of water."
+        },
+        "benefits": [
+          {
+            "icon": "coffee",
+            "title": "In your coffee",
+            "text": "Unflavoured, it dissolves in hot and cold drinks."
+          },
+          {
+            "icon": "flask-conical",
+            "title": "9 g of protein",
+            "text": "In every scoop, from collagen peptides."
+          },
+          {
+            "icon": "sparkles",
+            "title": "With vitamin C",
+            "text": "80 mg in every scoop."
+          }
         ]
       },
       "rating": {
@@ -1238,6 +1364,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "One scoop, any time of day",
+          "body": "Balance is a daily blend made for women: vitamin D3 from lichen, vitamin B6, folate, iron and magnesium, in a light peach drink. Stir it into a glass of water whenever suits you."
+        },
+        "benefits": [
+          {
+            "icon": "heart",
+            "title": "Made for women",
+            "text": "Folate, iron and vitamin D3 in one daily scoop."
+          },
+          {
+            "icon": "sun",
+            "title": "Any time of day",
+            "text": "One scoop in a glass of water, whenever suits you."
+          },
+          {
+            "icon": "recycle",
+            "title": "A refill bag",
+            "text": "Pour it into the can you already have."
+          }
         ]
       },
       "rating": {
@@ -1396,6 +1543,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "One scoop, any time of day",
+          "body": "Balance is a daily blend made for women: vitamin D3 from lichen, vitamin B6, folate, iron and magnesium, in a light peach drink. Stir it into a glass of water whenever suits you."
+        },
+        "benefits": [
+          {
+            "icon": "heart",
+            "title": "Made for women",
+            "text": "Folate, iron and vitamin D3 in one daily scoop."
+          },
+          {
+            "icon": "sun",
+            "title": "Any time of day",
+            "text": "One scoop in a glass of water, whenever suits you."
+          },
+          {
+            "icon": "recycle",
+            "title": "A refill bag",
+            "text": "Pour it into the can you already have."
+          }
         ]
       },
       "rating": {
@@ -1616,6 +1784,27 @@
           {
             "label": "Made in",
             "value": "Sweden"
+          }
+        ],
+        "story": {
+          "title": "21 g of protein after training",
+          "body": "Plant Protein is pea and rice protein with a smooth chocolate taste. Shake one scoop with water or oat milk after training; the refill bag fits the can and costs less."
+        },
+        "benefits": [
+          {
+            "icon": "dumbbell",
+            "title": "21 g a scoop",
+            "text": "From pea and rice protein isolate."
+          },
+          {
+            "icon": "leaf",
+            "title": "Plant-based",
+            "text": "Vegan, and free from gluten, lactose and soy."
+          },
+          {
+            "icon": "recycle",
+            "title": "A refill bag",
+            "text": "It fits the can and costs less."
           }
         ]
       },
@@ -1862,6 +2051,27 @@
             "label": "Made in",
             "value": "Sweden"
           }
+        ],
+        "story": {
+          "title": "A green scoop each morning",
+          "body": "Daily Greens brings spirulina, chlorella, spinach and apple fibre together in one scoop, with vitamin C. Stir it into water or a smoothie each morning."
+        },
+        "benefits": [
+          {
+            "icon": "sprout",
+            "title": "Four greens",
+            "text": "Spirulina, chlorella, spinach and apple fibre."
+          },
+          {
+            "icon": "sun",
+            "title": "Every morning",
+            "text": "One scoop in water or a smoothie."
+          },
+          {
+            "icon": "recycle",
+            "title": "A refill bag",
+            "text": "It fits the can and costs less."
+          }
         ]
       },
       "rating": {
@@ -2046,6 +2256,27 @@
           {
             "label": "Made in",
             "value": "Sweden"
+          }
+        ],
+        "story": {
+          "title": "For the months the sun stays low",
+          "body": "Vitamin D3 from lichen with vitamin K2 as MK-7, in one small capsule with olive oil. Vitamin D contributes to the normal function of the immune system. One capsule a day with a meal."
+        },
+        "benefits": [
+          {
+            "icon": "sun",
+            "title": "1,000 IU of D3",
+            "text": "From lichen, so it is vegan."
+          },
+          {
+            "icon": "shield-check",
+            "title": "With K2",
+            "text": "75 mcg of vitamin K2 as MK-7."
+          },
+          {
+            "icon": "package",
+            "title": "90 capsules",
+            "text": "Three months in one bottle, at one a day."
           }
         ]
       },
@@ -2254,6 +2485,27 @@
             "label": "Made in",
             "value": "Sweden"
           }
+        ],
+        "story": {
+          "title": "Omega-3 from algae, not fish",
+          "body": "Our omega-3 comes from algae oil, so it is vegan and has no fishy aftertaste. Two softgels give 400 mg of DHA and 200 mg of EPA. DHA and EPA contribute to the normal function of the heart."
+        },
+        "benefits": [
+          {
+            "icon": "leaf",
+            "title": "From algae",
+            "text": "Vegan, with no fishy aftertaste."
+          },
+          {
+            "icon": "heart",
+            "title": "DHA and EPA",
+            "text": "400 mg DHA and 200 mg EPA in two softgels."
+          },
+          {
+            "icon": "clock",
+            "title": "With a meal",
+            "text": "Two softgels a day, with food."
+          }
         ]
       },
       "rating": {
@@ -2430,6 +2682,27 @@
           {
             "label": "Made in",
             "value": "Sweden"
+          }
+        ],
+        "story": {
+          "title": "A gentle form, in the evening",
+          "body": "Magnesium bisglycinate is a gentle form of magnesium, in two small capsules. Magnesium contributes to normal muscle function and to the reduction of tiredness and fatigue. Take them after training or before bed."
+        },
+        "benefits": [
+          {
+            "icon": "moon",
+            "title": "In the evening",
+            "text": "Two capsules after training or before bed."
+          },
+          {
+            "icon": "leaf",
+            "title": "A gentle form",
+            "text": "Magnesium bisglycinate, 200 mg a serving."
+          },
+          {
+            "icon": "package",
+            "title": "Small capsules",
+            "text": "Easy to swallow, two a serving."
           }
         ]
       },
@@ -2630,6 +2903,27 @@
             "label": "Made in",
             "value": "Sweden"
           }
+        ],
+        "story": {
+          "title": "3 g, every day",
+          "body": "Pure creatine monohydrate, unflavoured, 3 g in every scoop. Creatine increases physical performance in short bursts of high-intensity exercise. Stir it into any drink, at any time of day."
+        },
+        "benefits": [
+          {
+            "icon": "dumbbell",
+            "title": "For short, hard efforts",
+            "text": "3 g of creatine monohydrate a day."
+          },
+          {
+            "icon": "coffee",
+            "title": "Any drink",
+            "text": "Unflavoured: water, juice or a shake."
+          },
+          {
+            "icon": "recycle",
+            "title": "A refill bag",
+            "text": "It fits the can and costs less."
+          }
         ]
       },
       "rating": {
@@ -2810,6 +3104,27 @@
           {
             "label": "Made in",
             "value": "Sweden"
+          }
+        ],
+        "story": {
+          "title": "One capsule through the cold months",
+          "body": "500 mg of vitamin C and 10 mg of zinc as zinc bisglycinate, in one capsule. Both contribute to the normal function of the immune system. Take one each morning."
+        },
+        "benefits": [
+          {
+            "icon": "shield-check",
+            "title": "C and zinc",
+            "text": "500 mg vitamin C and 10 mg zinc."
+          },
+          {
+            "icon": "sun",
+            "title": "Each morning",
+            "text": "One capsule with a glass of water."
+          },
+          {
+            "icon": "leaf",
+            "title": "A vegan capsule",
+            "text": "Nothing in it comes from animals."
           }
         ]
       },
@@ -3023,6 +3338,27 @@
             "label": "Made in",
             "value": "Sweden"
           }
+        ],
+        "story": {
+          "title": "One tablet with breakfast",
+          "body": "Daily Multi covers everyday vitamins and minerals in one tablet: vitamins C and D and zinc for the immune system, with folate, vitamin B12 and iodine. Take one with breakfast."
+        },
+        "benefits": [
+          {
+            "icon": "sun",
+            "title": "With breakfast",
+            "text": "One tablet and a glass of water."
+          },
+          {
+            "icon": "sparkles",
+            "title": "Six essentials",
+            "text": "Vitamins C, D3 and B12, folate, iodine and zinc."
+          },
+          {
+            "icon": "leaf",
+            "title": "Vegan",
+            "text": "Vitamin D3 from lichen: nothing from animals."
+          }
         ]
       },
       "rating": {
@@ -3181,6 +3517,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "A warm cup, an hour before bed",
+          "body": "Unwind is a raspberry drink mix you stir into warm water as part of your evening. Each scoop holds magnesium bisglycinate, glycine, L-theanine and lemon balm, with no melatonin and no caffeine, sweetened with stevia rather than sugar."
+        },
+        "benefits": [
+          {
+            "icon": "moon",
+            "title": "An evening ritual",
+            "text": "One scoop in warm water, about an hour before bed."
+          },
+          {
+            "icon": "leaf",
+            "title": "Nothing hidden",
+            "text": "No melatonin, no caffeine and no added sugar."
+          },
+          {
+            "icon": "recycle",
+            "title": "Refill, don’t rebuy",
+            "text": "Buy the can once, then refill it from the bag."
+          }
         ]
       },
       "components": [
@@ -3347,6 +3704,27 @@
           "third-party-tested",
           "made-in-sweden",
           "no-added-sugar"
+        ],
+        "story": {
+          "title": "A warm cup, an hour before bed",
+          "body": "Unwind is a raspberry drink mix you stir into warm water as part of your evening. Each scoop holds magnesium bisglycinate, glycine, L-theanine and lemon balm, with no melatonin and no caffeine, sweetened with stevia rather than sugar."
+        },
+        "benefits": [
+          {
+            "icon": "moon",
+            "title": "An evening ritual",
+            "text": "One scoop in warm water, about an hour before bed."
+          },
+          {
+            "icon": "leaf",
+            "title": "Nothing hidden",
+            "text": "No melatonin, no caffeine and no added sugar."
+          },
+          {
+            "icon": "recycle",
+            "title": "Refill, don’t rebuy",
+            "text": "Buy the can once, then refill it from the bag."
+          }
         ]
       },
       "hiddenFromStorefront": true,
@@ -3499,6 +3877,27 @@
           "vegan",
           "third-party-tested",
           "made-in-sweden"
+        ],
+        "story": {
+          "title": "Two capsules with breakfast",
+          "body": "Clear Focus pairs vitamins B6 and B12 with L-tyrosine, citicoline and rhodiola root, in a small vegetable capsule. There is no caffeine in it, so it sits beside your morning coffee rather than adding to it."
+        },
+        "benefits": [
+          {
+            "icon": "clock",
+            "title": "Part of breakfast",
+            "text": "Two small capsules with water, once a day."
+          },
+          {
+            "icon": "coffee",
+            "title": "No caffeine",
+            "text": "Nothing in it to add to the coffee you already drink."
+          },
+          {
+            "icon": "recycle",
+            "title": "Refill pouch",
+            "text": "Top up the jar from a paper pouch that costs less."
+          }
         ]
       },
       "hiddenFromStorefront": true,
@@ -3858,6 +4257,51 @@
           ]
         },
         {
+          "id": "vitaheal-home-marquee",
+          "kind": "marquee",
+          "label": "Scrolling text",
+          "settings": {
+            "style": "Solid"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-home-marquee-1",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Blended and packed in Sweden"
+              }
+            },
+            {
+              "id": "vitaheal-home-marquee-2",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Every batch third-party tested"
+              }
+            },
+            {
+              "id": "vitaheal-home-marquee-3",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Free shipping on every order"
+              }
+            },
+            {
+              "id": "vitaheal-home-marquee-4",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Skip or pause anytime"
+              }
+            },
+            {
+              "id": "vitaheal-home-marquee-5",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "30-day money-back guarantee on Unwind"
+              }
+            }
+          ]
+        },
+        {
           "id": "vitaheal-home-collections",
           "kind": "collection-grid",
           "label": "Collection grid",
@@ -3945,13 +4389,12 @@
         },
         {
           "id": "vitaheal-home-promises",
-          "kind": "icon-row",
-          "label": "Icon row",
+          "kind": "benefit-pillars",
+          "label": "Benefit pillars",
           "settings": {
-            "title": "The Vitaheal promise",
             "eyebrow": "Why Vitaheal",
-            "alignment": "Center",
-            "tileStyle": "Card"
+            "title": "The Vitaheal promise",
+            "background": "Page"
           },
           "blocks": [
             {
@@ -3959,9 +4402,19 @@
               "kind": "feature",
               "settings": {
                 "icon": "shield-check",
-                "title": "Tested in Sweden",
-                "text": "Every batch, before it ships.",
-                "link": "/page/about"
+                "title": "Tested, batch by batch",
+                "text": "An independent lab tests a sample of every batch before it ships.",
+                "link": ""
+              }
+            },
+            {
+              "id": "vitaheal-promise-labels",
+              "kind": "feature",
+              "settings": {
+                "icon": "leaf",
+                "title": "Short labels",
+                "text": "A few ingredients in each product, every amount on the label.",
+                "link": ""
               }
             },
             {
@@ -3970,31 +4423,23 @@
               "settings": {
                 "icon": "clock",
                 "title": "Subscribe and save",
-                "text": "20% to 30% off. Skip or pause anytime.",
-                "link": "/collections/subscription"
-              }
-            },
-            {
-              "id": "vitaheal-promise-shipping",
-              "kind": "feature",
-              "settings": {
-                "icon": "truck",
-                "title": "Free shipping",
-                "text": "On every order.",
+                "text": "20% to 30% off every delivery. Skip or pause anytime.",
                 "link": ""
-              }
-            },
-            {
-              "id": "vitaheal-promise-guarantee",
-              "kind": "feature",
-              "settings": {
-                "icon": "rotate-ccw",
-                "title": "30-day guarantee",
-                "text": "Money back on your first Unwind.",
-                "link": "/page/money-back-guarantee"
               }
             }
           ]
+        },
+        {
+          "id": "vitaheal-home-campaign",
+          "kind": "campaign-banner",
+          "label": "Campaign countdown",
+          "settings": {
+            "eyebrow": "Limited time",
+            "title": "",
+            "buttonLabel": "Shop the offer",
+            "buttonLink": "/collections/all",
+            "background": "Solid"
+          }
         },
         {
           "id": "vitaheal-home-story-focus",
@@ -4008,6 +4453,85 @@
             "imageSide": "Right",
             "image": "/storefront/vitaheal/story-focus.jpg"
           }
+        },
+        {
+          "id": "vitaheal-home-stats",
+          "kind": "stats-strip",
+          "label": "Stats",
+          "settings": {
+            "eyebrow": "By the numbers",
+            "title": "Made carefully, tested every time",
+            "background": "Tint"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-home-stat-1",
+              "kind": "stat",
+              "settings": {
+                "value": "100%",
+                "label": "Of batches tested by an independent lab"
+              }
+            },
+            {
+              "id": "vitaheal-home-stat-2",
+              "kind": "stat",
+              "settings": {
+                "value": "16",
+                "label": "Products, every amount on the label"
+              }
+            },
+            {
+              "id": "vitaheal-home-stat-3",
+              "kind": "stat",
+              "settings": {
+                "value": "30 days",
+                "label": "Money-back guarantee on Unwind"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vitaheal-home-reviews",
+          "kind": "testimonials",
+          "label": "Testimonials",
+          "settings": {
+            "title": "What customers say",
+            "count": 3,
+            "eyebrow": "Reviews",
+            "background": "Page"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-home-quote-unwind",
+              "kind": "quote",
+              "settings": {
+                "text": "I make a cup after dinner while I tidy the kitchen. The raspberry is gentle and not too sweet, and it dissolves without lumps.",
+                "author": "Rachel M.",
+                "detail": "Unwind",
+                "rating": 5
+              }
+            },
+            {
+              "id": "vitaheal-home-quote-focus",
+              "kind": "quote",
+              "settings": {
+                "text": "Two capsules with breakfast and that is it. They are small and easy to swallow.",
+                "author": "Tom H.",
+                "detail": "Clear Focus",
+                "rating": 5
+              }
+            },
+            {
+              "id": "vitaheal-home-quote-electrolytes",
+              "kind": "quote",
+              "settings": {
+                "text": "Fresh and not too salty. One stick dissolves in a bottle of water in a few seconds.",
+                "author": "Ben A.",
+                "detail": "Vitaheal Electrolytes",
+                "rating": 5
+              }
+            }
+          ]
         },
         {
           "id": "vitaheal-home-footer",
@@ -4043,7 +4567,8 @@
             "fitment": false,
             "preselectVariant": true,
             "quantity": true,
-            "stockLine": true
+            "stockLine": true,
+            "stickyBar": true
           },
           "blocks": [
             {
@@ -4136,6 +4661,258 @@
                 "source": "delivery-returns",
                 "text": "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order.\n\nYou can return unopened products within 14 days of delivery for a full refund.",
                 "open": false
+              }
+            }
+          ]
+        },
+        {
+          "id": "vitaheal-product-marquee",
+          "kind": "marquee",
+          "label": "Scrolling text",
+          "settings": {
+            "style": "Solid"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-product-marquee-1",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Blended and packed in Sweden"
+              }
+            },
+            {
+              "id": "vitaheal-product-marquee-2",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Every batch third-party tested"
+              }
+            },
+            {
+              "id": "vitaheal-product-marquee-3",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Free shipping on every order"
+              }
+            },
+            {
+              "id": "vitaheal-product-marquee-4",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "Skip or pause anytime"
+              }
+            },
+            {
+              "id": "vitaheal-product-marquee-5",
+              "kind": "marquee-item",
+              "settings": {
+                "text": "30-day money-back guarantee on Unwind"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vitaheal-product-story",
+          "kind": "product-story",
+          "label": "Product story",
+          "settings": {
+            "eyebrow": "{product}, explained",
+            "imageSide": "Left"
+          }
+        },
+        {
+          "id": "vitaheal-product-benefits",
+          "kind": "benefit-pillars",
+          "label": "Benefit pillars",
+          "settings": {
+            "eyebrow": "Why it works for you",
+            "title": "Why {product}",
+            "background": "Page",
+            "source": "Product"
+          },
+          "blocks": []
+        },
+        {
+          "id": "vitaheal-product-ingredients",
+          "kind": "ingredient-cards",
+          "label": "Ingredient cards",
+          "settings": {
+            "eyebrow": "In every serving",
+            "title": "What’s in {product}",
+            "background": "Tint"
+          }
+        },
+        {
+          "id": "vitaheal-product-compare",
+          "kind": "comparison-table",
+          "label": "Comparison table",
+          "settings": {
+            "eyebrow": "Why choose us",
+            "title": "How Vitaheal compares",
+            "subtitle": "What you get from us, beside a typical supplement from the supermarket shelf.",
+            "ourLabel": "Vitaheal",
+            "firstLabel": "Typical store brand",
+            "secondLabel": "Typical gummy",
+            "badge": "Our pick"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-product-compare-1",
+              "kind": "comparison-row",
+              "settings": {
+                "feature": "Every batch tested by an independent lab",
+                "ours": "Yes",
+                "first": "Sometimes",
+                "second": "No"
+              }
+            },
+            {
+              "id": "vitaheal-product-compare-2",
+              "kind": "comparison-row",
+              "settings": {
+                "feature": "The amount of every ingredient on the label",
+                "ours": "Yes",
+                "first": "Sometimes",
+                "second": "No"
+              }
+            },
+            {
+              "id": "vitaheal-product-compare-3",
+              "kind": "comparison-row",
+              "settings": {
+                "feature": "Refills, so one can lasts for years",
+                "ours": "Yes",
+                "first": "No",
+                "second": "No"
+              }
+            },
+            {
+              "id": "vitaheal-product-compare-4",
+              "kind": "comparison-row",
+              "settings": {
+                "feature": "Skip or pause a subscription anytime",
+                "ours": "Yes",
+                "first": "Sometimes",
+                "second": "No"
+              }
+            },
+            {
+              "id": "vitaheal-product-compare-5",
+              "kind": "comparison-row",
+              "settings": {
+                "feature": "Made in",
+                "ours": "Sweden",
+                "first": "Varies",
+                "second": "Varies"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vitaheal-product-stats",
+          "kind": "stats-strip",
+          "label": "Stats",
+          "settings": {
+            "eyebrow": "By the numbers",
+            "title": "Made carefully, tested every time",
+            "background": "Tint"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-product-stat-1",
+              "kind": "stat",
+              "settings": {
+                "value": "100%",
+                "label": "Of batches tested by an independent lab"
+              }
+            },
+            {
+              "id": "vitaheal-product-stat-2",
+              "kind": "stat",
+              "settings": {
+                "value": "16",
+                "label": "Products, every amount on the label"
+              }
+            },
+            {
+              "id": "vitaheal-product-stat-3",
+              "kind": "stat",
+              "settings": {
+                "value": "30 days",
+                "label": "Money-back guarantee on Unwind"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vitaheal-product-reviews",
+          "kind": "testimonials",
+          "label": "Testimonials",
+          "settings": {
+            "title": "What customers say",
+            "count": 3,
+            "eyebrow": "Reviews",
+            "source": "Product",
+            "background": "Page"
+          }
+        },
+        {
+          "id": "vitaheal-product-faq",
+          "kind": "faq",
+          "label": "FAQ",
+          "settings": {
+            "eyebrow": "FAQ",
+            "title": "Questions, answered",
+            "subtitle": "Anything else? Our chat answers in seconds, and we reply to email within one business day.",
+            "linkLabel": "See all questions",
+            "link": "/page/faq"
+          },
+          "blocks": [
+            {
+              "id": "vitaheal-product-faq-1",
+              "kind": "faq-item",
+              "settings": {
+                "question": "Are your products tested?",
+                "answer": "Yes. An independent laboratory tests a sample of every batch: that it contains what the label says, and for heavy metals and microbes. A batch that does not pass is not sold."
+              }
+            },
+            {
+              "id": "vitaheal-product-faq-2",
+              "kind": "faq-item",
+              "settings": {
+                "question": "Are your products vegan?",
+                "answer": "Most are. Products marked Vegan contain nothing from animals, capsules included. Collagen+ is made from bovine collagen, so it is not."
+              }
+            },
+            {
+              "id": "vitaheal-product-faq-3",
+              "kind": "faq-item",
+              "settings": {
+                "question": "Which product is right for me?",
+                "answer": "Start with your goal in the menu: Sleep, Sport, Immunity, Longevity or Hydrate. Our chat can suggest a product too. If you take medication or have a medical condition, ask your doctor first."
+              }
+            },
+            {
+              "id": "vitaheal-product-faq-4",
+              "kind": "faq-item",
+              "settings": {
+                "question": "How long does delivery take?",
+                "answer": "Orders placed before 2 pm ET on a weekday leave our warehouse the same day. Delivery takes 3 to 7 business days, and shipping is free on every order."
+              }
+            },
+            {
+              "id": "vitaheal-product-faq-5",
+              "kind": "faq-item",
+              "settings": {
+                "question": "Can I skip or pause my subscription?",
+                "answer": "Yes, from your account page, before the next charge date. You can cancel the monthly subscription at any time, and the 3-month supply after your third delivery."
+              }
+            },
+            {
+              "id": "vitaheal-product-faq-6",
+              "kind": "faq-item",
+              "settings": {
+                "question": "What if Unwind is not right for me?",
+                "answer": "Tell us within 30 days of delivery and we will refund your first can or bag. The guarantee covers your first order of Unwind, once per household."
               }
             }
           ]

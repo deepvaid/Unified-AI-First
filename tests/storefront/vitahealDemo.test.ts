@@ -386,11 +386,11 @@ test('every product carries its facts, a supplement\'s panel or a table, and eve
 
 const sectionOf = (id: string): ThemeSection => Object.values(VITAHEAL_THEME_TEMPLATES).flat().find((s) => s.id === id)!
 
-test('the home page: the hero with its badge and three figures, the goals carousel, the range, two stories and the promises as cards', () => {
+test('the home page: the hero with its badge and three figures, the promises scrolling, the goals carousel, the range, two stories, the promise as pillars, the campaign, the figures and three quotes', () => {
   const home = VITAHEAL_THEME_TEMPLATES.home
   assert.deepEqual(home.map((s) => s.kind), [
-    'announcement-bar', 'header', 'image-banner', 'collection-grid', 'featured-products', 'image-with-text', 'icon-row',
-    'image-with-text', 'footer',
+    'announcement-bar', 'header', 'image-banner', 'marquee', 'collection-grid', 'featured-products', 'image-with-text',
+    'benefit-pillars', 'campaign-banner', 'image-with-text', 'stats-strip', 'testimonials', 'footer',
   ])
   // The sign-up is the footer's newsletter column on every page, not a home section.
   assert.equal(home.some((s) => s.kind === 'newsletter' || s.kind === 'rich-text'), false)
@@ -431,9 +431,28 @@ test('the home page: the hero with its badge and three figures, the goals carous
   ])
   assert.deepEqual(home.filter((s) => s.kind === 'image-with-text').map((s) => [s.settings.buttonLabel, s.settings.imageSide]), [['Shop Unwind', 'Left'], ['Shop Clear Focus', 'Right']])
 
+  // The promise as three numbered pillars (2026-12-11; four icon cards before): free shipping and the
+  // guarantee scroll past in the strip under the banner, which says the store's five promises.
   const promises = sectionOf('vitaheal-home-promises')
-  assert.deepEqual(settings(promises, ['eyebrow', 'title', 'alignment', 'tileStyle']), ['Why Vitaheal', 'The Vitaheal promise', 'Center', 'Card'])
-  assert.deepEqual(promises.blocks!.map((b) => b.settings.title), ['Tested in Sweden', 'Subscribe and save', 'Free shipping', '30-day guarantee'])
+  assert.deepEqual(settings(promises, ['eyebrow', 'title', 'background']), ['Why Vitaheal', 'The Vitaheal promise', 'Page'])
+  assert.equal(promises.settings.source, undefined, 'the pillars are its own features, not a product’s')
+  assert.deepEqual(promises.blocks!.map((b) => b.settings.title), ['Tested, batch by batch', 'Short labels', 'Subscribe and save'])
+  assert.deepEqual(sectionOf('vitaheal-home-marquee').blocks!.map((b) => b.settings.text), [
+    'Blended and packed in Sweden', 'Every batch third-party tested', 'Free shipping on every order', 'Skip or pause anytime',
+    '30-day money-back guarantee on Unwind',
+  ])
+  // The running campaign under its own name (no title of the section's), with a button to the range.
+  assert.deepEqual(settings(sectionOf('vitaheal-home-campaign'), ['eyebrow', 'title', 'buttonLabel', 'buttonLink', 'background']), [
+    'Limited time', '', 'Shop the offer', '/collections/all', 'Solid',
+  ])
+  assert.deepEqual(sectionOf('vitaheal-home-stats').blocks!.map((b) => b.settings.value), ['100%', '16', '30 days'])
+  // Three quotes, each a review a product page shows, word for word, with the product it is about.
+  const quotes = sectionOf('vitaheal-home-reviews').blocks!
+  assert.deepEqual(quotes.map((b) => [b.settings.author, b.settings.detail]), [['Rachel M.', 'Unwind'], ['Tom H.', 'Clear Focus'], ['Ben A.', 'Vitaheal Electrolytes']])
+  for (const quote of quotes) {
+    const reviews = byName(String(quote.settings.detail)).reviews!
+    assert.ok(reviews.some((r) => r.author === quote.settings.author && r.text === quote.settings.text && r.rating === quote.settings.rating), `${quote.settings.author}'s words are their review's`)
+  }
 })
 
 test('every template has the Lumos header and footer, and every section and block id starts with "vitaheal-"', () => {
@@ -450,11 +469,15 @@ test('every template has the Lumos header and footer, and every section and bloc
 
 test('the product page: the plans, then the description open and the label\'s rows; it opens on the lowest-priced choice', () => {
   const t = VITAHEAL_THEME_TEMPLATES
-  assert.deepEqual(t.product.map((s) => s.kind), ['header', 'product-detail', 'featured-products', 'footer'])
+  // Under the buy box, the storytelling sections (2026-12-11, after the Flawless › Heal preset), then the row of others.
+  assert.deepEqual(t.product.map((s) => s.kind), [
+    'header', 'product-detail', 'marquee', 'product-story', 'benefit-pillars', 'ingredient-cards', 'comparison-table',
+    'stats-strip', 'testimonials', 'faq', 'featured-products', 'footer',
+  ])
   const detail = sectionOf('vitaheal-product-detail')
   assert.deepEqual(detail.settings, {
     galleryLayout: 'Thumbnails', imageRatio: 'Square', sizeGuide: false, fitment: false, showReviews: true,
-    preselectVariant: true, quantity: true, stockLine: true,
+    preselectVariant: true, quantity: true, stockLine: true, stickyBar: true,
   })
   assert.deepEqual(detail.blocks!.map((b) => [b.kind, b.settings.title ?? '', b.settings.source ?? '', b.settings.open ?? '']), [
     ['purchase-options', '', '', ''],

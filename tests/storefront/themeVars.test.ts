@@ -291,8 +291,10 @@ test('every font a demo theme uses is offered, loaded and has a heading weight',
 test('the builder offers a classic theme the kinds it draws, and the sections drawing its own kinds, blocks and fields', () => {
   const kinds = (defs: { kind: string }[]) => defs.map((d) => d.kind)
   const all = { parts: true, sizes: true, specs: true }
-  // The classic drawing draws an icon row too (Daybloom's home page has one); the logo strip and the vehicle finder are the sections drawing's.
-  const SECTIONS_ONLY = ['logo-strip', 'vehicle-finder']
+  // The classic drawing draws an icon row too (Daybloom's home page has one); the logo strip, the vehicle finder and the
+  // storytelling sections (2026-12-11) are the sections drawing's.
+  const STORYTELLING = ['marquee', 'product-story', 'benefit-pillars', 'ingredient-cards', 'comparison-table', 'stats-strip', 'campaign-banner', 'faq']
+  const SECTIONS_ONLY = ['logo-strip', 'vehicle-finder', ...STORYTELLING]
   assert.deepEqual(kinds(sectionsFor(undefined)), kinds(sectionCatalog).filter((k) => !SECTIONS_ONLY.includes(k)))
   assert.deepEqual(kinds(sectionsFor(undefined, all)), kinds(sectionsFor(undefined)), 'a classic theme is offered no store-specific kind')
   assert.ok(kinds(sectionsFor('sections')).includes('icon-row'))
@@ -301,6 +303,14 @@ test('the builder offers a classic theme the kinds it draws, and the sections dr
   // A logo strip is the home page's; the other kinds go on any template, as they always did.
   assert.ok(kinds(sectionsFor('sections', all, 'home')).includes('logo-strip'))
   assert.deepEqual(kinds(sectionsFor('sections', all, 'product')), kinds(sectionsFor('sections', all)).filter((k) => k !== 'logo-strip'))
+  // A product's story and ingredient cards read the product, so they are the product page's; ingredient cards need a
+  // store whose products carry a facts panel.
+  assert.ok(!kinds(sectionsFor('sections', all, 'home')).includes('product-story'))
+  assert.ok(!kinds(sectionsFor('sections', all, 'product')).includes('ingredient-cards'))
+  assert.ok(kinds(sectionsFor('sections', { ...all, facts: true }, 'product')).includes('ingredient-cards'))
+  for (const kind of ['marquee', 'benefit-pillars', 'comparison-table', 'stats-strip', 'campaign-banner', 'faq']) {
+    assert.ok(kinds(sectionsFor('sections', all, 'home')).includes(kind), `${kind} goes on the home page too`)
+  }
 
   // A classic theme is offered the layouts it always was; the sections drawing also gets the carousel and words on the left.
   const variants = (drawing: 'sections' | undefined, kind: string) => sectionsFor(drawing, all).find((d) => d.kind === kind)!.variants!.map((v) => v.id)
@@ -349,8 +359,9 @@ test('the builder offers a classic theme the kinds it draws, and the sections dr
   assert.deepEqual(keys('collection-grid', 'sections', 'collection'), ['title', 'columns', 'filters', 'sort', 'quickAdd', 'cardStyle'])
   assert.deepEqual(getSectionDef('collection-grid')!.fields.find((f) => f.key === 'cardStyle')!.options, ['Editorial', 'Dense', 'Boxed', 'Framed'])
   assert.deepEqual(keys('product-detail', undefined, 'product'), ['galleryLayout', 'showReviews'])
-  // Opening on the lowest-priced choice, a quantity stepper and a stock line are the sections buy box's (Vitaheal).
-  assert.deepEqual(keys('product-detail', 'sections', 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews'])
+  // Opening on the lowest-priced choice, a quantity stepper, a stock line and the bar at the foot of the window are the
+  // sections buy box's (Vitaheal).
+  assert.deepEqual(keys('product-detail', 'sections', 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
   // Their labels alone do not say what they do: each carries a hint under its switch in the builder.
   const hint = (key: string) => getSectionDef('product-detail')!.fields.find((f) => f.key === key)!.hint
   assert.equal(hint('preselectVariant'), 'The page opens with the cheapest variant already chosen.')
@@ -372,6 +383,14 @@ test('the builder offers a classic theme the kinds it draws, and the sections dr
   assert.deepEqual(blockKeys('collection', 'sections'), ['label', 'accent', 'link'])
   assert.deepEqual(blockKeys('stat', 'sections'), ['value', 'label'])
   assert.deepEqual(blockKeys('logo', 'sections'), ['name', 'link'])
+  // Each storytelling section takes its own blocks only; a classic theme's testimonials take none (it does not draw them).
+  assert.deepEqual(kinds(blocksFor('marquee', 'sections')), ['marquee-item'])
+  assert.deepEqual(kinds(blocksFor('benefit-pillars', 'sections')), ['feature'])
+  assert.deepEqual(kinds(blocksFor('comparison-table', 'sections')), ['comparison-row'])
+  assert.deepEqual(kinds(blocksFor('stats-strip', 'sections')), ['stat'])
+  assert.deepEqual(kinds(blocksFor('faq', 'sections')), ['faq-item'])
+  assert.deepEqual(kinds(blocksFor('testimonials', 'sections')), ['quote'])
+  assert.deepEqual(kinds(blocksFor('testimonials', undefined)), [])
 })
 
 test('the builder offers what the store sells: a clothing store no vehicle settings, a parts store no size guide', () => {
@@ -389,13 +408,16 @@ test('the builder offers what the store sells: a clothing store no vehicle setti
   assert.deepEqual(kinds(northfold), [
     'announcement-bar', 'header', 'hero', 'featured-products', 'collection-grid', 'image-banner', 'image-with-text', 'rich-text',
     'testimonials', 'newsletter', 'product-detail', 'cart-summary', 'footer', 'icon-row', 'logo-strip',
+    // The storytelling sections (2026-12-11); not the ingredient cards, as no product of it carries a facts panel.
+    'marquee', 'product-story', 'benefit-pillars', 'comparison-table', 'stats-strip', 'campaign-banner', 'faq',
   ])
-  assert.deepEqual(kinds(torqline), [...kinds(northfold), 'vehicle-finder'])
+  assert.deepEqual(kinds(torqline), kinds({ ...northfold, parts: true }))
+  assert.deepEqual(kinds(torqline).filter((k) => k !== 'vehicle-finder'), kinds(northfold))
 
   const keys = (kind: string, facts: typeof northfold, template: 'home' | 'product' = 'home') =>
     fieldsFor(getSectionDef(kind)!.fields, 'sections', template, facts).map((f) => f.key)
-  assert.deepEqual(keys('product-detail', northfold, 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'preselectVariant', 'quantity', 'stockLine', 'showReviews'])
-  assert.deepEqual(keys('product-detail', torqline, 'product'), ['galleryLayout', 'imageRatio', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews'])
+  assert.deepEqual(keys('product-detail', northfold, 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
+  assert.deepEqual(keys('product-detail', torqline, 'product'), ['galleryLayout', 'imageRatio', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
   assert.deepEqual(keys('featured-products', northfold), ['eyebrow', 'title', 'accentWords', 'collection', 'productCount', 'layout'])
   assert.deepEqual(keys('featured-products', torqline), ['eyebrow', 'title', 'accentWords', 'collection', 'productCount', 'layout', 'vehicle'])
 
@@ -431,7 +453,7 @@ test('the builder offers what the store sells: a clothing store no vehicle setti
   assert.equal(getBlockDef('collapsible-row')!.fields.find((f) => f.key === 'plansOnly')!.label, 'Only on products sold on a plan')
   assert.equal(createBlock('collapsible-row').settings.plansOnly, undefined, 'a new row shows on every product')
   // Told nothing, the builder offers neither.
-  assert.deepEqual(fieldsFor(getSectionDef('product-detail')!.fields, 'sections', 'product').map((f) => f.key), ['galleryLayout', 'imageRatio', 'preselectVariant', 'quantity', 'stockLine', 'showReviews'])
+  assert.deepEqual(fieldsFor(getSectionDef('product-detail')!.fields, 'sections', 'product').map((f) => f.key), ['galleryLayout', 'imageRatio', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
 })
 
 test('Aurora’s options are the sections drawing’s: a classic theme’s header, banner and footer are offered what they always were', () => {
@@ -595,11 +617,24 @@ test('a select shows what the storefront draws: its value, else its default when
     'home collection-grid.tileStyle': 'Label over photo',
     'home collection-grid.background': 'Tint',
     'home featured-products.layout': 'Carousel',
-    'home icon-row.alignment': 'Center',
-    'home icon-row.tileStyle': 'Card',
+    // Since 2026-12-11 the promise is benefit pillars (no icon row), and the home page gains the storytelling sections.
+    'home marquee.style': 'Solid',
+    'home benefit-pillars.background': 'Page',
+    'home campaign-banner.background': 'Solid',
+    'home stats-strip.background': 'Tint',
+    'home testimonials.background': 'Page',
     'home footer.layout': 'Standard',
     'product featured-products.layout': 'Grid',
     'product footer.layout': 'Standard',
+    // The storytelling sections under the buy box (2026-12-11).
+    'product marquee.style': 'Solid',
+    'product product-story.imageSide': 'Left',
+    'product benefit-pillars.source': 'Product',
+    'product benefit-pillars.background': 'Page',
+    'product ingredient-cards.background': 'Tint',
+    'product stats-strip.background': 'Tint',
+    'product testimonials.source': 'Product',
+    'product testimonials.background': 'Page',
     'collection collection-grid.cardStyle': 'Boxed',
     'collection footer.layout': 'Standard',
     'cart footer.layout': 'Standard',
@@ -608,7 +643,7 @@ test('a select shows what the storefront draws: its value, else its default when
   const explicit = (template: keyof typeof vitaheal, kind: string, key: string) => vitaheal[template].find((s) => s.kind === kind)!.settings[key]
   for (const [template, kind, key] of [
     ['home', 'image-banner', 'contentPosition'], ['home', 'collection-grid', 'layout'], ['home', 'collection-grid', 'tileStyle'], ['home', 'collection-grid', 'background'],
-    ['home', 'featured-products', 'layout'], ['home', 'icon-row', 'alignment'], ['home', 'icon-row', 'tileStyle'],
+    ['home', 'featured-products', 'layout'], ['home', 'marquee', 'style'], ['home', 'campaign-banner', 'background'],
     ['product', 'featured-products', 'layout'], ['collection', 'collection-grid', 'cardStyle'],
   ] as const) assert.notEqual(explicit(template, kind, key), undefined, `${template} ${kind}.${key} is set`)
   // Aurora's hero, footer and cards read as what they draw.

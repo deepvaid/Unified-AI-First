@@ -72,6 +72,60 @@ export interface ProductReview {
   text: string
 }
 
+/**
+ * The product's own story, for its page's "explained" section (`product-story`): a
+ * heading and a paragraph about the formula and the routine. Never a health claim the
+ * label does not make.
+ */
+export interface ProductStory {
+  title: string
+  body: string
+}
+
+/** One reason to choose a product, for its page's benefit pillars: an icon (a Lucide name), a title and a line. */
+export interface ProductBenefit {
+  icon: string
+  title: string
+  text: string
+}
+
+/** One ingredient as its card on the product page shows it, read off the facts panel. */
+export interface IngredientCard {
+  /** "Magnesium". */
+  name: string
+  /** The form the label names in brackets, as a line: "As magnesium bisglycinate". Empty when it names none. */
+  form: string
+  /** Per serving: "200 mg". */
+  amount: string
+  /** "48% Daily Value"; empty where none is established. */
+  dailyValue: string
+}
+
+/** The nutrition lines a facts panel opens with, which are not ingredients: they get no card. */
+const NUTRITION_LINES = new Set(['calories', 'total fat', 'saturated fat', 'trans fat', 'cholesterol', 'total carbohydrate', 'dietary fiber', 'total sugars', 'added sugars', 'protein'])
+
+/**
+ * A supplement's ingredients as cards, in label order, from its facts panel: the name
+ * and the form in brackets apart ("Magnesium (as magnesium bisglycinate)" is Magnesium,
+ * "As magnesium bisglycinate"), the amount per serving, and the Daily Value where one
+ * is established ("†" is none). The panel's nutrition lines (Calories, Total Fat,
+ * Protein…) are not ingredients and get no card. Empty without a panel.
+ */
+export function ingredientCards(facts: SupplementFacts | undefined): IngredientCard[] {
+  return (facts?.rows ?? []).filter((row) => !NUTRITION_LINES.has(row.ingredient.trim().toLowerCase())).map((row) => {
+    const match = /^(.*?)\s*\((.+)\)\s*$/.exec(row.ingredient.trim())
+    const name = (match?.[1] ?? row.ingredient).trim()
+    const form = match?.[2]?.trim() ?? ''
+    const value = row.dailyValue?.trim() ?? ''
+    return {
+      name,
+      form: form ? form.charAt(0).toUpperCase() + form.slice(1) : '',
+      amount: row.amount,
+      dailyValue: value && value !== '†' ? `${value} Daily Value` : '',
+    }
+  })
+}
+
 // ── Ratings ──────────────────────────────────────────────────────────────────
 
 /** How one of the five stars is drawn. */

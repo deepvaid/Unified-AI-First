@@ -60,6 +60,49 @@ export function activeCampaign(campaigns: StoreCampaign[], channelId: string, no
     .sort((a, b) => `${b.startDate}T${b.startTime}`.localeCompare(`${a.startDate}T${a.startTime}`))[0]
 }
 
+/**
+ * A campaign's message under a heading that already names it: "Winter wellness week: 15% off
+ * everything with code WINTER15" under "Winter wellness week" reads "15% off everything with
+ * code WINTER15". A message that does not open with the heading is kept as it is.
+ */
+export function messageUnder(heading: string, message: string): string {
+  const lead = `${heading.trim()}:`.toLowerCase()
+  const text = message.trim()
+  if (!heading.trim() || !text.toLowerCase().startsWith(lead)) return text
+  const rest = text.slice(lead.length).trim()
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : text
+}
+
+/** When a campaign ends, as a moment: its end date at its end time (23:59 when unset), local time. */
+export function campaignEnd(campaign: Pick<StoreCampaign, 'endDate' | 'endTime'>): Date {
+  return new Date(`${campaign.endDate}T${campaign.endTime || '23:59'}`)
+}
+
+/** What is left of a running campaign, in whole days, hours, minutes and seconds; all zero once it has ended. */
+export function timeLeft(campaign: Pick<StoreCampaign, 'endDate' | 'endTime'>, now = new Date()): { days: number; hours: number; minutes: number; seconds: number } {
+  const total = Math.max(0, Math.floor((campaignEnd(campaign).getTime() - now.getTime()) / 1000))
+  return {
+    days: Math.floor(total / 86_400),
+    hours: Math.floor((total % 86_400) / 3_600),
+    minutes: Math.floor((total % 3_600) / 60),
+    seconds: total % 60,
+  }
+}
+
+/**
+ * When a running campaign ends, in one line a screen reader can be given once: "Ends in 11
+ * days", "Ends in 1 day", "Ends in 5 hours", "Ends in 20 minutes", "Ends in under a minute";
+ * "Ended" once it has.
+ */
+export function endsInText(campaign: Pick<StoreCampaign, 'endDate' | 'endTime'>, now = new Date()): string {
+  const left = timeLeft(campaign, now)
+  const count = (n: number, unit: string) => `Ends in ${n} ${unit}${n === 1 ? '' : 's'}`
+  if (left.days) return count(left.days, 'day')
+  if (left.hours) return count(left.hours, 'hour')
+  if (left.minutes) return count(left.minutes, 'minute')
+  return left.seconds ? 'Ends in under a minute' : 'Ended'
+}
+
 /** Whether the store has a code a shopper could use now: the cart and checkout only ask for one then. */
 export function takesCodes(campaigns: StoreCampaign[], channelId: string, now = new Date()): boolean {
   return campaigns.some((c) => c.channelId === channelId && !!c.offer?.code.trim() && campaignStatus(c, now) === 'Active')

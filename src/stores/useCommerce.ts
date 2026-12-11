@@ -19,7 +19,7 @@ import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
 import type { LinePlan, PurchaseOptionSetting } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
-import type { FaqEntry, ProductRating, ProductReview, SupplementFacts } from '@/storefront/productContent'
+import type { FaqEntry, ProductBenefit, ProductRating, ProductReview, ProductStory, SupplementFacts } from '@/storefront/productContent'
 import { numberVariants } from '@/storefront/variants'
 import { VITAHEAL_CHANNEL_ID, vitahealSubscriptionOrders } from '@/storefront/vitahealDemo'
 import { localDateKey } from '@/utils/localDate'
@@ -169,6 +169,10 @@ export interface ProductDetail {
   faq?: FaqEntry[]
   /** The store's claim badges that apply to it, by id (`StorefrontChrome.claimBadges`), in the store's order. */
   claimBadges?: string[]
+  /** Its story, for the product page's "explained" section (`product-story`). */
+  story?: ProductStory
+  /** Three reasons to choose it, for the product page's benefit pillars (`benefit-pillars`). */
+  benefits?: ProductBenefit[]
 }
 
 export interface Product {

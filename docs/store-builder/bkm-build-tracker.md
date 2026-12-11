@@ -1075,8 +1075,8 @@ The fast track (`feature/commerce-fast-track`) was merged with master on
 | T27 | Page hero banner | S1 | not started | |
 | T28 | Text and divider | S3 | not started | |
 | T29 | Icons row | S3 | partial | The icon row section on both drawings: up to four promises with an icon, a title, a line and a link (Northfold, Torqline; Daybloom on the classic drawing, feedback round part 3). Open: certification badge images |
-| T30 | FAQ accordion | S3 | partial | 2026-12-07: a FAQ row on every Vitaheal product page (questions and answers in a list, in a native disclosure row). Open: an accordion section a merchant can place, and the store's FAQ page as an accordion (it is a plain page) |
-| T31 | Mosaic and quote grid | S3 | not started | |
+| T30 | FAQ accordion | S3 | partial | 2026-12-07: a FAQ row on every Vitaheal product page (questions and answers in a list, in a native disclosure row). 2026-12-11: a `faq` section a merchant places and fills with `faq-item` blocks (the head beside native disclosures, a link under the head), on every Vitaheal product page with the store's six questions. Open: the store's FAQ page as an accordion (it is a plain page) |
+| T31 | Mosaic and quote grid | S3 | partial | 2026-12-11: the `testimonials` section is drawn on the sections drawing: three quote cards with stars, from `quote` blocks (three customers' words on Vitaheal's home page) or, on a product page, the product's reviews. Open: the mosaic, photos with quotes |
 | T32 | Instagram feed | S3 | not started | |
 | T33 | Newsletter signup | S1 | not started | Section seeded on the Vitaheal home; the storefront does not draw it yet |
 | T34 | Media gallery | S5 | partial | Large photo with a thumbnail strip, two photos per product (demo pass). Open: zoom lightbox, badge over the image, video |
@@ -1090,14 +1090,14 @@ The fast track (`feature/commerce-fast-track`) was merged with master on
 | T42 | Guarantee callout | S5 | not started | |
 | T43 | Buy-box accordions | S5 | partial | 2026-12-07: rows under the buy box on Vitaheal: description, Supplement facts, Other ingredients, How to use, Warnings, FAQ, from the product's own fields, with the FDA statement under them. Since the merge with master (2026-12-08), on the sections drawing: Description, the facts ("Supplement facts", or "Product facts" without a panel), Other ingredients, How to use, How subscriptions work (only on a product sold on a plan), Warnings, FAQ, Shipping and returns. Open: rows a merchant arranges in the classic builder |
 | T44 | Add-on offer | S5 | not started | |
-| T45 | Sticky add-to-cart bar | S6 | not started | |
-| T46 | USP marquee | S3 | not started | |
-| T47 | Benefit pillars | S6 | not started | |
-| T48 | Comparison table | S6 | not started | |
-| T49 | Ingredient cards | S6 | not started | |
-| T50 | Steps and persona stats | S6 | not started | |
+| T45 | Sticky add-to-cart bar | S6 | done | 2026-12-11: the product-detail section's `stickyBar`: once Add to cart scrolls out of view, a bar at the foot of the window with the photo, the choice and plan, the price and the same button; the chat launcher rises above it. On for Vitaheal |
+| T46 | USP marquee | S3 | done | 2026-12-11: the `marquee` section ("Scrolling text"): phrases from `marquee-item` blocks on a tinted band or in the button colour, paused on hover and focus, still for reduced motion. On every Vitaheal product page, and under the home page's banner. Open: logos in the strip (T25) |
+| T47 | Benefit pillars | S6 | done | 2026-12-11: the `benefit-pillars` section: three numbered pillars from the product's own benefits (`detail.benefits`, seeded for every Vitaheal product) or from `feature` blocks (the Vitaheal promise on the home page, which was an icon row) |
+| T48 | Comparison table | S6 | partial | 2026-12-11: the `comparison-table` section: the store beside two generic columns, a row per `comparison-row` block (Yes and No as a tick and a cross with the word), a real table that scrolls sideways on a phone. Open: rows bound to a product's own comparison field (S4) |
+| T49 | Ingredient cards | S6 | done | 2026-12-11: the `ingredient-cards` section reads the product's facts panel: a card per ingredient with its amount per serving, its form and Daily Value; nutrition lines are left out, and a product without a panel shows none |
+| T50 | Steps and persona stats | S6 | partial | 2026-12-11: a `stats-strip` section of up to three figures (`stat` blocks), and the `product-story` section (the product's own story beside its second photo, `detail.story`). Open: steps / dosing ritual |
 | T51 | Athlete grid | S6 | not started | |
-| T52 | Curated reviews grid | S6 | partial | 2026-12-07: three seeded reviews in a row under each Vitaheal product, with its average. Open: a section a merchant places and picks quotes for |
+| T52 | Curated reviews grid | S6 | partial | 2026-12-07: three seeded reviews in a row under each Vitaheal product, with its average. 2026-12-11: those reviews are now the `testimonials` section with `source: 'Product'`, which a merchant places, hides or swaps for chosen quotes. Open: real reviews (S11) |
 | T53 | Related products | S6 | not started | |
 | T54 | Product card | S5 | partial | Photo, second photo on hover, subtitle and "From" price. 2026-12-07: stars with the count, and the first two claim badges under the card, on the classic drawing. Since the merge with master (2026-12-08) Vitaheal is on the sections drawing, whose card draws the stars but not the claim badges. Open: claim badges on the sections card |
 | P01 | Subscription plans | S7 | partial | Plans with interval, units per delivery and discount, edited in Commerce › Subscriptions › Plans; bought through checkout with consent; order tagged (demo pass, part 3). Plans with delivery options, each with its own discount, on a page of their own, and a Purchase options block in the theme builder (feedback round, part 2). 2026-12-07: renewal rules per product on a shared plan (the Unwind Starter Kit renews as three refill bags, Clear Focus as three refill pouches), the units in the first delivery, and a minimum number of orders before a shopper can cancel, edited in the plan drawer; per product, "Subscription only" and "Hide from the storefront" in the product editor; the checkout consent names the minimum. Open: per-variant attachment in the plan editor, rule versions |
