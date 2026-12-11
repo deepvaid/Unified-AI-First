@@ -652,13 +652,19 @@ export const sectionCatalog: ThemeSectionDef[] = [
     icon: 'quote',
     description: 'Customer quotes for social proof.',
     category: 'Content',
+    // The sections drawing draws its `quote` blocks, or on a product page the product's own reviews.
+    acceptsBlocks: true,
+    blocks: ['quote'],
     variants: [
       { id: 'cards', label: 'Cards', preset: { count: 3 } },
       { id: 'single', label: 'Single quote', preset: { count: 1 } },
     ],
     fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text', drawing: 'sections' },
       { key: 'title', label: 'Title', type: 'text' },
       { key: 'count', label: 'Quotes', type: 'slider', min: 1, max: 4 },
+      { key: 'source', label: 'Where the quotes come from', type: 'select', options: ['Blocks', 'Product'], optionLabels: { Blocks: 'The quotes below', Product: 'This product’s reviews' }, default: 'Blocks', drawing: 'sections', templates: ['product'] },
+      { key: 'background', label: 'Background', type: 'select', options: ['Page', 'Tint'], optionLabels: BACKGROUND_LABELS, default: 'Page', drawing: 'sections' },
     ],
   },
   {
@@ -695,6 +701,8 @@ export const sectionCatalog: ThemeSectionDef[] = [
       // "In stock, ready to ship", or "Only 2 left", under the price.
       { key: 'stockLine', label: 'Stock line', type: 'toggle', drawing: 'sections', hint: 'Shows “In stock, ready to ship” or “Only 2 left” under the price.' },
       { key: 'showReviews', label: 'Show reviews', type: 'toggle' },
+      // A bar at the foot of the window once Add to cart has scrolled out of view.
+      { key: 'stickyBar', label: 'Add to cart bar on scroll', type: 'toggle', drawing: 'sections', hint: 'Once Add to cart scrolls out of view, a bar at the foot of the window keeps the price and the button.' },
     ],
   },
   {
@@ -794,6 +802,144 @@ export const sectionCatalog: ThemeSectionDef[] = [
       { key: 'partNumberSearch', label: 'Search by part number', type: 'toggle' },
     ],
   },
+  // ── Storytelling (Vitaheal, after the Flawless › Heal preset: bkm-build-prompt.md S3 and S6) ──
+  // On a product page `{product}` in a title is the product's name; a section that reads the
+  // product and finds nothing for it draws nothing (src/storefront/productSections.ts).
+  {
+    // A strip of short promises that scrolls sideways; still for a shopper who asks for less motion.
+    kind: 'marquee',
+    title: 'Scrolling text',
+    icon: 'move-horizontal',
+    description: 'Short promises that scroll across the page, such as free shipping and how it is made.',
+    category: 'Content',
+    drawing: 'sections',
+    acceptsBlocks: true,
+    blocks: ['marquee-item'],
+    variants: [
+      { id: 'tint', label: 'On a tinted band', preset: { style: 'Tint' } },
+      { id: 'solid', label: 'On the button color', preset: { style: 'Solid' } },
+    ],
+    fields: [
+      { key: 'style', label: 'Band', type: 'select', options: ['Tint', 'Solid'], optionLabels: { Tint: 'Tinted', Solid: 'The button color' }, default: 'Tint' },
+    ],
+  },
+  {
+    // The product's own story beside its second photo: "Unwind, explained".
+    kind: 'product-story',
+    title: 'Product story',
+    icon: 'book-open',
+    description: 'The product’s own story beside its photo, from the product’s Story field.',
+    category: 'Commerce',
+    drawing: 'sections',
+    templates: ['product'],
+    fields: [
+      { key: 'eyebrow', label: 'Line above the heading', type: 'text', hint: '{product} is replaced by the product’s name.' },
+      { key: 'imageSide', label: 'Image side', type: 'select', options: ['Left', 'Right'], default: 'Left' },
+    ],
+  },
+  {
+    // Three numbered reasons to choose it: the product's own, or the section's features.
+    kind: 'benefit-pillars',
+    title: 'Benefit pillars',
+    icon: 'columns-3',
+    description: 'Three numbered reasons to choose a product, or the store.',
+    category: 'Content',
+    drawing: 'sections',
+    acceptsBlocks: true,
+    blocks: ['feature'],
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text', hint: 'On a product page, {product} is replaced by the product’s name.' },
+      { key: 'source', label: 'Pillars', type: 'select', options: ['Blocks', 'Product'], optionLabels: { Blocks: 'The features below', Product: 'The product’s benefits' }, default: 'Blocks', templates: ['product'] },
+      { key: 'background', label: 'Background', type: 'select', options: ['Page', 'Tint'], optionLabels: BACKGROUND_LABELS, default: 'Page' },
+    ],
+  },
+  {
+    // A card per ingredient, read off the product's facts panel.
+    kind: 'ingredient-cards',
+    title: 'Ingredient cards',
+    icon: 'flask-conical',
+    description: 'A card for each ingredient and its amount per serving, from the product’s facts.',
+    category: 'Commerce',
+    drawing: 'sections',
+    templates: ['product'],
+    requires: 'facts',
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text', hint: '{product} is replaced by the product’s name.' },
+      { key: 'background', label: 'Background', type: 'select', options: ['Page', 'Tint'], optionLabels: BACKGROUND_LABELS, default: 'Page' },
+    ],
+  },
+  {
+    // The store beside two typical alternatives, a row per point.
+    kind: 'comparison-table',
+    title: 'Comparison table',
+    icon: 'table-2',
+    description: 'Your products beside two typical alternatives, point by point.',
+    category: 'Content',
+    drawing: 'sections',
+    acceptsBlocks: true,
+    blocks: ['comparison-row'],
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text' },
+      { key: 'subtitle', label: 'Line under the title', type: 'text' },
+      { key: 'ourLabel', label: 'Your column', type: 'text', hint: 'Empty: the store’s name.' },
+      { key: 'firstLabel', label: 'Second column', type: 'text' },
+      { key: 'secondLabel', label: 'Third column', type: 'text' },
+      { key: 'badge', label: 'Badge on your column', type: 'text' },
+    ],
+  },
+  {
+    // Up to three big figures in a row ("100% third-party tested").
+    kind: 'stats-strip',
+    title: 'Stats',
+    icon: 'hash',
+    description: 'Up to three big figures, such as how many products are tested.',
+    category: 'Content',
+    drawing: 'sections',
+    acceptsBlocks: true,
+    blocks: ['stat'],
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text' },
+      { key: 'background', label: 'Background', type: 'select', options: ['Page', 'Tint'], optionLabels: BACKGROUND_LABELS, default: 'Tint' },
+    ],
+  },
+  {
+    // The store's running campaign (store editor › Campaigns) with a countdown to its end; nothing while none runs.
+    kind: 'campaign-banner',
+    title: 'Campaign countdown',
+    icon: 'timer',
+    description: 'Your running campaign, its code and a countdown to its end. Hidden while no campaign runs.',
+    category: 'Commerce',
+    drawing: 'sections',
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text', hint: 'Empty: the campaign’s name.' },
+      { key: 'buttonLabel', label: 'Button label', type: 'text' },
+      { key: 'buttonLink', label: 'Button link', type: 'text' },
+      { key: 'background', label: 'Background', type: 'select', options: ['Solid', 'Tint'], optionLabels: { Solid: 'The button color', Tint: 'Tinted band' }, default: 'Solid' },
+    ],
+  },
+  {
+    // Questions and answers that open one at a time, beside the section's head.
+    kind: 'faq',
+    title: 'FAQ',
+    icon: 'circle-help',
+    description: 'Questions shoppers ask, with answers that open and close.',
+    category: 'Content',
+    drawing: 'sections',
+    acceptsBlocks: true,
+    blocks: ['faq-item'],
+    fields: [
+      { key: 'eyebrow', label: 'Line above the title', type: 'text' },
+      { key: 'title', label: 'Title', type: 'text' },
+      { key: 'subtitle', label: 'Line under the title', type: 'text' },
+      { key: 'linkLabel', label: 'Link under the title', type: 'text' },
+      { key: 'link', label: 'Link', type: 'text' },
+    ],
+  },
 ]
 
 /** Default settings applied when a section of the given kind is created. */
@@ -829,6 +975,14 @@ export const sectionDefaults: Record<string, Record<string, string | number | bo
     image: '',
     partNumberSearch: true,
   },
+  marquee: { style: 'Tint' },
+  'product-story': { eyebrow: '{product}, explained', imageSide: 'Left' },
+  'benefit-pillars': { eyebrow: '', title: 'Why choose us', background: 'Page' },
+  'ingredient-cards': { eyebrow: 'In every serving', title: 'What’s in {product}', background: 'Page' },
+  'comparison-table': { eyebrow: 'Why choose us', title: 'How we compare', subtitle: '', ourLabel: '', firstLabel: 'Typical store brand', secondLabel: 'Typical gummy', badge: 'Our pick' },
+  'stats-strip': { eyebrow: 'By the numbers', title: '', background: 'Tint' },
+  faq: { eyebrow: '', title: 'Questions, answered', subtitle: '', linkLabel: '', link: '' },
+  'campaign-banner': { eyebrow: 'Limited time', title: '', buttonLabel: 'Shop the offer', buttonLink: '/collections/all', background: 'Solid' },
 }
 
 /** Blocks a new section of the kind starts with, so it shows something as soon as it is added. */
@@ -840,6 +994,24 @@ const sectionStarterBlocks: Record<string, () => ThemeBlock[]> = {
   ],
   // Six names to replace, as the strip draws a logo without a picture.
   'logo-strip': () => Array.from({ length: 6 }, () => createBlock('logo', { name: 'Brand name', link: '/collections/all' })),
+  marquee: () => ['Free shipping', 'Easy returns', 'Made to last'].map((text) => createBlock('marquee-item', { text })),
+  'benefit-pillars': () => [
+    createBlock('feature', { icon: 'leaf', title: 'A first reason', text: 'One line that backs it up.' }),
+    createBlock('feature', { icon: 'shield-check', title: 'A second reason', text: 'One line that backs it up.' }),
+    createBlock('feature', { icon: 'award', title: 'A third reason', text: 'One line that backs it up.' }),
+  ],
+  'comparison-table': () => [
+    createBlock('comparison-row', { feature: 'A point you win on', ours: 'Yes', first: 'No', second: 'No' }),
+    createBlock('comparison-row', { feature: 'Another point', ours: 'Yes', first: 'Yes', second: 'No' }),
+  ],
+  'stats-strip': () => [
+    createBlock('stat', { value: '100%', label: 'Say what this counts' }),
+    createBlock('stat', { value: '30 days', label: 'Say what this counts' }),
+  ],
+  faq: () => [
+    createBlock('faq-item', { question: 'A question shoppers ask', answer: 'Answer it in a sentence or two.' }),
+    createBlock('faq-item', { question: 'Another question', answer: 'Answer it in a sentence or two.' }),
+  ],
 }
 
 export function getSectionDef(kind: string): ThemeSectionDef | undefined {
@@ -888,6 +1060,18 @@ export const FEATURE_ICONS: Readonly<Record<string, string>> = {
   clock: 'Clock',
   'map-pin': 'Map pin',
   award: 'Award ribbon',
+  moon: 'Moon',
+  sun: 'Sun',
+  droplets: 'Drops',
+  dumbbell: 'Dumbbell',
+  sparkles: 'Sparkles',
+  heart: 'Heart',
+  'flask-conical': 'Flask',
+  recycle: 'Recycle',
+  zap: 'Lightning',
+  sprout: 'Sprout',
+  wind: 'Wind',
+  coffee: 'Cup',
 }
 
 /** Where a collapsible row's body comes from. */
@@ -1045,7 +1229,7 @@ export const blockCatalog: ThemeBlockDef[] = [
     ],
   },
   {
-    // One figure in an image banner's stats strip ("12K+ homes furnished"); up to three are drawn.
+    // One figure in an image banner's stats strip ("12K+ homes furnished") or a Stats section; up to three are drawn.
     kind: 'stat',
     title: 'Stat',
     icon: 'hash',
@@ -1065,6 +1249,52 @@ export const blockCatalog: ThemeBlockDef[] = [
     fields: [
       { key: 'name', label: 'Brand name', type: 'text' },
       { key: 'link', label: 'Link', type: 'text' },
+    ],
+  },
+  {
+    // One phrase in a scrolling text strip.
+    kind: 'marquee-item',
+    title: 'Phrase',
+    icon: 'type',
+    drawing: 'sections',
+    fields: [{ key: 'text', label: 'Text', type: 'text' }],
+  },
+  {
+    // One point a comparison table compares: "Yes", "No" or a short value per column.
+    kind: 'comparison-row',
+    title: 'Row',
+    icon: 'rows-3',
+    drawing: 'sections',
+    note: 'Type Yes or No to show a tick or a cross; anything else is shown as typed.',
+    fields: [
+      { key: 'feature', label: 'What is compared', type: 'text' },
+      { key: 'ours', label: 'Your column', type: 'text' },
+      { key: 'first', label: 'Second column', type: 'text' },
+      { key: 'second', label: 'Third column', type: 'text' },
+    ],
+  },
+  {
+    // One question in a FAQ section.
+    kind: 'faq-item',
+    title: 'Question',
+    icon: 'circle-help',
+    drawing: 'sections',
+    fields: [
+      { key: 'question', label: 'Question', type: 'text' },
+      { key: 'answer', label: 'Answer', type: 'textarea' },
+    ],
+  },
+  {
+    // One customer's words in a testimonials section.
+    kind: 'quote',
+    title: 'Quote',
+    icon: 'quote',
+    drawing: 'sections',
+    fields: [
+      { key: 'text', label: 'Quote', type: 'textarea' },
+      { key: 'author', label: 'Name', type: 'text' },
+      { key: 'detail', label: 'Line under the name', type: 'text' },
+      { key: 'rating', label: 'Stars', type: 'slider', min: 0, max: 5 },
     ],
   },
   {
@@ -1099,6 +1329,10 @@ const blockDefaults: Record<string, Record<string, string | number | boolean>> =
   'collapsible-row': { title: 'Details', source: 'custom', text: '', open: false },
   stat: { value: '100+', label: 'Happy customers' },
   logo: { name: 'Brand name', link: '/collections/all' },
+  'marquee-item': { text: 'A short promise' },
+  'comparison-row': { feature: 'What is compared', ours: 'Yes', first: 'No', second: 'No' },
+  'faq-item': { question: 'A question shoppers ask', answer: 'Answer it in a sentence or two.' },
+  quote: { text: 'What a customer said, in their words.', author: 'First name and initial', detail: '', rating: 5 },
   'purchase-options': { style: 'Cards', defaultSelection: 'One-time purchase', policyText: 'Pause or cancel any time.', termsLink: '', cardBadge: true },
 }
 

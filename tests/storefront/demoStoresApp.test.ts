@@ -88,13 +88,13 @@ const keptKeys = () => [...memory.keys()].filter((key) => key.startsWith('mp.'))
  * Since Vitaheal's seed version 2 (eight more products, 2026-11-25) a browser's first start
  * seeds Vitaheal again and records the version it holds (useDemoStores reseedStale): the one
  * key loading writes. A restore clears it and writes it again. Since seed 3 (US dollars, the
- * same day) a browser at seed 2 is seeded again too, and since seed 4 (the fast-track work merged
- * in, 2026-12-08) one at seed 3.
+ * same day) a browser at seed 2 is seeded again too, since seed 4 (the fast-track work merged
+ * in, 2026-12-08) one at seed 3, and since seed 5 (the storytelling sections, 2026-12-11) one at seed 4.
  */
 const VH_SEED = 'mp.vitaheal-demo.installed.v1'
 const seedRecord = () => JSON.parse(memory.get(VH_SEED) ?? 'null') as { blueprintId: string; seedVersion: number } | null
 /** As a browser holds the store once it has recorded the current seed (4 since 2026-12-08), so nothing is seeded again. */
-const atCurrentSeed = (saved: Record<string, string>) => ({ ...saved, [VH_SEED]: JSON.stringify({ blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-12-08T09:00:00.000Z' }) })
+const atCurrentSeed = (saved: Record<string, string>) => ({ ...saved, [VH_SEED]: JSON.stringify({ blueprintId: 'vitaheal', seedVersion: 5, appliedAt: '2026-12-08T09:00:00.000Z' }) })
 
 /** The app starting in a browser that holds `saved`. */
 function startApp(saved: Record<string, string> = {}) {
@@ -172,7 +172,7 @@ test('every store seeds Vitaheal as it did before the registry, and on load writ
   assert.equal(app.chatbot.getByChannel(VH)?.id, 101)
   assert.equal(app.chatbot.getByChannel(VH)?.config.assistantProfile, 'wellness')
   assert.deepEqual(keptKeys(), [VH_SEED])
-  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
+  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 5])
   // The next start finds it up to date: nothing is seeded again, and nothing more is written.
   const saved = Object.fromEntries(memory)
   startApp(saved)
@@ -212,7 +212,7 @@ test('Restore original store puts back everything it started with, its theme inc
   assert.deepEqual(lookOf(app), seededLook)
   // Only the seed version it holds now, written again.
   assert.deepEqual(keptKeys().filter((key) => key.startsWith('mp.vitaheal-demo.')), [VH_SEED])
-  assert.equal(seedRecord()?.seedVersion, 4)
+  assert.equal(seedRecord()?.seedVersion, 5)
 })
 
 test('applying the theme a store started from is a restore, and records no applied theme', async () => {
@@ -226,7 +226,7 @@ test('applying the theme a store started from is a restore, and records no appli
   assert.deepEqual(stateOf(app), seeded)
   // The record names the theme the store started with: no theme is applied, it only says which seed it holds.
   assert.deepEqual(keptKeys(), [VH_SEED])
-  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 4])
+  assert.deepEqual([seedRecord()?.blueprintId, seedRecord()?.seedVersion], ['vitaheal', 5])
   assert.equal(app.demoStores.restoreFacts(VH)?.applied, null)
 })
 

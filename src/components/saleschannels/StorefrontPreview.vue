@@ -6,6 +6,7 @@ import { FACET_LABELS } from '@/storefront/facets'
 import { toHandle } from '@/storefront/handles'
 import { isNewCollection } from '@/storefront/listing'
 import { relatedByCollection } from '@/storefront/productPage'
+import { withProductName } from '@/storefront/productSections'
 import { optionKind } from '@/storefront/variants'
 import { ONE_TIME } from '@/subscriptions/plans'
 import PreviewPurchaseBlock from './PreviewPurchaseBlock.vue'
@@ -395,6 +396,31 @@ interface PdpOption {
 function pdpProduct(section: ThemeSection) {
   if (!purchaseBlock(section)) return props.products?.[0]
   return props.purchase ? props.products?.find((product) => product.name === props.purchase!.product) : undefined
+}
+
+// ── Storytelling sections (Vitaheal, 2026-12-11) ────────────────────────────
+// Drawn as their head and a line saying what they show; their blocks (phrases, rows,
+// questions, quotes) are drawn under them like any section's. On a product template,
+// `{product}` reads as the preview's product.
+const STORY_KINDS = ['marquee', 'product-story', 'benefit-pillars', 'ingredient-cards', 'comparison-table', 'stats-strip', 'faq', 'campaign-banner']
+const previewName = computed(() => props.products?.[0]?.name ?? 'Your product')
+function storyText(section: ThemeSection, key: string): string {
+  return withProductName(text(section, key), props.template === 'product' ? previewName.value : undefined)
+}
+/** What a storytelling section shows, said once, when the preview cannot draw it from its own settings. */
+function storyNote(section: ThemeSection): string {
+  const empty = !section.blocks?.length
+  switch (section.kind) {
+    case 'product-story': return `${previewName.value}’s own story beside its photo. A product without one shows nothing here.`
+    case 'benefit-pillars': return section.settings.source === 'Product' ? `${previewName.value}’s three benefits, numbered.` : empty ? 'Add three feature blocks: one for each reason.' : ''
+    case 'ingredient-cards': return `A card for each ingredient on ${previewName.value}’s facts panel, with its amount per serving.`
+    case 'marquee': return empty ? 'Add phrases to scroll across the page.' : ''
+    case 'comparison-table': return empty ? 'Add a row for each point you compare.' : ''
+    case 'stats-strip': return empty ? 'Add up to three stats.' : ''
+    case 'faq': return empty ? 'Add the questions shoppers ask.' : ''
+    case 'campaign-banner': return 'Your running campaign, its code and a countdown to its end (Campaigns tab). Hidden on the store while no campaign runs.'
+    default: return ''
+  }
 }
 
 /** The product page's name: the product its purchase options are for when it has the block. */
@@ -844,6 +870,20 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
             <p>{{ text(section, 'body', 'Add body copy to tell your brand story.') }}</p>
           </div>
 
+          <!-- Storytelling sections: their head and what they show; their blocks are drawn below like any section's. -->
+          <div v-else-if="STORY_KINDS.includes(section.kind)" class="sf-iconrow sf-storyhead" :class="{ 'sf-head--center': section.kind === 'stats-strip' || section.kind === 'campaign-banner' }">
+            <span v-if="storyText(section, 'eyebrow')" class="sf-eyebrow">{{ storyText(section, 'eyebrow') }}</span>
+            <strong v-if="storyText(section, 'title')" class="sf-heading">{{ storyText(section, 'title') }}</strong>
+            <span v-if="storyText(section, 'subtitle')" class="sf-subtitle">{{ storyText(section, 'subtitle') }}</span>
+            <span v-if="storyNote(section)" class="sf-iconrow__empty">{{ storyNote(section) }}</span>
+          </div>
+
+          <div v-else-if="section.kind === 'testimonials' && sectionsDrawing && section.settings.source === 'Product'" class="sf-iconrow sf-storyhead">
+            <span v-if="text(section, 'eyebrow')" class="sf-eyebrow">{{ text(section, 'eyebrow') }}</span>
+            <strong class="sf-heading">{{ text(section, 'title', 'What customers say') }}</strong>
+            <span class="sf-iconrow__empty">{{ previewName }}’s reviews, with its stars beside the title.</span>
+          </div>
+
           <div v-else-if="section.kind === 'testimonials'" class="sf-testimonials">
             <strong class="sf-heading">{{ text(section, 'title', 'What customers say') }}</strong>
             <div class="sf-testimonials__row">
@@ -1091,6 +1131,20 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
                 <v-icon v-else size="16" aria-hidden="true">{{ blockText(block, 'icon', 'badge-check') }}</v-icon>
                 <strong>{{ blockText(block, 'title', 'Feature') }}</strong>
                 <span v-if="blockText(block, 'text')">{{ blockText(block, 'text') }}</span>
+              </span>
+              <span v-else-if="block.kind === 'marquee-item'" class="sf-block__stat">
+                <span>{{ blockText(block, 'text', 'A short promise') }}</span>
+              </span>
+              <span v-else-if="block.kind === 'comparison-row' || block.kind === 'faq-item'" class="sf-block__row">
+                <span class="sf-block__row-head">
+                  <span>{{ block.kind === 'faq-item' ? blockText(block, 'question', 'A question') : blockText(block, 'feature', 'What is compared') }}</span>
+                  <span v-if="block.kind === 'comparison-row'">{{ blockText(block, 'ours') }}</span>
+                  <v-icon v-else size="13" aria-hidden="true">plus</v-icon>
+                </span>
+              </span>
+              <span v-else-if="block.kind === 'quote'" class="sf-block__feature">
+                <span>“{{ blockText(block, 'text', 'A quote') }}”</span>
+                <strong>{{ blockText(block, 'author') }}</strong>
               </span>
               <span v-else-if="block.kind === 'collapsible-row'" class="sf-block__row">
                 <span class="sf-block__row-head">
@@ -2370,6 +2424,17 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
 .sf-iconrow__empty {
   color: color-mix(in oklch, var(--sf-text) 60%, transparent);
   font-size: 11px;
+}
+
+/* A storytelling section's head: its eyebrow, title, line and note stacked, none overlapping. */
+.sf-storyhead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-storyhead .sf-eyebrow {
+  margin-bottom: 0;
 }
 
 .sf-blocks--icons {

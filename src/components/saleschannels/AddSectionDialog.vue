@@ -279,6 +279,12 @@ watch(open, (value) => {
                       <span v-for="n in 3" :key="n" class="s-card"></span>
                     </span>
                   </template>
+                  <template v-else-if="selectedDef.kind === 'marquee'">
+                    <!-- A band of short phrases running across, tinted or in the button colour. -->
+                    <span class="s-marquee" :class="`s-marquee--${variant.id}`">
+                      <span v-for="n in 4" :key="n" class="s-line s-line--sm"></span>
+                    </span>
+                  </template>
                   <template v-else-if="selectedDef.kind === 'testimonials'">
                     <span class="s-testi" :class="`s-testi--${variant.id}`">
                       <span v-for="n in (variant.id === 'single' ? 1 : 3)" :key="n" class="s-quote">
@@ -554,6 +560,11 @@ watch(open, (value) => {
 .s-featured--carousel { overflow: hidden; }
 .s-card { flex: 1; border-radius: 4px; background: rgba(var(--v-theme-surface), 0.7); }
 .s-featured--carousel .s-card:last-child { flex: 0 0 30%; opacity: 0.6; }
+
+/* Scrolling text: a band of phrases, tinted or in the button colour */
+.s-marquee { display: flex; align-items: center; gap: 8px; width: 100%; height: 40%; margin-block: auto; padding: 0 6px; overflow: hidden; border-radius: 3px; background: rgba(var(--v-theme-surface), 0.3); }
+.s-marquee--solid { background: rgb(var(--v-theme-primary)); }
+.s-marquee .s-line { flex: 0 0 22%; }
 
 /* Testimonials */
 .s-testi { display: flex; gap: 5px; width: 100%; height: 100%; align-items: stretch; }

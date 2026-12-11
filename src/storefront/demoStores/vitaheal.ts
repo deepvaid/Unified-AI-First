@@ -37,8 +37,13 @@ const VERSION = '2.0'
  * 4 since the fast-track work was merged in (2026-12-08): each product's label, stars, reviews
  * and claim badges, the Unwind starter kit and its two refills, the renewal rule and minimum on
  * the 3-month supply, and the reworded subscription copy reach a browser at seeds 1 to 3.
+ *
+ * 5 since the storytelling sections (2026-12-11, after Shopify's Flawless › Heal preset): each
+ * product's story and benefits, and the product page's scrolling strip, story, benefit pillars,
+ * ingredient cards, comparison, figures, reviews, FAQ and bar at the foot of the window reach a
+ * browser at seeds 1 to 4. A browser at seed 4 was in dollars already, so its history stays.
  */
-const SEED_VERSION = 4
+const SEED_VERSION = 5
 /** The seed from which the store sells in US dollars; seeds 1 and 2 sold in kronor. */
 const MARKET_CHANGED_AT = 3
 const HOME_DOMAIN = VITAHEAL_CHANNEL.webStore!.domain

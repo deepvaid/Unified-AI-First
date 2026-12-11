@@ -1,40 +1,52 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, provide } from 'vue'
 import type { Product } from '@/stores/useCommerce'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { toHandle } from '@/storefront/handles'
 import { forSameAudience, forSameVehicles, relatedByCollection } from '@/storefront/productPage'
+import { reviewsInSections } from '@/storefront/productSections'
 import { RECOMMENDATION_ROW, recommendFor, recommendationHeading } from '@/storefront/search'
 import type { ThemeSection } from '@/storefront/themeSections'
 import StorefrontAnchor from '../StorefrontAnchor.vue'
-import { STOREFRONT } from '../storefrontContext'
+import { sectionComponent } from '../sections'
+import { STOREFRONT, STOREFRONT_PRODUCT } from '../storefrontContext'
 import { storefrontProducts } from '../storefrontCatalog'
 import StorefrontProductMain from './StorefrontProductMain.vue'
 import StorefrontProductRecommendations from './StorefrontProductRecommendations.vue'
 
 // A product page drawn by the sections drawing (a theme with `drawing: 'sections'`:
-// Northfold, Torqline). It draws the theme's product template in order: the
-// `product-detail` section (gallery and buy box, StorefrontProductMain) and a
-// `featured-products` section (the row of other products). The header and footer
-// sections are the layout's. A template without a product-detail section still
-// gets one, because the page is the product; a hidden one is drawn all the same.
+// Northfold, Torqline, Vitaheal…). It draws the theme's product template in order: the
+// `product-detail` section (gallery and buy box, StorefrontProductMain), a
+// `featured-products` section (the row of other products), and any other section the
+// template holds (a product story, benefit pillars, a comparison table, a FAQ…), each
+// through its component in ../sections, which reads this product (STOREFRONT_PRODUCT).
+// The header and footer sections are the layout's. A template without a product-detail
+// section still gets one, because the page is the product; a hidden one is drawn all
+// the same. The buy box and the row sit on the page's measure; the other sections set
+// their own, so a tinted one can be a band the width of the window.
 
 const props = defineProps<{ product: Product }>()
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
+provide(STOREFRONT_PRODUCT, computed(() => props.product))
 
 const channelId = computed(() => storefront.channel.value.id)
 const collection = computed(() => props.product.collections[0] ?? null)
 
 const DEFAULT_DETAIL: ThemeSection = { id: 'product-detail', kind: 'product-detail', label: 'Product information', settings: {} }
+const OWN_KINDS = ['header', 'footer', 'announcement-bar']
 
 const sections = computed<ThemeSection[]>(() => {
   const template = storefront.theme.value?.templates.product ?? []
-  const drawn = template.filter((s) => s.kind === 'product-detail' || (s.kind === 'featured-products' && !s.hidden))
+  const drawn = template.filter((s) => s.kind === 'product-detail'
+    || (!s.hidden && !OWN_KINDS.includes(s.kind) && (s.kind === 'featured-products' || !!sectionComponent(s.kind))))
   const detail = drawn.find((s) => s.kind === 'product-detail')
   return detail ? drawn.filter((s) => s.kind !== 'product-detail' || s === detail) : [DEFAULT_DETAIL, ...drawn]
 })
+
+/** The template shows the product's reviews in a section of their own, so the buy box leaves them out. */
+const reviewsElsewhere = computed(() => reviewsInSections(storefront.theme.value?.templates.product))
 
 // The row under the product. Once the store is connected to Merchandise Cloud its
 // product-page engine chooses and names it ("Goes well with Linen Overshirt");
@@ -65,7 +77,7 @@ function rowFor(section: ThemeSection): { heading: string; products: Product[] }
 
 <template>
   <div class="sf-pp">
-    <nav class="sf-pp__crumbs" aria-label="Breadcrumb">
+    <nav class="sf-pp__measure sf-pp__crumbs" aria-label="Breadcrumb">
       <ol>
         <li><StorefrontAnchor href="/">Home</StorefrontAnchor></li>
         <li v-if="collection">
@@ -76,11 +88,13 @@ function rowFor(section: ThemeSection): { heading: string; products: Product[] }
     </nav>
 
     <template v-for="section in sections" :key="section.id">
-      <StorefrontProductMain v-if="section.kind === 'product-detail'" :product="product" :section="section" />
-      <StorefrontProductRecommendations
-        v-else-if="section.kind === 'featured-products'"
-        v-bind="rowFor(section)"
-      />
+      <div v-if="section.kind === 'product-detail'" class="sf-pp__measure">
+        <StorefrontProductMain :product="product" :section="section" :reviews-elsewhere="reviewsElsewhere" />
+      </div>
+      <div v-else-if="section.kind === 'featured-products'" class="sf-pp__measure">
+        <StorefrontProductRecommendations v-bind="rowFor(section)" />
+      </div>
+      <component :is="sectionComponent(section.kind)" v-else :section="section" />
     </template>
   </div>
 </template>
@@ -88,11 +102,17 @@ function rowFor(section: ThemeSection): { heading: string; products: Product[] }
 <style scoped>
 /* P4-8 — out of system on purpose: see StorefrontLayout.vue. */
 .sf-pp {
+  width: 100%;
+  padding-top: 20px;
+}
+
+/* The breadcrumb, the buy box and the row of other products, on the page's measure. */
+.sf-pp__measure {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--sf-measure, 1200px);
   margin: 0 auto;
-  padding: 20px var(--sf-gutter, 24px) 0;
+  padding: 0 var(--sf-gutter, 24px);
 }
 
 .sf-pp__crumbs {

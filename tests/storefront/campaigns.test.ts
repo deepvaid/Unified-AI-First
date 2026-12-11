@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { toDecimal } from '../../src/maropay/money.ts'
-import { activeCampaign, campaignStatus, codeProblem, discountFor, findByCode, offerErrors, takesCodes } from '../../src/storefront/campaigns.ts'
+import { activeCampaign, campaignEnd, campaignStatus, codeProblem, discountFor, endsInText, findByCode, messageUnder, offerErrors, takesCodes, timeLeft } from '../../src/storefront/campaigns.ts'
 import type { StoreCampaign } from '../../src/storefront/campaigns.ts'
 import { VITAHEAL_CHANNEL_ID, VITAHEAL_COLLECTION_NAMES, vitahealCampaigns } from '../../src/storefront/vitahealDemo.ts'
 
@@ -106,4 +106,29 @@ test('an offer’s code and percentage are checked before it is saved', () => {
   assert.match(offerErrors({ message: '', code: 'black25', discountPct: 10 }, others).code!, /already uses that code/)
   assert.match(offerErrors({ message: '', code: 'SPRING10', discountPct: 0 }, others).discountPct!, /1 to 90/)
   assert.match(offerErrors({ message: '', code: 'SPRING10', discountPct: 12.5 }, others).discountPct!, /whole number/)
+})
+
+test('a running campaign counts down to its end time, and says when it ends in one line', () => {
+  const winter = { endDate: '2026-12-22', endTime: '23:59' }
+  const at = (iso: string) => new Date(iso)
+  assert.equal(campaignEnd(winter).getTime(), at('2026-12-22T23:59').getTime())
+  assert.deepEqual(timeLeft(winter, at('2026-12-11T09:00')), { days: 11, hours: 14, minutes: 59, seconds: 0 })
+  assert.equal(endsInText(winter, at('2026-12-11T09:00')), 'Ends in 11 days')
+  assert.equal(endsInText(winter, at('2026-12-21T20:00')), 'Ends in 1 day')
+  assert.equal(endsInText(winter, at('2026-12-22T18:30')), 'Ends in 5 hours')
+  assert.equal(endsInText(winter, at('2026-12-22T23:39')), 'Ends in 20 minutes')
+  assert.equal(endsInText(winter, at('2026-12-22T23:58:30')), 'Ends in under a minute')
+  // Past its end: nothing left, and it says so (the banner is hidden by then: the campaign is no longer running).
+  assert.deepEqual(timeLeft(winter, at('2026-12-23T08:00')), { days: 0, hours: 0, minutes: 0, seconds: 0 })
+  assert.equal(endsInText(winter, at('2026-12-23T08:00')), 'Ended')
+  // No end time: the end of the day.
+  assert.equal(campaignEnd({ endDate: '2026-12-22', endTime: '' }).getTime(), at('2026-12-22T23:59').getTime())
+})
+
+test('under a heading that names the campaign, its message does not say the name again', () => {
+  const message = 'Winter wellness week: 15% off everything with code WINTER15'
+  assert.equal(messageUnder('Winter wellness week', message), '15% off everything with code WINTER15')
+  assert.equal(messageUnder('WINTER WELLNESS WEEK', message), '15% off everything with code WINTER15', 'whatever its case')
+  assert.equal(messageUnder('Our winter offer', message), message, 'another heading keeps the whole message')
+  assert.equal(messageUnder('', message), message)
 })

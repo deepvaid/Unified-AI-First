@@ -650,7 +650,8 @@ watch(() => route.fullPath, track, { flush: 'post' })
 .sf-chat {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  /* Above a product page's bar at the foot of the window while it shows (--sf-bottom-bar). */
+  bottom: calc(20px + var(--sf-bottom-bar, 0px));
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -1081,7 +1082,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
 @media (max-width: 640px) {
   .sf-chat {
     right: 16px;
-    bottom: 16px;
+    bottom: calc(16px + var(--sf-bottom-bar, 0px));
   }
 
   .sf-chat--left {

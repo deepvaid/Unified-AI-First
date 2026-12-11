@@ -76,6 +76,11 @@
 // moved to v2 and the chatbot's to v3 (the home text and the knowledge base now say when the 3-month
 // supply can be cancelled); the saved browser's chatbot key moved to v3 in vitaheal-saved-head.json,
 // its value left as saved, as with the keys above.
+//
+// Patched on 2026-12-11 (seed version 5, the storytelling sections after the Flawless › Heal preset):
+// in `fresh.products` each product gained `detail.story` and `detail.benefits`, copied from the seed
+// by a one-off script; nothing else of any product, no other part and nothing of `saved` was touched
+// (that browser, at seed 5, reads back what it saved, which had no stories).
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'

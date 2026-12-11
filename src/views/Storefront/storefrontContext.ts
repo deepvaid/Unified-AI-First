@@ -10,6 +10,7 @@ import type { SizeChart, SizedProduct } from '@/storefront/sizeCharts'
 import type { StorefrontOffer } from '@/maropay/storefront'
 import type { ThemeStyles } from '@/storefront/themeSections'
 import type { StoreTheme } from '@/stores/themeBuilderData'
+import type { Product } from '@/stores/useCommerce'
 import type { SalesChannel } from '@/stores/useSalesChannels'
 import type { StorefrontChrome } from '@/stores/useStorefront'
 
@@ -96,6 +97,18 @@ export interface StorefrontContext {
 }
 
 export const STOREFRONT: InjectionKey<StorefrontContext> = Symbol('storefront')
+
+/**
+ * The product a product page is drawn for, shared with the template's sections
+ * (StorefrontProductPage), so a section can read the product's own story, benefits,
+ * facts and reviews. Absent on every other page: a section there takes its own blocks.
+ */
+export const STOREFRONT_PRODUCT: InjectionKey<ComputedRef<Product>> = Symbol('storefront-product')
+
+/** The product of the page a section is drawn on, or null off a product page. */
+export function useSectionProduct(): ComputedRef<Product> | null {
+  return inject(STOREFRONT_PRODUCT, null)
+}
 
 /**
  * An amount as it is charged, for the parts the checkout shares with the admin's

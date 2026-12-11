@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'vitaheal-home-storytelling',
+    date: '2026-12-11',
+    title: 'Vitaheal’s home page: a campaign countdown, the store’s figures and customer quotes',
+    body: 'The home page now has the store’s promises scrolling under the banner, the Vitaheal promise as three numbered pillars, a band for the running campaign (Winter wellness week) with its code, a Copy button and the days, hours, minutes and seconds left, the store’s figures and three customers’ words. The countdown follows the campaign’s dates in the Campaigns tab and is hidden while no campaign runs.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'vitaheal-demo' } },
+  },
+  {
+    id: 'vitaheal-product-storytelling',
+    date: '2026-12-11',
+    title: 'Vitaheal’s product pages tell the product’s story',
+    body: 'Under the buy box each Vitaheal product now has the sections a supplement brand’s page has: the store’s promises scrolling past, the product explained beside its photo, three reasons to choose it, a card for each ingredient with its amount, Vitaheal beside a typical store brand and a typical gummy, the store’s figures, the product’s reviews and the store’s questions. Once Add to cart scrolls away, a bar at the foot of the window keeps it. Each is a section in the theme builder that can be moved, hidden or added to another store on the sections drawing.',
+    area: 'Storefront',
+    to: { name: 'StorefrontProduct', params: { channelId: 'vitaheal-demo', handle: 'unwind-2001' } },
+  },
+  {
     id: 'menu-order-and-b2b',
     date: '2026-12-09',
     title: 'B2B has its own place under Commerce, and the menu follows the product order',

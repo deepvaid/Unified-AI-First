@@ -14,8 +14,11 @@
 // (2017, sold only on a plan) and its two refills (2018 Unwind Refill and 2019 Clear Focus Refill,
 // hidden from the storefront), so the store has nineteen products and shoppers see seventeen. It
 // also seeds a ninth subscriber (S-1009, Maya Reyes, whose renewal failed). A browser at seed 3 is
-// seeded again too; it was in dollars already, so its history stays. A browser at seed 4 is left
-// alone.
+// seeded again too; it was in dollars already, so its history stays.
+//
+// Seed version 5 (2026-12-11, the storytelling sections after Shopify's Flawless › Heal preset)
+// gave each product a story and three benefits, and the product page the sections that tell them.
+// A browser at seed 4 is seeded again too, its history kept. A browser at seed 5 is left alone.
 //
 // A store made with Create sales channel from the Vitaheal theme records the seed it was made at
 // (useDemoStores.create, markSeeded), so its next start does not seed it again: see
@@ -104,41 +107,52 @@ const vitaheal = (app: App) => app.channels.channels.find((c) => c.id === VH)!
 
 // ── Which browsers are seeded again ──────────────────────────────────────────
 
-test('only Vitaheal\'s seed version has moved, to 4; every other demo store stays at 1', () => {
-  assert.equal(demoStoreFor('vitaheal').seedVersion, 4)
+test('only Vitaheal\'s seed version has moved, to 5; every other demo store stays at 1', () => {
+  assert.equal(demoStoreFor('vitaheal').seedVersion, 5)
   assert.deepEqual(DEMO_STORES.filter((b) => b.id !== 'vitaheal').map((b) => [b.id, b.seedVersion]), [
     ['northfold', 1], ['torqline', 1], ['lumos', 1], ['aurora', 1], ['daybloom', 1], ['hallonvik', 1],
   ])
 })
 
-test('an empty browser seeds nineteen products and records seed 4; the next start seeds nothing again', async () => {
+test('an empty browser seeds nineteen products and records seed 5; the next start seeds nothing again', async () => {
   const first = await startApp()
   // The sixteen, the Unwind Starter Kit and its two refills.
   assert.equal(vitahealProducts(first).length, 19)
   assert.deepEqual(Object.keys(browser()), [VH_SEED])
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 5])
   const saved = browser()
   await startApp(saved)
   assert.deepEqual(browser(), saved)
 })
 
-test('a browser at seed 1 with no record (as the app before the registry left it) is seeded again: nineteen products, seed 4 recorded', async () => {
+test('a browser at seed 1 with no record (as the app before the registry left it) is seeded again: nineteen products, seed 5 recorded', async () => {
   const app = await startApp(SAVED_HEAD)
   const products = vitahealProducts(app)
   assert.equal(products.length, 19)
   assert.deepEqual(products.map((p) => p.id), Array.from({ length: 19 }, (_, i) => 2001 + i))
   assert.equal(products[0]!.name, 'Unwind', 'the edit made at seed 1 went with the reseed')
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 5])
 })
 
 test('a browser whose record says seed 1 is seeded again too, and keeps the date it was first recorded', async () => {
   const app = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(1) })
   assert.equal(vitahealProducts(app).length, 19)
-  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-11-20T09:00:00.000Z' })
+  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 5, appliedAt: '2026-11-20T09:00:00.000Z' })
 })
 
-test('a browser at seed 4 is not seeded again: what it saved is read back and nothing is written', async () => {
-  const saved = { ...SAVED_HEAD, [VH_SEED]: at(4) }
+test('a browser at seed 4 is seeded again: the product page gains the storytelling sections, and the record keeps its date', async () => {
+  const app = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(4) })
+  const published = app.themes.themesForChannel(VH).find((t) => t.status === 'Published')!
+  assert.deepEqual(published.templates.product.map((s) => s.kind), [
+    'header', 'product-detail', 'marquee', 'product-story', 'benefit-pillars', 'ingredient-cards', 'comparison-table',
+    'stats-strip', 'testimonials', 'faq', 'featured-products', 'footer',
+  ])
+  assert.equal(vitahealProducts(app).find((p) => p.id === 2001)?.detail?.story?.title, 'A warm cup, an hour before bed')
+  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 5, appliedAt: '2026-11-20T09:00:00.000Z' })
+})
+
+test('a browser at seed 5 is not seeded again: what it saved is read back and nothing is written', async () => {
+  const saved = { ...SAVED_HEAD, [VH_SEED]: at(5) }
   const app = await startApp(saved)
   assert.equal(vitahealProducts(app).find((p) => p.id === 2001)?.name, 'Unwind (edited)')
   // It saved the store as it was then: eight products. Restore original store brings the nineteen.
@@ -174,7 +188,7 @@ test('a store that applied the Vitaheal theme at seed 1 is seeded again too: it 
   const app = await startApp(saved)
   assert.equal(northfoldSells(app).length, 19)
   assert.notEqual(northfoldSells(app)[0]!.name, 'Edited on Northfold')
-  assert.deepEqual([JSON.parse(memory.get(key)!).blueprintId, JSON.parse(memory.get(key)!).seedVersion], ['vitaheal', 4])
+  assert.deepEqual([JSON.parse(memory.get(key)!).blueprintId, JSON.parse(memory.get(key)!).seedVersion], ['vitaheal', 5])
 })
 
 // ── What the reseed keeps and drops ──────────────────────────────────────────
@@ -312,7 +326,7 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
     if (!key.startsWith('mp.vitaheal-demo.')) assert.equal(memory.get(key), value, `${key} is untouched`)
   }
   assert.ok(atSeed1['mp.commerce.fulfillments.v1'], 'the order\'s fulfillment step was kept')
-  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 4])
+  assert.deepEqual([record()?.blueprintId, record()?.seedVersion], ['vitaheal', 5])
 })
 
 // ── A browser at seed 2: the store in kronor ─────────────────────────────────
@@ -324,8 +338,8 @@ test('the reseed of a reviewer\'s browser: what it keeps and what it drops, part
  * of its own for the store: its channel was the seed's, SEK and sv-SE. Recorded at `seedVersion`.
  */
 async function kronorBrowser(seedVersion: number): Promise<{ saved: Record<string, string>; tab: Record<string, string> }> {
-  // Made on the store as that browser reads it back (at the current seed, 4, nothing is seeded again).
-  const first = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(4) })
+  // Made on the store as that browser reads it back (at the current seed, 5, nothing is seeded again).
+  const first = await startApp({ ...SAVED_HEAD, [VH_SEED]: at(5) })
   const unwind = first.commerce.products.find((p) => p.id === 2001)!
   assert.equal(unwind.price, '399.00', 'the saved store is priced in kronor')
   first.cart.add(VH, unwind, 2)
@@ -377,11 +391,11 @@ test('a browser at seed 2 holds the store in kronor: its next start seeds it in 
   for (const [key, value] of Object.entries(saved)) {
     if (!key.startsWith('mp.vitaheal-demo.')) assert.equal(memory.get(key), value, `${key} is untouched`)
   }
-  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 4, appliedAt: '2026-11-20T09:00:00.000Z' })
+  assert.deepEqual(record(), { blueprintId: 'vitaheal', seedVersion: 5, appliedAt: '2026-11-20T09:00:00.000Z' })
 })
 
-test('a browser at seed 4 is not touched: what it saved, its cart included, is read back and nothing is written', async () => {
-  const { saved, tab } = await kronorBrowser(4)
+test('a browser at seed 5 is not touched: what it saved, its cart included, is read back and nothing is written', async () => {
+  const { saved, tab } = await kronorBrowser(5)
   const app = await startApp(saved, tab)
   assert.equal(vitahealProducts(app).find((p) => p.id === 2001)?.price, '399.00')
   assert.equal(app.subscriptions.contracts.filter((c) => c.channelId === VH).length, 9)
