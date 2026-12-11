@@ -405,6 +405,8 @@ const barChoice = computed(() => [chosenVariant.value ? describeVariant(chosenVa
 /** The price one buys at now: a delivery's on a plan, else the choice's. */
 const barPrice = computed(() => (plan.value && option.value ? storefront.formatMoney(option.value.price) : storefront.formatMoney(asMoney(price.value.price))))
 const barImage = computed(() => gallery.value.images[0] ?? '')
+/** The button's label on a phone: "Subscribe" for "Add subscription to cart"; the others are short already. */
+const barShortLabel = computed(() => (addLabel.value === 'Add subscription to cart' ? 'Subscribe' : addLabel.value === 'Added to cart' ? 'Added' : addLabel.value))
 
 // Measured on scroll (once a frame), not by an IntersectionObserver: a jump past the buttons (a
 // link to a section, the browser putting the page back where it was) crosses no edge, so an
@@ -638,8 +640,9 @@ onBeforeUnmount(() => {
           <img v-if="barImage" class="sf-pm-bar__image" :src="barImage" alt="">
           <div class="sf-pm-bar__text">
             <p class="sf-pm-bar__name">{{ product.name }}</p>
+            <!-- The price first, so a narrow bar keeps it when the choice is cut short. -->
             <p class="sf-pm-bar__meta">
-              <span v-if="barChoice">{{ barChoice }} · </span><span class="sf-pm-bar__price">{{ barPrice }}</span>
+              <span class="sf-pm-bar__price">{{ barPrice }}</span><span v-if="barChoice"> · {{ barChoice }}</span>
             </p>
           </div>
           <button
@@ -650,7 +653,9 @@ onBeforeUnmount(() => {
             @click="addToCart"
           >
             <v-icon v-if="justAdded && !soldOut" size="18" aria-hidden="true">check</v-icon>
-            {{ addLabel }}
+            <!-- A phone shows the short label, so the name and price keep their room; it is the button's name there too. -->
+            <span class="sf-pm-bar__label">{{ addLabel }}</span>
+            <span class="sf-pm-bar__label sf-pm-bar__label--short">{{ barShortLabel }}</span>
           </button>
         </div>
       </div>
@@ -1177,6 +1182,10 @@ onBeforeUnmount(() => {
   min-width: 200px;
 }
 
+.sf-pm-bar__label--short {
+  display: none;
+}
+
 .sf-pm-bar-enter-active,
 .sf-pm-bar-leave-active {
   transition: transform 0.2s ease, opacity 0.2s ease;
@@ -1201,6 +1210,14 @@ onBeforeUnmount(() => {
   .sf-pm-bar__add {
     min-width: 0;
     padding-inline: 18px;
+  }
+
+  .sf-pm-bar__label {
+    display: none;
+  }
+
+  .sf-pm-bar__label--short {
+    display: inline;
   }
 }
 
