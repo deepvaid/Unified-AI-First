@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
 import { formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import type { Contact } from '@/stores/useContacts'
@@ -61,6 +62,13 @@ function confirmDelete() {
   if (contact.value) store.deleteContact(contact.value.id)
   goToContacts()
 }
+
+// The company this contact buys for on trade terms, when an application of theirs was approved (Commerce › B2B › Companies).
+const tradeCompany = computed(() => {
+  const email = contact.value?.email.trim().toLowerCase()
+  const approved = email ? useTradeAccountsStore().applications.find((app) => app.status === 'Approved' && !app.revoked && app.applicant.email.trim().toLowerCase() === email) : undefined
+  return approved ? useTradeAccountsStore().companyOf(approved) : undefined
+})
 
 // Add tags
 const tagInput = ref('')
@@ -208,7 +216,11 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
             </v-avatar>
             <div class="min-w-0">
               <div class="mp-section-title text-truncate">{{ fullName }}</div>
-              <div v-if="contact.company" class="text-body-2 text-medium-emphasis text-truncate">{{ contact.company }}</div>
+              <div v-if="tradeCompany" class="text-body-2 text-truncate">
+                <RouterLink :to="{ name: 'CompanyDetail', params: { accountId: route.params.accountId, id: tradeCompany.id } }" class="mp-link">{{ tradeCompany.name }}</RouterLink>
+                <span class="text-medium-emphasis"> · Trade buyer</span>
+              </div>
+              <div v-else-if="contact.company" class="text-body-2 text-medium-emphasis text-truncate">{{ contact.company }}</div>
               <MpStatusChip :status="contact.status ?? ''" type="contact" size="sm" class="mt-1" />
             </div>
           </div>

@@ -17,6 +17,7 @@ import StorefrontSignIn from './StorefrontSignIn.vue'
 import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
 import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
+import type { ReplyFile } from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 
@@ -99,8 +100,9 @@ async function done(text: string): Promise<void> {
 const application = computed(() => tradeAccounts.applicationsOf(channelId.value, email.value)[0])
 const today = (): string => localDateKey(Date.now())
 
-function replyToStore(text: string): void {
-  if (application.value && tradeAccounts.reply(application.value.id, text)) void done('Thank you. We have your reply and will pick your application up again.')
+function replyToStore(text: string, files: ReplyFile[]): void {
+  const documents = files.map(({ kind, file }) => tradeAccounts.documentFromFile(kind, file))
+  if (application.value && tradeAccounts.reply(application.value.id, text, documents)) void done('Thank you. We have your reply and will pick your application up again.')
 }
 
 function withdrawApplication(): void {
@@ -180,6 +182,7 @@ watch(mine, (list) => {
           :settings="storefront.trade.settings.value"
           :today="today()"
           :discount-pct="storefront.trade.discount.value"
+          linked
           @reply="replyToStore"
           @withdraw="withdrawApplication"
         />
