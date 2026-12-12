@@ -701,6 +701,8 @@ export const sectionCatalog: ThemeSectionDef[] = [
       // "In stock, ready to ship", or "Only 2 left", under the price.
       { key: 'stockLine', label: 'Stock line', type: 'toggle', drawing: 'sections', hint: 'Shows “In stock, ready to ship” or “Only 2 left” under the price.' },
       { key: 'showReviews', label: 'Show reviews', type: 'toggle' },
+      // The rows under the buy box: plain lines, or cards with an icon, a line on what each holds, and richer bodies.
+      { key: 'rowStyle', label: 'Rows under the buy box', type: 'select', options: ['Plain', 'Rich'], optionLabels: { Plain: 'Plain lines', Rich: 'Cards with icons and details' }, default: 'Plain', drawing: 'sections', hint: 'Cards show an icon and a summary on each row, with steps, chips and the product’s photo inside.' },
       // A bar at the foot of the window once Add to cart has scrolled out of view.
       { key: 'stickyBar', label: 'Add to cart bar on scroll', type: 'toggle', drawing: 'sections', hint: 'Once Add to cart scrolls out of view, a bar at the foot of the window keeps the price and the button.' },
     ],
@@ -1083,6 +1085,7 @@ export const COLLAPSIBLE_SOURCES: Readonly<Record<string, string>> = {
   specs: 'Specifications (from the product)',
   fitment: 'Vehicle compatibility table',
   warranty: 'Warranty (from the product)',
+  quality: 'Quality badges (from the product)',
   'delivery-returns': 'Delivery and returns (the text below)',
   custom: 'The text below',
 }
@@ -1096,7 +1099,7 @@ const PART_SOURCE_LABELS: Readonly<Record<string, string>> = { specs: 'Part spec
  * a supplement's), specifications and a warranty (a store whose products carry them: a
  * part's, a sofa's dimensions and materials).
  */
-const COLLAPSIBLE_SOURCE_NEEDS: Readonly<Record<string, StoreNeed>> = { fit: 'sizes', facts: 'facts', specs: 'specs', fitment: 'parts', warranty: 'specs' }
+const COLLAPSIBLE_SOURCE_NEEDS: Readonly<Record<string, StoreNeed>> = { fit: 'sizes', facts: 'facts', specs: 'specs', fitment: 'parts', warranty: 'specs', quality: 'facts' }
 /** How a product page lays out its purchase options. */
 export const PURCHASE_OPTION_STYLES = ['Cards', 'Radio buttons', 'Dropdown'] as const
 export type PurchaseOptionStyle = (typeof PURCHASE_OPTION_STYLES)[number]
@@ -1222,7 +1225,7 @@ export const blockCatalog: ThemeBlockDef[] = [
       { key: 'title', label: 'Title', type: 'text' },
       { key: 'source', label: 'Content', type: 'select', options: Object.keys(COLLAPSIBLE_SOURCES), optionLabels: COLLAPSIBLE_SOURCES, optionLabelsFor: { parts: PART_SOURCE_LABELS }, optionRequires: COLLAPSIBLE_SOURCE_NEEDS },
       // A row filled from the product (its facts, a part's rows, a sofa's specifications) takes no text.
-      { key: 'text', label: 'Text', type: 'textarea', hideWhen: { key: 'source', values: ['facts', 'specs', 'fitment', 'warranty'] } },
+      { key: 'text', label: 'Text', type: 'textarea', hideWhen: { key: 'source', values: ['facts', 'specs', 'fitment', 'warranty', 'quality'] } },
       { key: 'open', label: 'Open when the page loads', type: 'toggle' },
       // A row about the plans ("How subscriptions work"), left off a product no plan offers.
       { key: 'plansOnly', label: 'Only on products sold on a plan', type: 'toggle', requires: 'subscriptions', hint: 'Hidden on a product that no subscription plan offers.' },

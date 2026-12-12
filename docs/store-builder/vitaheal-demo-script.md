@@ -2,11 +2,14 @@
 
 For a sales person showing the Vitaheal (demo) store to a prospect. It follows the film
 (`npm run demo:video` makes `output/demo-video/vitaheal-demo.mp4`), so you can play the film or
-do the same steps live. About 10 minutes live, three and a half minutes as a film. The film
-(`scripts/demo-video/films/vitaheal-demo.mjs`) shows steps 1 to 7 and 10 to 13. Steps 8 (the plan
-with delivery options), 9 (fulfilment) and 14 (the theme library) are live only: those scenes were
-in master's earlier recorder (`record.mjs`, now deleted) and have not been added to this film. In
-step 2 the film does not change the format or open Supplement facts; do those live.
+do the same steps live. About 10 minutes live, four and a half minutes as a film. The film
+(`scripts/demo-video/films/vitaheal-demo.mjs`, re-recorded on 2026-12-11) shows steps 1 to 7 and 10
+to 13: the home page with the campaign countdown, Unwind's rows under the buy box (How to use as
+steps, the plans as cards) and its storytelling sections, and the plan added from the bar at the foot
+of the window. Steps 8 (the plan with delivery options), 9 (fulfilment) and
+14 (the theme library) are live only: those scenes were in master's earlier recorder (`record.mjs`,
+now deleted) and have not been added to this film. In step 2 the film does not change the format or
+open Supplement facts; do those live.
 
 Shorter films show one feature each. Run `npm run build`, then
 `npm run demo:film -- --film=<name>` to make `output/demo-video/<name>.mp4`:
@@ -101,7 +104,7 @@ recommendations.
 | # | Where | Do | Say |
 |---|---|---|---|
 | 1 | Store, home | Scroll the home page: the hero with its **Made in Sweden** badge and three figures, the promises scrolling under it, the **Shop by goal** carousel (five goals), the range (twelve products), **The Vitaheal promise**, the **Winter wellness week** band counting down (press **Copy** beside the code), the figures and three customers' words. Press **Shop** in the menu, then **Sleep**, then **Unwind**. | "This is the brand's own store: its colours, its photos, prices in US dollars. A Swedish brand selling in the US, so the badge says Made in Sweden. The hero gives three facts a shopper cares about: what a plan saves, free shipping on every order, and 30 days to try Unwind. The running campaign has its own band with the time left, taken from the campaign's dates, so it goes when the campaign ends. The menu opens by goal." |
-| 2 | Store, product | Point at the stars and the badges under the title. Press **Can**, then **Bag** again: the price and every plan follow. Point at the three purchase options and the line under them (**Subscription terms**, **My subscriptions**). Scroll down, open **Supplement facts**, then keep scrolling: **Unwind, explained**, **Why Unwind**, **What's in Unwind** (a card per ingredient), **How Vitaheal compares**, the figures, the reviews and the questions. The bar at the foot of the window keeps the price and **Add subscription to cart**: press it, then **View cart** at the top. | "A supplement page has to say what is in it and how to take it: the facts panel, the other ingredients, how to use it, the warnings and a few questions, with the FDA statement under them. Under the buy box the page tells the product's story the way a supplement brand does: what it is, why it, what is in a serving, how the store compares and what customers say. Each part is a section the merchant moves, hides or adds in the theme builder, and each reads the product, so every product's page differs." |
+| 2 | Store, product | Point at the stars and the badges under the title. Press **Can**, then **Bag** again: the price and every plan follow. Point at the three purchase options and the line under them (**Subscription terms**, **My subscriptions**). Scroll down: each row under the buy box says what it holds before it opens. Open **Supplement facts**, **How to use** (steps beside the photo) and **How subscriptions work** (the plans as cards), then keep scrolling: **Unwind, explained**, **Why Unwind**, **What's in Unwind** (a card per ingredient), **How Vitaheal compares**, the figures, the reviews and the questions. The bar at the foot of the window keeps the price and **Add subscription to cart**: press it, then **View cart** at the top. | "A supplement page has to say what is in it and how to take it: the facts panel, the other ingredients, how to use it, the warnings and a few questions, with the FDA statement under them. Under the buy box the page tells the product's story the way a supplement brand does: what it is, why it, what is in a serving, how the store compares and what customers say. Each part is a section the merchant moves, hides or adds in the theme builder, and each reads the product, so every product's page differs." |
 | 3 | Store, cart | Type `WINTER15` in **Discount code**, press **Apply**. | "The code is from the campaign in the bar at the top. It lowers the first order; later deliveries stay at the plan's price, and the cart says so." |
 | 4 | Store, checkout | Press **Checkout**. Tick the agreement, which has the **Subscription terms** under it. Press **Pay**. | "Checkout is in US dollars, with card, Apple Pay and Google Pay. The details are filled in for the demo: Ava Brown in San Francisco." |
 | 5 | Store, account | On the confirmation press **Manage your subscription**. Under **Next deliveries** press **Skip** beside the first date, then **Skip this delivery**. | "Shoppers skip, pause or change plan on their own. On the 3-month supply they can cancel after the third delivery, and the card says when. No support ticket." |

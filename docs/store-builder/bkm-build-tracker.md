@@ -1040,7 +1040,9 @@ The fast track (`feature/commerce-fast-track`) was merged with master on
 - **Film:** `npm run demo:video` records the film `vitaheal-demo`
   (`scripts/demo-video/films/vitaheal-demo.mjs`, with `record-film.mjs`); `record.mjs` is gone.
   Master's later scenes (a plan with delivery options, fulfilment, the theme library with Aurora)
-  are not in it. The films were not recorded again after the merge, so they show the classic look.
+  are not in it. Re-recorded on 2026-12-11 on the sections drawing: it now opens on the home page
+  with the campaign countdown, and Unwind's page shows the storytelling sections and adds the plan
+  from the bar at the foot of the window.
 
 ## Requirements
 
@@ -1088,7 +1090,7 @@ The fast track (`feature/commerce-fast-track`) was merged with master on
 | T40 | Payment icons | S5 | not started | |
 | T41 | Delivery estimator | S10 | not started | |
 | T42 | Guarantee callout | S5 | not started | |
-| T43 | Buy-box accordions | S5 | partial | 2026-12-07: rows under the buy box on Vitaheal: description, Supplement facts, Other ingredients, How to use, Warnings, FAQ, from the product's own fields, with the FDA statement under them. Since the merge with master (2026-12-08), on the sections drawing: Description, the facts ("Supplement facts", or "Product facts" without a panel), Other ingredients, How to use, How subscriptions work (only on a product sold on a plan), Warnings, FAQ, Shipping and returns. Open: rows a merchant arranges in the classic builder |
+| T43 | Buy-box accordions | S5 | partial | 2026-12-07: rows under the buy box on Vitaheal: description, Supplement facts, Other ingredients, How to use, Warnings, FAQ, from the product's own fields, with the FDA statement under them. Since the merge with master (2026-12-08), on the sections drawing: Description, the facts ("Supplement facts", or "Product facts" without a panel), Other ingredients, How to use, How subscriptions work (only on a product sold on a plan), Warnings, FAQ, Shipping and returns. Open: rows a merchant arranges in the classic builder. 2026-12-11: `rowStyle: 'Rich'` (Vitaheal): one card, an icon and a summary on each row, the serving as two figures, ingredients as chips, how to use as steps beside the product's photo, the plans as cards in How subscriptions work, warnings in a panel, the FAQ question by question, and a Quality and testing row (each badge with what it means) |
 | T44 | Add-on offer | S5 | not started | |
 | T45 | Sticky add-to-cart bar | S6 | done | 2026-12-11: the product-detail section's `stickyBar`: once Add to cart scrolls out of view, a bar at the foot of the window with the photo, the choice and plan, the price and the same button; the chat launcher rises above it. On for Vitaheal |
 | T46 | USP marquee | S3 | done | 2026-12-11: the `marquee` section ("Scrolling text"): phrases from `marquee-item` blocks on a tinted band or in the button colour, paused on hover and focus, still for reduced motion. On every Vitaheal product page, and under the home page's banner. Open: logos in the strip (T25) |

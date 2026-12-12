@@ -361,7 +361,7 @@ test('the builder offers a classic theme the kinds it draws, and the sections dr
   assert.deepEqual(keys('product-detail', undefined, 'product'), ['galleryLayout', 'showReviews'])
   // Opening on the lowest-priced choice, a quantity stepper, a stock line and the bar at the foot of the window are the
   // sections buy box's (Vitaheal).
-  assert.deepEqual(keys('product-detail', 'sections', 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
+  assert.deepEqual(keys('product-detail', 'sections', 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'rowStyle', 'stickyBar'])
   // Their labels alone do not say what they do: each carries a hint under its switch in the builder.
   const hint = (key: string) => getSectionDef('product-detail')!.fields.find((f) => f.key === key)!.hint
   assert.equal(hint('preselectVariant'), 'The page opens with the cheapest variant already chosen.')
@@ -416,8 +416,8 @@ test('the builder offers what the store sells: a clothing store no vehicle setti
 
   const keys = (kind: string, facts: typeof northfold, template: 'home' | 'product' = 'home') =>
     fieldsFor(getSectionDef(kind)!.fields, 'sections', template, facts).map((f) => f.key)
-  assert.deepEqual(keys('product-detail', northfold, 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
-  assert.deepEqual(keys('product-detail', torqline, 'product'), ['galleryLayout', 'imageRatio', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
+  assert.deepEqual(keys('product-detail', northfold, 'product'), ['galleryLayout', 'imageRatio', 'sizeGuide', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'rowStyle', 'stickyBar'])
+  assert.deepEqual(keys('product-detail', torqline, 'product'), ['galleryLayout', 'imageRatio', 'fitment', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'rowStyle', 'stickyBar'])
   assert.deepEqual(keys('featured-products', northfold), ['eyebrow', 'title', 'accentWords', 'collection', 'productCount', 'layout'])
   assert.deepEqual(keys('featured-products', torqline), ['eyebrow', 'title', 'accentWords', 'collection', 'productCount', 'layout', 'vehicle'])
 
@@ -441,8 +441,8 @@ test('the builder offers what the store sells: a clothing store no vehicle setti
   assert.equal(sofa({ specs: [{ label: 'Width', value: '84 in' }] }), true)
   assert.equal(sofa({ warranty: '5-year frame warranty' }), true)
   assert.equal(sofa({ specs: [], warranty: '  ' }), false)
-  // A table of the product's facts, to a store whose products carry one (a supplements store).
-  assert.deepEqual(sources({ parts: false, sizes: false, facts: true } as typeof northfold), ['description', 'fabric-care', 'facts', 'delivery-returns', 'custom'])
+  // A table of the product's facts, and its quality badges (2026-12-11), to a store whose products carry a facts panel (a supplements store).
+  assert.deepEqual(sources({ parts: false, sizes: false, facts: true } as typeof northfold), ['description', 'fabric-care', 'facts', 'quality', 'delivery-returns', 'custom'])
   // "Only on products sold on a plan", to a store with subscription plans, on either drawing.
   const rowKeys = (facts: typeof northfold, drawing?: 'sections') => fieldsFor(getBlockDef('collapsible-row')!.fields, drawing, 'product', facts).map((f) => f.key)
   assert.deepEqual(rowKeys(northfold, 'sections'), ['title', 'source', 'text', 'open'])
@@ -453,7 +453,7 @@ test('the builder offers what the store sells: a clothing store no vehicle setti
   assert.equal(getBlockDef('collapsible-row')!.fields.find((f) => f.key === 'plansOnly')!.label, 'Only on products sold on a plan')
   assert.equal(createBlock('collapsible-row').settings.plansOnly, undefined, 'a new row shows on every product')
   // Told nothing, the builder offers neither.
-  assert.deepEqual(fieldsFor(getSectionDef('product-detail')!.fields, 'sections', 'product').map((f) => f.key), ['galleryLayout', 'imageRatio', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'stickyBar'])
+  assert.deepEqual(fieldsFor(getSectionDef('product-detail')!.fields, 'sections', 'product').map((f) => f.key), ['galleryLayout', 'imageRatio', 'preselectVariant', 'quantity', 'stockLine', 'showReviews', 'rowStyle', 'stickyBar'])
 })
 
 test('Aurora’s options are the sections drawing’s: a classic theme’s header, banner and footer are offered what they always were', () => {
@@ -626,7 +626,8 @@ test('a select shows what the storefront draws: its value, else its default when
     'home footer.layout': 'Standard',
     'product featured-products.layout': 'Grid',
     'product footer.layout': 'Standard',
-    // The storytelling sections under the buy box (2026-12-11).
+    // The storytelling sections under the buy box (2026-12-11), and its rows drawn rich.
+    'product product-detail.rowStyle': 'Rich',
     'product marquee.style': 'Solid',
     'product product-story.imageSide': 'Left',
     'product benefit-pillars.source': 'Product',

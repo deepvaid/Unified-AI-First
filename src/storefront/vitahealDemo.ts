@@ -235,10 +235,11 @@ type VitahealBadge = 'vegan' | 'third-party-tested' | 'made-in-sweden' | 'no-add
  * Generic words only: no certifier's name or mark.
  */
 export const VITAHEAL_CLAIM_BADGES: (ClaimBadge & { id: VitahealBadge })[] = [
-  { id: 'vegan', label: 'Vegan', href: '/page/quality#vegan' },
-  { id: 'third-party-tested', label: 'Third-party tested', href: '/page/quality#third-party-tested' },
-  { id: 'made-in-sweden', label: 'Made in Sweden', href: '/page/quality#made-in-sweden' },
-  { id: 'no-added-sugar', label: 'No added sugar', href: '/page/quality#no-added-sugar' },
+  // Each note is the quality page's own words for the claim, shortened to a line (the product page's Quality and testing row).
+  { id: 'vegan', label: 'Vegan', href: '/page/quality#vegan', note: 'Nothing from animals, capsules included.' },
+  { id: 'third-party-tested', label: 'Third-party tested', href: '/page/quality#third-party-tested', note: 'An independent laboratory tests a sample of every batch for what the label says, heavy metals and microbes.' },
+  { id: 'made-in-sweden', label: 'Made in Sweden', href: '/page/quality#made-in-sweden', note: 'Blended, filled and packed in Sweden, then shipped from our US warehouse.' },
+  { id: 'no-added-sugar', label: 'No added sugar', href: '/page/quality#no-added-sugar', note: 'No sugar or syrup added; where it tastes sweet, it is sweetened with stevia leaf extract.' },
 ]
 
 /** The statement a US store prints under a supplement's facts and in its footer (21 CFR 101.93). */
@@ -2362,6 +2363,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         stockLine: true,
         // Once Add to cart scrolls away, a bar at the foot of the window keeps it.
         stickyBar: true,
+        // The rows as one card: an icon and a summary on each, steps, chips, plan cards and the photo inside (2026-12-11).
+        rowStyle: 'Rich',
       }, 'vitaheal-product-detail'),
       blocks: [
         // How the store's plans are offered. The 3-month supply stays preselected (it is the
@@ -2380,6 +2383,8 @@ export const VITAHEAL_THEME_TEMPLATES: Record<TemplateType, ThemeSection[]> = {
         // No title of their own: each row is named for what it shows ("Supplement facts", "How to use").
         row('facts', { title: '', source: 'facts' }),
         row('ingredients', { title: '', source: 'ingredients' }),
+        // The product's claim badges, each with what it means, linking to the Quality and testing page.
+        row('quality', { title: '', source: 'quality' }),
         row('directions', { title: '', source: 'directions' }),
         // Only on a product sold on a plan: Nasal Strips and Balance are bought once.
         row('subscription', { title: 'How subscriptions work', source: 'custom', text: SUBSCRIPTION_ROW, plansOnly: true }),
