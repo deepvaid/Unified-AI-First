@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'b2b-companies-and-documents',
+    date: '2026-12-12',
+    title: 'B2B: documents with a trade application, an application number, and Companies',
+    body: 'A business applying for a trade account now attaches the documents the store asks for (Vitaheal requires a resale certificate), gets an application number, and keeps a link to a page that always shows where the application stands. Your team sees the documents on the application and can ask for a new one, which the applicant sends with their answer. Approving an application now creates a company under Commerce › B2B › Companies, with the applicant as its first buyer. When someone else from the same business applies, the application says which company it matches and you approve them as another buyer of it, so one business stays one company. Open application TA-1006 on Vitaheal to try it. Trade applications this browser saved before today are not read again, so every store starts from its seeded ones.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'vitaheal-rich-rows',
     date: '2026-12-11',
     title: 'Vitaheal’s product details: icons, summaries, steps and plan cards',

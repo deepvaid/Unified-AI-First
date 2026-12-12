@@ -951,6 +951,39 @@ question is open with Product.
   (Slice D uses store-wide trade-only access instead).
 - **Walkthrough:** "Trade accounts" in [vitaheal-demo-script.md](vitaheal-demo-script.md).
 
+#### B2B signup and approval, after the 11 Dec call with Product (2026-12-12)
+
+Built on branch `feature/b2b-company-accounts`, against the PRD "B2B Buyer Registration and Account
+Approval Process for Maropost Commerce Cloud" and what Product asked for on the call. This takes
+**document upload** and **company accounts with several buyers** off the "Not built" list above, as
+far as described here.
+
+- **Documents.** A store chooses which documents its form asks for (resale or tax-exemption
+  certificate, business licence), each optional or required (store editor › Trade accounts). Vitaheal
+  requires the certificate; Torqline and Hallonvik ask for it as optional. The applicant attaches a
+  PDF, JPG or PNG of up to 10 MB. The team sees the documents on the application and on the company.
+  Review is per account, not per document: to get another file the team uses Request info, and the
+  applicant sends a new one with the answer, which takes the place of the earlier one.
+- **Application number and status link.** Each application has a number per store ("TA-1007"); every
+  re-application gets a new one. After sending, the applicant is told the number and how many working
+  days the store usually takes (a store setting), and is given `/trade/applications/:id`, which shows
+  where it stands. Signed in as the applicant it has the question, reply, upload and withdraw; anyone
+  else sees the number, status and dates only.
+- **Companies.** Approving an application creates a company (Commerce › B2B › Companies) with the
+  applicant as its first buyer, and the contact is made then, not before. A rejection makes neither.
+  When an open application has the tax ID, or else the legal or trading name, of a company the store
+  already has, the queue and the application say so, and the approve dialog offers "Add as a buyer
+  of …" (the default; the buyer takes the company's customer group) or "Create a new company". The
+  company's page lists its buyers, anyone waiting to join, the documents its buyers sent and the
+  history of their applications. The public form never shows which companies are registered.
+- **How it is kept.** A company is read from the approved applications (`src/b2b/companies.ts`), so
+  it has no storage of its own. Only a document's name, type and size are kept, never the file.
+- **Still not built:** emails; automatic approval; a decision deadline or expiry for an unanswered
+  application; more than one level of approval; editing a company, buyer roles and invitations;
+  credit limits and payment terms (Product's next phase, for the candy wholesaler); permission checks
+  on these pages. For production: the status link needs a signed token (here the id is enough), and
+  uploaded files need storage, a virus scan and a retention rule.
+
 ### Health and supplements theme notes (2026-12-07)
 
 The theme page's must-haves on the Vitaheal store (branch `feature/commerce-fast-track`, slice T of
