@@ -50,6 +50,8 @@ export interface ClaimBadge {
   label: string
   /** Its section of the store's quality page: "/page/quality#vegan". */
   href: string
+  /** What the claim means, in one line, as the quality page says it (the product page's Quality and testing row). */
+  note?: string
 }
 
 /** A product's star rating. */

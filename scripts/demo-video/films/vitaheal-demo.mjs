@@ -1,14 +1,18 @@
 /**
- * The sales film of the Vitaheal (demo) store: a shopper subscribes with a campaign code, manages
- * the subscription and asks the store's assistant; the merchant sees the order, runs a campaign,
+ * The sales film of the Vitaheal (demo) store: the home page with its running campaign counting
+ * down, a product page that tells the product's story (the storytelling sections, 2026-12-11), a
+ * shopper who subscribes from the bar at the foot of the window with a campaign code, manages the
+ * subscription and asks the store's assistant; the merchant sees the order, runs a campaign,
  * connects Merchandising, and a new synonym reaches the store at once. Steps 1 to 11 of
- * docs/store-builder/vitaheal-demo-script.md, in one tab. About three and a half minutes.
+ * docs/store-builder/vitaheal-demo-script.md, in one tab, on the sections drawing (re-recorded
+ * 2026-12-11; the earlier take showed the classic look). About four minutes.
  * `npm run demo:video` (builds the app first).
  */
 export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, caption, card, click, type, moveTo, go, scrollTo, text, startFilming }) {
   const STORE = `/accounts/${ACCOUNT}/sales_channels/vitaheal-demo`
   const SHOP = `${STORE}/storefront`
-  const searchBox = () => page.locator('.sf-search input')
+  // The header's search field (the sections drawing draws one for each width; the one on screen).
+  const searchBox = () => page.getByLabel('Search the store').filter({ visible: true }).first()
 
   /** Waits until the window has stopped scrolling (a smooth scroll ends at its own pace). */
   const settle = () => page.evaluate(() => new Promise((resolve) => {
@@ -71,30 +75,85 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await caption('Shopper', 'A store that looks like the brand')
       await page.mouse.move(WIDTH / 2, HEIGHT / 2)
       await pause(2200)
-      await scrollTo(780, 2400)
-      await scrollTo(1650, 2400)
-      await scrollTo(0, 1400)
-      await click(page.locator('.sf-nav a', { hasText: /^Sleep$/ }), 2200)
-      // Unwind itself, not the Unwind Starter Kit beside it. Its page opens without the home page's caption.
-      const unwind = page.locator('.sf-card').filter({ has: page.getByText('Unwind', { exact: true }) }).first()
-      await moveTo(unwind)
+      // The store's promises scroll under the banner; then its goals and range.
+      await show(page.locator('.sfm'), 1800)
+      await scrollTo(1500, 2200)
+      await show(page.locator('.sfbp'), 2200)
+      // The running campaign, counting down to its end, with its code one click away.
       await caption('Shopper', '')
-      await click(unwind, 900)
+      await show(page.locator('.sfcb'), 300)
+      await caption('Shopper', 'The running campaign counts down, its code one click away')
+      await pause(1600)
+      await click(page.locator('.sfcb__code'), 2400)
+      await caption('Shopper', 'The store’s figures, and its customers in their own words')
+      await show(page.locator('.sft'), 2200)
+      await show(page.locator('.sfq'), 2600)
+      await caption('Shopper', '')
+      await scrollTo(0, 1400)
+      // Into the Sleep goal from the carousel of goals.
+      const sleep = page.locator('section', { hasText: 'Shop by goal' }).locator('a[href$="/collections/sleep"]').first()
+      await show(sleep, 600)
+      await click(sleep, 2000)
+      // Unwind itself, not the Unwind Starter Kit beside it. Its page opens without the home page's caption.
+      const unwind = page.locator('article').filter({ has: page.getByText('Unwind', { exact: true }) }).first()
+      await show(unwind, 400)
+      await moveTo(unwind)
+      await click(unwind.getByRole('link', { name: 'Unwind', exact: true }).first(), 900)
     }],
 
-    ['Subscribe with a campaign code', async () => {
+    ['Subscribe and save', async () => {
+      await page.locator('.sf-plan').first().waitFor()
       await caption('Shopper', 'Subscribe and save: the shopper picks a plan')
       // The plans to the middle of the screen, so the caption never covers the one being pressed.
       await show(page.locator('.sf-plan').nth(1), 700)
       await click(page.locator('.sf-plan').nth(1), 1300)
       await click(page.locator('.sf-plan').nth(0), 1300)
-      await click(page.locator('.sf-pdp__add'), 1400)
+    }],
+
+    ['The details', async () => {
+      // The rows under the buy box, drawn rich: each says what it holds before it opens.
       await caption('Shopper', '')
-      await click(page.getByRole('link', { name: /View cart/ }), 0)
-      await page.locator('#sf-cart-code').waitFor()
+      await show(page.locator('.sf-rows'), 300)
+      await caption('Shopper', 'Every detail in a row that says what it holds')
+      await pause(2200)
+      const howTo = page.locator('.sf-row__summary', { hasText: 'How to use' })
+      await click(howTo, 2400)
+      const plans = page.locator('.sf-row__summary', { hasText: 'How subscriptions work' })
+      await show(plans, 300)
+      await caption('Shopper', 'How to use it in steps, and the plans side by side')
+      await click(plans, 3000)
+    }],
+
+    ['The product’s story', async () => {
+      await caption('Shopper', '')
+      await show(page.locator('.sfp'), 300)
+      await caption('Shopper', 'Under the buy box, the product tells its own story')
+      await pause(2600)
+      await show(page.locator('.sfbp'), 2400)
+      await caption('Shopper', 'What is in every serving, read off the label')
+      await show(page.locator('.sfg'), 2800)
+      await caption('Shopper', 'How the store compares, point by point')
+      await show(page.locator('.sfc'), 3000)
+      await caption('Shopper', 'The product’s reviews, and the store’s questions answered')
+      await show(page.locator('.sfq'), 2400)
+      const question = page.locator('.sff__question').first()
+      await show(question, 600)
+      await click(question, 2600)
+      // The bar at the foot of the window has kept the plan and the price all along.
+      await caption('Shopper', 'Add to cart stays at hand, with the plan the shopper chose')
+      const add = page.locator('.sf-pm-bar__add')
+      await moveTo(add)
+      await pause(1400)
+      await click(add, 1600)
+    }],
+
+    ['Subscribe with a campaign code', async () => {
+      await caption('Shopper', '')
+      await click(page.getByRole('link', { name: /^Cart/ }).first(), 0)
+      await page.getByLabel('Discount code').waitFor()
       await pause(500)
       await caption('Shopper', 'A campaign code takes 15% off the first order')
-      await type(page.locator('#sf-cart-code'), 'WINTER15', 300)
+      await type(page.getByLabel('Discount code'), 'WINTER15', 300)
       // Applied with Enter: Apply turns into Remove, and a pointer resting there would look as if it pressed it.
       await page.keyboard.press('Enter')
       await pointAt(page.locator('.sf-cart__discount dd'))
@@ -185,7 +244,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await pause(1200)
       await click(connect, 600)
       await text('Search and recommendations are live on this store').waitFor()
-      await caption('Merchant', 'Nine products synced: search and recommendations are on')
+      await caption('Merchant', 'Seventeen products synced: search and recommendations are on')
       await pause(3800)
     }],
 
@@ -195,7 +254,8 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await page.keyboard.press('Enter')
       await pause(3600)
       await caption('Shopper', '“tired” finds energy and focus, through a synonym')
-      await type(page.locator('.sf-results__form input'), 'tired')
+      // The results page's own field, named "Search again" once it holds a search.
+      await type(page.getByLabel('Search again'), 'tired')
       await page.keyboard.press('Enter')
       await pause(3800)
       const related = page.locator('#sf-pdp-related')

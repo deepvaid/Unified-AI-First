@@ -179,7 +179,8 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`
 
 // ── What is drawn over the page: the pointer, the caption, the title card ──────
 // Runs in every document, before the app. The caption and card survive a reload.
-// A caption is one line up to 1,180px wide (a fixed box at left: 50% would otherwise wrap at
+// A caption sits above a product page's Add to cart bar while it shows (--sf-bottom-bar, as the
+// store's chat button does). A caption is one line up to 1,180px wide (a fixed box at left: 50% would otherwise wrap at
 // half the page), and the pointer hides behind a card.
 function overlay() {
   const css = `
@@ -188,7 +189,7 @@ function overlay() {
     #dv-ring { position: fixed; z-index: 2147483646; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid #2f7ef5; opacity: 0; pointer-events: none; }
     #dv-ring.is-on { animation: dv-ring .5s ease-out; }
     @keyframes dv-ring { from { opacity: .9; transform: scale(.35); } to { opacity: 0; transform: scale(1.25); } }
-    #dv-caption { position: fixed; left: 50%; bottom: 34px; z-index: 2147483645; transform: translate(-50%, 16px); width: max-content; max-width: 1180px; display: flex; align-items: center; gap: 14px; padding: 14px 24px 14px 14px; border-radius: 999px; background: rgba(13, 22, 48, .94); color: #fff; font: 600 25px/1.25 Figtree, Inter, system-ui, sans-serif; box-shadow: 0 10px 34px rgba(0, 0, 0, .28); opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .35s ease; }
+    #dv-caption { position: fixed; left: 50%; bottom: calc(34px + var(--sf-bottom-bar, 0px)); z-index: 2147483645; transform: translate(-50%, 16px); width: max-content; max-width: 1180px; display: flex; align-items: center; gap: 14px; padding: 14px 24px 14px 14px; border-radius: 999px; background: rgba(13, 22, 48, .94); color: #fff; font: 600 25px/1.25 Figtree, Inter, system-ui, sans-serif; box-shadow: 0 10px 34px rgba(0, 0, 0, .28); opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .35s ease, bottom .25s ease; }
     #dv-caption.is-on { opacity: 1; transform: translate(-50%, 0); }
     #dv-who { flex: none; padding: 6px 14px; border-radius: 999px; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; background: #fff; color: #0d1630; }
     #dv-who[data-who="Merchant"] { background: #8fd3ff; }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import {
   VITAHEAL_BLOG_SEO, VITAHEAL_CHANNEL, VITAHEAL_CHANNEL_ID, VITAHEAL_CHATBOT, VITAHEAL_CHROME, VITAHEAL_COLLECTIONS, VITAHEAL_CONTENT, VITAHEAL_MENUS, VITAHEAL_PHOTOS,
-  VITAHEAL_PLANS, VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealProducts,
+  VITAHEAL_CLAIM_BADGES, VITAHEAL_PLANS, VITAHEAL_THEME_STYLES, VITAHEAL_THEME_TEMPLATES, vitahealProducts,
 } from '../../src/storefront/vitahealDemo.ts'
 import { productRows } from '../../src/storefront/productPage.ts'
 import { onBrandColor, purchaseOptionsSettings, themeFonts } from '../../src/storefront/themeSections.ts'
@@ -477,13 +477,14 @@ test('the product page: the plans, then the description open and the label\'s ro
   const detail = sectionOf('vitaheal-product-detail')
   assert.deepEqual(detail.settings, {
     galleryLayout: 'Thumbnails', imageRatio: 'Square', sizeGuide: false, fitment: false, showReviews: true,
-    preselectVariant: true, quantity: true, stockLine: true, stickyBar: true,
+    preselectVariant: true, quantity: true, stockLine: true, stickyBar: true, rowStyle: 'Rich',
   })
   assert.deepEqual(detail.blocks!.map((b) => [b.kind, b.settings.title ?? '', b.settings.source ?? '', b.settings.open ?? '']), [
     ['purchase-options', '', '', ''],
     ['collapsible-row', 'Description', 'description', true],
     ['collapsible-row', '', 'facts', false],
     ['collapsible-row', '', 'ingredients', false],
+    ['collapsible-row', '', 'quality', false],
     ['collapsible-row', '', 'directions', false],
     ['collapsible-row', 'How subscriptions work', 'custom', false],
     ['collapsible-row', '', 'warnings', false],
@@ -492,8 +493,11 @@ test('the product page: the plans, then the description open and the label\'s ro
   ])
   assert.equal(detail.blocks![1]!.id, 'vitaheal-row-description')
   const unwind = vitahealProducts()[0]!
-  const rows = productRows(detail.blocks, unwind, { sizeGuide: false, hasPlans: true })
-  assert.deepEqual(rows.map((r) => r.title), ['Description', 'Supplement facts', 'Other ingredients', 'How to use', 'How subscriptions work', 'Warnings', 'FAQ', 'Shipping and returns'])
+  const rows = productRows(detail.blocks, unwind, { sizeGuide: false, hasPlans: true, badges: VITAHEAL_CLAIM_BADGES })
+  assert.deepEqual(rows.map((r) => r.title), ['Description', 'Supplement facts', 'Other ingredients', 'Quality and testing', 'How to use', 'How subscriptions work', 'Warnings', 'FAQ', 'Shipping and returns'])
+  // Quality and testing: Unwind's four badges, each with what it means, as the quality page says it.
+  assert.deepEqual(rows[3]!.badges.map((b) => [b.label, !!b.note]), [['Vegan', true], ['Third-party tested', true], ['Made in Sweden', true], ['No added sugar', true]])
+  assert.equal(productRows(detail.blocks, unwind, { sizeGuide: false, hasPlans: true }).some((r) => r.source === 'quality'), false, 'without the store\'s badges the row is left out')
   assert.ok(rows[1]!.supplementFacts)
   // Nasal Strips is not a supplement: its facts are a table, "Product facts".
   const strips = productRows(detail.blocks, byName('Nasal Strips'), { sizeGuide: false, hasPlans: false })

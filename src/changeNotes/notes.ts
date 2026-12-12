@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'vitaheal-rich-rows',
+    date: '2026-12-11',
+    title: 'Vitaheal’s product details: icons, summaries, steps and plan cards',
+    body: 'The rows under a Vitaheal product’s buy box are now one card, each row with an icon and a line on what it holds before it is opened. Inside, the serving is two figures over the supplement facts, other ingredients are chips, how to use it is numbered steps beside the product’s photo, the subscription row shows the product’s plans as cards, warnings sit in a panel and the FAQ opens question by question. A new Quality and testing row says what each badge on the product means. The photos stay in view beside them. It is the product page’s “Rows under the buy box” setting in the theme builder.',
+    area: 'Storefront',
+    to: { name: 'StorefrontProduct', params: { channelId: 'vitaheal-demo', handle: 'unwind-2001' } },
+  },
+  {
     id: 'vitaheal-home-storytelling',
     date: '2026-12-11',
     title: 'Vitaheal’s home page: a campaign countdown, the store’s figures and customer quotes',

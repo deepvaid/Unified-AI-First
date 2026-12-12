@@ -42,8 +42,12 @@ const VERSION = '2.0'
  * product's story and benefits, and the product page's scrolling strip, story, benefit pillars,
  * ingredient cards, comparison, figures, reviews, FAQ and bar at the foot of the window reach a
  * browser at seeds 1 to 4. A browser at seed 4 was in dollars already, so its history stays.
+ *
+ * 6 the same day, once seed 5 was live: the rows under the buy box drawn rich (rowStyle), a
+ * Quality and testing row, and each claim badge's meaning (chrome.claimBadges[].note) reach a
+ * browser at seeds 1 to 5.
  */
-const SEED_VERSION = 5
+const SEED_VERSION = 6
 /** The seed from which the store sells in US dollars; seeds 1 and 2 sold in kronor. */
 const MARKET_CHANGED_AT = 3
 const HOME_DOMAIN = VITAHEAL_CHANNEL.webStore!.domain

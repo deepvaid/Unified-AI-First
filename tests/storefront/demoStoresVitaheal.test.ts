@@ -100,6 +100,9 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // products, chrome, menus, content, plans, campaigns, merchandising, styles and the other templates
 // were unchanged: the home page gained the scrolling strip, the promise as benefit pillars (the icon
 // row went), the campaign countdown, the figures and three quotes.
+// Later that day (seed version 6) `chrome` and `theme.templates.product` were taken again the same way,
+// after checking that nothing else moved and that `chrome` differed only in each claim badge's new
+// `note`: the product page's rows are drawn rich (`rowStyle`) and gained a Quality and testing row.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

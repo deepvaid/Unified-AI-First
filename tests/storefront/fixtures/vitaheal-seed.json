@@ -4568,7 +4568,8 @@
             "preselectVariant": true,
             "quantity": true,
             "stockLine": true,
-            "stickyBar": true
+            "stickyBar": true,
+            "rowStyle": "Rich"
           },
           "blocks": [
             {
@@ -4608,6 +4609,16 @@
               "settings": {
                 "title": "",
                 "source": "ingredients",
+                "text": "",
+                "open": false
+              }
+            },
+            {
+              "id": "vitaheal-row-quality",
+              "kind": "collapsible-row",
+              "settings": {
+                "title": "",
+                "source": "quality",
                 "text": "",
                 "open": false
               }
@@ -5355,22 +5366,26 @@
       {
         "id": "vegan",
         "label": "Vegan",
-        "href": "/page/quality#vegan"
+        "href": "/page/quality#vegan",
+        "note": "Nothing from animals, capsules included."
       },
       {
         "id": "third-party-tested",
         "label": "Third-party tested",
-        "href": "/page/quality#third-party-tested"
+        "href": "/page/quality#third-party-tested",
+        "note": "An independent laboratory tests a sample of every batch for what the label says, heavy metals and microbes."
       },
       {
         "id": "made-in-sweden",
         "label": "Made in Sweden",
-        "href": "/page/quality#made-in-sweden"
+        "href": "/page/quality#made-in-sweden",
+        "note": "Blended, filled and packed in Sweden, then shipped from our US warehouse."
       },
       {
         "id": "no-added-sugar",
         "label": "No added sugar",
-        "href": "/page/quality#no-added-sugar"
+        "href": "/page/quality#no-added-sugar",
+        "note": "No sugar or syrup added; where it tastes sweet, it is sweetened with stevia leaf extract."
       }
     ],
     "disclaimer": "These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease."

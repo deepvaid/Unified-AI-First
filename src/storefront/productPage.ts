@@ -13,7 +13,8 @@ import { hasPriceRange, lowestPrice } from './catalog.ts'
 import type { QueryValue } from './facets.ts'
 import { fitsVehicle, rowFits } from './fitment.ts'
 import type { Fitment, FitmentProduct, FitmentRow, Vehicle } from './fitment.ts'
-import type { FaqEntry, SupplementFacts } from './productContent.ts'
+import { claimBadgesFor } from './productContent.ts'
+import type { ClaimBadge, FaqEntry, SupplementFacts } from './productContent.ts'
 import { optionKey, optionKind, optionValuesOf, variantAvailable } from './variants.ts'
 import type { SellableVariant, VariantOption, VariantProduct, VariantSelection } from './variants.ts'
 
@@ -217,7 +218,7 @@ export function selectionFromQuery(query: Readonly<Record<string, unknown>>): Re
  */
 export type RowSource =
   | 'description' | 'fit' | 'fabric-care' | 'specs' | 'fitment' | 'warranty'
-  | 'facts' | 'ingredients' | 'directions' | 'warnings' | 'faq'
+  | 'facts' | 'ingredients' | 'directions' | 'warnings' | 'faq' | 'quality'
   | 'delivery-returns' | 'custom'
 
 /** A `collapsible-row` block of the product template's product-detail section. */
@@ -251,6 +252,8 @@ export interface RowProduct {
     warnings?: string
     /** Questions shoppers ask about it, answered. */
     faq?: FaqEntry[]
+    /** The store's claim badges that apply to it, by id. */
+    claimBadges?: string[]
   }
 }
 
@@ -285,6 +288,10 @@ export interface ProductRow {
   supplementFacts: SupplementFacts | null
   /** Questions and answers, trimmed: a supplement's FAQ. */
   faq: FaqEntry[]
+  /** The store's claim badges the product carries, each with what it means: the Quality and testing row. */
+  badges: ClaimBadge[]
+  /** A row shown only on a product sold on a plan ("How subscriptions work"): the rich style draws the plans in it. */
+  plans: boolean
 }
 
 const ROW_TITLES: Record<RowSource, string> = {
@@ -299,6 +306,7 @@ const ROW_TITLES: Record<RowSource, string> = {
   directions: 'How to use',
   warnings: 'Warnings',
   faq: 'FAQ',
+  quality: 'Quality and testing',
   'delivery-returns': 'Delivery and returns',
   custom: '',
 }
@@ -338,6 +346,9 @@ const SOURCE_WORDS: Record<string, RowSource> = {
   'how-to-use': 'directions',
   warnings: 'warnings',
   faq: 'faq',
+  quality: 'quality',
+  'quality-and-testing': 'quality',
+  badges: 'quality',
   'delivery-returns': 'delivery-returns',
   'delivery-and-returns': 'delivery-returns',
   'shipping-and-returns': 'delivery-returns',
@@ -414,7 +425,7 @@ function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
 export function productRows(
   blocks: readonly RowBlock[] | undefined,
   product: RowProduct,
-  opts: { sizeGuide: boolean; vehicle?: Vehicle | null; hasPlans?: boolean },
+  opts: { sizeGuide: boolean; vehicle?: Vehicle | null; hasPlans?: boolean; badges?: readonly ClaimBadge[] },
 ): ProductRow[] {
   const rows = (blocks ?? []).filter((block) => block.kind === 'collapsible-row')
   const wanted: RowBlock[] = rows.length ? rows : DEFAULT_ROWS
@@ -436,6 +447,8 @@ export function productRows(
       fitment: [],
       supplementFacts: null,
       faq: [],
+      badges: [],
+      plans: block.settings.plansOnly === true,
     }
     switch (source) {
       case 'description':
@@ -492,12 +505,117 @@ export function productRows(
       case 'faq':
         row.faq = faqOf(detail.faq)
         break
+      case 'quality':
+        row.badges = claimBadgesFor(opts.badges, detail.claimBadges)
+        break
       default:
         row.paragraphs = paragraphsOf(block.settings.text)
     }
     if (!row.title) return []
-    return row.paragraphs.length || row.facts.length || row.sizeGuide || row.specs.length || row.fitment.length || row.supplementFacts || row.faq.length ? [row] : []
+    return row.paragraphs.length || row.facts.length || row.sizeGuide || row.specs.length || row.fitment.length || row.supplementFacts || row.faq.length || row.badges.length ? [row] : []
   })
+}
+
+// ── Rows drawn rich (the product-detail section's `rowStyle: 'Rich'`) ──────────
+// Each row gets an icon and a line saying what it holds while it is closed, and its
+// body takes a richer form: a supplement's other ingredients as chips, how to use it as
+// numbered steps beside a photo, delivery and returns as lines with icons. The words are
+// the product's and the store's own; nothing here writes new claims.
+
+/** The icon (a Lucide name) a row of each source shows. */
+export const ROW_ICONS: Readonly<Record<RowSource, string>> = {
+  description: 'file-text',
+  fit: 'ruler',
+  'fabric-care': 'shirt',
+  specs: 'list',
+  fitment: 'car-front',
+  warranty: 'shield-check',
+  facts: 'clipboard-list',
+  ingredients: 'leaf',
+  directions: 'clock',
+  warnings: 'triangle-alert',
+  faq: 'circle-help',
+  quality: 'badge-check',
+  'delivery-returns': 'truck',
+  custom: 'info',
+}
+
+/** A plan offered on a product, as the rich subscription row's cards show it. */
+export interface RowPlan {
+  id: string
+  name: string
+  /** Percent off each delivery. */
+  save: number
+  /** One delivery's price, written the store's way: "$83.97". */
+  price: string
+  /** "Every 3 months". */
+  every: string
+  freeShipping: boolean
+}
+
+/** How often a plan delivers, as its card says it: "Every month", "Every 3 months", "Every 2 weeks". */
+export function everyText(count: number, unit: string): string {
+  const one = unit.replace(/s$/, '')
+  return count === 1 ? `Every ${one}` : `Every ${count} ${one}s`
+}
+
+/** A row's icon: its source's, and a plan's repeat for "How subscriptions work". */
+export function rowIcon(row: Pick<ProductRow, 'source' | 'plans'>): string {
+  return row.plans ? 'repeat' : ROW_ICONS[row.source]
+}
+
+/** Text in sentences: "Stir one scoop in. One a day." is two. A sentence ends at a full stop followed by a space and a capital, so "1.5 g" does not end one. */
+export function sentencesOf(text: string): string[] {
+  return text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z“"(])/).map((sentence) => sentence.trim()).filter(Boolean)
+}
+
+/** A label's "Other ingredients" line as its items: "Vegetable capsule (hypromellose), rice flour." is two. A comma inside brackets stays. */
+export function ingredientItems(paragraphs: readonly string[]): string[] {
+  const text = paragraphs.join(' ').trim().replace(/\.$/, '')
+  const items: string[] = []
+  let depth = 0
+  let current = ''
+  for (const char of text) {
+    if (char === '(') depth += 1
+    if (char === ')') depth = Math.max(0, depth - 1)
+    if (char === ',' && depth === 0) {
+      items.push(current)
+      current = ''
+    } else current += char
+  }
+  items.push(current)
+  return items.map((item) => item.trim()).filter(Boolean).map((item) => item.charAt(0).toUpperCase() + item.slice(1))
+}
+
+/** Delivery and returns as lines with icons: a line about returns or refunds gets the return arrow, the others the truck. */
+export function deliveryLines(paragraphs: readonly string[]): { icon: string; text: string }[] {
+  return paragraphs.map((text) => ({ icon: /\b(return|refund)/i.test(text) ? 'rotate-ccw' : 'truck', text }))
+}
+
+/** What a closed row says under its title: the first of what it holds, in a few words. Empty when there is nothing short to say. */
+export function rowSummary(row: ProductRow): string {
+  const first = (texts: readonly string[]) => sentencesOf(texts[0] ?? '')[0] ?? ''
+  switch (row.source) {
+    case 'facts':
+      if (row.supplementFacts) return `${row.supplementFacts.servingSize} · ${row.supplementFacts.servingsPerContainer} servings`
+      return row.specs.slice(0, 2).map((spec) => spec.value).join(' · ')
+    case 'specs':
+      return row.specs.slice(0, 2).map((spec) => spec.value).join(' · ')
+    case 'fabric-care':
+      return row.facts.map((fact) => fact.value).join(' · ')
+    case 'fitment':
+      return row.fitment.length ? `${row.fitment.length} ${row.fitment.length === 1 ? 'vehicle' : 'vehicles'}` : first(row.paragraphs)
+    case 'ingredients':
+      return ingredientItems(row.paragraphs).join(', ')
+    case 'warnings':
+      return 'Read before use'
+    case 'faq':
+      return `${row.faq.length} ${row.faq.length === 1 ? 'question' : 'questions'}`
+    case 'quality':
+      return row.badges.map((badge) => badge.label).join(' · ')
+    default:
+      return first(row.paragraphs)
+  }
 }
 
 // ── A part's number ──────────────────────────────────────────────────────────

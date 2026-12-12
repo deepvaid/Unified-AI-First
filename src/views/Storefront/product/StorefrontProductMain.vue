@@ -12,7 +12,8 @@ import { isAvailable } from '@/storefront/catalog'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
 import { soldOutText, stockLine } from '@/storefront/listing'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
-import { galleryFor, partNumberOf, priceFor, productRows, selectionFromQuery, withSelectionQuery } from '@/storefront/productPage'
+import { everyText, galleryFor, partNumberOf, priceFor, productRows, selectionFromQuery, withSelectionQuery } from '@/storefront/productPage'
+import type { RowPlan } from '@/storefront/productPage'
 import { purchaseOptionsOf } from '@/storefront/themeSections'
 import type { ThemeSection } from '@/storefront/themeSections'
 import { cheapestInitialSelection, describeVariant, initialSelection, optionKind, stockNote, variantAvailable } from '@/storefront/variants'
@@ -162,7 +163,11 @@ const fitNote = computed(() => props.product.detail?.fitNote?.trim() ?? '')
 /** The product's size chart, when the template shows a size guide and the product links one. */
 const chart = computed(() => (settings.value.sizeGuide === false ? undefined : storefront.sizeChartFor(props.product)))
 /** A row set to show only on products sold on a plan ("How subscriptions work") is left off one no plan offers. */
-const rows = computed(() => productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value, hasPlans: offered.value.length > 0 }))
+const rows = computed(() => productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value, hasPlans: offered.value.length > 0, badges: storefront.chrome.value.claimBadges }))
+/** The rows drawn rich (the section's `rowStyle`): an icon and a summary on each, steps, chips, plan cards and the product's photo inside. */
+const richRows = computed(() => settings.value.rowStyle === 'Rich')
+/** The photo beside How to use: the product's second, its scene rather than its pack. */
+const rowPhoto = computed(() => gallery.value.images[1] ?? gallery.value.images[0] ?? '')
 
 // ── Health and supplements: stars, claim badges, a kit's parts, the disclaimer, reviews ──
 // Data-led: a product without the data looks as before. Stars and reviews follow the
@@ -257,6 +262,15 @@ const renewals = computed(() => {
   return found
 })
 const buyBox = computed(() => purchaseOptionsOf(props.section))
+/** The plans offered on this product, as the rich subscription row's cards show them. */
+const rowPlans = computed<RowPlan[]>(() => purchase.value.filter((o) => o.plan).map((o) => ({
+  id: o.id,
+  name: o.name,
+  save: o.plan!.discountPct,
+  price: storefront.formatMoney(o.price),
+  every: everyText(o.plan!.intervalCount, o.plan!.intervalUnit),
+  freeShipping: o.plan!.freeShipping,
+})))
 const purchaseStyle = computed(() => (({ 'Radio buttons': 'radios', Dropdown: 'dropdown' } as const)[buyBox.value?.style as 'Radio buttons' | 'Dropdown'] ?? 'cards'))
 const firstOptionId = () => defaultOptionId(purchase.value, buyBox.value?.subscriptionFirst)
 const optionId = ref(firstOptionId())
@@ -367,6 +381,8 @@ function buyNow(): void {
 const STICKY_GAP = 24
 const info = ref<HTMLElement | null>(null)
 const infoTop = ref(STICKY_GAP)
+/** Under a sticky header: where the photos stay while long rich rows scroll by. */
+const galleryTop = ref(STICKY_GAP)
 const stickyHeader = computed(() => flag(chromeSettings(storefront.theme.value, 'product', 'header'), 'sticky'))
 
 /** Under a sticky header; a buy box taller than the window sticks by its foot instead. */
@@ -375,6 +391,7 @@ function placeInfo(): void {
   if (!el) return
   const header = stickyHeader.value ? document.querySelector('header.sfh')?.getBoundingClientRect().height ?? 0 : 0
   const top = Math.round(header) + STICKY_GAP
+  galleryTop.value = top
   infoTop.value = Math.min(top, window.innerHeight - el.offsetHeight - STICKY_GAP)
 }
 
@@ -456,8 +473,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="sf-pm" :class="{ 'sf-pm--part': sellsParts }">
-    <div class="sf-pm__gallery">
+  <div class="sf-pm" :class="{ 'sf-pm--part': sellsParts, 'sf-pm--rich-rows': richRows }">
+    <!-- With rich rows the buy box runs long: the photos stay in view beside it (desktop). -->
+    <div class="sf-pm__gallery" :style="{ '--sf-pm-gallery-top': `${galleryTop}px` }">
       <StorefrontProductGallery
         :images="gallery.images"
         :name="product.name"
@@ -614,7 +632,7 @@ onBeforeUnmount(() => {
         </ul>
       </div>
 
-      <StorefrontProductRows :rows="rows" @size-guide="guideOpen = true" />
+      <StorefrontProductRows :rows="rows" :rich="richRows" :photo="rowPhoto" :plans="rowPlans" @size-guide="guideOpen = true" />
       <p v-if="disclaimer && hasLabelRows" class="sf-pm__disclaimer">{{ disclaimer }}</p>
     </div>
 
@@ -975,6 +993,11 @@ onBeforeUnmount(() => {
   .sf-pm__info {
     position: sticky;
     top: var(--sf-pm-top, 24px);
+  }
+
+  .sf-pm--rich-rows .sf-pm__gallery {
+    position: sticky;
+    top: var(--sf-pm-gallery-top, 24px);
   }
 }
 
