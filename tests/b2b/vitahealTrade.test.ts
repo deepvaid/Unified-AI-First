@@ -3,7 +3,7 @@
 // store that takes Vitaheal as its theme.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applicationErrors, applyProblem, isApplicationList, rejectionForApplicant, tradeBuyer } from '../../src/b2b/applications.ts'
+import { applicationErrors, applicationNumber, applyProblem, isApplicationList, rejectionForApplicant, tradeBuyer } from '../../src/b2b/applications.ts'
 import { retailPriceOf, tradeDiscountFor, withTradePrices } from '../../src/b2b/pricing.ts'
 import { WHOLESALE_GROUP, isTradeSettings } from '../../src/b2b/settings.ts'
 import { checkoutProfile } from '../../src/storefront/checkoutProfile.ts'
@@ -33,13 +33,14 @@ test('Vitaheal takes trade accounts: Wholesale by default, terms 2026-12, a $250
   assert.deepEqual(settings.reapply, { when: 'after-days', days: 30 })
 })
 
-test('its five applications: two pending, one waiting on the applicant, one approved, one rejected without sharing why', () => {
+test('its six applications: three pending (one from a second clinic of the approved business), one waiting on the applicant, one approved, one rejected without sharing why', () => {
   assert.deepEqual(historyFor(VITAHEAL_CHANNEL_ID, TODAY)!.tradeApplications, apps)
   assert.ok(isApplicationList(JSON.parse(JSON.stringify(apps))))
   assert.deepEqual(apps.map((app) => [app.id, app.status]), [
-    ['ta-1001', 'Pending'], ['ta-1002', 'Pending'], ['ta-1003', 'Info requested'], ['ta-1004', 'Approved'], ['ta-1005', 'Rejected'],
+    ['ta-1001', 'Pending'], ['ta-1002', 'Pending'], ['ta-1006', 'Pending'], ['ta-1003', 'Info requested'], ['ta-1004', 'Approved'], ['ta-1005', 'Rejected'],
   ])
-  assert.deepEqual(apps.map((app) => app.business.industry), ['Gym or fitness studio', 'Pharmacy', 'Health-food shop', 'Clinic', 'Hotel or spa'])
+  assert.deepEqual(apps.map((app) => applicationNumber(app)), ['TA-1001', 'TA-1002', 'TA-1006', 'TA-1003', 'TA-1004', 'TA-1005'])
+  assert.deepEqual(apps.map((app) => app.business.industry), ['Gym or fitness studio', 'Pharmacy', 'Clinic', 'Health-food shop', 'Clinic', 'Hotel or spa'])
   for (const app of apps) {
     assert.equal(app.channelId, VITAHEAL_CHANNEL_ID)
     assert.match(app.applicant.email, /^[a-z.]+@example\.com$/)
@@ -48,10 +49,15 @@ test('its five applications: two pending, one waiting on the applicant, one appr
     assert.ok(app.submittedAt < `${TODAY}T00:00:00Z`, 'sent before today')
     // What it sent would pass the store's form today.
     assert.deepEqual(applicationErrors({ ...app, termsAccepted: true }, VITAHEAL_TRADE_SETTINGS), {}, app.id)
+    // The store insists on a resale certificate, so each sent one.
+    assert.deepEqual(app.documents?.map((document) => [document.kind, document.sample]), [['resale-certificate', '/storefront/trade-docs/sample-resale-certificate.pdf']], app.id)
   }
-  assert.equal(new Set(apps.map((app) => app.applicant.email)).size, 5)
+  assert.equal(new Set(apps.map((app) => app.applicant.email)).size, 6)
 
-  const [, , waiting, approved, rejected] = apps
+  const [, , secondClinic, waiting, approved, rejected] = apps
+  // The second clinic is the approved business again: the same tax ID, another person.
+  assert.equal(secondClinic!.business.taxId, approved!.business.taxId)
+  assert.notEqual(secondClinic!.applicant.email, approved!.applicant.email)
   assert.equal(waiting!.infoRequests.length, 1)
   assert.match(waiting!.infoRequests[0]!.question, /\?/)
   assert.equal(waiting!.infoRequests[0]!.reply, undefined)

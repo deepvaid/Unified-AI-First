@@ -10,15 +10,23 @@ import { canApplyTheme } from '@/storefront/demoStores'
 import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/b2b/applications'
-import type { ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
+import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
+import { companiesOf, companyIdOf, matchCompany } from '@/b2b/companies'
+import type { Company } from '@/b2b/companies'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
-import type { TradeSettings } from '@/b2b/settings'
+import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
 
 // Trade accounts: each store's settings, and the applications businesses sent it.
 // Only a store that can take a theme has any (src/storefront/demoStores/): both are
 // kept in this browser in slots of the store's own (`trade-settings.v1`,
-// `trade-applications.v1`), so an application sent in the storefront tab reaches the
-// admin tab, and an approval reaches the storefront.
+// `trade-applications.v2`), so an application sent in the storefront tab reaches the
+// admin tab, and an approval reaches the storefront. Applications saved under
+// `trade-applications.v1`, from before they carried documents and a company, are
+// not read again.
+// - Companies are not kept: they are read from the approved applications
+//   (src/b2b/companies.ts).
+// - A document is kept as its name, type and size. The file itself stays in the
+//   tab that chose it (documentUrl), so another tab shows what was sent, not the file.
 // - Settings come with the theme a store runs: applying a theme replaces them, and
 //   "Restore original store" puts the seeded ones back.
 // - Applications are history: applying a theme keeps them; only a restore puts them
@@ -61,13 +69,34 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   }
 
   // `null` from another tab: it restored the store or applied a theme, so seed it again.
+  // ── Companies ────────────────────────────────────────────────────────────
+
+  /** Every store's companies, newest first: the businesses with an approved buyer. */
+  const companies = computed<Company[]>(() => companiesOf(applications.value))
+
+  function companyById(id: string): Company | undefined {
+    return companies.value.find((company) => company.id === id)
+  }
+
+  /** The company an approved application made its applicant a buyer of. */
+  function companyOf(app: TradeApplication): Company | undefined {
+    const id = companyIdOf(app)
+    return id ? companyById(id) : undefined
+  }
+
+  /** The company an application looks to be from, when the store already has it. */
+  function companyMatching(app: TradeApplication): ReturnType<typeof matchCompany> {
+    return matchCompany(app, companies.value)
+  }
+
   const keptSettings = keepPerChannel('trade-settings', 1, isTradeSettings, {
     read: settingsFor,
     take: (channelId, saved) => {
-      settings.value[channelId] = saved ? savedSettings(saved) : seededSettings(demoChannelRecord(channelId))
+      const seeded = seededSettings(demoChannelRecord(channelId))
+      settings.value[channelId] = saved ? savedSettings(saved, seeded) : seeded
     },
   })
-  const keptApplications = keepPerChannel('trade-applications', 1, rules.isApplicationList, {
+  const keptApplications = keepPerChannel('trade-applications', 2, rules.isApplicationList, {
     read: (channelId) => applications.value.filter((app) => app.channelId === channelId),
     take: (channelId, saved) => setStoreApplications(channelId, saved ?? seededApplications(channelId)),
   })
@@ -127,7 +156,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const buyers = new Map(applications.value.filter((app) => app.status === 'Approved' && !app.revoked).map((app) => [emailKey(app.applicant.email), app]))
     for (const [email, app] of buyers) {
       const contact = contactOf(email)
-      const company = rules.businessName(app)
+      const company = companyOf(app)?.name ?? rules.businessName(app)
       if (!contact) {
         const { firstName, lastName, phone } = app.applicant
         contacts.addContact({ firstName, lastName, email: app.applicant.email, phone, company, tags: [TRADE_CONTACT_TAG] }, { onboarding: false })
@@ -143,7 +172,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       if (contact) contacts.updateContact(contact.id, { tags: contact.tags.filter((tag) => tag !== TRADE_CONTACT_TAG) })
     }
   }
-  watch(() => applications.value.map((app) => `${app.id} ${app.applicant.email} ${app.status} ${app.revoked ? 'revoked' : ''}`).join(), syncContacts, { immediate: true, flush: 'sync' })
+  watch(() => applications.value.map((app) => `${app.id} ${app.applicant.email} ${app.status} ${app.revoked ? 'revoked' : ''} ${app.companyId ?? ''}`).join(), syncContacts, { immediate: true, flush: 'sync' })
 
   // ── Reading ──────────────────────────────────────────────────────────────
 
@@ -199,15 +228,29 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     if (Object.keys(errors).length) return { ok: false, message: 'Some details are missing or need another look.', errors }
     const problem = rules.applyProblem(applications.value, store, channelId, input.applicant.email, today())
     if (problem) return { ok: false, message: problem, errors: {} }
-    const application = rules.submit(input, { id: newApplicationId(), channelId, termsVersion: store.terms.version, now: now() })
+    const application = rules.submit(input, {
+      id: newApplicationId(), number: rules.nextApplicationNumber(applications.value, channelId), channelId, termsVersion: store.terms.version, now: now(),
+    })
     applications.value = [application, ...applications.value]
     return { ok: true, application }
   }
 
-  const reply = (id: string, text: string) => change(id, (app) => rules.reply(app, text, now()))
+  const reply = (id: string, text: string, documents: ApplicationDocument[] = []) => change(id, (app) => rules.reply(app, text, now(), documents))
   const withdraw = (id: string) => change(id, (app) => rules.withdraw(app, now()))
 
-  const approve = (id: string, decision: { group: string; note?: string; message?: string }) => change(id, (app) => rules.approve(app, decision, merchant(), now()))
+  /**
+   * Approves an application. With `joinCompanyId` the applicant becomes another buyer
+   * of that company, in the company's own customer group; without it the approval
+   * starts a company.
+   */
+  function approve(id: string, decision: { group: string; note?: string; message?: string; joinCompanyId?: string }): boolean {
+    const { joinCompanyId, ...rest } = decision
+    const company = joinCompanyId ? companyById(joinCompanyId) : undefined
+    if (joinCompanyId && !company) return false
+    return change(id, (app) => rules.approve(app, company
+      ? { ...rest, group: company.customerGroup || rest.group, company: { id: company.id, name: company.name } }
+      : rest, merchant(), now()))
+  }
   const revoke = (id: string, reason = '') => change(id, (app) => rules.revoke(app, reason, merchant(), now()))
   const reject = (id: string, decision: { reason: string; message?: string; shareReason: boolean }) => change(id, (app) => rules.reject(app, decision, merchant(), now()))
   const requestInfo = (id: string, question: string) => change(id, (app) => rules.requestInfo(app, question, merchant(), now()))
@@ -215,6 +258,25 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   const reopen = (id: string) => change(id, (app) => (rules.standingApplication(app, applications.value) ? app : rules.reopen(app, merchant(), now())))
   const assign = (id: string, reviewer: string) => change(id, (app) => rules.assign(app, reviewer, merchant(), now()))
   const addNote = (id: string, text: string) => change(id, (app) => rules.addNote(app, text, merchant(), now()))
+
+  // ── Documents ────────────────────────────────────────────────────────────
+  // Only what a file was is kept. The file a tab chose stays readable in that tab.
+
+  const chosenFiles = ref<Record<string, string>>({})
+  let documentIdCounter = 0
+
+  /** The document a chosen file makes, ready to send with an application or a reply. */
+  function documentFromFile(kind: TradeDocumentKind, file: File): ApplicationDocument {
+    documentIdCounter += 1
+    const id = `doc-${Date.now().toString(36)}-${documentIdCounter}`
+    chosenFiles.value[id] = URL.createObjectURL(file)
+    return { id, kind, name: file.name, size: file.size, type: file.type, addedAt: now() }
+  }
+
+  /** Where a document can be opened from: a seeded one's sample file, or the file this tab chose. Undefined in any other tab. */
+  function documentUrl(document: ApplicationDocument): string | undefined {
+    return document.sample ?? chosenFiles.value[document.id]
+  }
 
   // ── Demo stores (contract: src/stores/useDemoStores.ts) ──────────────────
 
@@ -261,6 +323,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   return {
     settings, settingsFor, saveSettings,
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, pendingCount,
+    companies, companyById, companyOf, companyMatching, documentFromFile, documentUrl,
     submit, reply, withdraw, approve, reject, requestInfo, reopen, revoke, assign, addNote,
     attachDemo, reseedDemo, restoreDemoHistory,
   }

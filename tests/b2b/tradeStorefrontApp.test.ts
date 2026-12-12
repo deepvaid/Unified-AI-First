@@ -55,7 +55,7 @@ const { linePlan } = await import('@/subscriptions/plans')
 const VH = 'vitaheal-demo'
 const SAMPLE_SHOPPER = 'ava.brown@example.com'
 const SETTINGS_KEY = 'mp.vitaheal-demo.trade-settings.v1'
-const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v1'
+const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v2'
 /** An application still in review on Vitaheal. */
 const APPLICANT = 'marcus.reed@example.com'
 

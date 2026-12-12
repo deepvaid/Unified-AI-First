@@ -10,8 +10,8 @@
 // outcome on the store's account page.
 
 import { placedOn } from '../storefront/shopperOrders.ts'
-import { OPTIONAL_TRADE_FIELDS } from './settings.ts'
-import type { OptionalTradeField, TradeSettings } from './settings.ts'
+import { OPTIONAL_TRADE_FIELDS, TRADE_DOCUMENT_KINDS, documentKindLabel, documentsAsked } from './settings.ts'
+import type { OptionalTradeField, TradeDocumentKind, TradeSettings } from './settings.ts'
 
 export type ApplicationStatus = 'Pending' | 'Info requested' | 'Approved' | 'Rejected' | 'Withdrawn'
 export const APPLICATION_STATUSES: readonly ApplicationStatus[] = ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn']
@@ -63,6 +63,66 @@ export interface InternalNote {
   at: string
 }
 
+/**
+ * A document sent with an application: what the file was, never its bytes. The
+ * applicant sends one of each kind the store asks for; a later one of the same
+ * kind takes the earlier one's place.
+ */
+export interface ApplicationDocument {
+  id: string
+  kind: TradeDocumentKind
+  /** The file's name, as it was on the applicant's device. */
+  name: string
+  /** In bytes. */
+  size: number
+  /** MIME type: one of DOCUMENT_TYPES. */
+  type: string
+  /** ISO date-time. */
+  addedAt: string
+  /** A seeded document's stand-in file, served by the app. */
+  sample?: string
+}
+
+/** The files a document can be. */
+export const DOCUMENT_TYPES: readonly { type: string; label: string }[] = [
+  { type: 'application/pdf', label: 'PDF' },
+  { type: 'image/jpeg', label: 'JPG' },
+  { type: 'image/png', label: 'PNG' },
+]
+export const DOCUMENT_ACCEPT = DOCUMENT_TYPES.map((entry) => entry.type).join(',')
+export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+/** "PDF", "JPG" or "PNG"; "File" for anything else. */
+export function documentTypeLabel(type: string): string {
+  return DOCUMENT_TYPES.find((entry) => entry.type === type)?.label ?? 'File'
+}
+
+/** A file's size as people read it: "840 KB", "1.2 MB". */
+export function fileSizeLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** What a business's tax ID is called where it is registered: "ABN or ACN" in Australia, "EIN or tax ID" in the United States. */
+export function taxIdLabel(country: string): string {
+  const place = country.trim().toLowerCase()
+  if (place === 'australia') return 'ABN or ACN'
+  if (place === 'new zealand') return 'NZBN'
+  return place === 'united states' ? 'EIN or tax ID' : 'Tax ID'
+}
+
+/** Why a file cannot be sent as a document, or null when it can. */
+export function documentProblem(file: { size: number; type: string }): string | null {
+  if (!DOCUMENT_TYPES.some((entry) => entry.type === file.type)) return 'Choose a PDF, JPG or PNG file.'
+  if (file.size > MAX_DOCUMENT_BYTES) return `Choose a file of ${fileSizeLabel(MAX_DOCUMENT_BYTES)} or less.`
+  return file.size > 0 ? null : 'This file is empty. Choose another.'
+}
+
+/** A seeded document: it stands for a file a business sent, and opens the app's sample file of its kind. */
+export function sampleDocument(applicationId: string, kind: TradeDocumentKind, name: string, size: number, addedAt: string): ApplicationDocument {
+  return { id: `${applicationId}-${kind}`, kind, name, size, type: 'application/pdf', addedAt, sample: `/storefront/trade-docs/sample-${kind}.pdf` }
+}
+
 /** What the apply form collects. */
 export interface ApplicationInput {
   applicant: { email: string; firstName: string; lastName: string; phone: string }
@@ -75,6 +135,8 @@ export interface ApplicationInput {
   /** As the applicant wrote it: "About $2,000". */
   expectedMonthlySpend?: string
   notes?: string
+  /** One of each kind at most. */
+  documents?: ApplicationDocument[]
   termsAccepted: boolean
   /** Never required, and never ticked for them. */
   marketingConsent: boolean
@@ -82,6 +144,8 @@ export interface ApplicationInput {
 
 export interface TradeApplication extends Omit<ApplicationInput, 'termsAccepted'> {
   id: string
+  /** The store's own count of applications, from 1001: what the applicant quotes (applicationNumber). */
+  number?: number
   /** The store it was made on. */
   channelId: string
   /** The version of the store's terms the applicant accepted, and when. */
@@ -95,6 +159,12 @@ export interface TradeApplication extends Omit<ApplicationInput, 'termsAccepted'
   reviewer?: string
   /** The customer group an approval gave. */
   customerGroup?: string
+  /**
+   * The company an approval made the applicant a buyer of (companies.ts): the one
+   * this application started, or one that was already there. Absent on an approval
+   * from before companies: it started its own.
+   */
+  companyId?: string
   /** What the merchant wrote to the buyer on approval. */
   approvalMessage?: string
   /** `message` is for the applicant; `reason` reaches them only when `shared`. */
@@ -136,6 +206,17 @@ export function daysWaiting(app: Pick<TradeApplication, 'status' | 'submittedAt'
   return Math.max(0, Math.round((day(today) - day(app.submittedAt)) / 86_400_000))
 }
 
+/** The number an applicant quotes and a reviewer searches for: "TA-1004". */
+export function applicationNumber(app: Pick<TradeApplication, 'id' | 'number'>): string {
+  return `TA-${app.number ?? (/^ta-(\d+)$/.exec(app.id)?.[1] ?? app.id.replace(/^ta-/, '').toUpperCase())}`
+}
+
+/** The number the store's next application gets: one more than its highest so far, from 1001. */
+export function nextApplicationNumber(apps: readonly Pick<TradeApplication, 'id' | 'number' | 'channelId'>[], channelId: string): number {
+  const taken = apps.filter((app) => app.channelId === channelId).map((app) => app.number ?? Number(/^ta-(\d+)$/.exec(app.id)?.[1] ?? 0))
+  return Math.max(1000, ...taken) + 1
+}
+
 export function applicantName(app: Pick<TradeApplication, 'applicant'>): string {
   return `${app.applicant.firstName} ${app.applicant.lastName}`.trim()
 }
@@ -170,11 +251,20 @@ const copyAddress = (address: TradeAddress): TradeAddress => ({
   line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
 })
 
+/** The documents in the order a store lists their kinds, keeping the last one sent of each kind. */
+function oneOfEachKind(documents: readonly ApplicationDocument[]): ApplicationDocument[] {
+  return TRADE_DOCUMENT_KINDS
+    .map((entry) => documents.filter((document) => document.kind === entry.value).slice(-1)[0])
+    .filter((document): document is ApplicationDocument => !!document)
+    .map((document) => ({ ...document }))
+}
+
 // ── Applying ─────────────────────────────────────────────────────────────────
 
 export type ApplicationField =
   | 'email' | 'firstName' | 'lastName' | 'legalName' | 'businessType' | 'addressLine1' | 'city' | 'postalCode' | 'country' | 'terms'
   | OptionalTradeField
+  | TradeDocumentKind
 
 const REQUIRED_MESSAGES: Record<OptionalTradeField, string> = {
   phone: 'Enter a phone number.',
@@ -185,7 +275,9 @@ const REQUIRED_MESSAGES: Record<OptionalTradeField, string> = {
 }
 
 /** What stops an application from being sent, by field. Empty when it can be. Marketing consent is never asked for. */
-export function applicationErrors(input: ApplicationInput, settings: Pick<TradeSettings, 'requiredFields'>): Partial<Record<ApplicationField, string>> {
+export function applicationErrors(
+  input: ApplicationInput, settings: Pick<TradeSettings, 'requiredFields'> & Partial<Pick<TradeSettings, 'documents'>>,
+): Partial<Record<ApplicationField, string>> {
   const errors: Partial<Record<ApplicationField, string>> = {}
   const email = input.applicant.email.trim()
   if (!email) errors.email = 'Enter your email address.'
@@ -205,13 +297,19 @@ export function applicationErrors(input: ApplicationInput, settings: Pick<TradeS
   for (const field of OPTIONAL_TRADE_FIELDS) {
     if (settings.requiredFields.includes(field) && !optional[field].trim()) errors[field] = REQUIRED_MESSAGES[field]
   }
+  for (const asked of settings.documents ? documentsAsked({ documents: settings.documents }) : []) {
+    const sent = input.documents?.find((document) => document.kind === asked.kind)
+    const problem = sent ? documentProblem(sent) : null
+    if (problem) errors[asked.kind] = problem
+    else if (!sent && asked.required) errors[asked.kind] = `Attach your ${asked.label.toLowerCase()}.`
+  }
   if (!input.termsAccepted) errors.terms = 'Accept the trade terms to apply.'
   return errors
 }
 
 /** The application a sent form starts. The caller checks `applicationErrors` and `applyProblem` first. */
-export function submit(input: ApplicationInput, start: { id: string; channelId: string; termsVersion: string; now: string }): TradeApplication {
-  const { termsAccepted: _, ...rest } = input
+export function submit(input: ApplicationInput, start: { id: string; number?: number; channelId: string; termsVersion: string; now: string }): TradeApplication {
+  const { termsAccepted: _, documents, ...rest } = input
   const applicant = {
     email: input.applicant.email.trim(), firstName: input.applicant.firstName.trim(),
     lastName: input.applicant.lastName.trim(), phone: input.applicant.phone.trim(),
@@ -219,6 +317,7 @@ export function submit(input: ApplicationInput, start: { id: string; channelId: 
   return {
     ...rest,
     id: start.id,
+    ...(start.number ? { number: start.number } : {}),
     channelId: start.channelId,
     applicant,
     business: {
@@ -228,6 +327,7 @@ export function submit(input: ApplicationInput, start: { id: string; channelId: 
     address: copyAddress(input.address),
     ...(input.billingAddress ? { billingAddress: copyAddress(input.billingAddress) } : {}),
     ...(input.shippingAddress ? { shippingAddress: copyAddress(input.shippingAddress) } : {}),
+    ...(documents?.length ? { documents: oneOfEachKind(documents) } : {}),
     termsVersion: start.termsVersion,
     termsAcceptedAt: start.now,
     status: 'Pending',
@@ -241,8 +341,24 @@ export function submit(input: ApplicationInput, start: { id: string; channelId: 
 // ── The merchant's actions ───────────────────────────────────────────────────
 // `by` is the name of the merchant who was signed in; `now` an ISO date-time.
 
-/** Approves it: the buyer gets `group`, and with it the prices of any price list that targets the group. */
-export function approve(app: TradeApplication, decision: { group: string; note?: string; message?: string }, by: string, now: string): TradeApplication {
+/** The id of the company an application starts when it is approved on its own. */
+export function ownCompanyId(app: Pick<TradeApplication, 'id'>): string {
+  return `co-${app.id}`
+}
+
+export interface ApprovalDecision {
+  group: string
+  note?: string
+  message?: string
+  /** An existing company the applicant joins as another buyer. Absent: the approval starts a company of its own. */
+  company?: { id: string; name: string }
+}
+
+/**
+ * Approves it: the buyer gets `group`, and with it the prices of any price list that
+ * targets the group. The approval starts a company, or adds the buyer to the one named.
+ */
+export function approve(app: TradeApplication, decision: ApprovalDecision, by: string, now: string): TradeApplication {
   const group = decision.group.trim()
   if (!can(app, 'merchant', 'approve') || !group) return app
   const note = decision.note?.trim()
@@ -250,10 +366,11 @@ export function approve(app: TradeApplication, decision: { group: string; note?:
   return withEvent(app, {
     status: 'Approved',
     customerGroup: group,
+    companyId: decision.company?.id ?? ownCompanyId(app),
     decision: { by, at: now },
     ...(message ? { approvalMessage: message } : {}),
     ...(note ? { internalNotes: [...app.internalNotes, { text: note, by, at: now }] } : {}),
-  }, { at: now, actor: 'merchant', by, text: `Approved. Customer group: ${group}` })
+  }, { at: now, actor: 'merchant', by, text: decision.company ? `Approved as a buyer of ${decision.company.name}. Customer group: ${group}` : `Approved. Customer group: ${group}` })
 }
 
 /** Rejects it. The reason is for the record; the applicant reads it only when `shareReason`. */
@@ -280,7 +397,7 @@ export function requestInfo(app: TradeApplication, question: string, by: string,
 /** Puts a rejected or withdrawn application, or a revoked approval, back in the queue. What was decided stays in the timeline. */
 export function reopen(app: TradeApplication, by: string, now: string): TradeApplication {
   if (!can(app, 'merchant', 'reopen')) return app
-  const { decision: _d, rejection: _r, revoked: _v, customerGroup: _g, approvalMessage: _m, ...rest } = app
+  const { decision: _d, rejection: _r, revoked: _v, customerGroup: _g, approvalMessage: _m, companyId: _c, ...rest } = app
   return withEvent(rest, { status: 'Pending' }, { at: now, actor: 'merchant', by, text: 'Reopened for review' })
 }
 
@@ -310,13 +427,23 @@ export function addNote(app: TradeApplication, text: string, by: string, now: st
 
 // ── The applicant's actions ──────────────────────────────────────────────────
 
-/** Answers the merchant's latest question; the application goes back to the merchant. */
-export function reply(app: TradeApplication, text: string, now: string): TradeApplication {
-  const answer = text.trim()
+/**
+ * Answers the merchant's latest question; the application goes back to the merchant.
+ * The answer can be words, documents or both: a document takes the place of the
+ * one of its kind sent before (the wrong certificate, say).
+ */
+export function reply(app: TradeApplication, text: string, now: string, documents: readonly ApplicationDocument[] = []): TradeApplication {
+  const sent = oneOfEachKind(documents.filter((document) => !documentProblem(document)))
+  const sentText = sent.map((document) => `Sent a new ${documentKindLabel(document.kind).toLowerCase()}: ${document.name}`).join('. ')
+  const answer = text.trim() || sentText
   const at = app.infoRequests.map((request) => request.reply === undefined).lastIndexOf(true)
   if (!can(app, 'applicant', 'reply') || !answer || at < 0) return app
   const infoRequests = app.infoRequests.map((request, i) => (i === at ? { ...request, reply: answer, repliedAt: now } : request))
-  return withEvent(app, { status: 'Pending', infoRequests }, { at: now, actor: 'applicant', by: applicantName(app), text: `Replied: ${answer}` })
+  return withEvent(app, {
+    status: 'Pending',
+    infoRequests,
+    ...(sent.length ? { documents: oneOfEachKind([...(app.documents ?? []), ...sent]) } : {}),
+  }, { at: now, actor: 'applicant', by: applicantName(app), text: [sentText, text.trim() ? `Replied: ${answer}` : ''].filter(Boolean).join('. ') })
 }
 
 export function withdraw(app: TradeApplication, now: string): TradeApplication {
@@ -404,10 +531,10 @@ export interface DuplicateHint {
   matches: DuplicateMatch[]
 }
 
-const lettersAndDigits = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '')
+export const lettersAndDigits = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '')
 
 /** The names a business is known by, written one way: "Green Pantry, LLC" and "green pantry llc" are the same. */
-const namesOf = (app: TradeApplication): string[] => [app.business.legalName, app.business.tradingName].map(lettersAndDigits).filter(Boolean)
+export const namesOf = (app: { business: { legalName: string; tradingName: string } }): string[] => [app.business.legalName, app.business.tradingName].map(lettersAndDigits).filter(Boolean)
 
 /**
  * The store's other applications that look like the same business: the same email,
@@ -438,5 +565,8 @@ export function isApplicationList(value: unknown): value is TradeApplication[] {
     !!app && typeof app.id === 'string' && typeof app.channelId === 'string' && typeof app.applicant?.email === 'string'
     && typeof app.business?.legalName === 'string' && typeof app.address?.line1 === 'string'
     && typeof app.status === 'string' && APPLICATION_STATUSES.includes(app.status) && typeof app.submittedAt === 'string'
-    && Array.isArray(app.infoRequests) && Array.isArray(app.internalNotes) && Array.isArray(app.timeline))
+    && Array.isArray(app.infoRequests) && Array.isArray(app.internalNotes) && Array.isArray(app.timeline)
+    && (app.documents === undefined || (Array.isArray(app.documents) && app.documents.every((document: Partial<ApplicationDocument> | null) =>
+      !!document && typeof document.id === 'string' && typeof document.name === 'string' && typeof document.size === 'number'
+      && TRADE_DOCUMENT_KINDS.some((entry) => entry.value === document.kind)))))
 }
