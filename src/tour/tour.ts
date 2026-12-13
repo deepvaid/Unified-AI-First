@@ -125,7 +125,7 @@ export const B2B_TOUR: Tour = {
       id: 'checkout',
       side: 'Storefront',
       title: 'PO number and bank transfer',
-      body: 'The buyer adds their purchase order number and can pay by bank transfer as well as by card. Place the order to see it arrive in the admin.',
+      body: 'The buyer picks where the order goes from 240 saved addresses, adds their PO number and can pay by bank transfer. Place the order to see it arrive in the admin.',
       to: { name: 'StorefrontCheckout' },
       setup: 'signInBuyerFillCart',
     },

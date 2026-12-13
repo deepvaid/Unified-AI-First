@@ -1637,7 +1637,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       country: address.country,
       phone: '—',
       shippingAddress: address,
-      billingAddress: { ...address },
+      // A trade buyer's invoice goes to their own billing address, not wherever this order ships.
+      billingAddress: input.customer.billingAddress ? { name: input.customer.name, ...input.customer.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
       fulfilledFromLocation: shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),

@@ -56,11 +56,14 @@ steps. By hand, the same story:
 | T2 | Admin, Commerce › B2B › Wholesale Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
 | T3 | Store, account | Sign in as `nina.kowalski@example.com` (any six digits as the code), an approved account. | "Every page now shows the trade price beside the usual one." |
 | T4 | Store, **Quick order** | Type `tq brk` in the field, then quantities. | "A whole order on one page, found by part number. Trade orders start at $300." |
-| T5 | Store, checkout | Type a PO number, choose **Bank transfer**, place the order. | "Their own purchase order number, and payment by bank transfer." |
+| T5 | Store, checkout | Under Delivery press **Change**, type `gahanna` and pick an address. Type a PO number, choose **Bank transfer**, place the order. | "Northside keeps 240 delivery addresses: its shops and the fleets it ships to. One card and a search, not a page of them. The invoice still goes to their own billing address." |
 | T6 | Admin, Commerce › Orders | Open the new order. | "It arrives tagged Wholesale with the PO number, beside every other channel's orders." |
 
 Seeded: two applications waiting (a repair shop, a fleet), one asked a question, one approved
-(Northside Tire & Brake), one rejected. **Restore original store** puts them back.
+(Northside Tire & Brake), one rejected. Northside also has an address book of 240 delivery
+addresses (three at a depot in Mexico, which the store doesn't deliver to) and three billing
+addresses (one in Mexico, which it doesn't bill). **Restore original store** puts all of it back,
+and forgets addresses added at checkout.
 
 ## More to show if they ask
 

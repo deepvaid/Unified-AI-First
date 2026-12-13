@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'torqline-trade-address-book',
+    date: '2026-12-13',
+    title: 'Torqline’s trade checkout: a search through 240 saved addresses',
+    body: 'A trade buyer who keeps many delivery addresses no longer gets a page of them at checkout. Northside Tire & Brake sees its default address with Change, which opens a search by company, name, street, city or ZIP, with recent addresses first and a way to add a new one. Its billing address is its own, prefilled and never copied from the delivery address, and an address in a country the store can’t deliver to or bill says why.',
+    area: 'Storefront',
+    to: { name: 'StorefrontCheckout', params: { channelId: 'torqline-demo' } },
+  },
+  {
     id: 'vitaheal-rich-rows',
     date: '2026-12-11',
     title: 'Vitaheal’s product details: icons, summaries, steps and plan cards',

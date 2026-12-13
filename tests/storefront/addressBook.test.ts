@@ -1,0 +1,147 @@
+// A trade buyer's saved addresses at checkout (src/storefront/addressBook.ts, MCB-12397):
+// which picker an address book gets, the search, the groups and their order, what can't
+// be delivered to or billed, new and edited addresses, what a browser kept, and
+// Torqline's seeded book for Northside Tire & Brake.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  PAGE_SIZE, RECENT_COUNT, SEARCH_FROM, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
+  countText, firstChoice, highlightParts, isAddressList, matchesQuery, pickerMode, withAdded, withUpdated, withUsed,
+} from '../../src/storefront/addressBook.ts'
+import type { SavedAddress } from '../../src/storefront/addressBook.ts'
+import { TORQLINE_TRADE_BOOK_SIZE, torqlineTradeAddressBook, torqlineTradeBillingAddresses } from '../../src/storefront/torqlineDemo.ts'
+
+const US = ['United States', 'Canada']
+const at = (id: string, extra: Partial<SavedAddress> = {}): SavedAddress => ({
+  id, name: `Person ${id}`, line1: `${id} Main Street`, city: 'Columbus', region: 'OH', postalCode: '43215', country: 'United States', ...extra,
+})
+
+test('the picker follows the size of the book: a form, a few choices, then a search', () => {
+  assert.equal(pickerMode(0), 'form')
+  assert.equal(pickerMode(1), 'cards')
+  assert.equal(pickerMode(SEARCH_FROM - 1), 'cards')
+  assert.equal(pickerMode(SEARCH_FROM), 'search')
+  assert.equal(pickerMode(240), 'search')
+})
+
+test('an address reads as company or name, then one line without the home country', () => {
+  const a = at('1', { company: 'Buckeye Plumbing', name: 'Yard' })
+  assert.equal(addressTitle(a), 'Buckeye Plumbing')
+  assert.equal(addressTitle(at('2')), 'Person 2')
+  assert.equal(addressLine(a), '1 Main Street, Columbus, OH 43215')
+  assert.equal(addressLine({ ...a, city: 'Monterrey', region: 'NL', postalCode: '64000', country: 'Mexico' }), '1 Main Street, Monterrey, NL 64000, Mexico')
+})
+
+test('a search matches every word anywhere in the address, in any case', () => {
+  const a = at('1', { company: 'Gahanna Towing', name: 'Marcus Hill', postalCode: '43230', city: 'Gahanna' })
+  assert.ok(matchesQuery(a, 'gahanna'))
+  assert.ok(matchesQuery(a, 'towing 43230'))
+  assert.ok(matchesQuery(a, '  MARCUS  '))
+  assert.ok(matchesQuery(a, 'united states'))
+  assert.ok(!matchesQuery(a, 'towing dayton'))
+  assert.ok(matchesQuery(a, ''))
+})
+
+test('before a search: default, then the most recent, then the rest A–Z', () => {
+  const book = [
+    at('z', { company: 'Zeta' }),
+    at('d', { company: 'Default Co', isDefault: true, lastUsedAt: '2026-12-12T10:00:00Z' }),
+    at('old', { company: 'Old', lastUsedAt: '2026-11-01T10:00:00Z' }),
+    at('new', { company: 'New', lastUsedAt: '2026-12-10T10:00:00Z' }),
+    at('a', { company: 'Alpha' }),
+  ]
+  const groups = addressGroups(book)
+  assert.deepEqual(groups.map((g) => g.title), ['Default', 'Recent', 'All addresses A–Z'])
+  assert.deepEqual(groups.map((g) => g.addresses.map((a) => a.id)), [['d'], ['new', 'old'], ['a', 'z']])
+})
+
+test('Recent holds at most five; the rest go to A–Z', () => {
+  const book = Array.from({ length: 8 }, (_, i) => at(`r${i}`, { company: `C${i}`, lastUsedAt: `2026-12-0${i + 1}T10:00:00Z` }))
+  const groups = addressGroups(book)
+  assert.equal(groups.find((g) => g.title === 'Recent')!.addresses.length, RECENT_COUNT)
+  assert.equal(groups.find((g) => g.title === 'Recent')!.addresses[0]!.id, 'r7')
+  assert.equal(groups.find((g) => g.title === 'All addresses A–Z')!.addresses.length, 3)
+})
+
+test('with a search, one group of matches in the same order, and none when nothing matches', () => {
+  const book = [at('a', { company: 'Alpha', city: 'Dayton' }), at('d', { company: 'Delta', city: 'Dayton', isDefault: true }), at('b', { company: 'Beta', city: 'Akron' })]
+  assert.deepEqual(addressGroups(book, 'dayton').map((g) => [g.title, g.addresses.map((a) => a.id)]), [['Matches', ['d', 'a']]])
+  assert.deepEqual(addressGroups(book, 'toledo'), [])
+})
+
+test('the count says how many there are, or how many match', () => {
+  assert.equal(countText(240, 240, ''), '240 saved addresses')
+  assert.equal(countText(12, 240, 'bondi'), '12 of 240 addresses')
+  assert.equal(countText(1, 1, ''), '1 saved address')
+})
+
+test('matches are marked where the search words are found, in any case', () => {
+  assert.deepEqual(highlightParts('Gahanna Towing', 'tow'), [{ text: 'Gahanna ', match: false }, { text: 'Tow', match: true }, { text: 'ing', match: false }])
+  assert.deepEqual(highlightParts('Hilliard', ''), [{ text: 'Hilliard', match: false }])
+  assert.equal(highlightParts('Columbus, OH 43215', 'col 432').filter((p) => p.match).map((p) => p.text).join('|'), 'Col|432')
+})
+
+test('an address outside the store\'s countries says why it cannot be delivered to or billed', () => {
+  assert.equal(cannotDeliver({ country: 'Canada' }, US), null)
+  assert.equal(cannotDeliver({ country: 'Mexico' }, US), 'We don’t deliver to Mexico')
+  assert.equal(cannotBill({ country: 'United States' }, US), null)
+  assert.match(cannotBill({ country: 'Mexico' }, US)!, /isn’t available for billing/)
+})
+
+test('a new address needs who, street, city and ZIP, in a country the store delivers to', () => {
+  const blank = { name: ' ', line1: '', city: '', region: '', postalCode: '', country: 'Mexico' }
+  assert.deepEqual(Object.keys(addressErrors(blank, US)).sort(), ['city', 'country', 'line1', 'name', 'postalCode'])
+  assert.deepEqual(addressErrors({ name: 'Ana', line1: '1 A St', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States' }, US), {})
+})
+
+test('adding puts the address first and used now; updating keeps default and last use; using moves it to Recent', () => {
+  const book = [at('1', { isDefault: true, lastUsedAt: '2026-12-01T00:00:00Z' }), at('2')]
+  const added = withAdded(book, { name: ' Ana ', company: ' ', line1: '9 Elm St', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States' }, 'n1', '2026-12-13T09:00:00Z')
+  assert.equal(added.length, 3)
+  assert.deepEqual(added[0], { id: 'n1', name: 'Ana', line1: '9 Elm St', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States', lastUsedAt: '2026-12-13T09:00:00Z' })
+  const updated = withUpdated(added, '1', { name: 'Receiving', line1: '2 Oak St', city: 'Dayton', region: 'OH', postalCode: '45402', country: 'United States' })
+  assert.equal(updated.find((a) => a.id === '1')!.isDefault, true)
+  assert.equal(updated.find((a) => a.id === '1')!.lastUsedAt, '2026-12-01T00:00:00Z')
+  assert.equal(updated.find((a) => a.id === '1')!.line1, '2 Oak St')
+  const used = withUsed(updated, '2', '2026-12-13T10:00:00Z')
+  assert.equal(addressGroups(used).find((g) => g.title === 'Recent')!.addresses[0]!.id, '2')
+})
+
+test('the first choice is the default it can use, else the most recent, else the first', () => {
+  assert.equal(firstChoice([at('1'), at('2', { isDefault: true })])!.id, '2')
+  assert.equal(firstChoice([at('1'), at('2', { lastUsedAt: '2026-12-01T00:00:00Z' })])!.id, '2')
+  assert.equal(firstChoice([at('1', { isDefault: true, country: 'Mexico' }), at('2')], (a) => !cannotDeliver(a, US))!.id, '2')
+  assert.equal(firstChoice([]), null)
+})
+
+test('what a browser kept is read only when it is a list of addresses', () => {
+  assert.ok(isAddressList([at('1', { company: 'A', isDefault: true, lastUsedAt: '2026-12-01T00:00:00Z' })]))
+  assert.ok(isAddressList([]))
+  assert.ok(!isAddressList([{ id: 1 }]))
+  assert.ok(!isAddressList({}))
+  assert.ok(!isAddressList([{ ...at('1'), isDefault: 'yes' }]))
+})
+
+test('Torqline: Northside keeps 240 delivery addresses, its own shop the default, five used lately, three in Mexico', () => {
+  const book = torqlineTradeAddressBook('2026-12-13')
+  assert.equal(book.length, TORQLINE_TRADE_BOOK_SIZE)
+  assert.equal(new Set(book.map((a) => a.id)).size, book.length, 'unique ids')
+  assert.ok(isAddressList(book))
+  assert.equal(pickerMode(book.length), 'search')
+  assert.deepEqual(book.filter((a) => a.isDefault).map((a) => a.line1), ['4725 North High Street'])
+  assert.equal(book.filter((a) => a.lastUsedAt).length, 6, 'the default and five others')
+  assert.equal(book.filter((a) => a.country === 'Mexico').length, 3)
+  assert.ok(book.every((a) => a.lastUsedAt === undefined || a.lastUsedAt < '2026-12-13'), 'used before today')
+  assert.deepEqual(torqlineTradeAddressBook('2026-12-13'), book, 'the same on every load')
+  // Every page of the picker is full, and a search finds a fleet's sites.
+  assert.ok(book.length > PAGE_SIZE * 2)
+  assert.ok(addressGroups(book, 'gahanna towing').flatMap((g) => g.addresses).length > 3)
+})
+
+test('Torqline: Northside bills its accounts team by default, and its Mexican arm can\'t be billed', () => {
+  const billing = torqlineTradeBillingAddresses()
+  const store = ['United States', 'Canada', 'Australia', 'New Zealand', 'United Kingdom']
+  assert.equal(firstChoice(billing, (a) => !cannotBill(a, store))!.name, 'Accounts payable')
+  assert.deepEqual(billing.filter((a) => cannotBill(a, store)).map((a) => a.company), ['Northside Tire & Brake de México'])
+})

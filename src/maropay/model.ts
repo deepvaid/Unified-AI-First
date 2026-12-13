@@ -697,10 +697,22 @@ export interface CheckoutLineItem {
 
 /** Enough of a checkout-created order to rebuild it after reload (Commerce is not persisted). */
 /** Who is buying. The address is the one typed at checkout, for a store whose orders keep it. */
+export interface CheckoutAddress {
+  line1: string
+  city: string
+  region: string
+  postalCode: string
+  country: string
+  /** Who receives it, when not the customer (a trade buyer shipping to their own customer). */
+  name?: string
+}
+
 export interface CheckoutCustomer {
   name: string
   email: string
-  address?: { line1: string; city: string; region: string; postalCode: string; country: string }
+  address?: CheckoutAddress
+  /** Where the invoice goes, when it is not the delivery address: an approved trade buyer's billing address. */
+  billingAddress?: CheckoutAddress
 }
 
 export interface CheckoutOrderSnapshot {

@@ -37,6 +37,7 @@ import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
+import type { SavedAddress } from './addressBook.ts'
 import type { StoreCampaign } from './campaigns.ts'
 import type { InstallContext, SnapshotCollection } from './demoStores/types.ts'
 import type { Fitment, FitmentRow } from './fitment.ts'
@@ -941,6 +942,80 @@ export function torqlineTradeApplications(today: string): TradeApplication[] {
       message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
       shareReason: false,
     }, TRADE_REVIEWER, at(12, '15:20')),
+  ]
+}
+
+// ── The trade buyer's address book ───────────────────────────────────────────
+// Northside Tire & Brake (the approved buyer) orders for its two shops, and also ships
+// parts straight from Torqline's warehouse to the fleets it services: their yards,
+// depots and drivers. So it keeps 240 delivery addresses, the case MCB-12397 is about.
+// Three are at a fleet's depot in Mexico, where the store doesn't deliver, and one of its
+// three billing addresses is in Mexico, where the store doesn't bill. Made the same
+// way on every load: no randomness, only a fixed sequence.
+
+const BOOK_FLEETS = [
+  'Buckeye Plumbing', 'Scioto Valley Landscaping', 'Olentangy Electric', 'Capital City Couriers', 'Hilltop Heating & Cooling',
+  'German Village Bakery', 'Riverbend Pest Control', 'Short North Florists', 'Arena District Catering', 'Clintonville Roofing',
+  'Worthington Movers', 'Dublin Pool Service', 'Grandview Glass', 'Westerville Lawn Care', 'Gahanna Towing',
+  'Hilliard Concrete', 'Reynoldsburg Rentals', 'Delaware Dairy', 'Licking County Ambulance', 'Franklin Park Security',
+]
+const BOOK_SITES = ['Yard', 'Depot', 'Workshop', 'North yard', 'South depot', 'Parts room']
+const BOOK_PEOPLE = [
+  'Marcus Hill', 'Dana Price', 'Luis Ortega', 'Keisha Brown', 'Ryan Murphy', 'Priya Shah', 'Owen Fisher', 'Hannah Cole',
+  'Derek Simmons', 'Maria Lopez', 'Tyler Grant', 'Aisha Johnson', 'Kevin Walsh', 'Laura Chen', 'Brian Foster', 'Sofia Ramirez',
+  'Jason Reed', 'Emily Turner', 'Andre Wallace', 'Megan Brooks', 'Victor Nguyen', 'Rachel Kim', 'Caleb Hughes', 'Tasha Green',
+]
+const BOOK_STREETS = ['Main Street', 'High Street', 'Broad Street', 'Morse Road', 'Cleveland Avenue', 'Karl Road', 'Sawmill Road', 'Hamilton Road', 'Livingston Avenue', 'Refugee Road', 'Dublin Road', 'Riverside Drive', 'Industrial Parkway', 'Commerce Drive', 'Fisher Road', 'Alum Creek Drive']
+const BOOK_PLACES: [city: string, region: string, zip: string][] = [
+  ['Columbus', 'OH', '43201'], ['Columbus', 'OH', '43207'], ['Columbus', 'OH', '43219'], ['Columbus', 'OH', '43228'], ['Columbus', 'OH', '43232'],
+  ['Dublin', 'OH', '43017'], ['Westerville', 'OH', '43081'], ['Worthington', 'OH', '43085'], ['Hilliard', 'OH', '43026'], ['Grove City', 'OH', '43123'],
+  ['Gahanna', 'OH', '43230'], ['Reynoldsburg', 'OH', '43068'], ['Upper Arlington', 'OH', '43221'], ['Delaware', 'OH', '43015'], ['Newark', 'OH', '43055'],
+  ['Lancaster', 'OH', '43130'], ['Marysville', 'OH', '43040'], ['Pickerington', 'OH', '43147'], ['Powell', 'OH', '43065'], ['Dayton', 'OH', '45402'],
+  ['Cincinnati', 'OH', '45202'], ['Cleveland', 'OH', '44113'], ['Toledo', 'OH', '43604'], ['Akron', 'OH', '44308'], ['Indianapolis', 'IN', '46204'],
+  ['Pittsburgh', 'PA', '15222'], ['Lexington', 'KY', '40507'], ['Detroit', 'MI', '48226'],
+]
+
+/** How many delivery addresses Northside Tire & Brake keeps. */
+export const TORQLINE_TRADE_BOOK_SIZE = 240
+
+/**
+ * Northside Tire & Brake's delivery addresses, as of `today` ("YYYY-MM-DD"): its
+ * own shop first (the default), its second shop, then the fleets' sites. Five were
+ * used in the last two weeks, so the picker has a Recent group.
+ */
+export function torqlineTradeAddressBook(today: string): SavedAddress[] {
+  const used = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
+  const book: SavedAddress[] = [
+    { id: 'addr-1', name: 'Receiving', company: 'Northside Tire & Brake', line1: '4725 North High Street', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States', isDefault: true, lastUsedAt: used(1, '14:20') },
+    { id: 'addr-2', name: 'Receiving', company: 'Northside Tire & Brake East', line1: '2890 East Main Street', city: 'Columbus', region: 'OH', postalCode: '43209', country: 'United States', lastUsedAt: used(3, '09:05') },
+  ]
+  const recent = new Map<number, string>([[7, used(2, '16:40')], [19, used(5, '11:10')], [42, used(8, '08:30')], [88, used(12, '15:55')]])
+  for (let i = 3; i <= TORQLINE_TRADE_BOOK_SIZE; i++) {
+    const fleet = BOOK_FLEETS[(i * 7) % BOOK_FLEETS.length]!
+    const person = BOOK_PEOPLE[(i * 5) % BOOK_PEOPLE.length]!
+    // Every 80th is the Monterrey depot of a fleet that crosses the border.
+    const mexico = i % 80 === 50
+    const [city, region, zip] = mexico ? ['Monterrey', 'NL', '64000'] : BOOK_PLACES[(i * 11) % BOOK_PLACES.length]!
+    const site = i % 3 === 0 ? person : BOOK_SITES[i % BOOK_SITES.length]!
+    book.push({
+      id: `addr-${i}`,
+      name: site,
+      company: fleet,
+      line1: mexico ? `Avenida Constitución ${300 + i}` : `${100 + ((i * 37) % 4800)} ${BOOK_STREETS[(i * 3) % BOOK_STREETS.length]}`,
+      city, region, postalCode: zip,
+      country: mexico ? 'Mexico' : 'United States',
+      ...(recent.has(i) ? { lastUsedAt: recent.get(i) } : {}),
+    })
+  }
+  return book
+}
+
+/** Where Northside's invoices can go: its accounts team (the default), a PO box, and its Mexican arm, which the store can't bill. */
+export function torqlineTradeBillingAddresses(): SavedAddress[] {
+  return [
+    { id: 'bill-1', name: 'Accounts payable', company: 'Northside Tire & Brake Inc.', line1: '4725 North High Street', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States', isDefault: true },
+    { id: 'bill-2', name: 'Nina Kowalski', company: 'Northside Tire & Brake Inc.', line1: 'PO Box 14420', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States' },
+    { id: 'bill-3', name: 'Cuentas por pagar', company: 'Northside Tire & Brake de México', line1: 'Avenida Constitución 405', city: 'Monterrey', region: 'NL', postalCode: '64000', country: 'Mexico' },
   ]
 }
 
