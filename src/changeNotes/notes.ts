@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'address-book-every-store',
+    date: '2026-12-14',
+    title: 'Saved addresses at checkout on every store, and a link that opens it signed in',
+    body: 'Every store’s checkout now offers “Have an account? Sign in”, which signs in the store’s sample account with its saved addresses: the approved trade buyer where the store takes trade accounts (120 addresses, 240 on Torqline), else a shopper with 12. Add ?account=sample to a store’s checkout link and it opens signed in with a sample order in the cart, ready to try.',
+    area: 'Storefront',
+    to: { name: 'StorefrontCheckout', params: { channelId: 'torqline-demo' }, query: { account: 'sample' } },
+  },
+  {
     id: 'torqline-trade-address-book',
     date: '2026-12-13',
     title: 'Torqline’s trade checkout: a search through 240 saved addresses',

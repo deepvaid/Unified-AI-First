@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useTradeAddressBookStore } from '@/stores/useTradeAddressBook'
+import { useAddressBookStore } from '@/stores/useAddressBook'
 import {
   PAGE_SIZE, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
   countText, firstChoice, highlightParts, pickerMode,
 } from '@/storefront/addressBook'
 import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
+import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 
-// A signed-in trade buyer's delivery and billing addresses at checkout (MCB-12397).
+// A signed-in account's delivery and billing addresses at checkout (MCB-12397): a
+// trade buyer's, or a shopper's.
 // Billing belongs to the account: it is prefilled and never copied from the delivery
 // address. Delivery belongs to the order: the billing address, or another one from
 // the buyer's address book. With SEARCH_FROM or more saved addresses only the chosen
@@ -17,8 +19,8 @@ import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
 
 const props = defineProps<{
   channelId: string
-  /** The signed-in buyer's email: whose address book it is. */
-  email: string
+  /** Whose address book it is. */
+  owner: AddressBookOwner
   /** The countries the store delivers to and bills. */
   countries: readonly string[]
   /** Click & collect: nothing to deliver, so only billing shows. */
@@ -34,9 +36,9 @@ const billTo = defineModel<SavedAddress | null>('billTo', { default: null })
 /** A new or edited address is open and not used yet. */
 const editing = defineModel<boolean>('editing', { default: false })
 
-const books = useTradeAddressBookStore()
-const book = computed(() => books.deliveryBook(props.channelId, props.email) ?? [])
-const billing = computed(() => books.billingAddresses(props.channelId, props.email) ?? [])
+const books = useAddressBookStore()
+const book = computed(() => books.deliveryBook(props.channelId, props.owner, props.countries))
+const billing = computed(() => books.billingAddresses(props.channelId, props.owner, props.countries))
 const mode = computed(() => pickerMode(book.value.length))
 const deliverable = (a: SavedAddress): boolean => !cannotDeliver(a, props.countries)
 /** The store's countries, and any other a saved address is in, so a new address can be put there and be told why not. */
@@ -177,12 +179,12 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
   }
   const { editId, save, ...input } = d
   if (how === 'update' && editId) {
-    books.update(props.channelId, props.email, editId, input)
+    books.update(props.channelId, props.owner, props.countries, editId, input)
     once.value = null
     chosenId.value = editId
   } else if (how === 'save' && save) {
     once.value = null
-    chosenId.value = books.add(props.channelId, props.email, input).id
+    chosenId.value = books.add(props.channelId, props.owner, props.countries, input).id
   } else {
     once.value = { ...input, id: 'once' }
   }

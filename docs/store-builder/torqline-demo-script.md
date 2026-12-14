@@ -64,6 +64,10 @@ Seeded: two applications waiting (a repair shop, a fleet), one asked a question,
 addresses (three at a depot in Mexico, which the store doesn't deliver to) and three billing
 addresses (one in Mexico, which it doesn't bill). **Restore original store** puts all of it back,
 and forgets addresses added at checkout.
+To show only the address step, open the checkout with `?account=sample`
+(`…/sales_channels/torqline-demo/storefront/checkout?account=sample`): it signs Northside in
+and puts a sample order over the $300 minimum in an empty cart. Every store's checkout takes
+the same link, and offers "Have an account? Sign in" to anyone who reaches it without one.
 
 ## More to show if they ask
 
