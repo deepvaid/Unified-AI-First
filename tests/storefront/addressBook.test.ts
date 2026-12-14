@@ -1,7 +1,7 @@
 // A trade buyer's saved addresses at checkout (src/storefront/addressBook.ts, MCB-12397):
 // which picker an address book gets, the search, the groups and their order, what can't
-// be delivered to or billed, new and edited addresses, what a browser kept, and
-// Torqline's seeded book for Northside Tire & Brake.
+// be delivered to or billed, new and edited addresses, what a browser kept, Torqline's
+// seeded book for Northside Tire & Brake, and every other store's sample account.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,6 +10,8 @@ import {
   countText, firstChoice, highlightParts, isAddressList, matchesQuery, pickerMode, withAdded, withUpdated, withUsed,
 } from '../../src/storefront/addressBook.ts'
 import type { SavedAddress } from '../../src/storefront/addressBook.ts'
+import { SHOPPER_BOOK_SIZE, TRADE_BOOK_SIZE, sampleAddressBook, sampleBillingAddresses } from '../../src/storefront/sampleAddressBooks.ts'
+import type { AddressBookOwner } from '../../src/storefront/sampleAddressBooks.ts'
 import { TORQLINE_TRADE_BOOK_SIZE, torqlineTradeAddressBook, torqlineTradeBillingAddresses } from '../../src/storefront/torqlineDemo.ts'
 
 const US = ['United States', 'Canada']
@@ -144,4 +146,61 @@ test('Torqline: Northside bills its accounts team by default, and its Mexican ar
   const store = ['United States', 'Canada', 'Australia', 'New Zealand', 'United Kingdom']
   assert.equal(firstChoice(billing, (a) => !cannotBill(a, store))!.name, 'Accounts payable')
   assert.deepEqual(billing.filter((a) => cannotBill(a, store)).map((a) => a.company), ['Northside Tire & Brake de México'])
+})
+
+// ── Every other store's sample account (src/storefront/sampleAddressBooks.ts) ──
+
+const STORE_COUNTRIES = ['United States', 'Canada', 'Australia', 'New Zealand', 'United Kingdom']
+const tradeOwner: AddressBookOwner = {
+  email: 'hannah.whitfield@example.com', kind: 'trade', name: 'Hannah Whitfield', company: 'Whitfield Wellness',
+  home: { line1: '18 Pine Street', city: 'Portland', region: 'OR', postalCode: '97205', country: 'United States' },
+}
+const shopperOwner: AddressBookOwner = {
+  email: 'alex.morgan@example.com', kind: 'shopper', name: 'Alex Morgan',
+  home: { line1: '200 Market Street', city: 'San Francisco', region: 'CA', postalCode: '94105', country: 'United States' },
+}
+
+test('a sample trade buyer keeps 120 addresses, its own first, a few recent and two abroad', () => {
+  const book = sampleAddressBook(tradeOwner, STORE_COUNTRIES, '2026-12-14')
+  assert.equal(book.length, TRADE_BOOK_SIZE)
+  assert.ok(isAddressList(book))
+  assert.equal(new Set(book.map((a) => a.id)).size, book.length)
+  assert.deepEqual(book.filter((a) => a.isDefault).map((a) => [a.company, a.line1]), [['Whitfield Wellness', '18 Pine Street']])
+  assert.equal(pickerMode(book.length), 'search')
+  assert.equal(book.filter((a) => a.lastUsedAt).length, 6)
+  assert.deepEqual([...new Set(book.filter((a) => cannotDeliver(a, STORE_COUNTRIES)).map((a) => a.country))], ['Mexico'])
+  assert.equal(book.filter((a) => cannotDeliver(a, STORE_COUNTRIES)).length, 2)
+  assert.deepEqual(sampleAddressBook(tradeOwner, STORE_COUNTRIES, '2026-12-14'), book, 'the same on every load')
+})
+
+test('a sample shopper keeps 12: home first, then work, family and friends, one abroad', () => {
+  const book = sampleAddressBook(shopperOwner, STORE_COUNTRIES, '2026-12-14')
+  assert.equal(book.length, SHOPPER_BOOK_SIZE)
+  assert.ok(SHOPPER_BOOK_SIZE >= SEARCH_FROM, 'enough for the search')
+  assert.equal(book[0]!.name, 'Alex Morgan')
+  assert.ok(book[0]!.isDefault)
+  assert.equal(book[1]!.company, 'Work')
+  assert.equal(book.filter((a) => cannotDeliver(a, STORE_COUNTRIES)).length, 1)
+  assert.equal(firstChoice(book, (a) => !cannotDeliver(a, STORE_COUNTRIES))!.id, 'addr-1')
+})
+
+test('a store that delivers to Mexico gets its addresses abroad somewhere it doesn\'t', () => {
+  const book = sampleAddressBook(tradeOwner, [...STORE_COUNTRIES, 'Mexico'], '2026-12-14')
+  assert.deepEqual([...new Set(book.filter((a) => a.country !== 'United States').map((a) => a.country))], ['Japan'])
+})
+
+test('a store outside the US keeps the account\'s addresses in its own town', () => {
+  const se: AddressBookOwner = { ...shopperOwner, home: { line1: 'Storgatan 12', city: 'Stockholm', region: '', postalCode: '111 51', country: 'Sweden' } }
+  const book = sampleAddressBook(se, ['Sweden', 'Norway'], '2026-12-14')
+  assert.ok(book.slice(0, -1).every((a) => a.city === 'Stockholm' && a.country === 'Sweden'))
+})
+
+test('billing: a trade buyer\'s accounts team first, a PO box, an office abroad it can\'t bill; a shopper\'s home and work', () => {
+  const trade = sampleBillingAddresses(tradeOwner, STORE_COUNTRIES)
+  assert.deepEqual(trade.map((a) => a.name), ['Accounts payable', 'Hannah Whitfield', 'Accounts'])
+  assert.equal(firstChoice(trade, (a) => !cannotBill(a, STORE_COUNTRIES))!.id, 'bill-1')
+  assert.equal(trade.filter((a) => cannotBill(a, STORE_COUNTRIES)).length, 1)
+  const shopper = sampleBillingAddresses(shopperOwner, STORE_COUNTRIES)
+  assert.deepEqual(shopper.map((a) => a.company ?? 'Home'), ['Home', 'Work'])
+  assert.ok(shopper.every((a) => !cannotBill(a, STORE_COUNTRIES)))
 })

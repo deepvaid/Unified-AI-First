@@ -3,7 +3,7 @@ import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue
 import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
-import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
+import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import { sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
 import { isEmail } from '@/maropay/onboarding'
@@ -11,6 +11,7 @@ import { MAROPAY_STORE_ROUTE } from '@/maropay/readiness'
 import { cardErrors, cardLabel, flowForMethod, payButtonText } from '@/maropay/storefront'
 import type { CardInput, ShopperMethod } from '@/maropay/storefront'
 import type { SavedAddress } from '@/storefront/addressBook'
+import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { lineProduct } from '@/storefront/cart'
 import type { SnapshotCheckout } from '@/storefront/demoStores'
 import { lineVehicle } from '@/storefront/fitment'
@@ -21,7 +22,8 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
-import { useTradeAddressBookStore } from '@/stores/useTradeAddressBook'
+import { useAddressBookStore } from '@/stores/useAddressBook'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -35,7 +37,7 @@ import StorefrontPayButton from './StorefrontPayButton.vue'
 import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontReceipt from './StorefrontReceipt.vue'
-import StorefrontTradeAddresses from './StorefrontTradeAddresses.vue'
+import StorefrontAddressBook from './StorefrontAddressBook.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 
@@ -49,9 +51,12 @@ import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontC
 // An approved trade buyer (storefront.trade) checks out as themselves: their own
 // email, the address from their application, an optional PO number, bank transfer
 // where the store offers it, and nothing below the store's minimum order. The
-// order carries the PO number and is tagged Wholesale. A buyer with an address book
-// on the store (Torqline's Northside Tire & Brake) chooses where the order goes from it,
-// and keeps their own billing address (StorefrontTradeAddresses, MCB-12397).
+// order carries the PO number and is tagged Wholesale.
+// The store's sample account (its approved trade buyer where it takes trade accounts,
+// else its sample shopper) has saved addresses: signed in, it chooses where the order
+// goes from them and keeps its own billing address (StorefrontAddressBook, MCB-12397).
+// "Have an account? Sign in" signs it in, and `?account=sample` does too and puts a
+// sample order in an empty cart, so a link opens a checkout ready to try.
 // On a store that shows prices to approved trade buyers only, everyone else gets a short
 // note in place of the checkout, asking them to sign in or apply (StorefrontPricesHidden),
 // and an express link (`?express=`) starts nothing.
@@ -248,10 +253,57 @@ function fillFromApplication(app: TradeApplication | undefined): void {
 // By the application's id: a change another tab saves must not write over an address the buyer is typing.
 watch(() => buyer.value?.id, () => fillFromApplication(buyer.value), { immediate: true })
 
-// A buyer with an address book on this store picks the delivery address from it and has
-// a billing address of their own; everyone else types the address as before.
-const addressBooks = useTradeAddressBookStore()
-const usesBook = computed(() => !!buyer.value && !!addressBooks.deliveryBook(channelId.value, buyer.value.applicant.email))
+// The store's sample account, signed in, picks the delivery address from its saved ones
+// and has a billing address of its own; everyone else types the address as before.
+const addressBooks = useAddressBookStore()
+const tradeAccounts = useTradeAccountsStore()
+const signedInEmail = computed(() => shopper.emailFor(channelId.value)?.toLowerCase() ?? null)
+/** Whose saved addresses the checkout shows: an approved trade buyer, or the store's sample shopper; else nobody's. */
+const bookOwner = computed<AddressBookOwner | null>(() => {
+  const app = buyer.value
+  if (app) {
+    return {
+      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: businessName(app),
+      home: app.shippingAddress ?? app.address, ...(app.billingAddress ? { billing: app.billingAddress } : {}),
+    }
+  }
+  if (signedInEmail.value !== profile.shopper.email.toLowerCase()) return null
+  const s = profile.shopper
+  return {
+    email: s.email, kind: 'shopper', name: `${s.firstName} ${s.lastName}`,
+    home: { line1: s.address1, city: s.city, region: s.region, postalCode: s.postcode, country: s.country },
+  }
+})
+const usesBook = computed(() => !!bookOwner.value)
+// The sample shopper, signed in, checks out as themselves, whoever the form held before.
+watch(() => (bookOwner.value?.kind === 'shopper' ? bookOwner.value.email : null), (email) => {
+  if (!email) return
+  contact.email = email
+  Object.assign(address, { firstName: profile.shopper.firstName, lastName: profile.shopper.lastName })
+}, { immediate: true })
+/** Who "Sign in" signs in: the store's approved trade buyer, else its sample shopper. */
+const sampleAccount = computed(() => {
+  const app = tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email))
+  return app
+    ? { email: app.applicant.email, label: businessName(app) }
+    : { email: profile.shopper.email, label: `${profile.shopper.firstName} ${profile.shopper.lastName}` }
+})
+function signInSample(): void {
+  shopper.signIn(channelId.value, sampleAccount.value.email)
+}
+/** An empty cart gets a sample order: one of the first part, or for a trade buyer enough to pass the store's minimum. */
+function fillSampleCart(): void {
+  if (buyNow.value || cart.linesFor(channelId.value).length) return
+  const trade = !!buyer.value
+  const minimum = trade ? storefront.trade.settings.value.minOrder : 0
+  let sum = 0
+  for (const row of quickOrderRows(storefrontProducts(commerce.products, channelId.value)).filter((r) => r.inStock)) {
+    if (sum > 0 && sum >= minimum * 1.2) break
+    const qty = trade ? 4 : 1
+    cart.add(channelId.value, row.product, qty, row.variant ? { variant: row.variant } : undefined)
+    sum += Number(row.price) * qty
+  }
+}
 const shipToSaved = ref<SavedAddress | null>(null)
 const billToSaved = ref<SavedAddress | null>(null)
 /** A new or edited address is open and not used yet. */
@@ -466,8 +518,8 @@ watch(done, async (isDone, wasDone) => {
   if (!isDone) return
   if (!buyNow.value) cart.clear(channelId.value)
   // The address the order went to moves to the top of the buyer's Recent addresses.
-  if (wasDone === false && usesBook.value && delivery.value === 'ship' && shipToSaved.value && buyer.value) {
-    addressBooks.markUsed(channelId.value, buyer.value.applicant.email, shipToSaved.value.id)
+  if (wasDone === false && bookOwner.value && delivery.value === 'ship' && shipToSaved.value) {
+    addressBooks.markUsed(channelId.value, bookOwner.value, profile.countries, shipToSaved.value.id)
   }
   // On a store with an account page, whoever just paid is signed in: "Manage your subscription" opens
   // without asking who they are, and the store's chatbot can find the order they just placed.
@@ -477,6 +529,16 @@ watch(done, async (isDone, wasDone) => {
   // Not on a reload of the receipt, where the router puts the shopper back where they were.
   if (wasDone === false) window.scrollTo({ top: 0 })
   receipt.value?.focus()
+}, { immediate: true })
+
+// A link with `?account=sample` opens the checkout signed in, with something in the cart;
+// watched, not read once, so it works from another storefront page too.
+watch(() => [route.query.account, channelId.value], () => {
+  if (query('account') !== 'sample' || session.value) return
+  signInSample()
+  fillSampleCart()
+  const { account: _account, ...rest } = route.query
+  void router.replace({ query: rest })
 }, { immediate: true })
 
 onMounted(() => {
@@ -574,6 +636,11 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
 
           <section class="sf-co__step" aria-labelledby="sf-co-contact">
             <h2 id="sf-co-contact" class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">1</span> Contact</h2>
+            <!-- Nobody signed in: the store's sample account is one press away, with its saved addresses. -->
+            <p v-if="!signedInEmail" class="sf-co__signin">
+              Have an account?
+              <button type="button" class="sf-co__signin-btn" @click="signInSample">Sign in as {{ sampleAccount.label }}</button>
+            </p>
             <p v-if="buyer" class="sf-co__trade">
               <v-icon size="18" aria-hidden="true">building-2</v-icon>
               <span>Trade order for <strong>{{ businessName(buyer) }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
@@ -623,13 +690,13 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <v-icon size="20" aria-hidden="true">truck</v-icon>
               <span><strong>Home delivery</strong><span class="sf-muted">3–5 business days · Free</span></span>
             </p>
-            <StorefrontTradeAddresses
-              v-if="usesBook && buyer"
+            <StorefrontAddressBook
+              v-if="bookOwner"
               v-model:ship-to="shipToSaved"
               v-model:bill-to="billToSaved"
               v-model:editing="addressOpen"
               :channel-id="channelId"
-              :email="buyer.applicant.email"
+              :owner="bookOwner"
               :countries="profile.countries"
               :pickup="delivery === 'pickup'"
               :error="errorFor('shipTo')"
@@ -902,6 +969,29 @@ legend.sf-co__step-title {
   align-items: center;
   gap: 8px;
   font-size: 14px;
+}
+
+.sf-co__signin {
+  margin: 0;
+  font-size: 14px;
+}
+
+.sf-co__signin-btn {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-co__signin-btn:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
 }
 
 .sf-co__choices {

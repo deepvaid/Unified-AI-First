@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { browserStorage } from '@/stores/demoKeep'
+import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -20,7 +21,6 @@ import { useStorefrontVehicleStore } from '@/stores/useStorefrontVehicle'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { useTradeAddressBookStore } from '@/stores/useTradeAddressBook'
 import { localDateKey } from '@/maropay/model'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
 import type { DemoStoreBlueprint, DemoStoreId, StoreSnapshot } from '@/storefront/demoStores'
@@ -154,7 +154,7 @@ export const useDemoStores = defineStore('demoStores', () => {
    * collections, pages, menus, products, plans, campaigns, search rules and chatbot
    * as seeded, with its subscribers, chats, campaign emails and Merchandise Cloud
    * connection as they were. Orders stay; the cart is emptied, and the vehicle and
-   * the trade buyer's address-book changes forgotten. False when the store cannot take
+   * the sample account's address-book changes forgotten. False when the store cannot take
    * a theme.
    */
   function restore(channelId: string): boolean {
@@ -167,7 +167,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useStorefrontCartStore().storeChanged(channelId)
     useStorefrontVehicleStore().clearVehicle(channelId)
     useStorefrontWishlistStore().clear(channelId)
-    useTradeAddressBookStore().clear(channelId)
+    useAddressBookStore().clear(channelId)
     return true
   }
 
