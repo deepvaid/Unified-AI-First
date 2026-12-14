@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'gray-bed-nav-bar',
+    date: '2026-12-14',
+    title: 'A gray page background, and the dashboard’s top bar in the nav colour',
+    body: 'In light mode the page behind the cards is the side menu’s gray with clearer dots, so the white cards stand out instead of sitting on near-white. The dashboard’s title and date row take the nav bar’s colour in both themes, so they read as part of it. Storybook’s stories sit on the same background.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'address-book-every-store',
     date: '2026-12-14',
     title: 'Saved addresses at checkout on every store, and a link that opens it signed in',
