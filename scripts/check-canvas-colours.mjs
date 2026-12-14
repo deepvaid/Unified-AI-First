@@ -7,7 +7,7 @@
  *
  *   - Light page bed (`--mp-canvas-bed`) is near-white #f9f9f9 with 8% dots,
  *     as in the Vitaheal sales click-through Figma frame (node 2:159).
- *   - The dashboard's title and date row paint the nav's own surface.
+ *   - The dashboard's title and date row paint the card surface.
  *   - Storybook's story canvas uses the same bed.
  *
  * To change the look on purpose, change the expectation here in the same PR,
@@ -43,8 +43,8 @@ const checks = [
   {
     file: 'src/views/DashboardView.vue',
     selector: '.dashboard-page-header',
-    expect: 'background: var(--mp-nav-surface);',
-    what: 'the dashboard’s top bar takes the nav colour',
+    expect: 'background: var(--surface-primary);',
+    what: 'the dashboard’s title and date row take the card colour',
   },
   {
     file: '.storybook/preview.css',
