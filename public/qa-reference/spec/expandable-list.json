@@ -1,11 +1,110 @@
 {
   "key": "expandable-list",
   "liquidsky": [
-    "MpVExpansionPanels",
-    "MpVExpansionPanel"
+    "MpExpandableList"
   ],
-  "status": "no-reference",
-  "reference": "None",
-  "note": "Marobase has no expansion-panel component. Needs a design decision before it can be reviewed.",
-  "stories": []
+  "status": "matched",
+  "reference": "MpExpandableList",
+  "note": "The first value as a chip, then \"+N more\" that shows the rest on hover or focus. Here the rest is one line in a tooltip, not a list in a popover.",
+  "stories": [
+    {
+      "id": "molecules-mpexpandablelist--default",
+      "label": "First value and \"+N more\"",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--default",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--default--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "first value",
+          "props": {
+            "height": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "padding-left": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "font-size": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "15px",
+              "dark": "15px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "+N more trigger",
+          "props": {
+            "height": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "font-size": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "15px",
+              "dark": "15px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpexpandablelist--states",
+      "label": "Ten, three, one and no values",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--states",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--states--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpexpandablelist--open",
+      "label": "The rest shown",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--open",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--open--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--open--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-data-table--overflow-cell",
+      "label": "In a table cell",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell",
+      "png": {
+        "light": "png/expandable-list/patterns-data-table--overflow-cell--light.png",
+        "dark": "png/expandable-list/patterns-data-table--overflow-cell--dark.png"
+      },
+      "parts": []
+    }
+  ]
 }

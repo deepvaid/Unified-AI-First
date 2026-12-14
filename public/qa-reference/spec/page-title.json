@@ -124,6 +124,16 @@
           }
         }
       ]
+    },
+    {
+      "id": "transitional-recipes-sticky-page-title--default",
+      "label": "Pinned while the page scrolls (current app)",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-recipes-sticky-page-title--default",
+      "png": {
+        "light": "png/page-title/transitional-recipes-sticky-page-title--default--light.png",
+        "dark": "png/page-title/transitional-recipes-sticky-page-title--default--dark.png"
+      },
+      "parts": []
     }
   ]
 }

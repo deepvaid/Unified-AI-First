@@ -14,6 +14,8 @@ import MpFormDrawer from '@/components/MpFormDrawer.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpFilterButton from '@/components/MpFilterButton.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import MpSplitPane from '@/components/MpSplitPane.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -478,6 +480,10 @@ function confirmTrash() {
 }
 
 // ── Header actions ────────────────────────────────────────────────────────────
+const newActions: SplitButtonItem[] = [
+  { key: 'ticket', icon: 'ticket', title: 'New ticket' },
+  { key: 'contact', icon: 'user-plus', title: 'New contact' },
+]
 function newTicket() {
   router.push({ name: 'TicketCreate', params: { accountId: accountId.value } })
 }
@@ -493,34 +499,14 @@ function newContact() {
     <div v-show="stacked !== 'end'" class="tickets-head flex-shrink-0">
       <MpPageHeader title="Tickets" density="compact">
         <template #actions>
-          <v-badge
-            :model-value="appliedChips.length > 0"
-            :content="appliedChips.length"
-            color="primary"
-            location="top end"
-            offset-x="8"
-            offset-y="6"
-          >
-            <v-btn
-              variant="outlined"
-              class="text-none"
-              prepend-icon="list-filter"
-              :aria-label="appliedChips.length ? `Filters (${appliedChips.length} applied)` : 'Filters'"
-              @click="filtersOpen = true"
-            >
-              Filters
-            </v-btn>
-          </v-badge>
-          <v-menu location="bottom end">
-            <template #activator="{ props: activator }">
-              <v-btn v-bind="activator" color="primary" variant="flat" class="text-none"
-                prepend-icon="plus" append-icon="chevron-down">New</v-btn>
-            </template>
-            <v-list role="menu">
-              <MpMenuItem title="New ticket" icon="ticket" @click="newTicket" />
-              <MpMenuItem title="New contact" icon="user-plus" @click="newContact" />
-            </v-list>
-          </v-menu>
+          <MpFilterButton label="Filters" :count="appliedChips.length" @click="filtersOpen = true" />
+          <MpSplitButton
+            label="New"
+            icon="plus"
+            emphasis="prominent"
+            :items="newActions"
+            @select="(key) => key === 'contact' ? newContact() : newTicket()"
+          />
         </template>
       </MpPageHeader>
     </div>

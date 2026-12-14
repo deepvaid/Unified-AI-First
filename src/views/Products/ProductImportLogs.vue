@@ -5,6 +5,7 @@ import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 
 /**
  * Import logs — every product import run and its per-job outcome.
@@ -60,6 +61,10 @@ function downloadReport(log: ImportLog) {
   toast.success('Error report downloaded')
 }
 
+const newImportActions: SplitButtonItem[] = [
+  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 150 MB' },
+  { key: 'ftp', icon: 'server', title: 'Import over FTP', subtitle: 'Needs an SFTP connection' },
+]
 function newImport(source: 'csv' | 'ftp') {
   router.push({ name: source === 'csv' ? 'ProductImportCsv' : 'ProductImportFtp', params: { accountId: accountId.value } })
 }
@@ -74,17 +79,13 @@ function newImport(source: 'csv' | 'ftp') {
       :back-to="listRoute"
     >
       <template #actions>
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" color="primary" variant="flat" prepend-icon="plus" append-icon="chevron-down" class="text-none">
-              New import
-            </v-btn>
-          </template>
-          <v-list density="compact">
-            <v-list-item prepend-icon="file-text" title="Upload file" subtitle="CSV up to 150 MB" @click="newImport('csv')" />
-            <v-list-item prepend-icon="server" title="Import over FTP" subtitle="Needs an SFTP connection" @click="newImport('ftp')" />
-          </v-list>
-        </v-menu>
+        <MpSplitButton
+          label="New import"
+          icon="plus"
+          emphasis="prominent"
+          :items="newImportActions"
+          @select="(key) => newImport(key as 'csv' | 'ftp')"
+        />
       </template>
     </MpPageHeader>
 

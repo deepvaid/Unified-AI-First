@@ -79,16 +79,17 @@ export const Transitional = () => (
 export const PLANNED = [
   [['MpBreadcrumb'], 'A trail of links above the page title', 'Transitional', 'Ready'],
   [['MpDialogWrapper', 'MpConfirmationDialog'], 'Title centred in the header band; exact gap under the title', 'Molecules', 'Ready'],
-  [['MpPageTitle'], 'No separate component: MpPageHeader with no eyebrow and no back link. The breadcrumb sits above it', 'Molecules, Transitional', 'Ready; a sticky title story is next'],
-  [['MpFilterButton'], 'The Filter button with its count, as its own component', 'Atoms', 'Next'],
-  [['MpSplitButton'], 'A button that opens a short list of actions', 'Molecules', 'Next'],
-  [['MpExpandableList'], 'The first value and "+N more", as its own component', 'Molecules', 'Next'],
-  [['MpDropdown'], 'Stories for choosing several values, with the chosen values as chips', 'Patterns › Form Fields', 'Next'],
-  [['MpOnboardingBanner', 'MpOnboardingScreenChecklists'], 'Names that are not tied to one screen, and a story of the checklist alone', 'Molecules', 'Next'],
-  [['MpStepper'], 'Steps, content and actions are MpWizardShell; the entry here will point to it', 'Patterns › Wizard Shell', 'Next'],
-  [['MpSearchBar', 'MpUserDropdown'], 'Each as its own component with its own stories', 'Molecules', 'After that'],
-  [['MpHeader'], 'The bar as a frame with places for its parts', 'Patterns › App Shell', 'After that'],
-  [['MpDrawerWrapper'], 'MpFormDrawer renamed to match', 'Molecules', 'After that'],
+  [['MpPageTitle'], 'No separate component: MpPageHeader with no eyebrow and no back link. The breadcrumb sits above it; a pinned title is a recipe', 'Molecules, Transitional', 'Ready'],
+  [['MpFilterButton'], 'The Filter button with its count, as its own component', 'Atoms', 'Ready'],
+  [['MpSplitButton'], 'A button that opens a short list of actions', 'Molecules', 'Ready'],
+  [['MpExpandableList'], 'The first value and "+N more", as its own component', 'Molecules', 'Ready'],
+  [['MpDropdown'], 'Stories for choosing several values, with the chosen values as chips', 'Patterns › Form Fields', 'Ready'],
+  [['MpOnboardingBanner'], 'Its own component under a generic name: MpProgressCard', 'Molecules', 'Ready; name proposed'],
+  [['MpOnboardingScreenChecklists'], 'The checklist alone, under a generic name: MpChecklist', 'Molecules', 'Ready; name proposed'],
+  [['MpStepper'], 'Steps, content and actions are MpWizardShell; its entry points there', 'Patterns › Wizard Shell', 'Ready'],
+  [['MpSearchBar', 'MpUserDropdown'], 'Each as its own component with its own stories', 'Molecules', 'Ready'],
+  [['MpHeader'], 'The bar as a frame with places for its parts', 'Patterns › App Shell', 'Ready'],
+  [['MpDrawerWrapper'], 'MpFormDrawer renamed to match', 'Molecules', 'Next'],
   [['MpAlertModal'], 'A notice with a call to action, placed in a corner or the centre', 'Transitional', 'Later'],
   [['MpTreeDropdown'], 'A dropdown of nested values', 'Transitional', 'Later'],
   [['MpGridTable'], 'A table whose cells are edited in place', 'Transitional', 'Later'],
@@ -153,10 +154,15 @@ and **{count('no-reference')}** have none yet.
 
 ## Names that work differently
 
-- **`AppBar` and `AppSidebar` here are one-per-app parts.** AppBar is LiquidSky's `MpHeader` and
-  AppSidebar is `MpUnifiedNavigation`. They sit under *Patterns › App Shell*.
+- **`MpHeader` is the bar as a frame; `AppBar` is this app's bar.** `MpHeader` owns the height, the
+  insets and three places for parts. `AppBar` fills them with `MpSearchBar`, `MpNotificationsMenu`,
+  `MpUserDropdown` and this app's own menus. `AppSidebar` is LiquidSky's `MpUnifiedNavigation`. All
+  sit under *Patterns › App Shell*.
 - **Three names differ for the same part:** `MpDialogWrapper` is `MpDialog` here, `MpConfirmationDialog`
   is `MpConfirmDialog`, and `MpDrawerWrapper` is `MpFormDrawer` (to be renamed to match).
+- **Two generic names are proposed for both libraries:** `MpOnboardingBanner` is `MpProgressCard` here
+  and `MpOnboardingScreenChecklists` is `MpChecklist`. Neither is tied to the onboarding screen, so a
+  launch checklist or any other set of tasks can use them. Say so if you would name them differently.
 - **No `MpV*` wrappers here.** Marobase styles plain Vuetify components through the theme defaults and
   global styles. Where your `MpV*` wraps a Vuetify component, its design is the story for that
   component (for example `MpVBtn` is *Foundations › Buttons*).

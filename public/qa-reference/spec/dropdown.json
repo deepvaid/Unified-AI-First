@@ -138,6 +138,36 @@
       ]
     },
     {
+      "id": "patterns-form-fields--multiple-with-chips",
+      "label": "Several values as chips",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-with-chips",
+      "png": {
+        "light": "png/dropdown/patterns-form-fields--multiple-with-chips--light.png",
+        "dark": "png/dropdown/patterns-form-fields--multiple-with-chips--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-form-fields--multiple-menu-open",
+      "label": "Several values, menu open",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-menu-open",
+      "png": {
+        "light": "png/dropdown/patterns-form-fields--multiple-menu-open--light.png",
+        "dark": "png/dropdown/patterns-form-fields--multiple-menu-open--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-form-fields--multiple-select-all",
+      "label": "Several values, with Select all",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-select-all",
+      "png": {
+        "light": "png/dropdown/patterns-form-fields--multiple-select-all--light.png",
+        "dark": "png/dropdown/patterns-form-fields--multiple-select-all--dark.png"
+      },
+      "parts": []
+    },
+    {
       "id": "patterns-form-fields--all-states",
       "label": "Field states",
       "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--all-states",

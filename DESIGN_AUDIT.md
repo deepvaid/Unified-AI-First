@@ -5242,3 +5242,77 @@ Rahul Rawat, 14 Dec) asks for a design for each. Decided with Deepak the same da
   `MpUserDropdown`, an `MpHeader` slot shell that `AppBar` composes); `MpFormDrawer` →
   `MpDrawerWrapper`; then `MpAlertModal`, `MpTreeDropdown`, `MpGridTable` as Transitional. The
   LiquidSky page's "Being designed next" table carries the same list.
+
+## Tier extractions for LiquidSky's gap list — 2026-12-15
+
+Phase 2 of the Transitional work. By the rule (a sandbox page uses it today → its tier), the
+patterns the sandbox hand-wrote become components in the tiers. No page looks different.
+
+- **New `MpFilterButton` (Atoms).** The outlined Filter button with its count badge, out of
+  `MpDataTableToolbar` (which now composes it for the drawer button and the quick-filter pill) and
+  `Service/Tickets.vue`. Props `count`, `label`, `icon`, `appendIcon`; attrs fall through to the button.
+- **New `MpSplitButton` (Molecules).** A button with a chevron that opens a list of actions. Replaces
+  the hand-written `v-menu` + `v-btn` + `v-list` on six sites: `ProductsList.vue` (Import, New
+  product), `Collections.vue`, `ProductImportLogs.vue` (which used raw `v-list-item`s), 
+  `SubscriptionPlans.vue`, `Service/Tickets.vue`. Props `label`, `icon`, `items`, `emphasis`,
+  `disabled`, `menuLabel`; emits `select`. One hit target, as LiquidSky's has.
+- **New `MpExpandableList` (Molecules).** The first value as a chip and "+N more" in a tooltip.
+  Replaces the inline cell in `ProductsList.vue` and in the Data Table pattern's Overflow Cell
+  stories. `StoreNavigation.vue` shows four chips before its count and is left as it is.
+- **Renamed: `OnboardingProgressBanner` → `MpProgressCard`**, moved from
+  `src/components/onboarding/` to `src/components/`, story `Product/Onboarding/OnboardingProgressBanner`
+  → `Molecules/MpProgressCard`, classes `.onboarding-banner*` → `.mp-progress-card*`. LiquidSky asked
+  for a generic name; "banner" means the edge strip here (`MpBanner`). **The name is a proposal to
+  LiquidSky**, whose component is `MpOnboardingBanner`.
+- **New `MpChecklist` (Molecules)**, extracted from `GetStarted.vue` (the `.gs-step*` markup and
+  styles, now `.mp-checklist*` on tokens). Props `groups`, `headingLevel`; `v-model:expanded`; slot
+  `#actions`; exposes `focusTask`. The Get started page keeps its data, its buttons and its closing
+  card. Also a proposed generic name for LiquidSky's `MpOnboardingScreenChecklists`, and the
+  checklist-only story it asked for.
+- **Form Fields: three stories for several values** (`MultipleWithChips`, `MultipleMenuOpen`,
+  `MultipleSelectAll`), the design for `MpDropdown` with several values. Select all is the menu's
+  first row, above a rule (`#prepend-item`).
+- **New recipe story `Transitional/Recipes/Sticky Page Title`**: a pinned `MpPageHeader` is a
+  wrapper the page adds, not a prop.
+- **Map (`liquidskyMap.ts`):** new entries `filter-button` and `split-button`; `overflow-cell` is
+  now `expandable-list` and points at `MpExpandableList`; the entry that wrongly held that key
+  (expansion panels) is `expansion-panels`; `stepper` points at `MpWizardShell` first; `dropdown`
+  gains the three stories; the onboarding entries point at `MpProgressCard` and `MpChecklist`.
+  Story ids changed with the moves, so `public/qa-reference/` was re-exported.
+- **Not done here:** the header (`MpSearchBar`, `MpUserDropdown`, `MpHeader`), the
+  `MpFormDrawer` → `MpDrawerWrapper` rename, and the Transitional `MpAlertModal`, `MpTreeDropdown`
+  and `MpGridTable`.
+
+## The app bar as a frame with its parts — 2026-12-15
+
+Phase 3 of the Transitional work: LiquidSky asked for `MpHeader` (a frame that child components are
+added to), `MpSearchBar` and `MpUserDropdown` as their own components. The bar looks and behaves as
+before: 48 screenshots of it (default, tablet, mobile, the three skins, every menu, the search typed
+into, the demo controls; light and dark) are pixel-identical before and after.
+
+- **New `MpHeader` (`src/components/layout/`, Patterns › App Shell).** The `v-app-bar`, its height,
+  insets, the spacer and the rule before the last part; slots `#start`, `#actions`, `#end` and
+  default. `.mp-appbar`, `.mp-appbar-shell` and `.appbar-divider` moved here with their class names,
+  which `shell-variants.css` hooks on.
+- **`AppBar` is not renamed.** It composes `MpHeader` and keeps what is this app's own: the search
+  sources, quick create, the Da Vinci menu, the mobile search sheet and the demo controls. It went
+  from 2,135 lines to 1,055. LiquidSky's "rename AppBar to MpHeader" is met by the frame.
+- **New `MpSearchBar` (Molecules).** The search field and the panel it opens, with the keyboard
+  handling. Props `items`, `tabs`, `placeholder`, `ariaLabel`, `shortcut`; models `v-model`,
+  `v-model:open`, `v-model:tab`; emits `select`; slot `#brand`. AppBar still builds the items and
+  runs the one that is chosen. Class names `.appbar-search*` and `.cmd-*` are unchanged.
+- **New `MpUserDropdown` (Molecules).** The avatar trigger and its panels, store-driven. Prop
+  `accounts`; slot `#extra="{ close }"`, where AppBar puts the PLG, Catalog Co-Pilot, Maropay and
+  Trial Lab rows. Class names `.user-pill`, `.user-menu-card` and `.um-*` are unchanged.
+- **`src/styles/_user-menu-rows.scss`**: the `.um-divider`, `.um-section`, `.um-subheader` and
+  `.um-item*` rules, used by the scoped styles of both `MpUserDropdown` and `AppBar` (its Da Vinci
+  menu and its `#extra` rows draw the same rows). A partial two components use, not a global
+  stylesheet; it is not in `app-styles.ts`.
+- **Fixed: the AppBar story "Profile Menu (Open)"** clicked `.user-menu-trigger`, a class that does
+  not exist, so the story and its QA reference showed the menu closed. It clicks `.user-pill`.
+- **Found, not changed:** in the search, the down and up arrows move focus to the panel's first
+  control instead of moving the highlighted row (the `v-menu` takes the keys first), and a click on
+  the field closes the panel that focus has just opened. Both were so before the split and are
+  recorded as a gap in `MpSearchBar`'s docs.
+- **Map:** `header` is `MpHeader`; `search-bar` is matched on `MpSearchBar`; `user-menu` is
+  `MpUserDropdown` with measured parts.

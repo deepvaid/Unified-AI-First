@@ -20,6 +20,7 @@ import MpFloatingBulkBar from '../components/MpFloatingBulkBar.vue'
 import MpTableSkeleton from '../components/MpTableSkeleton.vue'
 import MpRowActionsMenu from '../components/MpRowActionsMenu.vue'
 import MpMenuItem from '../components/MpMenuItem.vue'
+import MpExpandableList from '../components/MpExpandableList.vue'
 import MpPageHeader from '../components/MpPageHeader.vue'
 import MpFolderSelect from '../components/MpFolderSelect.vue'
 import MpManageFoldersDrawer from '../components/MpManageFoldersDrawer.vue'
@@ -762,9 +763,10 @@ const productHeaders = [
   { title: 'Collections', key: 'collections', sortable: false },
 ]
 
-/** The Products table's Collections column, markup copied from `src/views/Products/ProductsList.vue`. */
+/** The Products table's Collections column, as `src/views/Products/ProductsList.vue` has it. */
 function overflowCellStory() {
   return () => ({
+    components: { MpExpandableList },
     setup: () => ({ products, headers: productHeaders }),
     template: `
       <v-card variant="flat" border rounded="lg" class="overflow-hidden">
@@ -773,15 +775,7 @@ function overflowCellStory() {
             <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
           </template>
           <template #item.collections="{ item }">
-            <div v-if="item.collections.length" class="d-flex flex-wrap ga-1">
-              <v-chip size="x-small" variant="tonal" label>{{ item.collections[0] }}</v-chip>
-              <v-tooltip v-if="item.collections.length > 1" location="top" :text="item.collections.slice(1).join(', ')">
-                <template #activator="{ props: tip }">
-                  <v-chip v-bind="tip" size="x-small" variant="text" tabindex="0">+{{ item.collections.length - 1 }} more</v-chip>
-                </template>
-              </v-tooltip>
-            </div>
-            <span v-else class="text-body-2 text-medium-emphasis">Not in a collection</span>
+            <MpExpandableList :items="item.collections" empty-text="Not in a collection" />
           </template>
         </v-data-table>
       </v-card>
@@ -795,8 +789,9 @@ function overflowCellStory() {
  * ("+2 more"), a single value (no chip), and none (a muted sentence, never an empty cell).
  * **Overflow Cell (Open)** shows the revealed list.
  *
- * LiquidSky's `AppExpandableList` is this cell. Its example reveals the rest as a list in a
- * popover; here they are one comma-separated line in a tooltip.
+ * The cell is `MpExpandableList` (Molecules), which is also the design for LiquidSky's component of
+ * that name. LiquidSky's example reveals the rest as a list in a popover; here they are one
+ * comma-separated line in a tooltip.
  */
 export const OverflowCell: Story = {
   render: overflowCellStory(),

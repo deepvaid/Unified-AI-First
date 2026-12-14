@@ -107,7 +107,7 @@ export const QA_PAIRS: Record<string, QaPair> = {
       'item label': '.mp-row-actions-menu-list .v-list-item-title',
     },
   },
-  'molecules-mpdatatabletoolbar--with-single-filter': {
+  'atoms-mpfilterbutton--default': {
     id: 'components-mpfilterbutton--with-filters',
     parts: {
       'filter button': '.mp-filter-button__button',
@@ -163,15 +163,15 @@ export const QA_PAIRS: Record<string, QaPair> = {
       'selected option': '.mp-dropdown-auto-complete .v-list-item--active',
     },
   },
-  'product-onboarding-onboardingprogressbanner--on-task-page': {
+  'molecules-mpprogresscard--on-task-page': {
     id: 'components-mponboardingbanner--on-task-page',
     parts: { count: '.onboarding-banner__count', action: '.onboarding-banner__action' },
   },
-  'product-onboarding-get-started--default': {
+  'molecules-mpchecklist--default': {
     id: 'components-mponboardingscreenchecklists--default',
     parts: {},
   },
-  'patterns-data-table--overflow-cell': {
+  'molecules-mpexpandablelist--default': {
     id: 'components-mpexpandablelist--default',
     parts: {},
   },

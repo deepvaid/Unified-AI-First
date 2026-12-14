@@ -15,6 +15,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
@@ -108,6 +109,11 @@ function ruleSummary(collection: Collection): string {
 }
 
 // ── Create / edit ───────────────────────────────────────────────────
+const newCollectionActions: SplitButtonItem[] = [
+  { key: 'Automated', icon: 'wand-sparkles', title: 'Automated collection', subtitle: 'Products join automatically when they match your rules' },
+  { key: 'Manual', icon: 'hand', title: 'Manual collection', subtitle: 'You pick the exact products it contains' },
+]
+
 function createCollection(type: CollectionType) {
   router.push(`${basePath.value}/new?type=${type === 'Automated' ? 'automated' : 'manual'}`)
 }
@@ -158,27 +164,13 @@ function doBulkDelete() {
       :subtitle="`${store.collections.length} collections across ${parents.length} parent${parents.length === 1 ? '' : 's'}`"
     >
       <template #actions>
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" color="primary" variant="flat" prepend-icon="plus" append-icon="chevron-down" class="text-none">
-              New collection
-            </v-btn>
-          </template>
-          <v-list role="menu">
-            <MpMenuItem
-              icon="wand-sparkles"
-              title="Automated collection"
-              subtitle="Products join automatically when they match your rules"
-              @click="createCollection('Automated')"
-            />
-            <MpMenuItem
-              icon="hand"
-              title="Manual collection"
-              subtitle="You pick the exact products it contains"
-              @click="createCollection('Manual')"
-            />
-          </v-list>
-        </v-menu>
+        <MpSplitButton
+          label="New collection"
+          icon="plus"
+          emphasis="prominent"
+          :items="newCollectionActions"
+          @select="(key) => createCollection(key as CollectionType)"
+        />
       </template>
     </MpPageHeader>
 

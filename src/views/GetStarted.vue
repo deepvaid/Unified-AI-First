@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
-import OnboardingProgressBanner from '@/components/onboarding/OnboardingProgressBanner.vue'
+import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
+import MpProgressCard from '@/components/MpProgressCard.vue'
 import WelcomeDialog from '@/components/onboarding/WelcomeDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useOnboardingStore, type OnboardingPhase, type SetupGoal } from '@/stores/useOnboarding'
+import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 
 const route = useRoute()
@@ -45,14 +46,10 @@ watch(
   }
 )
 
-// Row-button refs keyed by task id, so acting on a task (which collapses its body)
-// can return focus to that task's still-present row instead of dropping it to <body>.
-const rowRefs = ref<Record<string, HTMLButtonElement | null>>({})
-function setRowRef(id: string, el: unknown) {
-  rowRefs.value[id] = (el as { $el?: HTMLButtonElement } | null)?.$el ?? (el as HTMLButtonElement | null)
-}
+// Acting on a task closes it, so focus goes back to the task's row instead of dropping to <body>.
+const checklist = ref<InstanceType<typeof MpChecklist> | null>(null)
 function refocusRow(id: string) {
-  nextTick(() => rowRefs.value[id]?.focus())
+  checklist.value?.focusTask(id)
 }
 
 function markDone(id: string) {
@@ -73,10 +70,6 @@ function unskipTask(id: string) {
   refocusRow(id)
 }
 
-function toggleExpand(id: string) {
-  expandedId.value = expandedId.value === id ? null : id
-}
-
 function taskState(id: string): 'done' | 'skipped' | 'todo' {
   if (store.completed[id]) return 'done'
   if (store.skipped[id]) return 'skipped'
@@ -87,7 +80,22 @@ function taskRoute(routeName: string) {
   return { name: routeName, params: { accountId: accountId.value } }
 }
 
-const phaseComplete = (phase: OnboardingPhase) => store.phaseDone(phase.id) === phase.tasks.length
+const tasks = computed(() => store.visiblePhases.flatMap((phase) => phase.tasks))
+const taskById = computed(() => Object.fromEntries(tasks.value.map((task) => [task.id, task])))
+const groups = computed<ChecklistGroup[]>(() => store.visiblePhases.map((phase) => ({
+  id: phase.id,
+  title: phase.title,
+  description: phase.blurb,
+  tasks: phase.tasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    state: taskState(task.id),
+    meta: `≈ ${task.minutes} min`,
+    icon: task.icon,
+    description: task.description,
+    note: task.why,
+  })),
+})))
 
 // Reset wipes all progress — gate behind a confirm dialog per the destructive-action convention.
 const confirmReset = ref(false)
@@ -112,7 +120,7 @@ function doReset() {
     </MpPageHeader>
 
     <!-- ── Progress summary ─────────────────────────────────────── -->
-    <OnboardingProgressBanner
+    <MpProgressCard
       class="mb-6"
       :done="store.doneCount"
       :total="store.totalCount"
@@ -137,105 +145,46 @@ function doReset() {
       </div>
     </v-card>
 
-    <!-- ── Phases ───────────────────────────────────────────────── -->
-    <template v-else>
-      <section v-for="phase in store.visiblePhases" :key="phase.id" class="mb-6">
-        <div class="d-flex align-baseline justify-space-between mb-2 px-1">
-          <div>
-            <h2 class="text-subtitle-1 font-weight-semibold gs-phase-title">
-              {{ phase.title }}
-              <span v-if="phaseComplete(phase)" class="gs-phase-done" role="img" aria-label="Phase complete">🎉</span>
-            </h2>
-            <p class="text-body-2 text-medium-emphasis mb-0">{{ phase.blurb }}</p>
-          </div>
-          <span class="text-caption text-medium-emphasis flex-shrink-0">
-            {{ store.phaseDone(phase.id) }}/{{ phase.tasks.length }}
-          </span>
-        </div>
-
-        <v-card variant="flat" border rounded="lg" class="overflow-hidden">
-          <div v-for="task in phase.tasks" :key="task.id" class="gs-step" :class="`gs-step--${taskState(task.id)}`">
-            <!-- Row (always visible) -->
-            <button
-              :ref="(el) => setRowRef(task.id, el)"
-              type="button"
-              class="gs-step__row d-flex align-center gap-3 pa-4 w-100 text-left"
-              :aria-expanded="expandedId === task.id"
-              :aria-label="`${task.title} — ${taskState(task.id) === 'done' ? 'complete' : taskState(task.id) === 'skipped' ? 'skipped' : 'to do'}`"
-              @click="toggleExpand(task.id)"
-            >
-              <span class="gs-step__check flex-shrink-0" aria-hidden="true">
-                <v-icon v-if="taskState(task.id) === 'done'" size="22" color="success">circle-check</v-icon>
-                <v-icon v-else-if="taskState(task.id) === 'skipped'" size="22" class="text-medium-emphasis">circle-minus</v-icon>
-                <v-icon v-else size="22" class="gs-step__check-todo">circle</v-icon>
-              </span>
-              <span
-                class="text-body-2 flex-grow-1 min-w-0 gs-step__title"
-                :class="{ 'text-medium-emphasis': taskState(task.id) !== 'todo' }"
-              >{{ task.title }}</span>
-              <v-chip v-if="taskState(task.id) === 'todo'" size="x-small" variant="tonal" class="flex-shrink-0">
-                ≈ {{ task.minutes }} min
-              </v-chip>
-              <v-icon size="16" class="text-medium-emphasis flex-shrink-0">
-                {{ expandedId === task.id ? 'chevron-up' : 'chevron-down' }}
-              </v-icon>
-            </button>
-
-            <!-- Expanded body (one at a time) -->
-            <v-expand-transition>
-              <div v-if="expandedId === task.id" class="gs-step__body px-4 pb-4">
-                <div class="gs-step__detail d-flex gap-4 align-start">
-                  <div class="gs-step__icon flex-shrink-0 d-flex align-center justify-center">
-                    <v-icon size="22" color="primary">{{ task.icon }}</v-icon>
-                  </div>
-                  <div class="flex-grow-1 min-w-0">
-                    <p class="text-body-2 mb-1">{{ task.description }}</p>
-                    <p class="text-caption text-medium-emphasis mb-3">{{ task.why }}</p>
-                    <div class="d-flex align-center gap-2 flex-wrap">
-                      <v-btn
-                        color="primary"
-                        variant="flat"
-                        size="small"
-                        class="text-none"
-                        :to="taskRoute(task.routeName)"
-                      >{{ task.cta }}</v-btn>
-                      <v-btn
-                        v-if="taskState(task.id) !== 'done'"
-                        variant="text"
-                        size="small"
-                        class="text-none text-medium-emphasis"
-                        @click="markDone(task.id)"
-                      >Mark as done</v-btn>
-                      <v-btn
-                        v-else
-                        variant="text"
-                        size="small"
-                        class="text-none text-medium-emphasis"
-                        @click="markNotDone(task.id)"
-                      >Mark as not done</v-btn>
-                      <v-btn
-                        v-if="taskState(task.id) === 'todo'"
-                        variant="text"
-                        size="small"
-                        class="text-none text-medium-emphasis"
-                        @click="skipTask(task.id)"
-                      >Skip for now</v-btn>
-                      <v-btn
-                        v-else-if="taskState(task.id) === 'skipped'"
-                        variant="text"
-                        size="small"
-                        class="text-none text-medium-emphasis"
-                        @click="unskipTask(task.id)"
-                      >Unskip</v-btn>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </v-expand-transition>
-          </div>
-        </v-card>
-      </section>
-    </template>
+    <!-- ── Task groups ──────────────────────────────────────────── -->
+    <MpChecklist v-else ref="checklist" v-model:expanded="expandedId" :groups="groups">
+      <template #actions="{ task }">
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          class="text-none"
+          :to="taskRoute(taskById[task.id]!.routeName)"
+        >{{ taskById[task.id]!.cta }}</v-btn>
+        <v-btn
+          v-if="task.state !== 'done'"
+          variant="text"
+          size="small"
+          class="text-none text-medium-emphasis"
+          @click="markDone(task.id)"
+        >Mark as done</v-btn>
+        <v-btn
+          v-else
+          variant="text"
+          size="small"
+          class="text-none text-medium-emphasis"
+          @click="markNotDone(task.id)"
+        >Mark as not done</v-btn>
+        <v-btn
+          v-if="task.state === 'todo'"
+          variant="text"
+          size="small"
+          class="text-none text-medium-emphasis"
+          @click="skipTask(task.id)"
+        >Skip for now</v-btn>
+        <v-btn
+          v-else-if="task.state === 'skipped'"
+          variant="text"
+          size="small"
+          class="text-none text-medium-emphasis"
+          @click="unskipTask(task.id)"
+        >Unskip</v-btn>
+      </template>
+    </MpChecklist>
 
     <MpConfirmDialog
       v-model="confirmReset"
@@ -252,67 +201,5 @@ function doReset() {
 .gs-page {
   max-width: 880px;
   margin-inline: auto;
-}
-.gs-phase-title {
-  line-height: 1.3;
-}
-.gs-phase-done {
-  margin-left: 4px;
-}
-.min-w-0 {
-  min-width: 0;
-}
-
-/* ── Steps ─────────────────────────────────────────────────────── */
-.gs-step {
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-}
-.gs-step:last-child {
-  border-bottom: none;
-}
-.gs-step__row {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background 0.12s ease;
-}
-.gs-step__row:hover {
-  background: rgba(var(--v-theme-primary), 0.03);
-}
-.gs-step__row:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: -2px;
-}
-.gs-step__check-todo {
-  color: rgba(var(--v-theme-on-surface), 0.28);
-}
-.gs-step--done .gs-step__title {
-  color: rgba(var(--v-theme-on-surface), 0.55);
-}
-/* Check pop when a task completes */
-.gs-step--done .gs-step__check :deep(svg) {
-  animation: gs-check-pop 0.35s ease;
-}
-@keyframes gs-check-pop {
-  0% { transform: scale(0.6); }
-  60% { transform: scale(1.15); }
-  100% { transform: scale(1); }
-}
-
-.gs-step__body {
-  margin-top: -4px;
-}
-.gs-step__detail {
-  padding: 12px 14px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 10px;
-  background: rgba(var(--v-theme-surface-variant), 0.14);
-}
-.gs-step__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(var(--v-theme-primary), 0.08);
 }
 </style>

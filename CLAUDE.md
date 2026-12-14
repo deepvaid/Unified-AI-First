@@ -47,7 +47,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 ├── src/
 │   ├── components/            ← components and their co-located stories (see Component Inventory); a few Product parts have no story yet (DESIGN_AUDIT.md)
 │   │   ├── Mp*.vue / ModuleLandingPage.vue ← 30 top-level design-system components
-│   │   ├── layout/            ← AppBar (top bar) + AppSidebar (left nav, collapsible rail)
+│   │   ├── layout/            ← MpHeader (the top bar as a frame) + AppBar (this app's bar: MpHeader filled with MpSearchBar, MpNotificationsMenu, MpUserDropdown and its own menus) + AppSidebar (left nav, collapsible rail)
 │   │   ├── copilot/           ← 25 Dv* Da Vinci surfaces (4 Catalog Co-Pilot; `DvPlaceCard` and `DvTourListCard` are the way to a page and the guided tours Da Vinci offers) + voice/ (7 orbit voice components)
 │   │   ├── dashboards/        ← 7 dashboard containers + widgets/ (5) + wizard/ (2)
 │   │   ├── marketing/         ← Journey flow column, mini preview, add-step menu
@@ -109,7 +109,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ## Component Inventory
 
-35 top-level components (counts refreshed 2026-08-31). **Full reference:**
+42 top-level components (counts refreshed 2026-12-15). **Full reference:**
 `docs/design-system/` (structure, Vuetify mapping, token plan, handoff) + Storybook autodocs (`npm run storybook`).
 
 ### Layout & structure
@@ -126,6 +126,9 @@ This is NOT a production app — it uses mock data and has no backend API.
 - **MpTagChip** — `name`, `color` (`TagColor`: sky|green|slate|amber|violet|blue|orange|red), `size?` ('sm'|'md'), `removable?` · emits `remove`. A user-defined tag (service desk tags): soft pill on the theme-flipping `--tag-<hue>-container` / `--tag-<hue>-on-container` aliases (`mp-theme-aliases.css`, from the `color.{light,dark}.tag.<hue>` pairs), long names truncate with a `title`, the remove button is named "Remove tag <name>". Categorical, not a state — states stay `MpStatusChip`.
 - **MpListRow** — `title?`, `subtitle?`, `eyebrow?`, `meta?`, `variant?` ('plain'|'divided'|'boxed'), `emphasis?`, `density?`, `to?`/`href?`/`clickable?` · slots `#lead`, default, `#title`, `#subtitle`, `#trailing`. The one list-row geometry — activity feeds, checklists, suggestion menus. `subtitle` makes a two-line row (14 title that wraps + muted 13 line); `#title`/`#subtitle` take rich content and keep the styling. Resolves its own tag from whichever target prop is set. Never hand-roll a repeating row, or its title/subtitle spans.
 - **MpDataTableToolbar** — `searchPlaceholder?`, `activeFilters?`, `totalCount?`, `headers?`, `quickFilter?` ({ key, label, icon?, multiple?, options }) · models `v-model:search`, `v-model:quickFilterValue` · slots `#title`, `#actions`, `#filter-content` (filter drawer). Always above `v-data-table`. `quickFilter` promotes one high-traffic filter to a checkbox pill at the **head of the control row, before the Filter button** — the long tail stays in the drawer, and the consumer still owns filtering, its `activeFilters` entry and clearing the model. `multiple: false` makes it an exclusive mode toggle (list panel, no Clear, closes on pick, model holds exactly one value). The Filter button badges `activeFilters` minus the promoted key; when the promoted filter was the table's only one, drop `#filter-content` and the Filter button goes with it. Every control in the row is `component.control.height` (40) — give a new one the token, not a number.
+- **MpExpandableList** — `items` (string[]), `visible?` (chips before "+N more", default 1), `emptyText?`. A list of values in the space of one: the first as a chip, then "+N more" that shows the rest in a tooltip on hover or focus. **The overflow cell of a table** (a product's collections); never hand-roll the chip + tooltip pair. Pass `emptyText` in a table so an empty cell says so.
+- **MpProgressCard** — `done`, `total`, `title?`, `caption?`, `hideCount?`, `actionLabel?` + `to?`. Progress through a known set of tasks: ring with the percentage, title (the count by default), caption, bar. Opens the Get started page; on a task page it takes the task as its title and ends in a link back. (Was `OnboardingProgressBanner`; "banner" is the edge strip here.) Quotas and limits are `MpUsageMeter`.
+- **MpChecklist** — `groups` ({ id, title, description?, tasks: { id, title, state: 'todo'|'done'|'skipped', meta?, icon?, description?, note? }[] }[]), `headingLevel?` (2) · model `v-model:expanded` (open task id or null) · slot `#actions="{ task }"` · exposes `focusTask(id)`. Groups of tasks, each a heading with its count over a card of rows; one task open at a time. The page owns the data and the buttons (Get started). Steps done in order in one sitting are `MpWizardShell`.
 - **MpFolderSelect** — `folders`, `counts?`, `totalCount?`, `label?` · emits `manage`. Folder filter menu above foldered lists.
 
 ### Feedback
@@ -150,6 +153,8 @@ This is NOT a production app — it uses mock data and has no backend API.
 - **MpRichTextArea** — `modelValue` (HTML; empty emits `''`), `label?`/`ariaLabel?`, `required?`, `hint?`, `error?`, `placeholder?`, `rows?` (min lines, default 5; scrolls past 2×), `disabled?`, `tagGroups?` ({ title, tags: { key, label }[] }[]) · `v-model`. **The one rich-text field** (Tiptap 3): Bold/Italic/Underline · lists · Link popover · Quote · Insert tag (types `{{KEY}}`), in the outlined-field look with the static top label. `role="toolbar"` with roving tabindex; the editable is `role="textbox"` wired to label/hint/error. Plain text stays `v-textarea`.
 - **MpOptionCard** — `selected?`, `title`, `description?`, `icon?`, `to?`/`href?`, `headingLevel?`, `emphasis?` ('default'|'prominent': a solid accent card for the one recommended option of a group) · slots default, `#title-append`, `#media`. The chooser-gallery card in two modes (resolve-your-own-tag): pass `selected` for a keyboard-operable toggle (wizard select-then-commit galleries); pass `to`/`href` for a real link (click-to-go choosers) — never `:selected="false"` to fake a plain card.
 - **MpSegmentedControl** — `modelValue` (v-model, `string | null`), `items` ({ value, label?, icon?, disabled?, tooltip? }[]), `size?` ('sm'|'md', md = `control.height`), `mandatory?` (default true), `ariaLabel` (required). **The one segmented toggle** — padded track + pill segments on `component.segmented.*`. An `icon` makes a segment icon-only (square) and its `label` becomes the `aria-label`. **Never a raw `v-btn-toggle` for a new switcher** — the global normalization only keeps legacy sites presentable.
+- **MpFilterButton** — `count?` (applied filters; 0 = no badge), `label?` ('Filter'), `icon?` (string|false), `appendIcon?` (`chevron-down` when it opens a menu). The Filter button on its own: outlined, `control.height`, count badge, the count in its accessible name. Opens nothing itself; attrs fall through to the button. `MpDataTableToolbar` composes it for its drawer button and quick-filter pill, so **use it directly only outside a table toolbar** (Service inbox header).
+- **MpSplitButton** — `label`, `icon?`, `items` ({ key, title, subtitle?, icon?, disabled?, danger?, divider?, to? }[]), `emphasis?` ('default' outlined | 'prominent' primary), `disabled?`, `menuLabel?` · emits `select` (key). A button with a chevron that opens a short list of actions ("New product ▾" → product, kit). One hit target; no items = disabled. **Never hand-roll the v-menu + v-btn + v-list trio for a page action.** Row actions stay `MpRowActionsMenu`.
 - **MpStatusToggle** — `status` ('Active'|'Paused'|'Draft') · emits `toggle`. Status switch + label cell; disabled on Draft.
 - **MpManageFoldersDrawer** — `scope`, `counts?` · emits `deleted`. Folder CRUD drawer (composes MpFormDrawer).
 - **MpMoveToFolderDialog** — `scope`, `currentFolderId`, `itemLabel?` · emits `move`. Move-to-folder form dialog.
@@ -157,6 +162,8 @@ This is NOT a production app — it uses mock data and has no backend API.
 ### Navigation
 
 - **MpFilterTabs** — `tabs` ({ label, key, count? }[]), `ariaLabel?`, `controlsId?` · model `v-model` (active key). Tab filtering above data tables.
+- **MpSearchBar** — `items` ({ id, kind: 'ask'|'action'|'nav', sectionLabel, icon, title, subtitle? }[], already filtered), `tabs?`, `placeholder?`, `ariaLabel` (required), `shortcut?` · models `v-model` (query), `v-model:open`, `v-model:tab` · emits `select` · slot `#brand` (mark in the panel footer). The app bar's search field (the `.appbar-search` pill) and the panel it opens: a combobox over a flat list under optional type tabs. It shows what it is given; the app filters and acts on `select`. One per bar. Table search stays `MpDataTableToolbar`.
+- **MpHeader** (`layout/`) — slots `#start`, `#actions`, `#end`, default (overlays). **The app bar as a frame**: `v-app-bar` at `layout.appbarHeight`, the insets, the spacer and the rule before `#end`. It draws no part. `AppBar` is this app's composition of it; the shell skins hook on its `.mp-appbar` class, so never rebuild the bar by hand.
 - **MpSectionRail** — **the one in-content rail** (Settings, Retail, Merchandising and the store editor all compose it; a bespoke `SettingsSidebar` was deleted in Phase 4). `ariaLabel` (required), `groups` ({ title?, items: { slug, label, icon?, to, match?, count?, external? }[] }[]), `title?`, `backTo?`/`backLabel?`, `identity?` ({ name, caption?, icon? }), `switcherOptions?`/`switcherLabel?`, `searchable?`/`searchPlaceholder?` · slot `#footer` · emits `switch`. In-content 260px section rail for shell layouts (store editor, Settings-style workspaces); active = `route.name` ∈ item.match. The global AppSidebar auto-minimizes while a rail shell is on screen (route meta `railShell`/`storeEditor`). At 900px and below the rail collapses to one disclosure row naming the current section, which opens the same content in a capped scroll box.
 - **MpWizardSteps** — `steps` (string[]), `current` (1-based). Passive wizard step indicator with `aria-current`.
 
@@ -166,6 +173,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 - **MpConfirmDialog** — model `v-model`, `title`, `message`, `confirmLabel?`, `cancelLabel?` ('Cancel'), `danger?`, `consequences?` · emits `confirm`. Composes `MpDialog` at `size="sm"`. All confirm prompts (destructive → `danger`). When the action is itself a cancel ("Cancel order"), rename the dismiss ("Keep order").
 - **MpRowActionsMenu** — `ariaLabel` (required), `itemLabel?` · default slot (`MpMenuItem`s). Kebab row-actions menu for list views: `role="menu"` panel opening `bottom end`, 40px trigger hit-area, click-swallowing trigger.
 - **MpMenuItem** — `title`, `icon?`, `danger?`. The one action-menu item (`v-list-item` with `role="menuitem"` baked in; attrs/slots pass through; a `disabled` item also gets `aria-disabled`, which v-list-item omits). Destructive = `danger`, last, behind `<v-divider class="my-1" />`. Never a raw `v-list-item` in an action menu.
+- **MpUserDropdown** — `accounts?` (the switcher's list; defaults to every account) · slot `#extra="{ close }"` (rows the app adds before Sign Out). The user menu at the end of the app bar: avatar trigger (`.user-pill`), a panel with identity, Personal and Account groups, a second panel for Language or the account switcher, the Theme switch and Sign Out. Store-driven like `MpNotificationsMenu` (`useAccounts`, `useUserProfile`, `useAppTheme`). One per app frame; `AppBar` puts its demo controls in `#extra`. Its rows share `src/styles/_user-menu-rows.scss` with AppBar's Da Vinci menu.
 - **MpNotificationsMenu** — no props, store-driven (`useNotifications`): bell trigger whose unread badge **wraps** the button (the app's v-badge convention, capped 99+), `aria-haspopup="dialog"` panel of notification rows mirroring the real UAT centre — **one generic icon** (the real feed has no classification; never invent severity here), absolute timestamps, a download action on report/export rows, See all (→ the `/accounts/:id/notifications` page) + Mark-all-read, `MpEmptyState` when caught up. The row is the shared `notifications/NotificationRow` (panel + page). One per app frame; attrs fall through to the bell (`class="appbar-action-btn"`). Transient confirmations stay `useToast`'s job.
 
 ### POS (Product › POS)
@@ -615,8 +623,11 @@ Yes → its tier. No → Transitional.
 - **Promote** when a sandbox page needs it: move the file to `src/components/`, retitle the story
   into its tier, drop the tag and the banner. **Retire** when the current app stops needing it:
   delete the files and the map entry.
-- A hand-written pattern that sandbox pages already use (a "+ New ▾" menu button, a "+N more" cell)
-  is **not** Transitional when LiquidSky asks for it as a component: extract it into its tier.
+- A hand-written pattern that sandbox pages already use is **not** Transitional when LiquidSky asks
+  for it as a component: extract it into its tier (done for `MpFilterButton`, `MpSplitButton`,
+  `MpExpandableList`, `MpProgressCard`, `MpChecklist`).
+- A current-app need of a tier component is a **recipe story** under `Transitional/Recipes/`, not a
+  prop (`StickyPageTitle.stories.ts`: a pinned `MpPageHeader`).
 
 `Foundations/Overview`, `Introduction`, `LiquidSky`, `Transitional/Overview` and `Product/POS/Overview` are MDX pages
 (`src/stories/**/*.mdx`, `src/components/pos/`, `src/components/transitional/`); everything else is CSF. The order is set once in `.storybook/preview.ts` → `storySort`.
