@@ -25,8 +25,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'gray-bed-nav-bar',
     date: '2026-12-14',
-    title: 'The page panel matches the reference design, and the dashboard’s top bar takes the nav colour',
-    body: 'In light mode the page behind the cards is near-white with faint dots, framed by the nav’s gray, as in the sales click-through design. The dashboard’s title and date row take the nav bar’s colour in both themes, so they read as part of it. Storybook’s stories sit on the same background.',
+    title: 'The page panel matches the reference design, and the dashboard’s top bar takes the card colour',
+    body: 'In light mode the page behind the cards is near-white with faint dots, framed by the nav’s gray, as in the sales click-through design. The dashboard’s title and date row take the card colour, so they read as one band with the cards. Storybook’s stories sit on the same background.',
     area: 'Platform',
     to: { name: 'Dashboard' },
   },
