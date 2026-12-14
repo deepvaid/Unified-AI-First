@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx vite build && npm run build-storybook && cp -r dist-storybook dist/storybook",
+  "buildCommand": "node scripts/check-canvas-colours.mjs && npx vite build && npm run build-storybook && cp -r dist-storybook dist/storybook",
   "outputDirectory": "dist",
   "framework": "vite",
   "redirects": [

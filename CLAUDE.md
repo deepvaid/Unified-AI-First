@@ -443,6 +443,7 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run storybook:smoke` | Builds `dist-storybook-smoke/` with Vue's development warnings on (a production build compiles them out), opens every story and fails on one that throws, logs an error or a Vue warning, or renders nothing; also checks the Theme toolbar, docs example heights and the LiquidSky map's story links |
 | `npm run tokens:build` | Generate SCSS/CSS/TS from tokens.json |
 | `npm run contrast:check` | WCAG 2.1 ratios for every declared surface/foreground token pair |
+| `npm run canvas:check` | The light page background is the nav gray and the dashboard's top bar the nav colour, as decided in PR #84 (`scripts/check-canvas-colours.mjs`; runs first in the Vercel build, so a branch that undoes them fails; `.claude/rules/canvas-colours.md` says why) |
 | `npm run qa:export` | QA reference for LiquidSky: screenshots + computed-CSS spec per mapped story → `public/qa-reference/` (needs `build-storybook` first) |
 | `npm run qa:compare` | Design vs LiquidSky build: side-by-side screenshots + a plain list of differences → `output/qa-compare/` (git-ignored; needs `LIQUIDSKY_STORYBOOK` in `.env.local`) |
 | `npm run test:maropay` | Maropay domain + adapter tests (`node:test` over `tests/maropay/`) |

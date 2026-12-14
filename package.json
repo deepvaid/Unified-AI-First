@@ -34,6 +34,7 @@
     "test:profit": "node --experimental-strip-types --test 'tests/profit/*.test.ts'",
     "test:tour": "node --experimental-strip-types --test 'tests/tour/*.test.ts'",
     "contrast:check": "node scripts/check-contrast.mjs",
+    "canvas:check": "node scripts/check-canvas-colours.mjs",
     "storybook:smoke": "NODE_ENV=development storybook build -o dist-storybook-smoke && node --experimental-strip-types scripts/storybook-smoke.mjs",
     "qa:export": "node --experimental-strip-types scripts/qa-export.mjs",
     "qa:compare": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/qa-compare.mjs",
