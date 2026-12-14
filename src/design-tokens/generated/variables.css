@@ -1959,6 +1959,9 @@
   --mp-component-toolbar-searchWidth: 300px;
   --mp-component-toolbar-searchMinWidth: 240px;
   --mp-component-pageHeader-titleMinWidth: 280px;
+  --mp-component-breadcrumb-gap: var(--mp-space-4);
+  --mp-component-breadcrumb-separatorSize: var(--mp-fontSize-12);
+  --mp-component-breadcrumb-itemMaxWidth: 160px;
   --mp-component-nav-itemRadius: var(--mp-radius-8);
   --mp-component-nav-groupGap: var(--mp-space-16);
   --mp-component-nav-activeBarInset: var(--mp-space-6);

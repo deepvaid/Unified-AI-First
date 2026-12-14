@@ -1,7 +1,7 @@
 {
   "key": "tree-dropdown",
   "liquidsky": [
-    "AppTreeDropdown"
+    "MpTreeDropdown"
   ],
   "status": "partial",
   "reference": "No dedicated design yet. Build from these parts",

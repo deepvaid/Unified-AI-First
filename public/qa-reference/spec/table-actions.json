@@ -1,8 +1,8 @@
 {
   "key": "table-actions",
   "liquidsky": [
-    "AppTableActionMenu",
-    "AppFilterButton",
+    "MpRowActionsMenu",
+    "MpFilterButton",
     "MpVMenu",
     "MpVList",
     "MpVListItem"

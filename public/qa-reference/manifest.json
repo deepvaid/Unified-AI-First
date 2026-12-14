@@ -15,7 +15,7 @@
     {
       "key": "unified-navigation",
       "liquidsky": [
-        "TheUnifiedNavigation",
+        "MpUnifiedNavigation",
         "TheAppSidebar",
         "MarobaseSidebar"
       ],
@@ -46,8 +46,8 @@
     {
       "key": "header",
       "liquidsky": [
-        "TheHeader",
-        "TheUserDropdown"
+        "MpHeader",
+        "MpUserDropdown"
       ],
       "status": "matched",
       "reference": "AppBar (Patterns › App Shell), MpNotificationsMenu",
@@ -68,10 +68,11 @@
     {
       "key": "page-title",
       "liquidsky": [
-        "AppPageTitle"
+        "MpPageTitle"
       ],
       "status": "matched",
-      "reference": "MpPageHeader",
+      "reference": "MpPageHeader, with no `eyebrow` and no `backTo`",
+      "note": "There is no separate page-title component: MpPageTitle is MpPageHeader showing a title, a subtitle and actions. Where a page of the current app has a breadcrumb, the trail sits directly above the title (Transitional › MpBreadcrumb › Page top). The back link is for future Maropost only.",
       "spec": "spec/page-title.json",
       "stories": [
         {
@@ -97,20 +98,60 @@
     {
       "key": "breadcrumb",
       "liquidsky": [
-        "AppBreadcrumb"
+        "MpBreadcrumb"
       ],
       "status": "matched",
-      "reference": "The `eyebrow` of MpPageHeader",
-      "note": "The trail is one line of text above the title: the levels joined by a middle dot, uppercase and muted. It is text, not links; a detail page has the back link (`backTo`) for going up a level.",
+      "reference": "MpBreadcrumb (Transitional)",
+      "note": "A trail of links above the page title, in the type of the eyebrow: small, uppercase and muted, with a chevron between levels. The last level is the current page and is plain text. There are no class props: one trail is not styled differently from another.",
+      "transitional": {
+        "why": "Future Maropost has no trail of links. It names where a page sits with the plain-text eyebrow of MpPageHeader, and a detail page has one back link.",
+        "retireWhen": "No page of the current app shows a breadcrumb trail."
+      },
       "spec": "spec/breadcrumb.json",
       "stories": [
         {
-          "id": "molecules-mppageheader--with-eyebrow",
-          "label": "Eyebrow above the title",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mppageheader--with-eyebrow",
+          "id": "transitional-mpbreadcrumb--default",
+          "label": "Trail of three levels",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--default",
           "png": {
-            "light": "png/breadcrumb/molecules-mppageheader--with-eyebrow--light.png",
-            "dark": "png/breadcrumb/molecules-mppageheader--with-eyebrow--dark.png"
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--default--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--default--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--states",
+          "label": "Disabled level, level with no link",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--states",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--states--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--ellipsis",
+          "label": "Long levels cut with an ellipsis",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--ellipsis",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--without-ellipsis",
+          "label": "Current page wraps",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--without-ellipsis",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--page-top",
+          "label": "Above the page title",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--page-top",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--page-top--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--page-top--dark.png"
           }
         }
       ]
@@ -118,7 +159,7 @@
     {
       "key": "tooltip",
       "liquidsky": [
-        "AppTooltip",
+        "MpTooltip",
         "MpVTooltip"
       ],
       "status": "matched",
@@ -139,7 +180,7 @@
     {
       "key": "data-table",
       "liquidsky": [
-        "AppDataTable",
+        "MpDataTable",
         "MpVDataTable",
         "MpVDataTableServer",
         "MpVDataTableVirtual",
@@ -204,8 +245,8 @@
     {
       "key": "table-actions",
       "liquidsky": [
-        "AppTableActionMenu",
-        "AppFilterButton",
+        "MpRowActionsMenu",
+        "MpFilterButton",
         "MpVMenu",
         "MpVList",
         "MpVListItem"
@@ -237,7 +278,7 @@
     {
       "key": "overflow-cell",
       "liquidsky": [
-        "AppExpandableList"
+        "MpExpandableList"
       ],
       "status": "matched",
       "reference": "The overflow cell of the Data Table pattern: the first value, then \"+N more\" that shows the rest",
@@ -266,9 +307,9 @@
     {
       "key": "dialogs",
       "liquidsky": [
-        "AppDialogWrapper",
-        "AppConfirmationDialog",
-        "AppDrawerWrapper",
+        "MpDialogWrapper",
+        "MpConfirmationDialog",
+        "MpDrawerWrapper",
         "MpVDialog",
         "MpVNavigationDrawer"
       ],
@@ -308,11 +349,11 @@
     {
       "key": "alert-modal",
       "liquidsky": [
-        "AlertModal"
+        "MpAlertModal"
       ],
       "status": "partial",
       "reference": "MpConfirmDialog with `danger` (shell only)",
-      "note": "AlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.",
+      "note": "MpAlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.",
       "spec": "spec/alert-modal.json",
       "stories": [
         {
@@ -338,7 +379,7 @@
     {
       "key": "snackbar",
       "liquidsky": [
-        "AppSnackbar",
+        "MpSnackbar",
         "MpVSnackbar"
       ],
       "status": "matched",
@@ -395,7 +436,7 @@
     {
       "key": "stepper",
       "liquidsky": [
-        "AppStepper",
+        "MpStepper",
         "MpVStepper"
       ],
       "status": "matched",
@@ -416,7 +457,7 @@
     {
       "key": "date-picker",
       "liquidsky": [
-        "AppDatePicker",
+        "MpDatePicker",
         "MpVDatePicker"
       ],
       "status": "matched",
@@ -474,7 +515,7 @@
     {
       "key": "dropdown",
       "liquidsky": [
-        "AppDropdown",
+        "MpDropdown",
         "MpVSelect",
         "MpVAutocomplete",
         "MpVCombobox"
@@ -509,7 +550,7 @@
     {
       "key": "onboarding-banner",
       "liquidsky": [
-        "TheOnboardingBanner"
+        "MpOnboardingBanner"
       ],
       "status": "matched",
       "reference": "OnboardingProgressBanner (Product › Onboarding)",
@@ -539,7 +580,7 @@
     {
       "key": "onboarding-checklists",
       "liquidsky": [
-        "TheOnboardingScreenChecklists"
+        "MpOnboardingScreenChecklists"
       ],
       "status": "matched",
       "reference": "The Get started page (Product › Onboarding)",
@@ -569,7 +610,7 @@
     {
       "key": "buttons",
       "liquidsky": [
-        "AppButton",
+        "MpButton",
         "MpVBtn"
       ],
       "status": "matched",
@@ -642,7 +683,7 @@
         "MpVMaskInput",
         "MpVFileInput",
         "MpVDateInput",
-        "AppNumberInput",
+        "MpNumberInput",
         "MpVForm"
       ],
       "status": "matched",
@@ -817,7 +858,7 @@
     {
       "key": "search-bar",
       "liquidsky": [
-        "TheSearchBar"
+        "MpSearchBar"
       ],
       "status": "partial",
       "reference": "The search in AppBar (Patterns › App Shell)",
@@ -847,7 +888,7 @@
     {
       "key": "user-menu",
       "liquidsky": [
-        "TheAccountDropdown",
+        "MpAccountDropdown",
         "TheThemeSwitcher"
       ],
       "status": "matched",
@@ -870,12 +911,12 @@
       "key": "notifications",
       "liquidsky": [
         "MpNotificationsMenu",
-        "TheNotificationIcon",
-        "TheNotificationDrawer"
+        "MpNotificationIcon",
+        "MpNotificationDrawer"
       ],
       "status": "partial",
       "reference": "MpNotificationsMenu",
-      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to TheNotificationDrawer; the drawer frame follows MpFormDrawer.",
+      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpFormDrawer.",
       "spec": "spec/notifications.json",
       "stories": [
         {
@@ -932,8 +973,8 @@
     {
       "key": "app-shell",
       "liquidsky": [
-        "TheAppShell",
-        "TheNavigation"
+        "MpAppShell",
+        "MpNavigation"
       ],
       "status": "matched",
       "reference": "AppBar + AppSidebar together (Patterns › App Shell)",
@@ -1011,7 +1052,7 @@
     {
       "key": "apps-dropdown",
       "liquidsky": [
-        "TheAppsDropdown"
+        "MpAppsDropdown"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1022,7 +1063,7 @@
     {
       "key": "timezone",
       "liquidsky": [
-        "TheTimezone"
+        "MpTimezone"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1033,7 +1074,7 @@
     {
       "key": "split-button",
       "liquidsky": [
-        "AppSplitButton"
+        "MpSplitButton"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1056,10 +1097,10 @@
     {
       "key": "value-display",
       "liquidsky": [
-        "AppNumber",
-        "AppPriceDisplay",
-        "AppMultiCellValue",
-        "AppClipboard"
+        "MpNumber",
+        "MpPriceDisplay",
+        "MpMultiCellValue",
+        "MpClipboard"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1082,7 +1123,7 @@
     {
       "key": "tree-dropdown",
       "liquidsky": [
-        "AppTreeDropdown"
+        "MpTreeDropdown"
       ],
       "status": "partial",
       "reference": "No dedicated design yet. Build from these parts",
@@ -1121,7 +1162,7 @@
     {
       "key": "grid-table",
       "liquidsky": [
-        "AppGridTable"
+        "MpGridTable"
       ],
       "status": "partial",
       "reference": "No dedicated design yet. Build from these parts",

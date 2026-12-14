@@ -1,7 +1,7 @@
 {
   "key": "snackbar",
   "liquidsky": [
-    "AppSnackbar",
+    "MpSnackbar",
     "MpVSnackbar"
   ],
   "status": "matched",

@@ -211,6 +211,11 @@ function restoreFocus() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  /* The rows are centred as one block inside the floor. Left to stretch, the spare
+     height is shared between the rows, the empty eyebrow row included, which put a
+     lone title about 7px below the band's centre and opened the 2px title-to-subtitle
+     gap to 4px. */
+  align-content: center;
   column-gap: var(--mp-component-dialog-headerGap);
   flex-shrink: 0;
   min-height: var(--mp-component-dialog-headerMinHeight);

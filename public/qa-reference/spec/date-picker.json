@@ -1,7 +1,7 @@
 {
   "key": "date-picker",
   "liquidsky": [
-    "AppDatePicker",
+    "MpDatePicker",
     "MpVDatePicker"
   ],
   "status": "matched",

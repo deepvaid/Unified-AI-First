@@ -1,9 +1,11 @@
 /**
  * LiquidSky ↔ Marobase component map, and the spec contract for each pair.
  *
- * LiquidSky (`@maropost-ui/liquidsky-ui`, `App*` names) implements this design system for
- * production. There is no Figma file, so this file is the reference: which `Mp*` story stands for
- * each LiquidSky component, and which parts and CSS properties are checked.
+ * LiquidSky (`@maropost-ui/liquidsky-ui`) implements this design system for production. There is
+ * no Figma file, so this file is the reference: which story here stands for each LiquidSky
+ * component, and which parts and CSS properties are checked. LiquidSky names its components `Mp*`
+ * as this repo does (they were `App*` / `The*` until December 2026), so a name can be the same on
+ * both sides and still be two components; where the names differ, this file is the bridge.
  *
  * `scripts/qa-export.mjs` reads it, measures every part in the built Storybook and writes
  * `public/qa-reference/`. `scripts/qa-compare.mjs` then measures the LiquidSky build against
@@ -57,6 +59,12 @@ export interface QaComponent {
    * fine in its place. Scope agreed with the LiquidSky team, so a design review does not raise them.
    */
   notRequired?: string[]
+  /**
+   * Set when the current live app needs a component that future Maropost does not use. Its design
+   * is under Storybook's Transitional bucket (`src/components/transitional/`); the entry's
+   * `transitional-…` stories are that design, and any other story is what future Maropost has instead.
+   */
+  transitional?: { why: string; retireWhen: string }
   stories: QaStory[]
 }
 
@@ -88,7 +96,7 @@ const toastParts: QaPart[] = [
 export const QA_COMPONENTS: QaComponent[] = [
   {
     key: 'unified-navigation',
-    liquidsky: ['TheUnifiedNavigation', 'TheAppSidebar', 'MarobaseSidebar'],
+    liquidsky: ['MpUnifiedNavigation', 'TheAppSidebar', 'MarobaseSidebar'],
     status: 'matched',
     reference: 'AppSidebar (Patterns › App Shell)',
     stories: [
@@ -115,7 +123,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'header',
-    liquidsky: ['TheHeader', 'TheUserDropdown'],
+    liquidsky: ['MpHeader', 'MpUserDropdown'],
     status: 'matched',
     reference: 'AppBar (Patterns › App Shell), MpNotificationsMenu',
     note: 'The bar and its controls are covered. The profile and create menus open from a click, so they are checked by eye in the AppBar stories.',
@@ -134,9 +142,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'page-title',
-    liquidsky: ['AppPageTitle'],
+    liquidsky: ['MpPageTitle'],
     status: 'matched',
-    reference: 'MpPageHeader',
+    reference: 'MpPageHeader, with no `eyebrow` and no `backTo`',
+    note: 'There is no separate page-title component: MpPageTitle is MpPageHeader showing a title, a subtitle and actions. Where a page of the current app has a breadcrumb, the trail sits directly above the title (Transitional › MpBreadcrumb › Page top). The back link is for future Maropost only.',
     stories: [
       {
         id: 'molecules-mppageheader--default',
@@ -158,23 +167,35 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'breadcrumb',
-    liquidsky: ['AppBreadcrumb'],
+    liquidsky: ['MpBreadcrumb'],
     status: 'matched',
-    reference: 'The `eyebrow` of MpPageHeader',
-    note: 'The trail is one line of text above the title: the levels joined by a middle dot, uppercase and muted. It is text, not links; a detail page has the back link (`backTo`) for going up a level.',
+    reference: 'MpBreadcrumb (Transitional)',
+    note: 'A trail of links above the page title, in the type of the eyebrow: small, uppercase and muted, with a chevron between levels. The last level is the current page and is plain text. There are no class props: one trail is not styled differently from another.',
+    transitional: {
+      why: 'Future Maropost has no trail of links. It names where a page sits with the plain-text eyebrow of MpPageHeader, and a detail page has one back link.',
+      retireWhen: 'No page of the current app shows a breadcrumb trail.',
+    },
     stories: [
       {
-        id: 'molecules-mppageheader--with-eyebrow',
-        label: 'Eyebrow above the title',
+        id: 'transitional-mpbreadcrumb--default',
+        label: 'Trail of three levels',
         parts: [
-          { part: 'eyebrow', selector: '.mp-page-header__eyebrow', props: [...TEXT, 'letter-spacing', 'text-transform', 'margin-bottom'], tokens: { 'font-size': 'text.metaLabel.fontSize', 'font-weight': 'text.metaLabel.fontWeight', 'margin-bottom': 'space.4' } },
+          { part: 'trail', selector: '.mp-breadcrumb__list', props: ['column-gap', 'letter-spacing', 'text-transform'], tokens: { 'column-gap': 'component.breadcrumb.gap' } },
+          { part: 'link', selector: '.mp-breadcrumb__link', props: TEXT, tokens: { 'font-size': 'text.metaLabel.fontSize', 'font-weight': 'text.metaLabel.fontWeight' } },
+          { part: 'link (hover)', selector: '.mp-breadcrumb__link', state: 'hover', props: ['color', 'text-decoration-line'] },
+          { part: 'separator', selector: '.mp-breadcrumb__separator', props: ['width', 'height', 'color'], tokens: { width: 'component.breadcrumb.separatorSize' } },
+          { part: 'current page', selector: '.mp-breadcrumb__label--current', props: TEXT },
         ],
       },
+      { id: 'transitional-mpbreadcrumb--states', label: 'Disabled level, level with no link', parts: [] },
+      { id: 'transitional-mpbreadcrumb--ellipsis', label: 'Long levels cut with an ellipsis', parts: [] },
+      { id: 'transitional-mpbreadcrumb--without-ellipsis', label: 'Current page wraps', parts: [] },
+      { id: 'transitional-mpbreadcrumb--page-top', label: 'Above the page title', parts: [] },
     ],
   },
   {
     key: 'tooltip',
-    liquidsky: ['AppTooltip', 'MpVTooltip'],
+    liquidsky: ['MpTooltip', 'MpVTooltip'],
     status: 'matched',
     reference: 'v-tooltip on the global baseline (Foundations › Tooltips)',
     stories: [
@@ -189,7 +210,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'data-table',
-    liquidsky: ['AppDataTable', 'MpVDataTable', 'MpVDataTableServer', 'MpVDataTableVirtual', 'MpVPagination'],
+    liquidsky: ['MpDataTable', 'MpVDataTable', 'MpVDataTableServer', 'MpVDataTableVirtual', 'MpVPagination'],
     status: 'matched',
     reference: 'Data Table pattern: MpFilterTabs + MpDataTableToolbar + v-data-table + MpFloatingBulkBar',
     note: 'Cell content (chips, switches) follows its own component; this contract covers the table frame only.',
@@ -233,7 +254,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'table-actions',
-    liquidsky: ['AppTableActionMenu', 'AppFilterButton', 'MpVMenu', 'MpVList', 'MpVListItem'],
+    liquidsky: ['MpRowActionsMenu', 'MpFilterButton', 'MpVMenu', 'MpVList', 'MpVListItem'],
     status: 'matched',
     reference: 'MpRowActionsMenu + MpMenuItem; the Filter button of MpDataTableToolbar',
     stories: [
@@ -259,7 +280,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'overflow-cell',
-    liquidsky: ['AppExpandableList'],
+    liquidsky: ['MpExpandableList'],
     status: 'matched',
     reference: 'The overflow cell of the Data Table pattern: the first value, then "+N more" that shows the rest',
     stories: [
@@ -276,7 +297,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'dialogs',
-    liquidsky: ['AppDialogWrapper', 'AppConfirmationDialog', 'AppDrawerWrapper', 'MpVDialog', 'MpVNavigationDrawer'],
+    liquidsky: ['MpDialogWrapper', 'MpConfirmationDialog', 'MpDrawerWrapper', 'MpVDialog', 'MpVNavigationDrawer'],
     status: 'matched',
     reference: 'MpDialog, MpConfirmDialog, MpFormDrawer',
     stories: [
@@ -307,10 +328,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'alert-modal',
-    liquidsky: ['AlertModal'],
+    liquidsky: ['MpAlertModal'],
     status: 'partial',
     reference: 'MpConfirmDialog with `danger` (shell only)',
-    note: 'AlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.',
+    note: 'MpAlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.',
     stories: [
       {
         id: 'molecules-mpconfirmdialog--danger',
@@ -326,7 +347,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'snackbar',
-    liquidsky: ['AppSnackbar', 'MpVSnackbar'],
+    liquidsky: ['MpSnackbar', 'MpVSnackbar'],
     status: 'matched',
     reference: 'MpToastStack (driven by useToast)',
     stories: [
@@ -339,7 +360,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'stepper',
-    liquidsky: ['AppStepper', 'MpVStepper'],
+    liquidsky: ['MpStepper', 'MpVStepper'],
     status: 'matched',
     reference: 'MpWizardSteps',
     stories: [
@@ -360,7 +381,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'date-picker',
-    liquidsky: ['AppDatePicker', 'MpVDatePicker'],
+    liquidsky: ['MpDatePicker', 'MpVDatePicker'],
     status: 'matched',
     reference: 'The single-date field (Patterns › Form Fields): a field that opens a calendar and takes one date',
     stories: [
@@ -408,7 +429,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'dropdown',
-    liquidsky: ['AppDropdown', 'MpVSelect', 'MpVAutocomplete', 'MpVCombobox'],
+    liquidsky: ['MpDropdown', 'MpVSelect', 'MpVAutocomplete', 'MpVCombobox'],
     status: 'matched',
     reference: 'v-select / v-autocomplete on the form-field baseline (Patterns › Form Fields)',
     notRequired: [LABEL_ABOVE_FIELD],
@@ -430,7 +451,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'onboarding-banner',
-    liquidsky: ['TheOnboardingBanner'],
+    liquidsky: ['MpOnboardingBanner'],
     status: 'matched',
     reference: 'OnboardingProgressBanner (Product › Onboarding)',
     note: 'The progress card that opens Get started. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.',
@@ -458,7 +479,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'onboarding-checklists',
-    liquidsky: ['TheOnboardingScreenChecklists'],
+    liquidsky: ['MpOnboardingScreenChecklists'],
     status: 'matched',
     reference: 'The Get started page (Product › Onboarding)',
     note: 'The card at the top of the page is the onboarding-banner entry.',
@@ -483,7 +504,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'buttons',
-    liquidsky: ['AppButton', 'MpVBtn'],
+    liquidsky: ['MpButton', 'MpVBtn'],
     status: 'matched',
     reference: 'v-btn on the global baseline (Foundations › Buttons)',
     stories: [
@@ -504,7 +525,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'text-fields',
-    liquidsky: ['MpVTextField', 'MpVTextarea', 'MpVMaskInput', 'MpVFileInput', 'MpVDateInput', 'AppNumberInput', 'MpVForm'],
+    liquidsky: ['MpVTextField', 'MpVTextarea', 'MpVMaskInput', 'MpVFileInput', 'MpVDateInput', 'MpNumberInput', 'MpVForm'],
     status: 'matched',
     reference: 'Vuetify fields on the form-field baseline (Patterns › Form Fields)',
     note: 'One label style (static top label), one size ramp (32 / 40 / 48 from the density prop). A number input is a text field with a suffix.',
@@ -559,7 +580,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'search-bar',
-    liquidsky: ['TheSearchBar'],
+    liquidsky: ['MpSearchBar'],
     status: 'partial',
     reference: 'The search in AppBar (Patterns › App Shell)',
     note: 'In Marobase the search field opens a command palette with grouped results. The field in the bar is covered by the header entry.',
@@ -570,7 +591,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'user-menu',
-    liquidsky: ['TheAccountDropdown', 'TheThemeSwitcher'],
+    liquidsky: ['MpAccountDropdown', 'TheThemeSwitcher'],
     status: 'matched',
     reference: 'The profile menu in AppBar (Patterns › App Shell)',
     note: 'As in LiquidSky, switching account and the light / dark theme both live in the profile menu.',
@@ -580,10 +601,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'notifications',
-    liquidsky: ['MpNotificationsMenu', 'TheNotificationIcon', 'TheNotificationDrawer'],
+    liquidsky: ['MpNotificationsMenu', 'MpNotificationIcon', 'MpNotificationDrawer'],
     status: 'partial',
     reference: 'MpNotificationsMenu',
-    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to TheNotificationDrawer; the drawer frame follows MpFormDrawer.',
+    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpFormDrawer.',
     stories: [
       { id: 'molecules-mpnotificationsmenu--open-panel', label: 'Panel open', parts: [] },
       { id: 'molecules-mpnotificationsmenu--empty', label: 'Nothing new', parts: [] },
@@ -601,7 +622,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'app-shell',
-    liquidsky: ['TheAppShell', 'TheNavigation'],
+    liquidsky: ['MpAppShell', 'MpNavigation'],
     status: 'matched',
     reference: 'AppBar + AppSidebar together (Patterns › App Shell)',
     stories: [
@@ -624,7 +645,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'apps-dropdown',
-    liquidsky: ['TheAppsDropdown'],
+    liquidsky: ['MpAppsDropdown'],
     status: 'no-reference',
     reference: 'None',
     note: 'Marobase has no product switcher in the bar; the clouds are sections of one sidebar. Needs a design decision if LiquidSky keeps it.',
@@ -632,7 +653,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'timezone',
-    liquidsky: ['TheTimezone'],
+    liquidsky: ['MpTimezone'],
     status: 'no-reference',
     reference: 'None',
     note: 'Marobase shows no live clock in the bar. Needs a design decision if LiquidSky keeps it.',
@@ -640,7 +661,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'split-button',
-    liquidsky: ['AppSplitButton'],
+    liquidsky: ['MpSplitButton'],
     status: 'no-reference',
     reference: 'None',
     note: 'No split button in Marobase. The button follows Foundations › Buttons and the menu follows MpRowActionsMenu; the joined shape needs a design decision.',
@@ -656,7 +677,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'value-display',
-    liquidsky: ['AppNumber', 'AppPriceDisplay', 'AppMultiCellValue', 'AppClipboard'],
+    liquidsky: ['MpNumber', 'MpPriceDisplay', 'MpMultiCellValue', 'MpClipboard'],
     status: 'no-reference',
     reference: 'None',
     note: 'Formatting helpers with no design of their own: text follows the body or table-cell type around them.',
@@ -672,7 +693,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'tree-dropdown',
-    liquidsky: ['AppTreeDropdown'],
+    liquidsky: ['MpTreeDropdown'],
     status: 'partial',
     reference: NO_DEDICATED_DESIGN,
     note: 'The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.',
@@ -684,7 +705,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'grid-table',
-    liquidsky: ['AppGridTable'],
+    liquidsky: ['MpGridTable'],
     status: 'partial',
     reference: NO_DEDICATED_DESIGN,
     note: 'The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.',

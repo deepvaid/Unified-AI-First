@@ -1,7 +1,7 @@
 {
   "key": "overflow-cell",
   "liquidsky": [
-    "AppExpandableList"
+    "MpExpandableList"
   ],
   "status": "matched",
   "reference": "The overflow cell of the Data Table pattern: the first value, then \"+N more\" that shows the rest",

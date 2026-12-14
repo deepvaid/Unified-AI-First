@@ -1,23 +1,45 @@
 {
   "key": "breadcrumb",
   "liquidsky": [
-    "AppBreadcrumb"
+    "MpBreadcrumb"
   ],
   "status": "matched",
-  "reference": "The `eyebrow` of MpPageHeader",
-  "note": "The trail is one line of text above the title: the levels joined by a middle dot, uppercase and muted. It is text, not links; a detail page has the back link (`backTo`) for going up a level.",
+  "reference": "MpBreadcrumb (Transitional)",
+  "note": "A trail of links above the page title, in the type of the eyebrow: small, uppercase and muted, with a chevron between levels. The last level is the current page and is plain text. There are no class props: one trail is not styled differently from another.",
+  "transitional": {
+    "why": "Future Maropost has no trail of links. It names where a page sits with the plain-text eyebrow of MpPageHeader, and a detail page has one back link.",
+    "retireWhen": "No page of the current app shows a breadcrumb trail."
+  },
   "stories": [
     {
-      "id": "molecules-mppageheader--with-eyebrow",
-      "label": "Eyebrow above the title",
-      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mppageheader--with-eyebrow",
+      "id": "transitional-mpbreadcrumb--default",
+      "label": "Trail of three levels",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--default",
       "png": {
-        "light": "png/breadcrumb/molecules-mppageheader--with-eyebrow--light.png",
-        "dark": "png/breadcrumb/molecules-mppageheader--with-eyebrow--dark.png"
+        "light": "png/breadcrumb/transitional-mpbreadcrumb--default--light.png",
+        "dark": "png/breadcrumb/transitional-mpbreadcrumb--default--dark.png"
       },
       "parts": [
         {
-          "part": "eyebrow",
+          "part": "trail",
+          "props": {
+            "column-gap": {
+              "light": "4px",
+              "token": "component.breadcrumb.gap",
+              "dark": "4px"
+            },
+            "letter-spacing": {
+              "light": "0.66px",
+              "dark": "0.66px"
+            },
+            "text-transform": {
+              "light": "uppercase",
+              "dark": "uppercase"
+            }
+          }
+        },
+        {
+          "part": "link",
           "props": {
             "font-size": {
               "light": "11px",
@@ -30,29 +52,109 @@
               "dark": "600"
             },
             "line-height": {
-              "light": "16.5px",
-              "dark": "16.5px"
+              "light": "15.4px",
+              "dark": "15.4px"
             },
             "color": {
               "light": "rgb(90, 101, 115)",
               "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "link (hover)",
+          "state": "hover",
+          "props": {
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
             },
-            "letter-spacing": {
-              "light": "0.66px",
-              "dark": "0.66px"
+            "text-decoration-line": {
+              "light": "underline",
+              "dark": "underline"
+            }
+          }
+        },
+        {
+          "part": "separator",
+          "props": {
+            "width": {
+              "light": "12px",
+              "token": "component.breadcrumb.separatorSize",
+              "dark": "12px"
             },
-            "text-transform": {
-              "light": "uppercase",
-              "dark": "uppercase"
+            "height": {
+              "light": "15.3906px",
+              "dark": "15.3906px"
             },
-            "margin-bottom": {
-              "light": "4px",
-              "token": "space.4",
-              "dark": "4px"
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "current page",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "15.4px",
+              "dark": "15.4px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
             }
           }
         }
       ]
+    },
+    {
+      "id": "transitional-mpbreadcrumb--states",
+      "label": "Disabled level, level with no link",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--states",
+      "png": {
+        "light": "png/breadcrumb/transitional-mpbreadcrumb--states--light.png",
+        "dark": "png/breadcrumb/transitional-mpbreadcrumb--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "transitional-mpbreadcrumb--ellipsis",
+      "label": "Long levels cut with an ellipsis",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--ellipsis",
+      "png": {
+        "light": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--light.png",
+        "dark": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "transitional-mpbreadcrumb--without-ellipsis",
+      "label": "Current page wraps",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--without-ellipsis",
+      "png": {
+        "light": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--light.png",
+        "dark": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "transitional-mpbreadcrumb--page-top",
+      "label": "Above the page title",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--page-top",
+      "png": {
+        "light": "png/breadcrumb/transitional-mpbreadcrumb--page-top--light.png",
+        "dark": "png/breadcrumb/transitional-mpbreadcrumb--page-top--dark.png"
+      },
+      "parts": []
     }
   ]
 }

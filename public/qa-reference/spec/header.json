@@ -1,8 +1,8 @@
 {
   "key": "header",
   "liquidsky": [
-    "TheHeader",
-    "TheUserDropdown"
+    "MpHeader",
+    "MpUserDropdown"
   ],
   "status": "matched",
   "reference": "AppBar (Patterns › App Shell), MpNotificationsMenu",

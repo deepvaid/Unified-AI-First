@@ -125,7 +125,8 @@ Use sparingly — flat bordered cards preferred.
 |------|------|---------|-------------|
 | `title` | `string` | required | Page heading |
 | `subtitle` | `string` | — | Description below title |
-| `breadcrumbs` | `{ title, to?, disabled? }[]` | — | Breadcrumb trail |
+| `eyebrow` | `string` | — | Where the page sits, as plain text above the title ("Commerce · Orders"). There is no breadcrumb trail of links; the current app's is Transitional › MpBreadcrumb |
+| `backTo` | route | — | Back link to the parent list, on a detail page |
 
 **Slots:** `#actions` (right-aligned action buttons), `#tabs` (below header)
 

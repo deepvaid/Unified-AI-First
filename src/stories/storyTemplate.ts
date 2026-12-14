@@ -75,7 +75,7 @@ export function stack(component: Record<string, unknown>, specimens: Specimen[])
 
 /**
  * The "In LiquidSky" line at the top of a reference component's docs page: the LiquidSky
- * (`App*` / `The*` / `MpV*`) names whose design is this component, read from
+ * names (their `Mp*` and `MpV*` components) whose design is this component, read from
  * `qa/liquidskyMap.ts` so the names are kept in one place.
  *
  * Prepend it to `parameters.docs.description.component` and give the file the `liquidsky` tag.
@@ -91,6 +91,18 @@ export function liquidskyDocs(componentId: string): string {
   if (!names.length) return ''
   const list = names.map((name) => `\`${name}\``).join(' · ')
   return `> **In LiquidSky:** ${list} — these take their design from this page. [Every LiquidSky name](?path=/docs/liquidsky--docs)\n\n`
+}
+
+/**
+ * The banner at the top of a Transitional component's docs page: it is for the current app only,
+ * and why. Prepend it to `parameters.docs.description.component` (before `liquidskyDocs()`), title
+ * the story `Transitional/…` and give the file the `transitional` tag.
+ * `npm run transitional:check` holds the three together.
+ *
+ * @param why  one sentence: what future Maropost has in its place
+ */
+export function transitionalDocs(why: string): string {
+  return `> **Transitional: for the current app only.** ${why} Do not use it in a new design. [What Transitional means](?path=/docs/transitional-overview--docs)\n\n`
 }
 
 /** The bulk actions the stories offer: one label and one icon per action, in every story. */

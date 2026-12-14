@@ -1,7 +1,7 @@
 {
   "key": "user-menu",
   "liquidsky": [
-    "TheAccountDropdown",
+    "MpAccountDropdown",
     "TheThemeSwitcher"
   ],
   "status": "matched",

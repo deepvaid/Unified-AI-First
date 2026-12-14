@@ -161,6 +161,8 @@ const { atTop, atBottom } = useScrollEdges(body)
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  /* Rows centred as one block, as in MpDialog: stretched rows opened the gap under the title. */
+  align-content: center;
   column-gap: var(--mp-component-dialog-headerGap);
   flex-shrink: 0;
   min-height: var(--mp-component-dialog-headerMinHeight);
