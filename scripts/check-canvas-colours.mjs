@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * Keeps the page background and the dashboard's top bar as Deepak chose them
- * (PR #84, 2026-12-14). They were made on 8 Dec and undone by mistake the same
- * evening, so this runs before every Vercel build: a branch that takes them out
- * fails its build, and the live site stays on the last good version.
+ * (2026-12-14). They changed back and forth on 8 Dec and again on 14 Dec, so
+ * this runs before every Vercel build: a branch that changes them fails its
+ * build, and the live site stays on the last good version.
  *
- *   - Light page bed (`--mp-canvas-bed`) is the nav gray, with dots at 14%.
+ *   - Light page bed (`--mp-canvas-bed`) is near-white #f9f9f9 with 8% dots,
+ *     as in the Vitaheal sales click-through Figma frame (node 2:159).
  *   - The dashboard's title and date row paint the nav's own surface.
  *   - Storybook's story canvas uses the same bed.
  *
@@ -30,14 +31,14 @@ const checks = [
   {
     file: 'src/styles/shell-variants.css',
     selector: 'html',
-    expect: '--mp-canvas-bed: var(--mp-color-light-navSurfaceGray);',
-    what: 'the light page background is the nav gray',
+    expect: '--mp-canvas-bed: var(--mp-color-neutral-50);',
+    what: 'the light page background is near-white (#f9f9f9), as in the Figma',
   },
   {
     file: 'src/styles/shell-variants.css',
     selector: 'html',
-    expect: '--mp-canvas-dot-alpha: 0.14;',
-    what: 'the light page background’s dots are at 14%',
+    expect: '--mp-canvas-dot-alpha: 0.08;',
+    what: 'the light page background’s dots are faint (8%)',
   },
   {
     file: 'src/views/DashboardView.vue',
@@ -64,7 +65,7 @@ if (failures.length) {
     console.error(`  ✗ ${f.what}`)
     console.error(`    expected \`${f.expect}\`${f.selector ? ` in \`${f.selector} { }\`` : ''} in ${f.file}\n`)
   }
-  console.error('This look was chosen on purpose (PR #84). If this branch is an older one,')
+  console.error('This look was chosen on purpose (see .claude/rules/canvas-colours.md). If this branch is an older one,')
   console.error('merge master into it. To change the look on purpose, update')
   console.error('scripts/check-canvas-colours.mjs in the same PR, with Deepak’s OK.\n')
   process.exit(1)

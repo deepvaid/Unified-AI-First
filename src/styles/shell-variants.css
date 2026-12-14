@@ -250,21 +250,21 @@ html[data-theme="light"][data-sidebar="dark"] .mp-appbar .user-pill:hover {
   isolation: isolate;
   margin: 4px 12px 12px 4px;
   min-height: calc(100vh - var(--mp-layout-appbarHeight) - 16px);
-  /* The bed (--mp-canvas-bed, below): the nav gray in light, so the white cards
-     read against a clear gray, and one step below the nav and gutter in dark. */
+  /* The bed (--mp-canvas-bed, below): near-white in light, so the panel reads
+     against the nav gray around it, and one step below the nav in dark. */
   background: var(--mp-canvas-bed);
   border: 1px solid var(--mp-border-subtle);
   border-radius: var(--mp-component-card-radius);
   overflow: hidden;
 }
 
-/* The content bed and its stipple, per theme. Light: the nav gray (text on it
-   is in the contrast manifest), dark ink at 14% for the dots, which at the dark
-   theme's 8% were too faint on a light gray. Dark: the canvas tier, 8% dots.
-   Storybook's story canvas uses the same pair (.storybook/preview.css). */
+/* The content bed and its stipple, per theme, as in the Vitaheal sales
+   click-through reference (Figma CMIZjqVzQfvpvGUKxQgCHp, node 2:159). Light:
+   #f9f9f9 with faint 8% dots inside the nav-gray frame. Dark: the canvas tier,
+   8% dots. Storybook's story canvas uses the same pair (.storybook/preview.css). */
 html {
-  --mp-canvas-bed: var(--mp-color-light-navSurfaceGray);
-  --mp-canvas-dot-alpha: 0.14;
+  --mp-canvas-bed: var(--mp-color-neutral-50);
+  --mp-canvas-dot-alpha: 0.08;
 }
 
 html[data-theme='dark'] {
