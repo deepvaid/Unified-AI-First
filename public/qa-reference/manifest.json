@@ -482,27 +482,58 @@
       "liquidsky": [
         "MpAlertModal"
       ],
-      "status": "partial",
-      "reference": "MpConfirmDialog with `danger` (shell only)",
-      "note": "MpAlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.",
+      "status": "matched",
+      "reference": "MpAlertModal (Transitional)",
+      "note": "The dialog card (MpDialog) at its small size, with an icon in the tone's colour, a title, a line under it, a message and a call to action beside Dismiss. It sits in a corner with the page usable behind it, or in the centre over a scrim.",
+      "transitional": {
+        "why": "Future Maropost says these things with MpAlert in the page, MpBanner across it, a toast, or MpConfirmDialog when a decision cannot wait.",
+        "retireWhen": "No screen of the current app raises a notice with a call to action."
+      },
       "spec": "spec/alert-modal.json",
       "stories": [
         {
-          "id": "molecules-mpconfirmdialog--danger",
-          "label": "Destructive confirm",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--danger",
+          "id": "transitional-mpalertmodal--default",
+          "label": "In the bottom corner",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--default",
           "png": {
-            "light": "png/alert-modal/molecules-mpconfirmdialog--danger--light.png",
-            "dark": "png/alert-modal/molecules-mpconfirmdialog--danger--dark.png"
+            "light": "png/alert-modal/transitional-mpalertmodal--default--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--default--dark.png"
           }
         },
         {
-          "id": "molecules-mpconfirmdialog--with-consequences",
-          "label": "With consequences list",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--with-consequences",
+          "id": "transitional-mpalertmodal--variants",
+          "label": "Tones",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--variants",
           "png": {
-            "light": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--light.png",
-            "dark": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--dark.png"
+            "light": "png/alert-modal/transitional-mpalertmodal--variants--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--variants--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--centered",
+          "label": "In the centre, over a scrim",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--centered",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--centered--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--centered--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--position-top-end",
+          "label": "In the top corner",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--position-top-end",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--position-top-end--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--position-top-end--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--states",
+          "label": "Dismiss only; close button only",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--states",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--states--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--states--dark.png"
           }
         }
       ]
@@ -1373,36 +1404,58 @@
       "liquidsky": [
         "MpTreeDropdown"
       ],
-      "status": "partial",
-      "reference": "No dedicated design yet. Build from these parts",
-      "note": "The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.",
+      "status": "matched",
+      "reference": "MpTreeDropdown (Transitional)",
+      "note": "The field, its label, the menu panel and the chips are the dropdown in Patterns › Form Fields. A tree row has an arrow that opens its children, a checkbox when several values can be chosen, its name and a muted count; each level steps in by `component.tree.indent`.",
+      "transitional": {
+        "why": "Future Maropost files things in flat lists with folders (MpFolderSelect) and collections, so it has no tree to choose from.",
+        "retireWhen": "No field of the current app chooses from nested categories."
+      },
       "spec": "spec/tree-dropdown.json",
       "stories": [
         {
-          "id": "patterns-form-fields--selected-with-checkmark",
-          "label": "Field and menu panel",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
+          "id": "transitional-mptreedropdown--single-open",
+          "label": "One value, menu open",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--single-open",
           "png": {
-            "light": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--light.png",
-            "dark": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--single-open--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--single-open--dark.png"
           }
         },
         {
-          "id": "molecules-mpformfield--default",
-          "label": "Selection control with its label",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformfield--default",
+          "id": "transitional-mptreedropdown--multiple-open",
+          "label": "Several values, with Select all",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--multiple-open",
           "png": {
-            "light": "png/tree-dropdown/molecules-mpformfield--default--light.png",
-            "dark": "png/tree-dropdown/molecules-mpformfield--default--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--dark.png"
           }
         },
         {
-          "id": "molecules-mprowactionsmenu--open-menu",
-          "label": "Menu row density",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
+          "id": "transitional-mptreedropdown--variants",
+          "label": "One value, several, with branches",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--variants",
           "png": {
-            "light": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--light.png",
-            "dark": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--variants--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--variants--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mptreedropdown--states",
+          "label": "Empty, many chosen, disabled",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--states",
+          "png": {
+            "light": "png/tree-dropdown/transitional-mptreedropdown--states--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mptreedropdown--leaf-only",
+          "label": "Only a row with no children can be chosen",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--leaf-only",
+          "png": {
+            "light": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--dark.png"
           }
         }
       ]
@@ -1412,27 +1465,40 @@
       "liquidsky": [
         "MpGridTable"
       ],
-      "status": "partial",
-      "reference": "No dedicated design yet. Build from these parts",
-      "note": "The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.",
+      "status": "matched",
+      "reference": "MpGridTable (Transitional)",
+      "note": "The header and the row line are the Data Table pattern (`component.table.*`). A grid adds a line between columns, a cell `control.height` tall whose field fills it, and a 2px focus ring on the cell being edited. Search, Undo and Redo sit above it. The first column is not pinned.",
+      "transitional": {
+        "why": "Future Maropost edits a record in a drawer and uses tables to read and select (the Data Table pattern).",
+        "retireWhen": "No screen of the current app edits many rows at once in a grid."
+      },
       "spec": "spec/grid-table.json",
       "stories": [
         {
-          "id": "patterns-data-table--default",
-          "label": "Header and cell rhythm",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--default",
+          "id": "transitional-mpgridtable--default",
+          "label": "Text, currency, number and yes / no columns",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--default",
           "png": {
-            "light": "png/grid-table/patterns-data-table--default--light.png",
-            "dark": "png/grid-table/patterns-data-table--default--dark.png"
+            "light": "png/grid-table/transitional-mpgridtable--default--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--default--dark.png"
           }
         },
         {
-          "id": "patterns-form-fields--sizes",
-          "label": "Compact field for a cell editor",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--sizes",
+          "id": "transitional-mpgridtable--states",
+          "label": "A cell in focus; a search with no match",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--states",
           "png": {
-            "light": "png/grid-table/patterns-form-fields--sizes--light.png",
-            "dark": "png/grid-table/patterns-form-fields--sizes--dark.png"
+            "light": "png/grid-table/transitional-mpgridtable--states--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpgridtable--variants",
+          "label": "With and without search and history",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--variants",
+          "png": {
+            "light": "png/grid-table/transitional-mpgridtable--variants--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--variants--dark.png"
           }
         }
       ]

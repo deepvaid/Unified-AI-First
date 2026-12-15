@@ -73,8 +73,6 @@ const SURFACE = ['background-color', 'border-radius']
 
 /** `notRequired` line shared by the field entries. */
 const LABEL_ABOVE_FIELD = 'The label above the field. A floating label inside the field is fine.'
-/** `reference` of an interim entry: nothing is designed for it, its stories are the parts to build from. */
-const NO_DEDICATED_DESIGN = 'No dedicated design yet. Build from these parts'
 
 const dialogShell = (root: string): QaPart[] => [
   { part: 'card', selector: `${root} .v-card`, props: ['width', ...SURFACE], tokens: { 'border-radius': 'component.dialog.radius' } },
@@ -360,20 +358,30 @@ export const QA_COMPONENTS: QaComponent[] = [
   {
     key: 'alert-modal',
     liquidsky: ['MpAlertModal'],
-    status: 'partial',
-    reference: 'MpConfirmDialog with `danger` (shell only)',
-    note: 'MpAlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.',
+    status: 'matched',
+    reference: 'MpAlertModal (Transitional)',
+    note: 'The dialog card (MpDialog) at its small size, with an icon in the tone\'s colour, a title, a line under it, a message and a call to action beside Dismiss. It sits in a corner with the page usable behind it, or in the centre over a scrim.',
+    transitional: {
+      why: 'Future Maropost says these things with MpAlert in the page, MpBanner across it, a toast, or MpConfirmDialog when a decision cannot wait.',
+      retireWhen: 'No screen of the current app raises a notice with a call to action.',
+    },
     stories: [
       {
-        id: 'molecules-mpconfirmdialog--danger',
-        label: 'Destructive confirm',
+        id: 'transitional-mpalertmodal--default',
+        label: 'In the bottom corner',
         parts: [
-          ...dialogShell('.mp-dialog'),
-          { part: 'lead icon', selector: '.mp-dialog__lead', props: ['width', 'height', 'color', ...SURFACE] },
-          { part: 'message', selector: '.mp-confirm__message', props: TEXT },
+          { part: 'card', selector: '.mp-alert-modal .v-card', props: ['width', ...SURFACE], tokens: { 'border-radius': 'component.dialog.radius' } },
+          { part: 'lead icon', selector: '.mp-alert-modal .mp-dialog__lead .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'title', selector: '.mp-alert-modal .mp-dialog__title', props: TEXT },
+          { part: 'subtitle', selector: '.mp-alert-modal .mp-dialog__subtitle', props: TEXT },
+          { part: 'message', selector: '.mp-alert-modal__description', props: TEXT },
+          { part: 'primary button', selector: '.mp-alert-modal .mp-dialog__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.control.height' } },
         ],
       },
-      { id: 'molecules-mpconfirmdialog--with-consequences', label: 'With consequences list', parts: [] },
+      { id: 'transitional-mpalertmodal--variants', label: 'Tones', parts: [] },
+      { id: 'transitional-mpalertmodal--centered', label: 'In the centre, over a scrim', parts: [] },
+      { id: 'transitional-mpalertmodal--position-top-end', label: 'In the top corner', parts: [] },
+      { id: 'transitional-mpalertmodal--states', label: 'Dismiss only; close button only', parts: [] },
     ],
   },
   {
@@ -751,24 +759,53 @@ export const QA_COMPONENTS: QaComponent[] = [
   {
     key: 'tree-dropdown',
     liquidsky: ['MpTreeDropdown'],
-    status: 'partial',
-    reference: NO_DEDICATED_DESIGN,
-    note: 'The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.',
+    status: 'matched',
+    reference: 'MpTreeDropdown (Transitional)',
+    note: 'The field, its label, the menu panel and the chips are the dropdown in Patterns › Form Fields. A tree row has an arrow that opens its children, a checkbox when several values can be chosen, its name and a muted count; each level steps in by `component.tree.indent`.',
+    transitional: {
+      why: 'Future Maropost files things in flat lists with folders (MpFolderSelect) and collections, so it has no tree to choose from.',
+      retireWhen: 'No field of the current app chooses from nested categories.',
+    },
     stories: [
-      { id: 'patterns-form-fields--selected-with-checkmark', label: 'Field and menu panel', parts: [] },
-      { id: 'molecules-mpformfield--default', label: 'Selection control with its label', parts: [] },
-      { id: 'molecules-mprowactionsmenu--open-menu', label: 'Menu row density', parts: [] },
+      {
+        id: 'transitional-mptreedropdown--single-open',
+        label: 'One value, menu open',
+        parts: [
+          { part: 'row', selector: '.mp-tree-dropdown__row', props: ['min-height', 'padding-left', 'border-radius', 'color'], tokens: { 'min-height': 'component.menu.itemHeight' } },
+          { part: 'arrow', selector: '.mp-tree-dropdown__toggle--button', props: ['width', 'height', 'color'], tokens: { width: 'component.tree.toggleSize' } },
+          { part: 'count', selector: '.mp-tree-dropdown__count', props: TEXT },
+        ],
+      },
+      { id: 'transitional-mptreedropdown--multiple-open', label: 'Several values, with Select all', parts: [] },
+      { id: 'transitional-mptreedropdown--variants', label: 'One value, several, with branches', parts: [] },
+      { id: 'transitional-mptreedropdown--states', label: 'Empty, many chosen, disabled', parts: [] },
+      { id: 'transitional-mptreedropdown--leaf-only', label: 'Only a row with no children can be chosen', parts: [] },
     ],
   },
   {
     key: 'grid-table',
     liquidsky: ['MpGridTable'],
-    status: 'partial',
-    reference: NO_DEDICATED_DESIGN,
-    note: 'The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.',
+    status: 'matched',
+    reference: 'MpGridTable (Transitional)',
+    note: 'The header and the row line are the Data Table pattern (`component.table.*`). A grid adds a line between columns, a cell `control.height` tall whose field fills it, and a 2px focus ring on the cell being edited. Search, Undo and Redo sit above it. The first column is not pinned.',
+    transitional: {
+      why: 'Future Maropost edits a record in a drawer and uses tables to read and select (the Data Table pattern).',
+      retireWhen: 'No screen of the current app edits many rows at once in a grid.',
+    },
     stories: [
-      { id: 'patterns-data-table--default', label: 'Header and cell rhythm', parts: [] },
-      { id: 'patterns-form-fields--sizes', label: 'Compact field for a cell editor', parts: [] },
+      {
+        id: 'transitional-mpgridtable--default',
+        label: 'Text, currency, number and yes / no columns',
+        parts: [
+          { part: 'header cell', selector: '.mp-grid-table__table thead th', props: ['padding-left', 'background-color', 'border-left-color', ...TEXT] },
+          { part: 'cell', selector: '.mp-grid-table__cell', props: ['height', 'padding-left', 'border-bottom-color', 'border-left-color'], tokens: { height: 'component.control.height' } },
+          { part: 'cell field', selector: '.mp-grid-table__field', props: ['padding-left', 'column-gap'], tokens: { 'padding-left': 'component.grid.cellPaddingInline' } },
+          { part: 'cell value', selector: '.mp-grid-table__input', props: TEXT },
+          { part: 'read-only value', selector: '.mp-grid-table__text', props: TEXT },
+        ],
+      },
+      { id: 'transitional-mpgridtable--states', label: 'A cell in focus; a search with no match', parts: [] },
+      { id: 'transitional-mpgridtable--variants', label: 'With and without search and history', parts: [] },
     ],
   },
 ]

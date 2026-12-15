@@ -3,37 +3,123 @@
   "liquidsky": [
     "MpTreeDropdown"
   ],
-  "status": "partial",
-  "reference": "No dedicated design yet. Build from these parts",
-  "note": "The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.",
+  "status": "matched",
+  "reference": "MpTreeDropdown (Transitional)",
+  "note": "The field, its label, the menu panel and the chips are the dropdown in Patterns › Form Fields. A tree row has an arrow that opens its children, a checkbox when several values can be chosen, its name and a muted count; each level steps in by `component.tree.indent`.",
+  "transitional": {
+    "why": "Future Maropost files things in flat lists with folders (MpFolderSelect) and collections, so it has no tree to choose from.",
+    "retireWhen": "No field of the current app chooses from nested categories."
+  },
   "stories": [
     {
-      "id": "patterns-form-fields--selected-with-checkmark",
-      "label": "Field and menu panel",
-      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
+      "id": "transitional-mptreedropdown--single-open",
+      "label": "One value, menu open",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--single-open",
       "png": {
-        "light": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--light.png",
-        "dark": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--dark.png"
+        "light": "png/tree-dropdown/transitional-mptreedropdown--single-open--light.png",
+        "dark": "png/tree-dropdown/transitional-mptreedropdown--single-open--dark.png"
+      },
+      "parts": [
+        {
+          "part": "row",
+          "props": {
+            "min-height": {
+              "light": "36px",
+              "token": "component.menu.itemHeight",
+              "dark": "36px"
+            },
+            "padding-left": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.87)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "arrow",
+          "props": {
+            "width": {
+              "light": "24px",
+              "token": "component.tree.toggleSize",
+              "dark": "24px"
+            },
+            "height": {
+              "light": "24px",
+              "dark": "24px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "count",
+          "props": {
+            "font-size": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "24px",
+              "dark": "24px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "transitional-mptreedropdown--multiple-open",
+      "label": "Several values, with Select all",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--multiple-open",
+      "png": {
+        "light": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--light.png",
+        "dark": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--dark.png"
       },
       "parts": []
     },
     {
-      "id": "molecules-mpformfield--default",
-      "label": "Selection control with its label",
-      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformfield--default",
+      "id": "transitional-mptreedropdown--variants",
+      "label": "One value, several, with branches",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--variants",
       "png": {
-        "light": "png/tree-dropdown/molecules-mpformfield--default--light.png",
-        "dark": "png/tree-dropdown/molecules-mpformfield--default--dark.png"
+        "light": "png/tree-dropdown/transitional-mptreedropdown--variants--light.png",
+        "dark": "png/tree-dropdown/transitional-mptreedropdown--variants--dark.png"
       },
       "parts": []
     },
     {
-      "id": "molecules-mprowactionsmenu--open-menu",
-      "label": "Menu row density",
-      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
+      "id": "transitional-mptreedropdown--states",
+      "label": "Empty, many chosen, disabled",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--states",
       "png": {
-        "light": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--light.png",
-        "dark": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--dark.png"
+        "light": "png/tree-dropdown/transitional-mptreedropdown--states--light.png",
+        "dark": "png/tree-dropdown/transitional-mptreedropdown--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "transitional-mptreedropdown--leaf-only",
+      "label": "Only a row with no children can be chosen",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--leaf-only",
+      "png": {
+        "light": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--light.png",
+        "dark": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--dark.png"
       },
       "parts": []
     }
