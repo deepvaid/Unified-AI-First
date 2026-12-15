@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dialog-title-centred',
+    date: '2026-12-14',
+    title: 'A dialog’s title sits in the middle of its header',
+    body: 'In a dialog or drawer with a title and no subtitle, such as every confirm prompt, the title sat a little low in the header. It is now centred, and the gap under a title is the same in dialogs and drawers.',
+    area: 'Platform',
+  },
+  {
     id: 'gray-bed-nav-bar',
     date: '2026-12-14',
     title: 'The page panel matches the reference design, and the dashboard’s top bar takes the card colour',

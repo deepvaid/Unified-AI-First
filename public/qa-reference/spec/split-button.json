@@ -1,7 +1,7 @@
 {
   "key": "split-button",
   "liquidsky": [
-    "AppSplitButton"
+    "MpSplitButton"
   ],
   "status": "no-reference",
   "reference": "None",

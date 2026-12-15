@@ -42,7 +42,7 @@ The \`MpPageHeader\` sits at the very top of main application views. It provides
 - **Do** keep the \`title\` short (1-3 words) and use the \`subtitle\` to explain the purpose of the page if necessary.
 
 ### 🔴 Don'ts
-- **Don't** build a linked breadcrumb trail. The \`eyebrow\` is the breadcrumb: plain text, section · page, at most three levels (see the WithEyebrow story). A detail page adds the \`backTo\` link to its parent list.
+- **Don't** build a linked breadcrumb trail. The \`eyebrow\` is the breadcrumb: plain text, section · page, at most three levels (see the WithEyebrow story). A detail page adds the \`backTo\` link to its parent list. (The current app's trail of links is *Transitional › MpBreadcrumb*; it is not for new designs.)
 - **Don't** put form inputs, search bars, or complex filters inside the page header. Those belong in toolbars (like \`MpDataTableToolbar\`).
 - **Don't** use this component inside dialogs, drawers, or cards. It spans the full width of the main content area.
 - **Don't** stack too many buttons in the \`#actions\` slot. Limit to 1 primary and 1-2 secondary buttons to avoid clutter.
@@ -183,10 +183,11 @@ export const States: Story = {
 }
 
 /**
- * **The reference for LiquidSky's `AppBreadcrumb`.** The `eyebrow` is the breadcrumb: it names
- * where the page sits, as plain text with a middle dot between levels (at most three), and the
- * title names the page itself. The eyebrow is never a link (a detail page adds one back link,
- * see `WithBackLink`).
+ * **Where a page sits, in future Maropost.** The `eyebrow` is the breadcrumb: it names where the
+ * page sits, as plain text with a middle dot between levels (at most three), and the title names
+ * the page itself. The eyebrow is never a link (a detail page adds one back link, see
+ * `WithBackLink`). The trail of links that pages of the current app have, LiquidSky's
+ * `MpBreadcrumb`, is designed under *Transitional › MpBreadcrumb*.
  *
  * Two levels is a module page (Sales Orders is "Commerce · Orders"). The three-level specimen is
  * a Settings page, which the app renders at `level="2"` with compact density.

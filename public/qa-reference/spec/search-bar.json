@@ -1,7 +1,7 @@
 {
   "key": "search-bar",
   "liquidsky": [
-    "TheSearchBar"
+    "MpSearchBar"
   ],
   "status": "partial",
   "reference": "The search in AppBar (Patterns › App Shell)",

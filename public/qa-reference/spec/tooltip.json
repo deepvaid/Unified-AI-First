@@ -1,7 +1,7 @@
 {
   "key": "tooltip",
   "liquidsky": [
-    "AppTooltip",
+    "MpTooltip",
     "MpVTooltip"
   ],
   "status": "matched",

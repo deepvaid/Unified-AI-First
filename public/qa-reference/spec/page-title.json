@@ -1,10 +1,11 @@
 {
   "key": "page-title",
   "liquidsky": [
-    "AppPageTitle"
+    "MpPageTitle"
   ],
   "status": "matched",
-  "reference": "MpPageHeader",
+  "reference": "MpPageHeader, with no `eyebrow` and no `backTo`",
+  "note": "There is no separate page-title component: MpPageTitle is MpPageHeader showing a title, a subtitle and actions. Where a page of the current app has a breadcrumb, the trail sits directly above the title (Transitional › MpBreadcrumb › Page top). The back link is for future Maropost only.",
   "stories": [
     {
       "id": "molecules-mppageheader--default",

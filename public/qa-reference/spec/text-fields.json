@@ -6,7 +6,7 @@
     "MpVMaskInput",
     "MpVFileInput",
     "MpVDateInput",
-    "AppNumberInput",
+    "MpNumberInput",
     "MpVForm"
   ],
   "status": "matched",

@@ -1,7 +1,7 @@
 {
   "key": "onboarding-banner",
   "liquidsky": [
-    "TheOnboardingBanner"
+    "MpOnboardingBanner"
   ],
   "status": "matched",
   "reference": "OnboardingProgressBanner (Product › Onboarding)",

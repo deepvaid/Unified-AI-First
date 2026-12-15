@@ -1,0 +1,83 @@
+import { Meta, AnchorMdx } from '@storybook/addon-docs/blocks'
+import { QA_COMPONENTS } from '@/stories/qa/liquidskyMap'
+
+<Meta title="Transitional/Overview" />
+
+export const cell = { padding: 'var(--mp-space-8) var(--mp-space-12)', borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', verticalAlign: 'top' }
+export const head = { ...cell, color: 'var(--text-muted)', fontWeight: 'var(--mp-fontWeight-medium)' }
+
+export const Components = () => (
+  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--mp-fontSize-14)' }}>
+    <thead>
+      <tr>
+        <th style={head}>In LiquidSky</th>
+        <th style={head}>Why it is Transitional</th>
+        <th style={head}>Retire when</th>
+        <th style={head}>Open</th>
+      </tr>
+    </thead>
+    <tbody>
+      {QA_COMPONENTS.filter((c) => c.transitional).map((c) => (
+        <tr key={c.key}>
+          <td style={cell}>{c.liquidsky.map((name) => <div key={name}><code>{name}</code></div>)}</td>
+          <td style={cell}>{c.transitional.why}</td>
+          <td style={cell}>{c.transitional.retireWhen}</td>
+          <td style={cell}>
+            {c.stories.filter((s) => s.id.startsWith('transitional-')).map((s) => (
+              <div key={s.id}><AnchorMdx href={`?path=/story/${s.id}`}>{s.label}</AnchorMdx></div>
+            ))}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)
+
+# Transitional
+
+**Components here exist only so the current Maropost app can wear the Marobase look.** Future
+Maropost, which the rest of this Storybook designs, does not use them. LiquidSky builds them for the
+pages of the current app that still need them, and they are removed when those pages are replaced.
+
+## How a component gets here
+
+One question decides where a component is filed:
+
+> **Does a page of future Maropost (this sandbox) use it today?**
+>
+> **Yes:** it is a design-system component. It goes in its tier: Atoms, Molecules or Patterns.
+>
+> **No:** it is Transitional. It goes here.
+
+A linked breadcrumb trail is the first example. Future Maropost names where a page sits with the
+plain-text eyebrow of `MpPageHeader`, so it has no trail of links. The current app has one on many
+pages, so the trail is designed here.
+
+## What is here
+
+<Components />
+
+## Rules
+
+- **Same standard.** A Transitional component uses tokens only, follows the prop vocabulary and has
+  the same stories as any other component. Transitional says how long it will live, not how well it
+  is made.
+- **One home.** The components are in `src/components/transitional/` and nowhere else. Every docs
+  page here starts with a *Transitional* line that says what future Maropost has in its place.
+- **Nothing depends on them.** No page of the sandbox and no design-system component imports from
+  that folder. `npm run transitional:check` fails the build if one does.
+- **No transitional props.** A design-system component does not grow a prop that only the current
+  app needs. That need is a Transitional component or a story here.
+
+## Promote or retire
+
+- **Promote:** when a page of future Maropost needs one of these, move its file to
+  `src/components/`, give its story a tier title and remove the `transitional` tag and the banner.
+- **Retire:** when the current app no longer has the pages that use it, delete its files and its
+  entry in `src/stories/qa/liquidskyMap.ts`. Nothing else has to change.
+
+## For LiquidSky developers
+
+Build these to the stories here, as you do for the rest of the design. The
+<AnchorMdx href="?path=/docs/liquidsky--docs">LiquidSky page</AnchorMdx> lists every LiquidSky name
+with its design, and says which components are still to be designed.

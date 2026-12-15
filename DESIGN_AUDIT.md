@@ -5197,3 +5197,48 @@ Four points from Ross and Akhilesh after the profit work went live.
   default Overview beside "Where your profit comes from", with break-even and the watch list on the
   row below (`OWNER_VIEW_ROWS` 14 → 21). Four across was tried on the dashboard and cut labels short.
 - **Dashboard storage key v33 → v34**: saved layouts start again once.
+
+## Transitional: components only the current app needs — 2026-12-14
+
+LiquidSky is putting the Marobase look on the current live app. That app has components future
+Maropost deliberately does not, and LiquidSky's gap list (Confluence, "Mapping LiquidSky
+Implementation Components to UX Design Team Storybook and Identifying Gaps", 18 rows; call with
+Rahul Rawat, 14 Dec) asks for a design for each. Decided with Deepak the same day.
+
+- **New top-level bucket `Transitional`** (sixth; after Patterns, before Product), with
+  `Transitional/Overview`. The "five buckets, nothing else" rule in `CLAUDE.md` is now six.
+- **The rule:** does a page of this sandbox use it today? Yes → its tier. No → Transitional. So a
+  pattern the sandbox already hand-writes (the "+ New ▾" menu button, the "+N more" cell, the Filter
+  button) is a tier extraction when LiquidSky asks for it as a component, not Transitional.
+- **One folder, `src/components/transitional/`, and a guard.** `npm run transitional:check`
+  (`scripts/check-transitional.mjs`, in the Vercel build after `canvas:check`) fails when a file
+  outside the folder imports from it, when a story in it lacks the `Transitional/` title or the
+  `transitional` tag, or when a story outside uses either.
+- **`transitionalDocs(why)`** in `src/stories/storyTemplate.ts`: the banner at the top of each docs page.
+- **`QaComponent.transitional?: { why, retireWhen }`** in `src/stories/qa/liquidskyMap.ts`. The
+  LiquidSky page lists these under "For the current app only" and no longer in the status tables.
+- **New: `MpBreadcrumb`** (`src/components/transitional/`), props `items`, `ellipsis`, `ariaLabel`;
+  tokens `component.breadcrumb.{gap, separatorSize, itemMaxWidth}`. The eyebrow's type with links and
+  a chevron between levels. **Changed mapping:** LiquidSky's `MpBreadcrumb` pointed at
+  `molecules-mppageheader--with-eyebrow`; it now points at `transitional-mpbreadcrumb--*`. The
+  eyebrow story stays as future Maropost's design and is no longer in the map.
+- **`MpPageTitle` is not a new component.** It maps to `MpPageHeader` with no `eyebrow` and no
+  `backTo`; the breadcrumb sits above it (story `transitional-mpbreadcrumb--page-top`).
+- **Dialog and drawer header: `align-content: center`** (`MpDialog.vue`, `MpFormDrawer.vue`). The
+  header grid's rows stretched to fill the 88px floor, the empty eyebrow row included, so a title
+  with no subtitle sat about 7px below centre (every `MpConfirmDialog`) and the 2px gap under a
+  title rendered as 4px in the dialog and 5.5px in the drawer. The floor itself is unchanged. This
+  is LiquidSky's "title spacing issue" as read from the gap list; the call's audio was not heard.
+- **LiquidSky's names refreshed.** LiquidSky renamed `App*` / `The*` to `Mp*`. 37 names in the map
+  follow, and `liquidskyPairs.ts` points at the current story ids and class names: 22 of its 23 ids
+  no longer existed on staging, so `qa:compare` compared nothing. Names with no story on staging
+  (`TheAppSidebar`, `TheThemeSwitcher`, `StoreSectionRail`, `TheSecondaryNavigation`, the `MpV*`
+  wrappers) are left as they were, unverified.
+- **Docs corrected:** `CLAUDE.md` and `docs/design-system.md` still described a `breadcrumbs` prop
+  on `MpPageHeader`, which it does not have.
+- **Not done here (next, in this order):** tier extractions (`MpFilterButton`, `MpSplitButton`,
+  `MpExpandableList`, multi-select dropdown stories, onboarding names and a checklist component,
+  `MpStepper` → `MpWizardShell` in the map, a sticky page-title story); the header (`MpSearchBar`,
+  `MpUserDropdown`, an `MpHeader` slot shell that `AppBar` composes); `MpFormDrawer` →
+  `MpDrawerWrapper`; then `MpAlertModal`, `MpTreeDropdown`, `MpGridTable` as Transitional. The
+  LiquidSky page's "Being designed next" table carries the same list.

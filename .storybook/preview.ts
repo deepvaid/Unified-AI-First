@@ -269,9 +269,10 @@ const preview: Preview = {
       },
     },
     options: {
-      // Five buckets: the four Marobase design-system tiers, plus Product for
-      // app-specific surfaces. See CLAUDE.md -> Story hierarchy and the Phase 5
-      // changelog in DESIGN_AUDIT.md for why Product exists.
+      // Six buckets: the four Marobase design-system tiers, Transitional for
+      // components only the current app needs, and Product for app-specific
+      // surfaces. See CLAUDE.md -> Story hierarchy, and DESIGN_AUDIT.md for why
+      // Product (Phase 5) and Transitional (2026-12-14) exist.
       storySort: {
         order: [
           'Introduction',
@@ -283,6 +284,7 @@ const preview: Preview = {
           'Atoms',
           'Molecules',
           'Patterns', ['Data Table', 'Form Fields', 'Layering', 'Module Landing Page', 'App Shell', 'Builder Shell', 'Wizard Shell', 'Settings'],
+          'Transitional', ['Overview'],
           'Product', ['Chatbot', 'Da Vinci', 'Dashboards', 'Maropay', 'Marketing', 'Merchandising', 'Onboarding', 'PLG', 'POS', ['Overview', 'Foundations', ['Colors', 'Type & Targets'], 'Components', 'Patterns'], 'Products', 'RBAC', 'Sales Channels', 'Service', 'Storefront', 'Tour', 'Trial Lab'],
           '*',
         ],

@@ -35,17 +35,17 @@ const dialogParts = (block: string): Record<string, string> => ({
 })
 
 const snackbar: QaPair = {
-  id: 'components-appsnackbar--interactive',
-  open: 'button:has-text("Show Snackbar")',
+  id: 'components-mpsnackbar--success',
   parts: {
     toast: '.v-snackbar__wrapper',
-    message: '.v-snackbar__content',
+    icon: '.mp-toast__icon',
+    message: '.mp-toast__message',
   },
 }
 
 export const QA_PAIRS: Record<string, QaPair> = {
   'patterns-app-shell-appsidebar--expanded': {
-    id: 'components-theunifiednavigation--default',
+    id: 'components-mpunifiednavigation--expanded',
     parts: {
       rail: 'nav.the-app-sidebar',
       item: '.the-app-sidebar__row',
@@ -53,138 +53,132 @@ export const QA_PAIRS: Record<string, QaPair> = {
     },
   },
   'patterns-app-shell-appsidebar--collapsed-rail': {
-    id: 'components-theunifiednavigation--collapsed-rail',
+    id: 'components-mpunifiednavigation--collapsed-rail',
     parts: { rail: 'nav.the-app-sidebar' },
   },
   'patterns-app-shell-appbar--default': {
-    id: 'components-theheader--default',
+    id: 'components-mpheader--default',
     parts: {
-      bar: '.the-header--marobase header.v-toolbar',
-      'icon button': '.the-header--marobase .v-toolbar-items .v-btn--icon',
+      bar: '.mp-header--marobase header.v-toolbar',
+      'icon button': '.mp-header--marobase .mp-notifications-menu__trigger',
     },
   },
   'molecules-mppageheader--default': {
-    id: 'components-apppagetitle--default',
+    id: 'components-mppagetitle--default',
     parts: {
-      title: '.app-page-title__heading',
-      subtitle: '.app-page-title__subtitle',
+      title: '.mp-page-title__heading',
+      subtitle: '.mp-page-title__subtitle',
     },
   },
-  'molecules-mppageheader--with-eyebrow': {
-    id: 'components-appbreadcrumb--with-basic-breadcrumbs',
-    parts: {},
+  'transitional-mpbreadcrumb--default': {
+    id: 'components-mpbreadcrumb--with-basic-breadcrumbs',
+    // Their trail is built before this design existed (a list of spans), so only the current page is like for like.
+    parts: { 'current page': '.mp-breadcrumb__item--current' },
   },
   'foundations-tooltips--placements': {
-    id: 'components-apptooltip--default',
-    hover: 'button:has-text("Hover me")',
+    id: 'components-mptooltip--placements',
     parts: { tooltip: '.v-tooltip > .v-overlay__content' },
   },
   'patterns-data-table--default': {
-    id: 'components-appdatatable--marobase',
+    id: 'components-mpdatatable-marobase--default',
     parts: {
-      card: '.app-data-table-layout--marobase',
-      'toolbar row': '.app-data-table-layout__toolbar',
-      'search field': '.app-data-table-layout__search .v-field',
+      card: '.mp-data-table-layout--marobase',
+      'toolbar row': '.mp-data-table-layout__toolbar',
+      'search field': '.mp-data-table-layout__toolbar .v-field',
       'header cell': '.v-table thead th:not(.v-data-table-column--no-padding)',
       'body cell': '.v-table tbody td:not(.v-data-table-column--no-padding)',
       footer: '.v-data-table-footer',
     },
   },
   'patterns-data-table--with-selection': {
-    id: 'components-genericindexwrapper--bulk-actions-functionality',
+    id: 'components-mpdatatable-marobase--with-selection',
     parts: {
-      'bulk bar': '.app-data-table-bulk-actions',
-      'bulk action': '.app-data-table-bulk-actions .v-btn--variant-text',
+      'bulk bar': '.mp-data-table-bulk-actions',
+      'bulk count': '.mp-data-table-bulk-actions__summary',
+      'bulk action': '.mp-data-table-bulk-actions__button:not(.mp-data-table-bulk-actions__button--muted)',
     },
   },
   'molecules-mprowactionsmenu--open-menu': {
-    id: 'components-apptableactionmenu--default',
-    open: 'button:has(.app-table-action-menu-icon__glyph)',
+    id: 'components-mprowactionsmenu--open-menu',
     parts: {
-      trigger: 'button:has(.app-table-action-menu-icon__glyph)',
-      panel: '.v-menu .v-list',
-      item: '.v-menu .v-list-item',
-      'item label': '.v-menu .v-list-item-title',
+      trigger: 'button.mp-row-actions-menu-icon',
+      panel: '.mp-row-actions-menu-list',
+      item: '.mp-row-actions-menu-list .v-list-item',
+      'item label': '.mp-row-actions-menu-list .v-list-item-title',
     },
   },
   'molecules-mpdatatabletoolbar--with-single-filter': {
-    id: 'components-appfilterbutton--with-preselected-filters',
+    id: 'components-mpfilterbutton--with-filters',
     parts: {
-      'filter button': '.app-filter .v-btn--variant-outlined',
+      'filter button': '.mp-filter-button__button',
     },
   },
   'molecules-mpdialog--default': {
-    id: 'components-appdialogwrapper--marobase-new-reservation',
-    open: 'button:has-text("New reservation")',
-    parts: dialogParts('app-dialog-wrapper'),
+    id: 'components-mpdialogwrapper--default',
+    parts: { ...dialogParts('mp-dialog-wrapper'), 'close button': '.mp-dialog-wrapper__close' },
   },
   'molecules-mpconfirmdialog--default': {
-    id: 'components-appconfirmationdialog--with-trigger-button',
-    open: 'button:has-text("Open Confirmation Dialog")',
-    // Their example is a delete and ours is neutral, so the primary button is left to the eye.
-    parts: { ...dialogParts('app-confirmation-dialog'), 'primary button': '', message: '.app-confirmation-dialog__body' },
+    id: 'components-mpconfirmationdialog--default',
+    parts: { ...dialogParts('mp-confirmation-dialog'), 'close button': '.mp-confirmation-dialog__close', message: '.mp-confirmation-dialog__body' },
   },
   'molecules-mpformdrawer--filter-drawer': {
-    id: 'components-appdrawerwrapper--default',
-    open: 'button:has-text("Open Drawer")',
+    id: 'components-mpdrawerwrapper--filter-drawer',
     parts: {
-      drawer: 'nav.app-drawer-wrapper',
-      header: '.app-drawer-wrapper__header',
-      title: '.app-drawer-wrapper__title',
-      subtitle: '.app-drawer-wrapper__subtitle',
-      body: '.app-drawer-wrapper__body',
-      footer: '.app-drawer-wrapper__footer',
-      'primary button': '.app-drawer-wrapper__footer .v-btn:last-of-type',
+      drawer: 'nav.mp-drawer-wrapper',
+      header: '.mp-drawer-wrapper__header',
+      title: '.mp-drawer-wrapper__title',
+      subtitle: '.mp-drawer-wrapper__subtitle',
+      body: '.mp-drawer-wrapper__body',
+      footer: '.mp-drawer-wrapper__footer',
+      'primary button': '.mp-drawer-wrapper__footer .v-btn--variant-flat',
       scrim: '.v-navigation-drawer__scrim',
     },
   },
   'molecules-mpconfirmdialog--danger': {
-    id: 'components-alertmodal--default',
+    id: 'components-mpalertmodal--default',
     parts: {},
   },
   'molecules-mptoaststack--success': snackbar,
   'atoms-mpwizardsteps--four-steps-mid-progress': {
-    id: 'components-appstepper--with-completed-steps',
+    id: 'components-mpstepper--with-completed-steps',
+    // Their done and upcoming steps carry no class of their own, so only the active step is compared.
     parts: {
-      'active step': '.v-stepper-item--selected .v-stepper-item__title',
-      'active marker': '.v-stepper-item--selected .v-stepper-item__avatar',
-      'upcoming step': '.v-stepper-item:not(.v-stepper-item--selected):not(.v-stepper-item--complete) .v-stepper-item__title',
-      'upcoming marker': '.v-stepper-item:not(.v-stepper-item--selected):not(.v-stepper-item--complete) .v-stepper-item__avatar',
-      'done step': '.v-stepper-item--complete .v-stepper-item__title',
-      'done marker': '.v-stepper-item--complete .v-stepper-item__avatar',
+      'active step': '.mp-stepper-progress__step--active .mp-stepper-progress__label',
+      'active marker': '.mp-stepper-progress__step--active .mp-stepper-progress__number',
+      connector: '.mp-stepper-progress__rail',
     },
   },
   'patterns-form-fields--date-field': {
-    id: 'components-appdatepicker--default',
+    id: 'components-deprecated-mpdatepicker--default',
     parts: {},
   },
   'patterns-form-fields--selected-with-checkmark': {
-    id: 'components-appdropdown--interactive-single',
-    open: '.app-dropdown .v-field',
+    id: 'components-mpdropdown--interactive-single',
+    open: '.mp-dropdown .v-field',
     parts: {
-      field: '.app-dropdown .v-field',
-      label: '.app-dropdown .v-field-label--floating',
-      'menu panel': '.app-dropdown-auto-complete > .v-sheet',
-      option: '.app-dropdown-auto-complete .v-list-item:not(.v-list-item--active)',
-      'selected option': '.app-dropdown-auto-complete .v-list-item--active',
+      field: '.mp-dropdown .v-field',
+      label: '.mp-dropdown .v-field-label--floating',
+      'menu panel': '.mp-dropdown-auto-complete > .v-sheet',
+      option: '.mp-dropdown-auto-complete .v-list-item:not(.v-list-item--active)',
+      'selected option': '.mp-dropdown-auto-complete .v-list-item--active',
     },
   },
   'product-onboarding-onboardingprogressbanner--on-task-page': {
-    id: 'components-theonboardingbanner--default',
-    parts: {},
+    id: 'components-mponboardingbanner--on-task-page',
+    parts: { count: '.onboarding-banner__count', action: '.onboarding-banner__action' },
   },
   'product-onboarding-get-started--default': {
-    id: 'components-theonboardingscreenchecklists--mixed-status',
+    id: 'components-mponboardingscreenchecklists--default',
     parts: {},
   },
   'patterns-data-table--overflow-cell': {
-    id: 'components-appexpandablelist--default',
+    id: 'components-mpexpandablelist--default',
     parts: {},
   },
 }
 
 /** Components with no dedicated design: the LiquidSky story shown on its own, so the gap is visible. */
 export const QA_BUILD_ONLY: Record<string, string> = {
-  'tree-dropdown': 'components-apptreedropdown--single-select',
-  'grid-table': 'components-appgridtable--basic',
+  'tree-dropdown': 'components-mptreedropdown--single-select',
+  'grid-table': 'components-mpgridtable--basic',
 }

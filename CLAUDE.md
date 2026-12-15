@@ -55,6 +55,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── chatbot/           ← ChatbotSiteCrawl — the Knowledge base's website source: find pages, pick, extract (Product/Chatbot story)
 │   │   ├── marketplace/       ← MarketplaceConnectionCard and MarketplaceActivityFeed, a marketplace channel's connection and sync activity (Product/Marketplace stories)
 │   │   ├── merchandising/     ← MerchProductCard
+│   │   ├── transitional/      ← Components only the current live app needs (Storybook › Transitional): MpBreadcrumb. Nothing outside this folder imports from it (`npm run transitional:check`)
 │   │   ├── products/          ← ProductMediaField — a product's pictures on the product forms; SwatchHexField, VariantGrid and ProductSizeGuideCard (a product's colours, variants and size chart); SizeChartTable and SizeChartDrawer (Products › Size charts); VehicleFitmentCard and VehicleFitmentDrawer (the vehicles an auto part fits) (Product/Products stories)
 │   │   └── settings/          ← SettingsSection, SettingsPlaceholder, settingsMenu (rail = MpSectionRail)
 │   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), what a product costs the shop (`cost` in `catalogue.ts`, on 33 of the 40), its ad spend and shipping cost per order (`profile.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
@@ -171,6 +172,11 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 - **`Pos*`** in `src/components/pos/` — the in-store register's own kit (`PosButton`, `PosChip`, `PosBadge`, `PosTierChip`, `PosNotice`, `PosField`, `PosProductTile`, `PosCartLine`, `PosTotals`, `PosCustomerChip`, `PosTenderRow`, `PosSheet`). **Light-only** on `color.light.pos.*` + `component.pos.*` (44px touch floor); never alias them to `--pos-*`, which means *positive*. Used by `PosPreview` and documented under Storybook › Product › POS (Overview has the rules and the Figma kit mapping). Money arrives formatted; stock wording comes from `posStock()`.
 
+### Transitional (current app only)
+
+- **`src/components/transitional/`** — designed so LiquidSky can put the Marobase look on the current live app; **never used in a sandbox page or by another component** (see *Story hierarchy › Transitional*).
+- **MpBreadcrumb** — `items` ({ title, to?, href?, disabled? }[]; the last is the current page, never a link), `ellipsis?` (cut long levels, one line), `ariaLabel?`. A trail of links above the page title, in the eyebrow's type with a chevron between levels, on `component.breadcrumb.*`. Future Maropost uses `MpPageHeader`'s `eyebrow` and `backTo` instead.
+
 ### AI
 
 - **MpDaVinciBot** — `initialChatMode?`, `initialMessages?`, `subtitle?`, `headerless?`, `visible?` (default true — the drawer hides without unmounting, so its host says when it is on screen; hidden = no speech, mic or toasts, but a reply in flight still lands) · emits `close`, `expand`. Da Vinci copilot surface hosting the `copilot/` Dv* components. The conversation, its open clarification and its history live in `useCopilotStore`; both surfaces (this and `DaVinciExperience`) answer through `useDaVinciResponder`.
@@ -252,7 +258,7 @@ for a store. Every archetype below has one; see **Page templates** in Key Refere
 
 Every data table page follows this structure:
 ```
-MpPageHeader (with breadcrumbs + action button)
+MpPageHeader (eyebrow, or backTo on a detail page, + action button)
   └── MpFilterTabs (All / Status1 / Status2)
   └── v-card flat border
         └── MpDataTableToolbar (search + filters + actions)
@@ -443,6 +449,7 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run storybook:smoke` | Builds `dist-storybook-smoke/` with Vue's development warnings on (a production build compiles them out), opens every story and fails on one that throws, logs an error or a Vue warning, or renders nothing; also checks the Theme toolbar, docs example heights and the LiquidSky map's story links |
 | `npm run tokens:build` | Generate SCSS/CSS/TS from tokens.json |
 | `npm run contrast:check` | WCAG 2.1 ratios for every declared surface/foreground token pair |
+| `npm run transitional:check` | Transitional components stay apart: nothing outside `src/components/transitional/` imports from it, its stories are titled `Transitional/…` with the `transitional` tag, and no other story uses them (`scripts/check-transitional.mjs`; runs in the Vercel build after `canvas:check`) |
 | `npm run canvas:check` | The light page background is near-white #f9f9f9 with faint dots (the sales click-through Figma) and the dashboard's title and date row the card colour (`scripts/check-canvas-colours.mjs`; runs first in the Vercel build, so a branch that undoes them fails; `.claude/rules/canvas-colours.md` says why) |
 | `npm run qa:export` | QA reference for LiquidSky: screenshots + computed-CSS spec per mapped story → `public/qa-reference/` (needs `build-storybook` first) |
 | `npm run qa:compare` | Design vs LiquidSky build: side-by-side screenshots + a plain list of differences → `output/qa-compare/` (git-ignored; needs `LIQUIDSKY_STORYBOOK` in `.env.local`) |
@@ -569,18 +576,19 @@ Marobase is Maropost's design system, compliant with Liquid Sky. It currently ha
 - All spacing, sizing, radius, and color values MUST use design tokens. Never introduce a new hardcoded px/rem value. If a token is missing, add it to the token file first, then use it.
 - Aesthetic bar: minimal and calm. Fewer borders, more whitespace, one accent color, consistent radius from the token scale. When in doubt between two paddings, pick the more generous one.
 - Every component's stories follow the same template: Default, all variants in one grid story, all sizes in one grid story, states (hover / focus / disabled / error where relevant).
-- Story hierarchy: **Foundations / Atoms / Molecules / Patterns**, plus **Product** — see below.
-  Nothing else may become a top-level bucket.
+- Story hierarchy: **Foundations / Atoms / Molecules / Patterns**, plus **Transitional** and
+  **Product** — see below. Nothing else may become a top-level bucket.
 - Delete dead code, unused variants, and commented-out blocks rather than preserving them.
 - Log every rename or breaking change in the session changelog.
 
 ## Story hierarchy
 
-Five top-level buckets, and only these five. Two documentation-only pages sit above them: *Introduction* and *LiquidSky* (the map for developers of the LiquidSky production library); they hold no components and are not buckets. The tier a component belongs to is decided by one rule:
+Six top-level buckets, and only these six. Two documentation-only pages sit above them: *Introduction* and *LiquidSky* (the map for developers of the LiquidSky production library); they hold no components and are not buckets. The tier a component belongs to is decided by one rule:
 
 > **Atom** — a single control or mark: no internal regions, no `Mp*` dependency.
 > **Molecule** — has internal regions (header/body/footer, trigger+panel) **or** composes another `Mp*`.
 > **Pattern** — a reusable multi-component composition or app shell.
+> **Transitional** — a component only the current live app needs; future Maropost does not use it.
 > **Product** — a surface specific to one Maropost feature area.
 
 **Why Product exists (Phase 5 decision, 2026-08-28).** The four design-system tiers were the
@@ -590,11 +598,31 @@ them under `Patterns/` would have buried the ones that are. `Product/` keeps the
 signals "reference, not API" to anyone reading the sidebar. Logged in the Phase 5 changelog in
 `DESIGN_AUDIT.md`.
 
-`Foundations/Overview`, `Introduction`, `LiquidSky` and `Product/POS/Overview` are MDX pages
-(`src/stories/**/*.mdx`, `src/components/pos/`); everything else is CSF. The order is set once in `.storybook/preview.ts` → `storySort`.
+**Why Transitional exists (decided with Deepak, 2026-12-14).** LiquidSky is putting the Marobase
+look on the *current* live app, which has components future Maropost deliberately does not (a linked
+breadcrumb trail is the first). They need a design, but filing them in the tiers would present them
+as part of the future system. One question decides: **does a page of this sandbox use it today?**
+Yes → its tier. No → Transitional.
+
+- They live in `src/components/transitional/` only, with stories titled `Transitional/…`, tagged
+  `transitional`, and opening with `transitionalDocs(why)` (`src/stories/storyTemplate.ts`).
+- **Nothing imports from that folder**: no view, no other component. `npm run transitional:check`
+  fails the build otherwise.
+- **No transitional props on a tier component** (no `sticky` on `MpPageHeader` for the current app's
+  sake): that need is a Transitional component or story.
+- Same standard as any component: tokens only, the prop vocabulary, the Variants / Sizes / States
+  template. Its `liquidskyMap.ts` entry carries `transitional: { why, retireWhen }`.
+- **Promote** when a sandbox page needs it: move the file to `src/components/`, retitle the story
+  into its tier, drop the tag and the banner. **Retire** when the current app stops needing it:
+  delete the files and the map entry.
+- A hand-written pattern that sandbox pages already use (a "+ New ▾" menu button, a "+N more" cell)
+  is **not** Transitional when LiquidSky asks for it as a component: extract it into its tier.
+
+`Foundations/Overview`, `Introduction`, `LiquidSky`, `Transitional/Overview` and `Product/POS/Overview` are MDX pages
+(`src/stories/**/*.mdx`, `src/components/pos/`, `src/components/transitional/`); everything else is CSF. The order is set once in `.storybook/preview.ts` → `storySort`.
 
 **The Variants / Sizes / States template is for the design-system tiers** (Foundations, Atoms,
-Molecules, Patterns): `Default` bound to args, then `Variants`, `Sizes` (only if the component has a
+Molecules, Patterns) **and for Transitional**: `Default` bound to args, then `Variants`, `Sizes` (only if the component has a
 `size` or measure prop; otherwise name the real axis: `Density`, `HeadingLevels`…) and `States`.
 **Product stories are reference surfaces:** `Default` plus real scenario stories. A story that only
 renders `<X v-bind="args" />` again is deleted, not kept as a template shell.
