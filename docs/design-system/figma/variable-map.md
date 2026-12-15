@@ -265,7 +265,6 @@ Generated 2026-09-07 by `scripts/figma/build-variable-plan.mjs` from `src/design
 | `dialog/width-sm` | `var(--mp-component-dialog-width-sm)` | tokens.json: component.dialog.width.sm | 440 |
 | `dialog/width-md` | `var(--mp-component-dialog-width-md)` | tokens.json: component.dialog.width.md | 640 |
 | `dialog/width-lg` | `var(--mp-component-dialog-width-lg)` | tokens.json: component.dialog.width.lg | 880 |
-| `dialog/header-min-height` | `var(--mp-component-dialog-headerMinHeight)` | tokens.json: component.dialog.headerMinHeight | 88 |
 | `drawer/width-sm` | `var(--mp-component-drawer-width-sm)` | tokens.json: component.drawer.width.sm | 440 |
 | `drawer/width-md` | `var(--mp-component-drawer-width-md)` | tokens.json: component.drawer.width.md | 480 |
 | `drawer/width-lg` | `var(--mp-component-drawer-width-lg)` | tokens.json: component.drawer.width.lg | 640 |

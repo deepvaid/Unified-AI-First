@@ -53,10 +53,10 @@ shell rather than of whatever utility each host remembered to add. Below
 \`layout.breakpointCompact\` (640) all three bands drop to \`paddingCompact\` (16), matching how
 \`MpDrawerWrapper\` collapses.
 
-**The header is a grid, and that is load-bearing (P6-1).** It has a floor of
-\`component.dialog.headerMinHeight\` (88), so a title-only modal and a title+subtitle modal are
-the same height — the band used to be 72 / 87 / 109px depending on which optional lines were
-present. The eyebrow, title and subtitle each own a row, and the lead and the trailing controls
+**The header is a grid, and that is load-bearing (P6-1).** The band is as tall as its lines plus
+\`component.dialog.padding\`, so the title has the same 20px above it as beside it: 61px with a
+title, 81px with a subtitle. (It had an 88px floor until 2026-12-15, which left 34px above and
+below a lone title.) The eyebrow, title and subtitle each own a row, and the lead and the trailing controls
 are placed on the *title's* row, so the close button sits on the title's optical centre rather
 than the heading block's at any combination of optional lines.
 
@@ -524,9 +524,9 @@ export const TwoColumnWithTrailingRow: Story = {
  * `md`, and an eyebrow+lead picker at `lg`.
  *
  * What to look at, left to right:
- * - **Header height** is identical in the first two — 88px, the `headerMinHeight` floor — even
- *   though only one of them has a subtitle. The third is 100px because an eyebrow adds a real
- *   row; the token is a floor, not a cap.
+ * - **Header height** follows the lines: 61px with a title, 81px with a subtitle, 79px with an
+ *   eyebrow. In all three the first line is 20px below the band's top edge and the last line
+ *   20px above its bottom edge, the same inset as the sides.
  * - **Close button** sits on the title's centre line in all three (measured delta: 0), including
  *   the two that carry a lead icon.
  * - **Left edge** — every field starts 21px from the card edge in all three (20 inset + 1

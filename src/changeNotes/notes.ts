@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dialog-header-hugs-its-title',
+    date: '2026-12-15',
+    title: 'Dialogs and drawers have a shorter title band',
+    body: 'The band at the top of a dialog or a drawer is now as tall as its title, with the same space above and below the title as beside it. A dialog with a title and no subtitle, such as a confirmation, lost the extra space above and below its title.',
+    area: 'Platform',
+  },
+  {
     id: 'more-values-panel',
     date: '2026-12-15',
     title: '“+N more” opens a list that stays one size',

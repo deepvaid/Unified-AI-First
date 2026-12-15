@@ -5012,20 +5012,6 @@
           }
         },
         {
-          "name": "dialog/header-min-height",
-          "type": "FLOAT",
-          "scopes": [
-            "WIDTH_HEIGHT"
-          ],
-          "codeSyntax": "var(--mp-component-dialog-headerMinHeight)",
-          "description": "tokens.json: component.dialog.headerMinHeight",
-          "values": {
-            "Value": {
-              "number": 88
-            }
-          }
-        },
-        {
           "name": "drawer/width-sm",
           "type": "FLOAT",
           "scopes": [

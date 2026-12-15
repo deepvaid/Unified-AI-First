@@ -633,10 +633,13 @@ export const SelectedWithCheckmark: Story = {
 const channelItems = ['Email', 'SMS', 'Push', 'In-app', 'WhatsApp', 'Web push']
 
 /**
- * Choosing several values. Each chosen value is a chip in the field with its own remove button
+ * Choosing several values. The field is a `v-autocomplete`, so people can type in it to narrow the
+ * list (see **Typing**). Each chosen value is a chip in the field with its own remove button
  * (`multiple chips closable-chips`); the field grows a line when the chips do not fit, it never
- * scrolls sideways. An autocomplete does the same and adds typing to narrow the list. This is the
- * design for LiquidSky's `MpDropdown` with several values.
+ * scrolls sideways. This is the design for LiquidSky's `MpDropdown` with several values.
+ *
+ * Use a plain `v-select` for several values only when the list is a handful of fixed options
+ * that nobody would search.
  */
 export const MultipleWithChips: Story = {
   name: 'Select — Multiple (Chips)',
@@ -657,18 +660,18 @@ export const MultipleWithChips: Story = {
         <v-row>
           <v-col cols="12" sm="6">
             <div class="text-caption text-medium-emphasis mb-1">Two chosen</div>
-            <v-select v-model="two" :items="channelItems" label="Channels" multiple chips closable-chips />
+            <v-autocomplete v-model="two" :items="channelItems" label="Channels" multiple chips closable-chips />
           </v-col>
           <v-col cols="12" sm="6">
             <div class="text-caption text-medium-emphasis mb-1">None chosen: the placeholder shows</div>
-            <v-select v-model="none" :items="channelItems" label="Channels" placeholder="Any channel" multiple chips closable-chips />
+            <v-autocomplete v-model="none" :items="channelItems" label="Channels" placeholder="Any channel" multiple chips closable-chips />
           </v-col>
           <v-col cols="12" sm="6">
             <div class="text-caption text-medium-emphasis mb-1">Many chosen: the field grows</div>
-            <v-select v-model="many" :items="channelItems" label="Channels" multiple chips closable-chips />
+            <v-autocomplete v-model="many" :items="channelItems" label="Channels" multiple chips closable-chips />
           </v-col>
           <v-col cols="12" sm="6">
-            <div class="text-caption text-medium-emphasis mb-1">Autocomplete: type to narrow a long list</div>
+            <div class="text-caption text-medium-emphasis mb-1">A long list</div>
             <v-autocomplete v-model="countries" :items="manyCountryItems" label="Ships to" multiple chips closable-chips />
           </v-col>
         </v-row>
@@ -693,12 +696,47 @@ export const MultipleMenuOpen: Story = {
         <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values, menu open</h3>
         <v-row>
           <v-col cols="12" sm="6" md="4">
-            <v-select v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details />
+            <v-autocomplete v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details />
           </v-col>
         </v-row>
       </div>
     `,
   }),
+}
+
+/** Typing in the field narrows the list to the values that match. The chosen chips stay in the
+ * field with the typed text on the line below them, and the text stays after a value is chosen,
+ * so several matches can be chosen one after another; it clears when the field loses focus. */
+export const MultipleTyping: Story = {
+  name: 'Select — Multiple (Typing)',
+  parameters: { controls: { disable: true }, ...overlayDocs('440px') },
+  render: () => ({
+    setup() {
+      const countries = ref(['Australia', 'Canada'])
+      return { countries, manyCountryItems }
+    },
+    template: `
+      <div>
+        <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values, typing to narrow the list</h3>
+        <v-row>
+          <v-col cols="12" sm="6" md="4">
+            <div class="text-caption text-medium-emphasis mb-1">Typed "un"</div>
+            <v-autocomplete v-model="countries" :items="manyCountryItems" label="Ships to" multiple chips closable-chips hide-details data-typing="un" />
+          </v-col>
+        </v-row>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    // Types the way a keyboard does.
+    const input = canvasElement.querySelector<HTMLInputElement>('[data-typing="un"] input')
+    if (!input) return
+    input.focus()
+    // The field clears its text when it takes focus, a tick later: type after that.
+    await new Promise(resolve => setTimeout(resolve, 300))
+    input.value = 'un'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  },
 }
 
 /** "Select all" is the first row of the menu, above a rule. It is checked when every value is
@@ -722,7 +760,7 @@ export const MultipleSelectAll: Story = {
         <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values, with Select all</h3>
         <v-row>
           <v-col cols="12" sm="6" md="4">
-            <v-select v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details>
+            <v-autocomplete v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details>
               <template #prepend-item>
                 <v-list-item title="Select all" @click="toggleAll">
                   <template #prepend>
@@ -731,7 +769,7 @@ export const MultipleSelectAll: Story = {
                 </v-list-item>
                 <v-divider class="my-1" />
               </template>
-            </v-select>
+            </v-autocomplete>
           </v-col>
         </v-row>
       </div>
