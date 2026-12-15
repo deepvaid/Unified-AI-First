@@ -5492,6 +5492,12 @@ or Vue warnings. What was wrong, and what changed:
   that now ends in the folder name; it also failed silently — it throws now). Checkboxes meant to be
   ticked used a bare `model-value` (an empty string): `MpFormField`, `MpDialog` and the app's
   preference-page preview.
+- **Play functions that fail silently** — 49 plays click with `?.click()`, so a selector that stops
+  matching skips the step instead of failing. Checked by smoke-testing a copy of the build with every
+  `?.click()` made a plain `.click()`: two missed. PLG › Talk to sales › Filled in never chose its
+  option (a Vuetify select opens on mousedown on the field, not a click on its root); it does now
+  and throws if a step's target is missing. Storefront footer › on a phone only misses at desktop
+  width (its toggle exists in the phone layout the viewport addon gives it).
 
 **Feature areas** (Product stories; fixed in parallel by area, each finding checked first)
 - **Dashboards** — horizontal bars labelled every channel "$NaNk" (the money formatter ran on

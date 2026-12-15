@@ -91,13 +91,18 @@ export const FilledIn: Story = {
     // beat to settle.
     await new Promise(resolve => setTimeout(resolve, 400))
     const dialog = document.querySelector<HTMLElement>('.mp-dialog.v-overlay--active')
-    if (!dialog) return
-    dialog.querySelector<HTMLElement>('.v-select')?.click()
-    await new Promise(resolve => setTimeout(resolve, 200))
+    if (!dialog) throw new Error('Talk to sales dialog is not open')
+    // A Vuetify select opens on mousedown on its field; a click on the root did nothing, so the
+    // option was never chosen. Each step throws if its target is missing, so the smoke check sees it.
+    const field = dialog.querySelector<HTMLElement>('.v-select .v-field')
+    if (!field) throw new Error('"Interested in" select not found')
+    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 300))
     // The option list is the select's own overlay, a sibling of the dialog.
     const option = Array.from(document.querySelectorAll<HTMLElement>('.v-select__content .v-list-item'))
       .find(item => item.textContent?.includes('Enterprise pricing'))
-    option?.click()
+    if (!option) throw new Error('"Enterprise pricing" option not found')
+    option.click()
 
     const textarea = dialog.querySelector<HTMLTextAreaElement>('textarea')
     if (textarea) {
