@@ -4,16 +4,16 @@
     "MpOnboardingBanner"
   ],
   "status": "matched",
-  "reference": "OnboardingProgressBanner (Product › Onboarding)",
-  "note": "The progress card that opens Get started. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.",
+  "reference": "MpProgressCard",
+  "note": "The progress card that opens Get started, under a name that says what it is, not where it is used. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.",
   "stories": [
     {
-      "id": "product-onboarding-onboardingprogressbanner--default",
+      "id": "molecules-mpprogresscard--default",
       "label": "On Get started",
-      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpprogresscard--default",
       "png": {
-        "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--light.png",
-        "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--dark.png"
+        "light": "png/onboarding-banner/molecules-mpprogresscard--default--light.png",
+        "dark": "png/onboarding-banner/molecules-mpprogresscard--default--dark.png"
       },
       "parts": [
         {
@@ -127,12 +127,12 @@
       ]
     },
     {
-      "id": "product-onboarding-onboardingprogressbanner--on-task-page",
+      "id": "molecules-mpprogresscard--on-task-page",
       "label": "On a task page",
-      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--on-task-page",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpprogresscard--on-task-page",
       "png": {
-        "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--light.png",
-        "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--dark.png"
+        "light": "png/onboarding-banner/molecules-mpprogresscard--on-task-page--light.png",
+        "dark": "png/onboarding-banner/molecules-mpprogresscard--on-task-page--dark.png"
       },
       "parts": [
         {

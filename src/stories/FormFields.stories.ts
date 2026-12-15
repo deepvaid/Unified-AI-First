@@ -627,6 +627,113 @@ export const SelectedWithCheckmark: Story = {
   }),
 }
 
+const channelItems = ['Email', 'SMS', 'Push', 'In-app', 'WhatsApp', 'Web push']
+
+/**
+ * Choosing several values. Each chosen value is a chip in the field with its own remove button
+ * (`multiple chips closable-chips`); the field grows a line when the chips do not fit, it never
+ * scrolls sideways. An autocomplete does the same and adds typing to narrow the list. This is the
+ * design for LiquidSky's `MpDropdown` with several values.
+ */
+export const MultipleWithChips: Story = {
+  name: 'Select — Multiple (Chips)',
+  parameters: { controls: { disable: true } },
+  render: () => ({
+    setup() {
+      const two = ref(['Email', 'SMS'])
+      const many = ref([...channelItems])
+      const none = ref<string[]>([])
+      const countries = ref(['Australia', 'Canada'])
+      return { two, many, none, countries, channelItems, manyCountryItems }
+    },
+    template: `
+      <div>
+        <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values as chips</h3>
+        <v-row>
+          <v-col cols="12" sm="6">
+            <div class="text-caption text-medium-emphasis mb-1">Two chosen</div>
+            <v-select v-model="two" :items="channelItems" label="Channels" multiple chips closable-chips />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <div class="text-caption text-medium-emphasis mb-1">None chosen: the placeholder shows</div>
+            <v-select v-model="none" :items="channelItems" label="Channels" placeholder="Any channel" multiple chips closable-chips />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <div class="text-caption text-medium-emphasis mb-1">Many chosen: the field grows</div>
+            <v-select v-model="many" :items="channelItems" label="Channels" multiple chips closable-chips />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <div class="text-caption text-medium-emphasis mb-1">Autocomplete: type to narrow a long list</div>
+            <v-autocomplete v-model="countries" :items="manyCountryItems" label="Ships to" multiple chips closable-chips />
+          </v-col>
+        </v-row>
+      </div>
+    `,
+  }),
+}
+
+/** The menu of a multiple select: every row has a checkbox, the menu stays open while values are
+ * chosen, and the chosen rows keep the selected tint. */
+export const MultipleMenuOpen: Story = {
+  name: 'Select — Multiple (Menu Open)',
+  parameters: { controls: { disable: true }, ...overlayDocs('440px') },
+  render: () => ({
+    setup() {
+      const channels = ref(['Email', 'SMS'])
+      const menu = ref(true)
+      return { channels, menu, channelItems }
+    },
+    template: `
+      <div>
+        <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values, menu open</h3>
+        <v-row>
+          <v-col cols="12" sm="6" md="4">
+            <v-select v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details />
+          </v-col>
+        </v-row>
+      </div>
+    `,
+  }),
+}
+
+/** "Select all" is the first row of the menu, above a rule. It is checked when every value is
+ * chosen, half-checked when some are, and choosing it again clears the field. */
+export const MultipleSelectAll: Story = {
+  name: 'Select — Multiple (Select All)',
+  parameters: { controls: { disable: true }, ...overlayDocs('480px') },
+  render: () => ({
+    setup() {
+      const channels = ref(['Email', 'SMS'])
+      const menu = ref(true)
+      const all = computed(() => channels.value.length === channelItems.length)
+      const some = computed(() => channels.value.length > 0 && !all.value)
+      function toggleAll() {
+        channels.value = all.value ? [] : [...channelItems]
+      }
+      return { channels, menu, channelItems, all, some, toggleAll }
+    },
+    template: `
+      <div>
+        <h3 class="text-subtitle-1 font-weight-bold mb-4">Select — several values, with Select all</h3>
+        <v-row>
+          <v-col cols="12" sm="6" md="4">
+            <v-select v-model="channels" v-model:menu="menu" :items="channelItems" label="Channels" multiple chips closable-chips hide-details>
+              <template #prepend-item>
+                <v-list-item title="Select all" @click="toggleAll">
+                  <template #prepend>
+                    <v-checkbox-btn :model-value="all" :indeterminate="some" tabindex="-1" />
+                  </template>
+                </v-list-item>
+                <v-divider class="my-1" />
+              </template>
+            </v-select>
+          </v-col>
+        </v-row>
+      </div>
+    `,
+  }),
+}
+
 /** Menu pre-opened with items grouped under subheaders ("Sales" / "Marketing" / "Support") — group
  * headers are visually recessed and non-interactive, never a clickable row. */
 export const GroupedOptions: Story = {

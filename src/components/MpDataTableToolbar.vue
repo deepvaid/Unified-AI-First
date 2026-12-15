@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, mergeProps } from 'vue'
+import MpFilterButton from './MpFilterButton.vue'
 import MpFormDrawer from './MpFormDrawer.vue'
 import MpFormField from './MpFormField.vue'
 
@@ -121,25 +122,14 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
           location="bottom start"
         >
           <template #activator="{ props: menuProps }">
-            <v-badge
-              :model-value="quickFilterMultiple && quickFilterValue.length > 1"
-              :content="quickFilterValue.length"
-              color="primary"
-              location="top end"
-              offset-x="8"
-              offset-y="6"
-            >
-              <v-btn
-                v-bind="menuProps"
-                variant="outlined"
-                class="text-none mp-filter-btn"
-                :prepend-icon="quickFilter.icon"
-                append-icon="chevron-down"
-                :aria-label="quickFilterAriaLabel"
-              >
-                {{ quickFilterText }}
-              </v-btn>
-            </v-badge>
+            <MpFilterButton
+              v-bind="menuProps"
+              :count="quickFilterMultiple && quickFilterValue.length > 1 ? quickFilterValue.length : 0"
+              :label="quickFilterText"
+              :icon="quickFilter.icon ?? false"
+              append-icon="chevron-down"
+              :aria-label="quickFilterAriaLabel"
+            />
           </template>
 
           <v-card min-width="220" max-width="280" flat border class="mp-toolbar-panel">
@@ -195,25 +185,12 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
           </v-card>
         </v-menu>
 
-        <v-badge
+        <MpFilterButton
           v-if="$slots['filter-content']"
-          :model-value="!!drawerFilterCount"
-          :content="drawerFilterCount"
-          color="primary"
-          location="top end"
-          offset-x="8"
-          offset-y="6"
-        >
-          <v-btn
-            variant="outlined"
-            class="text-none mp-filter-btn"
-            prepend-icon="list-filter"
-            :aria-label="drawerFilterCount ? `Open table filters (${drawerFilterCount} active)` : 'Open table filters'"
-            @click="filterDrawer = true"
-          >
-            Filter
-          </v-btn>
-        </v-badge>
+          :count="drawerFilterCount"
+          :aria-label="drawerFilterCount ? `Open table filters (${drawerFilterCount} active)` : 'Open table filters'"
+          @click="filterDrawer = true"
+        />
 
         <v-menu
           v-if="headers?.length"

@@ -33,8 +33,8 @@ const meta = {
 ### Overview
 The Get started page: the merchant's setup checklist, from an empty account to the first sale.
 
-- **Progress card** at the top (\`OnboardingProgressBanner\`): ring, count, caption, bar.
-- **Task groups**, one bordered card each, under a heading with the group's own count (2/2).
+- **Progress card** at the top (\`MpProgressCard\`): ring, count, caption, bar.
+- **Task groups** (\`MpChecklist\`), one bordered card each, under a heading with the group's own count (2/2).
   A finished group gets a party mark beside its title.
 - **Task rows** divided by a hairline. A done row has a green check and a muted title; a to-do
   row has an empty circle, a full-strength title and a time chip (≈ 10 min); a skipped row has a
@@ -61,7 +61,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   render: page(['sending-domain', 'link-tracking', 'inventory-location', 'first-product', 'store-branding', 'first-list']),
   play: async ({ canvasElement }) => {
-    canvasElement.querySelector<HTMLButtonElement>('.gs-step__row[aria-expanded="true"]')?.click()
+    canvasElement.querySelector<HTMLButtonElement>('.mp-checklist__row[aria-expanded="true"]')?.click()
   },
 }
 

@@ -22,6 +22,8 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
+import MpExpandableList from '@/components/MpExpandableList.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
@@ -214,6 +216,20 @@ function openImport(source: 'csv' | 'ftp') {
   router.push({ name: source === 'csv' ? 'ProductImportCsv' : 'ProductImportFtp', params: { accountId: accountId.value } })
 }
 function openImportLogs() { router.push({ name: 'ProductImportLogs', params: { accountId: accountId.value } }) }
+
+const importActions: SplitButtonItem[] = [
+  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 150 MB' },
+  { key: 'ftp', icon: 'server', title: 'Import over FTP', subtitle: 'Needs an SFTP connection' },
+  { key: 'logs', icon: 'history', title: 'Import logs', divider: true },
+]
+function onImportAction(key: string) {
+  if (key === 'logs') openImportLogs()
+  else openImport(key as 'csv' | 'ftp')
+}
+const newProductActions: SplitButtonItem[] = [
+  { key: 'product', icon: 'package', title: 'New product' },
+  { key: 'kit', icon: 'boxes', title: 'New kit', subtitle: 'A product built from other products' },
+]
 function openEdit(product: Product) {
   router.push({ name: 'ProductEdit', params: { accountId: accountId.value, productId: product.id } })
 }
@@ -391,17 +407,7 @@ onMounted(() => {
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="openExport">Export</v-btn>
 
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" variant="outlined" prepend-icon="upload" append-icon="chevron-down" class="text-none">Import</v-btn>
-          </template>
-          <v-list role="menu">
-            <MpMenuItem icon="file-text" title="Upload file" subtitle="CSV up to 150 MB" @click="openImport('csv')" />
-            <MpMenuItem icon="server" title="Import over FTP" subtitle="Needs an SFTP connection" @click="openImport('ftp')" />
-            <v-divider class="my-1" />
-            <MpMenuItem icon="history" title="Import logs" @click="openImportLogs" />
-          </v-list>
-        </v-menu>
+        <MpSplitButton label="Import" icon="upload" :items="importActions" @select="onImportAction" />
 
         <DvCatalogCta
           v-if="catalog.ctaVisible"
@@ -412,15 +418,13 @@ onMounted(() => {
           @click="createWithDaVinci"
         />
 
-        <v-menu location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" color="primary" variant="flat" prepend-icon="plus" append-icon="chevron-down" class="text-none">New product</v-btn>
-          </template>
-          <v-list role="menu">
-            <MpMenuItem icon="package" title="New product" @click="openNewProduct" />
-            <MpMenuItem icon="boxes" title="New kit" subtitle="A product built from other products" @click="openNewKit" />
-          </v-list>
-        </v-menu>
+        <MpSplitButton
+          label="New product"
+          icon="plus"
+          emphasis="prominent"
+          :items="newProductActions"
+          @select="(key) => key === 'kit' ? openNewKit() : openNewProduct()"
+        />
       </template>
 
       <template #tabs>
@@ -562,15 +566,7 @@ onMounted(() => {
           <span class="text-body-2">{{ money(item) }}</span>
         </template>
         <template #item.collections="{ item }">
-          <div v-if="item.collections.length" class="d-flex flex-wrap ga-1">
-            <v-chip size="x-small" variant="tonal" label>{{ item.collections[0] }}</v-chip>
-            <v-tooltip v-if="item.collections.length > 1" location="top" :text="item.collections.slice(1).join(', ')">
-              <template #activator="{ props: tip }">
-                <v-chip v-bind="tip" size="x-small" variant="text" tabindex="0">+{{ item.collections.length - 1 }} more</v-chip>
-              </template>
-            </v-tooltip>
-          </div>
-          <span v-else class="text-body-2 text-medium-emphasis">Not in a collection</span>
+          <MpExpandableList :items="item.collections" empty-text="Not in a collection" />
         </template>
         <template #item.publishStatus="{ item }">
           <MpStatusChip :status="item.publishStatus" type="general" size="sm" />

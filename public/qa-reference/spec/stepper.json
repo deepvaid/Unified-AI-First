@@ -5,8 +5,19 @@
     "MpVStepper"
   ],
   "status": "matched",
-  "reference": "MpWizardSteps",
+  "reference": "MpWizardShell (Patterns › Wizard Shell); the steps alone are MpWizardSteps",
+  "note": "MpStepper is steps, the content of the current step and the actions. That whole is MpWizardShell: the steps in its header, the content in its body, Back and Continue in its footer. Use its `standalone` form for a stepper inside a page.",
   "stories": [
+    {
+      "id": "patterns-wizard-shell-mpwizardshell--default",
+      "label": "Steps, content and actions",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-wizard-shell-mpwizardshell--default",
+      "png": {
+        "light": "png/stepper/patterns-wizard-shell-mpwizardshell--default--light.png",
+        "dark": "png/stepper/patterns-wizard-shell-mpwizardshell--default--dark.png"
+      },
+      "parts": []
+    },
     {
       "id": "atoms-mpwizardsteps--four-steps-mid-progress",
       "label": "Four steps, mid progress",
