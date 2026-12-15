@@ -5,7 +5,7 @@
   ],
   "status": "matched",
   "reference": "MpExpandableList",
-  "note": "The first value as a chip, then \"+N more\" that shows the rest on hover or focus. Here the rest is one line in a tooltip, not a list in a popover.",
+  "note": "The first value as a chip, then \"+N more\" that opens the rest in a panel, one value to a line, on hover, click or Enter. The panel is at most 320px wide and eight and a half rows tall, and scrolls past that.",
   "stories": [
     {
       "id": "molecules-mpexpandablelist--default",
@@ -93,6 +93,84 @@
       "png": {
         "light": "png/expandable-list/molecules-mpexpandablelist--open--light.png",
         "dark": "png/expandable-list/molecules-mpexpandablelist--open--dark.png"
+      },
+      "parts": [
+        {
+          "part": "panel",
+          "props": {
+            "max-width": {
+              "light": "320px",
+              "token": "component.expandableList.panelMaxWidth",
+              "dark": "320px"
+            },
+            "max-height": {
+              "light": "316px",
+              "token": "component.expandableList.panelMaxHeight",
+              "dark": "316px"
+            },
+            "padding": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "box-shadow": {
+              "light": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px",
+              "dark": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "border-radius": {
+              "light": "12px",
+              "token": "component.menu.radius",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "value",
+          "props": {
+            "min-height": {
+              "light": "36px",
+              "token": "component.menu.itemHeight",
+              "dark": "36px"
+            },
+            "padding": {
+              "light": "6px 12px",
+              "dark": "6px 12px"
+            }
+          }
+        },
+        {
+          "part": "value text",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.87)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpexpandablelist--many-values",
+      "label": "Thirty values: same panel, scrolls",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--many-values",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--many-values--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--many-values--dark.png"
       },
       "parts": []
     },

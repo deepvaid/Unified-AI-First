@@ -5535,3 +5535,25 @@ or Vue warnings. What was wrong, and what changed:
 - A disabled field's hint keeps Vuetify's fade (a recorded decision citing WCAG 1.4.3), even where
   the hint says why the field is disabled.
 
+
+## "+N more" opens a bounded panel, not a tooltip — 2026-12-15
+
+Deepak's catch on the Data Table's Overflow Cell story: the rest of the values were one line of
+text in a tooltip, which grew sideways with the list and ran off the window at ten values. A cell
+can hold twenty or more.
+
+- **`MpExpandableList`: the rest opens in a panel** (a `v-menu` with a `v-list`), one value to a
+  line, in place of the `v-tooltip`. Props are unchanged.
+- **One size limit however many values there are.** New tokens `component.expandableList.panelMaxWidth`
+  (320px; a long value wraps) and `panelMaxHeight` (316px; the list scrolls). 316 is eight and a
+  half menu rows on purpose: the cut row shows there is more, where a scrollbar may be hidden.
+- **How it opens:** hover, click, tap, Enter or Space. "+N more" is now `role="button"` and is
+  named with the values it stands for, so they are read without opening anything. It does not open
+  on focus alone: Escape hands focus back to it, which reopened the panel. Tab moves into the open
+  panel, where the arrow keys scroll; Escape closes it and returns focus.
+- This also closes the gap the component's docs listed (a tooltip is not reachable on a touch
+  screen), and matches LiquidSky's own component, which lists the rest in a popover.
+- **Supersedes** the `max-width` the Storybook visual pass put on the tooltip (pull request 92): a
+  width limit alone still grows downwards without bound and cannot scroll.
+- New story `Molecules/MpExpandableList › Many Values` (thirty values, one of them long). The Data
+  Table's Overflow Cell stories use the same component and follow.

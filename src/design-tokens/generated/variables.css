@@ -1962,6 +1962,8 @@
   --mp-component-breadcrumb-gap: var(--mp-space-4);
   --mp-component-breadcrumb-separatorSize: var(--mp-fontSize-12);
   --mp-component-breadcrumb-itemMaxWidth: 160px;
+  --mp-component-expandableList-panelMaxWidth: 320px;
+  --mp-component-expandableList-panelMaxHeight: 316px;
   --mp-component-tree-indent: var(--mp-space-20);
   --mp-component-tree-toggleSize: var(--mp-space-24);
   --mp-component-grid-cellPaddingInline: var(--mp-space-12);

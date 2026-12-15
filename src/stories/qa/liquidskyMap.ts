@@ -309,7 +309,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpExpandableList'],
     status: 'matched',
     reference: 'MpExpandableList',
-    note: 'The first value as a chip, then "+N more" that shows the rest on hover or focus. Here the rest is one line in a tooltip, not a list in a popover.',
+    note: 'The first value as a chip, then "+N more" that opens the rest in a panel, one value to a line, on hover, click or Enter. The panel is at most 320px wide and eight and a half rows tall, and scrolls past that.',
     stories: [
       {
         id: 'molecules-mpexpandablelist--default',
@@ -320,7 +320,16 @@ export const QA_COMPONENTS: QaComponent[] = [
         ],
       },
       { id: 'molecules-mpexpandablelist--states', label: 'Ten, three, one and no values', parts: [] },
-      { id: 'molecules-mpexpandablelist--open', label: 'The rest shown', parts: [] },
+      {
+        id: 'molecules-mpexpandablelist--open',
+        label: 'The rest shown',
+        parts: [
+          { part: 'panel', selector: '.mp-expandable-list__panel', props: ['max-width', 'max-height', 'padding', 'box-shadow', ...SURFACE], tokens: { 'max-width': 'component.expandableList.panelMaxWidth', 'max-height': 'component.expandableList.panelMaxHeight', 'border-radius': 'component.menu.radius' } },
+          { part: 'value', selector: '.mp-expandable-list__value', props: ['min-height', 'padding'], tokens: { 'min-height': 'component.menu.itemHeight' } },
+          { part: 'value text', selector: '.mp-expandable-list__value .v-list-item-title', props: TEXT },
+        ],
+      },
+      { id: 'molecules-mpexpandablelist--many-values', label: 'Thirty values: same panel, scrolls', parts: [] },
       { id: 'patterns-data-table--overflow-cell', label: 'In a table cell', parts: [] },
     ],
   },
