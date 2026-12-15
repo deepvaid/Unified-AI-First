@@ -26,7 +26,7 @@ to the error color.
 **Use when:** an action needs a single yes/no gate before running — especially destructive or
 hard-to-undo ones.
 
-**Don't use when:** the decision needs input fields or a picker (use \`MpFormDrawer\` or a
+**Don't use when:** the decision needs input fields or a picker (use \`MpDrawerWrapper\` or a
 dedicated dialog like \`MpMoveToFolderDialog\`), or the action is trivially reversible (just do
 it and offer undo).
 
@@ -50,7 +50,7 @@ it and offer undo).
   beside "Cancel order", never "Cancel" beside "Cancel order" (see \`States\`).
 
 ### 🔴 Don'ts
-- **Don't** use it for forms or multi-field input — use \`MpFormDrawer\` or a dedicated dialog
+- **Don't** use it for forms or multi-field input — use \`MpDrawerWrapper\` or a dedicated dialog
   (e.g. \`MpMoveToFolderDialog\`).
 - **Don't** chain two confirm dialogs; if an action needs double confirmation, rethink the flow.
 
@@ -150,7 +150,7 @@ export const WithConsequences: Story = {
  * one. `danger` swaps the header icon to the error tone and the confirm button to `error` —
  * nothing else changes, which is the point. There is no `size` prop: a confirm prompt is always
  * `MpDialog`'s `sm` (440px). A confirmation that needs more room is a form, and belongs in
- * `MpFormDrawer`.
+ * `MpDrawerWrapper`.
  */
 export const Variants: Story = {
   render: () => ({

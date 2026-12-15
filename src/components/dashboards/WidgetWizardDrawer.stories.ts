@@ -44,7 +44,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Two-step add/edit widget flow inside an `MpFormDrawer`: pick a widget from the library, then refine title/subtitle/chart type with a live preview. Passing an `initialDraft` with a `widgetId` (or AI provenance) skips straight to the edit step.',
+          'Two-step add/edit widget flow inside an `MpDrawerWrapper`: pick a widget from the library, then refine title/subtitle/chart type with a live preview. Passing an `initialDraft` with a `widgetId` (or AI provenance) skips straight to the edit step.',
       },
     },
   },

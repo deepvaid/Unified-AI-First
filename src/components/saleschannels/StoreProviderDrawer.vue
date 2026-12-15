@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpListRow from '@/components/MpListRow.vue'
@@ -50,7 +50,7 @@ function setStatus(status: 'active' | 'inactive'): void {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" :title="`Configure ${name}`" :subtitle="`${name} is your own account; Maropost only lists what it offers.`" size="md">
+  <MpDrawerWrapper v-model="model" :title="`Configure ${name}`" :subtitle="`${name} is your own account; Maropost only lists what it offers.`" size="md">
     <template v-if="connection">
       <MpFormSection title="Connection" />
       <MpFormGrid :cols="1">
@@ -93,7 +93,7 @@ function setStatus(status: 'active' | 'inactive'): void {
     <template #footer>
       <v-btn color="primary" variant="flat" class="text-none" @click="model = false">Done</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

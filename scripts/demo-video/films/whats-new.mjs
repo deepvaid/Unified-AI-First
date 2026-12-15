@@ -126,7 +126,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
   const field = (id) => page.locator(`#sf-ta-${id}`)
   /** Opens a Vuetify select in a form drawer by its label and picks an option by its exact name. */
   async function choose(label, option) {
-    await click(page.locator('.mp-form-drawer .v-select', { hasText: label }), 500)
+    await click(page.locator('.mp-drawer-wrapper .v-select', { hasText: label }), 500)
     await click(page.getByRole('option', { name: option, exact: true }), 700)
   }
   /** The tour card's own buttons. */
@@ -200,11 +200,11 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
     ['Where a figure comes from', async () => {
       await say('Merchant', L.profitLine, { caption: 'Each line says where its figure comes from' })
       await click(button('Refine: Cost of goods'), 600)
-      await page.locator('.mp-form-drawer').getByText('how this figure is worked out', { exact: false }).waitFor()
+      await page.locator('.mp-drawer-wrapper').getByText('how this figure is worked out', { exact: false }).waitFor()
       await rest(WIDTH / 2 - 200, HEIGHT / 2)
       await pause(4200)
       await said(200)
-      await click(page.locator('.mp-form-drawer').getByRole('button', { name: 'Close', exact: true }).last(), 600)
+      await click(page.locator('.mp-drawer-wrapper').getByRole('button', { name: 'Close', exact: true }).last(), 600)
     }],
 
     ['Down to net income', async () => {
@@ -365,9 +365,9 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
       await click(page.locator('.mp-alert').getByRole('button', { name: 'Swap product', exact: true }), 600)
       await choose('Each renewal sends', 'Clear Focus')
       await choose('Variant', 'Refill')
-      await page.locator('.mp-form-drawer .mp-alert', { hasText: 'Each renewal sends' }).waitFor()
+      await page.locator('.mp-drawer-wrapper .mp-alert', { hasText: 'Each renewal sends' }).waitFor()
       await pause(1200)
-      await click(page.locator('.mp-form-drawer').getByRole('button', { name: 'Swap product', exact: true }), 900)
+      await click(page.locator('.mp-drawer-wrapper').getByRole('button', { name: 'Swap product', exact: true }), 900)
       await closeMessages()
       await click(button('Retry renewal').first(), 500)
       const dialog = page.getByRole('dialog')

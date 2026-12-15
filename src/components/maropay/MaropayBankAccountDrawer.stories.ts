@@ -15,7 +15,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-Where payouts go. Composes \`MpFormDrawer\` at \`sm\`. The bank code's name and length follow the
+Where payouts go. Composes \`MpDrawerWrapper\` at \`sm\`. The bank code's name and length follow the
 registration country (routing number, BSB, sort code…). The details are checked first, then
 \`MaropayStepUpDialog\` confirms it's the owner, and only then does the Maropay store change the account.
 The full numbers never reach state — the last four digits are kept — and the store sends a security

@@ -15,7 +15,7 @@ import type { IntervalUnit, PlanInput, PlanStatus, RenewalRule, SubscriptionPlan
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -431,7 +431,7 @@ function doDelete() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId ? 'Edit plan' : 'New fixed delivery plan'"
       subtitle="Shown as a purchase option on the product page"
@@ -554,7 +554,7 @@ function doDelete() {
           {{ editingId ? 'Save changes' : 'Create plan' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

@@ -73,7 +73,7 @@ Use these playbooks when applying practical UI refinements. Focus on shipping co
 ### Target structure
 
 ```vue
-<MpFormDrawer
+<MpDrawerWrapper
   v-model="drawerOpen"
   title="Create Promotion"
   subtitle="Configure campaign details"
@@ -94,12 +94,12 @@ Use these playbooks when applying practical UI refinements. Focus on shipping co
     <v-btn variant="text" @click="drawerOpen = false">Cancel</v-btn>
     <v-btn color="primary" @click="submit">Save</v-btn>
   </template>
-</MpFormDrawer>
+</MpDrawerWrapper>
 ```
 
 ### Refinement checklist
 
-- Replace `v-dialog` forms with `MpFormDrawer`.
+- Replace `v-dialog` forms with `MpDrawerWrapper`.
 - Group related fields in predictable sections (identity, status, schedule, advanced).
 - Keep labels/help/validation concise and consistently placed.
 - Use logical action order in footer: secondary first, primary last.

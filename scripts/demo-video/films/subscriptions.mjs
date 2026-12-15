@@ -78,7 +78,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
 
   /** Opens a Vuetify select by its label and picks an option by its exact name. */
   async function choose(label, option) {
-    await click(page.locator('.mp-form-drawer .v-select', { hasText: label }), 500)
+    await click(page.locator('.mp-drawer-wrapper .v-select', { hasText: label }), 500)
     await click(page.getByRole('option', { name: option, exact: true }), 700)
   }
 
@@ -186,12 +186,12 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await click(page.locator('.mp-alert').getByRole('button', { name: 'Swap product', exact: true }), 600)
       await choose('Each renewal sends', 'Clear Focus')
       await choose('Variant', 'Refill')
-      const sends = page.locator('.mp-form-drawer .mp-alert', { hasText: 'Each renewal sends' })
+      const sends = page.locator('.mp-drawer-wrapper .mp-alert', { hasText: 'Each renewal sends' })
       await sends.waitFor()
       await caption('Merchant', 'Renewals then send 3 × Clear Focus (Refill), at $81.87')
       await pointAt(sends)
       await pause(2800)
-      await click(page.locator('.mp-form-drawer').getByRole('button', { name: 'Swap product', exact: true }), 900)
+      await click(page.locator('.mp-drawer-wrapper').getByRole('button', { name: 'Swap product', exact: true }), 900)
       await closeMessages()
       await caption('Merchant', 'Retry renewal checks the stock again, then charges')
       await click(button('Retry renewal').first(), 500)

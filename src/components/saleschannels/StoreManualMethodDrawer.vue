@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import { useToast } from '@/composables/useToast'
@@ -62,7 +62,7 @@ function save(): void {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" :title="`Configure ${name}`" subtitle="Paid outside the store. You record the payment from the order once it arrives." size="md">
+  <MpDrawerWrapper v-model="model" :title="`Configure ${name}`" subtitle="Paid outside the store. You record the payment from the order once it arrives." size="md">
     <MpFormSection title="At checkout" />
     <MpFormGrid :cols="1">
       <v-text-field
@@ -105,5 +105,5 @@ function save(): void {
       <v-btn variant="text" class="text-none" @click="model = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!canManage || !!nameError" @click="save">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>

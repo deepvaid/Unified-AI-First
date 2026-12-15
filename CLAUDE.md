@@ -144,7 +144,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ### Forms & selection
 
-- **MpFormDrawer** — `title`, `subtitle?`, `size?` ('sm'|'md'|'lg' → 440/480/640), `guarded?` · model `v-model` · emits `close` · slots default, `#footer`, `#footerStart`. Right-side drawer for create/edit forms. Never `v-dialog` for forms. Shares MpDialog's header/body/footer contract exactly.
+- **MpDrawerWrapper** — `title`, `subtitle?`, `size?` ('sm'|'md'|'lg' → 440/480/640), `guarded?` · model `v-model` · emits `close` · slots default, `#footer`, `#footerStart`. **The one drawer frame** (it was `MpFormDrawer` until 2026-12-15; LiquidSky's name, because it also holds filters and folder management, not only forms). Right-side drawer for create/edit forms. Never `v-dialog` for forms. Shares MpDialog's header/body/footer contract exactly.
 - **MpFormGrid** — `cols?` (1|2) · slot default. **The one form layout container.** Its gap *is* the field rhythm (`component.field.groupGap`); child classes `mp-form-grid__full` (span both columns) and `mp-form-grid__trailing` (field + trailing icon button in its own fixed `control.height` track, so the input's right edge still lands on the form's right edge). A field never sets its own margin.
 - **MpFormSection** — `title`, `description?`, `required?`, `headingLevel?` (3). **The one in-form section heading** ("GENERAL", "EXPIRATION DATE"). Owns the space above and below itself via `component.field.sectionGap`. Replaced seven hand-rolled patterns.
 - **MpFormField** — `label`, `required?`, `hint?`, `error?` · slot default exposes `{ labelId, descriptionId }`. Label + hint/error + aria for **composite** controls only (chip groups, radio groups, tile pickers). **Never wrap a Vuetify input** — those own their own label via the `label` prop, which renders as an identical static top label.
@@ -156,7 +156,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 - **MpFilterButton** — `count?` (applied filters; 0 = no badge), `label?` ('Filter'), `icon?` (string|false), `appendIcon?` (`chevron-down` when it opens a menu). The Filter button on its own: outlined, `control.height`, count badge, the count in its accessible name. Opens nothing itself; attrs fall through to the button. `MpDataTableToolbar` composes it for its drawer button and quick-filter pill, so **use it directly only outside a table toolbar** (Service inbox header).
 - **MpSplitButton** — `label`, `icon?`, `items` ({ key, title, subtitle?, icon?, disabled?, danger?, divider?, to? }[]), `emphasis?` ('default' outlined | 'prominent' primary), `disabled?`, `menuLabel?` · emits `select` (key). A button with a chevron that opens a short list of actions ("New product ▾" → product, kit). One hit target; no items = disabled. **Never hand-roll the v-menu + v-btn + v-list trio for a page action.** Row actions stay `MpRowActionsMenu`.
 - **MpStatusToggle** — `status` ('Active'|'Paused'|'Draft') · emits `toggle`. Status switch + label cell; disabled on Draft.
-- **MpManageFoldersDrawer** — `scope`, `counts?` · emits `deleted`. Folder CRUD drawer (composes MpFormDrawer).
+- **MpManageFoldersDrawer** — `scope`, `counts?` · emits `deleted`. Folder CRUD drawer (composes MpDrawerWrapper).
 - **MpMoveToFolderDialog** — `scope`, `currentFolderId`, `itemLabel?` · emits `move`. Move-to-folder form dialog.
 
 ### Navigation
@@ -225,7 +225,7 @@ error surfaces compose `MpEmptyState` (`MpErrorState` is a thin wrapper over it,
 `role="alert"` and the error tone).
 
 Complex components compose those in turn. **Never a raw `v-dialog`** — compose `MpDialog`
-(centred modals) or `MpFormDrawer` (create/edit forms); they share one `component.dialog.*`
+(centred modals) or `MpDrawerWrapper` (create/edit forms); they share one `component.dialog.*`
 rhythm so a modal and a drawer cannot drift apart. **Never a hand-rolled rail** — compose
 `MpSectionRail`. **Never a hand-rolled repeating row** — compose `MpListRow`.
 
@@ -277,7 +277,7 @@ MpPageHeader (eyebrow, or backTo on a detail page, + action button)
 
 ### Form Pattern
 ```
-v-btn @click="drawer = true"  → opens MpFormDrawer (or MpDialog for a short centred form)
+v-btn @click="drawer = true"  → opens MpDrawerWrapper (or MpDialog for a short centred form)
   └── MpFormSection  title="General"
   └── MpFormGrid :cols="2"
         ├── bare Vuetify fields — no margins, no variant/density, `label` prop (renders as a static top label)
@@ -390,7 +390,7 @@ Reach for a role token when the system has already made the decision, a primitiv
 - **Dialogs** `component.dialog.*` → `radius` 16 · `padding` 20 (all three bands) ·
   `paddingCompact` 16 (below `layout.breakpointCompact`) · `gap` 16 (body field rhythm) ·
   `headerGap` 8 · `footerGap` 8 · `headerMinHeight` 88 · `width.{sm,md,lg}` 440 / 640 / 880.
-  Shared by `MpDialog` **and** `MpFormDrawer`; `headerMinHeight` is a **floor, not a cap** — an
+  Shared by `MpDialog` **and** `MpDrawerWrapper`; `headerMinHeight` is a **floor, not a cap** — an
   eyebrow header grows past it
 - **Drawers** `component.drawer.width.{sm,md,lg}` → 440 / 480 / 640, default md. Everything else
   about a drawer is `component.dialog.*`; only the width ramp differs. `layout.drawerWidth` is a

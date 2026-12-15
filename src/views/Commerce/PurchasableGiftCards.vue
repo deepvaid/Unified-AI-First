@@ -6,7 +6,7 @@ import { useCommerceStore, type PurchasableGiftCard, type PurchasableGiftCardInp
 import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -417,7 +417,7 @@ function notify(text: string) { toast.success(text) }
     </MpFloatingBulkBar>
 
     <!-- ── Create / Edit Gift Card Product drawer ──────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="isEdit ? 'Edit purchasable gift card' : 'New purchasable gift card'"
       subtitle="Sell a gift card that customers can buy from your storefront" size="lg"
@@ -518,7 +518,7 @@ function notify(text: string) { toast.success(text) }
           {{ isEdit ? 'Save changes' : 'Save gift card' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

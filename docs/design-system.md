@@ -219,9 +219,9 @@ Use sparingly — flat bordered cards preferred.
 
 ---
 
-### MpFormDrawer
+### MpDrawerWrapper
 **Category:** Overlays
-**File:** `src/components/MpFormDrawer.vue`
+**File:** `src/components/MpDrawerWrapper.vue`
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
@@ -265,7 +265,7 @@ five rows.
 | `VAppBar` | No elevation |
 | `VDialog` | **No defaults, deliberately** — `rounded="xl"` would compute to 24px against the 16px `component.dialog.radius`, and `global.scss` already forces the token with `!important`. Compose `MpDialog`; never a raw `v-dialog` |
 | `VDivider` | `opacity: 0.72` |
-| `VList` | `elevation: 0`, **`border: true`, `rounded="lg"`** — a bare `v-list` paints as a bordered card. Inside a drawer/dialog/card body that's a nested box: opt out with `:border="false" rounded="0"` (the polish pass does this in MpFormDrawer bodies) |
+| `VList` | `elevation: 0`, **`border: true`, `rounded="lg"`** — a bare `v-list` paints as a bordered card. Inside a drawer/dialog/card body that's a nested box: opt out with `:border="false" rounded="0"` (the polish pass does this in MpDrawerWrapper bodies) |
 | `VCheckbox` / `VRadio` / `VRadioGroup` / `VSwitch` / `VSlider` / `VNumberInput` | Comfortable density, `hide-details="auto"`, primary colour — added in Phase 6, so a selection control and a text field share one rhythm |
 | `VBtnToggle` | Comfortable density, outlined, divided, primary — one convention where there were three |
 | `VChipGroup` | Outlined, primary |
@@ -280,7 +280,7 @@ five rows.
 Every list page: MpPageHeader → MpFilterTabs → v-card(MpDataTableToolbar + v-data-table + MpEmptyState) → MpFloatingBulkBar
 
 ### Form Drawer
-For create/edit: MpFormDrawer with form fields + footer slot (Cancel + Save). The body relies on
+For create/edit: MpDrawerWrapper with form fields + footer slot (Cancel + Save). The body relies on
 the shell's 16px gap — no margins on body children. Anatomy is owned by the shell: h2 title +
 labelled close, body-only scroll, sticky footer, focus trap, Escape, focus restore.
 

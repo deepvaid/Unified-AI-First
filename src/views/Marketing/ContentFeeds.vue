@@ -6,7 +6,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
 import MpManageFoldersDrawer from '@/components/MpManageFoldersDrawer.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -226,7 +226,7 @@ function openPreview(target: string) {
     </v-card>
 
     <!-- Create / edit drawer -->
-    <MpFormDrawer v-model="drawer" :title="drawerTitle" size="md" guarded>
+    <MpDrawerWrapper v-model="drawer" :title="drawerTitle" size="md" guarded>
       <MpFormGrid :cols="2">
         <MpFormField v-if="editingId === null" label="Feed type" class="mp-form-grid__full">
           <template #default="{ labelId }">
@@ -321,7 +321,7 @@ function openPreview(target: string) {
           {{ editingId !== null ? 'Save Changes' : 'Create Feed' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Feed URL preview (mock — production fetches the live feed) -->
     <MpDialog v-model="previewOpen" title="Feed Preview" size="sm">

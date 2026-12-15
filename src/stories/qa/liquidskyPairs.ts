@@ -121,7 +121,7 @@ export const QA_PAIRS: Record<string, QaPair> = {
     id: 'components-mpconfirmationdialog--default',
     parts: { ...dialogParts('mp-confirmation-dialog'), 'close button': '.mp-confirmation-dialog__close', message: '.mp-confirmation-dialog__body' },
   },
-  'molecules-mpformdrawer--filter-drawer': {
+  'molecules-mpdrawerwrapper--filter-drawer': {
     id: 'components-mpdrawerwrapper--filter-drawer',
     parts: {
       drawer: 'nav.mp-drawer-wrapper',

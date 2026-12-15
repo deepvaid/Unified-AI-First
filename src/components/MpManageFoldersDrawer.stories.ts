@@ -26,7 +26,7 @@ const meta = {
       description: {
         component: liquidskyDocs('molecules-mpmanagefoldersdrawer') + `
 ### Overview
-\`MpManageFoldersDrawer\` is a right-side drawer (480px, wraps \`MpFormDrawer\`) for full folder
+\`MpManageFoldersDrawer\` is a right-side drawer (480px, wraps \`MpDrawerWrapper\`) for full folder
 CRUD within a scope: create (with optional one-level nesting under a parent), inline rename, and
 delete with confirmation. Deleting a folder promotes its subfolders to the top level and emits
 \`deleted(folderId)\` so the owning view can re-file affected items to "All folders". Folder data
@@ -61,7 +61,7 @@ folder (\`MpFolderSelect\`).
   folder CRUD.
 
 ### A11y
-- **Provides:** inherits \`MpFormDrawer\`'s dialog semantics (\`role="dialog"\`, \`aria-modal\`,
+- **Provides:** inherits \`MpDrawerWrapper\`'s dialog semantics (\`role="dialog"\`, \`aria-modal\`,
   labelled title, focus trap, Escape-close, focus restore); rename/delete/save/cancel icon buttons
   all carry \`aria-label\`s; the rename field autofocuses and commits on Enter / cancels on Escape;
   delete is gated behind a confirmation dialog that names the folder.
@@ -129,7 +129,7 @@ export const Campaigns: Story = {
  * A populated tree with a nested child, and a scope with no folders yet — the list shows the
  * "No folders yet" hint and the create form is the only affordance.
  *
- * There is no `size` prop and no structural variant: this composes `MpFormDrawer` at its
+ * There is no `size` prop and no structural variant: this composes `MpDrawerWrapper` at its
  * default `md` (480px) and inherits its header/body/footer rhythm and its full-bleed collapse
  * below 640px.
  *

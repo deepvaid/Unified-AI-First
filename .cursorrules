@@ -37,7 +37,7 @@ Vue 3.5 + Vuetify 3.12 + TypeScript 5.9 + Vite 7 + Pinia 3
 ### Don't
 - Don't hardcode hex colors in templates or styles
 - Don't use `elevation="4"` or heavy shadows
-- Don't use `v-dialog` for forms (use `MpFormDrawer` instead)
+- Don't use `v-dialog` for forms (use `MpDrawerWrapper` instead)
 - Don't use `!important` (except in rare utility overrides)
 - Don't create unnamed slots
 - Don't use inline styles in templates

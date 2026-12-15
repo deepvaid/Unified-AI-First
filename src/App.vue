@@ -337,7 +337,7 @@ const copilotDrawerWidth = computed(() => {
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Closed state lives in global.scss as .mp-float-drawer (shared with MpFormDrawer). */
+/* Closed state lives in global.scss as .mp-float-drawer (shared with MpDrawerWrapper). */
 
 .copilot-drawer .v-navigation-drawer__content {
   display: flex;

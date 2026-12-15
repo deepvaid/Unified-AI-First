@@ -24,13 +24,13 @@ const meta = {
 \`12×16\`) — CLAUDE.md already said "never raw \`v-dialog\`", but there was nothing to compose,
 so every new dialog re-decided its own insets.
 
-It is the dialog analogue of \`MpFormDrawer\` and shares its geometry tokens
+It is the dialog analogue of \`MpDrawerWrapper\` and shares its geometry tokens
 (\`component.dialog.*\`), so a modal and a drawer cannot drift apart.
 
 **Use when:** a confirm prompt, a picker, or a short form that must sit centred over the page.
 
 **Don't use when:** the surface is a create/edit form with more than a couple of fields —
-use \`MpFormDrawer\`. For a plain destructive confirm, use \`MpConfirmDialog\`, which is a
+use \`MpDrawerWrapper\`. For a plain destructive confirm, use \`MpConfirmDialog\`, which is a
 thin wrapper over this.
 
 ### Usage
@@ -51,7 +51,7 @@ the footer buttons share one left edge and one right edge. The body is a flex co
 \`component.dialog.gap\` (16), which is what makes a form's field rhythm a property of the
 shell rather than of whatever utility each host remembered to add. Below
 \`layout.breakpointCompact\` (640) all three bands drop to \`paddingCompact\` (16), matching how
-\`MpFormDrawer\` collapses.
+\`MpDrawerWrapper\` collapses.
 
 **The header is a grid, and that is load-bearing (P6-1).** It has a floor of
 \`component.dialog.headerMinHeight\` (88), so a title-only modal and a title+subtitle modal are
@@ -121,7 +121,7 @@ is state, and it is the only thing that tells a reader the content continues pas
     },
     guarded: {
       control: 'boolean',
-      description: 'Esc / the close button / the scrim route through the `close` emit instead of closing directly, so the host can confirm before discarding unsaved work. Mirrors `MpFormDrawer`.',
+      description: 'Esc / the close button / the scrim route through the `close` emit instead of closing directly, so the host can confirm before discarding unsaved work. Mirrors `MpDrawerWrapper`.',
     },
     close: { control: false, description: 'Event — emitted instead of closing when `guarded` is set.', table: { category: 'events' } },
     default: { control: false, description: 'Slot — dialog body. Children are spaced on `component.dialog.gap`.', table: { category: 'slots' } },
@@ -662,7 +662,7 @@ export const Mobile375: Story = {
   parameters: overlayDocs(),
   render: () => launcher(`
     <MpDialog v-model="open" title="Move to folder" subtitle="Spring Refresh">
-      <p class="ma-0">Below <code>layout.breakpointCompact</code> (640) all three bands drop to <code>paddingCompact</code> (16), the same way MpFormDrawer collapses.</p>
+      <p class="ma-0">Below <code>layout.breakpointCompact</code> (640) all three bands drop to <code>paddingCompact</code> (16), the same way MpDrawerWrapper collapses.</p>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="open = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="open = false">Move</v-btn>

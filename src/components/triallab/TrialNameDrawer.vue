@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 
 /**
@@ -52,7 +52,7 @@ function save() {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" :title="copy.title" :subtitle="copy.subtitle" size="sm">
+  <MpDrawerWrapper v-model="model" :title="copy.title" :subtitle="copy.subtitle" size="sm">
     <form novalidate @submit.prevent="save">
       <MpFormGrid :cols="1">
         <v-text-field
@@ -68,5 +68,5 @@ function save() {
       <v-btn variant="text" class="text-none" @click="model = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="save">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>

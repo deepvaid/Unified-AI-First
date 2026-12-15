@@ -7,7 +7,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 
 // ── MpFilterTabs ──────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ const bulkCount1  = ref(1)
 const bulkCount5  = ref(5)
 const bulkCount25 = ref(25)
 
-// ── MpFormDrawer ──────────────────────────────────────────────────────────────
+// ── MpDrawerWrapper ──────────────────────────────────────────────────────────────
 const drawerDefault = ref(false)
 const drawerWide    = ref(false)
 const drawerNoFooter = ref(false)
@@ -547,10 +547,10 @@ const chipSizes: Array<'x-small' | 'small' | 'default'> = ['x-small', 'small', '
     </section>
 
     <!-- ══════════════════════════════════════════════════════════════════════ -->
-    <!-- 9. MpFormDrawer                                                        -->
+    <!-- 9. MpDrawerWrapper                                                        -->
     <!-- ══════════════════════════════════════════════════════════════════════ -->
     <section class="mb-10">
-      <div class="section-title">9 - MpFormDrawer</div>
+      <div class="section-title">9 - MpDrawerWrapper</div>
 
       <div class="design-kit-grid-3">
         <div>
@@ -580,7 +580,7 @@ const chipSizes: Array<'x-small' | 'small' | 'default'> = ['x-small', 'small', '
       </div>
 
       <!-- Drawer A — default 480px with footer -->
-      <MpFormDrawer
+      <MpDrawerWrapper
         v-model="drawerDefault"
         title="Create Contact"
         subtitle="Add a new contact to your list"
@@ -601,10 +601,10 @@ const chipSizes: Array<'x-small' | 'small' | 'default'> = ['x-small', 'small', '
           <v-btn variant="text" @click="drawerDefault = false">Cancel</v-btn>
           <v-btn color="primary" @click="drawerDefault = false">Save Contact</v-btn>
         </template>
-      </MpFormDrawer>
+      </MpDrawerWrapper>
 
       <!-- Drawer B — 640px for complex campaign form -->
-      <MpFormDrawer
+      <MpDrawerWrapper
         v-model="drawerWide"
         title="Create Email Campaign"
         subtitle="Configure and schedule your campaign"
@@ -636,10 +636,10 @@ const chipSizes: Array<'x-small' | 'small' | 'default'> = ['x-small', 'small', '
             <v-btn color="primary" @click="drawerWide = false">Schedule</v-btn>
           </div>
         </template>
-      </MpFormDrawer>
+      </MpDrawerWrapper>
 
       <!-- Drawer C — no footer -->
-      <MpFormDrawer
+      <MpDrawerWrapper
         v-model="drawerNoFooter"
         title="Order Details"
         subtitle="View-only — no footer slot"
@@ -650,7 +650,7 @@ const chipSizes: Array<'x-small' | 'small' | 'default'> = ['x-small', 'small', '
           <v-list-item title="Total" subtitle="$284.00 · Paid" prepend-icon="mdi-currency-usd" />
           <v-list-item title="Fulfillment" subtitle="Unfulfilled · 3 items" prepend-icon="mdi-package-variant" />
         </v-list>
-      </MpFormDrawer>
+      </MpDrawerWrapper>
     </section>
   </div>
 </template>

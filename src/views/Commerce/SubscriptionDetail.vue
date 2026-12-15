@@ -20,7 +20,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -500,7 +500,7 @@ function confirmCancel(): void {
       </div>
     </div>
 
-    <MpFormDrawer v-model="dateDrawer" title="Change next charge date" :subtitle="`${contract.customer.name} · ${contract.product}`" size="sm">
+    <MpDrawerWrapper v-model="dateDrawer" title="Change next charge date" :subtitle="`${contract.customer.name} · ${contract.product}`" size="sm">
       <!-- The grid keeps a lone field at its own height: a field placed straight in the drawer's column stretches to fill it. -->
       <MpFormGrid>
         <v-text-field
@@ -517,9 +517,9 @@ function confirmCancel(): void {
         <v-btn variant="text" class="text-none" @click="dateDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveDate">Save date</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
-    <MpFormDrawer v-model="planDrawer" title="Change plan" :subtitle="[contract.customer.name, contract.product, choice].filter(Boolean).join(' · ')" size="sm">
+    <MpDrawerWrapper v-model="planDrawer" title="Change plan" :subtitle="[contract.customer.name, contract.product, choice].filter(Boolean).join(' · ')" size="sm">
       <MpFormGrid>
         <v-select
           v-model="newPlanId"
@@ -534,9 +534,9 @@ function confirmCancel(): void {
         <v-btn variant="text" class="text-none" @click="planDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="savePlan">Change plan</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
-    <MpFormDrawer v-model="swapDrawer" title="Swap product" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
+    <MpDrawerWrapper v-model="swapDrawer" title="Swap product" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
       <MpFormGrid>
         <v-select
           v-model="swapProductId"
@@ -566,9 +566,9 @@ function confirmCancel(): void {
         <v-btn variant="text" class="text-none" @click="swapDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveSwap">Swap product</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
-    <MpFormDrawer v-model="qtyDrawer" title="Change quantity" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
+    <MpDrawerWrapper v-model="qtyDrawer" title="Change quantity" :subtitle="`${contract.customer.name} · now ${sends}`" size="sm">
       <MpFormGrid>
         <v-text-field
           v-model.number="newQty"
@@ -585,9 +585,9 @@ function confirmCancel(): void {
         <v-btn variant="text" class="text-none" @click="qtyDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveQty">Save quantity</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
-    <MpFormDrawer v-model="addressDrawer" title="Change delivery address" :subtitle="`${contract.customer.name} · from the next delivery`">
+    <MpDrawerWrapper v-model="addressDrawer" title="Change delivery address" :subtitle="`${contract.customer.name} · from the next delivery`">
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.line1" label="Street address *" placeholder="418 Maple Avenue" class="mp-form-grid__full" :error-messages="addressErrors.line1" />
         <v-text-field v-model="addressForm.city" label="City *" placeholder="Minneapolis" :error-messages="addressErrors.city" />
@@ -599,7 +599,7 @@ function confirmCancel(): void {
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveAddress">Save address</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="chargeDialog"

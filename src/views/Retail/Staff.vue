@@ -4,7 +4,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
@@ -223,7 +223,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
     </MpFloatingBulkBar>
 
     <!-- Edit staff drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="editDrawer"
       :title="selectedStaff?.name ?? 'Staff member'"
       subtitle="Edit role, locations, and access"
@@ -275,10 +275,10 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         <v-btn variant="text" class="text-none" @click="editDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveStaffMember">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Add staff member drawer -->
-    <MpFormDrawer v-model="addDrawer" title="Add staff member" subtitle="Grant POS access to a new team member">
+    <MpDrawerWrapper v-model="addDrawer" title="Add staff member" subtitle="Grant POS access to a new team member">
       <MpFormGrid>
         <v-text-field v-model="addForm.name" label="Full name" placeholder="e.g. Sam Reid" />
         <v-select
@@ -303,7 +303,7 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         <v-btn variant="text" class="text-none" @click="addDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveNewStaffMember">Add staff member</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

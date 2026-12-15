@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -124,7 +124,7 @@ function removeUser() {
     </v-card>
 
     <!-- Edit role -->
-    <MpFormDrawer v-model="editRoleDrawer" title="Edit role" :subtitle="editRoleUser?.name">
+    <MpDrawerWrapper v-model="editRoleDrawer" title="Edit role" :subtitle="editRoleUser?.name">
       <MpFormGrid>
         <v-select
           v-model="editRoleValue"
@@ -136,7 +136,7 @@ function removeUser() {
         <v-btn variant="text" class="text-none" @click="editRoleDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveRole">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Remove user -->
     <MpConfirmDialog

@@ -16,7 +16,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
@@ -264,7 +264,7 @@ function doCreate() {
       @confirm="doArchive"
     />
 
-    <MpFormDrawer v-model="createOpen" title="Create new chatbot" size="sm">
+    <MpDrawerWrapper v-model="createOpen" title="Create new chatbot" size="sm">
       <div class="text-body-2 text-medium-emphasis">Each chatbot powers one store. Add the store details to get started.</div>
       <MpFormGrid>
         <v-text-field v-model="form.store" label="Store name *" placeholder="e.g. Johny Style Store" autofocus />
@@ -274,7 +274,7 @@ function doCreate() {
         <v-btn variant="text" class="text-none" @click="createOpen = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" :disabled="!canCreate" @click="doCreate">Create &amp; customize</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

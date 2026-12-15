@@ -15,7 +15,7 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import ReceiptPaper from '@/components/retail/ReceiptPaper.vue'
@@ -281,7 +281,7 @@ const DELIVERY_OPTIONS = [
     />
 
     <!-- Delivery: how receipts reach the shopper (what they print is the template's job) -->
-    <MpFormDrawer v-model="deliveryOpen" title="Delivery settings" subtitle="How receipts reach the shopper at every POS channel." size="sm">
+    <MpDrawerWrapper v-model="deliveryOpen" title="Delivery settings" subtitle="How receipts reach the shopper at every POS channel." size="sm">
       <MpFormGrid>
         <v-select
           :model-value="settings.defaultDelivery"
@@ -305,7 +305,7 @@ const DELIVERY_OPTIONS = [
       <template #footer>
         <v-btn variant="flat" color="primary" class="text-none" @click="deliveryOpen = false">Done</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

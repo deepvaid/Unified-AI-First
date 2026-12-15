@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
@@ -129,7 +129,7 @@ function doDelete() {
       </v-card>
     </div>
 
-    <MpFormDrawer v-model="drawer" title="Create promo card" :subtitle="`Shown in ${scopeLabel.toLowerCase()}`">
+    <MpDrawerWrapper v-model="drawer" title="Create promo card" :subtitle="`Shown in ${scopeLabel.toLowerCase()}`">
       <MpFormGrid>
         <v-text-field
           v-model="form.title"
@@ -160,7 +160,7 @@ function doDelete() {
         <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

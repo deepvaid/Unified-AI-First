@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -127,7 +127,7 @@ function askRemove() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="open"
     title="Manage access"
     :subtitle="user?.email"
@@ -281,7 +281,7 @@ function askRemove() {
       <v-btn variant="text" class="text-none" @click="requestCloseDrawer">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save changes</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"

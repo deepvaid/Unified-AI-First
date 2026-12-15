@@ -53,7 +53,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── MpEmptyState.vue   ← Empty state with icon + CTA
 │   │   ├── MpFilterTabs.vue   ← Tab-based filtering with counts
 │   │   ├── MpFloatingBulkBar.vue ← Floating bulk action bar
-│   │   ├── MpFormDrawer.vue   ← Right-side form drawer (480px)
+│   │   ├── MpDrawerWrapper.vue   ← Right-side form drawer (480px)
 │   │   ├── MpSectionHeader.vue ← Section heading with action slot
 │   │   ├── layout/AppBar.vue  ← Top bar (search, notifications, user menu)
 │   │   └── layout/AppSidebar.vue ← Left nav (260px, collapsible rail)
@@ -120,7 +120,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 **Slots:** Default (action buttons)
 **Usage:** Shows when rows are selected in a data table. Auto-hides when count = 0.
 
-### MpFormDrawer
+### MpDrawerWrapper
 **Props:** `title`, `subtitle?`, `width?` (default 480)  **Model:** `v-model` (boolean)
 **Slots:** Default (form content), `#footer`
 **Usage:** Right-side drawer for create/edit forms. Never use `v-dialog` for forms.
@@ -177,7 +177,7 @@ MpPageHeader (with breadcrumbs + action button)
 
 ### Form Pattern
 ```
-v-btn @click="drawer = true"  → opens MpFormDrawer
+v-btn @click="drawer = true"  → opens MpDrawerWrapper
   └── Form fields in v-row/v-col grid
   └── #footer slot: Cancel + Save buttons
 ```

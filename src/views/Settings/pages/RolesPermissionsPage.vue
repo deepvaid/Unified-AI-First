@@ -10,7 +10,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useRbacStore } from '@/stores/useRbac'
 import { useInitialLoad } from '@/composables/useInitialLoad'
@@ -299,7 +299,7 @@ function confirmDelete() {
     </v-card>
 
     <!-- Create custom role -->
-    <MpFormDrawer v-model="createDrawer" title="Create custom role" subtitle="Start blank or duplicate an existing role">
+    <MpDrawerWrapper v-model="createDrawer" title="Create custom role" subtitle="Start blank or duplicate an existing role">
       <MpFormGrid>
         <v-text-field
           v-model="newRole.name"
@@ -332,7 +332,7 @@ function confirmDelete() {
           Create & edit permissions
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Plan-tier upsell -->
     <MpDialog

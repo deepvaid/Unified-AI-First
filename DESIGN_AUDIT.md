@@ -5316,3 +5316,26 @@ into, the demo controls; light and dark) are pixel-identical before and after.
   recorded as a gap in `MpSearchBar`'s docs.
 - **Map:** `header` is `MpHeader`; `search-bar` is matched on `MpSearchBar`; `user-menu` is
   `MpUserDropdown` with measured parts.
+
+## Renamed: MpFormDrawer → MpDrawerWrapper — 2026-12-15
+
+Phase 4 of the Transitional work. LiquidSky asked for the drawer to carry one name in both
+Storybooks, and "form" undersold it: the same frame holds filters and folder management.
+
+- **Component:** `src/components/MpFormDrawer.vue` → `MpDrawerWrapper.vue` (and its stories file).
+  The API is unchanged: `title`, `subtitle`, `size`, `guarded`, `v-model`, `close`, the three slots.
+- **Story title and ids:** `Molecules/MpFormDrawer` → `Molecules/MpDrawerWrapper`;
+  `molecules-mpformdrawer--*` → `molecules-mpdrawerwrapper--*`. A link to an old story id no longer opens.
+- **CSS classes:** `.mp-form-drawer*` → `.mp-drawer-wrapper*` (the component, `global.scss`, the
+  film scripts `subscriptions.mjs` and `whats-new.mjs`, four stories, the LiquidSky map).
+- **Every use:** 131 files, 555 replacements, across `src/`, `scripts/`, `design-kit/`, `.cursor/`,
+  `figma.config.ts`, `scripts/verify-setup.sh` and the reference docs (`CLAUDE.md`, `AGENTS.md`,
+  `docs/design-system*.md` and the playbooks).
+- **Not renamed, on purpose:** dated records keep the name the component had when they were written
+  (the earlier sections of this file, `CHANGES.md`, `GAPS.md`, `POLISH-AUDIT.md`, the audits and
+  trackers under `docs/`, `docs/rebuild/**`). **Wherever one of them says `MpFormDrawer`, it means
+  `MpDrawerWrapper`.** The page archetype "form drawer" (`/templates/form-drawer`,
+  `TemplateFormDrawerPage.vue`) is the name of a pattern, not of the component, and stays.
+- `MpDialog` and `MpConfirmDialog` keep their names (decided 2026-12-14); LiquidSky's
+  `MpDialogWrapper` and `MpConfirmationDialog` are bridged by the map.
+- `public/qa-reference/` re-exported for the new story ids.

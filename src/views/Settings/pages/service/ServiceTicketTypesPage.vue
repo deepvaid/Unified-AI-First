@@ -6,7 +6,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -198,7 +198,7 @@ function performDelete() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawerOpen"
       :title="editingId ? 'Edit ticket type' : 'New ticket type'"
       size="sm"
@@ -226,7 +226,7 @@ function performDelete() {
           {{ editingId ? 'Save' : 'Create type' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

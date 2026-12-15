@@ -13,7 +13,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import MpRowActionsMenu from '../components/MpRowActionsMenu.vue'
 import MpMenuItem from '../components/MpMenuItem.vue'
 import MpConfirmDialog from '../components/MpConfirmDialog.vue'
-import MpFormDrawer from '../components/MpFormDrawer.vue'
+import MpDrawerWrapper from '../components/MpDrawerWrapper.vue'
 import { constrain, overlayDocs } from './decorators'
 
 const meta: Meta = {
@@ -39,7 +39,7 @@ after a token, CSS, or Vuetify-version change — re-open this page in both them
 anything that touches \`global.scss\`'s overlay rules or the \`--mp-zIndex-*\` tokens.
 
 **Do not use when:** you need a component's own API/behavior docs — see \`MpRowActionsMenu\`,
-\`MpConfirmDialog\`, \`MpFormDrawer\`, and \`MpToastStack\`'s own story files instead; this file only
+\`MpConfirmDialog\`, \`MpDrawerWrapper\`, and \`MpToastStack\`'s own story files instead; this file only
 proves stacking, not props, slots, or the rest of a component's contract.
 
 ### Usage
@@ -59,7 +59,7 @@ proves stacking, not props, slots, or the rest of a component's contract.
 
 ### 🟢 Do's
 - **Do** re-run this page after any change to \`--mp-zIndex-*\` tokens, \`global.scss\`'s overlay
-  rules, or \`MpFormDrawer\`'s \`Teleport to="body"\` — it is the fastest way to catch a stacking
+  rules, or \`MpDrawerWrapper\`'s \`Teleport to="body"\` — it is the fastest way to catch a stacking
   regression before it reaches a real page.
 - **Do** check both themes — L2/L3 surfaces collapse to the same white in light mode (audit §4),
   so a contrast regression can hide in light and only show in dark.
@@ -77,7 +77,7 @@ proves stacking, not props, slots, or the rest of a component's contract.
 
 ### A11y
 - **Provides:** every overlay here keeps its own component's contract untouched by the
-  stacking scenario — \`MpConfirmDialog\`/\`MpFormDrawer\` still trap and restore focus, \`v-menu\`
+  stacking scenario — \`MpConfirmDialog\`/\`MpDrawerWrapper\` still trap and restore focus, \`v-menu\`
   still closes on Escape and returns focus to its trigger, and \`v-tooltip\` stays reachable via
   keyboard focus on its activator, not hover-only.
 - **Consumer must:** nothing extra — these are the same production components used elsewhere in
@@ -256,13 +256,13 @@ export const TooltipInScrollContainer: Story = {
 }
 
 /**
- * Proves MpConfirmDialog stacks correctly above an open MpFormDrawer instead of being
+ * Proves MpConfirmDialog stacks correctly above an open MpDrawerWrapper instead of being
  * trapped behind its scrim — a "discard changes" confirm over a form drawer.
  */
 export const DialogInsideFormDrawer: Story = {
   parameters: overlayDocs(),
   render: () => ({
-    components: { MpFormDrawer, MpConfirmDialog },
+    components: { MpDrawerWrapper, MpConfirmDialog },
     setup() {
       const drawerOpen = ref(true)
       const confirmOpen = ref(true)
@@ -271,14 +271,14 @@ export const DialogInsideFormDrawer: Story = {
     template: `
       <div>
         <v-btn variant="outlined" prepend-icon="panel-right" @click="drawerOpen = true">Edit campaign details</v-btn>
-        <MpFormDrawer v-model="drawerOpen" title="Edit campaign details" subtitle="Welcome Series — Step 2">
+        <MpDrawerWrapper v-model="drawerOpen" title="Edit campaign details" subtitle="Welcome Series — Step 2">
           <v-text-field label="Campaign name" model-value="Welcome Series — Step 2" />
           <v-textarea label="Subject line" model-value="Thanks for joining us!" rows="3" />
           <template #footer>
             <v-btn variant="text" @click="confirmOpen = true">Cancel</v-btn>
             <v-btn color="primary" variant="flat">Save</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
         <MpConfirmDialog
           v-model="confirmOpen"

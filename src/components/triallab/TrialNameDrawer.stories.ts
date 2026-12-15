@@ -16,7 +16,7 @@ const meta = {
 ### Overview
 The contextual way to supply a name after onboarding — variants B and D never ask up front. One
 field, Save / Cancel, no reminder afterwards. Saving an empty field removes the name again and the
-display falls back to the neutral label. Composes \`MpFormDrawer\` at \`size="sm"\`.
+display falls back to the neutral label. Composes \`MpDrawerWrapper\` at \`size="sm"\`.
 
 \`kind="person"\` edits the user's own name; \`kind="workspace"\` edits the workspace label — a
 recognisable name for the account switcher, never the legal company name.

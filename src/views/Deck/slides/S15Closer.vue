@@ -11,7 +11,7 @@ const CREDITS = [
   'MpKpiCard — the stat cards',
   'MpStatusChip — the status labels',
   'MpWizardSteps — the plan steps',
-  'MpFormDrawer — every edit panel',
+  'MpDrawerWrapper — every edit panel',
   'MpConfirmDialog — every confirmation',
   'MpEmptyState — the quiet screens',
   'DvOrbCanvas — the orb',

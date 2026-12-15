@@ -549,12 +549,12 @@ tr:focus-within .action-btns {
 }
 
 /* Generic dividers outside cards/overlays — Vuetify defaults to 50% border opacity. */
-.v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-form-drawer .v-divider) {
+.v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   opacity: 1;
   border-top-color: var(--mp-border-subtle);
 }
 
-.v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-form-drawer .v-divider) {
+.v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   border-top-color: var(--mp-color-dark-borderDividerMuted);
 }
 
@@ -726,20 +726,20 @@ tr:focus-within .action-btns {
 
 /* Form drawer (v-navigation-drawer renders inline, not inside .v-overlay__content,
    so it misses the rule above — mute its header/footer/body dividers too) */
-.mp-form-drawer .v-divider {
+.mp-drawer-wrapper .v-divider {
   opacity: 1;
   border-top-color: var(--mp-color-light-borderDividerMuted);
 }
 
-.mp-form-drawer .v-divider.v-theme--maropostDark {
+.mp-drawer-wrapper .v-divider.v-theme--maropostDark {
   border-top-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Shared closed-state escape for floating right drawers (the copilot dock and
-   MpFormDrawer — GAPS §4). Vuetify's inline translateX slides a drawer out by
+   MpDrawerWrapper — GAPS §4). Vuetify's inline translateX slides a drawer out by
    exactly its own width, but a floating shell keeps a 12px gutter plus shadow
    bleed inside the viewport, leaving a visible sliver at the right edge. Push
-   past both. Was duplicated verbatim in App.vue and MpFormDrawer.vue. */
+   past both. Was duplicated verbatim in App.vue and MpDrawerWrapper.vue. */
 .mp-float-drawer.v-navigation-drawer:not(.v-navigation-drawer--active) {
   transform: translateX(calc(100% + var(--mp-space-32))) !important;
 }
@@ -984,7 +984,7 @@ tr:focus-within .action-btns {
 
 
 /* The two `.v-card-title` size rules that used to follow are gone (P6-7). They set
-   a third overlay title size — 15px, against MpDialog's 16 and MpFormDrawer's 18 —
+   a third overlay title size — 15px, against MpDialog's 16 and MpDrawerWrapper's 18 —
    left over from when a dialog was a raw `v-card`. Every overlay composes a shell
    now, so the shell owns the title; the four `v-card-title` uses left in the app
    are page cards that set their own size. The radius/surface block above stays as

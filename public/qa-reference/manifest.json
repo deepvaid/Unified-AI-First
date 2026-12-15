@@ -298,7 +298,7 @@
       ],
       "status": "matched",
       "reference": "MpFilterButton",
-      "note": "An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpFormDrawer.",
+      "note": "An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpDrawerWrapper.",
       "spec": "spec/filter-button.json",
       "stories": [
         {
@@ -445,7 +445,7 @@
         "MpVNavigationDrawer"
       ],
       "status": "matched",
-      "reference": "MpDialog, MpConfirmDialog, MpFormDrawer",
+      "reference": "MpDialog, MpConfirmDialog, MpDrawerWrapper",
       "spec": "spec/dialogs.json",
       "stories": [
         {
@@ -467,12 +467,12 @@
           }
         },
         {
-          "id": "molecules-mpformdrawer--filter-drawer",
+          "id": "molecules-mpdrawerwrapper--filter-drawer",
           "label": "Drawer",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformdrawer--filter-drawer",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdrawerwrapper--filter-drawer",
           "png": {
-            "light": "png/dialogs/molecules-mpformdrawer--filter-drawer--light.png",
-            "dark": "png/dialogs/molecules-mpformdrawer--filter-drawer--dark.png"
+            "light": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--light.png",
+            "dark": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--dark.png"
           }
         }
       ]
@@ -1175,7 +1175,7 @@
       ],
       "status": "partial",
       "reference": "MpNotificationsMenu",
-      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpFormDrawer.",
+      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.",
       "spec": "spec/notifications.json",
       "stories": [
         {

@@ -5,7 +5,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
@@ -277,7 +277,7 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
     </MpFloatingBulkBar>
 
     <!-- Detail drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="detailDrawer"
       :title="selectedRegister?.name ?? 'Register'"
       :subtitle="selectedRegister ? store.locationName(selectedRegister.locationId) : ''"
@@ -355,10 +355,10 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
           Deactivate
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Pair register drawer -->
-    <MpFormDrawer v-model="pairDrawer" title="Pair new register" subtitle="Connect a device to your POS network">
+    <MpDrawerWrapper v-model="pairDrawer" title="Pair new register" subtitle="Connect a device to your POS network">
       <MpFormGrid>
         <v-text-field v-model="pairForm.name" label="Register name" placeholder="e.g. Front counter" />
         <v-select
@@ -394,7 +394,7 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
         <v-btn variant="text" class="text-none" @click="pairDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="savePair">Pair device</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

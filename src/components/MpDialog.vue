@@ -7,9 +7,9 @@ import { useScrollEdges } from '@/composables/useScrollEdges'
 // footer rhythms — even though CLAUDE.md already said "never raw v-dialog". There
 // was simply nothing to compose, so every new dialog re-decided its own insets.
 //
-// This is the dialog analogue of MpFormDrawer and shares its geometry tokens
+// This is the dialog analogue of MpDrawerWrapper and shares its geometry tokens
 // (`component.dialog.*`), so a modal and a drawer cannot drift apart. Reach for
-// MpFormDrawer for create/edit forms; reach for this for confirms, pickers,
+// MpDrawerWrapper for create/edit forms; reach for this for confirms, pickers,
 // and anything that must sit centred over the page.
 
 const model = defineModel<boolean>({ default: false })
@@ -37,7 +37,7 @@ const props = withDefaults(defineProps<{
    */
   flush?: boolean
   /** Esc/X/scrim route through the `close` emit instead of closing directly, so a
-   *  host can confirm before discarding unsaved work. Mirrors MpFormDrawer. */
+   *  host can confirm before discarding unsaved work. Mirrors MpDrawerWrapper. */
   guarded?: boolean
 }>(), {
   tone: 'neutral',
@@ -79,7 +79,7 @@ const { atTop, atBottom } = useScrollEdges(body)
 // v-dialog moves focus in and traps it, but only hands focus back through an
 // activator slot — and every host opens this with v-model. So remember what had
 // focus when it opened and return it once the dialog has left, unless something
-// else (a follow-up dialog) has taken focus meanwhile. MpFormDrawer does the same
+// else (a follow-up dialog) has taken focus meanwhile. MpDrawerWrapper does the same
 // through useFocusTrap.
 const card = ref<{ $el: HTMLElement } | null>(null)
 let opener: HTMLElement | null = null
@@ -374,7 +374,7 @@ function restoreFocus() {
   box-shadow: var(--mp-shadow-scrollUp);
 }
 
-/* Full-bleed sheet on small viewports, matching MpFormDrawer's behaviour so a
+/* Full-bleed sheet on small viewports, matching MpDrawerWrapper's behaviour so a
    modal and a drawer collapse the same way. */
 @media (max-width: $mp-layout-breakpointCompact) {
   .mp-dialog__header,

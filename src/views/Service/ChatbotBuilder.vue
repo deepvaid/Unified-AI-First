@@ -13,7 +13,7 @@ import type { SubscriptionKey } from '@/stores/useAccounts'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -747,7 +747,7 @@ function restartPreview() {
                 @confirm="confirmRemoveSource"
               />
 
-              <MpFormDrawer
+              <MpDrawerWrapper
                 v-model="kbDrawer"
                 title="Knowledge base questionnaire"
                 subtitle="Answer what you can — we'll turn it into a knowledge source. You can update it later."
@@ -775,7 +775,7 @@ function restartPreview() {
                     @click="submitQuestionnaire"
                   >Create knowledge base</v-btn>
                 </template>
-              </MpFormDrawer>
+              </MpDrawerWrapper>
             </template>
 
             <!-- PRE-CHAT FORM -->

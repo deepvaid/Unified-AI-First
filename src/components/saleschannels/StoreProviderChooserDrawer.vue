@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
@@ -63,7 +63,7 @@ function choose(): void {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" title="Add a payment method" subtitle="Providers you connect yourself, or a method paid outside the store." size="md">
+  <MpDrawerWrapper v-model="model" title="Add a payment method" subtitle="Providers you connect yourself, or a method paid outside the store." size="md">
     <template v-for="group in groups" :key="group.key">
       <MpFormSection :title="group.title" :description="group.description" />
       <MpFormGrid v-if="group.options.length" :cols="2">
@@ -84,7 +84,7 @@ function choose(): void {
       <v-btn variant="text" class="text-none" @click="model = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!selected" @click="choose">Continue</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

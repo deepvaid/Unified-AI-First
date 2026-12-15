@@ -278,7 +278,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpFilterButton'],
     status: 'matched',
     reference: 'MpFilterButton',
-    note: 'An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpFormDrawer.',
+    note: 'An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpDrawerWrapper.',
     stories: [
       {
         id: 'atoms-mpfilterbutton--default',
@@ -330,7 +330,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     key: 'dialogs',
     liquidsky: ['MpDialogWrapper', 'MpConfirmationDialog', 'MpDrawerWrapper', 'MpVDialog', 'MpVNavigationDrawer'],
     status: 'matched',
-    reference: 'MpDialog, MpConfirmDialog, MpFormDrawer',
+    reference: 'MpDialog, MpConfirmDialog, MpDrawerWrapper',
     stories: [
       { id: 'molecules-mpdialog--default', label: 'Dialog', parts: dialogShell('.mp-dialog') },
       {
@@ -342,16 +342,16 @@ export const QA_COMPONENTS: QaComponent[] = [
         ],
       },
       {
-        id: 'molecules-mpformdrawer--filter-drawer',
+        id: 'molecules-mpdrawerwrapper--filter-drawer',
         label: 'Drawer',
         parts: [
           { part: 'drawer', selector: 'nav.v-navigation-drawer', props: ['width', 'background-color'], tokens: { width: 'component.drawer.width.md' } },
-          { part: 'header', selector: '.mp-form-drawer__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding' } },
-          { part: 'title', selector: '.mp-form-drawer__title', props: TEXT },
-          { part: 'subtitle', selector: '.mp-form-drawer__subtitle', props: TEXT },
-          { part: 'body', selector: '.mp-form-drawer__body', props: ['padding', 'row-gap'], tokens: { 'row-gap': 'component.dialog.gap' } },
-          { part: 'footer', selector: '.mp-form-drawer__footer', props: ['padding', 'column-gap', 'border-top-color'], tokens: { padding: 'component.dialog.padding' } },
-          { part: 'primary button', selector: '.mp-form-drawer__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color'], tokens: { height: 'component.control.height' } },
+          { part: 'header', selector: '.mp-drawer-wrapper__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding' } },
+          { part: 'title', selector: '.mp-drawer-wrapper__title', props: TEXT },
+          { part: 'subtitle', selector: '.mp-drawer-wrapper__subtitle', props: TEXT },
+          { part: 'body', selector: '.mp-drawer-wrapper__body', props: ['padding', 'row-gap'], tokens: { 'row-gap': 'component.dialog.gap' } },
+          { part: 'footer', selector: '.mp-drawer-wrapper__footer', props: ['padding', 'column-gap', 'border-top-color'], tokens: { padding: 'component.dialog.padding' } },
+          { part: 'primary button', selector: '.mp-drawer-wrapper__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color'], tokens: { height: 'component.control.height' } },
           { part: 'scrim', selector: '.v-navigation-drawer__scrim', props: ['background-color', 'opacity'] },
         ],
       },
@@ -669,7 +669,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpNotificationsMenu', 'MpNotificationIcon', 'MpNotificationDrawer'],
     status: 'partial',
     reference: 'MpNotificationsMenu',
-    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpFormDrawer.',
+    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.',
     stories: [
       { id: 'molecules-mpnotificationsmenu--open-panel', label: 'Panel open', parts: [] },
       { id: 'molecules-mpnotificationsmenu--empty', label: 'Nothing new', parts: [] },

@@ -10,7 +10,7 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -738,7 +738,7 @@ function newContact() {
     </MpFloatingBulkBar>
 
     <!-- Filters -->
-    <MpFormDrawer v-model="filtersOpen" title="Filters" :subtitle="`${filtersSubtitle} Status stays on the tabs above the list.`" size="sm">
+    <MpDrawerWrapper v-model="filtersOpen" title="Filters" :subtitle="`${filtersSubtitle} Status stays on the tabs above the list.`" size="sm">
       <MpFormSection title="Ticket">
         <MpFormGrid>
           <MpFormField label="Priority">
@@ -811,7 +811,7 @@ function newContact() {
           Show {{ plural(previewCount) }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Save as View -->
     <MpDialog

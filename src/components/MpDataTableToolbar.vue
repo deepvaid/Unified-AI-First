@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, mergeProps } from 'vue'
 import MpFilterButton from './MpFilterButton.vue'
-import MpFormDrawer from './MpFormDrawer.vue'
+import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import MpFormField from './MpFormField.vue'
 
 const search = defineModel<string>('search', { default: '' })
@@ -309,7 +309,7 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
 
   <v-divider class="mp-divider-toolbar" />
 
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-if="$slots['filter-content']"
     v-model="filterDrawer"
     :title="filterTitle ?? 'Filters'"
@@ -326,7 +326,7 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
         Done
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped lang="scss">

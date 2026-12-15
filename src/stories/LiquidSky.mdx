@@ -89,7 +89,7 @@ export const PLANNED = [
   [['MpStepper'], 'Steps, content and actions are MpWizardShell; its entry points there', 'Patterns › Wizard Shell', 'Ready'],
   [['MpSearchBar', 'MpUserDropdown'], 'Each as its own component with its own stories', 'Molecules', 'Ready'],
   [['MpHeader'], 'The bar as a frame with places for its parts', 'Patterns › App Shell', 'Ready'],
-  [['MpDrawerWrapper'], 'MpFormDrawer renamed to match', 'Molecules', 'Next'],
+  [['MpDrawerWrapper'], 'The drawer frame under the same name (it was MpFormDrawer here)', 'Molecules', 'Ready'],
   [['MpAlertModal'], 'A notice with a call to action, placed in a corner or the centre', 'Transitional', 'Later'],
   [['MpTreeDropdown'], 'A dropdown of nested values', 'Transitional', 'Later'],
   [['MpGridTable'], 'A table whose cells are edited in place', 'Transitional', 'Later'],
@@ -134,7 +134,7 @@ export const count = (status) => QA_COMPONENTS.filter((c) => c.status === status
 
 This page is for anyone building `@maropost-ui/liquidsky-ui` to the Marobase design. Both libraries
 name their components `Mp*`, and LiquidSky also has `MpV*` (Vuetify wrappers). Most names are the
-same on both sides; a few differ (`MpDialogWrapper` there is `MpDialog` here). The tables below give
+same on both sides; two differ (`MpDialogWrapper` there is `MpDialog` here). The tables below give
 each LiquidSky name its page here, whatever it is called.
 
 **{count('matched')}** LiquidSky names have a full design here, **{count('partial')}** have part of one,
@@ -158,8 +158,9 @@ and **{count('no-reference')}** have none yet.
   insets and three places for parts. `AppBar` fills them with `MpSearchBar`, `MpNotificationsMenu`,
   `MpUserDropdown` and this app's own menus. `AppSidebar` is LiquidSky's `MpUnifiedNavigation`. All
   sit under *Patterns › App Shell*.
-- **Three names differ for the same part:** `MpDialogWrapper` is `MpDialog` here, `MpConfirmationDialog`
-  is `MpConfirmDialog`, and `MpDrawerWrapper` is `MpFormDrawer` (to be renamed to match).
+- **Two names differ for the same part:** `MpDialogWrapper` is `MpDialog` here and
+  `MpConfirmationDialog` is `MpConfirmDialog`. The drawer is `MpDrawerWrapper` in both (it was
+  `MpFormDrawer` here until December 2026).
 - **Two generic names are proposed for both libraries:** `MpOnboardingBanner` is `MpProgressCard` here
   and `MpOnboardingScreenChecklists` is `MpChecklist`. Neither is tied to the onboarding screen, so a
   launch checklist or any other set of tasks can use them. Say so if you would name them differently.

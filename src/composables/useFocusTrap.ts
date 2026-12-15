@@ -1,6 +1,6 @@
 // One modal focus trap (GAPS §4, closed 2026-08-30).
 //
-// MpFormDrawer and DvHistoryDrawer each carried a verbatim copy of the same three
+// MpDrawerWrapper and DvHistoryDrawer each carried a verbatim copy of the same three
 // behaviours: move focus into the panel on open, restore it to the trigger on
 // close, and cycle Tab/Shift-Tab across the panel's visible focusables with
 // Escape routed to the host's close path. This composable owns all three; the
