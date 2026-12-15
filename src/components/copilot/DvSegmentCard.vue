@@ -26,7 +26,7 @@ const isSaved = computed(
 </script>
 
 <template>
-  <v-card variant="outlined" class="segment-card">
+  <v-card flat border rounded="lg" class="segment-card">
     <v-card-text class="pa-4 d-flex flex-column ga-3">
       <div class="d-flex align-center ga-2">
         <v-avatar size="32" color="primary" variant="tonal">

@@ -77,6 +77,11 @@ type Story = StoryObj<typeof meta>
 
 export const Plan: Story = {}
 
+/**
+ * The goal phase: no rows and no bar. The milestones to choose are not in the card: they are the message's quick
+ * replies (`SETUP_GOAL_REPLIES`: Launch email marketing, Set up my online store, Both, Support customers, Just
+ * explore), which `MpDaVinciBot` draws as pills under it.
+ */
 export const Goal: Story = {
   args: {
     kind: 'goal',

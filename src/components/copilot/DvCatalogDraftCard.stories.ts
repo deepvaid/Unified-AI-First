@@ -86,10 +86,16 @@ it costs (1 AI action = 10 credits). Nothing is saved until the merchant's own S
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** The footer sticks to its nearest scroll container: the drawer's body in the app, the story page here. On a
+ *  gallery taller than the window that pins every footer below the fold over the top of its card, so the grids get
+ *  a scroll container of their own height and each footer sits under its card. */
+const ownScrollContainer = () => ({ template: '<div class="overflow-auto"><story /></div>' })
+
 /** The PRD's flagship prompt: “Create a men’s trail running shoe, Trail Runner Pro, with sizes and SEO.” */
 export const Default: Story = {}
 
 export const Variants: Story = {
+  decorators: [ownScrollContainer],
   render: grid({ DvCatalogDraftCard }, [
     { label: 'Create — no price stated', args: createArgs },
     { label: 'Create — price and colours stated', args: { mode: 'create', draft: mug.draft, keys: mug.keys } },
@@ -101,6 +107,7 @@ export const Variants: Story = {
 }
 
 export const States: Story = {
+  decorators: [ownScrollContainer],
   render: grid({ DvCatalogDraftCard }, [
     { label: 'Draft', args: { ...enrichArgs, status: 'draft' } },
     { label: 'Applying', args: { ...enrichArgs, status: 'draft', busy: true } },

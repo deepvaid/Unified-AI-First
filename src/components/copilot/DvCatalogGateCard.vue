@@ -116,7 +116,6 @@ function onAction(action: string) {
       :used="meter.used"
       :limit="meter.limit"
       density="compact"
-      class="mt-4"
     />
   </DvOnboardingCardShell>
 </template>

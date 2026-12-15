@@ -1,18 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import DvToastStack from './DvToastStack.vue'
 import { useDaVinciToasts, type DaVinciToastInput } from '@/composables/useDaVinciToasts'
+import { overlayDocs } from '@/stories/decorators'
 
 const meta = {
   title: 'Product/Da Vinci/DvToastStack',
   component: DvToastStack,
   tags: ['autodocs'],
   parameters: {
-    layout: 'fullscreen',
     // The stack teleports to <body> and positions fixed at the bottom of the
-    // viewport — render docs examples in isolated iframes so each story shows
-    // its own queue (the toast state is a module singleton).
+    // viewport, so the story is the whole frame (a padded canvas frames only the
+    // button and leaves the toasts outside it), and docs examples render in
+    // isolated iframes so each story shows its own queue (the toast state is a
+    // module singleton).
+    canvas: 'full',
     docs: {
-      story: { inline: false, height: '260px' },
+      ...overlayDocs('260px').docs,
       description: {
         component: `
 ### Overview
@@ -76,7 +79,7 @@ function makeToastStory(seeds: DaVinciToastInput[]): Story {
         return { pushTransient }
       },
       template: `
-        <div>
+        <div class="pa-6">
           <v-btn color="primary" variant="tonal" class="text-none" @click="pushTransient">
             Push transient toast (4.2s)
           </v-btn>

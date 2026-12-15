@@ -278,8 +278,9 @@ function buildSub(item: HistoryConversation): string {
   padding-bottom: var(--mp-space-8);
 }
 
+/* One left edge with the header and the search pill (14): the highlighted row and the group label start there. */
 .dv-history__group {
-  padding: var(--mp-space-8) var(--mp-space-8);
+  padding: var(--mp-space-8) var(--mp-space-14);
 }
 
 .dv-history__label {
@@ -288,7 +289,7 @@ function buildSub(item: HistoryConversation): string {
   letter-spacing: var(--mp-letterSpacing-eyebrow);
   text-transform: uppercase;
   color: rgb(var(--v-theme-on-surface-variant));
-  padding: var(--mp-space-6) var(--mp-space-8) var(--mp-space-8);
+  padding: var(--mp-space-6) 0 var(--mp-space-8);
 }
 
 /* A row is two siblings: the select button (fills it) and the delete button. */
