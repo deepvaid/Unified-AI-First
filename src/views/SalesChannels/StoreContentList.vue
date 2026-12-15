@@ -10,7 +10,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 
 // Shared list view for store editor Pages and Blogs — the legacy sections are
@@ -215,7 +215,7 @@ function saveSeo() {
       @confirm="confirmDelete"
     />
 
-    <MpFormDrawer v-if="isBlog" v-model="seoDrawer" title="Blog SEO settings" subtitle="How your blog index appears in search results">
+    <MpDrawerWrapper v-if="isBlog" v-model="seoDrawer" title="Blog SEO settings" subtitle="How your blog index appears in search results">
       <MpFormGrid>
         <v-text-field v-model="seoForm.title" label="Title" counter="60" />
         <v-textarea v-model="seoForm.metaDescription" label="Meta description" rows="3" counter="160" />
@@ -224,7 +224,7 @@ function saveSeo() {
         <v-btn variant="text" class="text-none" @click="seoDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveSeo">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

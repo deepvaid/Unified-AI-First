@@ -6,7 +6,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useResponsiveTableHeaders, type ResponsiveHeader } from '@/composables/useResponsiveTableHeaders'
 import { useToast } from '@/composables/useToast'
@@ -176,7 +176,7 @@ function add() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer v-model="addOpen" title="Add support email" :subtitle="inbox.name" size="sm">
+    <MpDrawerWrapper v-model="addOpen" title="Add support email" :subtitle="inbox.name" size="sm">
       <MpFormGrid>
         <v-text-field
           v-model="form.name"
@@ -197,7 +197,7 @@ function add() {
         <v-btn variant="text" class="text-none" @click="addOpen = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canAdd" @click="add">Add and send link</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmRemove"

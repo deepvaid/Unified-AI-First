@@ -4,11 +4,11 @@
  * optional-fields / ISPs / performance-metrics pickers.
  *
  * GAP: there is no design-system grouped multi-select picker. This composes
- * MpFormDrawer as a feature-scoped stand-in — see docs/rebuild/GAPS.md §1 for the
+ * MpDrawerWrapper as a feature-scoped stand-in — see docs/rebuild/GAPS.md §1 for the
  * proposed MpFieldPicker spec.
  */
 import { computed, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 
@@ -72,7 +72,7 @@ function apply() {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" :title="title" :subtitle="subtitle" size="md">
+  <MpDrawerWrapper v-model="model" :title="title" :subtitle="subtitle" size="md">
     <v-text-field
       v-model="search"
       label="Search"
@@ -133,5 +133,5 @@ function apply() {
       <v-btn variant="text" class="text-none" @click="model = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="apply">Apply</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>

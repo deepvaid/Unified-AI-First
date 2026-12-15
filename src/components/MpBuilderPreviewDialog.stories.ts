@@ -23,7 +23,7 @@ overlay.
 "Preview" button unwired.
 
 **Don't use when:** the preview is a small inline artifact (use a card in the builder's own
-canvas), or the surface is a form (use \`MpFormDrawer\`).
+canvas), or the surface is a form (use \`MpDrawerWrapper\`).
 
 ### Usage
 \`\`\`html

@@ -9,7 +9,7 @@ import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import DvDocsAssistant from '@/components/copilot/DvDocsAssistant.vue'
 
@@ -119,9 +119,9 @@ function toggleSelect(id: string) {
     </MpPageHeader>
 
     <!-- Design-system Da Vinci: slide-in panel, launched from the header.
-         MpFormDrawer supplies the dialog semantics (focus trap, Escape, labelled
+         MpDrawerWrapper supplies the dialog semantics (focus trap, Escape, labelled
          header + close) the previous raw v-navigation-drawer lacked. -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="assistantOpen"
       title="Ask Da Vinci"
       subtitle="Answers from the design-system docs"
@@ -130,7 +130,7 @@ function toggleSelect(id: string) {
       <!-- A chat panel scrolls internally: undo the shell's flex-shrink:0 so the
            assistant fills the body instead of pushing it into scroll. -->
       <DvDocsAssistant style="flex: 1 1 auto; min-height: 0" />
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <div id="ds-section">
       <!-- ── Overview ─────────────────────────────────────────── -->
@@ -277,7 +277,7 @@ function toggleSelect(id: string) {
       <v-btn size="small" variant="text" color="error">Archive selected</v-btn>
     </MpFloatingBulkBar>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawerOpen"
       title="Token sync talking points"
       subtitle="Use this as your stakeholder script"
@@ -292,7 +292,7 @@ function toggleSelect(id: string) {
         <v-btn variant="text" @click="drawerOpen = false">Close</v-btn>
         <v-btn color="primary" prepend-icon="circle-check" @click="drawerOpen = false">Looks good</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

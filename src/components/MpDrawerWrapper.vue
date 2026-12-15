@@ -65,21 +65,21 @@ const { atTop, atBottom } = useScrollEdges(body)
       temporary
       scrim
       :persistent="guarded"
-      class="mp-form-drawer mp-float-drawer"
+      class="mp-drawer-wrapper mp-float-drawer"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="titleId"
       :aria-describedby="bodyId"
       @keydown="onKeydown"
     >
-      <div ref="panel" tabindex="-1" class="mp-form-drawer__panel d-flex flex-column h-100">
-      <div class="mp-form-drawer__header" :class="{ 'mp-form-drawer__header--stuck': !atTop }">
+      <div ref="panel" tabindex="-1" class="mp-drawer-wrapper__panel d-flex flex-column h-100">
+      <div class="mp-drawer-wrapper__header" :class="{ 'mp-drawer-wrapper__header--stuck': !atTop }">
         <!-- A real heading, not a styled div — parity with MpDialog and an anchor
              for the drawer's heading outline. h2: the page's h1 sits behind the
              overlay; sections inside the body start at h3. -->
-        <h2 :id="titleId" class="mp-form-drawer__title">{{ title }}</h2>
-        <div v-if="subtitle" class="mp-form-drawer__subtitle">{{ subtitle }}</div>
-        <div class="mp-form-drawer__header-actions">
+        <h2 :id="titleId" class="mp-drawer-wrapper__title">{{ title }}</h2>
+        <div v-if="subtitle" class="mp-drawer-wrapper__subtitle">{{ subtitle }}</div>
+        <div class="mp-drawer-wrapper__header-actions">
           <v-btn
             icon="x"
             variant="text"
@@ -92,14 +92,14 @@ const { atTop, atBottom } = useScrollEdges(body)
       </div>
       <v-divider />
 
-      <div ref="body" :id="bodyId" class="mp-form-drawer__body">
+      <div ref="body" :id="bodyId" class="mp-drawer-wrapper__body">
         <slot />
       </div>
 
       <template v-if="$slots.footer || $slots.footerStart">
         <v-divider />
-        <div class="mp-form-drawer__footer" :class="{ 'mp-form-drawer__footer--stuck': !atBottom }">
-          <div v-if="$slots.footerStart" class="mp-form-drawer__footer-start">
+        <div class="mp-drawer-wrapper__footer" :class="{ 'mp-drawer-wrapper__footer--stuck': !atBottom }">
+          <div v-if="$slots.footerStart" class="mp-drawer-wrapper__footer-start">
             <slot name="footerStart" />
           </div>
           <slot name="footer" />
@@ -122,7 +122,7 @@ const { atTop, atBottom } = useScrollEdges(body)
    margins then carve the 12px gutters — no hardcoded app-bar height needed, and
    it lands correctly whether or not the app bar is present.
    Retime the slide to the shared editorial motion tokens while we're here. */
-.mp-form-drawer.v-navigation-drawer {
+.mp-drawer-wrapper.v-navigation-drawer {
   height: auto !important;
   margin-top: var(--mp-space-12);
   margin-bottom: var(--mp-space-12);
@@ -140,12 +140,12 @@ const { atTop, atBottom } = useScrollEdges(body)
 /* Closed state lives in global.scss as .mp-float-drawer (shared with the copilot dock). */
 
 /* Clip the panel (and its scrolling body) to the rounded shell. */
-.mp-form-drawer :deep(.v-navigation-drawer__content) {
+.mp-drawer-wrapper :deep(.v-navigation-drawer__content) {
   border-radius: inherit;
   overflow: hidden;
 }
 
-.mp-form-drawer__panel {
+.mp-drawer-wrapper__panel {
   background: var(--surface-overlay);
 }
 
@@ -157,7 +157,7 @@ const { atTop, atBottom } = useScrollEdges(body)
    when the subtitle is absent, and a grid so the close button sits on the title's
    optical centre rather than on the heading block's. See MpDialog.vue for the
    full reasoning — the two shells are deliberately the same object here. */
-.mp-form-drawer__header {
+.mp-drawer-wrapper__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -171,17 +171,17 @@ const { atTop, atBottom } = useScrollEdges(body)
   z-index: 1;
 }
 
-.mp-form-drawer__title {
+.mp-drawer-wrapper__title {
   grid-row: 1;
   grid-column: 1;
 }
 
-.mp-form-drawer__subtitle {
+.mp-drawer-wrapper__subtitle {
   grid-row: 2;
   grid-column: 1;
 }
 
-.mp-form-drawer__header-actions {
+.mp-drawer-wrapper__header-actions {
   grid-row: 1;
   grid-column: 2;
   display: flex;
@@ -196,7 +196,7 @@ const { atTop, atBottom } = useScrollEdges(body)
    sizing used to come from `flex-grow-1 overflow-auto` utilities on the element,
    which mixed two mechanisms for one job (P1-13) and left the composable with no
    stable scroll container to observe. */
-.mp-form-drawer__body {
+.mp-drawer-wrapper__body {
   display: flex;
   flex-direction: column;
   gap: var(--mp-component-dialog-gap);
@@ -209,11 +209,11 @@ const { atTop, atBottom } = useScrollEdges(body)
 /* Same contract as MpDialog's body: a scrolling column must not compress its
    children, and a child with `overflow: hidden` would otherwise collapse to
    nothing rather than push the body into scroll. */
-.mp-form-drawer__body > :deep(*) {
+.mp-drawer-wrapper__body > :deep(*) {
   flex-shrink: 0;
 }
 
-.mp-form-drawer__footer {
+.mp-drawer-wrapper__footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -224,7 +224,7 @@ const { atTop, atBottom } = useScrollEdges(body)
   z-index: 1;
 }
 
-.mp-form-drawer__footer-start {
+.mp-drawer-wrapper__footer-start {
   display: flex;
   align-items: center;
   gap: var(--mp-component-dialog-footerGap);
@@ -232,17 +232,17 @@ const { atTop, atBottom } = useScrollEdges(body)
 }
 
 /* Scroll affordance, shared with MpDialog (P6-2). */
-.mp-form-drawer__header--stuck {
+.mp-drawer-wrapper__header--stuck {
   box-shadow: var(--mp-shadow-sm);
 }
 
-.mp-form-drawer__footer--stuck {
+.mp-drawer-wrapper__footer--stuck {
   box-shadow: var(--mp-shadow-scrollUp);
 }
 
 /* 16, not 18: a drawer title and a modal title are the same object seen from two
    sides, and the system had grown three overlay title sizes (P6-1). */
-.mp-form-drawer__title {
+.mp-drawer-wrapper__title {
   margin: 0;
   font-size: var(--mp-fontSize-16);
   font-weight: var(--mp-fontWeight-bold);
@@ -250,7 +250,7 @@ const { atTop, atBottom } = useScrollEdges(body)
   line-height: var(--mp-lineHeight-snug);
 }
 
-.mp-form-drawer__subtitle {
+.mp-drawer-wrapper__subtitle {
   margin-top: var(--mp-space-2);
   font-size: var(--mp-fontSize-13);
   color: var(--muted);
@@ -260,13 +260,13 @@ const { atTop, atBottom } = useScrollEdges(body)
 /* Full-bleed sheet on small viewports: drop the gutters + radius and clamp the
    width so the 480 default can't overflow a 375px screen. */
 @media (max-width: $mp-layout-breakpointCompact) {
-  .mp-form-drawer__header,
-  .mp-form-drawer__body,
-  .mp-form-drawer__footer {
+  .mp-drawer-wrapper__header,
+  .mp-drawer-wrapper__body,
+  .mp-drawer-wrapper__footer {
     padding: var(--mp-component-dialog-paddingCompact);
   }
 
-  .mp-form-drawer.v-navigation-drawer {
+  .mp-drawer-wrapper.v-navigation-drawer {
     margin: 0;
     width: 100vw !important;
     max-width: 100vw !important;

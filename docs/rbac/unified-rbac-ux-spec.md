@@ -151,7 +151,7 @@ Per §5 plus: "Preview as" toggle in the header demonstrating the standardized 4
 
 ## 8. Reusable frontend patterns & components
 
-**Reused unchanged** (no duplicates created): `MpPageHeader`, `MpFilterTabs`, `MpDataTableToolbar`, `MpTableSkeleton`, `MpEmptyState`, `MpErrorState`, `MpFloatingBulkBar`, `MpRowActionsMenu`, `MpConfirmDialog`, `MpFormDrawer`, `MpStatusChip`, `SettingsSection`, `useInitialLoad`, `useResponsiveTableHeaders`, `useRelativeTime`. The whole console follows the canonical data-table recipe (see `AllContacts.vue`).
+**Reused unchanged** (no duplicates created): `MpPageHeader`, `MpFilterTabs`, `MpDataTableToolbar`, `MpTableSkeleton`, `MpEmptyState`, `MpErrorState`, `MpFloatingBulkBar`, `MpRowActionsMenu`, `MpConfirmDialog`, `MpDrawerWrapper`, `MpStatusChip`, `SettingsSection`, `useInitialLoad`, `useResponsiveTableHeaders`, `useRelativeTime`. The whole console follows the canonical data-table recipe (see `AllContacts.vue`).
 
 **Extended**: `MpStatusChip` general map gains `invited: warning`, `deactivated: neutral`. `SettingsItem` gains optional `match: string[]` for detail-page highlighting.
 
@@ -166,7 +166,7 @@ Per §5 plus: "Preview as" toggle in the header demonstrating the standardized 4
 
 - Settings shell stacks the sidebar above content below 900px (existing behavior).
 - Tables use column-priority hiding via `hideBelow` (`md`: Products/Actor; `lg`: Last active/Permissions/Target) plus the manual column menu; tabs gain overflow arrows; the table scrolls horizontally inside its card as last resort.
-- Drawers (480–560px) become effectively full-width on mobile (existing `MpFormDrawer` behavior); the matrix module grid collapses from multi-column to single column via `auto-fill/minmax`.
+- Drawers (480–560px) become effectively full-width on mobile (existing `MpDrawerWrapper` behavior); the matrix module grid collapses from multi-column to single column via `auto-fill/minmax`.
 - Chips are capped (2 + "+N") and cells `text-no-wrap`, so the 980px settings column never wraps rows.
 
 ## 10. Accessibility
@@ -174,7 +174,7 @@ Per §5 plus: "Preview as" toggle in the header demonstrating the standardized 4
 - **Structure**: one h-level page title per page (`MpPageHeader level=2`), section headings in cards, `aria-current` on tabs, `controlsId` wiring tabs → table container.
 - **Names**: every icon-only control is labelled — kebabs ("Actions for {name}"), matrix checkboxes ("{permission} — {module}"), tri-state module toggles ("Grant all {module} permissions"), product dots (`role="img"` + product label), preview toggle.
 - **State not by colour alone**: status chips carry text; locked groups show a lock icon *and* a sentence; conflicts are icon + text; readonly matrix uses distinct icons, not just colour.
-- **Keyboard**: `MpFormDrawer` provides focus trap + Esc; dialogs are Vuetify-native; matrix and picker are plain checkboxes (native toggling); row click has an interactive-element guard so inline controls don't trigger navigation; visible `:focus-visible` styles on custom link-buttons.
+- **Keyboard**: `MpDrawerWrapper` provides focus trap + Esc; dialogs are Vuetify-native; matrix and picker are plain checkboxes (native toggling); row click has an interactive-element guard so inline controls don't trigger navigation; visible `:focus-visible` styles on custom link-buttons.
 - **Announcements**: `MpErrorState` uses `role="alert"`; blocking validation uses alerts adjacent to the control; snackbars confirm every mutation.
 
 ## 11. Technical considerations for implementation

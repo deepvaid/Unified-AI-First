@@ -6,7 +6,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -274,7 +274,7 @@ function confirmDelete() {
       @confirm="confirmDelete"
     />
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editing ? 'Edit rule' : 'New rule'"
       :subtitle="store.activeStore.domain" size="lg"
@@ -411,7 +411,7 @@ function confirmDelete() {
           {{ editing ? 'Save rule' : 'Create rule' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

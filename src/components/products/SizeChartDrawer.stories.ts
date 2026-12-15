@@ -27,7 +27,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-Creates or edits a size chart on Products › Size charts. An \`MpFormDrawer\` (lg) with the chart's
+Creates or edits a size chart on Products › Size charts. An \`MpDrawerWrapper\` (lg) with the chart's
 name, store and unit, its measurements as a \`SizeChartTable\`, the fit note and how-to-measure
 lines the size guide shows with it, and (when editing) the products that use it, each linking to
 its page.
@@ -100,7 +100,7 @@ export const Problems: Story = {
   args: { chart: emptySizeChart('northfold-demo'), usedBy: [] },
   play: async () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
-    const save = [...document.querySelectorAll<HTMLButtonElement>('.mp-form-drawer button')].find((b) => b.textContent?.trim() === 'Create chart')
+    const save = [...document.querySelectorAll<HTMLButtonElement>('.mp-drawer-wrapper button')].find((b) => b.textContent?.trim() === 'Create chart')
     save?.click()
   },
 }

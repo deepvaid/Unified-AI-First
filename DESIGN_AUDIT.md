@@ -5316,3 +5316,63 @@ into, the demo controls; light and dark) are pixel-identical before and after.
   recorded as a gap in `MpSearchBar`'s docs.
 - **Map:** `header` is `MpHeader`; `search-bar` is matched on `MpSearchBar`; `user-menu` is
   `MpUserDropdown` with measured parts.
+
+## Renamed: MpFormDrawer → MpDrawerWrapper — 2026-12-15
+
+Phase 4 of the Transitional work. LiquidSky asked for the drawer to carry one name in both
+Storybooks, and "form" undersold it: the same frame holds filters and folder management.
+
+- **Component:** `src/components/MpFormDrawer.vue` → `MpDrawerWrapper.vue` (and its stories file).
+  The API is unchanged: `title`, `subtitle`, `size`, `guarded`, `v-model`, `close`, the three slots.
+- **Story title and ids:** `Molecules/MpFormDrawer` → `Molecules/MpDrawerWrapper`;
+  `molecules-mpformdrawer--*` → `molecules-mpdrawerwrapper--*`. A link to an old story id no longer opens.
+- **CSS classes:** `.mp-form-drawer*` → `.mp-drawer-wrapper*` (the component, `global.scss`, the
+  film scripts `subscriptions.mjs` and `whats-new.mjs`, four stories, the LiquidSky map).
+- **Every use:** 131 files, 555 replacements, across `src/`, `scripts/`, `design-kit/`, `.cursor/`,
+  `figma.config.ts`, `scripts/verify-setup.sh` and the reference docs (`CLAUDE.md`, `AGENTS.md`,
+  `docs/design-system*.md` and the playbooks).
+- **Not renamed, on purpose:** dated records keep the name the component had when they were written
+  (the earlier sections of this file, `CHANGES.md`, `GAPS.md`, `POLISH-AUDIT.md`, the audits and
+  trackers under `docs/`, `docs/rebuild/**`). **Wherever one of them says `MpFormDrawer`, it means
+  `MpDrawerWrapper`.** The page archetype "form drawer" (`/templates/form-drawer`,
+  `TemplateFormDrawerPage.vue`) is the name of a pattern, not of the component, and stays.
+- `MpDialog` and `MpConfirmDialog` keep their names (decided 2026-12-14); LiquidSky's
+  `MpDialogWrapper` and `MpConfirmationDialog` are bridged by the map.
+- `public/qa-reference/` re-exported for the new story ids.
+
+## Three Transitional designs: alert modal, tree dropdown, grid table — 2026-12-15
+
+Phase 5, the last of the work for LiquidSky's December gap list. Each is something the current
+app has and future Maropost does not, so each lives in `src/components/transitional/`.
+
+- **New `MpAlertModal`.** A notice with one call to action: the tone's icon, title, a line under
+  it, a message, and a confirm button beside Dismiss. It composes `MpDialog` (the card, header band
+  and footer are the dialog's) and adds `tone` (the feedback-severity vocabulary), `position`
+  (centre or a corner) and `scrim`. With no scrim the page stays usable: a click outside does not
+  close it, focus is not held, the page scrolls. No new tokens.
+- **New `MpTreeDropdown`.** A `v-autocomplete` whose list is a tree. Row: an arrow that opens the
+  children (a leaf keeps its space), a checkbox with `multiple`, the name, a muted child count.
+  With `multiple` the value is the chosen leaves; a branch is checked, half-checked or empty from
+  its leaves and choosing it chooses them all. `selectAll` adds a pinned first row; `maxChips`
+  cuts the chips to "+N more"; `leafOnly` and `showPath` as named. Search lists matches from every
+  level with their branches. New tokens `component.tree.{indent, toggleSize}`.
+- **New `MpGridTable`.** A table whose cells are fields. Header and row line are the Data Table's;
+  the grid adds a line between columns, cells `control.height` tall whose field fills them, and a
+  2px focus ring on the cell's edge. Column types text, number, currency and boolean; read-only
+  columns; prefix and suffix. A change is kept on leaving the cell and emitted as `change`; Undo
+  and Redo step through changes; search narrows rows; arrow keys and Enter move between cells;
+  a number column refuses anything else. New tokens `component.grid.{cellPaddingInline, columnMinWidth}`.
+- **Decided while building:**
+  - The grid is modelled on the sandbox's size-chart table (every cell always a field), not on
+    click-to-edit, so there is one state per cell and the keyboard works without a mode.
+  - The tree's Select all is pinned, because the menu opens scrolled to the first chosen value.
+  - A currency sign sits at the start of its cell and the figure at the end, as in a ledger.
+- **Left out, and said so in each component's docs:** the grid's first column is not pinned and it
+  has no column filter; the tree has no async loading, paging or "create new" row, and the left and
+  right arrow keys do not open a branch; the alert modal with no scrim does not close on Escape.
+- **Map:** `alert-modal`, `tree-dropdown` and `grid-table` were partial with "no dedicated design";
+  all three are matched and carry `transitional`. `QA_BUILD_ONLY` is empty and the
+  `NO_DEDICATED_DESIGN` marker is gone. The LiquidSky page's table is renamed "The December 2026
+  gap list"; every row is Ready.
+- **Still without a design** (not on the gap list): `MpAppsDropdown`, `MpTimezone`, the folder
+  tree, the value-display helpers and expansion panels.

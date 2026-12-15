@@ -13,7 +13,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -675,7 +675,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
     </div>
 
     <!-- ── Edit Contact Drawer ────────────────────────────────────────────── -->
-    <MpFormDrawer v-model="editDrawer" title="Edit Contact" subtitle="Update contact information">
+    <MpDrawerWrapper v-model="editDrawer" title="Edit Contact" subtitle="Update contact information">
       <MpFormGrid :cols="2">
         <v-text-field v-model="editForm.firstName" label="First Name" />
         <v-text-field v-model="editForm.lastName" label="Last Name" />
@@ -687,7 +687,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
         <v-btn variant="text" class="text-none" @click="editDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveEdit">Save Changes</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Delete confirmation -->
     <MpConfirmDialog

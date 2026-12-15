@@ -80,7 +80,7 @@ The same report, rendered: https://future.maropost.com/bkm-health-requirements.h
 **Building**
 
 - **Admin screens follow the design system exactly.** That means:
-  - `Mp*` components and tokens only; no raw `v-dialog`; forms in `MpFormDrawer` or `MpDialog`;
+  - `Mp*` components and tokens only; no raw `v-dialog`; forms in `MpDrawerWrapper` or `MpDialog`;
   - list pages use `MpPageHeader` → `MpFilterTabs` → card with `MpDataTableToolbar` + `v-data-table` + `MpEmptyState`;
   - statuses use `MpStatusChip`. Add a new `type` (for example `subscription`) rather than hand-rolling chips;
   - icons are Lucide names;
@@ -174,7 +174,7 @@ These are settled. Do not reopen them in a slice; if one blocks you, stop and as
 | Sales channels | `src/stores/useSalesChannels.ts` (seeds: `max-test-store`, `neelam-store`, `pos-store`) |
 | Settings | `src/components/settings/settingsMenu.ts`, `src/views/Settings/pages/*` (`PrivacyConsentPage.vue` and `TrackingAnalyticsPage.vue` are placeholders) |
 | Admin navigation | `src/components/layout/AppSidebar.vue` |
-| Shared admin parts | `MpWizardShell`, `MpFormDrawer`, `MpDialog`, `MpDataTableToolbar`, `MpStatusChip`, `MpEmptyState`, `MpOptionCard`, `MpSegmentedControl`, `MpRichTextArea`, `MpListRow` (all in `src/components/`) |
+| Shared admin parts | `MpWizardShell`, `MpDrawerWrapper`, `MpDialog`, `MpDataTableToolbar`, `MpStatusChip`, `MpEmptyState`, `MpOptionCard`, `MpSegmentedControl`, `MpRichTextArea`, `MpListRow` (all in `src/components/`) |
 | Stories | `src/stories/storyTemplate.ts`, `fixtures.ts`, `decorators.ts`. Store Builder stories live under `Product/Sales Channels/…` |
 | Domain-module pattern | `src/maropay/` + `tests/maropay/` + `npm run test:maropay` |
 
@@ -419,7 +419,7 @@ and a story. Where a section fits a Da Vinci phrasing, add it to `useThemeGenera
   - price per delivery for a variant;
   - first and next charge dates;
   - a rounding rule for display.
-- **Admin:** Commerce › Subscriptions › Plans (list, plus create and edit in `MpFormDrawer`), and a "Purchase options" card in the product editor to attach plans to products and variants.
+- **Admin:** Commerce › Subscriptions › Plans (list, plus create and edit in `MpDrawerWrapper`), and a "Purchase options" card in the product editor to attach plans to products and variants.
 - **Storefront:**
   - the purchase-options block shows option cards with plan name, savings badge, price per delivery and a benefit list, and has a default-selection setting;
   - cart lines show the plan and the delivery interval;

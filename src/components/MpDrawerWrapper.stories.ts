@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
-import MpFormDrawer from './MpFormDrawer.vue'
+import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import MpFormGrid from './MpFormGrid.vue'
 import MpFormSection from './MpFormSection.vue'
 import MpFormField from './MpFormField.vue'
@@ -10,15 +10,18 @@ import { liquidskyDocs } from '@/stories/storyTemplate'
 import { overlayDocs } from '@/stories/decorators'
 
 const meta = {
-  title: 'Molecules/MpFormDrawer',
-  component: MpFormDrawer,
+  title: 'Molecules/MpDrawerWrapper',
+  component: MpDrawerWrapper,
   tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: liquidskyDocs('molecules-mpformdrawer') + `
+        component: liquidskyDocs('molecules-mpdrawerwrapper') + `
 ### Overview
-\`MpFormDrawer\` is the right-side drawer used for every create/edit form (\`size="md"\`, 480px, by default). It's a
+\`MpDrawerWrapper\` is the right-side drawer: the frame (header, scrolling body, pinned footer) that
+the app puts a create or edit form, a set of filters or a list to manage into. It was \`MpFormDrawer\`
+until December 2026 and takes LiquidSky's name, so the component is called the same in both
+libraries. \`size="md"\` (480px) is the default. It's a
 floating rounded shell: \`--mp-component-dialog-radius\` (16px) on all corners, a 1px
 \`--mp-border-subtle\` border, and a soft \`--mp-shadow-md\`, inset 12px from the top/right/bottom
 viewport edges (\`height: auto\` overrides Vuetify's inline top/bottom positioning). Content is
@@ -36,14 +39,14 @@ the panel on open, Tab is trapped inside, Escape closes, and focus returns to th
 ### Usage
 \`\`\`html
 <v-btn color="primary" @click="drawer = true">New segment</v-btn>
-<MpFormDrawer v-model="drawer" title="New segment" subtitle="Define who belongs">
+<MpDrawerWrapper v-model="drawer" title="New segment" subtitle="Define who belongs">
   <v-text-field label="Name" />
   <v-select label="Source list" :items="lists" />
   <template #footer>
     <v-btn variant="text" @click="drawer = false">Cancel</v-btn>
     <v-btn color="primary" variant="flat" @click="save">Save</v-btn>
   </template>
-</MpFormDrawer>
+</MpDrawerWrapper>
 \`\`\`
 
 ### 🟢 Do's
@@ -116,12 +119,12 @@ short-body variant of this component with two conventions:
     footerStart: { control: false, description: 'Slot — left-aligned footer zone (a "Back" step, a "Clear all"), held away from the primary pair by the shell.', table: { category: 'slots' } },
     close: { control: false, description: 'Event — emitted instead of closing when `guarded` is set.', table: { category: 'events' } },
   },
-} satisfies Meta<typeof MpFormDrawer>
+} satisfies Meta<typeof MpDrawerWrapper>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-const components = { MpFormDrawer, MpFormGrid, MpFormSection, MpFormField, MpAlert, MpStatusChip }
+const components = { MpDrawerWrapper, MpFormGrid, MpFormSection, MpFormField, MpAlert, MpStatusChip }
 
 /**
  * Open state that starts from the `modelValue` control and follows it, so a drawer can be closed
@@ -145,7 +148,7 @@ export const Default: Story = {
     template: `
       <div>
         <v-btn variant="outlined" prepend-icon="panel-right" @click="open = true">Edit widget</v-btn>
-        <MpFormDrawer v-bind="args" v-model="open">
+        <MpDrawerWrapper v-bind="args" v-model="open">
           <MpFormGrid>
             <v-text-field label="Title" model-value="Revenue Share (Top 10)" />
             <v-select label="Chart type" :items="['Bar', 'Line', 'Pie', 'Table', 'KPI']" model-value="Bar" />
@@ -159,7 +162,7 @@ export const Default: Story = {
             <v-btn variant="text" @click="open = false">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="open = false">Save changes</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -180,21 +183,21 @@ export const Variants: Story = {
         <v-btn variant="outlined" @click="which = 'footer'">With footer</v-btn>
         <v-btn variant="outlined" @click="which = 'nofooter'">No footer</v-btn>
 
-        <MpFormDrawer :model-value="which === 'footer'" title="New segment" subtitle="Contacts matching these rules" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'footer'" title="New segment" subtitle="Contacts matching these rules" @update:model-value="which = ''">
           <v-text-field label="Segment name" />
           <v-select label="Match" :items="['All rules', 'Any rule']" />
           <template #footer>
             <v-btn variant="text" @click="which = ''">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="which = ''">Create segment</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'nofooter'" title="Contact details" subtitle="Read only" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'nofooter'" title="Contact details" subtitle="Read only" @update:model-value="which = ''">
           <dl class="mp-label-value">
             <div><dt>Email</dt><dd>james.anderson@example.com</dd></div>
             <div><dt>Lifetime value</dt><dd>$4,180.00</dd></div>
           </dl>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -219,21 +222,21 @@ export const Sizes: Story = {
         <v-btn variant="outlined" @click="which = 'md'">md — 480</v-btn>
         <v-btn variant="outlined" @click="which = 'lg'">lg — 640</v-btn>
 
-        <MpFormDrawer :model-value="which === 'sm'" size="sm" title="sm — 440px" subtitle="A single-column form with a few fields" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'sm'" size="sm" title="sm — 440px" subtitle="A single-column form with a few fields" @update:model-value="which = ''">
           <MpFormGrid>
             <v-text-field label="Tag name" />
             <v-select label="Colour" :items="['Grey', 'Blue', 'Green']" model-value="Blue" />
           </MpFormGrid>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'md'" title="md — 480px" subtitle="The default" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'md'" title="md — 480px" subtitle="The default" @update:model-value="which = ''">
           <MpFormGrid>
             <v-text-field label="Segment name" />
             <v-select label="Match" :items="['All rules', 'Any rule']" model-value="All rules" />
           </MpFormGrid>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'lg'" size="lg" title="lg — 640px" subtitle="For genuinely two-column forms" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'lg'" size="lg" title="lg — 640px" subtitle="For genuinely two-column forms" @update:model-value="which = ''">
           <MpFormGrid :cols="2">
             <v-text-field label="Zone name" model-value="Domestic" />
             <v-select label="Carrier" :items="['Auspost', 'DHL', 'FedEx']" model-value="Auspost" />
@@ -241,7 +244,7 @@ export const Sizes: Story = {
             <v-text-field label="Per kg" prefix="$" model-value="1.20" />
             <v-select label="Fallback zone" class="mp-form-grid__full" :items="['None', 'International']" model-value="None" />
           </MpFormGrid>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -267,14 +270,14 @@ export const States: Story = {
         <v-btn variant="outlined" @click="which = 'scroll'">Scrolling body</v-btn>
         <v-btn variant="outlined" @click="which = 'guarded'">Guarded</v-btn>
 
-        <MpFormDrawer :model-value="which === 'rest'" title="New segment" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'rest'" title="New segment" @update:model-value="which = ''">
           <v-text-field label="Segment name" />
           <template #footer>
             <v-btn color="primary" variant="flat" @click="which = ''">Create</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'error'" title="New segment" subtitle="Define who belongs" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'error'" title="New segment" subtitle="Define who belongs" @update:model-value="which = ''">
           <MpAlert tone="error">2 fields need attention before this segment can be saved.</MpAlert>
           <MpFormGrid>
             <v-text-field label="Segment name *" model-value="" error-messages="A segment name is required." />
@@ -285,9 +288,9 @@ export const States: Story = {
             <v-btn variant="text" @click="which = ''">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="which = ''">Create segment</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'busy'" title="New data source" subtitle="Connect a workspace data source" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'busy'" title="New data source" subtitle="Connect a workspace data source" @update:model-value="which = ''">
           <MpFormGrid>
             <v-text-field label="Name" model-value="Marketing Cloud - production" disabled />
             <v-select label="Type" :items="['Marketing Cloud', 'Commerce Cloud', 'Service Cloud']" model-value="Marketing Cloud" disabled />
@@ -297,17 +300,17 @@ export const States: Story = {
             <v-btn variant="text" disabled>Cancel</v-btn>
             <v-btn color="primary" variant="flat" loading>Connecting…</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer :model-value="which === 'scroll'" title="Edit product" subtitle="SV-2200 Commuter Scooter" @update:model-value="which = ''">
+        <MpDrawerWrapper :model-value="which === 'scroll'" title="Edit product" subtitle="SV-2200 Commuter Scooter" @update:model-value="which = ''">
           <v-text-field v-for="n in rows" :key="n" :label="'Field ' + n" />
           <template #footer>
             <v-btn variant="text" @click="which = ''">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="which = ''">Save changes</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
 
-        <MpFormDrawer
+        <MpDrawerWrapper
           :model-value="which === 'guarded'"
           guarded
           title="Edit segment"
@@ -320,7 +323,7 @@ export const States: Story = {
             <v-btn variant="text" @click="which = ''; guardNote = ''">Discard</v-btn>
             <v-btn color="primary" variant="flat" @click="which = ''; guardNote = ''">Save</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -347,7 +350,7 @@ export const FilterDrawer: Story = {
     template: `
       <div>
         <v-btn variant="outlined" prepend-icon="filter" @click="open = true">Filters</v-btn>
-        <MpFormDrawer v-bind="args" v-model="open">
+        <MpDrawerWrapper v-bind="args" v-model="open">
           <MpFormGrid>
             <v-select
               label="Order status"
@@ -377,7 +380,7 @@ export const FilterDrawer: Story = {
           <template #footer>
             <v-btn variant="flat" color="primary" @click="open = false">Done</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -413,7 +416,7 @@ export const TwoColumnWithTrailingRow: Story = {
     template: `
       <div>
         <v-btn variant="outlined" prepend-icon="panel-right" @click="open = true">Open gift card form</v-btn>
-        <MpFormDrawer v-bind="args" v-model="open">
+        <MpDrawerWrapper v-bind="args" v-model="open">
           <MpFormSection title="General" />
           <MpFormGrid :cols="2">
             <v-text-field label="Product name *" model-value="Northwind gift card" class="mp-form-grid__full" />
@@ -446,7 +449,7 @@ export const TwoColumnWithTrailingRow: Story = {
             <v-btn variant="text" @click="open = false">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="open = false">Save gift card</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -473,7 +476,7 @@ export const InContextCreateSegment: Story = {
     template: `
       <div>
         <v-btn variant="flat" color="primary" prepend-icon="plus" @click="open = true">New segment</v-btn>
-        <MpFormDrawer v-model="open" title="New segment" subtitle="Contacts matching these rules, refreshed hourly">
+        <MpDrawerWrapper v-model="open" title="New segment" subtitle="Contacts matching these rules, refreshed hourly">
           <v-text-field v-model="name" label="Segment name" />
           <v-select v-model="match" label="Contacts must match" :items="['All rules', 'Any rule']" />
 
@@ -501,7 +504,7 @@ export const InContextCreateSegment: Story = {
             <v-btn variant="text" @click="open = false">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="open = false">Create segment</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),
@@ -529,7 +532,7 @@ export const Mobile375: Story = {
     template: `
       <div>
         <v-btn variant="outlined" prepend-icon="panel-right" @click="open = true">New segment</v-btn>
-        <MpFormDrawer v-bind="args" v-model="open">
+        <MpDrawerWrapper v-bind="args" v-model="open">
           <MpFormGrid>
             <v-text-field label="Name" placeholder="VIP repeat buyers" />
             <v-select label="Source list" :items="['Newsletter', 'VIP Circle', 'Win-Back']" model-value="Newsletter" />
@@ -540,7 +543,7 @@ export const Mobile375: Story = {
             <v-btn variant="text" @click="open = false">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="open = false">Save</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),

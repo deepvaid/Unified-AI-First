@@ -7,7 +7,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -397,7 +397,7 @@ function save() {
     </div>
 
     <!-- Add custom field -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="addFieldOpen"
       title="Add custom field"
       subtitle="Custom fields store extra data against every contact in this account."
@@ -445,7 +445,7 @@ function save() {
         <v-btn variant="text" class="text-none" @click="addFieldOpen = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveField">Add field</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmLeave"

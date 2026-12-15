@@ -5,7 +5,7 @@ import { useDisplay } from 'vuetify'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -816,7 +816,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
     </div>
 
     <!-- Edit Ticket Details drawer -->
-    <MpFormDrawer v-model="editDrawer" title="Edit ticket details" :subtitle="ticket.number" guarded>
+    <MpDrawerWrapper v-model="editDrawer" title="Edit ticket details" :subtitle="ticket.number" guarded>
       <MpFormGrid>
         <v-text-field v-model="editForm.subject" label="Subject *"></v-text-field>
         <v-textarea v-model="editForm.description" label="Description *" rows="5"></v-textarea>
@@ -837,7 +837,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         <v-btn color="primary" variant="flat" class="text-none"
           :disabled="!editForm.subject.trim() || !editForm.description.trim()" @click="saveDetails">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Contact edit (Customer Info pencil) -->
     <MpDialog v-model="contactDialog" title="Edit contact" size="sm">

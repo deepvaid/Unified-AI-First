@@ -9,7 +9,7 @@
 // confirmation. Relabelled "Restore defaults" and gated behind a confirm here
 // (approved copy change, logged in IMPROVEMENTS.md).
 import { computed, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -102,7 +102,7 @@ async function submit() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="model"
     title="Groups"
     subtitle="Rename the five RFM groups to match the language your team uses."
@@ -153,7 +153,7 @@ async function submit() {
         Save
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"

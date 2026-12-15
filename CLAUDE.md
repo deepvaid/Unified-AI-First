@@ -55,7 +55,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── chatbot/           ← ChatbotSiteCrawl — the Knowledge base's website source: find pages, pick, extract (Product/Chatbot story)
 │   │   ├── marketplace/       ← MarketplaceConnectionCard and MarketplaceActivityFeed, a marketplace channel's connection and sync activity (Product/Marketplace stories)
 │   │   ├── merchandising/     ← MerchProductCard
-│   │   ├── transitional/      ← Components only the current live app needs (Storybook › Transitional): MpBreadcrumb. Nothing outside this folder imports from it (`npm run transitional:check`)
+│   │   ├── transitional/      ← Components only the current live app needs (Storybook › Transitional): MpBreadcrumb, MpAlertModal, MpTreeDropdown, MpGridTable, and recipe stories. Nothing outside this folder imports from it (`npm run transitional:check`)
 │   │   ├── products/          ← ProductMediaField — a product's pictures on the product forms; SwatchHexField, VariantGrid and ProductSizeGuideCard (a product's colours, variants and size chart); SizeChartTable and SizeChartDrawer (Products › Size charts); VehicleFitmentCard and VehicleFitmentDrawer (the vehicles an auto part fits) (Product/Products stories)
 │   │   └── settings/          ← SettingsSection, SettingsPlaceholder, settingsMenu (rail = MpSectionRail)
 │   ├── business/              ← The demo business, stated once — pure TS, node:test-importable: Scooter Village's size (`profile.ts`), its 40 products (`catalogue.ts`), 60 days of web orders (`orders.ts`) and in-store sales (`storeSales.ts`), its 54,000 contacts (`contacts.ts`), what a product costs the shop (`cost` in `catalogue.ts`, on 33 of the 40), its ad spend and shipping cost per order (`profile.ts`), where each order came from (`attribution.ts`), storefront visits (`traffic.ts`) and the monthly series (`series.ts`). Stores build their rows from these; no page types in a total
@@ -144,7 +144,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ### Forms & selection
 
-- **MpFormDrawer** — `title`, `subtitle?`, `size?` ('sm'|'md'|'lg' → 440/480/640), `guarded?` · model `v-model` · emits `close` · slots default, `#footer`, `#footerStart`. Right-side drawer for create/edit forms. Never `v-dialog` for forms. Shares MpDialog's header/body/footer contract exactly.
+- **MpDrawerWrapper** — `title`, `subtitle?`, `size?` ('sm'|'md'|'lg' → 440/480/640), `guarded?` · model `v-model` · emits `close` · slots default, `#footer`, `#footerStart`. **The one drawer frame** (it was `MpFormDrawer` until 2026-12-15; LiquidSky's name, because it also holds filters and folder management, not only forms). Right-side drawer for create/edit forms. Never `v-dialog` for forms. Shares MpDialog's header/body/footer contract exactly.
 - **MpFormGrid** — `cols?` (1|2) · slot default. **The one form layout container.** Its gap *is* the field rhythm (`component.field.groupGap`); child classes `mp-form-grid__full` (span both columns) and `mp-form-grid__trailing` (field + trailing icon button in its own fixed `control.height` track, so the input's right edge still lands on the form's right edge). A field never sets its own margin.
 - **MpFormSection** — `title`, `description?`, `required?`, `headingLevel?` (3). **The one in-form section heading** ("GENERAL", "EXPIRATION DATE"). Owns the space above and below itself via `component.field.sectionGap`. Replaced seven hand-rolled patterns.
 - **MpFormField** — `label`, `required?`, `hint?`, `error?` · slot default exposes `{ labelId, descriptionId }`. Label + hint/error + aria for **composite** controls only (chip groups, radio groups, tile pickers). **Never wrap a Vuetify input** — those own their own label via the `label` prop, which renders as an identical static top label.
@@ -156,7 +156,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 - **MpFilterButton** — `count?` (applied filters; 0 = no badge), `label?` ('Filter'), `icon?` (string|false), `appendIcon?` (`chevron-down` when it opens a menu). The Filter button on its own: outlined, `control.height`, count badge, the count in its accessible name. Opens nothing itself; attrs fall through to the button. `MpDataTableToolbar` composes it for its drawer button and quick-filter pill, so **use it directly only outside a table toolbar** (Service inbox header).
 - **MpSplitButton** — `label`, `icon?`, `items` ({ key, title, subtitle?, icon?, disabled?, danger?, divider?, to? }[]), `emphasis?` ('default' outlined | 'prominent' primary), `disabled?`, `menuLabel?` · emits `select` (key). A button with a chevron that opens a short list of actions ("New product ▾" → product, kit). One hit target; no items = disabled. **Never hand-roll the v-menu + v-btn + v-list trio for a page action.** Row actions stay `MpRowActionsMenu`.
 - **MpStatusToggle** — `status` ('Active'|'Paused'|'Draft') · emits `toggle`. Status switch + label cell; disabled on Draft.
-- **MpManageFoldersDrawer** — `scope`, `counts?` · emits `deleted`. Folder CRUD drawer (composes MpFormDrawer).
+- **MpManageFoldersDrawer** — `scope`, `counts?` · emits `deleted`. Folder CRUD drawer (composes MpDrawerWrapper).
 - **MpMoveToFolderDialog** — `scope`, `currentFolderId`, `itemLabel?` · emits `move`. Move-to-folder form dialog.
 
 ### Navigation
@@ -184,6 +184,10 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 - **`src/components/transitional/`** — designed so LiquidSky can put the Marobase look on the current live app; **never used in a sandbox page or by another component** (see *Story hierarchy › Transitional*).
 - **MpBreadcrumb** — `items` ({ title, to?, href?, disabled? }[]; the last is the current page, never a link), `ellipsis?` (cut long levels, one line), `ariaLabel?`. A trail of links above the page title, in the eyebrow's type with a chevron between levels, on `component.breadcrumb.*`. Future Maropost uses `MpPageHeader`'s `eyebrow` and `backTo` instead.
+- **MpAlertModal** — `title`, `subtitle?`, `description?` (or default slot), `tone?` ('info'|'success'|'warning'|'error'), `icon?` (string|false), `position?` ('center'|'top-start'|'top-end'|'bottom-start'|'bottom-end', default bottom-end), `scrim?` (default: only in the centre), `size?` ('sm'|'md'), `confirmLabel?`, `cancelLabel?` ('Dismiss'; '' hides it) · model `v-model` · emits `confirm`, `cancel`. A notice with one call to action; composes `MpDialog`. With no scrim the page behind stays usable. Future Maropost uses `MpAlert`, `MpBanner`, a toast or `MpConfirmDialog`.
+- **MpTreeDropdown** — `items` ({ id, title, children? }[]), `label`, `multiple?`, `leafOnly?`, `selectAll?`, `maxChips?`, `showPath?`, `placeholder?` · model `v-model` (one id, or with `multiple` the chosen leaf ids). A `v-autocomplete` whose list is a tree: arrow, checkbox, name, muted child count, levels stepping in by `component.tree.indent`; choosing a branch chooses its leaves; Select all is pinned. Future Maropost uses flat selects and `MpFolderSelect`.
+- **MpGridTable** — `columns` ({ key, title, type?: 'text'|'number'|'currency'|'boolean', readonly?, prefix?, suffix? }[]), `itemKey?` ('id'), `ariaLabel` (required), `searchable?`, `searchPlaceholder?`, `history?` · model `v-model:rows` · emits `change` ({ row, key, value, previous }). A table whose cells are fields: a line between columns, cells `control.height` tall on `component.grid.*`, a focus ring on the cell's edge, arrow keys between cells, search and Undo / Redo above. Future Maropost reads in the Data Table pattern and edits in `MpDrawerWrapper`.
+- **Recipes** (`Transitional/Recipes/…`, stories only) — Sticky Page Title.
 
 ### AI
 
@@ -225,7 +229,7 @@ error surfaces compose `MpEmptyState` (`MpErrorState` is a thin wrapper over it,
 `role="alert"` and the error tone).
 
 Complex components compose those in turn. **Never a raw `v-dialog`** — compose `MpDialog`
-(centred modals) or `MpFormDrawer` (create/edit forms); they share one `component.dialog.*`
+(centred modals) or `MpDrawerWrapper` (create/edit forms); they share one `component.dialog.*`
 rhythm so a modal and a drawer cannot drift apart. **Never a hand-rolled rail** — compose
 `MpSectionRail`. **Never a hand-rolled repeating row** — compose `MpListRow`.
 
@@ -277,7 +281,7 @@ MpPageHeader (eyebrow, or backTo on a detail page, + action button)
 
 ### Form Pattern
 ```
-v-btn @click="drawer = true"  → opens MpFormDrawer (or MpDialog for a short centred form)
+v-btn @click="drawer = true"  → opens MpDrawerWrapper (or MpDialog for a short centred form)
   └── MpFormSection  title="General"
   └── MpFormGrid :cols="2"
         ├── bare Vuetify fields — no margins, no variant/density, `label` prop (renders as a static top label)
@@ -390,7 +394,7 @@ Reach for a role token when the system has already made the decision, a primitiv
 - **Dialogs** `component.dialog.*` → `radius` 16 · `padding` 20 (all three bands) ·
   `paddingCompact` 16 (below `layout.breakpointCompact`) · `gap` 16 (body field rhythm) ·
   `headerGap` 8 · `footerGap` 8 · `headerMinHeight` 88 · `width.{sm,md,lg}` 440 / 640 / 880.
-  Shared by `MpDialog` **and** `MpFormDrawer`; `headerMinHeight` is a **floor, not a cap** — an
+  Shared by `MpDialog` **and** `MpDrawerWrapper`; `headerMinHeight` is a **floor, not a cap** — an
   eyebrow header grows past it
 - **Drawers** `component.drawer.width.{sm,md,lg}` → 440 / 480 / 640, default md. Everything else
   about a drawer is `component.dialog.*`; only the width ramp differs. `layout.drawerWidth` is a
@@ -399,6 +403,9 @@ Reach for a role token when the system has already made the decision, a primitiv
   `titleMinWidth` 160 (the title column's floor before the controls wrap; the toolbar also stacks
   by its own width via a container query, so a docked drawer stacks it like a phone does)
 - **Page header** `component.pageHeader.titleMinWidth` → 280 (the actions wrap under the title past it)
+- **Transitional components** → `component.breadcrumb.*` (`gap` 4 · `separatorSize` 12 · `itemMaxWidth` 160) ·
+  `component.tree.*` (`indent` 20 · `toggleSize` 24) · `component.grid.*` (`cellPaddingInline` 12 ·
+  `columnMinWidth` 96). Consumed only by `src/components/transitional/`; they go when those components do
 - **Nav** `component.nav.*` → `itemRadius` 8 · `groupGap` 16 · `activeBarInset` 6. Item height,
   padding and gap come from `component.listItem.*` — there is no second nav sizing scale
 - **Widget actions** `component.widget.*` → `actionSize` 32 · `actionGap` 2 · `actionInset` 12.

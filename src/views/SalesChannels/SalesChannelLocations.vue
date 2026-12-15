@@ -5,7 +5,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
@@ -260,7 +260,7 @@ function linkLocation() {
         </v-data-table>
       </v-card>
 
-      <MpFormDrawer
+      <MpDrawerWrapper
         v-model="addDrawer"
         title="Link location"
         subtitle="Add an existing physical location to this Offline Store channel."
@@ -303,7 +303,7 @@ function linkLocation() {
             Link location
           </v-btn>
         </template>
-      </MpFormDrawer>
+      </MpDrawerWrapper>
     </template>
 
     <template v-else>

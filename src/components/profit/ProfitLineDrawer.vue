@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import { BUSINESS } from '@/business/profile'
 import type { ProfitInputs } from '@/profit/inputs'
 import type { LineKey, Statement } from '@/profit/statement'
@@ -83,7 +83,7 @@ function saveTax() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     :model-value="line !== null"
     :title="TITLES[shown] ?? ''"
     :subtitle="`${scope} · how this figure is worked out`"
@@ -264,7 +264,7 @@ function saveTax() {
       <v-btn v-if="shown === 'shipping'" type="submit" form="profit-shipping-form" color="primary" variant="flat" :disabled="shippingAmount === null">Save</v-btn>
       <v-btn v-else-if="shown === 'tax'" type="submit" form="profit-tax-form" color="primary" variant="flat" :disabled="taxRate === null">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

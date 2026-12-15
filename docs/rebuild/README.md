@@ -194,10 +194,10 @@ drawers were retired so there is one path per task:
 
 | Task | Was | Now |
 |---|---|---|
-| Create / edit list | `MpFormDrawer` in `ContactLists.vue` | full page `CreateList.vue` |
-| Import contacts | `MpFormDrawer` in `AllContacts.vue` | `MpDialog` in `AllContacts.vue` |
-| Create segment | `MpFormDrawer` in `Segments.vue` | chooser page → `CreateSegmentNextGen.vue` |
-| Create / edit query | `MpFormDrawer` in `SQLQueries.vue` | `MpDialog` in `SQLQueries.vue` |
+| Create / edit list | `MpDrawerWrapper` in `ContactLists.vue` | full page `CreateList.vue` |
+| Import contacts | `MpDrawerWrapper` in `AllContacts.vue` | `MpDialog` in `AllContacts.vue` |
+| Create segment | `MpDrawerWrapper` in `Segments.vue` | chooser page → `CreateSegmentNextGen.vue` |
+| Create / edit query | `MpDrawerWrapper` in `SQLQueries.vue` | `MpDialog` in `SQLQueries.vue` |
 
 The Segments drawer is **kept** as the stand-in for the Legacy builder (reached via
 `/segments?create=legacy`), because the real legacy builder could not be crawled.

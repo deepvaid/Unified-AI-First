@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useMarketingAssetsStore, type CouponBank } from '@/stores/useMarketingAssets'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -156,7 +156,7 @@ function notify(text: string) { toast.success(text) }
     </v-card>
 
     <!-- Create / edit drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId !== null ? 'Edit Coupon Bank' : 'New Coupon'"
     >
@@ -211,7 +211,7 @@ function notify(text: string) { toast.success(text) }
           {{ editingId !== null ? 'Save Changes' : 'Create Coupon' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

@@ -6,7 +6,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -607,7 +607,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
     </template>
 
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
-    <MpFormDrawer v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
+    <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
       <div class="text-body-2 text-medium-emphasis">Up to ${{ order.total }} captured on {{ order.paymentMethod }}.</div>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" prefix="$" type="number" />
@@ -617,10 +617,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-btn variant="text" class="text-none" @click="refundDialog = false">Cancel</v-btn>
         <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid" @click="submitRefund">Issue Refund</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- ── Address drawer ───────────────────────────────────────────── -->
-    <MpFormDrawer v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Edit Shipping Address' : 'Edit Billing Address'" size="sm">
+    <MpDrawerWrapper v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Edit Shipping Address' : 'Edit Billing Address'" size="sm">
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.name" label="Full name" class="mp-form-grid__full" />
         <v-text-field v-model="addressForm.line1" label="Address" class="mp-form-grid__full" />
@@ -633,7 +633,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveAddress">Save Address</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 
   <!-- ── Not found ─────────────────────────────────────────────────── -->

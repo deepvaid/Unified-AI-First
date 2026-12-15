@@ -9,7 +9,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -264,7 +264,7 @@ function confirmDelete() {
     </v-card>
 
     <!-- ── Condition builder drawer ─────────────────────────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId != null ? 'Edit Segment' : 'Create Segment'" size="lg"
       :guarded="drawerDirty"
@@ -364,7 +364,7 @@ function confirmDelete() {
         <v-btn variant="text" class="text-none" @click="requestCloseDrawer">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save Segment</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

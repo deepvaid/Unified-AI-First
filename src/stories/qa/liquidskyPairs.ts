@@ -121,7 +121,7 @@ export const QA_PAIRS: Record<string, QaPair> = {
     id: 'components-mpconfirmationdialog--default',
     parts: { ...dialogParts('mp-confirmation-dialog'), 'close button': '.mp-confirmation-dialog__close', message: '.mp-confirmation-dialog__body' },
   },
-  'molecules-mpformdrawer--filter-drawer': {
+  'molecules-mpdrawerwrapper--filter-drawer': {
     id: 'components-mpdrawerwrapper--filter-drawer',
     parts: {
       drawer: 'nav.mp-drawer-wrapper',
@@ -134,8 +134,17 @@ export const QA_PAIRS: Record<string, QaPair> = {
       scrim: '.v-navigation-drawer__scrim',
     },
   },
-  'molecules-mpconfirmdialog--danger': {
+  'transitional-mpalertmodal--default': {
     id: 'components-mpalertmodal--default',
+    parts: {},
+  },
+  'transitional-mptreedropdown--single-open': {
+    id: 'components-mptreedropdown--single-select',
+    open: '.v-field',
+    parts: {},
+  },
+  'transitional-mpgridtable--default': {
+    id: 'components-mpgridtable--basic',
     parts: {},
   },
   'molecules-mptoaststack--success': snackbar,
@@ -177,8 +186,5 @@ export const QA_PAIRS: Record<string, QaPair> = {
   },
 }
 
-/** Components with no dedicated design: the LiquidSky story shown on its own, so the gap is visible. */
-export const QA_BUILD_ONLY: Record<string, string> = {
-  'tree-dropdown': 'components-mptreedropdown--single-select',
-  'grid-table': 'components-mpgridtable--basic',
-}
+/** Components with no design here: the LiquidSky story shown on its own, so the gap is visible. None at present. */
+export const QA_BUILD_ONLY: Record<string, string> = {}

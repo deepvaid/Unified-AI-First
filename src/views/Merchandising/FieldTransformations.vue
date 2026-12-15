@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -239,7 +239,7 @@ function doDelete() {
     </v-card>
 
     <!-- Edit rule drawer -->
-    <MpFormDrawer v-model="editDrawer" title="Edit rule" subtitle="Update this field transformation rule">
+    <MpDrawerWrapper v-model="editDrawer" title="Edit rule" subtitle="Update this field transformation rule">
       <MpFormGrid>
         <v-text-field v-model="editDraft.name" label="Rule name *" autofocus />
         <v-text-field v-model="editDraft.inputField" label="Input field *" />
@@ -283,7 +283,7 @@ function doDelete() {
           Save changes
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

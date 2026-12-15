@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
 import type {
@@ -174,7 +174,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="model"
     :title="drawerTitle"
     :subtitle="drawerSubtitle" size="lg"
@@ -218,7 +218,7 @@ const showFooterPrimary = computed(() => stage.value === 'edit')
         {{ editPrimaryLabel }}
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmClose"

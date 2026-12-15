@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -159,7 +159,7 @@ function discard(): void {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="open"
     :title="editing ? `Edit ${chart.name || 'size chart'}` : 'New size chart'"
     subtitle="Shoppers see it in the size guide on each product that uses it"
@@ -276,7 +276,7 @@ function discard(): void {
         {{ editing ? 'Save chart' : 'Create chart' }}
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"

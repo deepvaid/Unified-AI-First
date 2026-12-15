@@ -34,7 +34,7 @@
 | MpEmptyState | . | 1 | 1 | 0 | 92 | DashboardGrid, Fulfillments, Coupons | Yes | P0 |
 | MpDataTableToolbar | . | 1 | 1 | 3 | 114 | Fulfillments, DraftOrders, Coupons | Yes | P0 |
 | MpFloatingBulkBar | . | 1 | 1 | 1 | 30 | views | Yes | P0 |
-| MpFormDrawer | . | 1 | 0 | 2 | 37 | DvActionCard, DvCampaignCard | Yes | P0 |
+| MpDrawerWrapper | . | 1 | 0 | 2 | 37 | DvActionCard, DvCampaignCard | Yes | P0 |
 | MpKpiCard | . | 1 | 0 | 2 | 27 | copilot cards | Yes | P0 |
 | MpFilterTabs | . | 1 | 0 | 0 | 20 | Fulfillments, Commerce views | Yes | P0 |
 | MpTableSkeleton | . | 1 | 0 | 0 | 16 | DashboardTableWidget | Yes | P0 |

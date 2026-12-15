@@ -7,7 +7,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -190,7 +190,7 @@ function exportCategories() {
     </v-card>
 
     <!-- Add / Edit drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId !== null ? 'Edit Tax Category' : 'New Tax Category'"
       subtitle="Controls how matching products are taxed"
@@ -207,7 +207,7 @@ function exportCategories() {
           {{ editingId !== null ? 'Save Changes' : 'Create Category' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

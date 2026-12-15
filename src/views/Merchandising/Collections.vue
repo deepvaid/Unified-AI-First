@@ -5,7 +5,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -199,7 +199,7 @@ function submitCreate() {
     </v-card>
 
     <!-- Create collection drawer -->
-    <MpFormDrawer v-model="createDrawer" title="Create collection" subtitle="Add a smart collection to this store">
+    <MpDrawerWrapper v-model="createDrawer" title="Create collection" subtitle="Add a smart collection to this store">
       <MpFormGrid>
         <v-text-field
           v-model="newCollection.name"
@@ -231,7 +231,7 @@ function submitCreate() {
           Create collection
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

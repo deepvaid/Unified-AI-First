@@ -108,7 +108,7 @@ A field sets **zero external margin**. The container owns the rhythm:
 - \`MpFormSection\` — the one in-form section heading, owning \`component.field.sectionGap\` (24).
 - \`MpFormField\` — label + hint/error + aria for **composite** controls only (chip groups, radio
   groups, tile pickers). Never around a Vuetify input; those own their own label.
-- Inside \`MpDialog\` / \`MpFormDrawer\` the body is already a 16px flex column, so a bare stack of
+- Inside \`MpDialog\` / \`MpDrawerWrapper\` the body is already a 16px flex column, so a bare stack of
   fields needs no container at all.
 
 An \`mb-4\` on a field inside a shell body used to land *on top of* the shell's 16px gap and

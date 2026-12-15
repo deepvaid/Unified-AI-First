@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpFilterButton from './MpFilterButton.vue'
-import MpFormDrawer from './MpFormDrawer.vue'
+import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import { overlayDocs } from '@/stories/decorators'
 import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
@@ -26,7 +26,7 @@ with the drawer and the chips of what is applied; give it \`#filter-content\`.
 ### Usage
 \`\`\`html
 <MpFilterButton :count="applied.length" @click="filtersOpen = true" />
-<MpFormDrawer v-model="filtersOpen" title="Filters">…</MpFormDrawer>
+<MpDrawerWrapper v-model="filtersOpen" title="Filters">…</MpDrawerWrapper>
 \`\`\`
 
 ### 🟢 Do's
@@ -41,7 +41,7 @@ with the drawer and the chips of what is applied; give it \`#filter-content\`.
 - **Provides:** a real button; with a count, the name becomes "Filter (2 applied)" so the badge is
   not the only carrier. Attributes fall through to the button, so an \`aria-label\` you pass wins.
 - **Consumer must:** name what opens (the drawer's title), and return focus to the button on close
-  (\`MpFormDrawer\` does).
+  (\`MpDrawerWrapper\` does).
 - **Gaps:** none found at baseline.
         `,
       },
@@ -88,7 +88,7 @@ export const States: Story = {
 export const WithFilters: Story = {
   parameters: overlayDocs('640px'),
   render: () => ({
-    components: { MpFilterButton, MpFormDrawer },
+    components: { MpFilterButton, MpDrawerWrapper },
     setup() {
       const open = ref(false)
       const status = ref<string | null>('Active')
@@ -107,7 +107,7 @@ export const WithFilters: Story = {
     template: `
       <div>
         <MpFilterButton :count="applied" @click="open = true" />
-        <MpFormDrawer v-model="open" title="Filters" subtitle="Narrow the list">
+        <MpDrawerWrapper v-model="open" title="Filters" subtitle="Narrow the list">
           <v-select v-model="status" label="Status" :items="['Active', 'Paused', 'Draft']" clearable />
           <v-select v-model="channel" label="Channel" :items="['Email', 'SMS', 'Push']" multiple chips closable-chips />
           <template #footerStart>
@@ -117,7 +117,7 @@ export const WithFilters: Story = {
             <v-btn variant="text" @click="open = false">Cancel</v-btn>
             <v-btn color="primary" variant="flat" @click="apply">Apply filters</v-btn>
           </template>
-        </MpFormDrawer>
+        </MpDrawerWrapper>
       </div>
     `,
   }),

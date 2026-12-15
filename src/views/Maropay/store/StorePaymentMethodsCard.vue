@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MaropayMethodRow from '@/components/maropay/MaropayMethodRow.vue'
@@ -107,7 +107,7 @@ function submitSetup(): void {
     </p>
   </v-card>
 
-  <MpFormDrawer v-model="setupOpen" :title="`Set up ${setupMethod?.label ?? 'payment method'}`" subtitle="Our payments partner reviews this before shoppers see it." size="sm">
+  <MpDrawerWrapper v-model="setupOpen" :title="`Set up ${setupMethod?.label ?? 'payment method'}`" subtitle="Our payments partner reviews this before shoppers see it." size="sm">
     <template v-if="setupMethod">
       <MpFormGrid>
         <v-text-field
@@ -126,7 +126,7 @@ function submitSetup(): void {
       <v-btn variant="text" class="text-none" @click="setupOpen = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="submitSetup">Submit for review</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

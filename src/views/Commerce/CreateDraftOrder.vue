@@ -15,7 +15,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { canApplyTheme } from '@/storefront/demoStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
@@ -515,7 +515,7 @@ onMounted(() => {
     </div>
 
     <!-- ── Address drawer ──────────────────────────────────────────── -->
-    <MpFormDrawer v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Shipping Address' : 'Billing Address'" size="sm">
+    <MpDrawerWrapper v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Shipping Address' : 'Billing Address'" size="sm">
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.name" label="Full name" class="mp-form-grid__full" />
         <v-text-field v-model="addressForm.line1" label="Address" class="mp-form-grid__full" />
@@ -528,7 +528,7 @@ onMounted(() => {
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveAddress">Save Address</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- ── Payment link dialog ─────────────────────────────────────── -->
     <MpDialog v-model="paymentLinkDialog" size="sm" persistent title="Payment link generated">

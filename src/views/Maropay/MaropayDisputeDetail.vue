@@ -5,7 +5,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -286,7 +286,7 @@ const supportReferences = computed(() => {
       </MpListRow>
     </MaropayDemoPanel>
 
-    <MpFormDrawer v-model="evidenceOpen" :title="evidenceItem?.label ?? 'Evidence'" :subtitle="evidenceItem?.required ? 'Required for this dispute' : 'Optional — it strengthens your case'" size="sm">
+    <MpDrawerWrapper v-model="evidenceOpen" :title="evidenceItem?.label ?? 'Evidence'" :subtitle="evidenceItem?.required ? 'Required for this dispute' : 'Optional — it strengthens your case'" size="sm">
       <MpFormGrid>
         <MpListRow v-if="evidenceDocument" variant="boxed" :title="evidenceDocument.name" :subtitle="evidenceDocument.sizeLabel">
           <template #lead><v-icon size="16" class="maropay-dispute__done">file-check</v-icon></template>
@@ -301,7 +301,7 @@ const supportReferences = computed(() => {
         <v-btn variant="text" class="text-none" @click="evidenceOpen = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveEvidence">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="submitOpen"

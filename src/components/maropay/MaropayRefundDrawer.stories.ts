@@ -29,7 +29,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-Refund a payment from its Maropay page or from the order. Composes \`MpFormDrawer\` at \`sm\`. The
+Refund a payment from its Maropay page or from the order. Composes \`MpDrawerWrapper\` at \`sm\`. The
 amount defaults to what's left to refund and can't exceed it; the note says where the money comes
 from (the Maropay balance, fees not returned) — or, for a payment an **earlier provider** took,
 that the refund goes back through that provider and never touches the Maropay balance.

@@ -12,7 +12,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -426,7 +426,7 @@ function exportInventory() {
     </v-card>
 
     <!-- Adjust Stock drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="adjustDrawer"
       title="Adjust Stock"
       :subtitle="adjustItem?.name"
@@ -462,10 +462,10 @@ function exportInventory() {
         <v-btn variant="text" class="text-none" @click="adjustDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveAdjust">Save Adjustment</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Transfer drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="transferDrawer"
       title="Transfer Stock"
       :subtitle="transferItem?.name"
@@ -486,7 +486,7 @@ function exportInventory() {
         <v-btn variant="text" class="text-none" @click="transferDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="arrow-left-right" :disabled="!transferTo" @click="saveTransfer">Transfer</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 </template>
 

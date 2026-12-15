@@ -27,7 +27,7 @@ Turns Figma designs into Marobase Vue/Vuetify code by reusing Mp* components and
   - Page chrome → `MpPageHeader`, `MpFilterTabs`, `MpDataTableToolbar`, `MpEmptyState`, `MpFloatingBulkBar`
   - Cards → `v-card flat border rounded="lg"`; metrics → `MpKpiCard`
   - Status → `MpStatusChip` (with correct `type`)
-  - Forms → `MpFormDrawer`; section titles → `MpSectionHeader`
+  - Forms → `MpDrawerWrapper`; section titles → `MpSectionHeader`
 - **Layout:** Use the standard page pattern from `.cursorrules`: header → filter tabs → card → toolbar → table → empty state → bulk bar.
 - **Shell:** For full-page layouts, use `AppBar` + `AppSidebar` patterns from existing views.
 - **Stack:** Vue 3 `<script setup lang="ts">`, Vuetify 3, design tokens (no hardcoded colors/spacing).

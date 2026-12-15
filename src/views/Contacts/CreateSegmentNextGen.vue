@@ -7,7 +7,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -678,7 +678,7 @@ function save() {
     </div>
 
     <!-- Build with AI -->
-    <MpFormDrawer v-model="aiOpen" title="Build with AI" size="lg">
+    <MpDrawerWrapper v-model="aiOpen" title="Build with AI" size="lg">
       <p class="text-body-2 text-medium-emphasis">
         Describe the contacts you want in plain English and we'll turn it into a rule.
         This currently supports a limited set of records.
@@ -750,7 +750,7 @@ function save() {
           Add as rule
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmLeave"

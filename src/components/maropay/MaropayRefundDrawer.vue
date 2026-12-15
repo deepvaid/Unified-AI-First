@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { compare, formatMoney, isPositive, moneyParts, parseDecimal, toDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
@@ -97,7 +97,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     :model-value="modelValue"
     :title="`Refund ${payment.orderNumber ? `order ${payment.orderNumber}` : payment.id}`"
     :subtitle="`${formatMoney(remaining)} left to refund · ${payment.methodLabel}`"
@@ -138,7 +138,7 @@ async function submit(): Promise<void> {
         {{ problem?.retryable ? 'Try again' : submitLabel }}
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
@@ -119,7 +119,7 @@ function link(): void {
     </p>
   </v-card>
 
-  <MpFormDrawer v-model="linkOpen" title="Link a store" subtitle="Uses your verified business — no second setup" size="sm">
+  <MpDrawerWrapper v-model="linkOpen" title="Link a store" subtitle="Uses your verified business — no second setup" size="sm">
     <MpFormGrid>
       <v-select v-model="linkChannelId" :items="storeOptions" label="Store *" item-props />
     </MpFormGrid>
@@ -131,7 +131,7 @@ function link(): void {
       <v-btn variant="text" class="text-none" @click="linkOpen = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!linkChannelId" @click="link">Link store</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

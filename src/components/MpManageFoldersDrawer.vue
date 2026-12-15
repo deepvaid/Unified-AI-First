@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useFoldersStore, type FolderScope } from '@/stores/useFolders'
-import MpFormDrawer from './MpFormDrawer.vue'
+import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import MpFormGrid from './MpFormGrid.vue'
 import MpFormSection from './MpFormSection.vue'
 import MpConfirmDialog from './MpConfirmDialog.vue'
@@ -78,7 +78,7 @@ function confirmDelete() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="model"
     title="Manage folders"
     subtitle="Organize items into folders your whole team can use."
@@ -165,7 +165,7 @@ function confirmDelete() {
     <template #footer>
       <v-btn variant="flat" color="primary" class="text-none" @click="model = false">Done</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <!-- Delete confirmation -->
   <MpConfirmDialog

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import {
   draftErrors, emptyDraft, fitmentMakes, fitmentModels, modelYears, rowFromDraft, NOTE_MAX,
@@ -86,7 +86,7 @@ const subtitle = computed(() => props.productName.trim() || undefined)
 </script>
 
 <template>
-  <MpFormDrawer v-model="open" title="Add vehicle" :subtitle="subtitle">
+  <MpDrawerWrapper v-model="open" title="Add vehicle" :subtitle="subtitle">
     <form :id="formId" class="vfd__form" novalidate @submit.prevent="submit">
       <MpFormGrid :cols="2">
         <v-select
@@ -153,7 +153,7 @@ const subtitle = computed(() => props.productName.trim() || undefined)
       <v-btn variant="text" class="text-none" @click="open = false">Cancel</v-btn>
       <v-btn type="submit" :form="formId" color="primary" variant="flat" class="text-none">Add vehicle</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

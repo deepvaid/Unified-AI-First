@@ -50,7 +50,7 @@ For AUDITING UAT: the live product is the reference for WHAT features exist — 
 - New route appended to `src/router/index.ts` in the correct module block; reuse the `/accounts/:accountId/...` pattern, or the gated `/commerce/:accountId/...` pattern with `meta: commerceGate` as the sibling routes do.
 - New nav entry added to `buildNavGroups()` in `src/components/layout/AppSidebar.vue`, in the matching group / sub-group.
 - Extend the matching Pinia store in `src/stores/` with typed mock data, following existing seeded patterns; add a new store only if no module store fits.
-- Follow CLAUDE.md patterns: `MpPageHeader` (+ breadcrumbs), `MpDataTableToolbar` + `v-data-table`, `MpStatusChip` for status, `MpEmptyState` for empty, `MpFilterTabs`, `MpFloatingBulkBar`, `MpFormDrawer` for forms (never `v-dialog`).
+- Follow CLAUDE.md patterns: `MpPageHeader` (+ breadcrumbs), `MpDataTableToolbar` + `v-data-table`, `MpStatusChip` for status, `MpEmptyState` for empty, `MpFilterTabs`, `MpFloatingBulkBar`, `MpDrawerWrapper` for forms (never `v-dialog`).
 - New pages MAY be freely redesigned (modern, clean UX — not a legacy clone) but MUST reuse `Mp*` components and design tokens.
 - NEVER edit an existing view's template or styles. The ONLY permitted touch to existing files is adding a route record (`router/index.ts`), a nav item (`AppSidebar.vue`), or an additive store field — each targeting a new page.
 - Co-locate a `.stories.ts` only if the page introduces a new reusable `Mp*` component (per `.cursorrules`). Page views themselves don't require stories.

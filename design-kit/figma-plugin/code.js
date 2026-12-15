@@ -156,7 +156,7 @@ const COMPONENTS = [
     emits: ['@clear'],
   },
   {
-    name: 'MpFormDrawer',
+    name: 'MpDrawerWrapper',
     description: 'Right-side form drawer (480px). Never use v-dialog for forms.',
     props: [
       { name: 'title',    type: 'string',  default: 'required', note: 'Drawer heading' },

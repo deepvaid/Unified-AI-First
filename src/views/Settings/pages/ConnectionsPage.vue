@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -132,7 +132,7 @@ function generateKey() {
   </div>
 
   <!-- Generate Key Drawer -->
-  <MpFormDrawer v-model="addKeyDrawer" title="Generate API Key" subtitle="Create a new key for server-to-server access.">
+  <MpDrawerWrapper v-model="addKeyDrawer" title="Generate API Key" subtitle="Create a new key for server-to-server access.">
     <MpFormGrid>
       <v-text-field
         v-model="newKeyLabel"
@@ -148,7 +148,7 @@ function generateKey() {
       <v-btn variant="text" class="text-none" @click="addKeyDrawer = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!newKeyLabel.trim()" @click="generateKey">Generate Key</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped lang="scss">

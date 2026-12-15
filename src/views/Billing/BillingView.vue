@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -566,7 +566,7 @@ const usageRows = computed(() => {
     </section>
 
     <!-- Add-on purchase drawer -->
-    <MpFormDrawer v-model="addonDrawerOpen" title="Add add-on">
+    <MpDrawerWrapper v-model="addonDrawerOpen" title="Add add-on">
       <!-- Direct body children: the drawer shell's gap owns the rhythm. -->
       <template v-if="selectedAddon">
         <div class="billing-disc">
@@ -582,10 +582,10 @@ const usageRows = computed(() => {
         <v-btn variant="text" @click="addonDrawerOpen = false">Cancel</v-btn>
         <v-btn variant="flat" color="primary" @click="confirmPurchase">Confirm purchase</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Cancel subscription drawer (exit survey) -->
-    <MpFormDrawer v-model="cancelDrawerOpen" title="Cancel subscription" subtitle="We're sorry to see you go.">
+    <MpDrawerWrapper v-model="cancelDrawerOpen" title="Cancel subscription" subtitle="We're sorry to see you go.">
       <MpFormField label="Why are you cancelling?">
         <template #default="{ labelId }">
           <v-radio-group v-model="cancelReason" :aria-labelledby="labelId">
@@ -602,7 +602,7 @@ const usageRows = computed(() => {
         <v-btn variant="text" @click="cancelDrawerOpen = false">Keep my plan</v-btn>
         <v-btn variant="flat" color="error" @click="confirmCancel">Cancel subscription</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="downgradeDialogOpen"
