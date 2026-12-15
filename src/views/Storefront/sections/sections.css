@@ -97,6 +97,13 @@
   padding-top: 0;
 }
 
+/* An untinted section has no bottom padding: the next section's top padding is the gap.
+   A tinted band paints its top padding, so after an untinted section it keeps that gap
+   above itself, or the section's last row would sit on the band's edge. */
+.sfs:not(.sfs--tint) + .sfs--tint {
+  margin-top: 96px;
+}
+
 /* "View all": an underlined text link, 44px tall so it is easy to hit. */
 .sfs__more {
   display: inline-flex;
@@ -143,5 +150,9 @@
 
   .sfs--tint {
     padding-block: 64px;
+  }
+
+  .sfs:not(.sfs--tint) + .sfs--tint {
+    margin-top: 64px;
   }
 }

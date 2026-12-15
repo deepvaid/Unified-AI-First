@@ -23,13 +23,14 @@ const field = ref<{ focus?: () => void } | null>(null)
 
 // The drawer's focus trap moves focus to the panel itself on open; the field
 // takes it back one frame later so typing lands where the user expects.
+// Immediate, so a drawer that mounts already open starts on the current value too.
 watch(model, async (open) => {
   if (!open) return
   value.value = props.initial ?? ''
   await nextTick()
   await nextTick()
   field.value?.focus?.()
-})
+}, { immediate: true })
 
 const copy = computed(() => props.kind === 'person'
   ? {

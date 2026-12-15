@@ -175,9 +175,10 @@ function resend() {
   line-height: 1.5;
 }
 
+/* A long address moves to its own line first; it only breaks inside when it is wider than the line. */
 .tl-verify__email {
   color: var(--text-primary);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .tl-verify__row {
