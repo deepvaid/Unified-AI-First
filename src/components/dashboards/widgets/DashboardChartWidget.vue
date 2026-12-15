@@ -128,7 +128,9 @@ const { size: rootSize } = useElementSize(rootEl)
 // its old width, clipped at the card edge. Once the width has SETTLED, ask Apex to re-measure: its
 // own resize handler debounces, then skips the redraw when the box did not really change.
 // (`updateOptions({})` cannot do this — Apex skips options equal to the last call.)
-const apexRef = ref<{ chart: { windowResizeHandler?: () => void } | null } | null>(null)
+const apexRef = ref<{
+  chart: { windowResizeHandler?: () => void, updateOptions?: (options: ApexOptions) => unknown } | null
+} | null>(null)
 let reflowTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => rootSize.value.width, (width, previous) => {
   if (!chartReady.value || !width || width === previous) return
@@ -198,6 +200,29 @@ const chartAriaLabel = computed(() => {
 const isHorizontalBar = computed(
   () => props.widgetType === 'bar' && props.chartVariant === 'horizontal',
 )
+
+/**
+ * A timeseries' dates never rotate (the chart theme sets rotate: 0) and Apex's
+ * hideOverlappingLabels does not thin a category axis, so on a narrow card they
+ * ran into each other. Apex already shows every round(n / (tickAmount + 1))th
+ * label; this keeps every kth of those, k the smallest that spaces them wider
+ * than the longest label. It reads the width as Apex draws, so a resize thins
+ * the labels without new chart options (an options change reaches Apex through
+ * vue3-apexcharts as JSON, which drops the y-axis formatter).
+ */
+function thinnedCategoryLabel(value: string, tickAmount: number): string {
+  const labels = props.data.labels
+  const width = rootSize.value.width
+  const index = labels.indexOf(value)
+  if (!width || labels.length < 3 || index < 0) return value
+  const shown = Math.max(1, Math.round(labels.length / (tickAmount + 1)))
+  // ~7px a character at the 12px axis type plus a 12px gutter; the y-axis scale
+  // and the plot padding take ~64px of the width.
+  const slot = Math.max(...labels.map((label) => label.length)) * 7 + 12
+  const spacing = (shown * (width - 64)) / (labels.length - 1)
+  const step = shown * Math.max(1, Math.ceil(slot / spacing))
+  return index % step === 0 ? value : ''
+}
 
 // Stacked variants are the only ones that turn on Apex's `chart.stacked`; every
 // other variant keeps the exact options it had before stacking existed.
@@ -749,9 +774,11 @@ const chartOptions = computed<ApexOptions>(() => {
           ...chartLegendOptions(resolvedSeriesColors.value, chrome, t?.legend.position ?? 'top', t?.legend.align, t?.legend.fontSize),
           // shadcn legend: small square markers. Dots use the same resolved
           // per-series colours as the marks (incl. the comparison stroke).
+          // Apex 6 reads `size` as the marker's radius, so the treatment's
+          // marker width is halved (a markerSize of 8 drew a 16px dot).
           markers: t
             ? {
-                size: t.legend.markerSize,
+                size: t.legend.markerSize / 2,
                 shape: t.legend.markerShape,
                 strokeWidth: 0,
                 fillColors: resolvedSeriesColors.value,
@@ -768,7 +795,7 @@ const chartOptions = computed<ApexOptions>(() => {
                     }
                   : {}),
               }
-            : { size: 8, shape: 'square', strokeWidth: 0, fillColors: resolvedSeriesColors.value },
+            : { size: 4, shape: 'square', strokeWidth: 0, fillColors: resolvedSeriesColors.value },
           ...(t ? { onItemHover: { highlightDataSeries: t.legend.hoverHighlight } } : {}),
         }
       : { show: false },
@@ -781,6 +808,17 @@ const chartOptions = computed<ApexOptions>(() => {
       labels: {
         ...base.xaxis?.labels,
         offsetY: 2,
+        // A column's category is trimmed to its column ("Online…") rather than
+        // running into its neighbour on a narrow card; a timeseries thins its dates.
+        ...(isVerticalBar ? { trim: true } : {}),
+        ...(isTimeseries && t?.axes.xLabels !== 'ends'
+          ? {
+              formatter: (value: string) => thinnedCategoryLabel(
+                value,
+                typeof base.xaxis?.tickAmount === 'number' ? base.xaxis.tickAmount : 6,
+              ),
+            }
+          : {}),
         ...(t?.axes.labelFontSize
           ? { style: { ...base.xaxis?.labels?.style, fontSize: `${t.axes.labelFontSize}px`, fontWeight: t.axes.labelFontWeight ?? 500 } }
           : {}),
@@ -792,6 +830,10 @@ const chartOptions = computed<ApexOptions>(() => {
                 return value === labels[0] || value === labels[labels.length - 1] ? value : ''
               },
             }
+          : {}),
+        // Horizontal bars swap Apex's axes: this axis carries the value scale.
+        ...(isHorizontalBar.value
+          ? { formatter: (value: string) => formatCompactValue(Number(value), props.data.unit) }
           : {}),
       },
       crosshairs: isBar
@@ -814,6 +856,8 @@ const chartOptions = computed<ApexOptions>(() => {
       labels: (isStacked.value || props.chartVariant === 'line' || isHorizontalBar.value || (flatMarks.value && props.widgetType === 'timeseries') || (t?.axes.yLabelsOnTimeseries === true && isTimeseries))
         ? {
             formatter: (value: number) => {
+              // Horizontal bars list the categories on this axis: they pass through as written.
+              if (isHorizontalBar.value) return String(value)
               const text = formatCompactValue(value, props.data.unit)
               return t?.axes.compactUnitCase === 'upper' ? text.replace(/([kmb])$/, (m) => m.toUpperCase()) : text
             },
@@ -848,6 +892,25 @@ const chartOptions = computed<ApexOptions>(() => {
     },
   }
 })
+
+/*
+ * vue3-apexcharts hands each change of its `options` prop to Apex as
+ * JSON.parse(JSON.stringify(options)), which strips every function. Apex merges
+ * objects, so most old functions survive, but it replaces arrays, and it keeps
+ * the y axis as one: any options change after mount (the tooltip pinning
+ * flipping on a resize, say) dropped the y-axis formatter and the scale read
+ * "19000.000000000000". So the prop is one object that never changes identity:
+ * its contents follow chartOptions for the chart's first draw and for the
+ * re-creation vue3-apexcharts does when the height or type changes, and a live
+ * chart gets each change whole, functions intact, through its own updateOptions.
+ */
+const apexOptions: ApexOptions = { ...chartOptions.value }
+watch(chartOptions, (next) => {
+  for (const key of Object.keys(apexOptions)) delete (apexOptions as Record<string, unknown>)[key]
+  Object.assign(apexOptions, next)
+  // The series ride along, so new categories never draw against the old data.
+  apexRef.value?.chart?.updateOptions?.({ ...next, series: chartSeries.value })
+})
 </script>
 
 <template>
@@ -867,7 +930,7 @@ const chartOptions = computed<ApexOptions>(() => {
       :height="chartHeight"
       width="100%"
       :type="apexChartType"
-      :options="chartOptions"
+      :options="apexOptions"
       :series="chartSeries"
     />
     <div v-else class="dashboard-chart-widget__placeholder">
@@ -927,6 +990,11 @@ const chartOptions = computed<ApexOptions>(() => {
     white-space: nowrap;
     vertical-align: middle;
   }
+}
+
+/* Apex sets its legend label flush against the marker; give the pair a gap. */
+.dashboard-chart-widget :deep(span.apexcharts-legend-marker) {
+  margin-inline-end: var(--mp-space-6);
 }
 
 .dashboard-chart-widget__placeholder {

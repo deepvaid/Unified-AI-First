@@ -11,6 +11,7 @@ import type { ApexOptions } from 'apexcharts'
 import DtLegendList, { type DtLegendRow } from '../dotted/DtLegendList.vue'
 import { CHART_PALETTE_OVERRIDE, embossDonutStops, useChartTheme, type ChartTheme } from '@/plugins/chartPalette'
 import type { DashboardDonutData } from '@/stores/dashboards/types'
+import { useElementSize } from '@/composables/useElementSize'
 
 const props = defineProps<{
   data: DashboardDonutData
@@ -63,7 +64,18 @@ const labels = computed(() => props.data.segments.map((segment) => segment.label
 // Fixed ring size (the hand-rolled SVG it replaces was a fixed-size viewBox):
 // the legend and footer own the rest of the card, so the chart must not grow
 // into their space. The pie variant shares its row with the legend beside it.
-const chartHeight = computed(() => (props.data.variant === 'pie' ? 176 : 200))
+// When the legend and footer leave the ring block less than that, the ring
+// shrinks to the block instead of spilling over the card's top edge.
+const RING_HEIGHT = 200
+// Below this the centre figure is wider than the ring's hole, so it is left to the legend.
+const CENTRE_LABEL_MIN_HEIGHT = 160
+const ringBlockEl = ref<HTMLElement | null>(null)
+const { size: ringBlockSize } = useElementSize(ringBlockEl)
+const chartHeight = computed(() => {
+  if (props.data.variant === 'pie') return 176
+  const available = ringBlockSize.value.height
+  return available > 0 ? Math.min(RING_HEIGHT, available) : RING_HEIGHT
+})
 
 const legendRows = computed<DtLegendRow[]>(() =>
   props.data.segments.map((segment, index) => ({
@@ -130,7 +142,7 @@ const options = computed<ApexOptions>(() => {
         donut: {
           size: t ? t.donut.size : '68%',
           labels: {
-            show: true,
+            show: chartHeight.value >= CENTRE_LABEL_MIN_HEIGHT,
             name: {
               fontSize: '11px',
               fontWeight: 500,
@@ -188,7 +200,7 @@ const options = computed<ApexOptions>(() => {
       <DtLegendList :rows="legendRows" :gap="10" class="donut-widget__pie-legend" />
     </div>
     <template v-else>
-      <div class="donut-widget__ring-block" role="group" :aria-label="chartAriaLabel">
+      <div ref="ringBlockEl" class="donut-widget__ring-block" role="group" :aria-label="chartAriaLabel">
         <ApexChart
           v-if="chartReady"
           :height="chartHeight"

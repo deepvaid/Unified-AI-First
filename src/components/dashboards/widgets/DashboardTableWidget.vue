@@ -129,6 +129,17 @@ const campaignRows = computed(() => {
   min-height: 0;
   padding: var(--mp-space-4) var(--mp-space-2) var(--mp-space-8) 0;
   overflow-y: auto;
+  /* A row cut by the bottom edge reads as "more below": a bottom-edge scroll
+     shadow, the tables' CSS-only recipe (global.scss, UX-009) turned vertical.
+     The cover scrolls with the content and hides the shadow once the end is
+     reached or nothing overflows. */
+  background-repeat: no-repeat;
+  background-position: center bottom, center bottom;
+  background-size: 100% var(--mp-space-20), 100% var(--mp-space-20);
+  background-attachment: local, scroll;
+  background-image:
+    linear-gradient(var(--surface-primary), var(--surface-primary)),
+    linear-gradient(to top, color-mix(in srgb, var(--scrim-overlay) 35%, transparent), transparent);
 }
 
 .dashboard-campaign-list__row {

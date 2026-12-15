@@ -48,6 +48,8 @@ const rotation = computed(() => (
 ))
 // SVG gradient ids are global to the page — scope them per instance.
 const uid = useId()
+// A ratio ("8.6 / 10") at 28px nearly spans the ring's hole; past five characters the figure steps down.
+const longValue = computed(() => props.centerValue.length > 5)
 </script>
 
 <template>
@@ -73,7 +75,7 @@ const uid = useId()
       </g>
     </svg>
     <div class="dt-gauge__center">
-      <span class="dt-gauge__value">{{ centerValue }}</span>
+      <span class="dt-gauge__value" :class="{ 'dt-gauge__value--long': longValue }">{{ centerValue }}</span>
       <span class="dt-gauge__caption">{{ centerCaption }}</span>
     </div>
   </div>
@@ -112,6 +114,10 @@ const uid = useId()
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+}
+
+.dt-gauge__value--long {
+  font-size: var(--mp-fontSize-24);
 }
 
 .dt-gauge__caption {
