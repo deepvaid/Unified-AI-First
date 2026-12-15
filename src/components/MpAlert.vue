@@ -22,7 +22,13 @@ const props = withDefaults(
     /** Lucide icon override; `false` hides the icon. Defaults per tone. */
     icon?: string | false
   }>(),
-  { tone: 'info', dismissible: false }
+  {
+    tone: 'info',
+    dismissible: false,
+    // Explicit: `string | false` is a Boolean-typed prop, which Vue casts to `false` when it is
+    // left out, so the tone icon never showed.
+    icon: undefined,
+  }
 )
 
 const emit = defineEmits<{ dismiss: [] }>()
@@ -144,6 +150,12 @@ const ariaLive = computed(() => {
   align-items: center;
   gap: var(--mp-space-8);
   margin-top: var(--mp-space-8);
+}
+
+/* A text button leading the row is pulled back by its own inline padding, so its
+   label starts on the alert text's edge instead of 14px in from it. */
+.mp-alert__actions > :deep(.v-btn--variant-text:first-child) {
+  margin-inline-start: calc(-1 * var(--mp-component-button-paddingInline));
 }
 
 .mp-alert__dismiss {

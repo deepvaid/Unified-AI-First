@@ -53,6 +53,12 @@ Out of system on purpose (P4-8): it draws with the store's theme variables, not 
       },
     },
   },
+  // The page's gutter around it, inside the store's painted frame, as the buy box or the cart page gives it.
+  render: (args) => ({
+    components: { StorefrontPricesHidden },
+    setup: () => ({ args }),
+    template: '<div style="padding: var(--sf-gutter)"><StorefrontPricesHidden v-bind="args" /></div>',
+  }),
   decorators: [constrain('drawer'), withStorefront({ channelId: 'vitaheal-demo' })],
 } satisfies Meta<typeof StorefrontPricesHidden>
 

@@ -12,6 +12,13 @@ const finder = home.find((s) => s.kind === 'vehicle-finder')!
 const popular = home.find((s) => s.kind === 'featured-products' && s.settings.vehicle === true)!
 const f150 = { year: 2019, make: 'Ford', model: 'F-150' }
 
+/** The row alone; a section has no bottom padding (the next one's top is the gap), so the frame gives the room the footer would. */
+const popularParts = () => ({
+  components: { FeaturedProducts },
+  setup: () => ({ section: popular }),
+  template: '<div style="padding-bottom: 64px"><FeaturedProducts :section="section" /></div>',
+})
+
 const meta = {
   title: 'Product/Storefront/Vehicle finder',
   component: VehicleFinder,
@@ -69,19 +76,11 @@ export const OnAPhone: Story = {
 
 /** Popular parts with no vehicle: the store's first four. */
 export const PopularParts: Story = {
-  render: () => ({
-    components: { FeaturedProducts },
-    setup: () => ({ section: popular }),
-    template: '<FeaturedProducts :section="section" />',
-  }),
+  render: popularParts,
 }
 
 /** Popular parts for the shopper's 2019 Ford F-150: the parts that fit it, then the universal ones. */
 export const PopularPartsForAVehicle: Story = {
   decorators: [provideTorqline(f150)],
-  render: () => ({
-    components: { FeaturedProducts },
-    setup: () => ({ section: popular }),
-    template: '<FeaturedProducts :section="section" />',
-  }),
+  render: popularParts,
 }

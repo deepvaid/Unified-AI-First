@@ -1047,7 +1047,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
   border-radius: var(--mp-radius-4);
   background: var(--surface-secondary);
   color: var(--muted);
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
   font-weight: var(--mp-fontWeight-semibold);
   line-height: 1;

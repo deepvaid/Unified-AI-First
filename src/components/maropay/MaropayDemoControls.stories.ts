@@ -7,7 +7,12 @@ const meta = {
   component: MaropayDemoControls,
   tags: ['autodocs'],
   // Loading a scenario or switching role saves `mp.maropay.v2:<account>`; put it back on unmount.
-  decorators: [surfaceFrame({ width: '360px' }), isolateStorage],
+  // The inset stands in for the user menu's demo block, which pads the controls.
+  decorators: [
+    () => ({ template: '<div class="mp-card-inset"><story /></div>' }),
+    surfaceFrame({ width: '360px' }),
+    isolateStorage,
+  ],
   parameters: {
     docs: {
       ...overlayDocs('360px').docs,

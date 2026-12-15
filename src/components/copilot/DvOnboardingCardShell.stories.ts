@@ -43,6 +43,7 @@ copying one of the two existing cards.
 
 ### 🔴 Don'ts
 - **Don't** put the action row in the slot; the shell renders it after the slot content.
+- **Don't** add a top margin to the slotted content; the shell spaces it from the header, with or without the bar.
 
 ### A11y
 - **Provides:** the progress bar is a Vuetify progress-linear carrying \`aria-label\` from
@@ -108,7 +109,14 @@ export const NoProgressBar: Story = {
 
 /** Header and actions only — the slot is empty. */
 export const NoItems: Story = {
-  args: { title: 'Setup complete', description: 'Everything is ready for your first send.', progress: 100 },
+  args: {
+    eyebrow: 'Guided setup · Step 5 of 5',
+    title: 'Setup complete',
+    description: 'Everything is ready for your first send.',
+    progress: 100,
+    primaryAction: { label: 'Go to dashboard', action: 'explore-dashboard', icon: 'layout-dashboard' },
+    secondaryAction: { label: 'View all setup tasks', action: 'view-all-tasks', icon: 'list-checks' },
+  },
   render: (args) => ({
     components: { DvOnboardingCardShell },
     setup: () => ({ args }),

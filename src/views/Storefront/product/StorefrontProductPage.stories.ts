@@ -8,14 +8,17 @@ import StorefrontProductPage from './StorefrontProductPage.vue'
 
 const seeded = (name: string) => ({ ...northfoldProduct(name), status: 'Active' }) as Product
 
-/** The product as the store's catalogue has it, so the row under it is chosen from the store's products. */
+/**
+ * The product as the store's catalogue has it, so the row under it is chosen from the store's products.
+ * The page ends on that row, with the footer's room under it in the store; the frame gives that room here.
+ */
 const render = (args: { product: Product }) => ({
   components: { StorefrontProductPage },
   setup() {
     const product = useCommerceStore().products.find((p) => p.id === args.product.id) ?? args.product
     return { product }
   },
-  template: '<StorefrontProductPage :product="product" />',
+  template: '<div style="padding-bottom: 64px"><StorefrontProductPage :product="product" /></div>',
 })
 
 const meta = {

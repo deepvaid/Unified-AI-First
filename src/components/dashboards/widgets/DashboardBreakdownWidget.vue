@@ -38,7 +38,12 @@ const emit = defineEmits<{
       class="breakdown-widget__progress"
     />
     <div class="breakdown-widget__rows">
-      <div v-for="row in data.rows" :key="row.label" class="breakdown-widget__row">
+      <div
+        v-for="row in data.rows"
+        :key="row.label"
+        class="breakdown-widget__row"
+        :class="{ 'breakdown-widget__row--inline': !row.chip && !row.meta }"
+      >
         <span
           v-if="row.tone === 'success' || row.tone === 'warning'"
           class="breakdown-widget__dot"
@@ -125,6 +130,12 @@ const emit = defineEmits<{
   align-items: center;
   gap: var(--mp-space-12);
   min-width: 0;
+}
+
+.breakdown-widget__row--inline {
+  /* A one-line label (13px) and its value (14px) share a baseline; centring
+     them left the label ~1px high. Two-line and chip rows stay centred. */
+  align-items: baseline;
 }
 
 .breakdown-widget__dot {

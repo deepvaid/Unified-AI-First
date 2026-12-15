@@ -104,6 +104,11 @@ Out of system on purpose (P4-8): it draws with the store's theme variables, not 
       },
     },
   },
+  // The page has no bottom padding: the footer's margin is the room under it in the store, so the frame gives it here.
+  render: () => ({
+    components: { StorefrontCart },
+    template: '<div style="padding-bottom: 64px"><StorefrontCart /></div>',
+  }),
 } satisfies Meta<typeof StorefrontCart>
 
 export default meta

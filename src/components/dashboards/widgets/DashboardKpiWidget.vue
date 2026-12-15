@@ -113,7 +113,9 @@ const sparklineValues = computed(() => {
   const delta = props.data.delta ?? 12
   const slope = Math.max(-0.2, Math.min(0.24, delta / 900))
   const base = [0.2, 0.23, 0.31, 0.28, 0.36, 0.34, 0.43, 0.40, 0.51, 0.47, 0.56]
-  return base.map((value, index) => Math.min(0.9, Math.max(0.08, value + slope * index)))
+  // The wobble climbs; a falling delta runs it backwards so the curve never contradicts the arrow.
+  const shape = delta < 0 ? [...base].reverse() : base
+  return shape.map((value, index) => Math.min(0.9, Math.max(0.08, value + slope * index)))
 })
 
 // Catmull-Rom → cubic bezier so the curve reads soft at stat-card size.
@@ -746,6 +748,12 @@ const peakFormatted = computed(() => {
 .dashboard-kpi-widget--compact .dashboard-kpi-widget__title {
   font-size: var(--mp-fontSize-12);
   line-height: 1.2;
+}
+
+/* Compact is the short cell (a card body under 128px): title, value, delta and
+   spark fill it, so the Prev/Peak row is dropped rather than overlapping the delta. */
+.dashboard-kpi-widget--compact .dashboard-kpi-widget__stats {
+  display: none;
 }
 
 .dashboard-kpi-widget__foot {

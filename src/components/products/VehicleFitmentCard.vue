@@ -177,7 +177,7 @@ function add(row: FitmentRow) {
     <template v-if="listing">
       <MpDataTableToolbar v-model:search="search" search-placeholder="Search make or model">
         <template #title>
-          <span class="mp-meta-label text-medium-emphasis">{{ fitmentSummary(rows) }}</span>
+          <span class="vfc__summary mp-meta-label text-medium-emphasis">{{ fitmentSummary(rows) }}</span>
         </template>
         <template #actions>
           <v-btn ref="addButton" variant="outlined" prepend-icon="plus" class="text-none" @click="adding = true">Add vehicle</v-btn>
@@ -290,6 +290,14 @@ function add(row: FitmentRow) {
 /* The toolbar below opens with its own top space. */
 .vfc__head--above-table {
   padding-bottom: 0;
+}
+
+/* The toolbar tops its heading block; a one-line summary sits on the
+   controls' centre line instead. */
+.vfc__summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--mp-component-control-height);
 }
 
 .vfc__note {

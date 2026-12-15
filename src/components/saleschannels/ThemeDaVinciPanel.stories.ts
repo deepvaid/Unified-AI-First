@@ -70,8 +70,10 @@ const meta = {
     onClear: { table: { category: 'events' }, description: 'Clear-conversation button clicked — parent drops this template\'s turns.' },
     onClose: { table: { category: 'events' }, description: 'Close button clicked — parent returns to the Sections/Styles tabs.' },
   },
-  // The panel fills its host — stage it in a builder-panel-sized frame.
-  decorators: [surfaceFrame({ width: '320px', height: '560px' })],
+  // The panel fills its host — stage it in a builder-panel-sized frame (the builder's
+  // panel is the window less the app bar and the builder's toolbar, about 640 on a laptop).
+  // At 560 the welcome overflowed and the tip sat cut off under the composer.
+  decorators: [surfaceFrame({ width: '320px', height: '640px' })],
 } satisfies Meta<typeof ThemeDaVinciPanel>
 
 export default meta

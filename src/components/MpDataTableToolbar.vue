@@ -205,8 +205,8 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
                   :content="hiddenColumns.length"
                   color="primary"
                   location="top end"
-                  offset-x="8"
-                  offset-y="6"
+                  offset-x="2"
+                  offset-y="2"
                 >
                   <v-btn
                     v-bind="mergeProps(menuProps, tooltipProps)"
@@ -468,8 +468,13 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
 .mp-toolbar-heading {
   flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
   min-width: 0;
+  /* At least the controls' height, content centred: a title alone sat 6px above the
+     controls' centre line in the top-aligned row. With a record count the block is
+     taller than the controls and this changes nothing. */
+  min-height: var(--mp-component-control-height);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--mp-space-4);
 }
 

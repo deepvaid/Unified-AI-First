@@ -73,7 +73,7 @@ const meta = {
     },
     compact: {
       control: 'boolean',
-      description: 'The dense tier. Takes a uniform `component.card.paddingCompact` (12) instead of the standard 20 — this is the one widget that is deliberately denser than the rest of the family.',
+      description: 'The short-cell tier, set by `DashboardWidgetCard` when the card body is under 128px (a 2-row grid cell): a smaller value and spark, and no Prev/Peak row. Every KPI tile already takes `component.card.paddingCompact` (12), the one widget deliberately denser than the rest of the family.',
     },
     aiGenerated: {
       control: 'boolean',
@@ -109,8 +109,18 @@ export const NegativeTrend: Story = {
   },
 }
 
+/** At the height the app uses it: a 2-row grid cell (108px), where the card switches the tile to compact. */
 export const Compact: Story = {
   args: { compact: true },
+  render: (args) => ({
+    components: { DashboardKpiWidget },
+    setup: () => ({ args }),
+    template: `
+      <v-card flat border rounded="lg" style="max-width:360px;height:108px;">
+        <DashboardKpiWidget v-bind="args" />
+      </v-card>
+    `,
+  }),
 }
 
 export const DaVinciGenerated: Story = {
@@ -168,6 +178,16 @@ export const RetailWithViewReport: Story = {
     dataSource: 'retail',
     showViewReport: true,
   },
+  // A Retail dashboard KPI cell is 5 grid rows (300px): the location chip and the View Report footer need it.
+  render: (args) => ({
+    components: { DashboardKpiWidget },
+    setup: () => ({ args }),
+    template: `
+      <v-card flat border rounded="lg" style="max-width:360px;height:300px;">
+        <DashboardKpiWidget v-bind="args" />
+      </v-card>
+    `,
+  }),
 }
 
 export const WithSparklineData: Story = {

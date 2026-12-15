@@ -65,7 +65,7 @@ const progress = computed(() =>
     :secondary-action="secondaryAction"
     @action="emit('action', $event)"
   >
-    <div v-if="items.length" class="d-flex flex-column ga-2" :class="{ 'mt-4': barless }">
+    <div v-if="items.length" class="d-flex flex-column ga-2">
       <div
         v-for="item in items"
         :key="item.id"

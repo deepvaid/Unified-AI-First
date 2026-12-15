@@ -210,11 +210,14 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
   background: var(--surface-primary);
 }
 
+/* Every part of the rail shares the rows' two edges: a box (identity, search, footer)
+   is as wide as a row, and text and icons start at the row's inset
+   (`listItem.paddingInline`, less a box's 1px border). */
 .mp-section-rail__back {
   display: flex;
   align-items: center;
   gap: var(--mp-space-6);
-  padding: var(--mp-space-4) var(--mp-space-10);
+  padding: var(--mp-space-4) var(--mp-component-listItem-paddingInline);
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-medium);
   color: var(--muted);
@@ -229,7 +232,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
 }
 
 .mp-section-rail__title {
-  padding: 0 var(--mp-space-10);
+  padding: 0 var(--mp-component-listItem-paddingInline);
   font-size: var(--mp-fontSize-13);
   font-weight: var(--mp-fontWeight-bold);
   letter-spacing: 0.02em;
@@ -240,8 +243,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
   display: flex;
   align-items: center;
   gap: var(--mp-space-10);
-  margin: 0 var(--mp-space-4);
-  padding: var(--mp-space-10);
+  padding: var(--mp-space-10) calc(var(--mp-component-listItem-paddingInline) - 1px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-input-radius);
   background: var(--surface-primary);
@@ -269,8 +271,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
   display: flex;
   align-items: center;
   gap: var(--mp-space-8);
-  margin: 0 var(--mp-space-4);
-  padding: 0 var(--mp-space-10);
+  padding: 0 calc(var(--mp-component-listItem-paddingInline) - 1px);
   height: var(--mp-component-control-height);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-input-radius);
@@ -413,7 +414,6 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
 }
 
 .mp-section-rail__footer {
-  margin: 0 var(--mp-space-4);
   padding-top: var(--mp-space-10);
   border-top: 1px solid var(--border-subtle);
 }

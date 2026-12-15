@@ -89,48 +89,52 @@ const chipLabel = () => {
     :class="standalone ? 'mp-builder--contain' : 'mp-frame-fill'"
     :style="{ '--mp-builder-left-w': `${leftWidth}px`, '--mp-builder-right-w': `${rightWidth}px` }"
   >
-    <header class="mp-builder__top d-flex align-center ga-3 px-4">
-      <v-btn
-        v-if="backTo"
-        variant="text"
-        icon="chevron-left"
-        :to="backTo"
-        :aria-label="backLabel"
-      />
-      <v-btn
-        v-else
-        variant="text"
-        icon="chevron-left"
-        :aria-label="backLabel"
-        @click="$emit('back')"
-      />
+    <header class="mp-builder__top px-4">
+      <div class="mp-builder__start d-flex align-center ga-3">
+        <v-btn
+          v-if="backTo"
+          variant="text"
+          icon="chevron-left"
+          :to="backTo"
+          :aria-label="backLabel"
+        />
+        <v-btn
+          v-else
+          variant="text"
+          icon="chevron-left"
+          :aria-label="backLabel"
+          @click="$emit('back')"
+        />
 
-      <div class="min-width-0 flex-grow-1 d-flex align-center ga-3">
-        <slot name="title">
-          <div class="min-width-0">
-            <!-- The builder's page heading (WCAG best practice — W-18): an h1 at the toolbar's size. -->
-            <h1 class="text-subtitle-2 font-weight-bold text-truncate ma-0">{{ title }}</h1>
-            <div v-if="subtitle" class="text-caption text-medium-emphasis text-truncate">{{ subtitle }}</div>
-          </div>
-        </slot>
+        <div class="min-width-0 flex-grow-1 d-flex align-center ga-3">
+          <slot name="title">
+            <div class="min-width-0">
+              <!-- The builder's page heading (WCAG best practice — W-18): an h1 at the toolbar's size. -->
+              <h1 class="text-subtitle-2 font-weight-bold text-truncate ma-0">{{ title }}</h1>
+              <div v-if="subtitle" class="text-caption text-medium-emphasis text-truncate">{{ subtitle }}</div>
+            </div>
+          </slot>
+        </div>
       </div>
 
-      <div v-if="$slots['toolbar-center']" class="d-flex align-center ga-2 flex-shrink-0">
+      <div v-if="$slots['toolbar-center']" class="mp-builder__center d-flex align-center ga-2 flex-shrink-0">
         <slot name="toolbar-center" />
       </div>
 
-      <div
-        v-if="!hideStatus"
-        class="mp-builder__chip"
-        :class="{ 'mp-builder__chip--dirty': dirty }"
-        role="status"
-      >
-        <span class="mp-builder__chip-dot" />
-        {{ chipLabel() }}
-      </div>
+      <div class="mp-builder__end">
+        <div
+          v-if="!hideStatus"
+          class="mp-builder__chip"
+          :class="{ 'mp-builder__chip--dirty': dirty }"
+          role="status"
+        >
+          <span class="mp-builder__chip-dot" />
+          {{ chipLabel() }}
+        </div>
 
-      <div class="mp-builder__actions d-flex align-center ga-2 flex-shrink-0">
-        <slot name="actions" />
+        <div class="mp-builder__actions d-flex align-center ga-2 flex-shrink-0">
+          <slot name="actions" />
+        </div>
       </div>
     </header>
 
@@ -160,32 +164,54 @@ const chipLabel = () => {
 .mp-builder--contain {
   height: 100%;
 }
+/* Three columns, the outer two equal, so the toolbar's centre cluster sits on the bar's centre.
+   The title gives way first (it truncates); the actions never do, so a wide cluster moves the
+   centre over rather than running into it. */
 .mp-builder__top {
-  height: 56px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: var(--mp-space-12);
+  height: var(--mp-layout-appbarHeight);
   flex-shrink: 0;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.10);
   background: rgb(var(--v-theme-surface));
 }
+.mp-builder__start {
+  grid-column: 1;
+  min-width: 0;
+}
+.mp-builder__center {
+  grid-column: 2;
+}
+.mp-builder__end {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mp-space-12);
+}
+/* 52 has no token: it is this band's own measure. */
 .mp-builder__steps {
   height: 52px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 var(--mp-space-16);
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.10);
   background: rgb(var(--v-theme-surface));
 }
 .mp-builder__chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: var(--mp-space-6);
+  font-size: var(--mp-fontSize-12);
+  font-weight: var(--mp-fontWeight-semibold);
   /* Declared soft pairs, not a tinted fill under the full-strength ink
      (that read 4.49 / 4.13:1 — WCAG W-08). */
   color: var(--pos-ink);
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: var(--mp-space-4) var(--mp-space-10);
+  border-radius: var(--mp-radius-full);
   background: var(--pos-soft);
   flex-shrink: 0;
 }
@@ -194,8 +220,8 @@ const chipLabel = () => {
   background: var(--warn-soft);
 }
 .mp-builder__chip-dot {
-  width: 6px;
-  height: 6px;
+  width: var(--mp-space-6);
+  height: var(--mp-space-6);
   border-radius: 50%;
   background: currentColor;
 }
@@ -230,10 +256,20 @@ const chipLabel = () => {
   /* The head band wraps: the actions cluster takes a full second line instead
      of clipping off the right edge (EmailContentEditor at 375). */
   .mp-builder__top {
+    display: flex;
+    align-items: center;
+    gap: var(--mp-space-12);
     height: auto;
-    min-height: 56px;
+    min-height: var(--mp-layout-appbarHeight);
     flex-wrap: wrap;
     padding-bottom: var(--mp-space-8);
+  }
+  .mp-builder__start {
+    flex: 1 1 0;
+  }
+  /* The status chip stays on the first line; the actions take a line of their own. */
+  .mp-builder__end {
+    display: contents;
   }
   .mp-builder__actions {
     flex: 1 0 100%;

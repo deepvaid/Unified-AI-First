@@ -12,7 +12,7 @@ import type { Vehicle } from '@/storefront/fitment'
 // It only chooses. Its parent decides what choosing does: the vehicle drawer saves
 // the vehicle (`submit`) or forgets it (`clear`, shown with `clearable`); the home
 // page's vehicle finder saves it and opens the parts. `layout="row"` puts the
-// selects and the button side by side (the finder, on a wide screen).
+// selects and the button side by side (the finder) where its own width holds them.
 
 const props = withDefaults(defineProps<{
   /** The vehicle chosen so far: the selects start on it. */
@@ -280,9 +280,14 @@ const chosen = computed(() => props.vehicle !== null)
   flex: 1 1 100%;
 }
 
-/* A row: three selects and the button side by side, the button on the selects' line. */
+/* A row: three selects and the button side by side, the button on the selects' line.
+ * Each select keeps room for its "Select model" prompt (9em); where the row's own
+ * width can't hold the three and the button, everything stacks, as on a phone. The
+ * width is the row's, not the window's, so a narrow panel on a wide screen stacks too. */
 .sf-vs--row {
+  container: sf-vs / inline-size;
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 12px;
 }
@@ -290,7 +295,7 @@ const chosen = computed(() => props.vehicle !== null)
 .sf-vs--row .sf-vs__fields {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(9em, 0.8fr) minmax(9em, 1fr) minmax(9em, 1.2fr);
   gap: 12px;
 }
 
@@ -299,17 +304,14 @@ const chosen = computed(() => props.vehicle !== null)
   padding-top: 26px;
 }
 
-@media (max-width: 760px) {
-  .sf-vs--row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
+@container sf-vs (max-width: 600px) {
   .sf-vs--row .sf-vs__fields {
+    flex-basis: 100%;
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sf-vs--row .sf-vs__actions {
+    flex: 1 1 100%;
     padding-top: 0;
   }
 

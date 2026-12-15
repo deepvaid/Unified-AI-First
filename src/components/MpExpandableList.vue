@@ -24,7 +24,7 @@ const rest = computed(() => props.items.slice(props.visible))
 <template>
   <div v-if="items.length" class="mp-expandable-list d-flex flex-wrap align-center ga-1">
     <v-chip v-for="item in shown" :key="item" size="x-small" variant="tonal" label>{{ item }}</v-chip>
-    <v-tooltip v-if="rest.length" location="top" :text="rest.join(', ')">
+    <v-tooltip v-if="rest.length" location="top" max-width="var(--mp-component-state-measure)" :text="rest.join(', ')">
       <template #activator="{ props: tip }">
         <v-chip v-bind="tip" size="x-small" variant="text" tabindex="0">+{{ rest.length }} more</v-chip>
       </template>

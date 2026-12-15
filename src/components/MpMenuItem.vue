@@ -36,6 +36,7 @@ withDefaults(defineProps<{
     :aria-disabled="disabled ? 'true' : undefined"
     :title="title"
     :prepend-icon="icon"
+    class="mp-menu-item"
     :class="{ 'text-error': danger }"
   >
     <template v-for="(_, name) in $slots" #[name]="slotProps">
@@ -43,3 +44,22 @@ withDefaults(defineProps<{
     </template>
   </v-list-item>
 </template>
+
+<style scoped>
+/* The item carries the menu's geometry itself (global.scss sets the same for every
+   v-menu), so it reads the same in a menu and on its own in a story or a panel. */
+.mp-menu-item.v-list-item {
+  min-height: var(--mp-component-menu-itemHeight);
+  padding-block: var(--mp-component-menu-itemPaddingBlock);
+  padding-inline: var(--mp-component-listItem-paddingInline);
+  --v-list-prepend-gap: var(--mp-component-listItem-gap);
+}
+
+.mp-menu-item :deep(.v-list-item-title) {
+  font-size: var(--mp-fontSize-14);
+}
+
+.mp-menu-item :deep(.v-list-item__prepend > .v-icon) {
+  font-size: var(--mp-space-20);
+}
+</style>

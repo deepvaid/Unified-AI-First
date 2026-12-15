@@ -66,7 +66,7 @@ function choose(): void {
   <MpDrawerWrapper v-model="model" title="Add a payment method" subtitle="Providers you connect yourself, or a method paid outside the store." size="md">
     <template v-for="group in groups" :key="group.key">
       <MpFormSection :title="group.title" :description="group.description" />
-      <MpFormGrid v-if="group.options.length" :cols="2">
+      <MpFormGrid v-if="group.options.length" :cols="2" class="chooser__grid">
         <MpOptionCard
           v-for="item in group.options"
           :key="item.kind"
@@ -88,6 +88,12 @@ function choose(): void {
 </template>
 
 <style scoped>
+/* A gallery of cards, not a row of fields: the two cards in a row share one
+   height (the form grid hangs fields from a shared top edge instead). */
+.mp-form-grid.chooser__grid {
+  align-items: stretch;
+}
+
 .chooser__empty {
   margin: 0;
   font-size: var(--mp-fontSize-13);

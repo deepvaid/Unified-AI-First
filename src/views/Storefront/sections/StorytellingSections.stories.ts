@@ -102,12 +102,21 @@ export const ProductStoryClearFocus: Story = {
   }),
 }
 
-/** Unwind's three benefits; then a new pillars section, as the builder adds one, with its starter features. */
+/** Unwind's three benefits. */
 export const Benefits: Story = {
   render: () => ({
     components: { ForProduct, BenefitPillars },
-    setup: () => ({ section: sectionOf('benefit-pillars'), starter: createSection('benefit-pillars', {}, 'story-pillars') }),
-    template: '<ForProduct><BenefitPillars :section="section" /><BenefitPillars :section="starter" /></ForProduct>',
+    setup: () => ({ section: sectionOf('benefit-pillars') }),
+    template: '<ForProduct><BenefitPillars :section="section" /></ForProduct>',
+  }),
+}
+
+/** A new pillars section as the builder adds one: its starter features ("A first reason"), for the merchant to write over. */
+export const BenefitsAsAdded: Story = {
+  render: () => ({
+    components: { ForProduct, BenefitPillars },
+    setup: () => ({ section: createSection('benefit-pillars', {}, 'story-pillars') }),
+    template: '<ForProduct><BenefitPillars :section="section" /></ForProduct>',
   }),
 }
 
@@ -150,9 +159,9 @@ export const Reviews: Story = {
 /** The store's questions, the first one open. */
 export const Faq: Story = {
   render: () => ({
-    components: { FaqSection },
+    components: { ForProduct, FaqSection },
     setup: () => ({ section: sectionOf('faq') }),
-    template: '<FaqSection :section="section" />',
+    template: '<ForProduct><FaqSection :section="section" /></ForProduct>',
   }),
   play: async ({ canvasElement }) => {
     await new Promise((resolve) => setTimeout(resolve, 300))

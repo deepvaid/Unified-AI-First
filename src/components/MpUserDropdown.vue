@@ -204,19 +204,22 @@ function openStub(label: string) {
             </div>
           </div>
           <div class="um-divider" />
-          <button
-            type="button"
-            class="um-item um-start-trial"
-            @click="$router.push('/signup'); closeUserMenu()"
-          >
-            <v-avatar size="28" variant="tonal" color="primary" class="flex-shrink-0 um-item__avatar">
-              <v-icon size="15">plus</v-icon>
-            </v-avatar>
-            <div class="um-item__body">
-              <div class="um-item__title">Start free trial</div>
-              <div class="um-item__sub">Create a new workspace — 14 days free</div>
-            </div>
-          </button>
+          <!-- A section, so the row keeps the list's inset. -->
+          <div class="um-section um-section--last">
+            <button
+              type="button"
+              class="um-item um-start-trial"
+              @click="$router.push('/signup'); closeUserMenu()"
+            >
+              <v-avatar size="28" variant="tonal" color="primary" class="flex-shrink-0 um-item__avatar">
+                <v-icon size="15">plus</v-icon>
+              </v-avatar>
+              <div class="um-item__body">
+                <div class="um-item__title">Start free trial</div>
+                <div class="um-item__sub">Create a new workspace — 14 days free</div>
+              </div>
+            </button>
+          </div>
         </div>
 
         <div v-else-if="languageOpen" class="um-cascade-card">
@@ -265,7 +268,7 @@ function openStub(label: string) {
               <button v-if="!owner" type="button" class="mp-link um-header__notyou" @click="askNameAgain">
                 {{ profileStore.isGuest ? 'Add your name' : 'Not you?' }}
               </button>
-              <v-chip size="x-small" variant="tonal" color="primary">{{ userRole }}</v-chip>
+              <v-chip size="x-small" variant="tonal" color="primary" class="align-self-start">{{ userRole }}</v-chip>
             </div>
           </div>
 
@@ -526,6 +529,13 @@ function openStub(label: string) {
 
 .um-account-trigger {
   cursor: pointer;
+}
+
+/* The one avatar among the panel's 20px icons: it hangs 4px either side of the icons'
+   column, centred on it, so its title starts on the same edge as every other row's
+   (AppBar's #extra rows and demo controls included). */
+.um-account-trigger .um-item__avatar {
+  margin-inline: calc(-1 * var(--mp-space-4));
 }
 
 .um-item__chevron {

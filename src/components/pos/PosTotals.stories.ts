@@ -65,7 +65,7 @@ export const Variants: Story = {
 export const Sizes: Story = {
   parameters: { docs: { description: { story: 'One size: the cart pane sets the width; long discount names truncate before their amounts do.' } } },
   render: stack({ PosTotals }, [
-    { label: 'Long discount name', args: { ...AU, open: true, discounts: [{ key: 'order', label: 'Whole sale · Staff — manager approved', amount: '−$16.70', removable: true }] } },
+    { label: 'Long discount name', args: { ...AU, open: true, discounts: [{ key: 'order', label: 'Sale discount 10% · Staff — manager approved', amount: '−$16.70', removable: true }] } },
   ]),
 }
 

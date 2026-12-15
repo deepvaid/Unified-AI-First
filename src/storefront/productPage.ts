@@ -422,6 +422,12 @@ function faqOf(faq: readonly FaqEntry[] | undefined): FaqEntry[] {
  * a specifications row without `labels` shows the rest (Hallonvik puts the allergens in
  * a row of their own this way).
  */
+/** A collapsible row's heading as the product page shows it: its written title, else its content's name. */
+export function rowTitleOf(settings: RowBlock['settings']): string {
+  const written = typeof settings.title === 'string' ? settings.title.trim() : ''
+  return written || ROW_TITLES[rowSource(settings.source ?? settings.content)]
+}
+
 export function productRows(
   blocks: readonly RowBlock[] | undefined,
   product: RowProduct,

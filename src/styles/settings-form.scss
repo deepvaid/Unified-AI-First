@@ -92,7 +92,10 @@
 /* ── Placeholder — always visible on an empty field now that labels are
    permanently floated. Solid muted ink (the old 0.65 alpha multiplier put
    it below 4.5:1); example values only, never a restated label. ───── */
-:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--variant-outlined .v-field__input::placeholder {
+/* The second selector is select, autocomplete and combobox: their <input> sits inside
+   .v-field__input, so the first missed them and Vuetify's 0.38 opacity (about 2:1) won. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--variant-outlined .v-field__input::placeholder,
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--variant-outlined .v-field__input input::placeholder {
   color: var(--text-muted);
   opacity: 1;
 }
@@ -161,6 +164,13 @@
 
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-label {
   color: var(--text-disabled);
+}
+
+/* The chevron, clear button and inner icons too: with the field's opacity restored
+   above they stayed full-ink beside muted text. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled :is(.v-field__prepend-inner, .v-field__append-inner, .v-field__clearable) .v-icon {
+  color: var(--text-disabled);
+  opacity: 1;
 }
 
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-field__outline__start,
@@ -234,6 +244,11 @@
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-messages__message {
   font-size: var(--mp-fontSize-12);
   letter-spacing: 0.01em;
+  /* Vuetify sets a 12px line height and `hyphens: auto`, so a hint that wraps set
+     its lines touching and split words ("dis-abled"). Same line height as
+     MpFormField's description. */
+  line-height: var(--mp-lineHeight-compact);
+  hyphens: manual;
 }
 
 /* ── Form-group spacing — stated once, here (P3 / component.field.*) ─────────
@@ -307,6 +322,22 @@
 
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-selection-control--focus-visible .v-selection-control__input::before {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+}
+
+/* Switch, off: Vuetify paints the track in surface-variant at 60% opacity, about
+   1.1:1 against the canvas and a card, so an off switch showed only its thumb. The
+   track takes the control-boundary token at full strength instead (3:1, WCAG 1.4.11).
+   On, the track keeps the switch's own colour. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+  background-color: var(--border-strong);
+  opacity: 1;
+}
+
+/* The switch's box is its real extent (36px track, 2px of thumb past each end). At
+   compact density the box was 28px wide, so the thumb hung 6px past both edges: off
+   it sat outside the column's left edge, on it ran into the label. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-switch:not(.v-switch--inset) .v-selection-control__wrapper {
+  width: var(--mp-space-40);
 }
 
 /* ── Static top label ─────────────────────────────────────────

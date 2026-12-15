@@ -134,7 +134,8 @@ or there's only 2-3 destinations (inline tabs or \`MpFilterTabs\` are lighter).
     switch: { control: false, description: 'Event — emitted with the picked `switcherOptions` id when a switcher menu item is clicked.', table: { category: 'events' } },
     footer: { control: false, description: 'Slot — pinned below the section list, typically a primary action button.', table: { category: 'slots' } },
   },
-  decorators: [railFrame()],
+  // A story can ask for a taller frame with `parameters.railHeight`.
+  decorators: [(story, context) => railFrame(context.parameters.railHeight)(story, context)],
 }
 
 export default meta
@@ -192,6 +193,8 @@ export const WithFooterAction: Story = {
 
 /** Everything at once — back link, identity + switcher, search, grouped icon links with counts, footer button. */
 export const AllElements: Story = {
+  // Tall enough for every row: at the default height the list scrolls and cuts a row in half.
+  parameters: { railHeight: '680px' },
   args: {
     ariaLabel: 'Workspace navigation',
     backTo: '/back',
@@ -240,6 +243,7 @@ export const AllElements: Story = {
  * component at its own item height. The module flavor below is what replaced it.
  */
 export const Variants: Story = {
+  parameters: { railHeight: '680px' },
   render: () => ({
     components: { MpSectionRail },
     setup: () => ({ settings: [
@@ -269,14 +273,16 @@ export const Variants: Story = {
         ]},
       ] }),
     template: `
-      <div class="d-flex ga-8 align-stretch">
-        <div>
+      <div class="d-flex ga-8 align-stretch pa-4">
+        <!-- Each rail fills its column: its list takes the height left, so in a plain block it has none. -->
+        <div class="d-flex flex-column">
           <div class="text-caption text-medium-emphasis mb-2">module flavor — title + search, text rows</div>
-          <MpSectionRail ariaLabel="Settings navigation" title="Settings" searchable search-placeholder="Search Settings" :groups="settings" />
+          <MpSectionRail class="flex-grow-1" ariaLabel="Settings navigation" title="Settings" searchable search-placeholder="Search Settings" :groups="settings" />
         </div>
-        <div>
+        <div class="d-flex flex-column">
           <div class="text-caption text-medium-emphasis mb-2">entity flavor — back link, identity + switcher, icon rows</div>
           <MpSectionRail
+            class="flex-grow-1"
             ariaLabel="Store editor navigation"
             back-to="/channels"
             back-label="All sales channels"

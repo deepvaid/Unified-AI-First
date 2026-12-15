@@ -38,7 +38,6 @@ const meta = {
       },
     },
   },
-  decorators: [surfaceFrame({ height: '560px' })],
   argTypes: {
     data: {
       control: 'object',
@@ -51,8 +50,11 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+// The frame stands in for the card; the in-context story brings its own, so the
+// frame is not on the meta.
 export const Default: Story = {
   args: { data: DATA },
+  decorators: [surfaceFrame({ height: '560px' })],
 }
 
 export const NoComparison: Story = {
@@ -64,6 +66,7 @@ export const NoComparison: Story = {
       metrics: DATA.metrics.map((m) => ({ ...m, delta: '', prev: [] })),
     },
   },
+  decorators: [surfaceFrame({ height: '560px' })],
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

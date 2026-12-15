@@ -91,6 +91,8 @@ function handleAdd() {
 
 /* A lone KPI tile stretched across the wide dialog reads as a banner. */
 .dv-expand__preview--kpi {
+  /* Auto inline margins in the body's flex column stop the stretch: without a width the tile shrinks to its content. */
+  width: 100%;
   max-width: var(--mp-component-dialog-width-sm);
   margin-inline: auto;
 }

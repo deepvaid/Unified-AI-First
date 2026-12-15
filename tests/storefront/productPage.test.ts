@@ -14,7 +14,7 @@ import { snapshotFor } from '../../src/storefront/demoStores/install.ts'
 import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 import {
   acrossCollections, cheapestSelection, colorOptionOf, fitmentTable, forSameAudience, forSameVehicles, galleryAlt, galleryFor, pagePrice, partNumberOf, priceFor, productRows,
-  relatedByCollection, rowSource, selectionFromQuery, selectionQuery, sharesVehicle, UNIVERSAL_FIT_TEXT, withSelectionQuery,
+  relatedByCollection, rowSource, rowTitleOf, selectionFromQuery, selectionQuery, sharesVehicle, UNIVERSAL_FIT_TEXT, withSelectionQuery,
 } from '../../src/storefront/productPage.ts'
 import { withTradePrices } from '../../src/b2b/pricing.ts'
 import { initialSelection, variantFor } from '../../src/storefront/variants.ts'
@@ -464,4 +464,10 @@ test('the classic page’s price: a trade price wins over a sale, and only a pro
   const strips = { ...supplement('Nasal Strips'), compareAtPrice: '23.99' }
   assert.equal(priceFor(strips).compareAt, '23.99')
   assert.deepEqual(pagePrice(strips, undefined, { hasOptions: false }), { kind: 'plain', price: '19.99', from: false })
+})
+
+test('a row is titled by what it says, else by its content (the store preview reads the same)', () => {
+  assert.equal(rowTitleOf({ title: '  Why it works  ', source: 'faq' }), 'Why it works')
+  assert.equal(rowTitleOf({ title: '', source: 'ingredients' }), 'Other ingredients')
+  assert.equal(rowTitleOf({ source: 'directions' }), 'How to use')
 })

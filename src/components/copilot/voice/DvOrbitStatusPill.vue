@@ -34,6 +34,8 @@ const label = computed(() => LABELS[props.state])
 <style scoped>
 .dv-orbit-pill {
   display: flex;
+  /* A capsule hugs its label wherever it is placed, not only in a centring host. */
+  width: fit-content;
   align-items: center;
   gap: 8px;
   padding: 6px 14px;

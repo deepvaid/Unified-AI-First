@@ -195,6 +195,7 @@ export const Variants: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" class="text-none" @click="which = 'plain'">Title only</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'sub'">+ subtitle</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'icon'">+ icon</v-btn>
@@ -222,6 +223,13 @@ export const Variants: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const first = canvasElement.querySelector<HTMLElement>('.v-btn')
+    if (!first) throw new Error('No trigger to open')
+    first.click()
+  },
 }
 
 /** The width ramp. Open each to compare — the insets never change, only the measure. */
@@ -231,6 +239,7 @@ export const Sizes: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" class="text-none" @click="which = 'sm'">sm — 440</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'md'">md — 640</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'lg'">lg — 880</v-btn>
@@ -248,6 +257,13 @@ export const Sizes: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const first = canvasElement.querySelector<HTMLElement>('.v-btn')
+    if (!first) throw new Error('No trigger to open')
+    first.click()
+  },
 }
 
 /**
@@ -261,6 +277,7 @@ export const States: Story = {
     data: () => ({ which: '' as string, guardNote: '' }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" class="text-none" @click="which = 'nofooter'">No footer</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'flush'">Flush body</v-btn>
         <v-btn variant="outlined" class="text-none" @click="which = 'persistent'">Persistent</v-btn>
@@ -319,6 +336,13 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const first = canvasElement.querySelector<HTMLElement>('.v-btn')
+    if (!first) throw new Error('No trigger to open')
+    first.click()
+  },
 }
 
 // ── Form layouts ────────────────────────────────────────────────────────────
@@ -366,8 +390,8 @@ export const LongScrollingForm: Story = {
 
       <MpFormSection title="Tracking" />
       <MpFormGrid>
-        <v-checkbox label="Track opens" model-value />
-        <v-checkbox label="Track link clicks" model-value />
+        <v-checkbox label="Track opens" :model-value="true" />
+        <v-checkbox label="Track link clicks" :model-value="true" />
         <v-checkbox label="Append UTM parameters" />
       </MpFormGrid>
 

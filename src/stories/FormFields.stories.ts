@@ -30,7 +30,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import { liquidskyDocs } from '@/stories/storyTemplate'
-import { overlayDocs } from '@/stories/decorators'
+import { constrain, overlayDocs } from '@/stories/decorators'
 
 const meta: Meta = {
   title: 'Patterns/Form Fields',
@@ -166,6 +166,7 @@ export const AllStates: Story = {
               model-value="Read-only value"
               label="Company name"
               readonly
+              class="mp-field-readonly"
               hide-details
             />
           </v-col>
@@ -356,7 +357,7 @@ export const SelectAndCombobox: Story = {
   render: () => ({
     setup() {
       const single = ref('')
-      const multi = ref<string[]>([])
+      const multi = ref<string[]>(['Email', 'SMS'])
       return { single, multi }
     },
     template: `
@@ -512,7 +513,9 @@ export const FormLayout: Story = {
     template: `
       <div>
         <h3 class="text-subtitle-1 font-weight-bold mb-4">Typical form layout</h3>
-        <v-card flat border rounded="lg" style="max-width: var(--mp-component-dialog-width-md); padding: var(--mp-component-card-padding);">
+        <!-- The card body is the form's container, so it owns the rhythm, as a shell body does:
+             MpFormSection's heading-only mode takes its air from the gap around it. -->
+        <v-card flat border rounded="lg" class="d-flex flex-column" style="max-width: var(--mp-component-dialog-width-md); padding: var(--mp-component-card-padding); gap: var(--mp-component-field-groupGap);">
           <MpFormSection title="Profile" />
           <MpFormGrid :cols="2">
             <v-text-field
@@ -543,7 +546,7 @@ export const FormLayout: Story = {
             </MpFormField>
           </MpFormGrid>
 
-          <div class="d-flex justify-end ga-2 mt-6">
+          <div class="d-flex justify-end ga-2 mt-2">
             <v-btn class="text-none">Cancel</v-btn>
             <v-btn color="primary" variant="flat" class="text-none">Save changes</v-btn>
           </div>
@@ -638,6 +641,8 @@ const channelItems = ['Email', 'SMS', 'Push', 'In-app', 'WhatsApp', 'Web push']
 export const MultipleWithChips: Story = {
   name: 'Select — Multiple (Chips)',
   parameters: { controls: { disable: true } },
+  // A dialog's measure: at full width six chips fit on one line, and the field never grows.
+  decorators: [constrain('dialog')],
   render: () => ({
     setup() {
       const two = ref(['Email', 'SMS'])
@@ -774,7 +779,11 @@ export const LongLabels: Story = {
       const closedValue = ref(longLabelItems[0])
       const openValue = ref(longLabelItems[1])
       const menu = ref(true)
-      return { closedValue, openValue, menu, longLabelItems }
+      // A select's menu grows to its longest option. Held to the field's width, its rows truncate.
+      const openField = ref<{ $el: HTMLElement } | null>(null)
+      const menuWidth = ref<number>()
+      onMounted(() => { menuWidth.value = openField.value?.$el.offsetWidth })
+      return { closedValue, openValue, menu, longLabelItems, openField, menuWidth }
     },
     template: `
       <div>
@@ -792,9 +801,11 @@ export const LongLabels: Story = {
           <v-col cols="12" sm="6" md="4">
             <div class="text-caption text-medium-emphasis mb-1">Open — menu rows truncate</div>
             <v-select
+              ref="openField"
               v-model="openValue"
               v-model:menu="menu"
               :items="longLabelItems"
+              :menu-props="{ maxWidth: menuWidth }"
               label="Product"
               hide-details
             />
@@ -906,9 +917,7 @@ export const EmptyState: Story = {
   render: () => ({
     setup() {
       const country = ref(null)
-      const search = ref('Wakanda')
-      const menu = ref(true)
-      return { country, search, menu, manyCountryItems }
+      return { country, manyCountryItems }
     },
     template: `
       <div>
@@ -917,8 +926,6 @@ export const EmptyState: Story = {
           <v-col cols="12" sm="6" md="4">
             <v-autocomplete
               v-model="country"
-              v-model:search="search"
-              v-model:menu="menu"
               :items="manyCountryItems"
               label="Country"
               placeholder="Search countries…"
@@ -931,6 +938,16 @@ export const EmptyState: Story = {
       </div>
     `,
   }),
+  // Typed, not preset: the autocomplete filters only on a search the user typed while it has
+  // focus, and clears a preset one when it gets focus, so a preset query showed the whole list.
+  play: async ({ canvasElement }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input')
+    if (!input) return
+    input.focus()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    input.value = 'Wakanda'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  },
 }
 
 /** Select and textarea with `error-messages` set — complements AllStates' text-field error case
@@ -1083,14 +1100,18 @@ export const Counter: Story = {
               label="Subject line"
               model-value="Fall drop 02 — early access"
               counter="60"
+              persistent-counter
               :rules="[maxRule]"
             />
           </v-col>
           <v-col cols="12" sm="6" md="4">
+            <!-- eager: a rule only runs once the value changes, and this one starts over the limit. -->
             <v-text-field
               label="Subject line (over the limit)"
               model-value="Fall drop 02 — early access for VIP members plus free shipping this weekend only"
               counter="60"
+              persistent-counter
+              validate-on="eager"
               :rules="[maxRule]"
             />
           </v-col>

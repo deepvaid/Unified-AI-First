@@ -65,12 +65,16 @@ const slots = useSlots()
   flex-shrink: 0;
 }
 
+/* The column, not the bubble, is capped, so the meta row (author, time, ⋯) is as
+   wide as the bubble under it. With the cap on the bubble the row ran the full width
+   and the time floated past the bubble's edge. */
 .mp-chat-bubble__content {
   display: flex;
   flex-direction: column;
   gap: var(--mp-component-bubble-gap);
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  max-width: var(--mp-component-bubble-maxWidth);
 }
 
 .mp-chat-bubble--end .mp-chat-bubble__content {
@@ -130,7 +134,7 @@ const slots = useSlots()
 }
 
 .mp-chat-bubble__bubble {
-  max-width: var(--mp-component-bubble-maxWidth);
+  max-width: 100%;
   padding: var(--mp-component-bubble-paddingBlock) var(--mp-component-bubble-paddingInline);
   border: 1px solid var(--mp-bubble-border);
   border-radius: var(--mp-component-bubble-radius);
@@ -148,8 +152,10 @@ const slots = useSlots()
   border-end-end-radius: var(--mp-component-bubble-tailRadius);
 }
 
+/* pre-line keeps the message's line breaks but not the space a slot written on its
+   own line starts with (pre-wrap kept it, indenting the first line). */
 .mp-chat-bubble__body {
-  white-space: pre-wrap;
+  white-space: pre-line;
   overflow-wrap: break-word;
 }
 

@@ -160,6 +160,11 @@ const composedSubtitle = computed(() => {
   padding: var(--mp-space-16) var(--mp-space-32);
   border-top: 1px solid var(--mp-border-subtle);
 }
+/* A text button leading the footer (Back, or a #footerStart Cancel) is pulled back by its own
+   inline padding, so it starts on the header title's edge instead of 14px in from it. */
+.mp-wizard-shell__foot > :deep(.v-btn--variant-text:first-child) {
+  margin-inline-start: calc(-1 * var(--mp-component-button-paddingInline));
+}
 .mp-wizard-shell__counter {
   font-variant-numeric: tabular-nums;
   /* "4 / 4" stays on one line beside a long primary label on a phone. */

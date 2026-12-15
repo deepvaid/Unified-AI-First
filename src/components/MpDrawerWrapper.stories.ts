@@ -180,6 +180,7 @@ export const Variants: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'footer'">With footer</v-btn>
         <v-btn variant="outlined" @click="which = 'nofooter'">No footer</v-btn>
 
@@ -202,6 +203,11 @@ export const Variants: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 /**
@@ -218,6 +224,7 @@ export const Sizes: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'sm'">sm — 440</v-btn>
         <v-btn variant="outlined" @click="which = 'md'">md — 480</v-btn>
         <v-btn variant="outlined" @click="which = 'lg'">lg — 640</v-btn>
@@ -249,6 +256,11 @@ export const Sizes: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 /**
@@ -264,6 +276,7 @@ export const States: Story = {
     data: () => ({ which: '' as string, guardNote: '', rows: Array.from({ length: 14 }, (_, i) => i + 1) }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'rest'">Resting</v-btn>
         <v-btn variant="outlined" @click="which = 'error'">Validation errors</v-btn>
         <v-btn variant="outlined" @click="which = 'busy'">Submitting</v-btn>
@@ -328,6 +341,11 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 // ── Scenarios ───────────────────────────────────────────────────────────────

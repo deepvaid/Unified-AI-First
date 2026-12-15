@@ -52,8 +52,16 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** The columns fill the height they are given (a card body on the dashboard), so the story gives them one. */
 export const WeeklyChannels: Story = {
   args: { data: WEEKLY_CHANNELS },
+  render: (args) => ({
+    components: { DashboardStackedBarWidget },
+    setup: () => ({ args }),
+    template: `
+      <div style="max-width: 560px; height: 280px"><DashboardStackedBarWidget v-bind="args" /></div>
+    `,
+  }),
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

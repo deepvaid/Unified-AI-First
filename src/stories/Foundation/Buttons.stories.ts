@@ -110,21 +110,26 @@ export const Colors: Story = {
   }),
 }
 
-/** Size scale. Default is the workhorse (40px min-height); small suits toolbars and table rows. */
+/**
+ * Size scale. Every button sits on `component.control.height` (40px), the floor the theme's
+ * VBtn default sets, so a button lines up with the fields and list rows beside it. That floor
+ * holds for `size="small"` too: it renders at 40, the same as the default. Only `large` is
+ * taller (44).
+ */
 export const Sizes: Story = {
   render: () => ({
     template: `
-      <div class="d-flex flex-wrap gap-6 align-end">
+      <div class="d-flex flex-wrap gap-6 align-start">
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">small</div>
+          <div class="text-caption text-medium-emphasis mb-2">size="small" — 40, the control-height floor</div>
           <v-btn color="primary" variant="flat" size="small" class="text-none">Export</v-btn>
         </div>
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">default</div>
+          <div class="text-caption text-medium-emphasis mb-2">default — 40</div>
           <v-btn color="primary" variant="flat" class="text-none">Export</v-btn>
         </div>
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">large</div>
+          <div class="text-caption text-medium-emphasis mb-2">size="large" — 44</div>
           <v-btn color="primary" variant="flat" size="large" class="text-none">Export</v-btn>
         </div>
       </div>

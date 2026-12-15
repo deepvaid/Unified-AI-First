@@ -29,8 +29,8 @@ withDefaults(defineProps<{
     :content="count"
     color="primary"
     location="top end"
-    offset-x="8"
-    offset-y="6"
+    offset-x="2"
+    offset-y="2"
   >
     <v-btn
       variant="outlined"

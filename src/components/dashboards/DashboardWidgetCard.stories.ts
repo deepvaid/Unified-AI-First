@@ -13,6 +13,15 @@ function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString()
 }
 
+/**
+ * The height `DashboardGrid` gives a widget `rows` tall (44px rows, 20px gutters). A chart sizes
+ * itself from the card body and never draws below its readability floor, so a frame shorter than
+ * a real grid cell crops the plot and its x axis.
+ */
+function gridHeight(rows: number): string {
+  return `${rows * 44 + (rows - 1) * 20}px`
+}
+
 const KPI_WIDGET: DashboardWidget = {
   id: 'story-kpi',
   type: 'kpi',
@@ -147,9 +156,9 @@ const meta = {
   },
   render: (args) => ({
     components: { DashboardWidgetCard },
-    setup: () => ({ args }),
+    setup: () => ({ args, gridHeight }),
     template: `
-      <div :style="{ height: args.widget.type === 'kpi' ? '200px' : '340px', maxWidth: args.widget.type === 'kpi' ? '340px' : '560px' }">
+      <div :style="{ height: gridHeight(args.widget.layout.h), maxWidth: args.widget.type === 'kpi' ? '340px' : '560px' }">
         <DashboardWidgetCard v-bind="args" />
       </div>
     `,
@@ -210,20 +219,20 @@ export const WizardPreview: Story = {
 export const Variants: Story = {
   render: (args) => ({
     components: { DashboardWidgetCard },
-    setup: () => ({ args, kpi: KPI_WIDGET, tabs: TABS_WIDGET, attention: ATTENTION_WIDGET }),
+    setup: () => ({ args, kpi: KPI_WIDGET, tabs: TABS_WIDGET, attention: ATTENTION_WIDGET, gridHeight }),
     template: `
       <div class="d-flex flex-column ga-8">
         <div>
           <div class="text-caption text-medium-emphasis mb-2">standard — card header (20/20/8) + card body (0/20/20)</div>
-          <div style="height: 300px; max-width: 560px"><DashboardWidgetCard v-bind="args" /></div>
+          <div :style="{ height: gridHeight(args.widget.layout.h), maxWidth: '560px' }"><DashboardWidgetCard v-bind="args" /></div>
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">kpi — card body inset 0, widget draws its own compact 12</div>
-          <div style="height: 200px; max-width: 340px"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
+          <div :style="{ height: gridHeight(kpi.layout.h), maxWidth: '340px' }"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">bespoke header — widget draws both edges; note the clearance around the floating actions</div>
-          <div style="height: 320px; max-width: 560px"><DashboardWidgetCard v-bind="args" :widget="tabs" draggable /></div>
+          <div :style="{ height: gridHeight(tabs.layout.h), maxWidth: '560px' }"><DashboardWidgetCard v-bind="args" :widget="tabs" draggable /></div>
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">bespoke header (attention) — the shorter toggle row, re-centred against the overlay</div>
@@ -235,8 +244,8 @@ export const Variants: Story = {
 }
 
 /**
- * There is no `size` prop — a widget fills its grid cell, and the grid decides the cell.
- * What the card guarantees is that the inset never changes with the cell: a 1×1 KPI and a
+ * There is no `size` prop — a widget fills its grid cell, and the grid decides the cell. These
+ * are a timeseries' S, M and L cells (6, 7 and 8 rows tall). What the card guarantees is that the inset never changes with the cell: a 1×1 KPI and a
  * 4×3 chart have the same distance from their border to their content.
  *
  * The one responsive step is below 768px, where the inset drops to the `16` primitive.
@@ -246,12 +255,12 @@ export const Variants: Story = {
 export const Sizes: Story = {
   render: (args) => ({
     components: { DashboardWidgetCard },
-    setup: () => ({ args }),
+    setup: () => ({ args, gridHeight }),
     template: `
       <div class="d-flex ga-6 flex-wrap align-start">
-        <div style="width: 280px; height: 200px"><DashboardWidgetCard v-bind="args" /></div>
-        <div style="width: 420px; height: 260px"><DashboardWidgetCard v-bind="args" /></div>
-        <div style="width: 640px; height: 320px"><DashboardWidgetCard v-bind="args" /></div>
+        <div :style="{ width: '280px', height: gridHeight(6) }"><DashboardWidgetCard v-bind="args" /></div>
+        <div :style="{ width: '420px', height: gridHeight(7) }"><DashboardWidgetCard v-bind="args" /></div>
+        <div :style="{ width: '640px', height: gridHeight(8) }"><DashboardWidgetCard v-bind="args" /></div>
       </div>
     `,
   }),
@@ -269,20 +278,20 @@ export const Sizes: Story = {
 export const States: Story = {
   render: (args) => ({
     components: { DashboardWidgetCard },
-    setup: () => ({ args }),
+    setup: () => ({ args, gridHeight }),
     template: `
       <div class="d-flex ga-6 flex-wrap align-start">
         <div>
           <div class="text-caption text-medium-emphasis mb-2">resting / hover</div>
-          <div style="width: 340px; height: 240px"><DashboardWidgetCard v-bind="args" /></div>
+          <div :style="{ width: '340px', height: gridHeight(6) }"><DashboardWidgetCard v-bind="args" /></div>
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">draggable — grip appears on hover</div>
-          <div style="width: 340px; height: 240px"><DashboardWidgetCard v-bind="args" draggable /></div>
+          <div :style="{ width: '340px', height: gridHeight(6) }"><DashboardWidgetCard v-bind="args" draggable /></div>
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">preview — dashed, no actions</div>
-          <div style="width: 340px; height: 240px"><DashboardWidgetCard v-bind="args" preview /></div>
+          <div :style="{ width: '340px', height: gridHeight(6) }"><DashboardWidgetCard v-bind="args" preview /></div>
         </div>
       </div>
     `,
@@ -300,22 +309,22 @@ export const States: Story = {
 export const InContextDashboardRow: Story = {
   render: (args) => ({
     components: { DashboardWidgetCard },
-    setup: () => ({ args, kpi: KPI_WIDGET, bar: BAR_WIDGET, table: TABLE_WIDGET }),
+    setup: () => ({ args, kpi: KPI_WIDGET, bar: BAR_WIDGET, table: TABLE_WIDGET, gridHeight }),
     template: `
       <div class="d-flex flex-column ga-4">
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mp-space-16)">
-          <div style="height: 180px"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
-          <div style="height: 180px"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
-          <div style="height: 180px"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
-          <div style="height: 180px"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
+          <div :style="{ height: gridHeight(kpi.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
+          <div :style="{ height: gridHeight(kpi.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
+          <div :style="{ height: gridHeight(kpi.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
+          <div :style="{ height: gridHeight(kpi.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="kpi" /></div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mp-space-16)">
-          <div style="height: 300px"><DashboardWidgetCard v-bind="args" /></div>
-          <div style="height: 300px"><DashboardWidgetCard v-bind="args" :widget="bar" /></div>
+          <div :style="{ height: gridHeight(args.widget.layout.h) }"><DashboardWidgetCard v-bind="args" /></div>
+          <div :style="{ height: gridHeight(bar.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="bar" /></div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mp-space-16)">
-          <div style="height: 300px"><DashboardWidgetCard v-bind="args" :widget="table" /></div>
-          <div style="height: 300px"><DashboardWidgetCard v-bind="args" /></div>
+          <div :style="{ height: gridHeight(table.layout.h) }"><DashboardWidgetCard v-bind="args" :widget="table" /></div>
+          <div :style="{ height: gridHeight(args.widget.layout.h) }"><DashboardWidgetCard v-bind="args" /></div>
         </div>
       </div>
     `,

@@ -64,18 +64,21 @@ function trigger(action?: CampaignOnboardingAction) {
         </div>
       </div>
 
+      <!-- No bg-color: Vuetify draws the track at 12% of it, and surface-variant at 12% vanished on the card. The default
+           track is the bar's own colour at 12%. -->
       <v-progress-linear
         v-if="clampedProgress !== null"
         :model-value="clampedProgress"
         color="primary"
-        bg-color="surface-variant"
         rounded
         height="6"
-        class="my-4"
+        class="mt-4"
         :aria-label="progressLabel"
       />
 
-      <slot />
+      <div class="dv-onboarding-card__body">
+        <slot />
+      </div>
 
       <div v-if="primaryAction || secondaryAction" class="d-flex flex-wrap ga-2 mt-4">
         <v-btn
@@ -109,5 +112,11 @@ function trigger(action?: CampaignOnboardingAction) {
 
 .dv-onboarding-card__head {
   min-width: 0;
+}
+
+/* The shell owns the gap above the rows, with or without the bar between them; an empty slot (only Vue's empty
+   anchors) takes no space, so the action row keeps its own gap. */
+.dv-onboarding-card__body:not(:empty) {
+  margin-top: var(--mp-space-16);
 }
 </style>

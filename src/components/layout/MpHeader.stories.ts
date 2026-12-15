@@ -12,13 +12,14 @@ const frame = (bar: string) => `
 `
 
 const START = `<template #start><v-btn variant="text" prepend-icon="search" class="text-none">Search goes here</v-btn></template>`
+// Stand-ins at the control height, as the bar's own parts are: a small icon button is 40px.
 const ACTIONS = `
   <template #actions>
-    <v-btn icon variant="text" aria-label="Create"><v-icon>plus</v-icon></v-btn>
-    <v-btn icon variant="text" aria-label="Settings"><v-icon>settings</v-icon></v-btn>
+    <v-btn icon size="small" variant="text" aria-label="Create"><v-icon>plus</v-icon></v-btn>
+    <v-btn icon size="small" variant="text" aria-label="Settings"><v-icon>settings</v-icon></v-btn>
   </template>
 `
-const END = `<template #end><v-btn icon variant="tonal" aria-label="Open user menu"><v-icon>user</v-icon></v-btn></template>`
+const END = `<template #end><v-btn icon size="small" variant="tonal" aria-label="Open user menu"><v-icon>user</v-icon></v-btn></template>`
 
 const meta = {
   title: 'Patterns/App Shell/MpHeader',

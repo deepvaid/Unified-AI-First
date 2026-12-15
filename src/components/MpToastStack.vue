@@ -44,7 +44,7 @@ function handleAction(toast: Toast) {
         @focusin="pause(toast.id)"
         @focusout="resume(toast.id)"
       >
-        <v-card flat border rounded="lg" class="mp-toast__card pa-3 d-flex ga-3">
+        <v-card flat border rounded="lg" class="mp-toast__card mp-card-inset--compact d-flex ga-3">
           <v-icon :color="toast.type" size="18" class="mp-toast__icon">
             {{ ICON_BY_TYPE[toast.type] }}
           </v-icon>
@@ -128,7 +128,6 @@ function handleAction(toast: Toast) {
 
 .mp-toast__icon {
   flex-shrink: 0;
-  margin-top: 1px;
 }
 
 .mp-toast__body {
@@ -137,14 +136,14 @@ function handleAction(toast: Toast) {
 }
 
 .mp-toast__title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
   line-height: 1.35;
   color: rgb(var(--v-theme-on-surface));
 }
 
 .mp-toast__message {
-  font-size: 13px;
+  font-size: var(--mp-fontSize-13);
   line-height: 1.4;
   color: rgb(var(--v-theme-on-surface));
   overflow-wrap: break-word;
@@ -157,8 +156,9 @@ function handleAction(toast: Toast) {
   margin-top: var(--mp-space-4);
 }
 
+/* Pulled up and out by the same 4px, so the 28px button centres on the first text line. */
 .mp-toast__close {
   flex-shrink: 0;
-  margin: -4px -4px 0 0;
+  margin: calc(-1 * var(--mp-space-4)) calc(-1 * var(--mp-space-4)) 0 0;
 }
 </style>

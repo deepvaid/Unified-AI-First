@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import MpKpiCard from './MpKpiCard.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { constrain } from '@/stories/decorators'
-import { grid } from '@/stories/storyTemplate'
+import { grid, type Specimen } from '@/stories/storyTemplate'
 // The app loads the --cloud-* accent tokens via main.ts; preview.ts doesn't.
 import '@/styles/source-cloud-colors.css'
 
@@ -78,13 +78,25 @@ const meta = {
       description: 'Value scale: `default` (32px/700) or `prominent` (48px/800) for a single headline metric.',
     },
     updatedAt: { control: 'text', description: 'Optional last-updated meta line ("Updated 2h ago"), rendered as the smallest, most-muted caption at the card\'s bottom edge.' },
-    sparkline: { control: false, description: 'Slot — 96px-wide mini chart aligned with the value. A `#value` slot also exists to replace the default value rendering (e.g. demoted-cents money).', table: { category: 'slots' } },
+    sparkline: { control: false, description: 'Slot — 80px-wide mini chart aligned with the value. A `#value` slot also exists to replace the default value rendering (e.g. demoted-cents money).', table: { category: 'slots' } },
     default: { control: false, description: 'Slot — extra content below the stat block.', table: { category: 'slots' } },
   },
 } satisfies Meta<typeof MpKpiCard>
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+/**
+ * `grid()` with each cell its own height. The card is `h-100` so it fills a dashboard column; in
+ * a grid cell that also holds a caption, that height would include the caption's too.
+ */
+function kpiGrid(specimens: Specimen[]) {
+  const render = grid({ MpKpiCard }, specimens)
+  return (args: Record<string, unknown>) => {
+    const story = render(args)
+    return { ...story, template: story.template.replace('class="sb-grid"', 'class="sb-grid align-start"') }
+  }
+}
 
 export const Default: Story = {
   args: {
@@ -108,7 +120,7 @@ export const Variants: Story = {
     trend: '+12.5%',
     period: 'vs last month',
   },
-  render: grid({ MpKpiCard }, [
+  render: kpiGrid([
     { label: 'emphasis="default"', args: { emphasis: 'default' } },
     { label: 'emphasis="prominent"', args: { emphasis: 'prominent' } },
   ]),
@@ -123,7 +135,7 @@ export const States: Story = {
     color: 'success',
     period: 'vs last month',
   },
-  render: grid({ MpKpiCard }, [
+  render: kpiGrid([
     { label: 'Rising', args: { trend: '+12.5%' } },
     { label: 'Falling', args: { label: 'Refunds', value: '$1,204', icon: 'corner-down-left', color: 'error', trend: '-8.1%', trendPositive: false } },
     { label: 'Flat (no trend)', args: { label: 'Sessions', value: '48,120', icon: 'activity', color: 'primary' } },
@@ -185,7 +197,7 @@ export const WithSparkline: Story = {
     template: `
       <MpKpiCard label="Revenue" value="$13,420" icon="dollar-sign" color="success" trend="+12.5%" :trendPositive="true" period="Last 30 days">
         <template #sparkline>
-          <svg viewBox="0 0 96 36" width="96" height="36" fill="none">
+          <svg viewBox="0 0 96 36" width="100%" height="30" fill="none">
             <path d="M0 30 L12 26 L24 28 L36 20 L48 22 L60 14 L72 16 L84 8 L96 10" stroke="rgb(var(--v-theme-primary))" stroke-width="2" stroke-linecap="round" />
           </svg>
         </template>

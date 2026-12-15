@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import StorefrontVehicleSelector from './StorefrontVehicleSelector.vue'
 import { torqlineFrame } from './product/productStoryFixtures'
 
+// The drawer's width. Set per story, not on meta: a meta frame would wrap Row's wider one.
+const drawerFrame = torqlineFrame('440px')
+
 const meta = {
   title: 'Product/Storefront/StorefrontVehicleSelector',
   component: StorefrontVehicleSelector,
@@ -23,14 +26,13 @@ drawer and the home page's vehicle finder both use it; shown here in Torqline's 
   select ("Choose a model"), marks it invalid and moves focus there.
 - It only chooses: \`submit\` hands the vehicle to the parent, \`clear\` (with \`clearable\`, while a
   vehicle is chosen) asks to forget it. \`layout="row"\` puts the selects and button side by side
-  on a wide screen.
+  where its own width holds them (about 600px), and stacks them in a narrower panel.
 
 Out of system on purpose (P4-8): it draws with the store's theme variables, not Marobase tokens.
         `,
       },
     },
   },
-  decorators: [torqlineFrame('440px')],
   args: { vehicle: null, submitLabel: 'Save vehicle', clearable: false, layout: 'stack' },
 } satisfies Meta<typeof StorefrontVehicleSelector>
 
@@ -38,11 +40,14 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /** Nothing chosen yet: Make and Model wait for a year. */
-export const Default: Story = {}
+export const Default: Story = {
+  decorators: [drawerFrame],
+}
 
 /** The vehicle chosen before, with Clear vehicle (the drawer). */
 export const WithVehicle: Story = {
   args: { vehicle: { year: 2019, make: 'Ford', model: 'F-150' }, clearable: true },
+  decorators: [drawerFrame],
 }
 
 /** Side by side, as the home page's vehicle finder lays it out. */
@@ -53,6 +58,7 @@ export const Row: Story = {
 
 /** Saved with the model missing: it says so under Model and focus goes there. */
 export const MissingModel: Story = {
+  decorators: [drawerFrame],
   play: async ({ canvasElement }) => {
     const selects = canvasElement.querySelectorAll<HTMLSelectElement>('select')
     const choose = (select: HTMLSelectElement, value: string) => {

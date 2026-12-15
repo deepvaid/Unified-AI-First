@@ -169,6 +169,11 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
   background: var(--pos);
 }
 
+/* An amount stays on one line: "−$3,514" could break between its sign and its figure. */
+.profit-scopes .num {
+  white-space: nowrap;
+}
+
 /* A cost's share of the row's net revenue, under the amount. */
 .profit-scopes__share {
   display: block;

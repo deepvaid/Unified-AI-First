@@ -23,6 +23,42 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'alerts-show-their-icon',
+    date: '2026-12-15',
+    title: 'Alerts and banners show their icon again',
+    body: 'Every alert and banner had lost its info, check or warning icon, so the tone showed only as a tint. The icon is back on all of them.',
+    area: 'Platform',
+  },
+  {
+    id: 'menus-and-icon-buttons',
+    date: '2026-12-15',
+    title: 'Menus and small buttons fit the page',
+    body: 'Menus and dropdown lists use the page’s text size, with smaller icons closer to their labels, and a picked option shows its tick. The ⋯ button on a table row and other small icon buttons are round again instead of tall pills, so tables with row menus are a little shorter.',
+    area: 'Platform',
+  },
+  {
+    id: 'form-details-tidied',
+    date: '2026-12-15',
+    title: 'Clearer forms',
+    body: 'An off switch shows its track, hints no longer split words across lines, dropdown placeholders are readable, the chosen day in a date picker is highlighted, and choice chips have room between them. A short form in a side drawer keeps its fields at their height instead of stretching them down the drawer.',
+    area: 'Platform',
+  },
+  {
+    id: 'lists-and-dashboards-line-up',
+    date: '2026-12-15',
+    title: 'Lists line up and dashboard charts fit their cards',
+    body: 'Rows in activity and notification lists sit evenly in their card, and the Filter count sits on the button’s corner. On dashboards, horizontal bar charts name their channels instead of “$NaNk”, donuts stay inside their card, long lists show a shadow where they continue, crowded date axes drop labels instead of overlapping, and heatmap numbers take whichever ink reads better.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
+    id: 'storefront-footer-and-bands',
+    date: '2026-12-15',
+    title: 'A dark footer’s Sign up button shows, and tinted bands keep their space',
+    body: 'Where a store’s footer is dark and its button is the brand colour, as on Hallonvik and Northfold, Sign up is white with brand text instead of disappearing into the footer. A tinted section that follows a plain one keeps its gap instead of touching it.',
+    area: 'Storefront',
+  },
+  {
     id: 'search-arrow-keys',
     date: '2026-12-15',
     title: 'The search at the top works with the arrow keys',

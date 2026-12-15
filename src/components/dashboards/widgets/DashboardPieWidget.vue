@@ -126,11 +126,13 @@ const options = computed<ApexOptions>(() => {
           }
         : { type: 'solid' }
       : { type: gradientMarks.value ? 'gradient' : 'solid' },
+    // Apex 6 reads a legend marker's `size` as its radius, so the marker width
+    // is halved (a size of 8 drew a 16px dot).
     legend: t
       ? {
           ...chartLegendOptions(palette.value, chrome, 'bottom'),
           markers: {
-            size: t.legend.markerSize,
+            size: t.legend.markerSize / 2,
             shape: t.legend.markerShape,
             strokeWidth: 0,
             fillColors: palette.value,
@@ -139,7 +141,10 @@ const options = computed<ApexOptions>(() => {
           // Stripe-style treatments hide the legend (values live in the tooltip).
           ...(t.legend.show === false ? { show: false } : {}),
         }
-      : chartLegendOptions(palette.value, chrome, 'bottom'),
+      : {
+          ...chartLegendOptions(palette.value, chrome, 'bottom'),
+          markers: { size: 4, strokeWidth: 0, fillColors: palette.value },
+        },
     dataLabels: {
       enabled: t ? t.donut.showDataLabels : true,
       formatter: (val: number) => formatPercent(val, 0),
@@ -227,6 +232,11 @@ const options = computed<ApexOptions>(() => {
   min-height: 0;
   overflow: hidden;
   padding-top: var(--mp-space-4);
+}
+
+/* Apex sets its legend label flush against the marker; give the pair a gap. */
+.dashboard-pie-widget :deep(span.apexcharts-legend-marker) {
+  margin-inline-end: var(--mp-space-6);
 }
 
 /* Card-style tooltip skin (same .mp-chart-tip markup as the chart widget). */

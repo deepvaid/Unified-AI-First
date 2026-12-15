@@ -132,7 +132,6 @@ defineExpose({ focusTask })
   justify-content: space-between;
   gap: var(--mp-space-12);
   margin-bottom: var(--mp-space-8);
-  padding-inline: var(--mp-space-4);
 }
 
 .mp-checklist__heading {

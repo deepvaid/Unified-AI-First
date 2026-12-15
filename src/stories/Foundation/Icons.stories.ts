@@ -121,7 +121,7 @@ export const Catalog: Story = {
           >
             <v-icon :icon="name" size="24" color="primary" />
             <span
-              :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, wordBreak: 'break-all' }"
+              :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, overflowWrap: 'anywhere' }"
               class="text-medium-emphasis"
             >{{ name }}</span>
           </div>
