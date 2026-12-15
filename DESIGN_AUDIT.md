@@ -5394,3 +5394,138 @@ The two quirks recorded when `MpSearchBar` was split out of `AppBar` are fixed i
 - Checked by tracing focus, the highlighted row and `aria-activedescendant` through click, arrows,
   Escape, typing, Tab and Enter, on `AppBar` and on the `MpSearchBar` story; the 24 screenshots of
   the bar from the split are still pixel-identical. `MpSearchBar`'s docs no longer list a gap.
+
+## Storybook visual pass: alignment, spacing and broken stories — 2026-12-15
+
+Every story (1,182) was screenshotted in light theme, and the design-system tiers (410) again in dark,
+cropped to their content and reviewed by eye, with an in-page check for clipped text, overlapping
+text, off-centre icons, small targets and horizontal scroll. The smoke check found no console errors
+or Vue warnings. What was wrong, and what changed:
+
+**Design-system components**
+- **`MpListRow`** — interactive plain and divided rows bleed into the card inset with negative
+  margins, but kept `width: 100%`, so they shifted left and stopped 24px short on the right: the
+  divider, the hover fill and the meta column sat off-centre in every card. The row is now wider by
+  both bleeds.
+- **`MpFilterButton`** (and the column-toggle badge beside it in `MpDataTableToolbar`) — the count
+  badge sat over the label's last letter (offset 8/6). It is centred on the pill's corner (2/2), clear
+  of the label and of the next control.
+- **`MpSegmentedControl`** — rendered 42px (md) and 34px (sm): the 1px border came on top of
+  padding + segment + padding. The hairline is an inset ring now, so md is 40 and sm 32, level with
+  buttons and fields.
+- **`MpUsageMeter`** — the track was invisible: an 8% `bg-color` multiplied by Vuetify's own 12%
+  track opacity. It uses Vuetify's default track (the bar colour at 12%), as `MpProgressCard` does.
+- **`MpTagChip`** — the remove button's focus ring (2px offset) spilled past the chip onto the
+  name. The ring is drawn tight and the name/button gap is 4.
+- **`MpStatusChip`** — `variant="flat"` gave the neutral tone a pale grey with muted ink beside solid
+  green, amber and red. It takes the ink panel pair.
+- **`MpMenuItem`** and every `v-menu` list — Vuetify's 16px title, 24px icon box and 32px icon gap
+  sat larger than the 14px field a menu opens from and than the user menu. Menu text is 14px, the
+  icon box 20 and the gap the list row's 12 (global.scss); `MpMenuItem` carries the same geometry
+  itself, so it reads the same in its stories.
+- **`MpAlert`** — a text button leading the actions row started 14px in from the alert text (its own
+  padding). It is pulled back onto the text edge.
+- **`MpFormField`** — chips in a chip group touched: the gap was set on `.v-chip-group`, but the chips
+  sit in `.v-slide-group__content`, and their margins were zeroed.
+- **`MpDrawerWrapper`** — the panel takes focus on open; opened without a pointer, Chrome drew its
+  default ring round the whole drawer, clipped to two edges. The panel has no ring.
+
+**Global**
+- **Switches** — off, the track was surface-variant at 60% (about 1.1:1 on the canvas and a card), so
+  only the thumb showed. It takes `--border-strong`, the control-boundary token (settings-form.scss).
+- **Field hints and errors** — Vuetify's 12px line height and `hyphens: auto` set wrapped hints with
+  touching lines and split words. Line height compact, no automatic hyphens (settings-form.scss).
+- **`fontFamily.mono`** — neither JetBrains Mono nor Fira Code is loaded, so mono text was Courier.
+  The system mono fonts come before the generic fallback.
+
+**Stories**
+- Foundations › Buttons › Sizes said small and default differ; both are 40 (the theme's control-height
+  floor). The captions say so.
+- Foundations › Icons, Radius, Colors — names broke mid-word (`break-all`); they wrap at their hyphens.
+- `MpDataTableToolbar` › States — the "narrow" example was 720px, wider than the 640px at which the
+  toolbar stacks, so it showed nothing narrow. It is 480px.
+- `MpSectionHeader` and `MpStatusChip` stories — "View All" in title case and accent colour where the
+  app uses a neutral "View all"; "Ready For Fulfillment".
+
+**More design-system fixes from the review**
+- **`MpAlert` / `MpBanner` never drew their tone icon.** `icon?: string | false` compiles to a
+  `[String, Boolean]` prop, and Vue casts a Boolean prop that is left out to `false`, which the
+  components read as "no icon". Every alert and banner in the app had lost its icon. `icon` now
+  defaults to `undefined` (as `MpAlertModal` already did).
+- **Icon buttons** — the VBtn default wrote `min-height: 40px` and the button inset as an inline
+  style on every `v-btn`, so a small icon button was a 32×40 pill (the row kebab's hover was a
+  stadium; tables with a row-actions column were 69px a row). Both moved to global.scss for text
+  buttons only (`.v-btn:not(.v-btn--icon)`); icon buttons keep Vuetify's square sizes.
+- **Menus** — the selected option's trailing ✓ never showed: it shares `::after` with Vuetify's
+  list focus outline (`left: 0`, `opacity: 0`). A checkbox in a menu row now has the glyph's size,
+  so multi-select rows are 36 like the rest (they were 52).
+- **Fields** — select/autocomplete placeholders missed the placeholder rule (their input sits
+  inside `.v-field__input`) and showed at Vuetify's 0.38 opacity, about 2:1. A disabled field's
+  chevron and icons are muted with its text. A compact switch's box was 28px wide under a 36px
+  track, so the thumb hung 6px past both edges; the box is the switch's real 40.
+- **`MpDrawerWrapper`** — the full-height body let Vuetify's `.v-input { flex: 1 1 auto }` stretch
+  the fields of a short form (a text field 257px tall). Body children neither shrink nor grow.
+- **`MpSegmentedControl`** stretched across flex-column hosts with its segments packed left; it is
+  as wide as its segments.
+- **`MpKpiCard`** — in a row of equal-height cards a value without a trend dropped 56px; values
+  are top-aligned, the sparkline stays at the foot.
+- **`MpChatBubble`** — the meta row (author, time, ⋯) ran the full width past a short bubble; the
+  column is capped instead of the bubble. `pre-line` replaces `pre-wrap`, which kept the space a
+  slot written on its own line starts with.
+- **`MpDataTableToolbar`** — a title with no record count sat 6px above the controls' centre
+  line; the heading block is at least the control height, centred.
+- **Tables** — the select-all checkbox took the header's 11px muted type (17px against 21px row
+  boxes).
+- **Smaller:** `MpNotificationsMenu` list inset 16 (rows bleed 12; at 4 the list scrolled
+  sideways once `MpListRow` was fixed); `MpDateRangeSelect` on field tokens (radius 10, control
+  height, the ring only when open) and wide enough for a full custom range; `MpComingSoonTiles`
+  nested tiles at radius 12; `MpChecklist` heading flush with its card; `MpExpandableList`'s
+  tooltip capped at the state measure; fullscreen dialogs lose the card radius, border and
+  shadow; the date picker's chosen day takes the accent pair.
+- **Charts** — `readableInkOn` (heatmap and eRFM cells) split light and dark ink at luminance 0.5,
+  but the two inks cross at about 0.2, so mid-tone cells got white text at 4.2:1 down to 1.9:1. It
+  now picks whichever ink has the higher contrast.
+- **Stories** — `MpFormSection`'s heading-only mode adds only `sectionGap − groupGap` and expects a
+  host that gaps on `groupGap` (a dialog or drawer body); its stories and the `MpFormGrid` gift-card
+  story used a plain `<div>`, so headings sat on the fields. They have the host's gap now and the
+  usage docs say so. `MpFolderSelect` › Open menu never opened (its play looked for an exact label
+  that now ends in the folder name; it also failed silently — it throws now). Checkboxes meant to be
+  ticked used a bare `model-value` (an empty string): `MpFormField`, `MpDialog` and the app's
+  preference-page preview.
+
+**Feature areas** (Product stories; fixed in parallel by area, each finding checked first)
+- **Dashboards** — horizontal bars labelled every channel "$NaNk" (the money formatter ran on
+  categories); after a resize a chart could lose its y-axis formatter ("19000.000000000000")
+  because vue3-apexcharts sends option changes as JSON, which drops functions — the options object
+  is now stable and changes go through `updateOptions`; donuts spilled over the card top (fixed
+  200px chart in a shrinking block); the widget wizard's preview chart grew without end (a resize
+  feedback loop, now a fixed-height frame); lists clipped their last row (now a bottom scroll
+  shadow); crowded x axes thin their labels; legend markers were 16px (Apex reads `size` as a
+  radius); the gauge label overflowed at three-quarter sweep; the KPI fallback sparkline always
+  rose, even beside a falling delta. Stories framed below any real grid cell were resized.
+- **Da Vinci** — four cards used `variant="outlined"`, a text-coloured border and no fill, unlike
+  their siblings; invisible onboarding progress tracks; the expand dialog squeezed a KPI to 92px;
+  the history drawer's three left edges; stories that showed nothing they promised (toasts cropped
+  by the padded canvas, a dashboard tip pointing 230px away, the orb drawn dark on dark).
+- **Storefront** — the vehicle selector crushed its selects to 40px in a narrow container (now a
+  container query); a dark footer's Sign up button was the footer's own colour; a tinted band ran
+  into the untinted section before it; the boxed card's stars sat outside its text inset; Trial
+  Lab's name drawer opened empty when it mounted open (`immediate` missing on its watch).
+- **Commerce, Maropay, POS, settings** — a raw `v-alert` in the user access drawer shrank to 16px;
+  POS notices dropped their icon onto its own line; store preview product rows were all "Details"
+  (the storefront's row naming is shared now, `rowTitleOf`); journey mini previews cut off their
+  branches; the add-section dialog's rows sat flush with its edge; provider cards in one row had
+  different heights; money cells wrapped their minus sign; several stories seeded the wrong record
+  or never opened their state (no-orders, 3DS verifying, refused refund).
+
+**Left as they are, with the reason**
+- "On a phone" storefront stories render the desktop layout in a 1280 capture: the product page's
+  stacking is window-based in seven files and the swipe gallery is chosen in JS; a container-query
+  rewrite is its own piece of work.
+- `MpComingSoonTiles` is tinted with the Retail cloud's teal in every use (Retail pages and the
+  template gallery): a colour decision, not a defect.
+- A ` *` typed into a field label is grey, while `MpFormField` / `MpFormSection` draw their mark
+  red: both are sanctioned, but they differ. Which colour is the system's is a decision.
+- A disabled field's hint keeps Vuetify's fade (a recorded decision citing WCAG 1.4.3), even where
+  the hint says why the field is disabled.
+
