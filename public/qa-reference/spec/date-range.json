@@ -27,8 +27,8 @@
               "dark": "0px 12px"
             },
             "border-radius": {
-              "light": "12px",
-              "dark": "12px"
+              "light": "10px",
+              "dark": "10px"
             },
             "border-top-color": {
               "light": "rgb(0, 113, 168)",

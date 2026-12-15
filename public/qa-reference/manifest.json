@@ -736,6 +736,15 @@
           }
         },
         {
+          "id": "patterns-form-fields--multiple-typing",
+          "label": "Several values, typing to narrow the list",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-typing",
+          "png": {
+            "light": "png/dropdown/patterns-form-fields--multiple-typing--light.png",
+            "dark": "png/dropdown/patterns-form-fields--multiple-typing--dark.png"
+          }
+        },
+        {
           "id": "patterns-form-fields--multiple-select-all",
           "label": "Several values, with Select all",
           "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-select-all",

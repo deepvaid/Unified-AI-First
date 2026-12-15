@@ -105,16 +105,16 @@
           "part": "option label",
           "props": {
             "font-size": {
-              "light": "16px",
-              "dark": "16px"
+              "light": "14px",
+              "dark": "14px"
             },
             "font-weight": {
               "light": "400",
               "dark": "400"
             },
             "line-height": {
-              "light": "24px",
-              "dark": "24px"
+              "light": "21px",
+              "dark": "21px"
             },
             "color": {
               "light": "rgba(26, 24, 20, 0.87)",
@@ -154,6 +154,16 @@
       "png": {
         "light": "png/dropdown/patterns-form-fields--multiple-menu-open--light.png",
         "dark": "png/dropdown/patterns-form-fields--multiple-menu-open--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-form-fields--multiple-typing",
+      "label": "Several values, typing to narrow the list",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-typing",
+      "png": {
+        "light": "png/dropdown/patterns-form-fields--multiple-typing--light.png",
+        "dark": "png/dropdown/patterns-form-fields--multiple-typing--dark.png"
       },
       "parts": []
     },
