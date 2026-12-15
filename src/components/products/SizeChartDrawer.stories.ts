@@ -84,7 +84,7 @@ export const NewChart: Story = {
   args: { chart: emptySizeChart('northfold-demo'), usedBy: [] },
 }
 
-/** A product that uses the chart sells XXL, which the chart has no row for. */
+/** A product that uses the chart sells XXL, which the chart has no row for: the warning under the grid says so. */
 export const SizesLeftOut: Story = {
   args: {
     chart: northfoldChart('Men’s tops'),
@@ -92,6 +92,11 @@ export const SizesLeftOut: Story = {
       ...usersOf(northfoldChart('Men’s tops').id).slice(0, 2),
       { id: 3999, name: 'Relaxed Rugby Shirt', sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
     ],
+  },
+  // The warning sits under the grid, past the drawer's first screen: bring it into view.
+  play: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    document.querySelector('.size-chart-drawer__gaps')?.scrollIntoView({ block: 'center' })
   },
 }
 

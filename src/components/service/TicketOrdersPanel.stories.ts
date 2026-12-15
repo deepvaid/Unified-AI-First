@@ -55,12 +55,12 @@ export const Variants: Story = {
   }),
 }
 
-/** No orders — ticket #1519's customer has never bought anything. */
+/** No orders — ticket #1518 is from Microsoft's no-reply address, which has never bought anything. */
 export const NoOrders: Story = {
   render: () => ({
     components: { TicketOrdersPanel },
     setup: () => ({ orderId: ref<number | null>(null) }),
-    template: `<TicketOrdersPanel :ticket-id="1519" v-model:order-id="orderId" />`,
+    template: `<TicketOrdersPanel :ticket-id="1518" v-model:order-id="orderId" />`,
   }),
 }
 

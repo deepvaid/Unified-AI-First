@@ -92,11 +92,12 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 /**
- * Play-driven: pastes the demo code (123456) into the OTP field and clicks Approve, exercising
- * the real ~800ms verification delay — the OTP field disables and Approve shows its loading
- * state before the dialog auto-approves and closes.
+ * Play-driven: pastes the demo code (123456) into the OTP field, so Approve is enabled. Click
+ * Approve to see the real ~800ms verification delay — the OTP field disables and Approve shows
+ * its loading state — before the dialog approves and closes itself. (The play stops short of
+ * Approve: a story that clicked it would end on the closed dialog.)
  */
-export const Verifying: Story = {
+export const CodeEntered: Story = {
   play: async () => {
     // The dialog teleports to the overlay container, outside canvasElement, so the open dialog
     // is found in `document` and everything else is queried inside it. Give the open
@@ -110,9 +111,5 @@ export const Verifying: Story = {
       Object.defineProperty(paste, 'clipboardData', { value: { getData: () => '123456' } })
       firstField.dispatchEvent(paste)
     }
-    await new Promise(resolve => setTimeout(resolve, 250))
-    const approveBtn = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
-      .find(btn => btn.textContent?.trim() === 'Approve')
-    approveBtn?.click()
   },
 }

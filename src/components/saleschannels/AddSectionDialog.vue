@@ -351,6 +351,14 @@ watch(open, (value) => {
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   background: rgba(var(--v-theme-primary), 0.06);
 }
+/* A band across the pane, not a row in a card: the row primitive's bleed into a
+   card inset would push it off the pane's edge (the dialog body is flush). Scoped
+   under the pane so it outranks MpListRow's own interactive rule. */
+.asd-left .tb-generate-row {
+  width: 100%;
+  margin-inline: 0;
+  border-radius: 0;
+}
 .tb-generate-row:hover { background: rgba(var(--v-theme-primary), 0.1); }
 .tb-generate-row:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; }
 .tb-generate-row__title {
@@ -397,6 +405,11 @@ watch(open, (value) => {
 .asd-item {
   padding-inline: var(--mp-component-listItem-paddingInline);
   border-radius: var(--mp-component-nav-itemRadius);
+}
+/* The scroll pane's own inset frames the rows, so they don't bleed past it. */
+.asd-left .asd-item {
+  width: 100%;
+  margin-inline: 0;
 }
 .asd-item--active,
 .asd-item--active:hover { background: var(--accent-soft); }

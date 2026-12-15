@@ -46,7 +46,7 @@ const meta = {
 ### Overview
 \`MerchProductCard\` is the product tile of the merchandising collection grids (pinning UI and
 rule previews). It shows image, title, price (sale price + strikethrough when \`compareAt\` is
-set), and stock qty. Hover or focus the card to reveal the select checkbox and pin button;
+set), and stock qty ("Out of stock" at none). Hover or focus the card to reveal the select checkbox and pin button;
 \`rank\` renders the 1-based position badge on pinned cards, and \`interactive: false\` strips all
 affordances for read-only rule previews.
 
@@ -161,7 +161,7 @@ export const Sizes: Story = {
   args: {} as never,
 }
 
-/** Selected, on sale, and out of stock. Hover a card to reveal the pin and checkbox. */
+/** Actions revealed (as on hover or focus), selected, on sale, and out of stock. */
 export const States: Story = {
   render: () => ({
     components: { MerchProductCard },
@@ -173,7 +173,7 @@ export const States: Story = {
     template: `
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--mp-space-16);">
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">default — hover to reveal actions</div>
+          <div class="text-caption text-medium-emphasis mb-2">hover or focus — actions revealed</div>
           <MerchProductCard :product="product" />
         </div>
         <div>
@@ -192,6 +192,10 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  // A screenshot can't hover: focus the first card's checkbox, which reveals its actions the same way.
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLInputElement>('.merch-card .merch-card__check input')?.focus()
+  },
 }
 
 /** `compareAt` renders the sale price in error red with a strikethrough original. */

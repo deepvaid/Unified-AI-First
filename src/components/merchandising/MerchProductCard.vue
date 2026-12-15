@@ -71,7 +71,9 @@ const emit = defineEmits<{
         </span>
         <s v-if="product.compareAt" class="text-caption text-medium-emphasis">{{ product.compareAtLabel ?? `$${product.compareAt}` }}</s>
       </div>
-      <div class="text-caption text-medium-emphasis mt-1">Qty: {{ product.qty }}</div>
+      <!-- Nothing left to sell says so, rather than reading as one more quantity. -->
+      <div v-if="product.qty > 0" class="text-caption text-medium-emphasis mt-1">Qty: {{ product.qty }}</div>
+      <div v-else class="text-caption text-error font-weight-medium mt-1">Out of stock</div>
     </div>
   </div>
 </template>

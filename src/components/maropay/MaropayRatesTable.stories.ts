@@ -1,11 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MaropayRatesTable from './MaropayRatesTable.vue'
 import { catalogFor } from '@/maropay/model'
+import { surfaceFrame } from '@/stories/decorators'
 
 const meta = {
   title: 'Product/Maropay/MaropayRatesTable',
   component: MaropayRatesTable,
   tags: ['autodocs'],
+  // Every screen shows the table inside a card: on a bare canvas the table's scroll-edge cover
+  // (surface-coloured) shows as a strip down its right edge.
+  decorators: [
+    () => ({ template: '<div class="mp-card-inset"><story /></div>' }),
+    surfaceFrame(),
+  ],
   parameters: {
     docs: {
       description: {
