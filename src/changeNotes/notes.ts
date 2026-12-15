@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'more-values-panel',
+    date: '2026-12-15',
+    title: '“+N more” opens a list that stays one size',
+    body: 'In a table cell that holds many values, such as a product’s collections, “+N more” now opens the rest as a list, one to a line, on hover or click. The list is the same size with three values or thirty and scrolls past eight; before, it was one line of text that ran off the window.',
+    area: 'Platform',
+    to: { name: 'Products' },
+  },
+  {
     id: 'alerts-show-their-icon',
     date: '2026-12-15',
     title: 'Alerts and banners show their icon again',

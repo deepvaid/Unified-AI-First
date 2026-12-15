@@ -790,8 +790,8 @@ function overflowCellStory() {
  * **Overflow Cell (Open)** shows the revealed list.
  *
  * The cell is `MpExpandableList` (Molecules), which is also the design for LiquidSky's component of
- * that name. LiquidSky's example reveals the rest as a list in a popover; here they are one
- * comma-separated line in a tooltip.
+ * that name. The rest open in a panel, one value to a line, with one size limit however many
+ * there are (see the component's Many Values story).
  */
 export const OverflowCell: Story = {
   render: overflowCellStory(),
@@ -800,7 +800,7 @@ export const OverflowCell: Story = {
 /** The first row's "+9 more" chip hovered, so the other nine values are revealed. */
 export const OverflowCellOpen: Story = {
   name: 'Overflow Cell (Open)',
-  parameters: overlayDocs('360px'),
+  parameters: overlayDocs('560px'),
   render: overflowCellStory(),
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 300))
