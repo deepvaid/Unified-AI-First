@@ -5376,3 +5376,21 @@ app has and future Maropost does not, so each lives in `src/components/transitio
   gap list"; every row is Ready.
 - **Still without a design** (not on the gap list): `MpAppsDropdown`, `MpTimezone`, the folder
   tree, the value-display helpers and expansion panels.
+
+## The search field takes its own arrow keys and clicks — 2026-12-15
+
+The two quirks recorded when `MpSearchBar` was split out of `AppBar` are fixed in `MpSearchBar.vue`.
+
+- **Down and Up move the highlighted row.** The `v-menu`'s activator keydown handler took the two
+  keys first, moved focus to the panel's first control and stopped the event, so the field's own
+  handler never ran and `aria-activedescendant` never changed. That handler is left off the field
+  (`withoutMenuKeys`). Focus stays in the input; Down also opens a closed panel; Tab still moves
+  into the panel, to the type tabs.
+- **A click on the field no longer closes the panel.** Focus opened it and the menu's click toggle
+  then closed it. The menu has `open-on-click="false"`; focus opens the panel and `click:control`
+  opens it again after Escape.
+- **Closing the panel resets the type tab only when there are tabs.** With none it set the tab to an
+  empty string, which emptied the results of a consumer that filters by tab (found in the story).
+- Checked by tracing focus, the highlighted row and `aria-activedescendant` through click, arrows,
+  Escape, typing, Tab and Enter, on `AppBar` and on the `MpSearchBar` story; the 24 screenshots of
+  the bar from the split are still pixel-identical. `MpSearchBar`'s docs no longer list a gap.

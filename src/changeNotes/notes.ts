@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'search-arrow-keys',
+    date: '2026-12-15',
+    title: 'The search at the top works with the arrow keys',
+    body: 'In the search field, the down and up arrows now move through the results and Enter opens the one that is highlighted; before, they moved to the type tabs and the highlight stayed put. A click on the field no longer closes the list that had just opened.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'dialog-title-centred',
     date: '2026-12-14',
     title: 'A dialog’s title sits in the middle of its header',

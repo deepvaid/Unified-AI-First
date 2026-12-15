@@ -48,6 +48,16 @@ const emit = defineEmits<{ select: [item: SearchBarItem] }>()
 const root = ref<HTMLElement | null>(null)
 onMounted(() => root.value?.querySelector('.appbar-search input')?.setAttribute('role', 'combobox'))
 
+// Two things a menu does for its activator are wrong for a search field, so the field does them:
+//  · a menu toggles on click, which closed the panel that focus had just opened. The menu is told
+//    not to open on click; focus opens the panel, and a click on the field opens it again.
+//  · a menu takes Up and Down and moves focus into its content, so the keys never reached this
+//    field and the highlight never moved. Its keydown handler is left off the field. Focus stays
+//    in the input, as a combobox needs; Tab still moves into the panel, to the type tabs.
+function withoutMenuKeys(menuProps: Record<string, unknown>) {
+  return { ...menuProps, onKeydown: undefined }
+}
+
 const activeIndex = ref(0)
 
 // Land on the first real result when a query is present (type → Enter goes
@@ -60,7 +70,8 @@ watch(query, resetActiveIndex, { flush: 'post' })
 watch(tab, resetActiveIndex, { flush: 'post' })
 watch(open, (isOpen) => {
   if (isOpen) resetActiveIndex()
-  else tab.value = props.tabs[0] ?? ''
+  // Closing goes back to the first tab. With no tabs there is nothing to go back to.
+  else if (props.tabs.length) tab.value = props.tabs[0]!
 })
 
 function moveActive(delta: number) {
@@ -89,13 +100,14 @@ function onSearchKeydown(event: KeyboardEvent) {
 
 <template>
   <div ref="root" class="mp-search-bar">
-    <v-menu v-model="open" location="bottom start" offset="8" :close-on-content-click="false">
-      <template #activator="{ props }">
+    <!-- The menu does not open on click or take the arrow keys: the field does both itself (see the script). -->
+    <v-menu v-model="open" location="bottom start" offset="8" :close-on-content-click="false" :open-on-click="false">
+      <template #activator="{ props: menuProps }">
         <!-- App-shell search, not a form field: the pill is label-free by
              design (see .appbar-search) and suppresses details so the app bar
              row height can never shift. -->
         <v-text-field
-          v-bind="props"
+          v-bind="withoutMenuKeys(menuProps)"
           v-model="query"
           hide-details
           prepend-inner-icon="search"
@@ -108,6 +120,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           :aria-expanded="open"
           :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
           @focus="open = true"
+          @click:control="open = true"
           @keydown="onSearchKeydown"
         >
           <template #append-inner>
