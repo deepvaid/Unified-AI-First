@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "retail-registers",
+    "path": "/current/commerce/2002172/retail/registers",
+    "states": {
+      "row-menu": ["button[aria-label^='Register actions']"],
+      "add-drawer": ["button:has-text('Add Register')"]
+    }
+  }
+]

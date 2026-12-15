@@ -41,6 +41,10 @@ For LiquidSky, the "Missing components" list is the one to read.
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`
   (Product › Products) adds a label and hint live lacks, so the replica leaves the block out.
 
+- **SMS message preview.** Transactional SMS's new-campaign page shows the message in a phone-shaped
+  "Message Preview" panel. The design system has no phone preview (the sandbox's SMS phone mock is a
+  one-off, outside the system), so the replica leaves the panel out.
+
 ## Design-system issues found on the way
 
 - **A drawer's backdrop on a scrolled page:** `MpDrawerWrapper`'s scrim is positioned to the layout, not

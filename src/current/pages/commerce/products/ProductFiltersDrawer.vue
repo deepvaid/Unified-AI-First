@@ -19,7 +19,7 @@ const channel = ref<string | null>(null)
 const min = ref('')
 const max = ref('')
 const kitted = ref<string | null>(null)
-const gift = ref<string | null>(null)
+const gift = defineModel<string | null>('gift', { default: null })
 
 function apply() {
   emit('apply')

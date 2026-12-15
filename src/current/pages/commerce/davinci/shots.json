@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "davinci-conversations",
+    "path": "/current/commerce/2002172/davinci",
+    "states": {
+      "detail": ["#main-content .dv-row >> nth=1"]
+    }
+  }
+]

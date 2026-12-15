@@ -48,7 +48,7 @@ src/current/pages/<live path without the account id>/
 | Part | Use |
 |---|---|
 | `CurPage` | Every screen's top. Props `title` (live title verbatim, count included: `` `Contacts (${rows.length})` ``), `subtitle?` (the line under the title, where live has one), `breadcrumb?` (the plain line above the title on older pages: a string, or `BreadcrumbItem[]` when its levels are links), `eyebrow?` (the small uppercase label on newer pages). Slots `#lead` (a control left of the title), `#title-append`, `#actions`, `#tabs`, default (the page). It spaces its regions; add no margins. |
-| `CurTable` | Every live table. Props `headers` (live headers verbatim, live order, `sortable: false` unless live sorts), `items`, `itemValue?` (`id`), `title?` + `meta?` (a card header: "Sales Orders" / "921 records"), `emptyText?` (live's sentence: "No data available", "No records found"), `itemsPerPage?` (10). Slots `#actions` (controls at the card header's right: a folder menu, a search) and `#filters` (a row under the card header). `#item.<key>` / `#header.<key>` templates and v-data-table props (`v-model:sort-by`, `@click:row`, `hide-default-footer`) pass through. Footer reads "Rows per page:" 5/10/25/50/100 and "1-10 of 750". |
+| `CurTable` | Every live table. Props `headers` (live headers verbatim, live order, `sortable: false` unless live sorts), `items`, `itemValue?` (`id`), `title?` + `meta?` (a card header: "Sales Orders" / "921 records"), `emptyText?` (live's sentence: "No data available", "No records found"), `itemsPerPage?` (10). Slots `#actions` (controls at the card header's right: a folder menu, a search) and `#filters` (a row under the card header). `#item.<key>` / `#header.<key>` / `#expanded-row` templates and v-data-table props (`v-model:sort-by`, `@click:row`, `hide-default-footer`, `show-expand`) pass through: rows that open child rows use `show-expand` and `#expanded-row`. Footer reads "Rows per page:" 5/10/25/50/100 and "1-10 of 750". |
 | `seed.ts` | Fictional data: `person(i)` / `people(n)` (names, `@example.com`, `+1 555 01xx`), `ago(days, minutes)`, `liveDateTime(d)` → "Dec 15, 2026 at 02:48 AM", `isoDate(d)` → "2026-12-15", `money(n)` → "$ 111.20", `SAMPLE_USER`, `SAMPLE_TODAY`. |
 | `paths.ts` | `cur('/accounts/2002172/…')` makes every address. Read the account as `String(route.params.accountId)`. |
 
@@ -119,6 +119,15 @@ live writes those words elsewhere ("New Contact"), and keep acronyms.
   are allowed. Utilities in templates (`d-flex ga-2 text-medium-emphasis`). No hex, no px, no `mdi-`.
 - Never a raw `v-dialog` or `v-alert`. Cards are `flat border rounded="lg"`.
 - `npm run current:check` must pass for your folder.
+- Type-check traps (the integrator's `vue-tsc` fails on these even though the page works):
+  - a component's own prop is written as declared: `ariaLabel="…"` / `:itemLabel="…"` on `MpRowActionsMenu`,
+    `MpSegmentedControl`, `MpSearchBar` and your own parts, not `aria-label`;
+  - an `as const` list given to a `v-select` / `v-autocomplete` whose model is `string`: spread it into a
+    `string[]` first (`const ITEMS: string[] = [...LIST]`); an empty list is a typed `const NONE: string[] = []`,
+    never `:items="[]"`;
+  - indexing an array gives `T | undefined`: guard it or add `!` when the index is known to exist.
+- A table whose rows link somewhere gets `@click:row`; `CurTable` shows the pointer itself. `CurTable` has no
+  pinned header (the theme's breaks a table that scrolls sideways): never turn it back on.
 
 ## shots.json
 
@@ -139,6 +148,12 @@ dashboard's four tabs) lists one shot per screen.
 | `src/current/pages/accounts/contacts/` | Older list: breadcrumb, title with count, Import dialog, row menu, row click |
 | `src/current/pages/accounts/campaigns/` | Older list: `#lead` folder button and drawer, a notice in the title row, a status select, a dialog under the table |
 | `src/current/pages/commerce/orders/` | Newer list: eyebrow, pill actions, saved-view tabs, Filters drawer, a popover, card title with record count, filter chips |
+
+Round 1 left more to copy from, by kind: a report with a date range and column chooser
+(`commerce/reports/sales-summary/`, `accounts/reports/`), a list with a folder menu in the card header
+(`accounts/tags/`), a detail page with a side rail (`commerce/orders/[orderId]/`), a form page
+(`accounts/contact/new/`), a page of link cards (`accounts/settings/`), widgets in cards
+(`accounts/dashboard/`), an inbox (`service/tickets/`), a choose-a-type page (`accounts/journeys/new/`).
 
 ## Done means
 

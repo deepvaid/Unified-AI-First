@@ -4,7 +4,7 @@
  *
  *   npm run current:shots                         serve dist/ (run `npx vite build` first), shoot every screen
  *   npm run current:shots -- --base=http://localhost:5173   shoot a running dev server instead
- *   npm run current:shots -- --only=all-contacts,sales-orders
+ *   npm run current:shots -- --only=all-contacts,sales-orders   (a slug also takes its sub-pages: `x--new`)
  *
  * A screen is a `page.vue` under `src/current/pages/`. Its folder may hold `shots.json`, a list of
  * shots: `[{ "slug": "all-contacts", "path": "/current/accounts/2002172/contacts",
@@ -58,7 +58,7 @@ const shots = pageFiles(PAGES).flatMap((file) => {
   if (fs.existsSync(listed)) return JSON.parse(fs.readFileSync(listed, 'utf8'))
   const route = pathOf(folder)
   return route ? [{ slug: route.replace(/^\/current\//, '').replace(new RegExp(`/${ACCOUNT}`), '').replace(/\//g, '-'), path: route }] : []
-}).filter((shot) => !only || only.includes(shot.slug))
+}).filter((shot) => !only || only.some((slug) => shot.slug === slug || shot.slug.startsWith(`${slug}--`)))
 
 // ── Serving ─────────────────────────────────────────────────────────────────
 let base = arg('base')

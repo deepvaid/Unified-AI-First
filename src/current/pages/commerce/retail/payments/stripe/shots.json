@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "retail-payments--stripe",
+    "path": "/current/commerce/2002172/retail/payments/stripe?salesChannelId=2&page=1",
+    "states": {
+      "2": ["text=A single offline card payment above this amount is blocked before card collection."]
+    }
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "transactional-sms",
+    "path": "/current/accounts/2002172/transactional_sms_campaigns",
+    "states": {
+      "row-menu": ["tbody tr:nth-child(1) button[aria-label^='Campaign actions']"],
+      "rows-per-page": [".v-data-table-footer .v-select"]
+    }
+  },
+  {
+    "slug": "transactional-sms--new-message",
+    "path": "/current/accounts/2002172/transactional_sms_campaigns/new"
+  },
+  {
+    "slug": "transactional-sms--new",
+    "path": "/current/accounts/2002172/transactional_sms_campaigns/new",
+    "states": {
+      "keywords": ["button:has-text('Keywords')"],
+      "add-keyword": ["button:has-text('Keywords')", "text=Add New Keyword"],
+      "settings": ["[role='tab']:has-text('Settings')"]
+    }
+  }
+]

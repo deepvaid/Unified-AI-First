@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "retail-locations",
+    "path": "/current/commerce/2002172/retail/locations",
+    "states": {
+      "row-menu": ["button[aria-label^='Location actions']"],
+      "add-dialog": ["button:has-text('Add Location(s)')"]
+    }
+  }
+]

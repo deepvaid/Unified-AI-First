@@ -26,6 +26,10 @@ const view = ref('all')
 const shownViews = ref<string[]>(['all'])
 const tabs = computed(() => VIEWS.filter((v) => shownViews.value.includes(v.key)).map((v) => ({ key: v.key, label: v.label })))
 const status = ref<string | null>(null)
+// "Purchasable Gift Cards" opens this page with ?is_giftcard=yes: the "Is giftcard: Yes" filter, applied on load.
+const gift = ref<string | null>(route.query.is_giftcard === 'yes' ? 'Yes' : null)
+// The one gift card product the account has; the demo catalogue has none, so it is listed only under that filter.
+const GIFT_CARD: ProductRow = { id: 7900, name: 'Village Gift Card', variants: 4, sku: 'gift-card', stock: 'In Stock', price: '$50.00', category: 'N/A', status: 'Published' }
 const drawerOpen = ref(false)
 const removed = ref<number[]>([])
 
@@ -33,8 +37,9 @@ function chooseView(key: string) {
   view.value = key
   status.value = key === 'draft' ? 'Draft' : null
 }
+const filterCount = computed(() => (status.value ? 1 : 0) + (gift.value ? 1 : 0))
 const rows = computed(() =>
-  productRows.filter((row) => !removed.value.includes(row.id) && (!status.value || row.status === status.value) && view.value !== 'kit'),
+  (gift.value === 'Yes' ? [GIFT_CARD] : productRows).filter((row) => !removed.value.includes(row.id) && (!status.value || row.status === status.value) && view.value !== 'kit'),
 )
 const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 
@@ -53,7 +58,7 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
 <template>
   <CurPage title="Products" eyebrow="Products">
     <template #actions>
-      <MpFilterButton :count="status ? 1 : 0" @click="drawerOpen = true" />
+      <MpFilterButton :count="filterCount" @click="drawerOpen = true" />
       <v-btn variant="outlined">Export</v-btn>
       <MpSplitButton label="Import" :items="[{ key: 'ftp', title: 'Import FTP' }, { key: 'upload', title: 'Upload File' }]" />
       <v-btn icon="list" variant="outlined" aria-label="Import Logs" :to="c('/products/import')" />
@@ -73,6 +78,13 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
     </template>
 
     <CurTable :headers="headers" :items="rows" title="All products" :meta="recordsLabel" empty-text="No records found" @click:row="(_: unknown, { item }: { item: ProductRow }) => router.push(productPath(item))">
+      <template v-if="gift" #filters>
+        <div class="d-flex align-center flex-wrap ga-2">
+          <span class="text-body-2 text-medium-emphasis">Filter by:</span>
+          <v-chip color="primary" variant="tonal" size="small" closable @click:close="gift = null">Is giftcard: {{ gift }}</v-chip>
+          <button type="button" class="mp-link text-body-2" @click="gift = null">Clear</button>
+        </div>
+      </template>
       <template #item.name="{ item }">
         <div class="d-flex align-center ga-3">
           <v-avatar rounded="lg" size="28" color="surface-variant"><v-icon icon="package" size="16" /></v-avatar>
@@ -94,6 +106,6 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
       </template>
     </CurTable>
 
-    <ProductFiltersDrawer v-model="drawerOpen" v-model:status="status" @apply="view = 'all'" />
+    <ProductFiltersDrawer v-model="drawerOpen" v-model:status="status" v-model:gift="gift" @apply="view = 'all'" />
   </CurPage>
 </template>

@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "optimise-on-open",
+    "path": "/current/accounts/2002172/image_groups",
+    "states": {
+      "folder-menu": ["button[aria-label='Folder']"]
+    }
+  }
+]

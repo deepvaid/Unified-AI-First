@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "data-journeys",
+    "path": "/current/accounts/2002172/data_journeys",
+    "states": {
+      "status-select": [".cur-status-select"],
+      "new-dialog": ["button:has-text('New Data Journey')"],
+      "row-menu": ["button[aria-label^='Data journey actions']"]
+    }
+  }
+]

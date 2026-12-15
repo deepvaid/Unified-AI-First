@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "campaign-tags",
+    "path": "/current/accounts/2002172/ctags",
+    "states": {
+      "new-dialog": ["button:has-text('New Tag')"],
+      "import-dialog": ["button:has-text('Import Tags')"],
+      "folders": ["button[aria-label='Folders']"]
+    }
+  }
+]
