@@ -109,11 +109,12 @@ query changes, and acts on \`select\`.
 
 ### A11y
 - **Provides:** the input is a \`combobox\` that controls a \`listbox\` of \`option\`s, with
-  \`aria-expanded\` and \`aria-activedescendant\` for the highlighted row; type tabs are real buttons
-  with \`aria-pressed\`; Enter chooses the highlighted row; Escape closes the panel.
+  \`aria-expanded\` and \`aria-activedescendant\` for the highlighted row. Focus stays in the input:
+  Down and Up move the highlight (Down also opens the panel), Enter chooses the highlighted row,
+  Escape closes the panel. Tab moves into the panel, to the type tabs, which are real buttons with
+  \`aria-pressed\`. A click on the field opens the panel and never closes it.
 - **Consumer must:** pass \`ariaLabel\`, and move focus to what was chosen after \`select\`.
-- **Gaps:** the down and up arrows move focus to the panel's first control instead of moving the
-  highlight, because the menu takes those keys first. Carried over from the app bar as it was.
+- **Gaps:** none found at baseline.
         `,
       },
     },
