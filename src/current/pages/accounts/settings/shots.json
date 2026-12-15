@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "settings",
+    "path": "/current/accounts/2002172/settings",
+    "states": {
+      "2": ["[role='tab']:has-text('Others')"]
+    }
+  }
+]

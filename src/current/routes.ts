@@ -1,0 +1,85 @@
+import type { RouteRecordRaw } from 'vue-router'
+import { buildCurrentMenu } from './nav/currentMenu'
+import { CURRENT_ACCOUNT_ID, CURRENT_PREFIX, cur } from './paths'
+import type { NavGroup } from '@/navigation/appMenu'
+
+/**
+ * The replica of the current live app, at `/current` — spread into `src/router/index.ts`.
+ *
+ * A screen is registered by its file: `pages/<live path>/page.vue`, where the live path drops the
+ * account id and a `[name]` folder is a parameter. So
+ *   pages/accounts/contacts/page.vue               → /current/accounts/:accountId/contacts
+ *   pages/commerce/orders/[orderId]/page.vue        → /current/commerce/:accountId/orders/:orderId
+ *   pages/davinci/chat/page.vue                     → /current/davinci/chat
+ * Every page of the live menu has a route from the start; one with no file yet shows "Not rebuilt
+ * yet", and so does any other address under /current. Adding a screen never means editing this file.
+ */
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** A screen of the replica: its menu title and whether it has been rebuilt. */
+    current?: { title?: string; built: boolean }
+  }
+}
+
+const pages = import.meta.glob('./pages/**/page.vue')
+const NotBuilt = () => import('./kit/CurNotBuilt.vue')
+
+/** Folders under the account: the live app keeps the account id right after these. */
+const ACCOUNT_ROOTS = new Set(['accounts', 'commerce', 'service'])
+
+/** `./pages/accounts/contacts/[contactId]/page.vue` → `accounts/:accountId/contacts/:contactId`. */
+export function routePathOf(file: string): string {
+  const parts = file.replace(/^\.\/pages\//, '').replace(/\/?page\.vue$/, '').split('/').filter(Boolean)
+  const path = parts.map((part) => part.replace(/^\[(.+)\]$/, ':$1'))
+  if (ACCOUNT_ROOTS.has(path[0] ?? '')) path.splice(1, 0, ':accountId')
+  return path.join('/')
+}
+
+/** The menu's pages as route paths with titles, each once (Commerce and Retail share their order pages). */
+function menuScreens(groups: NavGroup[]): Map<string, string> {
+  const screens = new Map<string, string>()
+  const add = (route: string | undefined, title: string) => {
+    if (!route) return
+    const path = route.slice(CURRENT_PREFIX.length + 1).split('?')[0] ?? ''
+    if (!screens.has(path)) screens.set(path, title)
+  }
+  for (const group of groups) {
+    add(group.singleRoute, group.title)
+    for (const item of group.items) {
+      if ('isSubGroup' in item) item.items.forEach((child) => add(child.route, child.title))
+      else add(item.route, item.title)
+    }
+  }
+  return screens
+}
+
+/** Screens the live app opens from outside the left menu. */
+const OTHER_SCREENS: [path: string, title: string][] = [
+  ['accounts/:accountId/settings', 'Settings'],
+  ['accounts/:accountId/onboarding', 'Get Started with Maropost'],
+  ['accounts/:accountId/notifications', 'Notifications'],
+]
+
+const built = new Map(Object.entries(pages).map(([file, load]) => [routePathOf(file), load]))
+const known = menuScreens(buildCurrentMenu(':accountId').groups)
+for (const [path, title] of OTHER_SCREENS) if (!known.has(path)) known.set(path, title)
+
+const screenRoutes: RouteRecordRaw[] = [...new Set([...known.keys(), ...built.keys()])].map((path) => ({
+  path,
+  component: built.get(path) ?? NotBuilt,
+  meta: { current: { title: known.get(path), built: built.has(path) } },
+}))
+
+export const currentRoutes: RouteRecordRaw[] = [
+  {
+    path: CURRENT_PREFIX,
+    component: () => import('./shell/CurrentLayout.vue'),
+    meta: { fullPage: true, currentApp: true },
+    children: [
+      { path: '', redirect: cur(`/accounts/${CURRENT_ACCOUNT_ID}/dashboard`) },
+      ...screenRoutes,
+      { path: ':pathMatch(.*)*', component: NotBuilt, meta: { current: { built: false } } },
+    ],
+  },
+]

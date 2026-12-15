@@ -1,0 +1,7 @@
+[
+  {
+    "slug": "price-lists",
+    "path": "/current/commerce/2002172/price-lists",
+    "states": { "filter": ["button:has-text('Filter')"] }
+  }
+]

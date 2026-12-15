@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "fulfillment",
+    "path": "/current/commerce/2002172/fulfillment",
+    "states": {
+      "2": ["th:has-text('Actions')"],
+      "filter": ["button:has-text('Filter')"],
+      "locations": [".ff-location .v-field"],
+      "row-menu": ["button[aria-label^='Fulfillment actions']"],
+      "change-location": ["button[aria-label^='Fulfillment actions']", "[role='menuitem']:has-text('Change Location')"]
+    }
+  }
+]

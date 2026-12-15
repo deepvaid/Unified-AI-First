@@ -52,6 +52,9 @@ output/bkm-figs/
 # The Vitaheal demo film (npm run demo:video) — rebuildable
 output/demo-video/
 
+# The current app at /current: live UAT screenshots (they show UAT data) and the before/after sheet
+output/current-app/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

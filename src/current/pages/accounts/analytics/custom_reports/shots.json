@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "custom-reports",
+    "path": "/current/accounts/2002172/analytics/custom_reports",
+    "states": {
+      "type-select": [
+        ".v-select"
+      ],
+      "new-report": [
+        "a:has-text('New Report')"
+      ]
+    }
+  }
+]

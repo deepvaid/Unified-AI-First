@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "order-detail",
+    "path": "/current/commerce/2002172/orders/60966",
+    "states": {
+      "2": ["text=Total Discount"],
+      "3": ["h2:text-is('Fulfillment')"]
+    }
+  },
+  {
+    "slug": "order-detail--refund-dialog",
+    "path": "/current/commerce/2002172/orders/60966?dialog=refund"
+  }
+]

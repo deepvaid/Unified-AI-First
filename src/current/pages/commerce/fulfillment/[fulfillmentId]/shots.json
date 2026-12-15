@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "fulfillment-detail",
+    "path": "/current/commerce/2002172/fulfillment/7307",
+    "states": {
+      "kebab": ["button[aria-label^='Fulfillment actions']"]
+    }
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "acquisition-forms",
+    "path": "/current/accounts/2002172/acquisition/forms",
+    "states": {
+      "folders-panel": ["button[aria-label='New Folder']"],
+      "row-menu": ["button[aria-label^='Form actions']"]
+    }
+  }
+]

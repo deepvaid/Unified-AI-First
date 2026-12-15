@@ -28,7 +28,7 @@ const ACCOUNT = '2000290'
 const HOME = `/accounts/${ACCOUNT}/dashboard`
 
 /** Pages a prospect is never shown. */
-const INTERNAL = /\/(design-system|showcase|wow|deck|reel|chart-lab|dashboard-lab|dashboard-shadcn|dashboard-evil|dashboard-gradient|templates|trial-lab|signup-legacy)(\/|$)/
+const INTERNAL = /\/(design-system|showcase|wow|deck|reel|chart-lab|dashboard-lab|dashboard-shadcn|dashboard-evil|dashboard-gradient|templates|trial-lab|signup-legacy|current)(\/|$)/
 /** Random or clock-driven on purpose, so a refresh is allowed to change them. */
 const LIVE = /\/(live_view|da-vinci\/experience)(\/|$)/
 

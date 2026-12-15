@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "transactional-email",
+    "path": "/current/accounts/2002172/transactional_campaigns",
+    "states": {
+      "row-menu": ["tbody tr:nth-child(1) button[aria-label^='Campaign actions']"]
+    }
+  }
+]

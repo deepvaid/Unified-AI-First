@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } f
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
+import { currentRoutes } from '@/current/routes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
@@ -13,6 +14,8 @@ import { scrollBehavior } from './scroll'
 declare module 'vue-router' {
   interface RouteMeta {
     fullPage?: boolean
+    /** The replica of the current live app (src/current/): its own shell, no sandbox gate, tour or Da Vinci drawer. */
+    currentApp?: boolean
     /** A shopper-facing page (a store's storefront): no admin surface, the Da Vinci drawer included, shows on it. */
     shopper?: boolean
     /** Builder/wizard chrome: real AppBar + rail-collapsed sidebar + rounded content frame. */
@@ -543,6 +546,8 @@ const routes: RouteRecordRaw[] = [
 
   // Trial Lab — four free-trial onboarding prototypes (design research, not a product surface).
   ...trialLabRoutes,
+  // The current live app in the new design system: its own menu and addresses (src/current/).
+  ...currentRoutes,
 
   // The link people are sent opens on Da Vinci, which asks their name and points them at the
   // dashboard. A redirect keeps the query, so `/?name=Sarah` and `/?debug=1` arrive intact.
@@ -565,6 +570,7 @@ const router = createRouter({
 // the address the same way. It is read on any link, so the What's new page can offer the tour too. A
 // tour the app does not have is ignored.
 router.beforeEach((to, from) => {
+  if (to.meta.currentApp) return true
   const arriving = from === START_LOCATION && 'name' in to.query
   if (!arriving && !('tour' in to.query)) return true
   const given = Array.isArray(to.query.name) ? to.query.name[0] : to.query.name
@@ -578,6 +584,8 @@ router.beforeEach((to, from) => {
 })
 
 router.beforeEach((to) => {
+  // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
+  if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
 
   // Keep the active account in sync with the account in the URL, so every

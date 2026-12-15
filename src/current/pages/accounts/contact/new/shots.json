@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "new-contact",
+    "path": "/current/accounts/2002172/contact/new",
+    "states": {
+      "2": ["text=Select Custom Fields for New Contact"],
+      "3": ["button[aria-label='About Trigger Journey Campaigns']"],
+      "add-field-drawer": ["button:has-text('Add Field')"],
+      "field-type": ["button:has-text('Add Field')", ".v-navigation-drawer .v-select .v-field"],
+      "tags-menu": [".v-autocomplete:has(label:has-text('Tags')) .v-field"]
+    }
+  }
+]
