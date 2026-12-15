@@ -94,8 +94,6 @@ import {
   mp_component_button_typography_fontWeight,
   mp_component_button_typography_letterSpacing,
   mp_component_button_radius,
-  mp_component_button_paddingInline,
-  mp_component_control_height,
 } from '@/design-tokens/generated/tokens'
 
 export const maropostLight = {
@@ -216,9 +214,10 @@ export const maropostDefaults = {
       font-family: ${mp_fontFamily_base};
       font-size: ${mp_component_button_typography_fontSize};
       border-radius: ${mp_component_button_radius};
-      min-height: ${mp_component_control_height};
-      padding-inline: ${mp_component_button_paddingInline};
     `,
+    // The control-height floor and the inline padding are in global.scss
+    // (`.v-btn:not(.v-btn--icon)`): written here as an inline style they reached icon
+    // buttons too and stretched a 32px one into a 32×40 pill.
   },
   VCard: {
     variant: 'flat',
