@@ -86,7 +86,8 @@ withDefaults(defineProps<{
   gap: var(--mp-space-12);
   padding: var(--mp-component-card-paddingCompact);
   border: 1px solid color-mix(in oklch, var(--text-primary) 8%, transparent);
-  border-radius: var(--mp-component-card-radius);
+  /* Nested inside the 16px card, so the next step in: 12 (P2-6). */
+  border-radius: var(--mp-radius-12);
   background: var(--surface-primary);
   height: 100%;
 }

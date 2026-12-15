@@ -52,7 +52,6 @@ const rightText = computed(() => {
       :color="color"
       :height="density === 'compact' ? 4 : 6"
       rounded
-      bg-color="rgba(var(--v-theme-on-surface), 0.08)"
     />
 
     <div v-if="hint" class="mp-usage-meter__hint text-caption text-medium-emphasis mt-1">{{ hint }}</div>

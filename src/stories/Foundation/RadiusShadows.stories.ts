@@ -74,7 +74,7 @@ const TileLabel = {
   template: `
     <div
       class="text-medium-emphasis mt-2"
-      :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, wordBreak: 'break-all' }"
+      :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, overflowWrap: 'anywhere' }"
     >{{ entry.name }} · {{ entry.value }}</div>
   `,
 }

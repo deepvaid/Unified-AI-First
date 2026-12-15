@@ -110,11 +110,13 @@ export const States: Story = {
     },
     template: `
       <div class="d-flex align-center ga-4">
-        <span class="text-caption text-medium-emphasis">guest: a person icon. Open it for "Add your name".</span>
+        <span class="text-caption text-medium-emphasis">guest: a person icon on the trigger, and "Add your name" in the panel.</span>
         <MpUserDropdown />
       </div>
     `,
   }),
+  parameters: overlayDocs('760px'),
+  play: async ({ canvasElement }) => open(canvasElement),
 }
 
 /** The panel open: who is signed in, Personal, Account, Theme and Sign Out. */

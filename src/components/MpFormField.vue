@@ -115,6 +115,12 @@ const describedBy = () => (props.error || props.hint ? rawDescriptionId : undefi
    inheriting VChipGroup's own 4px/8px margins, which fight the token rhythm. */
 .mp-form-field :deep(.v-chip-group) {
   padding: 0;
+}
+
+/* The gap goes on the slide group's content: that is the flex row the chips sit in.
+   On .v-chip-group it reached nothing, and with the chip margins zeroed below the
+   chips touched. */
+.mp-form-field :deep(.v-chip-group .v-slide-group__content) {
   gap: var(--mp-component-dialog-footerGap);
 }
 

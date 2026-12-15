@@ -21,14 +21,14 @@ The \`MpSectionHeader\` is used to divide content within a single page into logi
 \`\`\`html
 <MpSectionHeader title="Recent Orders">
   <template #actions>
-    <v-btn size="small" variant="text" color="primary">View All</v-btn>
+    <v-btn size="small" variant="text" class="text-none">View all</v-btn>
   </template>
 </MpSectionHeader>
 \`\`\`
 
 ### 🟢 Do's
 - **Do** use this component to break up long scrolling pages with distinct visual anchors.
-- **Do** use the \`#actions\` slot for simple, section-level controls like "View All" links or simple sorting dropdowns.
+- **Do** use the \`#actions\` slot for simple, section-level controls like "View all" links or simple sorting dropdowns.
 - **Do** keep titles brief and descriptive.
 
 ### 🔴 Don'ts
@@ -52,7 +52,7 @@ The \`MpSectionHeader\` is used to divide content within a single page into logi
     title: { control: 'text', description: 'Section label. Keep it brief — it sits on one line beside the actions.' },
     eyebrow: { control: 'text', description: 'Optional muted, uppercase, tracked label rendered above the title.' },
     description: { control: 'text', description: 'Optional supporting line rendered under the title.' },
-    actions: { control: false, description: 'Slot — right-aligned section-level controls ("View All", sort menus).', table: { category: 'slots' } },
+    actions: { control: false, description: 'Slot — right-aligned section-level controls ("View all", sort menus).', table: { category: 'slots' } },
   },
 } satisfies Meta<typeof MpSectionHeader>
 
@@ -121,7 +121,7 @@ export const WithEyebrowAndDescription: Story = {
     template: `
       <MpSectionHeader v-bind="args">
         <template #actions>
-          <v-btn size="small" variant="text" color="primary">View All</v-btn>
+          <v-btn size="small" variant="text" class="text-none">View all</v-btn>
         </template>
       </MpSectionHeader>
     `,

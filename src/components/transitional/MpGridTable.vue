@@ -287,6 +287,20 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
   white-space: nowrap;
 }
 
+/* A header sits on its column's axis: the cells' inset and the cells' alignment. The long
+   selector outranks the table baseline's own header rules (its 16px inset, start alignment). */
+.mp-grid-table .mp-grid-table__table > .v-table__wrapper > table > thead > tr > th {
+  padding-inline: var(--mp-component-grid-cellPaddingInline);
+}
+
+.mp-grid-table .mp-grid-table__table > .v-table__wrapper > table > thead > tr > th.mp-grid-table__cell--end {
+  text-align: end;
+}
+
+.mp-grid-table .mp-grid-table__table > .v-table__wrapper > table > thead > tr > th.mp-grid-table__cell--center {
+  text-align: center;
+}
+
 /* The cell has no inset of its own: its field fills it, so the whole cell is the click target
    and the focus ring sits on the cell's edge. The long selector outranks the table baseline,
    which sets a cell's height and inset by the same chain. */

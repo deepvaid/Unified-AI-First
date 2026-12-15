@@ -238,7 +238,7 @@ export const InContextGiftCardForm: Story = {
   render: () => ({
     components: { MpFormGrid, MpFormSection, MpFormField },
     template: `
-      <div>
+      <div class="d-flex flex-column" style="gap: var(--mp-component-field-groupGap);">
         <MpFormSection title="General" />
         <MpFormGrid :cols="2">
           <v-text-field label="Initial value *" model-value="50" type="number" prepend-inner-icon="dollar-sign" />

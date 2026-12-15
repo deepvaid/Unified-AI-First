@@ -96,6 +96,10 @@ function onUpdate(value: unknown) {
    its geometry completely. */
 .mp-segmented {
   flex-shrink: 0;
+  /* As wide as its segments: in a flex-column host (MpFormField, a sheet) it was
+     stretched to the full width with the segments packed at the left. */
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   min-height: var(--mp-component-segmented-height-md);
   /* Every property the global VBtn default writes as an INLINE style
@@ -104,7 +108,11 @@ function onUpdate(value: unknown) {
      scoped class rules. Same story for VBtnGroup's own fixed height. */
   height: auto !important;
   padding: var(--mp-component-segmented-padding);
-  border: 1px solid var(--border-subtle);
+  /* The hairline is drawn inside the track, not as a border: a border added 2px to
+     padding + segment + padding, so md rendered 42 beside 40px buttons and fields
+     (sm 34, not 32). VBtnGroup's own border is cleared for the same reason. */
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
   border-radius: var(--mp-component-segmented-radius);
   background: var(--surface-secondary);
   overflow: visible;

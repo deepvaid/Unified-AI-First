@@ -170,20 +170,22 @@ export const MenuOverStickyHeaderTable: Story = {
       ]
       const stickyHeader = 'position: sticky; top: 0; z-index: var(--mp-zIndex-stickyHeader); background: var(--surface-primary); color: var(--on-surface); border-bottom: 1px solid var(--border-subtle);'
       // Pre-scroll by one row so the sticky header is proven mid-scroll (not just a plain top
-      // header), with the open-menu row landing directly beneath it.
+      // header), with the open-menu row landing directly beneath it. The table's own wrapper is
+      // what scrolls (`fixed-header`): a header is sticky only inside its nearest scroller.
       onMounted(async () => {
         await nextTick()
-        const firstRow = scrollBody.value?.querySelector<HTMLElement>('tbody tr')
-        if (scrollBody.value && firstRow) scrollBody.value.scrollTop = firstRow.offsetHeight
+        const wrapper = scrollBody.value?.querySelector<HTMLElement>('.v-table__wrapper')
+        const firstRow = wrapper?.querySelector<HTMLElement>('tbody tr')
+        if (wrapper && firstRow) wrapper.scrollTop = firstRow.offsetHeight
       })
       return { menuOpen, scrollBody, rows, stickyHeader }
     },
     template: `
       <div
         ref="scrollBody"
-        style="max-height: var(--mp-component-state-minHeight); overflow-y: auto; border: 1px solid var(--border-default); border-radius: var(--mp-radius-12);"
+        style="overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--mp-radius-12);"
       >
-        <v-table density="comfortable">
+        <v-table density="comfortable" fixed-header height="var(--mp-component-state-minHeight)">
           <thead>
             <tr>
               <th :style="stickyHeader">Order</th>

@@ -255,6 +255,12 @@ const nameOf = (row: Row) => (props.showPath ? row.path.join(' › ') : row.titl
   color: var(--on-surface-muted);
 }
 
+/* While the field has focus, Vuetify keeps 64px free for the search after the chips; past
+   "+N more" that sent the input to a second, empty line. It takes what the line has left. */
+.mp-tree-dropdown :deep(.v-field--focused input) {
+  min-width: var(--mp-space-24);
+}
+
 .mp-tree-dropdown__more {
   margin-inline-start: var(--mp-space-4);
   color: var(--on-surface-muted);

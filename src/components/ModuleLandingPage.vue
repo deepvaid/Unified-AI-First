@@ -202,7 +202,6 @@ withDefaults(defineProps<{
             :aria-label="`${setupCard.title}: ${setupCard.items.filter(i => i.complete).length} of ${setupCard.items.length} complete`"
             :model-value="(setupCard.items.filter(i => i.complete).length / setupCard.items.length) * 100"
             color="primary"
-            bg-color="surface-variant"
             height="3"
             rounded
             class="mt-3 mb-3"
@@ -230,7 +229,7 @@ withDefaults(defineProps<{
             variant="text"
             color="primary"
             density="comfortable"
-            class="mt-2"
+            class="mt-2 side-card__cta"
             append-icon="arrow-right"
           >{{ setupCard.ctaLabel }}</v-btn>
         </v-card>
@@ -334,7 +333,8 @@ withDefaults(defineProps<{
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--mp-space-10);
-  margin-bottom: var(--mp-space-20);
+  /* Held off the masthead by the same 28px the sections take when there is no row. */
+  margin-block: var(--mp-space-20);
 }
 
 /* Border, radius, surface and the link behaviour now come from v-card. What is
@@ -457,6 +457,11 @@ withDefaults(defineProps<{
   color: var(--muted);
 }
 
+/* With no count or status beside it, the arrow still takes the far end of the row. */
+.child-card__icon + .child-card__arrow {
+  margin-left: auto;
+}
+
 .child-card__arrow {
   margin-left: var(--mp-space-4);
   color: var(--muted);
@@ -519,11 +524,6 @@ withDefaults(defineProps<{
   color: var(--cloud-marketing-text);
 }
 
-/* The activity eyebrow is the one place a monospace face is wanted (IDs, codes). */
-.activity-row :deep(.mp-list-row__eyebrow) {
-  font-family: ui-monospace, "SF Mono", monospace;
-}
-
 /* ===== Side cards ===== */
 .side-card {
   padding: var(--mp-component-card-padding);
@@ -566,6 +566,11 @@ withDefaults(defineProps<{
   font-size: var(--mp-fontSize-13);
   color: var(--muted);
   line-height: 1.45;
+}
+
+/* A text button pulled back by its own inline padding, so its label starts on the card's text edge. */
+.side-card__cta {
+  margin-inline-start: calc(-1 * var(--mp-component-button-paddingInline));
 }
 
 /* ===== Setup list ===== */

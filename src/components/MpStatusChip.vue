@@ -195,11 +195,12 @@ const TONE_TO_COLOR: Record<Tone, string> = {
   neutral: 'default',
 }
 
-const chipColor = computed(() => {
+const tone = computed<Tone>(() => {
   const key = props.status.toLowerCase()
-  const tone = toneMap[props.type]?.[key] ?? toneMap.general?.[key] ?? 'neutral'
-  return TONE_TO_COLOR[tone]
+  return toneMap[props.type]?.[key] ?? toneMap.general?.[key] ?? 'neutral'
 })
+
+const chipColor = computed(() => TONE_TO_COLOR[tone.value])
 
 const chipIcon = computed(() => {
   if (!props.showIcon) return undefined
@@ -221,7 +222,7 @@ const vuetifySize = computed(() => ({ sm: 'x-small', md: 'small', lg: 'default' 
     :variant="variant"
     :color="chipColor"
     class="mp-status-chip"
-    :class="`mp-status-chip--${size}`"
+    :class="[`mp-status-chip--${size}`, `mp-status-chip--${tone}`]"
     label
   >
     <v-icon v-if="chipIcon" :size="iconPx" class="me-1 mp-status-chip__icon">{{ chipIcon }}</v-icon>
@@ -257,6 +258,14 @@ const vuetifySize = computed(() => ({ sm: 'x-small', md: 'small', lg: 'default' 
    on the darker dark-theme surfaces, so raise it in dark mode only. */
 .v-theme--maropostDark .mp-status-chip.v-chip--variant-tonal :deep(.v-chip__underlay) {
   opacity: 0.15;
+}
+
+/* Flat is the solid fill. Neutral has no theme colour of its own, so Vuetify gave it
+   a pale grey with muted ink — a whisper beside the solid green, amber and red. It
+   takes the ink panel pair, the system's solid neutral, in both themes. */
+.mp-status-chip--neutral.v-chip--variant-flat {
+  background: var(--ink-panel-bg);
+  color: var(--ink-panel-fg);
 }
 
 .mp-status-chip__icon {

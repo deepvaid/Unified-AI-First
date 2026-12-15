@@ -131,8 +131,10 @@ export const OpenMenu: Story = {
   parameters: overlayDocs('480px'),
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 300))
-    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label="Filter by folder"]')
-    trigger?.click()
+    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label^="Filter by folder"]')
+    // Throw rather than skip: a selector that stops matching should fail the smoke check.
+    if (!trigger) throw new Error('MpFolderSelect activator not found')
+    trigger.click()
   },
 }
 

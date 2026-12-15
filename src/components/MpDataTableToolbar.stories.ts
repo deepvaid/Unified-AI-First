@@ -114,7 +114,8 @@ page in the platform places this directly above the table inside the same \`v-ca
   borrow \`$mp-layout-appbarHeight\`, which coupled every table toolbar to app-shell chrome —
   resizing the app bar resized every table.
 - Counts are \`v-badge\`s that **wrap** their button, pinned to its top-right corner via
-  \`location="top end"\` + \`offset-x="8"\`. A \`v-badge\` positions its dot against its own default
+  \`location="top end"\` + \`offset-x="2"\` \`offset-y="2"\`, which centres the badge on the
+  corner so it clears the label and the neighbouring control. A \`v-badge\` positions its dot against its own default
   slot, so a badge placed *beside* a button (or nested inside one) anchors to a 0×0 box and drifts
   into the neighbouring control — that was a real bug here. Visibility is \`:model-value\`, not
   \`v-if\`, so the button still renders at zero count.
@@ -264,8 +265,9 @@ export const SharedControlHeight: Story = {
 }
 
 /**
- * Search empty vs typed, no filters vs some vs overflowing, and the sub-960px collapse where
- * the control cluster drops below the title and search goes full-width.
+ * Search empty vs typed, no filters vs some vs overflowing, and the narrow collapse (a card under
+ * 640px, or a window under 960px) where the control cluster drops below the title and search goes
+ * full-width.
  */
 export const States: Story = {
   render: () => ({
@@ -294,8 +296,8 @@ export const States: Story = {
           </v-card>
         </div>
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">narrow (&lt;960px) — controls wrap under the title</div>
-          <div style="max-width: ${measure.section}">
+          <div class="text-caption text-medium-emphasis mb-2">narrow (a card under 640px) — controls stack under the title</div>
+          <div style="max-width: ${measure.drawer}">
             <v-card flat border rounded="lg">
               <MpDataTableToolbar title="Sales Orders" :total-count="82" :headers="headers" search-placeholder="Search orders…" />
             </v-card>

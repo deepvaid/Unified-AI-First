@@ -152,6 +152,14 @@ const linkAttrs = computed(() => {
 /* Plain/divided interactive rows bleed their hover surface into the card inset so
    the highlight reaches the card edge instead of floating inside it. */
 .mp-list-row--interactive:where(.mp-list-row--plain, .mp-list-row--divided) {
+  /* Wider by both bleeds: with the base `width: 100%` the negative margins only
+     shifted the row left, so it stopped 24px short of the right edge and its
+     divider, hover fill and meta column sat off-centre in the card. `stretch` fills
+     the container less whatever margins the row ends up with, so a host that zeroes
+     the bleed (a flush panel) gets 100% again; the calc is the fallback. */
+  width: calc(100% + 2 * var(--mp-component-listItem-paddingInline));
+  width: -webkit-fill-available;
+  width: stretch;
   margin-inline: calc(-1 * var(--mp-component-listItem-paddingInline));
   padding-inline: var(--mp-component-listItem-paddingInline);
   border-radius: var(--mp-component-chip-radius);

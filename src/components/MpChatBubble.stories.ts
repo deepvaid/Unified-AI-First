@@ -66,7 +66,7 @@ accent) sets those on a host class applied to the component tag. Never \`:deep\`
 
 ### A11y
 - **Provides:** each message is an \`<article>\`; the timestamp is a real \`<time>\` element;
-  body text preserves whitespace (\`pre-wrap\`) and wraps long tokens; solid bubbles declare
+  body text keeps its line breaks (\`pre-line\`) and wraps long tokens; solid bubbles declare
   their own foreground (never inherit page ink).
 - **Consumer must:** pass \`author\` so screen readers attribute messages (or ensure the thread
   context makes the speaker obvious), and keep avatars decorative (\`aria-hidden\`) when the
@@ -102,7 +102,7 @@ meta row — the Tickets thread uses it on internal notes).
     time: { control: 'text', description: 'Timestamp label, rendered in a real `<time>` element (right-aligned).' },
     loading: { control: 'boolean', description: 'Typing/pending state — spinner + the default slot text (default "Thinking…").' },
     avatar: { control: false, description: 'Slot — the avatar column (consumer supplies a v-avatar).', table: { category: 'slots' } },
-    default: { control: false, description: 'Slot — the message body (pre-wrap). Doubles as the loading label.', table: { category: 'slots' } },
+    default: { control: false, description: 'Slot — the message body (pre-line: line breaks kept). Doubles as the loading label.', table: { category: 'slots' } },
     footer: { control: false, description: 'Slot — in-bubble meta under the body: delivery stamps, source tags.', table: { category: 'slots' } },
     actions: { control: false, description: 'Slot — per-message actions (a ⋯ menu) at the end of the meta row, after the time.', table: { category: 'slots' } },
   },
@@ -184,7 +184,7 @@ export const Conversation: Story = {
           :time="msg.time"
         >
           <template #avatar>
-            <v-avatar size="34" :color="msg.tone === 'accent' ? 'primary' : 'surface-variant'" :variant="msg.tone === 'accent' ? 'flat' : 'tonal'">
+            <v-avatar size="34" :color="msg.tone === 'accent' ? 'primary' : 'surface-variant'" variant="flat">
               <span class="text-caption font-weight-medium">{{ msg.avatar }}</span>
             </v-avatar>
           </template>

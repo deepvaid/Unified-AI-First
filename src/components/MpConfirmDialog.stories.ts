@@ -158,6 +158,7 @@ export const Variants: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'neutral'">Neutral</v-btn>
         <v-btn variant="outlined" @click="which = 'danger'">Danger</v-btn>
 
@@ -180,6 +181,11 @@ export const Variants: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs('420px'),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 /**
@@ -195,6 +201,7 @@ export const States: Story = {
     data: () => ({ which: '' as string }),
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'short'">Short</v-btn>
         <v-btn variant="outlined" @click="which = 'long'">Long message</v-btn>
         <v-btn variant="outlined" @click="which = 'consequences'">With consequences</v-btn>
@@ -231,6 +238,11 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs('420px'),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

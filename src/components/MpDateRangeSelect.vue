@@ -109,20 +109,27 @@ function applyCustom() {
   display: inline-flex;
   align-items: center;
   gap: var(--mp-space-8);
-  height: 40px;
-  max-width: 240px;
+  /* A select-like trigger, so the field's height and radius: it sat on 12, neither the
+     field's 10 nor a button's pill. 240 cut a custom range ("Jun 1, 2026 – Jun 30, …"). */
+  height: var(--mp-component-control-height);
+  max-width: var(--mp-component-toolbar-searchWidth);
   padding: 0 var(--mp-space-12);
   border: 1px solid var(--border-default);
-  border-radius: var(--mp-radius-12);
+  border-radius: var(--mp-component-input-radius);
   background: rgb(var(--v-theme-surface));
   color: var(--text-primary);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-medium);
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
-.mp-range-trigger:hover,
+/* Hover only darkens the edge; the soft ring means open. Keyboard focus keeps the
+   global focus outline. */
+.mp-range-trigger:hover {
+  border-color: rgb(var(--v-theme-primary));
+}
+
 .mp-range-trigger--active {
   border-color: rgb(var(--v-theme-primary));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);

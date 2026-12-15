@@ -121,6 +121,7 @@ export const Variants: Story = {
     }),
     template: `
       <div class="d-flex flex-wrap ga-2">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn v-for="entry in tones" :key="entry.tone" variant="outlined" @click="open = entry.tone">tone="{{ entry.tone }}"</v-btn>
         <MpAlertModal
           v-for="entry in tones"
@@ -143,7 +144,8 @@ export const Sizes: Story = {
     components: { MpAlertModal },
     setup: () => ({ open: ref<string | null>('md'), args: UPGRADE }),
     template: `
-      <div class="d-flex ga-2">
+      <div class="d-flex flex-wrap ga-2">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="open = 'sm'">size="sm"</v-btn>
         <v-btn variant="outlined" @click="open = 'md'">size="md"</v-btn>
         <MpAlertModal v-for="size in ['sm', 'md']" :key="size" v-bind="args" tone="error" position="center" :size="size"
@@ -162,6 +164,7 @@ export const States: Story = {
     setup: () => ({ open: ref<string | null>('dismiss') }),
     template: `
       <div class="d-flex flex-wrap ga-2">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="open = 'dismiss'">Dismiss only</v-btn>
         <v-btn variant="outlined" @click="open = 'info'">Close button only</v-btn>
         <MpAlertModal

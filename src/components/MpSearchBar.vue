@@ -263,7 +263,7 @@ function onSearchKeydown(event: KeyboardEvent) {
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
   font-weight: var(--mp-fontWeight-medium);
   white-space: nowrap;
@@ -311,8 +311,10 @@ function onSearchKeydown(event: KeyboardEvent) {
   color: var(--text-primary);
 }
 
+/* The selected-state fill: `interactive-active` is the panel's own white, which left the
+   chosen tab marked by its text colour alone. */
 .cmd-palette__tab--active {
-  background: var(--surface-interactive-active);
+  background: var(--surface-interactive-selected);
   color: var(--text-primary);
 }
 
@@ -429,7 +431,7 @@ function onSearchKeydown(event: KeyboardEvent) {
   border-radius: var(--mp-radius-4);
   background: var(--surface-primary);
   color: var(--muted);
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
   line-height: 1;
 }

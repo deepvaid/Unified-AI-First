@@ -150,6 +150,7 @@ export const States: Story = {
     },
     template: `
       <div class="d-flex ga-2 flex-wrap">
+        <div class="w-100 text-caption text-medium-emphasis">One opens at a time: click each button to open it.</div>
         <v-btn variant="outlined" @click="which = 'full'">Populated</v-btn>
         <v-btn variant="outlined" @click="which = 'empty'">Empty scope</v-btn>
 
@@ -159,6 +160,11 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs(),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.v-btn')?.click()
+  },
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

@@ -149,6 +149,13 @@ const { atTop, atBottom } = useScrollEdges(body)
   background: var(--surface-overlay);
 }
 
+/* The panel takes focus when the drawer opens (tabindex -1) so the keyboard starts
+   inside it; it is never tabbed to. Opened without a pointer, Chrome drew its own
+   ring around the whole drawer, clipped to the right and bottom edges. */
+.mp-drawer-wrapper__panel:focus {
+  outline: none;
+}
+
 /* Header / body / footer share the ONE overlay rhythm with MpDialog
    (`component.dialog.*`), so a drawer and a modal read as the same object. These
    used to be pa-5 / pa-5 / px-5 py-4 utilities — a 16px footer against 20px
@@ -210,7 +217,10 @@ const { atTop, atBottom } = useScrollEdges(body)
    children, and a child with `overflow: hidden` would otherwise collapse to
    nothing rather than push the body into scroll. */
 .mp-drawer-wrapper__body > :deep(*) {
-  flex-shrink: 0;
+  /* Nor grow: the drawer is always full height, so Vuetify's `.v-input { flex: 1 1 auto }`
+     stretched the fields of a short form to fill it (a text field 257px tall). A child
+     that should fill the body says so with `flex-grow-1`. */
+  flex: 0 0 auto;
 }
 
 .mp-drawer-wrapper__footer {

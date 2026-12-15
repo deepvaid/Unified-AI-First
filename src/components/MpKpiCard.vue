@@ -47,7 +47,7 @@ const trendUp = computed(() => props.trendPositive !== false)
       </div>
     </div>
 
-    <div class="d-flex align-end ga-3 flex-grow-1">
+    <div class="d-flex align-start ga-3 flex-grow-1">
       <div class="min-width-0 flex-grow-1">
         <div class="mp-kpi-card__value">
           <slot name="value">
@@ -70,7 +70,7 @@ const trendUp = computed(() => props.trendPositive !== false)
         <div v-if="subStat" class="text-caption text-medium-emphasis mt-2">{{ subStat }}</div>
       </div>
 
-      <div v-if="$slots.sparkline" class="mp-kpi-card__sparkline">
+      <div v-if="$slots.sparkline" class="mp-kpi-card__sparkline align-self-end">
         <slot name="sparkline" />
       </div>
     </div>
@@ -87,10 +87,10 @@ const trendUp = computed(() => props.trendPositive !== false)
   background: rgb(var(--v-theme-surface));
 }
 
-/* Ghost icon treatment — no tile, just a small tinted glyph. The number is the hero. */
+/* Ghost icon treatment — no tile, just a small tinted glyph. The number is the hero.
+   No box around it either: a 28px box with no fill only pushed the glyph in from the
+   value's edge. */
 .mp-kpi-card__icon {
-  width: var(--mp-space-28);
-  height: var(--mp-space-28);
   display: inline-flex;
   align-items: center;
   justify-content: center;
