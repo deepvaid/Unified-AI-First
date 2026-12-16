@@ -1,0 +1,89 @@
+# Dashboard › Marketing
+
+- **Live path:** `/accounts/2002172/dashboard?tab=marketing`
+- **Reached from:** left menu › Dashboard (opens on the Marketing tab)
+- **Captured:** 2026-12-15 · window 1728×887 · screenshots: dashboard-marketing.jpg, dashboard-marketing--2.jpg … --10.jpg (scroll order), dashboard-marketing--widget-menu.jpg, dashboard-marketing--date-select.jpg, dashboard-marketing--datepicker.jpg
+- **Older record:** none
+- **Generation:** old layout inside the new shell (white square-corner cards with a light shadow, Montserrat-like bold widget titles, uppercase outlined button, Vuetify 2 look; blue #0bb4ff-type palette for charts). Not the pill-button new layout.
+
+## Top of page
+- Tabs row: "Marketing" (selected, blue text, blue underline), "Service", "Commerce", "Retail". Tab text is DOM-case, not uppercase. URL `?tab=` changes on click.
+- Greeting: "Good <part of day>, <first name>!" (bold, large, left) — screenshot says "Good Evening, <first name>!".
+- Right: "ADD WIDGET" — outlined, grey, "+" icon, DOM text "Add Widget", painted uppercase. **Disabled** (greyed, `v-btn--disabled`) when captured, so its panel could not be opened.
+
+## Notices
+none. When the account has no widgets the page text reads: "Dashboard is a powerful tool to make data-driven decisions." / "Use "Add Widget" option to select widgets for your dashboard." (seen while loading).
+
+## Tabs and filters
+Widgets sit in a 3-column grid of white cards (about 375 wide each; wide widgets span 2 or 3 columns). Each widget: bold title top left, kebab "⋮" top right. Widgets load asynchronously (spinner, then data; the first paint can show zeros).
+
+## Main content (widgets in order, left to right, top to bottom)
+Row 1 (3 cards, equal height):
+1. **Recent Updated Lists** — controls: two outlined date fields with calendar icon, "<yyyy-mm-dd>" and "<yyyy-mm-dd>" with a "-" between (default last 30 days to today); each opens a month calendar popup (blue header with year and day, month arrows, S M T W T F S grid; future days enabled/past days before range greyed). Draws a table or, empty, the centred bold text "No data is available".
+2. **Deliverability Score** — draws a thick light-blue donut with "10 | 10" (score large black, "/ 10" grey) in the centre. No controls.
+3. **Email Usage** — controls: radio "Month to date" (selected) and "Contract Annual Usage". Draws a light-grey donut with "183" and "of 10,000,000 Emails" (count, "of <cap> Emails").
+Row 2:
+4. **Subscriber Summary** (spans 2 cols) — control: select with filter icon, "Last 7 Days". Left a 3-row list with thin dividers: "Unique Subscribers" (with an ⓘ icon), "Unique Unsubscribers …" (label truncated with ellipsis), "Net Growth/Attrition …" (truncated), each with a bold number at the right; the third is in a pink rounded chip with a down-arrow icon and number. Right: a tall bright-blue card "Lifetime Total" with three numbers stacked and separated by thin white lines; the last number sits in a dark-blue circle.
+5. **Average Contact Lifecycle** — one very large number "0" and "DAYS" under it. No controls.
+Row 3:
+6. **Opens and Clicks Source** (2 cols) — select "Last 7 Days"; radios "Opens" (selected) and "Clicks"; legend with two dots "Data Center" (blue) and "Other" (pale blue); donut with "0%" and "Data Center" in the centre.
+7. **Contact Search** — radios "By Email" (selected) and "By Phone"; a text field with search icon, placeholder "Search by Email" (changes with the radio). Lots of empty card space below.
+Row 4:
+8. **Total Campaign Revenue** (2 cols) — select "Last 7 Days"; label "Total Revenue", big "$0" (money "$<n>") and at the right grey "0%"; an empty line chart with grid and x labels "09 Dec" … "15 Dec" (date "DD Mon").
+Row 5:
+9. **RFM & Engagement Insights** (3 cols, full width) — title with ⓘ icon; select "Last 7 Days"; a switch "Revenue" (off); kebab. Left a matrix table: column headers "Most Engaged", "Highly Engaged", "Engaged", "Lightly Engaged", "Not Engaged", "Total"; row headers "Champions", "Loyal", "Recent", "Need Attention", "Inactive", "Total". Each cell: number, then "(0.0%)" below; some cells show a red up-triangle or green down-triangle with the number and a "(+n%)" / "(-n%)" in the same colour. Total row and column on a grey fill. The matrix scrolls inside its box. Right column "Create Segment" (bold heading, ⓘ icon), helper text "Click a cell or select from the dropdowns below to create a segment.", select "Select RFM Attribute *", select "Select Engagement Attribute *", buttons "RESET" (outlined, black, painted uppercase) and "CREATE" (disabled grey).
+Row 6:
+10. **Performance Summary** (3 cols) — select "Last 7 Days". A six-item legend header, each: label, colour swatch pill, count and percent in grey: "Sent" 57 (100%), "Delivered" 51 (89.47%), "Opened" 18 (35.29%), "Clicked" 0 (0.00%), "Bounced" 6 (10.53%), "Complaints" 0 (0.00%). Below, a grouped bar chart per day ("Dec 09" … "Dec 15"), y axis 0–35, bars sky-blue, dark grey, green, violet, pink, amber.
+Row 7:
+11. **ISP Report** (2 cols) — two selects: "Last 7 Days" and a domain select (value "gmail.com"; options are the domains from Email Address by Domain). Legend: "Bounces", "Sends", "Clicks", "Deliveries", "Opens", "Complaints" (swatch pills). A line chart with dots, y axis from -1 to 1 when empty, x labels "Dec 9" … "Dec 15".
+Row 8:
+12. **Email Address by Domain** (2 cols) — no controls. Left legend with six dots: "example.com", "yopmail.com", "gmail.com", "live.com", "maropost.com", "other". Right a donut with the leading share "81.5%" and "example.com" in the centre.
+Row 9:
+13. **Recent Sent Campaigns** (3 cols) — select "Last 5 Campaigns". Table headers "Campaign Name", "Status", "Sent Date and Time", "Sent", "Delivered", "Opened", "Clicked", "Revenue", "Actions" (no sorting arrows, plain grey, not uppercase); empty body: "No data available". The card keeps a big empty area.
+Row 10:
+14. **Email Volume** (2 cols) — select "Last 7 Days"; legend "Sent" (blue pill), "Delivered" (dark pill); smooth line chart with dots, y 0–35, x labels "09 Dec" … "15 Dec".
+15. **SMS Volume** (2 cols) — select "Last 7 Days"; legend "Outbound" (blue) with number 0 and "Inbound" (pink) with number 0; flat line chart with y 0–1.
+16. **Calendar** (2 cols) — month calendar: "‹  December 2026  ›", outlined "Today" button at the right (painted as in DOM, not uppercase), weekday header "Sun Mon … Sat" with today's weekday blue, today's day in a solid sky-blue circle, other-month days grey. Right pane: date heading "15 December, 2026" and a grey-dot row "0 Campaigns".
+
+After the second column cards the right column of the grid is empty on several rows (cards are not stretched to fill).
+
+## Row actions
+none (widgets). Kebab on every widget.
+
+### Kebab menu
+Opens a small white menu under the kebab with one item: trash icon + "Remove Widget" (screenshot dashboard-marketing--widget-menu.jpg). Not pressed.
+
+## Footer and pagination
+none.
+
+## Empty and loading
+Widgets show a centred spinner on a dimmed (grey) card while loading; the first full paint can show zeros ("-| 10", "0 of 0 Emails"). Empty table text: "No data is available" (Recent Updated Lists) and "No data available" (Recent Sent Campaigns).
+
+## What opens on this page
+### Date range select (all "Last 7 Days" selects) → menu
+Options in order: "Last 7 Days", "Last 30 Days", "Last 90 Days", "Year To Date". (Recent Sent Campaigns uses "Last 5 Campaigns"; its other options were not opened.) Screenshot dashboard-marketing--date-select.jpg.
+### Recent Updated Lists date field → calendar popup
+Vuetify 2 date picker: blue header (year small, "Sun, Nov 15" large), month title "November 2026" with ‹ ›, S M T W T F S, selected day in a blue circle. Screenshot dashboard-marketing--datepicker.jpg.
+### Add Widget → not opened (button disabled)
+
+## Odd things
+- Whole page is a different visual generation than the shell: square-ish shadowed cards, bold geometric title font, uppercase outlined button.
+- Truncated labels in Subscriber Summary ("Unique Unsubscribers …", "Net Growth/Attrition …").
+- Add Widget is disabled.
+- Widgets keep a large empty area when they have no data (Recent Sent Campaigns, Contact Search).
+
+## Deviations
+
+- Figures: sample figures replace live's zeros, sized from the demo business (45,231 subscribers, its contacts' email domains, its web revenue). Every "Last 7 Days" select changes them; Year To Date is drawn by month.
+- Greeting: "Morning / Afternoon / Evening" follows the visitor's clock.
+- Recent Updated Lists: stays empty ("No data is available"), because its table's columns were not seen live. The date fields grey out no days.
+- Deliverability Score, Email Usage: drawn as the gauge ring (DashboardGaugeWidget). The score reads "9" over "/ 10".
+- Subscriber Summary: the two cut-off labels are written as the words live shows ("Unique Unsubscribers", "Net Growth/Attrition"), because their full text was not captured. The net chip is green with an up arrow when growth is positive. Lifetime Total's three numbers are plain, with no circle round the last.
+- Opens and Clicks Source, Email Address by Domain: the donut part's legend also shows each count.
+- Performance Summary, SMS Volume: the counts (and shares) are a label/value row above the chart. The colour swatches are the chart's own legend.
+- RFM matrix: drawn with CurTable and shows all six rows (live scrolls them in a fixed box). The Total row and column have no grey fill. Change marks are arrows (live: triangles), coloured as live: a rise in red, a fall in green. The Revenue switch shows revenue in each cell (live behaviour not captured). Create turns on once both selects are filled, and does nothing (live: not pressed).
+- Recent Sent Campaigns: five sample rows. The Actions cells are empty, because live had no rows and its row actions were not seen. "Last 5 Campaigns" is the select's only option (the others were not opened).
+- Calendar: Vuetify's date picker (weekday initials, month and year menus) with Today above it. The day pane reads "<n> Campaigns".
+- Contact Search: typing searches nothing (live result not captured).
+- ⓘ icons: drawn without tooltips (their text was not captured).
+- Remove Widget: drawn as a destructive menu item (red), as the design system does.

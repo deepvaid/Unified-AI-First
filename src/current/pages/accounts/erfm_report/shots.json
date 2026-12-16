@@ -1,0 +1,15 @@
+[
+  {
+    "slug": "erfm-report",
+    "path": "/current/accounts/2002172/erfm_report",
+    "states": {
+      "2": ["text=Compare Distribution Of Contacts"],
+      "3": ["text=Group Change Over Time"],
+      "groups": ["button:has-text('Groups')"],
+      "settings": ["button:has-text('Settings')"],
+      "cell-selected": ["button[aria-label^='Recent, Engaged']"],
+      "base-date": ["input[readonly] >> nth=0"],
+      "distribution-select": [".erfm-mode"]
+    }
+  }
+]

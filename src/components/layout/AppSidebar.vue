@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { buildNavGroups } from '@/navigation/appMenu'
-import type { NavGroup, NavItem, NavSubGroup } from '@/navigation/appMenu'
+import type { NavGroup, NavItem, NavSubGroup, SidebarMenu } from '@/navigation/appMenu'
 import { usePlgStore } from '@/stores/usePlg'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -24,6 +24,8 @@ const props = defineProps<{
   modelValue: boolean
   rail: boolean
   temporary?: boolean
+  /** A whole menu to draw in place of this app's own (its groups, logo target and progress pill). */
+  menu?: SidebarMenu
 }>()
 
 const emit = defineEmits<{
@@ -78,10 +80,10 @@ const railOpenGroup = ref<string | null>(null)
 // hands focus back to the icon after its last item, and the icon's next Tab moves
 // on — the one-shot flag stops the icon's open-on-focus flyout catching it again.
 const railTabOut = ref<string | null>(null)
-const railFlyoutId = (group: NavGroup) => `rail-flyout-${group.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+const railFlyoutId = (group: NavGroup) => `rail-flyout-${keyOf(group).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
 function enterRailFlyout(event: KeyboardEvent, group: NavGroup) {
-  if (railOpenGroup.value !== group.title) return
+  if (railOpenGroup.value !== keyOf(group)) return
   const first = document.getElementById(railFlyoutId(group))?.querySelector<HTMLElement>('.rail-flyout-item')
   if (!first) return
   event.preventDefault()
@@ -89,7 +91,7 @@ function enterRailFlyout(event: KeyboardEvent, group: NavGroup) {
 }
 
 function onRailIconTab(event: KeyboardEvent, group: NavGroup) {
-  if (railTabOut.value === group.title) {
+  if (railTabOut.value === keyOf(group)) {
     railTabOut.value = null
     return
   }
@@ -101,7 +103,7 @@ function onRailFlyoutKeydown(event: KeyboardEvent, group: NavGroup) {
   const items = event.currentTarget instanceof HTMLElement
     ? [...event.currentTarget.querySelectorAll<HTMLElement>('.rail-flyout-item')]
     : []
-  if (items[items.length - 1] === event.target) railTabOut.value = group.title
+  if (items[items.length - 1] === event.target) railTabOut.value = keyOf(group)
 }
 const appsExpanded = ref(false)
 const flyoutOpen = ref(false)
@@ -126,10 +128,30 @@ const resolvedAccountId = computed(() => {
 // raises the bell's notification when a business applies in the storefront tab.
 const tradeAccounts = useTradeAccountsStore()
 // An account without Commerce has no store to take applications: its item is locked, with no count.
-const navGroups = computed(() => buildNavGroups(resolvedAccountId.value, accountsStore.hasSubscription('commerce') ? tradeAccounts.pendingCount : 0))
+const navGroups = computed(() => props.menu?.groups ?? buildNavGroups(resolvedAccountId.value, accountsStore.hasSubscription('commerce') ? tradeAccounts.pendingCount : 0))
+// What tells two groups apart: a menu may have two groups with one title (two "Dashboard" rows).
+function keyOf(group: NavGroup): string {
+  return group.id ?? group.title
+}
+const homeRoute = computed(() => props.menu?.homeRoute ?? `/accounts/${resolvedAccountId.value}/dashboard`)
+// The pill pinned above the menu: a given menu's own, else this app's Get started guide.
+const progressPill = computed(() => {
+  if (props.menu) {
+    const progress = props.menu.progress
+    return progress ? { ...progress, value: Math.round((progress.done / progress.total) * 100) } : null
+  }
+  if (!onboardingStore.showGuideSurfaces) return null
+  return {
+    label: 'Get started',
+    done: onboardingDone.value,
+    total: onboardingTotal.value,
+    value: onboardingProgress.value,
+    route: `/accounts/${resolvedAccountId.value}/get-started`,
+  }
+})
 const flyoutGroup = computed(() =>
   flyoutGroupTitle.value
-    ? navGroups.value.find((group) => group.title === flyoutGroupTitle.value) ?? null
+    ? navGroups.value.find((group) => keyOf(group) === flyoutGroupTitle.value) ?? null
     : null,
 )
 const expandedCascadeItems = computed<NavItem[]>(() => {
@@ -196,6 +218,7 @@ function activateNavItem(item: NavItem) {
 }
 
 function isLocked(group: NavGroup) {
+  if (group.locked) return true
   if (!group.requires) return false
   return Array.isArray(group.requires)
     ? !accountsStore.hasAnySubscription(group.requires)
@@ -226,7 +249,7 @@ function railFlatItems(group: NavGroup) {
 const CASCADE_SUBGROUPS = new Set<string>()
 
 function isCascadeSubGroup(sub: NavSubGroup): boolean {
-  return CASCADE_SUBGROUPS.has(sub.title)
+  return sub.title !== undefined && CASCADE_SUBGROUPS.has(sub.title)
 }
 
 function activeRailSubGroupItems(group: NavGroup) {
@@ -236,7 +259,7 @@ function activeRailSubGroupItems(group: NavGroup) {
 }
 
 function isAppsGroup(group: NavGroup) {
-  return group.title === 'Apps'
+  return !props.menu && group.title === 'Apps'
 }
 
 function isSubGroup(item: NavItem | NavSubGroup): item is NavSubGroup {
@@ -279,7 +302,7 @@ const activeNavGroupTitle = computed(() => {
       if (!routeMatches(navRoute)) continue
       if (navRoute.length > bestRouteLength) {
         bestRouteLength = navRoute.length
-        bestTitle = group.title
+        bestTitle = keyOf(group)
       }
     }
   }
@@ -289,9 +312,9 @@ const activeNavGroupTitle = computed(() => {
 
 function isModuleActive(group: NavGroup): boolean {
   if (!effectiveRail.value && flyoutOpen.value) {
-    return flyoutGroupTitle.value === group.title
+    return flyoutGroupTitle.value === keyOf(group)
   }
-  return activeNavGroupTitle.value === group.title
+  return activeNavGroupTitle.value === keyOf(group)
 }
 
 // ─── Expanded-mode click flyout ─────────────────────────────
@@ -313,8 +336,9 @@ function toggleSidebarRail() {
   localRail.value = !localRail.value
   resetFlyoutState()
   // Persist only deliberate choices — auto-collapse (narrow viewport,
-  // rail-shell routes) arrives via the `rail` prop and is never stored.
-  localStorage.setItem('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
+  // rail-shell routes) arrives via the `rail` prop and is never stored. A given menu belongs to
+  // another app, which keeps its own state: it must not change this app's stored choice.
+  if (!props.menu) localStorage.setItem('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
 }
 
 // "[" toggles the sidebar (ignored while typing or when the drawer is a
@@ -348,7 +372,7 @@ function onParentClick(group: NavGroup, event: Event) {
     return
   }
 
-  const isSame = flyoutOpen.value && openedByClick.value && flyoutGroupTitle.value === group.title
+  const isSame = flyoutOpen.value && openedByClick.value && flyoutGroupTitle.value === keyOf(group)
   if (isSame) {
     closeFlyout()
     return
@@ -356,19 +380,19 @@ function onParentClick(group: NavGroup, event: Event) {
 
   updateFlyoutTop(event)
   flyoutOpen.value = true
-  flyoutGroupTitle.value = group.title
+  flyoutGroupTitle.value = keyOf(group)
   openedByClick.value = true
-  hoveredParentId.value = group.title
+  hoveredParentId.value = keyOf(group)
   expandedHoveredCascade.value = null
 }
 
 function onParentHover(group: NavGroup, event: MouseEvent) {
-  hoveredParentId.value = group.title
+  hoveredParentId.value = keyOf(group)
   if (sidebarMode.value !== 'expanded') return
   if (!flyoutOpen.value || !openedByClick.value) return
-  if (flyoutGroupTitle.value === group.title) return
+  if (flyoutGroupTitle.value === keyOf(group)) return
   updateFlyoutTop(event)
-  flyoutGroupTitle.value = group.title
+  flyoutGroupTitle.value = keyOf(group)
   expandedHoveredCascade.value = null
 }
 
@@ -408,7 +432,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           type="button"
           class="sidebar-brand"
           aria-label="Go to dashboard"
-          @click="goTo(`/accounts/${resolvedAccountId}/dashboard`)"
+          @click="goTo(homeRoute)"
         >
           <div class="rail-brand-box" aria-hidden="true">M</div>
           <span class="sidebar-brand__logo" v-html="maropostLogo" />
@@ -420,7 +444,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           type="button"
           class="sidebar-brand sidebar-brand--rail"
           aria-label="Go to dashboard"
-          @click.stop="goTo(`/accounts/${resolvedAccountId}/dashboard`)"
+          @click.stop="goTo(homeRoute)"
         >
           <div class="rail-brand-box">M</div>
         </button>
@@ -442,36 +466,36 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
     </div>
 
     <!-- PLG onboarding (trial or purchased) — pinned Get Started entry -->
-    <template v-if="onboardingStore.showGuideSurfaces">
+    <template v-if="progressPill">
       <button
         v-if="!effectiveRail"
         type="button"
         class="sidebar-get-started"
-        :aria-label="`Get started checklist, ${onboardingDone} of ${onboardingTotal} done`"
-        @click="goTo(`/accounts/${resolvedAccountId}/get-started`)"
+        :aria-label="`${progressPill.label} checklist, ${progressPill.done} of ${progressPill.total} done`"
+        @click="goTo(progressPill.route)"
       >
         <div class="sidebar-get-started__row">
           <v-icon size="16" color="primary">rocket</v-icon>
-          <span class="sidebar-get-started__title">Get started</span>
-          <span class="sidebar-get-started__count">{{ onboardingDone }}/{{ onboardingTotal }}</span>
+          <span class="sidebar-get-started__title">{{ progressPill.label }}</span>
+          <span class="sidebar-get-started__count">{{ progressPill.done }}/{{ progressPill.total }}</span>
         </div>
         <v-progress-linear
           aria-hidden="true"
-          :model-value="onboardingProgress"
+          :model-value="progressPill.value"
           color="primary"
           height="4"
           rounded
           class="sidebar-get-started__bar"
         />
       </button>
-      <v-tooltip v-else location="end" :text="`Get started · ${onboardingDone} of ${onboardingTotal} tasks`">
+      <v-tooltip v-else location="end" :text="`${progressPill.label} · ${progressPill.done} of ${progressPill.total} tasks`">
         <template #activator="{ props: tipProps }">
           <button
             v-bind="tipProps"
             type="button"
             class="sidebar-get-started sidebar-get-started--rail"
-            aria-label="Get started checklist"
-            @click="goTo(`/accounts/${resolvedAccountId}/get-started`)"
+            :aria-label="`${progressPill.label} checklist`"
+            @click="goTo(progressPill.route)"
           >
             <v-icon size="16" color="primary">rocket</v-icon>
           </button>
@@ -483,7 +507,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
          buttons and separators, not list items (WCAG W-01) -->
     <div class="sidebar-scroll">
     <v-list density="compact" class="py-1" role="group" aria-label="Main navigation">
-      <template v-for="group in navGroups" :key="group.title">
+      <template v-for="group in navGroups" :key="keyOf(group)">
         <template v-if="isAppsGroup(group) && !effectiveRail">
           <v-list-item
             :to="group.singleRoute"
@@ -575,8 +599,8 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           v-else-if="!effectiveRail"
           class="sidebar-parent-row"
           :class="{
-            'sidebar-parent--flyout-open': flyoutOpen && flyoutGroupTitle === group.title,
-            'sidebar-parent--hovered-after-open': flyoutOpen && openedByClick && hoveredParentId === group.title,
+            'sidebar-parent--flyout-open': flyoutOpen && flyoutGroupTitle === keyOf(group),
+            'sidebar-parent--hovered-after-open': flyoutOpen && openedByClick && hoveredParentId === keyOf(group),
           }"
         >
           <v-list-item
@@ -584,7 +608,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             :title="group.title"
             role="button"
             aria-haspopup="menu"
-            :aria-expanded="flyoutOpen && flyoutGroupTitle === group.title"
+            :aria-expanded="flyoutOpen && flyoutGroupTitle === keyOf(group)"
             rounded="lg"
             :active="isModuleActive(group)"
             active-class="active-nav-item"
@@ -620,10 +644,10 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           :content-props="{ onKeydown: (e: KeyboardEvent) => onRailFlyoutKeydown(e, group) }"
           @update:model-value="(v: boolean) => {
             if (v) {
-              railOpenGroup = group.title
+              railOpenGroup = keyOf(group)
             } else {
               railHoveredSubGroup = null
-              if (railOpenGroup === group.title) railOpenGroup = null
+              if (railOpenGroup === keyOf(group)) railOpenGroup = null
             }
           }"
         >
@@ -637,7 +661,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               :aria-label="group.title"
               rounded="lg"
               class="sidebar-text mb-1"
-              :class="{ 'rail-icon-hovered': railOpenGroup === group.title }"
+              :class="{ 'rail-icon-hovered': railOpenGroup === keyOf(group) }"
               @keydown.tab.exact="onRailIconTab($event, group)"
               @keydown.enter="enterRailFlyout($event, group)"
               @keydown.space="enterRailFlyout($event, group)"
@@ -670,22 +694,22 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           <div v-else class="rail-cascade-wrap">
             <div class="rail-flyout-card">
               <div class="rail-flyout-card__header">{{ group.title }}</div>
-              <template v-for="(sub, idx) in railSubGroups(group)" :key="sub.title">
+              <template v-for="(sub, idx) in railSubGroups(group)" :key="sub.title ?? idx">
                 <div v-if="idx > 0" class="rail-flyout-divider" />
                 <template v-if="isCascadeSubGroup(sub)">
                   <button
                     type="button"
                     class="rail-flyout-item rail-flyout-item--has-sub"
                     :class="{ 'rail-flyout-item--active': railHoveredSubGroup === sub.title }"
-                    @mouseenter="railHoveredSubGroup = sub.title"
-                    @click="railHoveredSubGroup = sub.title"
+                    @mouseenter="railHoveredSubGroup = sub.title ?? null"
+                    @click="railHoveredSubGroup = sub.title ?? null"
                   >
                     <span>{{ sub.title }}</span>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
                   </button>
                 </template>
                 <template v-else>
-                  <div class="rail-flyout-subhead">{{ sub.title }}</div>
+                  <div v-if="sub.title" class="rail-flyout-subhead">{{ sub.title }}</div>
                   <button
                     v-for="child in sub.items"
                     :key="child.title"
@@ -788,7 +812,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 
       <div v-else class="rail-cascade-wrap">
         <div class="rail-flyout-card">
-          <template v-for="(sub, idx) in railSubGroups(flyoutGroup)" :key="sub.title">
+          <template v-for="(sub, idx) in railSubGroups(flyoutGroup)" :key="sub.title ?? idx">
             <div v-if="idx > 0" class="rail-flyout-divider" />
             <template v-if="isCascadeSubGroup(sub)">
               <button
@@ -796,14 +820,14 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 class="rail-flyout-item rail-flyout-item--has-sub"
                 :class="{ 'rail-flyout-item--active': expandedHoveredCascade === sub.title }"
                 :aria-expanded="expandedHoveredCascade === sub.title"
-                @click.stop="toggleExpandedCascade(sub.title)"
+                @click.stop="toggleExpandedCascade(sub.title ?? '')"
               >
                 <span>{{ sub.title }}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
               </button>
             </template>
             <template v-else>
-              <div class="rail-flyout-subhead">{{ sub.title }}</div>
+              <div v-if="sub.title" class="rail-flyout-subhead">{{ sub.title }}</div>
               <button
                 v-for="child in sub.items"
                 :key="child.title"

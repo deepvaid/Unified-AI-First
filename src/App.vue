@@ -192,9 +192,15 @@ const isFlush = computed(() => !!route.meta?.flush)
 // screen at once (two bots on one thread, two toast stacks, doubled setup watchers), so it
 // stays closed there. The Trial Lab renders its own shell for a brand-new user, so the
 // drawer stays closed there too. A store's storefront is what its shoppers see, so the
-// merchant's assistant never opens over it.
+// merchant's assistant never opens over it. The replica of the current live app (/current)
+// shows only what the live app has.
 const copilotAvailable = computed(
-  () => route.name !== 'DaVinciExperience' && route.name !== 'DaVinciCopilot' && !route.meta?.trialLab && !route.meta?.shopper,
+  () =>
+    route.name !== 'DaVinciExperience'
+    && route.name !== 'DaVinciCopilot'
+    && !route.meta?.trialLab
+    && !route.meta?.shopper
+    && !route.meta?.currentApp,
 )
 const copilotVisible = computed({
   get: () => copilot.isOpen && copilotAvailable.value,
@@ -286,8 +292,9 @@ const copilotDrawerWidth = computed(() => {
     <!-- Shared toast stack (WP-C1) — mounted once, Teleports to body itself. -->
     <MpToastStack />
 
-    <!-- The guided tour's card (a `?tour=` link): on every page, the storefront included. -->
-    <DemoTourHost />
+    <!-- The guided tour's card (a `?tour=` link): on every page, the storefront included, but not
+         in the replica of the current live app, which has no tours. -->
+    <DemoTourHost v-if="!route.meta?.currentApp" />
   </v-app>
 </template>
 

@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "inventory",
+    "path": "/current/commerce/2002172/inventory",
+    "states": {
+      "import-menu": ["button:has-text('Import')"],
+      "location-select": [".cur-location-select"],
+      "row-menu": ["button[aria-label^='Inventory actions']"]
+    }
+  }
+]

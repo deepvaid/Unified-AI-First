@@ -19,11 +19,11 @@ const props = withDefaults(defineProps<{
 const toneMap: Record<string, Record<string, Tone>> = {
   order: {
     processing: 'brand', completed: 'success', cancelled: 'danger',
-    refunded: 'danger', 'on hold': 'warning', archived: 'neutral',
+    refunded: 'danger', 'on hold': 'warning', archived: 'neutral', pending: 'warning',
   },
   fulfillment: {
     unapproved: 'warning', 'not ready': 'neutral', 'ready for fulfillment': 'brand',
-    shipped: 'success', 'return requested': 'danger', cancelled: 'danger',
+    shipped: 'success', 'return requested': 'danger', cancelled: 'danger', returned: 'neutral',
     fulfilled: 'success', unfulfilled: 'warning', partial: 'brand',
     'awaiting fulfillment': 'warning', picking: 'brand', packed: 'brand', 'ready to ship': 'success',
     // The fulfillment queue's own statuses (src/commerce/fulfillment.ts).
@@ -32,6 +32,8 @@ const toneMap: Record<string, Record<string, Tone>> = {
   payment: {
     paid: 'success', refunded: 'danger', voided: 'neutral', pending: 'warning',
     failed: 'danger', authorised: 'brand', 'partially refunded': 'warning', disputed: 'danger',
+    // The live order list's own words (Sales Orders).
+    'requires action': 'warning', 'not paid': 'warning',
     // Maropay payment wording (Succeeded / Processing / Cancelled).
     succeeded: 'success', processing: 'warning', cancelled: 'neutral',
   },

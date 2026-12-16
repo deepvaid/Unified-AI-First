@@ -1,0 +1,293 @@
+// The app bar's parts: the search group, the utility buttons, the Da Vinci pill and its menu, and
+// the quick-create button and menu. Shared by every bar that composes MpHeader, so they look alike:
+// AppBar (this app) and CurrentAppBar (the replica of the current live app, src/current/). The
+// shell skins in shell-variants.css hook these same class names.
+//
+// `@use` it inside a component's `<style scoped>`: the rules are scoped to that component, and the
+// `:deep()` parts reach into the Vuetify buttons and the orb as they did in AppBar.
+//
+// Panel measures (menu widths, search flex bases, breakpoints) stay raw values, as AppBar's header
+// comment records; everything on the spacing, radius and type scales is a token.
+
+.appbar-search-group {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-8);
+  /* Search measures, not spacing steps. */
+  flex: 1 1 480px;
+  max-width: 640px;
+  min-width: var(--mp-layout-sectionRailWidth);
+}
+
+.appbar-utilities {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-4);
+}
+
+.appbar-utilities :deep(.appbar-action-btn) {
+  /* P4-7: every control in this bar resolves to `component.control.height` —
+     the same 40px baseline as buttons, form fields, table headers and nav rows.
+     They were 36, which is on no scale stop.
+
+     maropostDefaults.VBtn ships a blanket inline min-height + padding-inline
+     meant for text buttons; it beats this rule's own height/width unless
+     matched with !important, which is why these are squared off explicitly. */
+  width: var(--mp-component-control-height) !important;
+  height: var(--mp-component-control-height) !important;
+  min-width: var(--mp-component-control-height) !important;
+  min-height: var(--mp-component-control-height) !important;
+  padding-inline: 0 !important;
+  border-radius: var(--r-pill);
+  color: var(--text-primary);
+  /* Faint resting surface so the icons read as tappable controls, not glyphs
+     floating on the light bar. Theme-adaptive via on-surface alpha. */
+  background: var(--surface-interactive);
+  opacity: 1;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.appbar-utilities :deep(.appbar-action-btn:hover),
+.appbar-utilities :deep(.appbar-action-btn:focus-visible) {
+  background: var(--surface-interactive-hover);
+  color: var(--text-primary);
+}
+
+/* Focus keeps the shell's shared 2px accent ring (global.scss) on top of the
+   hover tint; the tint alone was ~1.5:1 (WCAG 2.4.7 consistency — W-15). */
+.appbar-utilities :deep(.appbar-action-btn:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.appbar-utilities :deep(.appbar-action-btn .v-icon) {
+  font-size: var(--mp-fontSize-20);
+}
+
+.appbar-utilities :deep(.appbar-action-btn svg) {
+  stroke-width: 2.25;
+}
+
+/* ── Assistant pill ─────────────────────────────── */
+.assistant-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mp-space-6);
+  height: var(--mp-component-control-height);
+  padding-inline: var(--mp-component-listItem-paddingInline);
+  /* --border-subtle is tuned for white cards; on the light bar it vanishes (≈1.05:1).
+     A stronger on-surface edge + faint lift make the pill read as a control. */
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-pill);
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  box-shadow: var(--elevation-raised);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.assistant-pill:hover {
+  background: var(--dv-action-gradient);
+  border-color: transparent;
+  color: var(--dv-action-on-gradient);
+}
+
+.assistant-pill:hover :deep(.assistant-pill__chevron) {
+  color: var(--dv-action-on-gradient);
+}
+
+/* Orb rings rest still in the pill and revolve on hover */
+.assistant-pill :deep(.dv-orbit-orb__ring) {
+  animation-play-state: paused;
+}
+
+.assistant-pill:hover :deep(.dv-orbit-orb__ring) {
+  animation-play-state: running;
+}
+
+.assistant-pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.assistant-pill :deep(.v-icon) {
+  color: rgb(var(--v-theme-secondary));
+}
+
+.assistant-pill__label {
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.assistant-pill :deep(.assistant-pill__chevron) {
+  color: var(--muted);
+}
+
+.assistant-menu-card {
+  width: 280px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-component-menu-radius);
+  box-shadow: var(--elevation-overlay);
+  overflow: hidden;
+}
+
+/* Dark mode: --surface-primary matches the surface these menus float over —
+   lift the panel onto the overlay surface instead. The shadow is already
+   --elevation-overlay in both themes. */
+.v-theme--maropostDark .assistant-menu-card {
+  background: var(--surface-overlay);
+}
+
+@media (max-width: 1180px) {
+  .appbar-search-group {
+    max-width: 420px;
+  }
+}
+
+/* Tablet: hide account pill label text, shrink search */
+@media (max-width: 900px) {
+  .appbar-search-group {
+    min-width: 160px;
+    flex: 1 1 200px;
+  }
+  .assistant-pill {
+    display: none;
+  }
+}
+
+/* ── Quick Create button + menu ─────────────────── */
+/* Quiet utility icon — same voice as the bell/settings buttons beside it. */
+.appbar-create-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--mp-component-control-height);
+  height: var(--mp-component-control-height);
+  border: 0;
+  border-radius: var(--r-pill);
+  /* Match the sibling action buttons: faint resting surface + dark glyph so the
+     whole utility cluster reads as one row of tappable controls. */
+  background: var(--surface-interactive);
+  color: var(--text-primary);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.appbar-create-btn :deep(svg) {
+  stroke-width: 2.25;
+}
+
+.appbar-create-btn:hover,
+.appbar-create-btn--open {
+  background: var(--surface-interactive-hover);
+  color: var(--text-primary);
+}
+
+.appbar-create-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.appbar-create-menu {
+  border-color: var(--border-subtle);
+  padding: var(--mp-space-8);
+  overflow: hidden;
+}
+
+.appbar-create-menu__label {
+  padding: var(--mp-space-8) var(--mp-space-8) var(--mp-space-6);
+  color: var(--muted);
+  font-size: var(--mp-fontSize-11);
+  font-weight: var(--mp-fontWeight-medium);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.appbar-create-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-2);
+}
+
+.appbar-create-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mp-component-listItem-gap);
+  width: 100%;
+  /* Two-line row: a deliberate 48 floor above the 36 menu-item floor. */
+  min-height: var(--mp-space-48);
+  padding: var(--mp-component-menu-itemPaddingBlock) var(--mp-component-listItem-paddingInline);
+  border: 0;
+  border-radius: var(--mp-component-chip-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.appbar-create-row:hover,
+.appbar-create-row:focus-visible {
+  background: var(--surface-interactive);
+}
+
+.appbar-create-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.appbar-create-row__icon {
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.appbar-create-row__body strong,
+.appbar-create-row__body small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appbar-create-row__body strong {
+  font-size: var(--mp-fontSize-14);
+  font-weight: var(--mp-fontWeight-medium);
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.appbar-create-row__body small {
+  margin-top: var(--mp-space-2);
+  color: var(--muted);
+  font-size: var(--mp-fontSize-12);
+}
+
+.appbar-create-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--mp-component-chip-height-md);
+  height: var(--mp-component-chip-height-md);
+  padding: 0 var(--mp-component-chip-paddingInline);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-radius-4);
+  background: var(--surface-secondary);
+  color: var(--muted);
+  font-family: var(--mp-fontFamily-mono);
+  font-size: var(--mp-fontSize-11);
+  font-weight: var(--mp-fontWeight-semibold);
+  line-height: 1;
+}

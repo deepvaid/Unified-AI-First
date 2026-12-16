@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "email-content",
+    "path": "/current/accounts/2002172/contents",
+    "states": {
+      "type-select": [".cur-type-select"],
+      "row-menu": ["button[aria-label^='Content actions']"]
+    }
+  }
+]
