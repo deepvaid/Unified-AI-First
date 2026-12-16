@@ -54,8 +54,14 @@ For LiquidSky, the "Missing components" list is the one to read.
   no rows, so their edit pages (`/dynamic_contents/:id/edit`, `/image_groups/:id/edit`,
   `/landing_pages/:id`) were not seen and their links still land on "Not rebuilt yet". Acquisition Forms
   has none either: only its builder's first step, reached from "Create from scratch", was recorded.
-- **DaVinci › Ask DaVinci** (full screen) was not opened; the replica's row goes to `/davinci/chat`,
-  which lands on "Not rebuilt yet".
+- **Journey creation past Journey Selection** (round 7): the template dialogs were seen; their CREATE
+  (refused by the auto-mode safety check) and the "Create from scratch" card were not clicked, and the
+  wizard and the scratch form bounce to Journey Selection when loaded by address. The Journey Templates
+  wizard, Journey Settings (scratch, Build with AI) and Edit Journey Settings come from the September
+  record `docs/rebuild/new-journey/AUDIT.md`.
+- **A/B email wizard, step 2** (round 7): its labels, icons and buttons were read from the live page's
+  markup (present, hidden, while step 1 shows); its layout, Winning Criteria options and ⓘ texts come
+  from the August record.
 - **Email campaign wizard, steps 2–4** (round 6): moving past Details needs a name and subject typed,
   and Content and Schedule need Save on Contacts, which creates a draft campaign; UAT was not changed
   (Deepak's choice, 16 Dec). Contacts, Content, Spam Check, Schedule and Review come from the August
