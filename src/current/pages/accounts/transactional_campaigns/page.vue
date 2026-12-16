@@ -42,12 +42,12 @@ function remove(row: TransactionalRow) {
 
     <CurTable :headers="headers" :items="rows" title="Transactional Campaigns" :meta="`${rows.length} records`">
       <template #item.name="{ item }">
-        <router-link class="mp-link" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}`)">{{ item.name }}</router-link>
+        <router-link class="mp-link" :to="cur(`/accounts/${accountId}/campaigns/${item.id}`)">{{ item.name }}</router-link>
       </template>
       <template #item.sends="{ item }">{{ item.sends ?? '' }}</template>
       <template #item.actions="{ item }">
         <MpRowActionsMenu ariaLabel="Campaign actions" :itemLabel="item.name">
-          <MpMenuItem title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}`)" />
+          <MpMenuItem title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}/edit`)" />
           <MpMenuItem title="Duplicate Campaign" icon="copy" />
           <MpMenuItem title="Delete Campaign Permanently" icon="trash-2" danger @click="remove(item)" />
           <MpMenuItem title="Reset Spam Count" icon="rotate-ccw" />

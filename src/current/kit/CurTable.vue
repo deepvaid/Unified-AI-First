@@ -4,7 +4,8 @@
 // toolbar, no search, no select column, no bulk bar. `title` and `meta` are the card header some
 // newer pages have ("Sales Orders" / "921 records"); `#actions` sits at its right (a folder menu),
 // `#filters` is a row under it. Cell templates
-// (`#item.<key>`, `#header.<key>`) and v-data-table props (`sort-by`, …) pass through.
+// (`#item.<key>`, `#header.<key>`, `#expanded-row`) and v-data-table props (`sort-by`, `show-expand`, …)
+// pass through.
 import MpEmptyState from '@/components/MpEmptyState.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -19,17 +20,22 @@ withDefaults(defineProps<{
   meta?: string
   /** The live empty sentence ("No data available", "No records found"). */
   emptyText?: string
+  /** The second line of the live empty state, where it has one. */
+  emptyDescription?: string
+  /** The live empty state's icon. */
+  emptyIcon?: string
   itemsPerPage?: number
 }>(), {
   itemValue: 'id',
   emptyText: 'No data available',
+  emptyIcon: 'inbox',
   itemsPerPage: 10,
 })
 
 const PER_PAGE = [5, 10, 25, 50, 100].map((value) => ({ value, title: String(value) }))
-/** The page's cell and header templates, handed on to the table. */
+/** The page's cell, header and expanded-row templates, handed on to the table. */
 const cellSlots = (slots: Record<string, unknown>) =>
-  Object.keys(slots).filter((name) => name.startsWith('item.') || name.startsWith('header.'))
+  Object.keys(slots).filter((name) => name.startsWith('item.') || name.startsWith('header.') || name === 'expanded-row')
 </script>
 
 <template>
@@ -62,7 +68,7 @@ const cellSlots = (slots: Record<string, unknown>) =>
         <slot :name="name" v-bind="slotProps ?? {}" />
       </template>
       <template #no-data>
-        <MpEmptyState icon="inbox" :title="emptyText" :heading-level="3" />
+        <MpEmptyState :icon="emptyIcon" :title="emptyText" :description="emptyDescription" :heading-level="3" />
       </template>
     </v-data-table>
   </v-card>

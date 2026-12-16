@@ -1,0 +1,7 @@
+[{ "slug": "settings-product-categories", "path": "/current/commerce/2002172/settings/categories",
+   "states": {
+     "row-menu": ["button[aria-label^='Product category actions']"],
+     "filters": ["button:has-text('Filter')"],
+     "status-select": ["button:has-text('Filter')", ".v-navigation-drawer .v-field:has-text('Status')"],
+     "new-drawer": ["button:has-text('New Product Category')"]
+   } }]

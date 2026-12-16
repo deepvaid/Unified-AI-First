@@ -8,7 +8,8 @@
  *     own user menu or notification centre, the stores behind them);
  *   - writes an address outside `/current` (every live path goes through `cur()`), or a named route;
  *   - uses a raw `v-dialog` or `v-alert`, or an `mdi-` icon;
- *   - paints a hex colour or a raw px size in its styles (tokens only; 1px and 2px lines allowed);
+ *   - paints a hex or rgb() colour or a raw px size in its styles (tokens only; 1px and 2px lines allowed);
+ *   - reads a custom property nothing in `src/` defines (a misspelt token paints nothing);
  *   - holds an email address outside `example.*` (no live customer data in the repo).
  *
  * `npm run current:check`, or `node scripts/check-current-app.mjs <path>` for one folder.
@@ -20,14 +21,21 @@ import { join, relative } from 'node:path'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const start = join(root, process.argv[2] ?? 'src/current')
 
-function files(dir) {
+function files(dir, pattern = /\.(vue|ts)$/) {
   if (statSync(dir).isFile()) return [dir]
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) return files(path)
-    return /\.(vue|ts)$/.test(entry.name) ? [path] : []
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : files(path, pattern)
+    return pattern.test(entry.name) ? [path] : []
   })
 }
+
+// Every custom property something in src/ declares: tokens, theme aliases, skins, component seams.
+const DEFINED = new Set(
+  files(join(root, 'src'), /\.(css|scss|vue)$/).flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]),
+  ),
+)
 
 const FORBIDDEN_IMPORTS = [
   [/['"]@\/views\//, 'a sandbox page'],
@@ -65,6 +73,10 @@ for (const path of files(start)) {
   if (NAMED_ROUTE.test(text)) failures.push(`${file}: a named route; replica links are /current addresses made with cur().`)
   for (const [pattern, what] of RAW) if (pattern.test(text)) failures.push(`${file}: ${what}.`)
   if (/#[0-9a-fA-F]{3,8}\b/.test(style)) failures.push(`${file}: a hex colour in its styles (use a token).`)
+  if (/\brgba?\(\s*\d/.test(style)) failures.push(`${file}: an rgb() colour in its styles (use a token).`)
+  for (const [, name] of style.matchAll(/var\((--[\w-]+)/g)) {
+    if (!name.startsWith('--v-') && !DEFINED.has(name)) failures.push(`${file}: ${name} is not defined anywhere (a misspelt token paints nothing).`)
+  }
   for (const px of style.match(/(?<![\w-])\d+(\.\d+)?px\b/g) ?? []) {
     if (px !== '1px' && px !== '2px') failures.push(`${file}: ${px} in its styles (use a token).`)
   }

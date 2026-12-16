@@ -26,7 +26,10 @@ For LiquidSky, the "Missing components" list is the one to read.
   Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
   from older records where one exists (Email Campaigns: `docs/uat-parity/marketing-flow-specs.md` §2),
   otherwise the replica shows the live empty state.
-- **Targets of the user menu's Personal and Account rows,** and the DaVinci pill's "Co-pilot" popup.
+- **The DaVinci pill's "Co-pilot" popup.** (The user menu's rows were captured in round 3 and now open
+  their pages.)
+- **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
+  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
 
 ## Shell departures
 
@@ -36,10 +39,16 @@ For LiquidSky, the "Missing components" list is the one to read.
 - Breadcrumbs and table headers wear the design system's uppercase label style on the older pages
   too (live: sentence case there, uppercase on the newer pages).
 - The collapsed rail's flyout keeps the design system's card heading.
+- Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
+  every page.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`
   (Product › Products) adds a label and hint live lacks, so the replica leaves the block out.
+
+- **SMS message preview.** Transactional SMS's new-campaign page shows the message in a phone-shaped
+  "Message Preview" panel. The design system has no phone preview (the sandbox's SMS phone mock is a
+  one-off, outside the system), so the replica leaves the panel out.
 
 ## Design-system issues found on the way
 

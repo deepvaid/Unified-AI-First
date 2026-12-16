@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "sales-channel-new",
+    "path": "/current/commerce/2002172/sales-channel/new",
+    "states": {
+      "type-menu": [".v-select .v-field"],
+      "marketplace-loading": [".v-select .v-field", "[role='option']:has-text('Sell On Marketplace')"],
+      "marketplace": [".v-select .v-field", "[role='option']:has-text('Sell On Marketplace')", "text=Cresco is already enabled"]
+    }
+  }
+]

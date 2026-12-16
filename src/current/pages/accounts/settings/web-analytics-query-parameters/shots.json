@@ -1,0 +1,7 @@
+[
+  {
+    "slug": "settings-web-analytics-query-parameters",
+    "path": "/current/accounts/2002172/settings/web-analytics-query-parameters",
+    "states": { "add-parameter": ["button:has-text('Add Parameter')"] }
+  }
+]

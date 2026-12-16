@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "coupon-banks",
+    "path": "/current/accounts/2002172/coupon_banks",
+    "states": {
+      "new-coupon": ["button:has-text('New Coupon')"]
+    }
+  }
+]

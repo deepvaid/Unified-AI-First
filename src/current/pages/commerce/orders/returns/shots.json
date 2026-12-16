@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "returns",
+    "path": "/current/commerce/2002172/orders/returns",
+    "states": {
+      "filter": ["button:has-text('Filter')"],
+      "add-filter": ["button:has-text('Add filter')"],
+      "status-select": ["button:has-text('Filter')", ".v-field:has-text('Return Status')"]
+    }
+  }
+]

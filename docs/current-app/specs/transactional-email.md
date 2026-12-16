@@ -28,7 +28,7 @@ Table in a rounded white card. Card title "Transactional Campaigns" (16px bold) 
 Rows are about 55px tall, hover fills grey. The first kebab shows a ring on focus.
 
 ## Row actions
-Row click: the name link opens the campaign (not followed). Kebab menu items in order: "Edit Campaign" (pencil icon) · "Duplicate Campaign" (copy icon) · "Delete Campaign Permanently" (trash icon) · "Reset Spam Count" (icon). Plain rows, no divider seen. Screenshot: transactional-email--row-menu.jpg (taken mid-fade).
+Row click: the name link opens the campaign's report, `/accounts/2002172/campaigns/:id` (recorded in transactional-edit.md). Kebab menu items in order: "Edit Campaign" (pencil icon) · "Duplicate Campaign" (copy icon) · "Delete Campaign Permanently" (trash icon) · "Reset Spam Count" (icon). Plain rows, no divider seen. Screenshot: transactional-email--row-menu.jpg (taken mid-fade).
 
 ## Footer and pagination
 Inside the card, right-aligned: "Rows per page:" select "10" (chevron down), "1-10 of 31", previous and next chevron buttons. Under the card, left: outlined pill button "Change Content URL" (not uppercase).

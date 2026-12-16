@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "journey-builder",
+    "path": "/current/accounts/2002172/journeys/1/builder",
+    "states": {
+      "palette-actions": ["[data-palette-group='Actions'] button:has-text('Send Email')"],
+      "palette-end": ["[data-palette-group='End'] button:has-text('End')"],
+      "search": ["button[aria-label='Search contacts']"]
+    }
+  }
+]

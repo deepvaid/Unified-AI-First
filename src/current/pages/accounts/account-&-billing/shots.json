@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "account-billing",
+    "path": "/current/accounts/2002172/account-&-billing",
+    "states": {
+      "2": ["text=Have questions about our plans"],
+      "company-2": ["button[role='tab']:has-text('Company Information')", "div:has(> .v-btn:has-text('Save Changes'))"],
+      "usage-history": ["button[role='tab']:has-text('Usage')", "button:has-text('View Usage History')", "text=SMS messages sent & received"],
+      "usage-metrics-select": ["button[role='tab']:has-text('Usage')", "button:has-text('View Usage History')", ".ab-period .v-field"]
+    }
+  }
+]

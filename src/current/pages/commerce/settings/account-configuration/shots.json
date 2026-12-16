@@ -1,0 +1,17 @@
+[
+  {
+    "slug": "settings-account-config",
+    "path": "/current/commerce/2002172/settings/account-configuration",
+    "states": {
+      "weight-select": [
+        ".v-field:has-text('Default Weight Unit')"
+      ],
+      "dimension-select": [
+        ".v-field:has-text('Default Dimension Unit')"
+      ],
+      "language-select": [
+        ".v-field:has-text('Preferred Language')"
+      ]
+    }
+  }
+]

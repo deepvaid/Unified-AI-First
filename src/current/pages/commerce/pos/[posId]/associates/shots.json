@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "sales-channel-edit--associates",
+    "path": "/current/commerce/2002172/pos/2/associates",
+    "states": {
+      "page-2": ["button[aria-label='Next page']"],
+      "row-menu": ["button[aria-label^='Associate actions'] >> nth=0"]
+    }
+  }
+]

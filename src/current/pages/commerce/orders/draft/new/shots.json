@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "draft-order-new",
+    "path": "/current/commerce/2002172/orders/draft/new",
+    "states": {
+      "new-contact-dialog": ["button:has-text('Create New contact')"],
+      "custom-item-dialog": ["button:has-text('Add Custom Items')"],
+      "contact-search": ["input[aria-label='Search existing contact']"],
+      "product-search": ["input[aria-label='Search existing products']"]
+    }
+  }
+]

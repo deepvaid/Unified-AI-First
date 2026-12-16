@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "retail-staff",
+    "path": "/current/commerce/2002172/retail/associates",
+    "states": {
+      "active-2": ["[role='tab']:has-text('Active')"],
+      "add-drawer": ["button:has-text('Add Staff')"]
+    }
+  }
+]

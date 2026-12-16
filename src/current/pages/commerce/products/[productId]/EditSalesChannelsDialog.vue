@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // "Edit Sales Channels", as live (docs/current-app/specs/product-editor.md): a note, then a table of
 // channels with a checkbox in the Sales channel column (and its header), a theme and a template per
-// channel. Escape does not close it (live); Cancel and ✕ do; Save closes.
+// channel. Escape does not close it (live); Cancel and ✕ do; Save closes. It opens with every channel
+// ticked, as on a saved product; `unticked` opens it empty, as on a new gift card product.
 import { computed, ref, watch } from 'vue'
 import MpDialog from '@/components/MpDialog.vue'
 import CurTable from '../../../../kit/CurTable.vue'
 import { SALES_CHANNELS, TEMPLATES, THEMES } from './data'
 
 const open = defineModel<boolean>({ required: true })
+const props = defineProps<{ unticked?: boolean }>()
 
 const included = ref<number[]>([])
 const themes = ref<Record<number, string | null>>({})
@@ -16,7 +18,7 @@ const allIncluded = computed(() => included.value.length === SALES_CHANNELS.leng
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  included.value = SALES_CHANNELS.map((channel) => channel.id)
+  included.value = props.unticked ? [] : SALES_CHANNELS.map((channel) => channel.id)
   themes.value = {}
   templates.value = {}
 }, { immediate: true })

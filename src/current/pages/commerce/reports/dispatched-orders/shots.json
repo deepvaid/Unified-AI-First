@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "dispatched-orders",
+    "path": "/current/commerce/2002172/reports/dispatched-orders",
+    "states": {
+      "date-range": ["button:has-text('Jun 2026')"],
+      "columns": ["button:has-text('Columns:')"],
+      "filters": ["button:has-text('Filter')"]
+    }
+  }
+]

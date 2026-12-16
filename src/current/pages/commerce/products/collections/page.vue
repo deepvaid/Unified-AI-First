@@ -58,7 +58,7 @@ const collectionPath = (row: CollectionRow) => c(`/products/collections/${row.id
       <MpSplitButton
         label="New Collection"
         emphasis="prominent"
-        :items="[{ key: 'manual', title: 'Manual Collection' }, { key: 'automated', title: 'Automated Collection' }]"
+        :items="[{ key: 'static', title: 'Manual Collection' }, { key: 'dynamic', title: 'Automated Collection' }]"
         @select="(key: string) => router.push(c(`/products/collections/new?type=${key}`))"
       />
     </template>

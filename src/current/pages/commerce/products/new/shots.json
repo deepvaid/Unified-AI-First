@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "product-new",
+    "path": "/current/commerce/2002172/products/new",
+    "states": {
+      "variants-on": ["input[type='checkbox']"],
+      "option-title": ["input[type='checkbox']", "[aria-label='Option title'], .v-select .v-field"]
+    }
+  }
+]

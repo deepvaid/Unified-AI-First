@@ -18,18 +18,19 @@ const ACCOUNTS = [
   { id: '1400', name: 'Old Code Cloud-UAT 1400' },
   { id: '116000', name: 'Regular UID Cloud-UAT - 116000' },
 ]
-const PERSONAL = [
-  { title: 'Profile', sub: 'View and edit your info', icon: 'user' },
-  { title: 'Timezone', sub: 'Manage timezone preferences', icon: 'globe' },
-]
-const ACCOUNT_BEFORE = [
-  { title: 'Account & Billing', sub: 'Company, users, permissions', icon: 'settings' },
-  { title: 'Users & Permissions', sub: 'Manage users and permissions', icon: 'users' },
-]
-const ACCOUNT_AFTER = [
-  { title: 'Connections', sub: 'Manage connected services', icon: 'plug' },
-  { title: 'Process Queue', sub: 'View background processes', icon: 'list-checks' },
-]
+// Where each row goes live (docs/current-app/specs/profile.md and the account pages' specs).
+const PERSONAL = computed(() => [
+  { title: 'Profile', sub: 'View and edit your info', icon: 'user', to: cur('/profile') },
+  { title: 'Timezone', sub: 'Manage timezone preferences', icon: 'globe', to: cur('/profile?tab=preferences') },
+])
+const ACCOUNT_BEFORE = computed(() => [
+  { title: 'Account & Billing', sub: 'Company, users, permissions', icon: 'settings', to: cur(`/accounts/${props.accountId}/account-&-billing`) },
+  { title: 'Users & Permissions', sub: 'Manage users and permissions', icon: 'users', to: cur(`/accounts/${props.accountId}/users-&-permissions`) },
+])
+const ACCOUNT_AFTER = computed(() => [
+  { title: 'Connections', sub: 'Manage connected services', icon: 'plug', to: cur(`/accounts/${props.accountId}/connections`) },
+  { title: 'Process Queue', sub: 'View background processes', icon: 'list-checks', to: cur(`/accounts/${props.accountId}/process-queue`) },
+])
 const HELP = [
   { title: 'Support', sub: 'Get help and support', icon: 'headset', href: 'https://portal.maropost.com/support' },
   { title: 'Maropost Galaxy', sub: 'Cross-product workspace', icon: 'orbit', href: 'https://galaxy.maropost.com/s/' },
@@ -50,6 +51,10 @@ const initials = (name: string) => name.replace(/[^A-Za-z ]/g, '').split(' ').fi
 function close() {
   open.value = false
   switcherOpen.value = false
+}
+function go(to: string) {
+  close()
+  void router.push(to)
 }
 function switchTo(id: string) {
   close()
@@ -111,7 +116,7 @@ function switchTo(id: string) {
 
         <div class="um-section">
           <div class="um-subheader">Personal</div>
-          <button v-for="row in PERSONAL" :key="row.title" type="button" class="um-item" @click="close">
+          <button v-for="row in PERSONAL" :key="row.title" type="button" class="um-item" @click="go(row.to)">
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <div class="um-item__body"><div class="um-item__title">{{ row.title }}</div><div class="um-item__sub">{{ row.sub }}</div></div>
           </button>
@@ -120,7 +125,7 @@ function switchTo(id: string) {
 
         <div class="um-section">
           <div class="um-subheader">Account</div>
-          <button v-for="row in ACCOUNT_BEFORE" :key="row.title" type="button" class="um-item" @click="close">
+          <button v-for="row in ACCOUNT_BEFORE" :key="row.title" type="button" class="um-item" @click="go(row.to)">
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <div class="um-item__body"><div class="um-item__title">{{ row.title }}</div><div class="um-item__sub">{{ row.sub }}</div></div>
           </button>
@@ -129,7 +134,7 @@ function switchTo(id: string) {
             <div class="um-item__body"><div class="um-item__title">{{ account.name }}</div><div class="um-item__sub">Account #{{ account.id }}</div></div>
             <v-icon size="16" class="ml-auto">chevron-right</v-icon>
           </button>
-          <button v-for="row in ACCOUNT_AFTER" :key="row.title" type="button" class="um-item" @click="close">
+          <button v-for="row in ACCOUNT_AFTER" :key="row.title" type="button" class="um-item" @click="go(row.to)">
             <v-icon class="um-item__icon" size="20">{{ row.icon }}</v-icon>
             <div class="um-item__body"><div class="um-item__title">{{ row.title }}</div><div class="um-item__sub">{{ row.sub }}</div></div>
           </button>

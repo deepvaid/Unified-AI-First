@@ -33,7 +33,7 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const builderPath = (row: JourneyRow) => cur(`/accounts/${accountId}/journeys/${row.id}/journey-builder`)
+const builderPath = (row: JourneyRow) => cur(`/accounts/${accountId}/journeys/${row.id}/builder`)
 function remove(row: JourneyRow) {
   rows.value = rows.value.filter((r) => r.id !== row.id)
 }
@@ -64,7 +64,7 @@ function duplicate(row: JourneyRow) {
       <template #item.actions="{ item }">
         <div class="d-flex align-center ga-1">
           <MpRowActionsMenu ariaLabel="Journey actions" :itemLabel="item.name">
-            <MpMenuItem title="Edit Journey Builder" icon="workflow" :to="builderPath(item)" />
+            <MpMenuItem title="Edit Journey Builder" icon="workflow" :to="cur(`/accounts/${accountId}/journeys/${item.id}/builder`)" />
             <MpMenuItem title="Edit Journey Settings" value="settings" icon="settings" :to="builderPath(item)" />
             <MpMenuItem title="Duplicate Journey" icon="copy" @click="duplicate(item)" />
             <MpMenuItem title="View Contacts" icon="users" />
