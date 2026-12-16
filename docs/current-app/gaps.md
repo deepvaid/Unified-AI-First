@@ -30,6 +30,15 @@ For LiquidSky, the "Missing components" list is the one to read.
   Da Vinci surfaces are future Maropost, so the replica's "Co-pilot" row only closes the menu
   (`docs/current-app/specs/davinci-pill.md`).
 
+- **Flow canvas.** The Journey Builder draws a journey as step tiles joined by arrows on a grid, with
+  a palette to drag steps from, handles to connect them and copy / remove badges on a selected step.
+  The design system has no flow or graph canvas (the sandbox's `JourneyFlowColumn` is a single column
+  for future Maropost, not a free canvas), so the replica draws its tiles as buttons and its arrows as
+  SVG on tokens (`docs/current-app/specs/journey-builder.md`).
+- **Emoji picker.** Subject and preheader fields (the email campaign wizard, the A/B wizard, the
+  journey's Send Email) carry a smiley button that opens an emoji picker. The design system has none,
+  so the replica's smiley buttons open nothing.
+
 ## Not captured (live, 15 Dec 2026, account 2002172)
 
 - **Ticket detail:** the account has no tickets, so no ticket page could be opened. The August record
@@ -47,6 +56,15 @@ For LiquidSky, the "Missing components" list is the one to read.
   has none either: only its builder's first step, reached from "Create from scratch", was recorded.
 - **DaVinci › Ask DaVinci** (full screen) was not opened; the replica's row goes to `/davinci/chat`,
   which lands on "Not rebuilt yet".
+- **Email campaign wizard, steps 2–4** (round 6): moving past Details needs a name and subject typed,
+  and Content and Schedule need Save on Contacts, which creates a draft campaign; UAT was not changed
+  (Deepak's choice, 16 Dec). Contacts, Content, Spam Check, Schedule and Review come from the August
+  record `docs/rebuild/new-campaign/AUDIT.md` (same path, another account), whose Details step matches
+  today's word for word.
+- **Journey steps' settings** (round 6): the account's journeys hold only Abandoned Cart, Send Email
+  and End, which were opened. The other steps' settings come from the September record of a newer
+  builder (`docs/rebuild/journey-builder/AUDIT.md` §6) where it has them; fourteen steps have no record.
+  Exit's confirm is a browser box from an embedded frame whose text could not be read.
 - **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
   because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
 

@@ -2,8 +2,8 @@
 // Create New Campaign, step 1 — live /accounts/:accountId/campaigns/new (docs/current-app/specs/new-campaign.md).
 // The older layout inside the new shell: a text link back to the list at the top left, no title bar,
 // and a centred block of heading, sub-line, the two campaign types and Cancel. The heading is
-// MpPageHeader's title and subtitle (CurPage has no subtitle). The types lead to the wizard's next
-// step, which was not captured, so they are plain action cards that do nothing yet.
+// MpPageHeader's title and subtitle (CurPage has no subtitle). "Email Campaign" opens the wizard
+// (`new/email`); "A/B Email Campaign" leads to a wizard not rebuilt, so it does nothing.
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
@@ -24,7 +24,7 @@ const listPath = cur(`/accounts/${String(route.params.accountId)}/campaigns`)
     <div class="cur-new-campaign__body text-center">
       <MpPageHeader title="Create New Campaign" subtitle="Select your campaign type." />
       <div class="cur-new-campaign__types">
-        <MpOptionCard title="Email Campaign" icon="mail-open" :heading-level="2" />
+        <MpOptionCard title="Email Campaign" icon="mail-open" :heading-level="2" :to="`${listPath}/new/email`" />
         <MpOptionCard title="A/B Email Campaign" icon="split" :heading-level="2" />
       </div>
       <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
