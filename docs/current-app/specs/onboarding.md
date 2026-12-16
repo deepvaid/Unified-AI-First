@@ -36,7 +36,7 @@ Five groups, each: small uppercase eyebrow (group), then one or more sections; a
 Counts: 16 steps, 7 done (2 Product & Inventory, 1 Store Customization, 1 Shipping & Tax, 1 Launch Preparation, 2 Audience).
 
 ## Row actions
-Clicking a to-do row toggles it open/closed (several can be open at once). Action buttons were not pressed. The text of "Send your first campaign" and "Create a ticket" was not opened.
+Clicking a to-do row toggles it open/closed (several can be open at once). Action buttons were not pressed. The bodies of "Send your first campaign" and "Create a ticket" are in `onboarding-tasks.md`.
 
 ## Footer and pagination
 none
@@ -57,8 +57,8 @@ Only the inline step bodies above. Action buttons navigate away (not followed). 
 - Open steps: `MpChecklist` opens one step at a time, so each section is its own checklist (each section's first to-do step is open on load, as live), but within a section opening a step closes the other. Live lets several open at once, so the replica's `steps-open` shot shows "Configure link tracking" open and "Set up your sending domain" closed.
 - Finished sections: `MpChecklist` puts 🎉 after a complete section's title (Product & Inventory Setup, Audience Setup & Management). Live shows none.
 - Done steps keep their chevron, as live, and clicking one does nothing, since they have no body.
-- "Send your first campaign" and "Create a ticket": their bodies were not captured, so they open on the design system's empty state ("Not rebuilt yet").
+- "Send your first campaign" and "Create a ticket": bodies drawn from `onboarding-tasks.md`.
 - The step buttons, the "Setup guide" links and the "Help Center" link do nothing, because where they lead was not captured. "Setup guide" and "Help Center" are buttons styled as links (`mp-link`).
 - Button case: "SET UP DOMAIN", "CONFIGURE TRACKING" and "CREATE EMAIL" (painted uppercase) become "Set Up Domain", "Configure Tracking" and "Create Email".
-- Help Center line: its alignment and the icon its leading space suggests were not captured. It is drawn as a centred, muted line with no icon.
+- Help Center line: bold, centred, with a help-circle icon, as `onboarding-tasks.md` shows.
 - Progress card: `MpProgressCard`, with live's "7 of 16 completed" as its title.

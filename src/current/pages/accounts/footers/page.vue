@@ -48,7 +48,7 @@ function remove(row: FooterRow) {
     <CurTable :headers="headers" :items="rows" title="Footers" :meta="recordsLabel" empty-text="No records found">
       <template #item.name="{ item }">
         <span class="d-inline-flex align-center ga-2">
-          <router-link class="mp-link" :to="cur(`/accounts/${accountId}/footers/${item.id}/edit`)">{{ item.name }}</router-link>
+          <router-link class="mp-link" :to="cur(`/accounts/${accountId}/footers/${item.id}`)">{{ item.name }}</router-link>
           <MpStatusChip v-if="item.isDefault" status="Default" size="sm" variant="flat" />
         </span>
       </template>

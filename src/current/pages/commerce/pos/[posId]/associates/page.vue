@@ -1,20 +1,26 @@
 <script setup lang="ts">
 // POS channel editor › Associates — live /commerce/:accountId/pos/:id/associates (docs/current-app/specs/sales-channel-edit.md).
 // Eyebrow, title, sub line and New Associate; one table: Name (link), Role, Active, Created At, Updated At, Actions (Edit).
-import { useRoute } from 'vue-router'
+import { ref } from 'vue'
+import AssociateDrawer from './AssociateDrawer.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../../../kit/seed'
-import { cur } from '../../../../../paths'
 import PosEditorShell from '../PosEditorShell.vue'
-import { associateRows } from './data'
+import { associateRows, type AssociateRow } from './data'
 
-const route = useRoute()
-const base = (path: string) => cur(`/commerce/${String(route.params.accountId)}/pos/${String(route.params.posId)}${path}`)
-const associatePath = (id: number) => base(`/associates/${id}`)
+// Live opens both forms as a drawer over this list; the address does not change.
+const drawer = ref<'new' | 'edit' | null>(null)
+const picked = ref<AssociateRow | null>(null)
+const drawerOpen = ref(false)
+function openDrawer(mode: 'new' | 'edit', row: AssociateRow | null = null) {
+  drawer.value = mode
+  picked.value = row
+  drawerOpen.value = true
+}
 
 const headers = [
   { title: 'Name', key: 'name', sortable: false },
@@ -34,12 +40,12 @@ const headers = [
       subtitle="Control which associates are available in which sales channels"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" :to="base('/associates/new')">New Associate</v-btn>
+        <v-btn color="primary" variant="flat" @click="openDrawer('new')">New Associate</v-btn>
       </template>
 
       <CurTable :headers="headers" :items="associateRows">
         <template #item.name="{ item }">
-          <router-link v-if="item.name" class="mp-link" :to="associatePath(item.id)">{{ item.name }}</router-link>
+          <a v-if="item.name" class="mp-link" href="#" @click.prevent="openDrawer('edit', item)">{{ item.name }}</a>
         </template>
         <template #item.role><MpStatusChip status="Sales Associate" type="general" size="sm" variant="outlined" /></template>
         <template #item.active="{ item }">
@@ -50,11 +56,12 @@ const headers = [
         <template #item.actions="{ item }">
           <div class="d-flex justify-end">
             <MpRowActionsMenu ariaLabel="Associate actions" :itemLabel="item.name || 'associate'">
-              <MpMenuItem title="Edit" icon="pencil" :to="associatePath(item.id)" />
+              <MpMenuItem title="Edit" icon="pencil" @click="openDrawer('edit', item)" />
             </MpRowActionsMenu>
           </div>
         </template>
       </CurTable>
     </CurPage>
+    <AssociateDrawer v-model="drawerOpen" :mode="drawer ?? 'new'" :name="picked?.name" :active="picked?.active" />
   </PosEditorShell>
 </template>

@@ -14,6 +14,21 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **Accordion / expansion panels.** eRFM's Settings drawer lists definitions that expand in place. The
   design system has no accordion (LiquidSky's map also has none: `qa:export` reports "expansion-panels
   — 0 stories"), so the replica uses Vuetify's `v-expansion-panels` with the theme's defaults.
+- **Choropleth world map.** A campaign report's "Clicks by Country" card shades a world map by clicks,
+  with a 0–max colour scale and + / − zoom. The design system has no map component (the sandbox's
+  Live View draws its own from `src/assets/geo/`, outside the system), so the replica keeps only the
+  card's "Top Countries" panel (`docs/current-app/specs/campaign-report.md`).
+- **A full rich-text toolbar.** Live's rich-text fields (product, kit, collection, gift card, price
+  list, manual payment method and dynamic content forms) carry about twenty tools: undo and redo,
+  paragraph style, strike, highlight, button, image, table, font size and family, colour, alignment,
+  indent, rule, code and template. `MpRichTextArea` has a fixed, shorter toolbar (bold, italic,
+  underline, lists, link, quote, insert tag), so the replica's fields show only those.
+- **Docked chat popup.** The DaVinci pill's "Co-pilot" opens a chat panel docked at the bottom right
+  (blue header with Conversations, Expand and Close; greeting, four suggestion buttons; a composer with
+  Dictate and Send; "Powered by Maropost"), with the page usable behind it. The design system has
+  `MpChatBubble` for its messages but no non-modal docked panel to hold them, and the sandbox's own
+  Da Vinci surfaces are future Maropost, so the replica's "Co-pilot" row only closes the menu
+  (`docs/current-app/specs/davinci-pill.md`).
 
 ## Not captured (live, 15 Dec 2026, account 2002172)
 
@@ -26,8 +41,12 @@ For LiquidSky, the "Missing components" list is the one to read.
   Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
   from older records where one exists (Email Campaigns: `docs/uat-parity/marketing-flow-specs.md` §2),
   otherwise the replica shows the live empty state.
-- **The DaVinci pill's "Co-pilot" popup.** (The user menu's rows were captured in round 3 and now open
-  their pages.)
+- **Records the account has none of** (round 5): Dynamic Content, Image Library and Landing Pages have
+  no rows, so their edit pages (`/dynamic_contents/:id/edit`, `/image_groups/:id/edit`,
+  `/landing_pages/:id`) were not seen and their links still land on "Not rebuilt yet". Acquisition Forms
+  has none either: only its builder's first step, reached from "Create from scratch", was recorded.
+- **DaVinci › Ask DaVinci** (full screen) was not opened; the replica's row goes to `/davinci/chat`,
+  which lands on "Not rebuilt yet".
 - **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
   because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
 

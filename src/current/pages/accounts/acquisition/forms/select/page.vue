@@ -9,8 +9,8 @@ import { cur } from '../../../../../paths'
 const route = useRoute()
 const accountId = String(route.params.accountId)
 const listPath = cur(`/accounts/${accountId}/acquisition/forms`)
-// A card starts a form on live; the form builder is not rebuilt, so it lands on "Not rebuilt yet".
-const builderPath = cur(`/accounts/${accountId}/acquisition/forms/new`)
+// A card starts a form on live; the form builder (step 1 of 5) is at /create.
+const builderPath = cur(`/accounts/${accountId}/acquisition/forms/create`)
 
 const cards: { title: string; chips: string[] }[] = [
   { title: 'Create from scratch', chips: [] },

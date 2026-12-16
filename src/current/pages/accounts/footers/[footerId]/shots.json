@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "footer-edit--detail",
+    "path": "/current/accounts/2002172/footers/1",
+    "states": {
+      "inline": ["button[aria-label='Edit footer details']"]
+    }
+  }
+]

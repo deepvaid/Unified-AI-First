@@ -66,5 +66,14 @@
         "button[aria-label='Collapse sidebar']"
       ]
     }
+  },
+  {
+    "slug": "davinci-pill",
+    "path": "/current/accounts/2002172/dashboard?tab=marketing",
+    "states": {
+      "menu": [
+        "button[aria-label='DaVinci']"
+      ]
+    }
   }
 ]
