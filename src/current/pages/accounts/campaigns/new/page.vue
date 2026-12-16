@@ -3,7 +3,7 @@
 // The older layout inside the new shell: a text link back to the list at the top left, no title bar,
 // and a centred block of heading, sub-line, the two campaign types and Cancel. The heading is
 // MpPageHeader's title and subtitle (CurPage has no subtitle). "Email Campaign" opens the wizard
-// (`new/email`); "A/B Email Campaign" leads to a wizard not rebuilt, so it does nothing.
+// (`new/email`); "A/B Email Campaign" opens the A/B wizard (`new_ab_test`).
 import { useRoute } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpOptionCard from '@/components/MpOptionCard.vue'
@@ -25,7 +25,7 @@ const listPath = cur(`/accounts/${String(route.params.accountId)}/campaigns`)
       <MpPageHeader title="Create New Campaign" subtitle="Select your campaign type." />
       <div class="cur-new-campaign__types">
         <MpOptionCard title="Email Campaign" icon="mail-open" :heading-level="2" :to="`${listPath}/new/email`" />
-        <MpOptionCard title="A/B Email Campaign" icon="split" :heading-level="2" />
+        <MpOptionCard title="A/B Email Campaign" icon="split" :heading-level="2" :to="`${listPath}/new_ab_test`" />
       </div>
       <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
     </div>
