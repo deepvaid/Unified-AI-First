@@ -33,7 +33,7 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const builderPath = (row: JourneyRow) => cur(`/accounts/${accountId}/journeys/${row.id}/journey-builder`)
+const builderPath = (row: JourneyRow) => cur(`/accounts/${accountId}/journeys/${row.id}/builder`)
 function remove(row: JourneyRow) {
   rows.value = rows.value.filter((r) => r.id !== row.id)
 }
