@@ -35,7 +35,7 @@ none
 none
 
 ## What opens on this page
-The cards lead to the next step of the wizard; not opened (rule: step 1 only, never Next).
+The cards lead to the wizards: "Email Campaign" → `/campaigns/new/email` (seen 16 Dec, `email-campaign-wizard.md`), "A/B Email Campaign" → `/campaigns/new_ab_test` (August record).
 
 ## Odd things
 - Step 1 is a full page, not a dialog; no stepper is shown.
@@ -46,4 +46,4 @@ The cards lead to the next step of the wizard; not opened (rule: step 1 only, ne
 - Heading and sub-line: drawn as MpPageHeader's title and subtitle, centred (CurPage has no subtitle); no title bar, as live.
 - Campaign type cards: large icon over the label → MpOptionCard, its icon in a small tonal disc beside the title; the cards are wider than tall.
 - "A/B Email Campaign" icon: phone with a slash → Lucide `split`; "Email Campaign": envelope with a letter → `mail-open`.
-- Card label link (`href="#"`) + clickable card → one MpOptionCard button per type. The next step's path is not in the spec, so the cards do nothing.
+- Card label link (`href="#"`) + clickable card → one MpOptionCard per type. "Email Campaign" opens the wizard at `/campaigns/new/email` (`email-campaign-wizard.md`, round 6); "A/B Email Campaign" (`/campaigns/new_ab_test` live) is not rebuilt, so it does nothing.

@@ -139,7 +139,8 @@ live writes those words elsewhere ("New Contact"), and keep acronyms.
 `slug` is your spec's file name. Name each state after the spec's screenshot suffix where there is
 one (`--import-dialog` → `"import-dialog"`), so the before/after sheet pairs them. A screen with a
 parameter (`[orderId]`) gives a sample id in `path`. One page with several live screens (the
-dashboard's four tabs) lists one shot per screen.
+dashboard's four tabs) lists one shot per screen. A state's steps are clicks; write
+`"dblclick:<selector>"` to double-click and `"fill:<selector>::<text>"` to type into a field.
 
 ## Exemplars (copy their shape)
 

@@ -2,21 +2,74 @@
 // Journey Builder — live /accounts/:accountId/journeys/:journeyId/builder
 // (docs/current-app/specs/journey-builder.md). A full-bleed canvas inside the app shell: the journey
 // name centred at the top, the palette at the left, a search button at the top right and the action
-// bar at the bottom right. The first journey is an empty draft, so the canvas has no nodes.
-// Nothing saves, publishes or activates.
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+// bar at the bottom right. A journey with items shows live's three steps (Abandoned Cart → Email 1 →
+// End); the first journey is an empty draft. Steps are added from the palette, moved, connected,
+// copied, removed and edited in memory only: nothing saves, publishes or activates.
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { cur } from '../../../../../paths'
 import { journeyRows } from '../../data'
-import { PALETTE } from './data'
+import BuilderCanvas from './BuilderCanvas.vue'
+import StepSettingsDialog from './StepSettingsDialog.vue'
+import {
+  PALETTE, addStep, connect, copyStep, detachStep, removeStep, sampleGraph,
+  type JourneyGraph, type JourneyStep, type StepValues,
+} from './data'
 
 const route = useRoute()
+const router = useRouter()
 const accountId = String(route.params.accountId)
-const journey = computed(() => journeyRows.find((row) => String(row.id) === String(route.params.journeyId)))
+const journeyId = String(route.params.journeyId)
+const journey = journeyRows.find((row) => String(row.id) === journeyId) ?? journeyRows[0]!
+
+const graph = reactive<JourneyGraph>(sampleGraph(journey))
+const selectedId = ref<number | null>(null)
 
 const dragging = ref(false)
 const searchOpen = ref(false)
 const query = ref('')
+
+function paletteDragStart(event: DragEvent, item: string) {
+  event.dataTransfer?.setData('text/plain', item)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+}
+
+function moveStep(id: number, x: number, y: number) {
+  const step = graph.steps.find((s) => s.id === id)
+  if (step) Object.assign(step, { x, y })
+}
+
+function remove(id: number) {
+  removeStep(graph, id)
+  if (selectedId.value === id) selectedId.value = null
+}
+
+// ── Settings ──
+const settingsOpen = ref(false)
+const settingsStep = ref<JourneyStep | null>(null)
+
+function openSettings(id: number) {
+  settingsStep.value = graph.steps.find((s) => s.id === id) ?? null
+  settingsOpen.value = settingsStep.value !== null
+}
+
+function saveSettings(values: StepValues) {
+  if (settingsStep.value) settingsStep.value.values = values
+}
+
+function detachSettings() {
+  if (settingsStep.value) detachStep(graph, settingsStep.value.id)
+  settingsOpen.value = false
+}
+
+function removeSettings() {
+  if (settingsStep.value) remove(settingsStep.value.id)
+  settingsOpen.value = false
+}
+
+// ── Exit ──
+const exitOpen = ref(false)
 </script>
 
 <template>
@@ -30,19 +83,31 @@ const query = ref('')
           :key="item"
           block
           variant="flat"
+          draggable="true"
           :class="['cur-builder__item', `cur-builder__item--${group.tone}`]"
+          @dragstart="paletteDragStart($event, item)"
         >{{ item }}</v-btn>
       </section>
     </aside>
 
-    <div class="cur-builder__canvas">
-      <h1 class="cur-builder__title">{{ journey?.name ?? 'Journey' }}</h1>
+    <BuilderCanvas
+      v-model:selected="selectedId"
+      :graph="graph"
+      class="cur-builder__canvas"
+      @open="openSettings"
+      @add="(type, x, y) => addStep(graph, type, x, y)"
+      @move="moveStep"
+      @connect="(from, to) => connect(graph, from, to)"
+      @copy="(id) => copyStep(graph, id)"
+      @remove="remove"
+    >
+      <h1 class="cur-builder__title">{{ journey.name }}</h1>
 
       <div class="cur-builder__search">
         <template v-if="searchOpen">
           <v-text-field
             v-model="query"
-            ariaLabel="Search contacts"
+            aria-label="Search contacts"
             placeholder="Email, Phone Number or Contact ID"
             hide-details
             class="cur-builder__search-field"
@@ -63,9 +128,27 @@ const query = ref('')
         <v-btn color="secondary" variant="flat" prepend-icon="save">Save as Draft</v-btn>
         <v-btn color="secondary" variant="flat" prepend-icon="save">Save</v-btn>
         <v-btn color="secondary" variant="flat" prepend-icon="eraser">Clear</v-btn>
-        <v-btn color="secondary" variant="flat" icon="log-out" aria-label="Exit" :to="cur(`/accounts/${accountId}/journeys`)" />
+        <v-btn color="secondary" variant="flat" prepend-icon="log-out" @click="exitOpen = true">Exit</v-btn>
       </div>
-    </div>
+    </BuilderCanvas>
+
+    <StepSettingsDialog
+      v-model="settingsOpen"
+      :step="settingsStep"
+      :accountId="accountId"
+      :journeyId="journeyId"
+      @save="saveSettings"
+      @detach="detachSettings"
+      @remove="removeSettings"
+    />
+
+    <MpConfirmDialog
+      v-model="exitOpen"
+      title="Exit journey"
+      message="Changes which are not saved will be lost. Do you wish to continue?"
+      confirmLabel="Ok"
+      @confirm="router.push(cur(`/accounts/${accountId}/journeys`))"
+    />
   </div>
 </template>
 
@@ -92,6 +175,7 @@ const query = ref('')
 /* live puts the word before the toggle */
 .cur-builder__drag :deep(.v-selection-control) {
   flex-direction: row-reverse;
+  gap: var(--mp-space-8);
 }
 
 .cur-builder__group {
@@ -120,22 +204,18 @@ const query = ref('')
 .cur-builder__item--red { background: var(--tag-red-container); color: var(--tag-red-on-container); }
 
 .cur-builder__canvas {
-  position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  background-color: rgb(var(--v-theme-background));
-  background-image:
-    linear-gradient(rgb(var(--v-theme-on-surface), 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(var(--v-theme-on-surface), 0.06) 1px, transparent 1px);
-  background-size: var(--mp-space-24) var(--mp-space-24);
 }
 
+/* Over the canvas, but a drop or a click on the name lands on the canvas. */
 .cur-builder__title {
   margin: 0;
   padding-top: var(--mp-space-12);
   text-align: center;
   font-size: var(--mp-fontSize-20);
   font-weight: 500;
+  pointer-events: none;
 }
 
 .cur-builder__search {

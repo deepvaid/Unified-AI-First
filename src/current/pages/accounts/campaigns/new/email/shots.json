@@ -1,0 +1,65 @@
+[
+  {
+    "slug": "email-campaign-wizard",
+    "path": "/current/accounts/2002172/campaigns/new/email",
+    "states": {
+      "contacts": [
+        "fill:.v-text-field:has(label:has-text('Campaign Name')) input::Winter sale",
+        "fill:.v-text-field:has(label:has-text('Subject')) input::Our winter sale starts today",
+        "button:has-text('Next')"
+      ],
+      "content": [
+        "fill:.v-text-field:has(label:has-text('Campaign Name')) input::Winter sale",
+        "fill:.v-text-field:has(label:has-text('Subject')) input::Our winter sale starts today",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Select List *')) input",
+        ".v-overlay--active .v-list-item:has-text('Newsletter (1)')",
+        "h1",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Content Name')) input",
+        ".v-overlay--active .v-list-item:has-text('pos_draft_checkout - Sales Channel 1')"
+      ],
+      "spam-check": [
+        "fill:.v-text-field:has(label:has-text('Campaign Name')) input::Winter sale",
+        "fill:.v-text-field:has(label:has-text('Subject')) input::Our winter sale starts today",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Select List *')) input",
+        ".v-overlay--active .v-list-item:has-text('Newsletter (1)')",
+        "h1",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Content Name')) input",
+        ".v-overlay--active .v-list-item:has-text('pos_draft_checkout - Sales Channel 1')",
+        "button:has-text('Spam Check')"
+      ],
+      "schedule": [
+        "fill:.v-text-field:has(label:has-text('Campaign Name')) input::Winter sale",
+        "fill:.v-text-field:has(label:has-text('Subject')) input::Our winter sale starts today",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Select List *')) input",
+        ".v-overlay--active .v-list-item:has-text('Newsletter (1)')",
+        "h1",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Content Name')) input",
+        ".v-overlay--active .v-list-item:has-text('pos_draft_checkout - Sales Channel 1')",
+        "button:has-text('Spam Check')",
+        "button:has-text('Next')"
+      ],
+      "review": [
+        "fill:.v-text-field:has(label:has-text('Campaign Name')) input::Winter sale",
+        "fill:.v-text-field:has(label:has-text('Subject')) input::Our winter sale starts today",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Select List *')) input",
+        ".v-overlay--active .v-list-item:has-text('Newsletter (1)')",
+        "h1",
+        "button:has-text('Next')",
+        ".v-autocomplete:has(label:has-text('Content Name')) input",
+        ".v-overlay--active .v-list-item:has-text('pos_draft_checkout - Sales Channel 1')",
+        "button:has-text('Spam Check')",
+        "button:has-text('Next')",
+        ".v-select:has(label:has-text('Schedule with')) .v-field",
+        ".v-overlay--active .v-list-item:has-text('Send Now')",
+        "button:has-text('Review')"
+      ]
+    }
+  }
+]

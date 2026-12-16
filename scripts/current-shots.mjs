@@ -9,7 +9,8 @@
  * A screen is a `page.vue` under `src/current/pages/`. Its folder may hold `shots.json`, a list of
  * shots: `[{ "slug": "all-contacts", "path": "/current/accounts/2002172/contacts",
  *            "states": { "import-dialog": ["button:has-text('Import')"] } }]`. A state is the
- * Playwright selectors clicked in order, from a fresh load. Without the file, a screen with no
+ * Playwright selectors clicked in order, from a fresh load; a step written `dblclick:<selector>`
+ * double-clicks, and `fill:<selector>::<text>` types into a field. Without the file, a screen with no
  * parameter in its path is shot once, named after its path.
  *
  * Writes `output/current-app/after/<slug>.png` and `<slug>--<state>.png`, then
@@ -104,8 +105,12 @@ for (const shot of shots) {
   for (const [state, steps] of Object.entries(shot.states ?? {})) {
     current = `${shot.slug}--${state}`
     await open(shot)
-    for (const selector of steps) {
-      await page.locator(selector).first().click({ timeout: 4000 }).catch(() => problems.push(`${current}: could not click ${selector}`))
+    for (const step of steps) {
+      const [, verb = 'click', rest] = step.match(/^(?:(dblclick|fill):)?(.*)$/s) ?? []
+      const [selector, value = ''] = verb === 'fill' ? rest.split('::') : [rest]
+      const target = page.locator(selector).first()
+      const done = verb === 'fill' ? target.fill(value, { timeout: 4000 }) : target[verb]({ timeout: 4000 })
+      await done.catch(() => problems.push(`${current}: could not ${verb} ${selector}`))
       await page.waitForTimeout(500)
     }
     await page.mouse.move(0, 0)
