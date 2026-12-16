@@ -42,7 +42,7 @@ function remove(row: TransactionalRow) {
 
     <CurTable :headers="headers" :items="rows" title="Transactional Campaigns" :meta="`${rows.length} records`">
       <template #item.name="{ item }">
-        <router-link class="mp-link" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}`)">{{ item.name }}</router-link>
+        <router-link class="mp-link" :to="cur(`/accounts/${accountId}/campaigns/${item.id}`)">{{ item.name }}</router-link>
       </template>
       <template #item.sends="{ item }">{{ item.sends ?? '' }}</template>
       <template #item.actions="{ item }">
