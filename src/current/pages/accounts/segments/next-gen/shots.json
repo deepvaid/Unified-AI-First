@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "segment-builder",
+    "path": "/current/accounts/2002172/segments/next-gen",
+    "states": {
+      "ai-drawer": [],
+      "ai-prompts": ["button:has-text('Segment Prompts')"],
+      "category": [".mp-drawer-wrapper button[aria-label='Close']", ".cur-segment__category .v-field"],
+      "category-chosen": [
+        ".mp-drawer-wrapper button[aria-label='Close']",
+        ".cur-segment__category .v-field",
+        ".v-overlay--active .v-list-item:has-text('Contact Attributes')"
+      ]
+    }
+  }
+]

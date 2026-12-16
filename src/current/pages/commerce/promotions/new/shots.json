@@ -1,0 +1,17 @@
+[
+  {
+    "slug": "promotion-new",
+    "path": "/current/commerce/2002172/promotions/new",
+    "states": {
+      "method-select": [".v-field:has-text('Discount Method')"],
+      "order-based": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Order Based Discount')"],
+      "product-based": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Product Based Discount')"],
+      "discount-type": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Product Based Discount')", ".v-field:has-text('Discount Type')"],
+      "create-code": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Product Based Discount')", "button:has-text('Create Code')"],
+      "multibuy": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Product Based Discount')", ".v-field:has-text('Discount Type')", ".v-overlay-container .v-list-item:has-text('Multibuy Discount')"],
+      "attribute-select": [".v-field:has-text('Discount Method')", ".v-overlay-container .v-list-item:has-text('Product Based Discount')", ".v-card .v-field:has-text('Select Attribute') >> nth=1"],
+      "sales-channels-dialog": ["button[aria-label='Select sales channels']"],
+      "sales-channels-select": ["button[aria-label='Select sales channels']", ".v-dialog .v-field:has-text('Sales Channels')"]
+    }
+  }
+]

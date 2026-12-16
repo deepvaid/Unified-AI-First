@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "promotion-edit",
+    "path": "/current/commerce/2002172/promotions/301",
+    "states": {
+      "sales-channels-dialog": ["button[aria-label='Select sales channels']"]
+    }
+  }
+]

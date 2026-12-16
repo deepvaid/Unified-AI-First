@@ -20,10 +20,15 @@ withDefaults(defineProps<{
   meta?: string
   /** The live empty sentence ("No data available", "No records found"). */
   emptyText?: string
+  /** The second line of the live empty state, where it has one. */
+  emptyDescription?: string
+  /** The live empty state's icon. */
+  emptyIcon?: string
   itemsPerPage?: number
 }>(), {
   itemValue: 'id',
   emptyText: 'No data available',
+  emptyIcon: 'inbox',
   itemsPerPage: 10,
 })
 
@@ -63,7 +68,7 @@ const cellSlots = (slots: Record<string, unknown>) =>
         <slot :name="name" v-bind="slotProps ?? {}" />
       </template>
       <template #no-data>
-        <MpEmptyState icon="inbox" :title="emptyText" :heading-level="3" />
+        <MpEmptyState :icon="emptyIcon" :title="emptyText" :description="emptyDescription" :heading-level="3" />
       </template>
     </v-data-table>
   </v-card>

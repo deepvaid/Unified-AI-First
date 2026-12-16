@@ -43,10 +43,10 @@ const sortBy = [{ key: 'added', order: 'desc' as const }]
       empty-text="No records found"
     >
       <template #item.store="{ item }">
-        <router-link class="mp-link" :to="c(`/sales-channel/${item.id}`)">#{{ item.store }}</router-link>
+        <router-link class="mp-link" :to="c(`/pos/${item.id}/general`)">#{{ item.store }}</router-link>
       </template>
       <template #item.title="{ item }">
-        <router-link class="mp-link" :to="c(`/sales-channel/${item.id}`)">{{ item.title }}</router-link>
+        <router-link class="mp-link" :to="c(`/pos/${item.id}/general`)">{{ item.title }}</router-link>
       </template>
       <template #item.type="{ item }"><MpStatusChip :status="item.type" type="general" size="sm" variant="outlined" /></template>
       <template #item.added="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.added)) }}</span></template>
@@ -54,7 +54,7 @@ const sortBy = [{ key: 'added', order: 'desc' as const }]
       <template #item.actions="{ item }">
         <div class="d-flex justify-end">
           <MpRowActionsMenu ariaLabel="Sales channel actions" :itemLabel="item.title">
-            <MpMenuItem title="Edit" icon="pencil" :to="c(`/sales-channel/${item.id}`)" />
+            <MpMenuItem title="Edit" icon="pencil" :to="c(`/pos/${item.id}/general`)" />
           </MpRowActionsMenu>
         </div>
       </template>

@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "collection-new",
+    "path": "/current/commerce/2002172/products/collections/new?type=static",
+    "states": {
+      "add-products": ["button:has-text('Add Products')"],
+      "status": [".v-select[aria-label='Status'] .v-field, .v-field:has(input[aria-label='Status'])"],
+      "sales-channels": ["button[aria-label='Edit sales channels']"]
+    }
+  },
+  {
+    "slug": "collection-new--automated",
+    "path": "/current/commerce/2002172/products/collections/new?type=dynamic",
+    "states": {}
+  }
+]

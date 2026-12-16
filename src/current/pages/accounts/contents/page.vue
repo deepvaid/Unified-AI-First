@@ -32,6 +32,8 @@ const headers = [
 ]
 
 const contentPath = (row: ContentRow) => a(`/contents/${row.id}`)
+// Edit Content opens a Drag & Drop content in its editor (live /contents/drag_and_drop_beta/:id).
+const editPath = (row: ContentRow) => (row.editorType === 'Drag & Drop' ? a(`/contents/drag_and_drop_beta/${row.id}`) : contentPath(row))
 function remove(row: ContentRow) {
   rows.value = rows.value.filter((r) => r.id !== row.id)
 }
@@ -63,7 +65,7 @@ function duplicate(row: ContentRow) {
         <MpRowActionsMenu ariaLabel="Content actions" :itemLabel="item.name">
           <MpMenuItem title="Preview Content" icon="eye" :to="contentPath(item)" />
           <MpMenuItem title="Create a Campaign" icon="send" :to="a('/campaigns/new')" />
-          <MpMenuItem title="Edit Content" value="edit" icon="pencil" :to="contentPath(item)" />
+          <MpMenuItem title="Edit Content" value="edit" icon="pencil" :to="editPath(item)" />
           <MpMenuItem title="Archive Content" icon="archive" @click="remove(item)" />
           <MpMenuItem title="Delete Content Permanently" icon="trash-2" danger @click="remove(item)" />
           <MpMenuItem title="Create a Duplicate Content" icon="copy" @click="duplicate(item)" />

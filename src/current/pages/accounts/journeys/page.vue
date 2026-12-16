@@ -64,7 +64,7 @@ function duplicate(row: JourneyRow) {
       <template #item.actions="{ item }">
         <div class="d-flex align-center ga-1">
           <MpRowActionsMenu ariaLabel="Journey actions" :itemLabel="item.name">
-            <MpMenuItem title="Edit Journey Builder" icon="workflow" :to="builderPath(item)" />
+            <MpMenuItem title="Edit Journey Builder" icon="workflow" :to="cur(`/accounts/${accountId}/journeys/${item.id}/builder`)" />
             <MpMenuItem title="Edit Journey Settings" value="settings" icon="settings" :to="builderPath(item)" />
             <MpMenuItem title="Duplicate Journey" icon="copy" @click="duplicate(item)" />
             <MpMenuItem title="View Contacts" icon="users" />

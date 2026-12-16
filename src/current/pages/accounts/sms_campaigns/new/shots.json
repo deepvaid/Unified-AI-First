@@ -1,0 +1,15 @@
+[
+  {
+    "slug": "sms-compose",
+    "path": "/current/accounts/2002172/sms_campaigns/new",
+    "states": {
+      "2": ["text=e.g. For US/Canada, 1-xxx-xxx-xxxx"],
+      "settings": ["[role='tab']:has-text('Settings')"],
+      "settings-2": ["[role='tab']:has-text('Settings')", "text=Custom Parameters"],
+      "from-number": [".cur-sms__from .v-field"],
+      "contact-tags": ["button:has-text('Contact Tags')"],
+      "keywords": ["button:has-text('Keywords')"],
+      "keyword-drawer": ["button:has-text('Keywords')", "button:has-text('Add New Keyword')"]
+    }
+  }
+]

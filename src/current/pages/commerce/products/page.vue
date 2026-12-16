@@ -66,7 +66,7 @@ const productPath = (row: ProductRow) => c(`/products/${row.id}`)
         label="New Product"
         emphasis="prominent"
         :items="[{ key: 'product', title: 'New Product' }, { key: 'kit', title: 'New Kit' }]"
-        @select="(key: string) => router.push(c(key === 'kit' ? '/products/kit/new' : '/products/new'))"
+        @select="(key: string) => router.push(c(key === 'kit' ? '/products/kits/new' : '/products/new'))"
       />
     </template>
 

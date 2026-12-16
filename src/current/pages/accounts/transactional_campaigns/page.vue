@@ -47,7 +47,7 @@ function remove(row: TransactionalRow) {
       <template #item.sends="{ item }">{{ item.sends ?? '' }}</template>
       <template #item.actions="{ item }">
         <MpRowActionsMenu ariaLabel="Campaign actions" :itemLabel="item.name">
-          <MpMenuItem title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}`)" />
+          <MpMenuItem title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/transactional_campaigns/${item.id}/edit`)" />
           <MpMenuItem title="Duplicate Campaign" icon="copy" />
           <MpMenuItem title="Delete Campaign Permanently" icon="trash-2" danger @click="remove(item)" />
           <MpMenuItem title="Reset Spam Count" icon="rotate-ccw" />

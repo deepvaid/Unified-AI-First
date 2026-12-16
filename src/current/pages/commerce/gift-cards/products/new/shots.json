@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "gift-card-product-new",
+    "path": "/current/commerce/2002172/gift-cards/products/new?from=gift_cards",
+    "states": {
+      "2": ["text=\"Denominations*\""],
+      "3": ["text=\"Custom Fields\""],
+      "channels-dialog": ["button[aria-label='Edit sales channels']"],
+      "organise-dialog": ["button[aria-label='Edit organisation']"]
+    }
+  }
+]
