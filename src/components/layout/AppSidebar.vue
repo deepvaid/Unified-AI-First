@@ -268,6 +268,12 @@ function isSubGroup(item: NavItem | NavSubGroup): item is NavSubGroup {
 
 // ─── Module-active prefix matching ─────────────────────────
 function routeMatches(target: string): boolean {
+  const [targetPath = '', targetQuery] = target.split('?')
+  if (targetQuery) {
+    // A target that names a query (a dashboard's `?tab=`) is active only on that page with those values.
+    if (route.path !== targetPath) return false
+    return [...new URLSearchParams(targetQuery)].every(([key, value]) => route.query[key] === value)
+  }
   if (route.path === target) return true
   if (!route.path.startsWith(`${target}/`)) return false
   // Don't light up a parent hub (e.g. /merchandising) when a more specific

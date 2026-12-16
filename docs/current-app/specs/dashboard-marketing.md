@@ -74,6 +74,8 @@ Vuetify 2 date picker: blue header (year small, "Sun, Nov 15" large), month titl
 
 ## Deviations
 
+- Target look, at the product owner's ask (16 Dec 2026): the Dashboard is drawn as phase one of the live dashboard will be, not skin only. The tab row is gone: the dashboard is chosen from the left menu's Dashboard (Marketing, Service, Commerce, Retail, those the account subscribes to) or the switcher on the title, and the address keeps live's `?tab=`. The title, its line and any controls sit in a band in the card colour pinned at the top; the cards scroll under it.
+- Title: "Marketing" with the switcher; the greeting is the line under it. Add Widget (disabled) stays at the band's right. Each widget is a card in the target look (title, controls and kebab in its head); Total Campaign Revenue's total and change are the card's headline.
 - Figures: sample figures replace live's zeros, sized from the demo business (45,231 subscribers, its contacts' email domains, its web revenue). Every "Last 7 Days" select changes them; Year To Date is drawn by month.
 - Greeting: "Morning / Afternoon / Evening" follows the visitor's clock.
 - Recent Updated Lists: stays empty ("No data is available"), because its table's columns were not seen live. The date fields grey out no days.

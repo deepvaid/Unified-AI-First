@@ -46,6 +46,12 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **Find or Ask results:** with nothing typed the field opens no panel; typing was not allowed during
   capture. The replica's field focuses and opens nothing.
 - **Dashboard › Add Widget:** disabled on the account, so its panel was not seen.
+- **Dashboard › Commerce** (16 Dec 2026): built from the dev team's screens of the phase-one
+  dashboard, not live (which still shows "Content Coming Soon"). Not in those screens: the Campaigns
+  tab (a "Not rebuilt yet" panel), Export's menu (the button opens nothing), where Open store goes,
+  and the store and range pills' full lists (the replica offers Online Store and POS, and Last 7, 30
+  and 90 days). The status rows of Total Orders have no coloured dot and Gross Margin's line no point
+  on each day, because the dashboard widgets draw neither.
 - **Tables with no rows on the account:** Email Campaigns, Image Library, Campaign Reports, Custom
   Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
   from older records where one exists (Email Campaigns: `docs/uat-parity/marketing-flow-specs.md` §2),
@@ -77,6 +83,12 @@ For LiquidSky, the "Missing components" list is the one to read.
 ## Shell departures
 
 - The logo goes to the dashboard (live: not a link).
+- **The Dashboard is drawn in the target look** (the product owner's ask, 16 Dec 2026): phase one of
+  the live dashboard. The left menu's Dashboard opens the account's dashboards (Marketing, Service,
+  Commerce, Retail, those it subscribes to, from `src/current/kit/subscriptions.ts`) instead of going
+  straight to the page, and the page's title switches between them in place of live's tab row. In
+  the collapsed rail, Dashboard opens its flyout on hover like the other groups and has no highlight
+  of its own.
 - "DaVinci AI" is a label row live; in the replica it highlights on hover but goes nowhere.
 - Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
 - Breadcrumbs and table headers wear the design system's uppercase label style on the older pages

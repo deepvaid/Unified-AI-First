@@ -1,26 +1,12 @@
 // Account & Billing's sample data (docs/current-app/specs/account-billing.md): the account's four
-// cloud subscriptions, its usage figures, the Overview's help and quick-action rows and the company's
-// details. Fictional: the plans, dates and figures are invented, the company is the demo business.
+// cloud subscriptions (kept in `kit/subscriptions.ts`, which the menu and the Dashboard read too),
+// its usage figures, the Overview's help and quick-action rows and the company's details. Fictional: the plans, dates and figures are invented, the company is the demo business.
 // Live's own formatting is kept where it differs between figures (separators on contacts, none on
 // email). Pure TS.
 import { BUSINESS } from '@/business/profile'
+import { SUBSCRIPTIONS } from '../../../kit/subscriptions'
 
-export interface CloudSubscription {
-  name: string
-  /** As the Usage tab's radios print it, lowercase. */
-  key: string
-  plan: string
-  icon: string
-  start: Date
-  next: Date
-}
-
-export const SUBSCRIPTIONS: CloudSubscription[] = [
-  { name: 'Marketing Cloud', key: 'marketing', plan: 'Enterprise', icon: 'send', start: new Date(2026, 2, 4), next: new Date(2027, 0, 4) },
-  { name: 'Commerce Cloud', key: 'commerce', plan: 'Professional', icon: 'shopping-cart', start: new Date(2026, 0, 12), next: new Date(2027, 0, 12) },
-  { name: 'Service Cloud', key: 'service', plan: 'Essential', icon: 'message-circle', start: new Date(2026, 5, 18), next: new Date(2026, 11, 18) },
-  { name: 'Retail Cloud', key: 'retail', plan: 'Professional', icon: 'store', start: new Date(2026, 8, 1), next: new Date(2027, 0, 1) },
-]
+export { SUBSCRIPTIONS, type CloudSubscription } from '../../../kit/subscriptions'
 
 const SHORT_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 /** Live's subscription date: "Mar 4, 2026". */

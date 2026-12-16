@@ -48,9 +48,10 @@ Menu list under the field, first row "All Locations" highlighted light blue, the
 
 ## Deviations
 
+- Target look, at the product owner's ask (16 Dec 2026): the Dashboard is drawn as phase one of the live dashboard will be, not skin only. The tab row is gone: the dashboard is chosen from the left menu's Dashboard (Marketing, Service, Commerce, Retail, those the account subscribes to) or the switcher on the title, and the address keeps live's `?tab=`. The title, its line and any controls sit in a band in the card colour pinned at the top; the cards scroll under it.
+- Title: "Retail" with the switcher; the register line under it. The date button and Location sit in the band's filter row as pills; Location is a menu pill ("All locations") instead of a labelled select. The four cards sit four across on a wide window.
 - Figures: from the demo business's in-store sales (five locations, 12 registers). The Location menu lists the demo business's store names. The date and Location controls change the cards; the line under "Retail" counts every register.
 - Sparklines: left out. They are decorative live, and the design system has no sparkline part for MpKpiCard's slot.
 - Card labels: written in sentence case ("Sales today") and painted uppercase by the design system's label style. The fourth card's caption has the same green trend mark as the others (live: grey).
-- Location: a static top label (live: floating).
 - Date popover: Vuetify's date picker (month and year menus with arrows), with future days disabled, then Cancel and Apply.
 - View transactions: an MpOptionCard that goes nowhere (live: a block that was not opened).

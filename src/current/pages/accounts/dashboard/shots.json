@@ -25,7 +25,21 @@
   },
   {
     "slug": "dashboard-commerce",
-    "path": "/current/accounts/2002172/dashboard?tab=commerce"
+    "path": "/current/accounts/2002172/dashboard?tab=commerce",
+    "states": {
+      "switcher": [
+        "button[aria-label^='Switch dashboard']"
+      ],
+      "store-picker": [
+        "button[aria-label^='Store:']"
+      ],
+      "date-range": [
+        "button[aria-label^='Date range:']"
+      ],
+      "campaigns": [
+        "[role='tab']:has-text('Campaigns')"
+      ]
+    }
   },
   {
     "slug": "dashboard-retail",
@@ -43,6 +57,9 @@
     "slug": "shell",
     "path": "/current/accounts/2002172/dashboard?tab=marketing",
     "states": {
+      "dashboard-flyout": [
+        ".mp-sidebar .v-list-item:has-text('Dashboard')"
+      ],
       "marketing-flyout": [
         ".mp-sidebar .v-list-item:has-text('Marketing')"
       ],

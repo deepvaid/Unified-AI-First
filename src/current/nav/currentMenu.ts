@@ -5,17 +5,29 @@
 //
 // Live, a group's clusters are set apart by dividers and have no headings, so its sub-groups here
 // carry no title. To change the menu, change it here to match live. Never add an item live does not have.
+// One exception, at the product owner's ask (16 Dec 2026): Dashboard opens the account's dashboards
+// (Marketing, Service, Commerce, Retail, those of the clouds it subscribes to), as phase one of the
+// live dashboard will.
 
 import type { NavGroup, SidebarMenu } from '../../navigation/appMenu.ts'
+import { subscribedDashboards } from '../kit/subscriptions.ts'
 import { cur } from '../paths.ts'
 
 export function buildCurrentMenu(accountId: string): SidebarMenu {
   const a = (path: string) => cur(`/accounts/${accountId}${path}`)
   const c = (path: string) => cur(`/commerce/${accountId}${path}`)
   const s = (path: string) => cur(`/service/${accountId}${path}`)
+  const dashboards = subscribedDashboards()
 
   const groups: NavGroup[] = [
-    { id: 'dashboard', title: 'Dashboard', icon: 'layout-dashboard', singleRoute: a('/dashboard'), items: [] },
+    {
+      id: 'dashboard',
+      title: 'Dashboard',
+      icon: 'layout-dashboard',
+      singleRoute: a('/dashboard'),
+      // With one dashboard the row stays a plain link to it.
+      items: dashboards.length > 1 ? dashboards.map((d) => ({ title: d.label, route: a(`/dashboard?tab=${d.key}`) })) : [],
+    },
     {
       title: 'Analytics',
       icon: 'line-chart',
