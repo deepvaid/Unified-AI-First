@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "profile",
+    "path": "/current/profile",
+    "states": {
+      "security": ["button[role='tab']:has-text('Security')"],
+      "preferences": ["button[role='tab']:has-text('Preferences')"],
+      "preferences-2": ["button[role='tab']:has-text('Preferences')", "text=Participate in product research"],
+      "timezone-select": ["button[role='tab']:has-text('Preferences')", ".v-select:has-text('Select Timezone') .v-field"]
+    }
+  },
+  {
+    "slug": "timezone",
+    "path": "/current/profile?tab=preferences"
+  }
+]

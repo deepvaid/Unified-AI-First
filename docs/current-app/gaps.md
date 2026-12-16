@@ -26,7 +26,10 @@ For LiquidSky, the "Missing components" list is the one to read.
   Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
   from older records where one exists (Email Campaigns: `docs/uat-parity/marketing-flow-specs.md` §2),
   otherwise the replica shows the live empty state.
-- **Targets of the user menu's Personal and Account rows,** and the DaVinci pill's "Co-pilot" popup.
+- **The DaVinci pill's "Co-pilot" popup.** (The user menu's rows were captured in round 3 and now open
+  their pages.)
+- **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
+  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
 
 ## Shell departures
 

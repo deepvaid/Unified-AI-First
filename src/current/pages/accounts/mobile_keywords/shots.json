@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "settings-sms-keywords",
+    "path": "/current/accounts/2002172/mobile_keywords",
+    "states": {
+      "new-keyword": ["button:has-text('New Keyword')"],
+      "action-select": ["button:has-text('New Keyword')", ".v-select:has-text('Action')"],
+      "invalid-response": ["button:has-text('Invalid Response Message')"]
+    }
+  }
+]

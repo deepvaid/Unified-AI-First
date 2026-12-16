@@ -1,0 +1,14 @@
+[{ "slug": "settings-shipping-settings", "path": "/current/commerce/2002172/settings/shipping-options/shipstation",
+   "states": {
+     "info": ["button[aria-label='Show more']"],
+     "connect": ["a:has-text('Connect Account')"],
+     "cancel-confirm": ["a:has-text('Connect Account')", "button:has-text('Cancel')"],
+     "custom": ["[role='tab']:has-text('Custom Shipping')"],
+     "custom-filters": ["[role='tab']:has-text('Custom Shipping')", "button:has-text('Filter')"],
+     "custom-new": ["[role='tab']:has-text('Custom Shipping')", "button:has-text('New Custom Shipping')"],
+     "zones": ["[role='tab']:has-text('Shipping Zones')"],
+     "zone-new": ["[role='tab']:has-text('Shipping Zones')", "a:has-text('New Shipping Zone')"],
+     "methods": ["[role='tab']:has-text('Shipping Methods')"],
+     "method-row-menu": ["[role='tab']:has-text('Shipping Methods')", "button[aria-label^='Shipping method actions']"],
+     "method-new": ["[role='tab']:has-text('Shipping Methods')", "a:has-text('Add Shipping Method')"]
+   } }]

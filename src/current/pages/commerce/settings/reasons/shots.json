@@ -1,0 +1,6 @@
+[{ "slug": "settings-manage-reasons", "path": "/current/commerce/2002172/settings/reasons",
+   "states": {
+     "row-menu": ["button[aria-label^='Reason actions']"],
+     "new-drawer": ["button:has-text('New Reason')"],
+     "type-select": ["button:has-text('New Reason')", ".v-field:has-text('Reason Type')"]
+   } }]

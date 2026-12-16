@@ -1,0 +1,9 @@
+[{ "slug": "settings-taxes", "path": "/current/commerce/2002172/settings/taxes",
+   "states": {
+     "row-menu": ["button[aria-label^='Tax rate actions']"],
+     "config-select": [".v-field:has-text('Tax Configuration')"],
+     "new-drawer": ["button:has-text('New Tax Rate')"],
+     "attribute-select": ["button:has-text('New Tax Rate')", ".v-navigation-drawer .v-field:has-text('Attribute')"],
+     "stripe-tab": ["[role='tab']:has-text('Stripe Tax')"],
+     "stripe-connect": ["[role='tab']:has-text('Stripe Tax')", "button:has-text('Connect Stripe Account')"]
+   } }]

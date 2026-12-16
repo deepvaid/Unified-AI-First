@@ -1,0 +1,7 @@
+[{ "slug": "settings-custom-fields", "path": "/current/commerce/2002172/settings/custom-fields",
+   "states": { "level-menu": [".v-field:has-text('Select Level')"] } },
+ { "slug": "settings-custom-fields--new", "path": "/current/commerce/2002172/settings/custom-fields/new",
+   "states": {
+     "new-type-menu": [".v-field:has-text('Field Type')"],
+     "new-status-menu": [".v-field:has-text('Active')"]
+   } }]

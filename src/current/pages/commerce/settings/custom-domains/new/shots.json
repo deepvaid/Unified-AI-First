@@ -1,0 +1,2 @@
+[{ "slug": "settings-custom-domains--new", "path": "/current/commerce/2002172/settings/custom-domains/new",
+   "states": { "select": [".v-autocomplete:has(label:has-text('Select Sales Channel')) .v-field"] } }]

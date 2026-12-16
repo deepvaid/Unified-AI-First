@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "settings-ticket-types",
+    "path": "/current/service/2002172/settings/ticket-types",
+    "states": {
+      "row-menu": ["button[aria-label^='Ticket type actions']"],
+      "new-drawer": ["button:has-text('New Type')"]
+    }
+  }
+]
