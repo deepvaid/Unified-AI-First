@@ -96,7 +96,7 @@ export const ONBOARDING: OnboardingGroup[] = [
         title: 'Campaign Creation & Launch',
         steps: [
           { id: 'create-email', title: 'Create an email', done: false, text: 'Design an email using the editor or available templates.', action: 'Create Email' },
-          { id: 'first-campaign', title: 'Send your first campaign', done: false },
+          { id: 'first-campaign', title: 'Send your first campaign', done: false, text: 'Send a campaign to start engaging your audience.', action: 'SEND CAMPAIGN' },
         ],
       },
     ],
@@ -110,7 +110,7 @@ export const ONBOARDING: OnboardingGroup[] = [
         title: 'Set up your Inbox',
         steps: [
           { id: 'set-up-inbox', title: 'Set up your Inbox', done: false, text: 'Set up your Inbox and verify support emails to receive customer enquiries.', guide: true, action: 'Set up inbox' },
-          { id: 'ticket', title: 'Create a ticket', done: false },
+          { id: 'ticket', title: 'Create a ticket', done: false, text: 'Create a ticket and assign it to an agent.', action: 'Create ticket' },
         ],
       },
     ],

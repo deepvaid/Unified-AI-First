@@ -6,7 +6,6 @@
 // open. Where the buttons and links lead was not captured, so they do nothing.
 import { ref } from 'vue'
 import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
-import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import { ONBOARDING, type OnboardingStep } from './data'
@@ -62,20 +61,20 @@ function setOpen(sectionId: string, id: string | null) {
               @update:expanded="setOpen(section.id, $event)"
             >
               <template #actions="{ task }">
-                <div v-if="stepOf(task.id).action" class="d-flex flex-column align-start ga-3">
+                <div class="d-flex flex-column align-start ga-3">
                   <button v-if="stepOf(task.id).guide" type="button" class="mp-link d-inline-flex align-center ga-1 text-body-2">
                     Setup guide<v-icon icon="external-link" size="x-small" />
                   </button>
                   <v-btn color="primary" variant="flat">{{ stepOf(task.id).action }}</v-btn>
                 </div>
-                <MpEmptyState v-else icon="hammer" title="Not rebuilt yet" :heading-level="4" />
               </template>
             </MpChecklist>
           </div>
         </section>
 
-        <p class="text-body-2 text-medium-emphasis text-center">
-          Need help? Visit our <button type="button" class="mp-link">Help Center</button>
+        <p class="text-body-2 font-weight-bold text-center d-flex align-center justify-center ga-2">
+          <v-icon icon="circle-help" size="small" />
+          <span>Need help? Visit our <button type="button" class="mp-link">Help Center</button></span>
         </p>
       </div>
     </CurPage>

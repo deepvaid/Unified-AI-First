@@ -47,5 +47,5 @@ See the tabs above; screenshots named per control.
 ## Deviations
 - Left menu does not swap to the store menu (shell is shared); the in-content rail is `MpSectionRail`, light in both themes rather than live's dark panel, with the switcher as its identity menu.
 - Location options are shown without live's brief "Loading…"; Save does not grey while a list is open.
-- Associates: the name link and Edit go to `/pos/:id/associates/:associateId` (live's target was not captured; lands on "Not rebuilt yet"); New Associate likewise (`/associates/new`). Pages 1-4 of 34 rows are sample data.
+- Associates: the name link and Edit open the "Edit Associate" drawer and New Associate opens the "Create Associate" drawer, over the list (`pos-associate-edit.md`, `pos-associate-new.md`). Pages 1-4 of 34 rows are sample data.
 - New Manual Payment Method: the (i) marks beside bank fields and the rich-text toolbar's exact tools follow the Retail Payments build (`MpRichTextArea`).
