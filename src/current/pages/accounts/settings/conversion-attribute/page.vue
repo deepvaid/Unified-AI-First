@@ -62,7 +62,8 @@ function save() {
       <v-divider />
       <v-switch v-model="exclude" label="Exclude campaigns with unsubscribes and spam complaints" :disabled="!enabled" hide-details />
       <v-divider />
-      <MpFormField label="Attribution Window" hint="You can select minimum 1 day and maximum 30 days.">
+      <MpFormField label="Attribution Window">
+        <p class="text-caption text-medium-emphasis mb-3">You can select minimum 1 day and maximum 30 days.</p>
         <div class="d-flex align-center ga-2">
           <v-btn icon="minus" variant="outlined" aria-label="Decrease days" :disabled="!enabled" @click="step(-1)" />
           <v-text-field v-model="days" type="number" aria-label="Attribution window in days" :disabled="!enabled" hide-details class="cur-days" />

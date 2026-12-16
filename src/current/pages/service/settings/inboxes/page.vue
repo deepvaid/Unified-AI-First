@@ -38,8 +38,8 @@ const rows: { id: number }[] = []
       <v-btn color="primary" variant="flat" prepend-icon="plus" :to="cur(`/service/${accountId}/settings/inboxes/create`)">Create inbox</v-btn>
     </template>
 
+    <div class="inboxes-wrap">
     <CurTable
-      class="inboxes-table"
       :headers="ALL.filter((h) => cols[h.key] !== false)"
       :items="rows"
       :search="search"
@@ -74,18 +74,19 @@ const rows: { id: number }[] = []
         />
       </template>
     </CurTable>
+    </div>
   </CurPage>
 </template>
 
 <style scoped>
-.inboxes-table :deep(.cur-table__actions) {
+.inboxes-wrap :deep(.cur-table__actions) {
   flex: 1 1 auto;
 }
 .inboxes-count {
   margin-inline-end: auto;
 }
 .inboxes-search {
-  flex: 0 0 var(--mp-component-toolbar-search-width);
-  width: var(--mp-component-toolbar-search-width);
+  flex: 0 0 var(--mp-component-toolbar-searchWidth);
+  width: var(--mp-component-toolbar-searchWidth);
 }
 </style>

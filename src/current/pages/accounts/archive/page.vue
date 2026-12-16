@@ -43,6 +43,6 @@ const headers = computed(() => [
 
 <style scoped>
 .cur-archive-type {
-  min-width: var(--mp-component-toolbar-search-min-width);
+  min-width: var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

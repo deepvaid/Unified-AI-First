@@ -138,6 +138,6 @@ function edit(row: CatalogRow) {
   flex: 1;
 }
 .toolbar__select {
-  flex: 0 0 var(--mp-component-toolbar-search-min-width);
+  flex: 0 0 var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

@@ -72,6 +72,12 @@ const activeSection = ref(API_SECTIONS[0])
             <p>To generate a Growth and Attrition report, you would make a HTTP POST request using this JSON payload.</p>
             <pre class="connections__code"><code>{{ SAMPLE_PAYLOAD }}</code></pre>
           </v-card>
+          <v-card flat border rounded="lg" class="mp-card-inset">
+            <MpSectionHeader title="Reports API" />
+            <MpListRow variant="boxed" :title="`GET ${base}/accounts/${accountId}/reports/opens(.:format)`">
+              <template #trailing><span class="text-medium-emphasis">reports#opens</span></template>
+            </MpListRow>
+          </v-card>
         </div>
       </div>
     </template>
@@ -155,10 +161,10 @@ const activeSection = ref(API_SECTIONS[0])
   max-height: 60vh;
   padding: var(--mp-space-16);
   border-radius: var(--mp-radius-8);
-  background: var(--surface-container, transparent);
+  background: var(--surface-secondary);
   color: var(--on-surface);
   font-family: monospace;
-  font-size: var(--mp-font-size-12);
+  font-size: var(--mp-fontSize-12);
 }
 .connections__steps {
   padding-inline-start: var(--mp-space-20);

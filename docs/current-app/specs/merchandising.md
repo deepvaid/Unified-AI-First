@@ -35,3 +35,4 @@ Nothing was opened: both "Talk to Sales" buttons are contact buttons.
 - The hero, capability and closing-banner illustrations and the Luxottica / Weber logos are left out (no design-system part); the brand names are set as plain text.
 - Layout is single-column (hero text, then centred statement, capabilities stacked, closing banner); live's text/image alternation needs the illustrations.
 - "Talk to Sales" does nothing.
+- The closing banner's "UNIFIED COMMERCE" pill belongs to its illustration and is left out with it.

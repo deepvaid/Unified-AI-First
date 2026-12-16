@@ -85,7 +85,7 @@ const key = (row: { label: string }) => `${tab.value}:${row.label}`
 .add-user__row {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--mp-color-border, rgba(0, 0, 0, 0.12));
+  border-bottom: 1px solid var(--border-subtle);
   padding-bottom: var(--mp-space-8);
 }
 .add-user__row:last-of-type {

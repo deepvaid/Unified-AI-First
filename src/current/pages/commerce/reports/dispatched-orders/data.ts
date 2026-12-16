@@ -12,11 +12,11 @@ export const MONEY_KEYS = ['revenue', 'tax', 'shipping', 'net'] as const
 export interface DispatchRow { id: string; month: string; revenue: number; tax: number; shipping: number; net: number; orders: number }
 
 const MONTHS: Omit<DispatchRow, 'id'>[] = [
-  { month: '2026-August', revenue: 5411.93, tax: 168.5, shipping: 0, net: 5243.43, orders: 145 },
-  { month: '2026-September', revenue: 5792.55, tax: 592.94, shipping: 0, net: 5199.61, orders: 121 },
-  { month: '2026-October', revenue: 8026.38, tax: 551.4, shipping: 0, net: 7474.98, orders: 179 },
-  { month: '2026-November', revenue: 154204.93, tax: 17198.95, shipping: 0, net: 137005.98, orders: 219 },
-  { month: '2026-December', revenue: 112036.86, tax: 12933.62, shipping: 0, net: 99103.24, orders: 190 },
+  { month: '2026-August', revenue: 6234.8, tax: 566.8, shipping: 0, net: 5668, orders: 132 },
+  { month: '2026-September', revenue: 7118.45, tax: 647.13, shipping: 0, net: 6471.32, orders: 158 },
+  { month: '2026-October', revenue: 9402.7, tax: 854.79, shipping: 0, net: 8547.91, orders: 204 },
+  { month: '2026-November', revenue: 138560.2, tax: 12596.38, shipping: 0, net: 125963.82, orders: 236 },
+  { month: '2026-December', revenue: 98744.6, tax: 8976.78, shipping: 0, net: 89767.82, orders: 171 },
 ]
 const sum = (k: Exclude<keyof DispatchRow, 'id' | 'month'>) => Math.round(MONTHS.reduce((s, r) => s + r[k], 0) * 100) / 100
 

@@ -46,3 +46,4 @@ Eyebrow "SETTINGS · SMS LINK TRACKING DOMAINS · NEW DOMAIN". No onboarding str
 ## Deviations
 
 - No rows in live, so the kebab is not shown (empty table). New domain page at /sms-link-tracking-domains/new.
+- New domain page: the heading "What's your …?" is the page title, above the page's strip/text; live puts the heading under the onboarding strip (CurPage has no eyebrow-only header).

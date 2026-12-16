@@ -53,3 +53,4 @@ Centred, title "New Data Journey". Text field "Data Journey Name *"; two fields 
 ## Deviations
 - Live is empty; six fictional sample rows added per the older record (status switch, Instances, row menu Edit / Duplicate / Delete Data Journey). Edit opens the New dialog titled "Edit Data Journey" with the name filled (older record says a modal; its fields were not captured).
 - End Date / End Time are plain text fields with icons; no pickers open. Folders panel follows Campaign Tags (not captured here). Name cells are plain text (builder not rebuilt).
+- DNS notice: title row → own row under the title, left of the select and button.

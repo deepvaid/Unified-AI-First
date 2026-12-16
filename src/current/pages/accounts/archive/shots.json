@@ -1,2 +1,2 @@
 [{ "slug": "settings-archives", "path": "/current/accounts/2002172/archive",
-   "states": { "type-menu": ["[aria-label='Archive type']"] } }]
+   "states": { "type-menu": [".cur-archive-type .v-field"] } }]

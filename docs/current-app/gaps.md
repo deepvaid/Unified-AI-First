@@ -39,6 +39,8 @@ For LiquidSky, the "Missing components" list is the one to read.
 - Breadcrumbs and table headers wear the design system's uppercase label style on the older pages
   too (live: sentence case there, uppercase on the newer pages).
 - The collapsed rail's flyout keeps the design system's card heading.
+- Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
+  every page.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`

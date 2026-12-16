@@ -42,3 +42,4 @@ Section heading "Default Parameters" (bold) with "Add Parameter" (outlined pill)
 - Note block is an info MpAlert (blue), live is grey.
 - Name/Value labels are field labels, not column labels above the row.
 - Add Parameter in the empty state adds a first row; Save keeps rows, Cancel clears them.
+- Add Parameter in the empty state is the filled button (MpEmptyState's action), live's is outlined.

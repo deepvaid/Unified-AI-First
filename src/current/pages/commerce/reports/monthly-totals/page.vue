@@ -22,7 +22,8 @@ const shownOptions = computed(() => COLUMNS.filter((c) => c.title.toLowerCase().
 const columnsLabel = computed(() => (allPicked.value ? 'All' : `${picked.value.length} selected`))
 const headers = computed(() => [
   { title: '', key: 'month', sortable: false },
-  ...COLUMNS.filter((c) => picked.value.includes(c.key)).map((c) => ({ ...c, sortable: false })),
+  // Live shows Total Shipping sorted ascending (arrow before the header); the other headers show no sort control.
+  ...COLUMNS.filter((c) => picked.value.includes(c.key)).map((c) => ({ ...c, sortable: c.key === 'shipping' })),
 ])
 const sortBy = [{ key: 'shipping', order: 'asc' as const }]
 const items = computed(() => ROWS.map((r) => ({ id: r.id, month: r.month, ...r.value, change: r.change })))
@@ -55,13 +56,13 @@ const ICON: Record<string, string> = { up: 'arrow-up', down: 'arrow-down', flat:
       <template #item.orders="{ item }">
         <div class="text-no-wrap">{{ item.orders }}</div>
         <div :class="['text-caption', 'text-no-wrap', item.change.orders.dir === 'up' ? 'text-success' : item.change.orders.dir === 'down' ? 'text-error' : 'text-medium-emphasis']">
-          <v-icon v-if="ICON[item.change.orders.dir]" :icon="ICON[item.change.orders.dir]" size="x-small" />{{ item.change.orders.text }}
+          ({{ '' }}<v-icon v-if="ICON[item.change.orders.dir]" :icon="ICON[item.change.orders.dir]" size="x-small" />{{ item.change.orders.text }})
         </div>
       </template>
       <template v-for="key in MONEY_KEYS" :key="key" #[`item.${key}`]="{ item }">
         <div class="text-no-wrap">{{ money(item[key]) }}</div>
         <div :class="['text-caption', 'text-no-wrap', item.change[key].dir === 'up' ? 'text-success' : item.change[key].dir === 'down' ? 'text-error' : 'text-medium-emphasis']">
-          <v-icon v-if="ICON[item.change[key].dir]" :icon="ICON[item.change[key].dir]" size="x-small" />{{ item.change[key].text }}
+          ({{ '' }}<v-icon v-if="ICON[item.change[key].dir]" :icon="ICON[item.change[key].dir]" size="x-small" />{{ item.change[key].text }})
         </div>
       </template>
     </CurTable>

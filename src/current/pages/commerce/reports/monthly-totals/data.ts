@@ -11,11 +11,11 @@ export const MONEY_KEYS = ['product', 'shipping', 'tax', 'grand'] as const
 type Key = 'orders' | (typeof MONEY_KEYS)[number]
 
 const SEED: { month: string; v: Record<Key, number> }[] = [
-  { month: 'Aug 2026', v: { orders: 150, product: 7997.48, shipping: 0, tax: 172.54, grand: 8170.02 } },
-  { month: 'Oct 2026', v: { orders: 187, product: 12102.34, shipping: 0, tax: 613.07, grand: 12715.41 } },
-  { month: 'Nov 2026', v: { orders: 246, product: 302736.92, shipping: 0, tax: 17985.87, grand: 320722.79 } },
-  { month: 'Dec 2026', v: { orders: 204, product: 280768.39, shipping: 0, tax: 14163.56, grand: 294931.95 } },
-  { month: 'Sep 2026', v: { orders: 134, product: 12681.74, shipping: 20, tax: 654.48, grand: 13356.22 } },
+  { month: 'Aug 2026', v: { orders: 138, product: 8412.6, shipping: 0, tax: 764.78, grand: 9177.38 } },
+  { month: 'Oct 2026', v: { orders: 196, product: 13240.15, shipping: 0, tax: 1203.65, grand: 14443.8 } },
+  { month: 'Nov 2026', v: { orders: 259, product: 287415.3, shipping: 0, tax: 26128.66, grand: 313543.96 } },
+  { month: 'Dec 2026', v: { orders: 213, product: 265930.45, shipping: 0, tax: 24175.5, grand: 290105.95 } },
+  { month: 'Sep 2026', v: { orders: 141, product: 11875.2, shipping: 25, tax: 1079.56, grand: 12979.76 } },
 ]
 
 export interface Change { text: string; dir: 'up' | 'down' | 'flat' }
@@ -27,10 +27,10 @@ export interface MonthRow {
 }
 
 const pct = (now: number, before: number | null): Change => {
-  if (before === null || now === before) return { text: '(0.0%)', dir: 'flat' }
+  if (before === null || now === before) return { text: '0.0%', dir: 'flat' }
   const p = before === 0 ? 100 : ((now - before) / before) * 100
   const text = Math.abs(p).toLocaleString('en-US', { maximumFractionDigits: 2 })
-  return p > 0 ? { text: `(${text}%)`, dir: 'up' } : { text: `(-${text}%)`, dir: 'down' }
+  return p > 0 ? { text: `${text}%`, dir: 'up' } : { text: `-${text}%`, dir: 'down' }
 }
 
 const MONTH_NO: Record<string, number> = { 'Aug 2026': 8, 'Sep 2026': 9, 'Oct 2026': 10, 'Nov 2026': 11, 'Dec 2026': 12 }

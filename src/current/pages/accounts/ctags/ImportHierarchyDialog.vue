@@ -17,17 +17,17 @@ watch(open, (isOpen) => {
       <div class="d-flex align-center ga-3 flex-wrap">
         <v-btn variant="outlined" @click="file = 'tags.json'">Select File</v-btn>
         <span v-if="file" class="text-body-2">{{ file }}</span>
-        <v-spacer />
-        <v-btn variant="text" prepend-icon="download">XML Example</v-btn>
-        <v-btn variant="text" prepend-icon="download">JSON Example</v-btn>
       </div>
     </MpFormField>
+    <div class="d-flex align-center ga-2">
+      <v-btn variant="text" prepend-icon="download">XML Example</v-btn>
+      <v-divider vertical />
+      <v-btn variant="text" prepend-icon="download">JSON Example</v-btn>
+    </div>
     <div class="text-body-2">
       <div class="font-weight-medium">Rules:</div>
-      <ul class="ps-4">
-        <li>It is acceptable to have multiple top-level tags; but top-most level tags should be unique.</li>
-        <li>Campaign tags within a hierarchy do not need to be unique. It is acceptable for the same tag value to exist at different levels of the hierarchy.</li>
-      </ul>
+      <p>* It is acceptable to have multiple top-level tags; but top-most level tags should be unique.</p>
+      <p>* Campaign tags within a hierarchy do not need to be unique. It is acceptable for the same tag value to exist at different levels of the hierarchy.</p>
     </div>
     <template #footer>
       <v-btn variant="text" @click="open = false">Cancel</v-btn>

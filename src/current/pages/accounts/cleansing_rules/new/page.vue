@@ -99,16 +99,16 @@ const done = () => void router.push(listPath)
   gap: var(--mp-space-16);
   padding: var(--mp-space-16);
   border-radius: var(--mp-component-card-radius);
-  background: var(--surface-container, rgb(var(--v-theme-surface-variant)));
+  background: var(--surface-secondary);
 }
 
 .cur-rule__band :deep(.v-input) {
-  flex: 0 1 var(--mp-component-toolbar-search-width);
+  flex: 0 1 var(--mp-component-toolbar-searchWidth);
 }
 
 .cur-rule__text {
   align-self: center;
-  min-width: var(--mp-component-toolbar-title-min-width);
+  min-width: var(--mp-component-toolbar-titleMinWidth);
 }
 
 .cur-rule__and {

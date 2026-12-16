@@ -49,6 +49,6 @@ const headers = [
 
 <style scoped>
 .cur-level {
-  min-width: var(--mp-component-toolbar-search-min-width);
+  min-width: var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

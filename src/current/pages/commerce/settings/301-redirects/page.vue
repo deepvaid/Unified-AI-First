@@ -9,7 +9,7 @@ import CurTable from '../../../../kit/CurTable.vue'
 
 interface Row { id: number; from: string; to: string }
 
-const TITLE_TIP = 'A 301 redirect sends visitors and search engines from an old URL to a new one, keeping your SEO value intact and avoiding broken links. You can create redirects one by one.'
+const TITLE_TIP = '301 redirect sends visitors and search engines from an old URL to a new one, keeping your SEO value intact and avoiding broken links. You can create redirects one by one.'
 const FROM_TIP = "Enter the full URL you want to redirect visitors from (eg; https://yourstore.com/old-page). This is the original link that will be replaced. Use this when you've changed a page's URL, removed content, or want to consolidate traffic from older links to a new destination."
 const TO_TIP = 'Enter the full URL you want visitors to be sent to (eg; https://yourstore.com/new-page). This is the destination that replaces the old URL for both customers and search engines.'
 

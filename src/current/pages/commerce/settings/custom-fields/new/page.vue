@@ -40,7 +40,7 @@ const status = ref('Active')
             <v-textarea v-model="description" label="Description" rows="3" class="mp-form-grid__full" />
             <v-select v-model="level" :items="LEVELS" label="Level" />
             <v-select v-model="type" :items="TYPES" label="Field Type" />
-            <MpAlert tone="info" live="off" class="mp-form-grid__full">If you're currently importing a product file, newly created custom fields will not appear in the mapping step unless you restart the import process. To include this field in your import, please go back and start the import again after saving.</MpAlert>
+            <MpAlert tone="info" live="off" :icon="false" class="mp-form-grid__full">If you're currently importing a product file, newly created custom fields will not appear in the mapping step unless you restart the import process. To include this field in your import, please go back and start the import again after saving.</MpAlert>
           </MpFormGrid>
         </v-card>
       </v-col>

@@ -49,7 +49,7 @@ Floating white rounded panel over a dim scrim; title "Filters" and ✕. One outl
 Not pressed.
 
 ## Odd things
-- Money has a space after the dollar sign here ("$ 7,997.48"), unlike Sales By Order and Dispatched Orders ("$111.20").
+- Money has a space after the dollar sign here ("$ 1,234.56"), unlike Sales By Order and Dispatched Orders ("$111.20").
 - Each figure carries a coloured percent-change line; red/green is by direction of the arrow, not good/bad (Total Tax down shown red).
 - Rows are not in date order; the Total Shipping sort arrow is on.
 - Date range shows month and year only.

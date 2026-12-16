@@ -33,7 +33,7 @@ function save() {
       </div>
       <v-divider />
       <v-text-field v-model="rate" label="Opt-out rate threshold" type="number" append-inner-icon="percent" :disabled="!on" />
-      <a class="mp-link" href="#" @click.prevent>Learn more about opt-out rate limits</a>
+      <a class="mp-link d-inline-flex align-center ga-1" href="#" @click.prevent>Learn more about opt-out rate limits<v-icon icon="external-link" size="16" aria-hidden="true" /></a>
       <div class="d-flex justify-end ga-2">
         <v-btn variant="text" @click="cancel">Cancel</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save</v-btn>

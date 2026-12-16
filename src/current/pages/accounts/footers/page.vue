@@ -70,6 +70,6 @@ function remove(row: FooterRow) {
 
 <style scoped>
 .cur-type-select {
-  min-width: var(--mp-component-toolbar-search-min-width);
+  min-width: var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

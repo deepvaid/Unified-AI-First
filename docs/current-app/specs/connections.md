@@ -53,3 +53,4 @@ The Infusionsoft list is empty (no settings added).
 - No visible title (live has none): a screen-reader-only h1 "Connections" gives the page its heading.
 - API reference: only the Reports sections were captured; the left list highlights the chosen row but the right side always shows Reports. The JSON sample is plain (no syntax colours). Sample email in the payload is fictional.
 - Infusionsoft accordion: only "Contact Import" has captured body text; the other seven open with no body. "Add Settings" does nothing. Left list is empty as live.
+- Reports API: only the first endpoint row (`reports#opens`) of live's second section was seen; live's rest-docs / rest-nav shots are scroll positions of the same page and are not reshot.

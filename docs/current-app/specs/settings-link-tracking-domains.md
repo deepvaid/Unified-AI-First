@@ -48,3 +48,4 @@ See Row actions. settings-link-tracking-domains--row-menu.jpg.
 ## Deviations
 
 - Status chip colours from the general map. Kebab items do nothing except Delete (removes the row). Onboarding strip is MpProgressCard.
+- New domain page: the heading "What's your …?" is the page title, above the page's strip/text; live puts the heading under the onboarding strip (CurPage has no eyebrow-only header).

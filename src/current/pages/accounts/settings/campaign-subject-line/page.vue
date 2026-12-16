@@ -23,7 +23,7 @@ function save() {
   <CurPage title="Test Campaign Subject Line" :breadcrumb="crumbs">
     <div class="cur-form d-flex flex-column ga-4">
       <v-switch v-model="on" label="Include Custom Email Subject Line in all Test Campaigns" hide-details />
-      <v-text-field v-model="subject" label="Test Campaign Subject Line" counter="25" maxlength="25" />
+      <v-text-field v-model="subject" label="Test Campaign Email Subject Line" counter="25" persistent-counter maxlength="25" />
       <div>
         <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save Changes</v-btn>
       </div>

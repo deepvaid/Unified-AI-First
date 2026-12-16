@@ -5,7 +5,7 @@
     "states": {
       "graphql": ["role=tab[name='GraphQL API']"],
       "infusionsoft": ["role=tab[name='Infusionsoft']"],
-      "infusionsoft-open": ["role=tab[name='Infusionsoft']", "text=Contact Import"]
+      "infusionsoft-open": ["role=tab[name='Infusionsoft']", ".v-expansion-panel-title:has-text('Contact Import')"]
     }
   }
 ]

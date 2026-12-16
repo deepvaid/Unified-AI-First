@@ -65,9 +65,8 @@ Small popover headed "Columns" (muted), four checkbox rows, all checked: "Suppor
 - Ticket workflow rules cannot be added while creating.
 
 ## Deviations
-- "0 records" sits in the card's top row beside the columns button, as live (CurTable only shows its meta under a title).
+- "0 records" sits at the left of the card's top row with no card title, as live (CurTable only shows its meta under a title, so it goes in the actions slot).
 - Create inbox card is as wide as the large dialog token (live about 760).
 - Ticket handling uses `MpListRow` as the disclosure; the rich-text signature editor is `MpRichTextArea` (no alignment select or image-upload icon; its Insert tag menu is a toolbar button holding Agent Name).
 - Select CRM options are sample sales channel names. Step 2 (Support email) was not captured: Next does nothing. Round Robin's info icon has no tooltip.
 - Columns menu and search work on the empty table only; the table has no rows.
-- The card's search field renders narrower than live's (placeholder cut off): the card header's action area shrink-wraps it and the kit is not mine to change.

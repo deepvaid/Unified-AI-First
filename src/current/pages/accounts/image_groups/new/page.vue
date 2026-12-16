@@ -90,7 +90,7 @@ function back() {
   justify-content: center;
   min-height: var(--mp-space-80);
   padding-block: var(--mp-space-48);
-  border: 1px solid var(--mp-border-default, currentColor);
+  border: 1px solid var(--border-default);
   border-radius: var(--mp-component-card-radius);
   color: var(--on-surface-muted);
 }

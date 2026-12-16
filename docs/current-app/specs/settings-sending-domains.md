@@ -58,3 +58,5 @@ Then "Done" (filled blue pill). Only SPF was open; the other cards were not expa
 ## Deviations
 
 - Status chips use the general map (Unverified is amber, Pending amber), not live per-state colours (red, grey, amber Verified). Onboarding strip is MpProgressCard; its link goes to Get started. Domain Verification uses an expansion-panel accordion; only SPF has a body (others were not seen). New domain is at /sending-domains/new, verify at /sending-domains/1/verify.
+- New domain page: the heading "What's your …?" is the page title, above the page's strip/text; live puts the heading under the onboarding strip (CurPage has no eyebrow-only header).
+- Domain Verification: the domain title sits above the onboarding strip (live: strip first); SPF values are a label/value list, not live's grey panel.
