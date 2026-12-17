@@ -56,7 +56,8 @@ src/current/pages/<live path without the account id>/
   shots.json    what the screenshot script shoots (see below)
 ```
 
-- Live `/accounts/2002172/lists` → `pages/accounts/lists/page.vue`. Live `/commerce/2002172/orders/:id`
+- Live `/accounts/2002172/lists` → `pages/accounts/lists/page.vue`. The account id follows `accounts`, `commerce`,
+  `service` and `merchandise` (`/merchandise/2002172/stores` → `pages/merchandise/stores/page.vue`). Live `/commerce/2002172/orders/:id`
   → `pages/commerce/orders/[orderId]/page.vue`. Case matters (`pages/commerce/gift-cards/Purchasable/`).
 - The file **is** the route: no router, menu or shared edit is needed. Never edit anything outside
   your folder: not the kit, the menu, a store, a design-system component, `CLAUDE.md`, notes.

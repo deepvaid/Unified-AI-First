@@ -1,5 +1,8 @@
 # Merchandising (Unified) preview
 
+> Since 17 Dec 2026 the replica's menu item opens the product itself (`merchandising-unified.md`), as on an
+> account with Merchandising Cloud. This page stays built at `/preview/Merchandising`.
+
 - **Live path:** `/preview/Merchandising` (tab title "No Product Access")
 - **Reached from:** left menu › "Merchandising (Unified)" (menu label truncated to "Merchandising (…" with a crown icon)
 - **Captured:** 2026-12-16 · window 1728×831 · screenshots: merchandising.jpg, --2 (capabilities), --3 (closing banner)

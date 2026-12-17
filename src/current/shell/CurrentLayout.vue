@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import CurrentAppBar from './CurrentAppBar.vue'
+import MerchShell from './MerchShell.vue'
 import SettingsShell from './SettingsShell.vue'
 import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
@@ -75,6 +76,7 @@ onUnmounted(() => {
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>
       <StoreShell v-else-if="shell === 'store'"><router-view /></StoreShell>
+      <MerchShell v-else-if="shell === 'merch'"><router-view /></MerchShell>
       <router-view v-else />
     </v-container>
   </div>

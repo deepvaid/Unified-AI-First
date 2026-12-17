@@ -118,6 +118,15 @@ For LiquidSky, the "Missing components" list is the one to read.
 - The collapsed rail's flyout keeps the design system's card heading.
 - Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
   every page.
+- **Merchandising (Unified) opens the product, not the upsell page** (17 Dec 2026): the menu item goes
+  to the store selection at `/merchandise/:accountId/stores`, as on a live account with Merchandising
+  Cloud (2000290). The store selection is the Figma's ("Merchandising" file, grid and list), not
+  live's list; a store's menu is a rail beside the page (`shell/MerchShell.vue`). Only what the live
+  menu has is built: Overview, Default Merchandising (pinning and merchandising rules) and Data
+  Preview. Live's "Go to legacy MHC" link (Findify's dashboard, outside the app) is left out, and the
+  legacy "Merchandising" menu item is not in the replica's menu. The live store is empty, so the
+  product card, a condition's form and the rules' rows are the design system's
+  (`specs/merchandising-unified.md` › Not seen, Deviations).
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`

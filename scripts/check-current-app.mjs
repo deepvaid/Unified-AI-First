@@ -44,7 +44,7 @@ const FORBIDDEN_IMPORTS = [
   [/MpUserDropdown|MpNotificationsMenu|MpDaVinciBot/, "this app's user menu, notification centre or Da Vinci (the replica has its own, in shell/)"],
   [/['"]@\/stores\/(useCopilot|usePlg|useDemoTour|useOnboarding|useTrialLab|useAccounts|useNotifications)['"]/, 'a store of future Maropost'],
 ]
-const LIVE_ROOT = /(['"`])\/(accounts|commerce|service|davinci|preview)\//g
+const LIVE_ROOT = /(['"`])\/(accounts|commerce|service|merchandise|davinci|preview)\//g
 // Where the live addresses are written down: the prefix itself and the menu, which builds them.
 const ADDRESS_BOOK = new Set(['src/current/paths.ts', 'src/current/nav/currentMenu.ts'])
 const NAMED_ROUTE = /(?::to="\{\s*name\s*:|push\(\{\s*name\s*:)/

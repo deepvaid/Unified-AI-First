@@ -16,11 +16,12 @@ import type { NavGroup } from '@/navigation/appMenu'
  * yet", and so does any other address under /current. Adding a screen never means editing this file.
  *
  * A screen is drawn inside one of the target app's shells by its address: a Settings page beside the
- * Settings rail, a web store's page beside that store's rail, its theme builder in the frame alone.
+ * Settings rail, a web store's page beside that store's rail, its theme builder in the frame alone, a
+ * store's Merchandising page beside that store's Merchandising rail.
  * Each route is named `cur:<path>`, which is how a rail knows the page it is on.
  */
 
-export type CurrentShell = 'settings' | 'store' | 'builder'
+export type CurrentShell = 'settings' | 'store' | 'builder' | 'merch'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -35,7 +36,7 @@ const pages = import.meta.glob('./pages/**/page.vue')
 const NotBuilt = () => import('./kit/CurNotBuilt.vue')
 
 /** Folders under the account: the live app keeps the account id right after these. */
-const ACCOUNT_ROOTS = new Set(['accounts', 'commerce', 'service'])
+const ACCOUNT_ROOTS = new Set(['accounts', 'commerce', 'service', 'merchandise'])
 
 /** `./pages/accounts/contacts/[contactId]/page.vue` → `accounts/:accountId/contacts/:contactId`. */
 export function routePathOf(file: string): string {
@@ -84,12 +85,14 @@ const STORE_SCREENS: [path: string, title: string][] = [
 const built = new Map(Object.entries(pages).map(([file, load]) => [routePathOf(file), load]))
 const known = menuScreens(buildCurrentMenu(':accountId').groups)
 const STORE_ROOT = 'commerce/:accountId/stores/:storeId'
+const MERCH_ROOT = 'merchandise/:accountId/stores/:storeId'
 const storeScreens = STORE_SCREENS.map(([path, title]): [string, string] => [`${STORE_ROOT}/${path}`, title])
 for (const [path, title] of [...OTHER_SCREENS, ...SETTINGS_PATHS, ...storeScreens]) if (!known.has(path)) known.set(path, title)
 
 function shellOf(path: string): CurrentShell | undefined {
   if (path === `${STORE_ROOT}/themes/:themeId/builder`) return 'builder'
   if (path.startsWith(`${STORE_ROOT}/`)) return 'store'
+  if (path.startsWith(`${MERCH_ROOT}/`)) return 'merch'
   return isSettingsPath(path) ? 'settings' : undefined
 }
 
@@ -110,6 +113,8 @@ export const currentRoutes: RouteRecordRaw[] = [
       ...screenRoutes,
       // Live opens a web store on its General settings.
       { path: STORE_ROOT, redirect: (to) => `${to.path.replace(/\/$/, '')}/settings/general` },
+      // Live opens a store's Merchandising on its Overview.
+      { path: MERCH_ROOT, redirect: (to) => `${to.path.replace(/\/$/, '')}/home` },
       { path: ':pathMatch(.*)*', component: NotBuilt, meta: { current: { built: false } } },
     ],
   },

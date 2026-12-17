@@ -1,0 +1,12 @@
+[
+  { "slug": "merchandising-unified", "path": "/current/merchandise/2002172/stores", "states": { "list-view": ["button[aria-label='List view']"] } },
+  { "slug": "merchandising-unified--overview", "path": "/current/merchandise/2002172/stores/3/home" },
+  { "slug": "merchandising-unified--default-merchandising", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising", "states": { "row-menu": ["tbody button[aria-haspopup='menu']"] } },
+  { "slug": "merchandising-unified--merchandising-rules", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising?tab=merchandising" },
+  { "slug": "merchandising-unified--new-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/create" },
+  { "slug": "merchandising-unified--create-pinning", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/create" },
+  { "slug": "merchandising-unified--edit-pinning", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/pin-sleep/edit" },
+  { "slug": "merchandising-unified--create-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/create" },
+  { "slug": "merchandising-unified--edit-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/rule-1/edit" },
+  { "slug": "merchandising-unified--data-preview", "path": "/current/merchandise/2002172/stores/3/fields-and-filters/data-preview" }
+]
