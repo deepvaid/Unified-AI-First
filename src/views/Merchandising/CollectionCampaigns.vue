@@ -2,10 +2,10 @@
 // Smart Collections › Collection campaigns: campaigns that run scheduled pinning rules, merchandising
 // rules and promo cards between two dates. The rules (status, validation) are src/merchandising/campaigns.ts.
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -13,10 +13,10 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
-import { campaignProblems, campaignStatus, isExpired, rangeLabel, sortCampaigns } from '@/merchandising/campaigns'
+import { campaignStatus, isExpired, runsLabel, sortCampaigns } from '@/merchandising/campaigns'
 import { isoDay, useMerchandisingStore, type CollectionCampaign } from '@/stores/useMerchandising'
 
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -53,7 +53,7 @@ const headers = [
 ]
 
 function open(id: string) {
-  router.push({ name: 'MerchandisingChannelCampaignEdit', params: { ...route.params, campaignId: id } })
+  router.push(links.to('MerchandisingChannelCampaignEdit', { campaignId: id }))
 }
 
 function toggle(campaign: CollectionCampaign) {
@@ -66,26 +66,8 @@ function duplicate(campaign: CollectionCampaign) {
   if (copy) toast.success(`${copy.name} created, switched off until you turn it on`)
 }
 
-/* — New campaign — */
-const dialog = ref(false)
-const form = ref({ name: '', start: '', end: '' })
-const tried = ref(false)
-const problems = computed(() => campaignProblems(form.value, [], today))
-
-function openCreate() {
-  form.value = { name: '', start: '', end: '' }
-  tried.value = false
-  dialog.value = true
-}
-
-function create() {
-  tried.value = true
-  if (problems.value.name || problems.value.dates) return
-  const campaign = store.createCampaign(form.value)
-  dialog.value = false
-  toast.success('Campaign created. Add its rules next.')
-  open(campaign.id)
-}
+/** A new campaign is named and dated on its own page, then opens for its rules. */
+const openCreate = () => open('new')
 
 /* — Delete — */
 const pendingDelete = ref<CollectionCampaign | null>(null)
@@ -127,13 +109,13 @@ function confirmDelete() {
           />
         </template>
         <template #item.name="{ item }">
-          <router-link class="mp-link font-weight-medium" :to="{ name: 'MerchandisingChannelCampaignEdit', params: { ...route.params, campaignId: item.id } }">{{ item.name }}</router-link>
+          <router-link class="mp-link font-weight-medium" :to="links.to('MerchandisingChannelCampaignEdit', { campaignId: item.id })">{{ item.name }}</router-link>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
         <template #item.scheduled="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ rangeLabel(item.start, item.end) }}</span>
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ runsLabel(item) }}</span>
         </template>
         <template #item.rules="{ item }">
           <span class="text-body-2">{{ item.rules.length }}</span>
@@ -158,24 +140,6 @@ function confirmDelete() {
         </template>
       </v-data-table>
     </v-card>
-
-    <MpDialog v-model="dialog" title="New campaign" subtitle="Name it and set its dates. You add its rules next." size="sm">
-      <v-text-field v-model="form.name" label="Campaign name *" placeholder="e.g. Summer sale" :error-messages="tried ? problems.name : undefined" autofocus />
-      <v-text-field v-model="form.start" type="date" label="Start date *" />
-      <v-text-field
-        v-model="form.end"
-        type="date"
-        label="End date *"
-        :min="form.start || undefined"
-        :error-messages="tried ? problems.dates : undefined"
-        hint="Runs from 00:00 on the start date to 23:59 on the end date."
-        persistent-hint
-      />
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="dialog = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" @click="create">Create campaign</v-btn>
-      </template>
-    </MpDialog>
 
     <MpConfirmDialog
       :model-value="!!pendingDelete"

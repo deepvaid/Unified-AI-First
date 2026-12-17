@@ -280,3 +280,41 @@ The Smart Collections page with a search query where that has a collection (reco
 - "Select range", "Compare to" and each chart's download are not drawn: every figure is for the last 30 days, the range each card prints.
 - Search, Collections and Recommendations are greyed on live's store, so their content was not seen. Each is a table of sample figures: "Top searches" and "Searches with no results"; "Smart Collections"; "Recommendations".
 - "View Analytics" is gone with the page it named. "Collection Campaigns" opens the campaigns, and the five tiles count the store's campaigns.
+
+
+---
+
+# The pages are the target app's own (17 Dec 2026, later the same day)
+
+At the product owner's ask the replica no longer draws its own Merchandising pages. Under the
+first-wave menu above, each page of a store is the **target app's own Merchandising screen**
+(`src/views/Merchandising/`), mounted as it is, the way Service and ticketing are. So both prototypes
+show the same Merchandise Cloud, and a change to a screen is made once, in the target.
+
+- `shell/MerchShell.vue` keeps the rail (the first-wave menu) and tells the screens which sales channel
+  the store is and where their links go (`src/composables/useMerchLinks.ts`), so nothing leaves `/current`.
+- A page file here only imports its target view (`pages/merchandise/stores/[storeId]/…/page.vue`).
+- What the target has beyond the first wave (Promo cards as a menu item, Blacklisting, Redirects,
+  Content, Filters, Colour mapping, Connection & sync, Product sync, Integrations, Field
+  transformations) has no address here; a link to one opens the Overview.
+- The sections above stay as the record of the live app: its menu, addresses and wording.
+
+| Address under `/merchandise/:accountId/stores/:storeId` | Target screen |
+|---|---|
+| `/home` (`?tab=search`, `collections`, `recommendations`) | `MerchandisingChannelOverview` |
+| `/search/default-merchandising` (`?tab=rules`, `promo`) · `/pinning/:pinId` | `DefaultMerchandising` (search) · `SearchPinningEditor` |
+| `/search/preview` | `SearchPreview` |
+| `/search/synonyms` | `Synonyms` |
+| `/smart-collections/collections` · `/edit/:collectionId` | `Collections` · `CollectionEditor` |
+| `/smart-collections/default-merchandising` · `/pinning/:ruleId` · `/merch-rule/:ruleId` | `DefaultMerchandising` (collections) · `PinningEditor` · `RuleEditor` |
+| `/smart-collections/campaigns` · `/:campaignId/edit` (`new` creates) | `CollectionCampaigns` · `CollectionCampaignEditor` |
+| `/recommendations/engines` · `/:engineId/edit` (`new` creates) | `RecommendationEngines` · `EngineEditor` |
+| `/fields-and-filters/data-preview` | `MerchDataPreview` |
+
+## Deviations (from live, now that the screens are the target's)
+
+- Wording, casing and layout are the target's ("Collection campaigns", "Add new rule"), not live's.
+- Live's separate create and edit addresses (`/campaigns/create`, `/pinning/create`, `/pinning/:id/edit`) are one address with `new` in the id's place.
+- A campaign is created on its own page laid out as live's "Create a New Campaign" (the notice, "Campaign details" with Campaign name and one Date field, Cancel and Save). The Date field opens "Select date range": the time-zone note, a calendar, Start time, End time and All day, Clear and Apply. Live's calendar shows two months side by side; here it is one month.
+- A campaign's rule is added and edited in a drawer on the campaign's page; live has a "Select Rule Type" page and a page per rule.
+- Saving in the replica changes the target store's Merchandising too: they are the same screens on the same data.

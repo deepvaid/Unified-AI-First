@@ -184,7 +184,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'search/pinning', name: 'MerchandisingChannelSearchPinning', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'pinning' } }) },
       { path: 'search/pinning/:pinId', name: 'MerchandisingChannelSearchPinEdit', component: () => import('@/views/Merchandising/SearchPinningEditor.vue') },
       { path: 'search/rules', name: 'MerchandisingChannelSearchRules', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'rules' } }) },
-      { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'promo' } }) },
+      // Promo cards are a tab of Default merchandising and keep their own page and menu item too.
+      { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'search' } },
       { path: 'search/blacklisting', name: 'MerchandisingChannelBlacklisting', component: () => import('@/views/Merchandising/SearchBlacklisting.vue') },
       { path: 'search/synonyms', name: 'MerchandisingChannelSynonyms', component: () => import('@/views/Merchandising/Synonyms.vue') },
       { path: 'search/redirects', name: 'MerchandisingChannelRedirects', component: () => import('@/views/Merchandising/PageRedirects.vue') },
@@ -195,7 +196,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'smart-collections/default-merchandising', name: 'MerchandisingChannelDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue'), meta: { merchScope: 'collections' } },
       { path: 'smart-collections/default-merchandising/pinning/:ruleId', name: 'MerchandisingChannelPinning', component: () => import('@/views/Merchandising/PinningEditor.vue') },
       { path: 'smart-collections/default-merchandising/rules/:ruleId', name: 'MerchandisingChannelRuleEdit', component: () => import('@/views/Merchandising/RuleEditor.vue') },
-      { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', redirect: to => ({ name: 'MerchandisingChannelDefaults', params: to.params, query: { tab: 'promo' } }) },
+      { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'collections' } },
       { path: 'smart-collections/campaigns', name: 'MerchandisingChannelCampaigns', component: () => import('@/views/Merchandising/CollectionCampaigns.vue') },
       { path: 'smart-collections/campaigns/:campaignId', name: 'MerchandisingChannelCampaignEdit', component: () => import('@/views/Merchandising/CollectionCampaignEditor.vue') },
       // Recommendations

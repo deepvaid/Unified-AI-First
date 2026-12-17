@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   bookedCollections, campaignCounts, campaignProblems, campaignStatus, dayLabel, duplicateCampaign, isExpired,
-  rangeLabel, ruleCoverage, ruleFitsCampaign, ruleStatus, sortCampaigns,
+  rangeLabel, ruleCoverage, ruleFitsCampaign, ruleStatus, runsLabel, sortCampaigns, timeZoneLabel,
 } from '../../src/merchandising/campaigns.ts'
 import type { Campaign, CampaignRule } from '../../src/merchandising/campaigns.ts'
 
@@ -112,5 +112,14 @@ describe('the list', () => {
   it('writes days the way the UI does', () => {
     assert.equal(dayLabel('2026-12-01'), 'Dec 1, 2026')
     assert.equal(rangeLabel('2026-12-01', '2026-12-26'), 'Dec 1, 2026 - Dec 26, 2026')
+  })
+  it('writes the moments a span runs between, all day unless it has times', () => {
+    assert.equal(runsLabel({ start: '2026-12-01', end: '2026-12-26' }), 'Dec 1, 2026, 00:00 – Dec 26, 2026, 23:59')
+    assert.equal(runsLabel({ start: '2026-12-01', end: '2026-12-26', startTime: '10:30', endTime: '10:29' }), 'Dec 1, 2026, 10:30 – Dec 26, 2026, 10:29')
+  })
+  it('names the time zone with its offset from UTC', () => {
+    assert.equal(timeZoneLabel('Asia/Calcutta', -330), 'Asia/Calcutta, UTC+05:30')
+    assert.equal(timeZoneLabel('America/New_York', 300), 'America/New_York, UTC-05:00')
+    assert.equal(timeZoneLabel('UTC', 0), 'UTC, UTC+00:00')
   })
 })

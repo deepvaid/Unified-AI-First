@@ -34,6 +34,9 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   (17 Dec 2026): each `page.vue` there only imports the target's view. Change them in the target
   (`src/views/Service/`, `src/views/Settings/pages/service/`), never here. No other folder may import
   a sandbox page.
+- **Merchandising (Unified)** (`merchandise/stores/[storeId]/`) is the same: each page is the target
+  app's own Merchandising screen under the first-wave menu (17 Dec 2026). Change it in
+  `src/views/Merchandising/`; the store selection (`merchandise/stores/page.vue`) is still the replica's.
 - **The Dashboard** (`accounts/dashboard/`) is drawn wholly in the target look, as phase one of the
   live dashboard will be (16 Dec 2026), and opens on Commerce. Its store picker lists the web stores
   of `kit/stores.ts` (the target app's demo stores), which Sales Channels lists too. Do not copy the

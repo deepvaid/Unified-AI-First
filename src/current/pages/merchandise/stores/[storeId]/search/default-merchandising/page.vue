@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Merchandising › Search › Default Merchandising — live …/search/default-merchandising
-// (docs/current-app/specs/merchandising-unified.md): the Smart Collections page with a search query
-// where that has a collection.
-import RulesList from '../../smart-collections/default-merchandising/RulesList.vue'
+// Merchandising › Search › Default Merchandising: pinning, merchandising rules and promo cards for search results. The target app's screen, shown in the
+// replica at the product owner's ask (17 Dec 2026: Merchandising is the target's, under the first-wave
+// menu). Its channel and links are the replica's (shell/MerchShell.vue).
+import DefaultMerchandising from '@/views/Merchandising/DefaultMerchandising.vue'
 </script>
 
 <template>
-  <RulesList scope="search" />
+  <DefaultMerchandising scope="search" />
 </template>

@@ -15,7 +15,7 @@ function route(name: string, accountId: string, channelId: string): RouteLocatio
  * "coming soon" or "prototype only" and nothing behind it. They stay in every
  * other store's rail, and at their addresses.
  */
-const NOT_FOR_DEMO = ['search-content', 'integrations', 'fields']
+const NOT_FOR_DEMO = ['integrations', 'fields']
 
 export function merchandisingMenu(accountId: string, channelId: string, demo = false): MpSectionRailGroup[] {
   const groups = allGroups(accountId, channelId)
@@ -33,6 +33,8 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
       items: [
         // Pinning, rules and promo cards are one page with three tabs, as Smart Collections has them.
         { slug: 'search-merchandising', label: 'Default merchandising', icon: 'pin', to: route('MerchandisingChannelSearchDefaults', accountId, channelId), match: ['MerchandisingChannelSearchDefaults', 'MerchandisingChannelSearchPinEdit'] },
+        // Promo cards are that page's third tab and keep a menu item of their own (the same list either way).
+        { slug: 'search-promos', label: 'Promo cards', icon: 'tags', to: route('MerchandisingChannelSearchPromos', accountId, channelId), match: ['MerchandisingChannelSearchPromos'] },
         { slug: 'search-preview', label: 'Search preview', icon: 'scan-search', to: route('MerchandisingChannelSearchPreview', accountId, channelId), match: ['MerchandisingChannelSearchPreview'] },
         { slug: 'search-synonyms', label: 'Synonyms', icon: 'repeat', to: route('MerchandisingChannelSynonyms', accountId, channelId), match: ['MerchandisingChannelSynonyms'] },
         // Below: not in the new Merchandising UI's first wave. They stay here, on the target.
@@ -47,6 +49,7 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
       items: [
         { slug: 'collections', label: 'Collections', icon: 'layers', to: route('MerchandisingChannelCollections', accountId, channelId), match: ['MerchandisingChannelCollections', 'MerchandisingChannelCollectionEdit'] },
         { slug: 'collection-merchandising', label: 'Default merchandising', icon: 'pin', to: route('MerchandisingChannelDefaults', accountId, channelId), match: ['MerchandisingChannelDefaults', 'MerchandisingChannelPinning', 'MerchandisingChannelRuleEdit'] },
+        { slug: 'collection-promos', label: 'Promo cards', icon: 'tags', to: route('MerchandisingChannelCollectionPromos', accountId, channelId), match: ['MerchandisingChannelCollectionPromos'] },
         { slug: 'collection-campaigns', label: 'Collection campaigns', icon: 'calendar-range', to: route('MerchandisingChannelCampaigns', accountId, channelId), match: ['MerchandisingChannelCampaigns', 'MerchandisingChannelCampaignEdit'] },
       ],
     },

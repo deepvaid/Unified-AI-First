@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -20,12 +21,13 @@ import {
 } from '@/stores/useMerchandising'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
 // Channel-scoped routes — this editor only mounts inside the merchandising shell.
-const listRoute = computed(() => ({ name: 'MerchandisingChannelDefaults', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelDefaults')))
 
 /* ── Mode ─────────────────────────────────────────────────────── */
 const ruleId = computed(() => String(route.params.ruleId))
@@ -162,7 +164,7 @@ function save() {
   store.saveMerchRule({ id, ...draft.value, updatedAt: '' })
   savedSnapshot.value = JSON.stringify(draft.value)
   toast.success('Merchandising rule saved')
-  if (isNew.value) router.replace({ name: 'MerchandisingChannelRuleEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId: id } })
+  if (isNew.value) router.replace(links.to('MerchandisingChannelRuleEdit', { ruleId: id }))
 }
 
 function performDelete() {

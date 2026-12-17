@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -22,12 +23,13 @@ import {
 // live results are merchandised by pinning products to ranked top positions.
 // Same two-pane pattern as the collection PinningEditor, keyed by query.
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
 // Channel-scoped routes — this editor only mounts inside the merchandising shell.
-const listRoute = computed(() => ({ name: 'MerchandisingChannelSearchPinning', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelSearchDefaults', {}, { tab: 'pinning' })))
 
 /* ── Mode: edit existing pin or create a new one ──────────────── */
 const pinId = computed(() => String(route.params.pinId))
@@ -147,7 +149,7 @@ function save() {
   const payload = { query: query.value.trim(), pinnedProductIds: [...pinnedIds.value] }
   if (isNew.value) {
     const created = store.createSearchPin(payload)
-    router.replace({ name: 'MerchandisingChannelSearchPinEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, pinId: created.id } })
+    router.replace(links.to('MerchandisingChannelSearchPinEdit', { pinId: created.id }))
   } else if (pin.value) {
     store.saveSearchPin(pin.value.id, payload)
   }

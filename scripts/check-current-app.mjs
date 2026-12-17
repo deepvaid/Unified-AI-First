@@ -4,7 +4,7 @@
  * the live app's screens in the design system, with nothing of future Maropost in them.
  *
  * Fails when a file under `src/current/`:
- *   - imports a sandbox page (the Service screens excepted) or a future-Maropost part (Da Vinci's copilot, PLG, tours, this app's
+ *   - imports a sandbox page (the Service and Merchandising screens excepted) or a future-Maropost part (Da Vinci's copilot, PLG, tours, this app's
  *     own user menu or notification centre, the stores behind them);
  *   - writes an address outside `/current` (every live path goes through `cur()`), or a named route;
  *   - uses a raw `v-dialog` or `v-alert`, or an `mdi-` icon;
@@ -39,7 +39,8 @@ const DEFINED = new Set(
 
 const FORBIDDEN_IMPORTS = [
   // Service and ticketing are the target app's own screens (the product owner's ask, 17 Dec 2026).
-  [/['"]@\/views\/(?!Service\/Ticket|Settings\/pages\/service\/)/, 'a sandbox page (only the Service screens are shown as they are)'],
+  // So are a store's Merchandising screens, under the first-wave menu (the same day).
+  [/['"]@\/views\/(?!Service\/Ticket|Settings\/pages\/service\/|Merchandising\/)/, 'a sandbox page (only the Service and Merchandising screens are shown as they are)'],
   [/['"]@\/components\/copilot\/(?!voice\/DvOrbitOrb\.vue)/, "Da Vinci's copilot (only the orb in the top bar's DaVinci pill)"],
   [/['"]@\/components\/(plg|tour|onboarding)\//, 'a PLG, tour or onboarding part'],
   [/MpUserDropdown|MpNotificationsMenu|MpDaVinciBot/, "this app's user menu, notification centre or Da Vinci (the replica has its own, in shell/)"],
