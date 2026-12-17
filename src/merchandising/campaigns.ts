@@ -17,6 +17,9 @@ export interface CampaignRule {
   collectionIds: string[]
   start: string
   end: string
+  /** The times on its first and last day; all day when left out. */
+  startTime?: string
+  endTime?: string
   active: boolean
 }
 
@@ -27,6 +30,9 @@ export interface Campaign<R extends CampaignRule = CampaignRule> {
   enabled: boolean
   start: string
   end: string
+  /** The times on its first and last day; all day when left out. */
+  startTime?: string
+  endTime?: string
   rules: R[]
 }
 
@@ -67,6 +73,27 @@ export function dayLabel(day: string): string {
   return `${MONTHS[(month ?? 1) - 1]} ${date}, ${year}`
 }
 export const rangeLabel = (start: string, end: string) => `${dayLabel(start)} - ${dayLabel(end)}`
+
+/** The dates a campaign or a rule runs between, with the times on its first and last day. */
+export interface CampaignSpan {
+  start: string
+  end: string
+  startTime?: string
+  endTime?: string
+}
+/** All day: from the first minute of the start day to the last of the end day. */
+export const ALL_DAY = { startTime: '00:00', endTime: '23:59' }
+
+/** "Dec 1, 2026, 00:00 – Dec 26, 2026, 23:59": the moments a span runs between. */
+export const runsLabel = (span: CampaignSpan) =>
+  `${dayLabel(span.start)}, ${span.startTime ?? ALL_DAY.startTime} – ${dayLabel(span.end)}, ${span.endTime ?? ALL_DAY.endTime}`
+
+/** "Asia/Calcutta, UTC+05:30": the zone a schedule is read in, from the minutes it is behind UTC. */
+export function timeZoneLabel(zone = Intl.DateTimeFormat().resolvedOptions().timeZone, minutesBehindUtc = new Date().getTimezoneOffset()): string {
+  const ahead = -minutesBehindUtc
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
+  return `${zone}, UTC${ahead < 0 ? '-' : '+'}${pad(Math.abs(ahead) / 60)}:${pad(Math.abs(ahead) % 60)}`
+}
 
 /** What stops a campaign's details from being saved, in the UI's words. Empty when it can be saved. */
 export function campaignProblems(

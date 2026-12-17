@@ -3,12 +3,17 @@
 // the new Merchandising UI's first-wave menu as a rail beside the page, with the store's name, live's
 // store switcher and "Switch to main" back to the store selection. Switching store keeps the section.
 // The menu is the product owner's (review of 17 Dec 2026): Analytics is the Overview's tabs, and what
-// the first wave does not have (Page Redirects, Blacklisting, Banners, Content) is not listed.
+// the first wave does not have (Page Redirects, Blacklisting, Content, Filters, Colour mapping) is not
+// listed. The pages are the target app's own Merchandising screens (pages/merchandise/stores/[storeId]/):
+// this shell tells them which sales channel the store is and gives them the replica's addresses.
 // docs/current-app/specs/merchandising-unified.md
-import { computed, provide } from 'vue'
+import { computed, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpSectionRail from '@/components/MpSectionRail.vue'
+import { provideMerchLinks } from '@/composables/useMerchLinks'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { CURRENT_ACCOUNT_ID, cur } from '../paths'
 import { RAIL_ROOT } from '../kit/railShell'
 import { WEB_STORES, storeDomain, webStore } from '../kit/stores'
@@ -45,6 +50,40 @@ const store = computed(() => webStore(route.params.storeId))
 const stores = computed(() => cur(`/merchandise/${accountId.value}/stores`))
 const storePath = (number: number, at: string) => `${stores.value}/${number}/${at}`
 provide(RAIL_ROOT, { title: computed(() => 'Merchandising'), path: stores })
+
+// The target's screens show the store's own sales channel, and their links stay in the replica.
+/** A target Merchandising route → its address under the store (a `:name` is that route's param). */
+const PAGES: Record<string, string> = {
+  MerchandisingChannelOverview: 'home',
+  MerchandisingChannelSearchDefaults: 'search/default-merchandising',
+  MerchandisingChannelSearchPinEdit: 'search/default-merchandising/pinning/:pinId',
+  MerchandisingChannelSearchPreview: 'search/preview',
+  MerchandisingChannelSynonyms: 'search/synonyms',
+  MerchandisingChannelCollections: 'smart-collections/collections',
+  MerchandisingChannelCollectionEdit: 'smart-collections/collections/edit/:collectionId',
+  MerchandisingChannelDefaults: 'smart-collections/default-merchandising',
+  MerchandisingChannelPinning: 'smart-collections/default-merchandising/pinning/:ruleId',
+  MerchandisingChannelRuleEdit: 'smart-collections/default-merchandising/merch-rule/:ruleId',
+  MerchandisingChannelCampaigns: 'smart-collections/campaigns',
+  MerchandisingChannelCampaignEdit: 'smart-collections/campaigns/:campaignId/edit',
+  MerchandisingChannelRecommendations: 'recommendations/engines',
+  MerchandisingChannelEngineEdit: 'recommendations/engines/:engineId/edit',
+  MerchandisingChannelDataPreview: 'fields-and-filters/data-preview',
+}
+const merchandising = useMerchandisingStore()
+const salesChannels = useSalesChannelsStore()
+const channelId = computed(() => store.value?.channelId ?? '')
+watch(channelId, (id) => merchandising.setActiveChannel(id), { immediate: true })
+provideMerchLinks({
+  // The account the channel belongs to in the target app, which is where its screens look it up.
+  accountId: computed(() => salesChannels.channels.find((channel) => channel.id === channelId.value)?.accountId ?? accountId.value),
+  channelId,
+  // A page the first wave does not have opens the Overview.
+  to: (name, params = {}, query) => ({
+    path: storePath(store.value?.number ?? 0, (PAGES[name] ?? 'home').replace(/:(\w+)/g, (_, key: string) => params[key] ?? '')),
+    query,
+  }),
+})
 
 const names = router.getRoutes().map((r) => String(r.name ?? '')).filter((name) => name.startsWith(`cur:${MERCH_ROUTE}/`))
 const covers = (at: string) => names.filter((name) => {

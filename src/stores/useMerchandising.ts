@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { duplicateCampaign as copyCampaign, type Campaign, type CampaignRule } from '@/merchandising/campaigns'
+import { duplicateCampaign as copyCampaign, type Campaign, type CampaignRule, type CampaignSpan } from '@/merchandising/campaigns'
 import { computed, ref, type Ref } from 'vue'
 import { parseDecimal } from '@/maropay/money'
 import { keepPerChannel } from '@/stores/demoKeep'
@@ -16,6 +16,7 @@ import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
 import { optionKind } from '@/storefront/variants'
 import type { PromoCardItem } from '@/merchandising/promoCards'
+import { newContentSource, sampleContentSources, type ContentField, type ContentKind, type ContentSource } from '@/merchandising/contentSearch'
 import { filterGroups, moveFilter, settingOf, type FilterSetting } from '@/merchandising/filters'
 import { defaultColorGroups, productColors, type ColorGroup } from '@/merchandising/colorMapping'
 
@@ -826,6 +827,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allSearchPins = ref<SearchPin[]>(searchPins.map((p) => ({ ...p, pinnedProductIds: [...p.pinnedProductIds] })))
   const allSearchRules = ref<SearchRule[]>(searchRules.map((r) => ({ ...r, terms: [...r.terms], conditions: r.conditions.map((c) => ({ ...c, values: [...c.values] })) })))
   const allPromoCards = ref<PromoCard[]>([...promoCards])
+  const allContentSources = ref<ContentSource[]>(sampleContentSources(DEFAULT_CHANNEL_ID))
   const allBlacklistTerms = ref<BlacklistTerm[]>([...blacklistTerms])
   const allBlacklistedProducts = ref<BlacklistedProduct[]>([...blacklistedProducts])
   const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
@@ -846,6 +848,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const searchPinList = channelView(allSearchPins)
   const searchRuleList = channelView(allSearchRules)
   const promoCardList = channelView(allPromoCards)
+  const contentSourceList = channelView(allContentSources)
   const blacklistTermList = channelView(allBlacklistTerms)
   const blacklistedProductList = channelView(allBlacklistedProducts)
   const campaignList = channelView(allCampaigns)
@@ -1010,6 +1013,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     fields: demoRows(allFields),
     searchRules: demoRows(allSearchRules),
     promoCards: demoRows(allPromoCards),
+    contentSources: demoRows(allContentSources),
     blacklistTerms: demoRows(allBlacklistTerms),
     blacklistedProducts: demoRows(allBlacklistedProducts),
     filterSettings: demoRows(allFilterSettings),
@@ -1381,15 +1385,16 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return allCampaigns.value.find((c) => c.id === id)
   }
 
-  function createCampaign(payload: { name: string; start: string; end: string }): CollectionCampaign {
-    const campaign: CollectionCampaign = { id: `camp${Date.now()}`, channelId: seedChannelId(), name: payload.name.trim(), enabled: true, start: payload.start, end: payload.end, rules: [] }
+  function createCampaign(payload: { name: string } & CampaignSpan): CollectionCampaign {
+    const { name, ...span } = payload
+    const campaign: CollectionCampaign = { id: `camp${Date.now()}`, channelId: seedChannelId(), name: name.trim(), enabled: true, ...span, rules: [] }
     allCampaigns.value.unshift(campaign)
     return campaign
   }
 
-  function saveCampaign(id: string, payload: { name: string; start: string; end: string }) {
+  function saveCampaign(id: string, payload: { name: string } & CampaignSpan) {
     const campaign = getCampaign(id)
-    if (campaign) Object.assign(campaign, { name: payload.name.trim(), start: payload.start, end: payload.end })
+    if (campaign) Object.assign(campaign, { ...payload, name: payload.name.trim() })
   }
 
   function toggleCampaign(id: string) {
@@ -1629,6 +1634,29 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     allPromoCards.value = allPromoCards.value.filter((c) => c.id !== id)
   }
 
+  /* — Content search (rules in src/merchandising/contentSearch.ts) — */
+
+  function createContentSource(payload: { kind: ContentKind; fields: ContentField[] }): ContentSource {
+    const syncedAt = `${todayLabel()} at ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+    const source = newContentSource(`content${Date.now()}`, seedChannelId(), payload.kind, payload.fields, syncedAt)
+    allContentSources.value.push(source)
+    return source
+  }
+
+  function saveContentFields(id: string, fields: ContentField[]) {
+    const row = allContentSources.value.find((s) => s.id === id)
+    if (row) row.fields = fields.map((field) => ({ ...field }))
+  }
+
+  function toggleContentSource(id: string) {
+    const row = allContentSources.value.find((s) => s.id === id)
+    if (row) row.enabled = !row.enabled
+  }
+
+  function deleteContentSource(id: string) {
+    allContentSources.value = allContentSources.value.filter((s) => s.id !== id)
+  }
+
   /* — Search blacklists — */
 
   function createBlacklistTerm(payload: { logic: BlacklistLogic; term: string }): BlacklistTerm {
@@ -1694,6 +1722,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     deleteCampaignRule,
     searchRuleList,
     promoCardList,
+    contentSourceList,
     collectionNames,
     filterGroupList,
     productColorList,
@@ -1763,6 +1792,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     saveColorGroup,
     deleteColorGroup,
     deletePromoCard,
+    createContentSource,
+    saveContentFields,
+    toggleContentSource,
+    deleteContentSource,
     createBlacklistTerm,
     deleteBlacklistTerm,
     toggleBlacklistedProduct,

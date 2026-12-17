@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -10,7 +11,7 @@ import { useMerchandisingStore, type SearchPin } from '@/stores/useMerchandising
 
 // As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
 defineProps<{ embedded?: boolean }>()
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const search = ref('')
@@ -30,7 +31,7 @@ const filteredPins = computed(() => {
 
 // Full-page pin editor (Findify parity: query results grid w/ pin + drag rank)
 function openEditor(pinId: string) {
-  router.push({ name: 'MerchandisingChannelSearchPinEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, pinId } })
+  router.push(links.to('MerchandisingChannelSearchPinEdit', { pinId }))
 }
 
 // ── Delete flow ──────────────────────────────────────────────────

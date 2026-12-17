@@ -17,9 +17,9 @@ const toast = useToast()
 
 // A tab of Default merchandising (Search's or Smart Collections'): everything scope-derived is computed.
 // The host leaves the page's own header out and its "Add new rule" calls create().
-defineProps<{ embedded?: boolean }>()
+const props = defineProps<{ embedded?: boolean; scope?: MerchPromoScope }>()
 const scope = computed<MerchPromoScope>(() =>
-  route.meta.merchScope === 'collections' ? 'collections' : 'search',
+  props.scope ?? (route.meta.merchScope === 'collections' ? 'collections' : 'search'),
 )
 const scopeLabel = computed(() => (scope.value === 'collections' ? 'Smart collections' : 'Search results'))
 const termsLabel = computed(() => (scope.value === 'collections' ? 'Collections' : 'Search terms'))

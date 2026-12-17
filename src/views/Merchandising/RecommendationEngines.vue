@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -18,7 +19,7 @@ import {
   type RecommendationEngine,
 } from '@/stores/useMerchandising'
 
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -26,7 +27,7 @@ const search = ref('')
 
 // Channel-scoped editor route — this view only mounts inside the merchandising shell.
 function openEngine(id: string) {
-  router.push({ name: 'MerchandisingChannelEngineEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, engineId: id } })
+  router.push(links.to('MerchandisingChannelEngineEdit', { engineId: id }))
 }
 
 const confirmDelete = ref<RecommendationEngine | null>(null)

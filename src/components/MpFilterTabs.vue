@@ -44,6 +44,13 @@ withDefaults(defineProps<{
 </template>
 
 <style scoped>
+/* The strip keeps its height. v-tabs clips its overflow, so as a flex child of a page that fills
+   the frame it was the one thing free to shrink: a list taller than the frame squeezed it and
+   cut the underline off, then the tabs. */
+.mp-filter-tabs {
+  flex-shrink: 0;
+}
+
 .mp-filter-tabs__tab {
   min-width: 0;
   padding-inline: var(--mp-space-14);

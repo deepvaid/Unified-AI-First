@@ -54,13 +54,14 @@ const clean = (text: string): string => text.trim().toLowerCase().replace(/\s+/g
 /** "Capsules" and "capsule" are one word to a shopper. */
 const stem = (word: string): string => (word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word)
 
-const wordsOf = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{N}+]+/gu) ?? []).map(stem)
+/** The words of a text as search compares them: lower case, "capsules" as "capsule". */
+export const wordsOf = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{N}+]+/gu) ?? []).map(stem)
 
 /** Words a shopper types around what they mean: "something for sleep" is a search for sleep. */
 const FILLER = new Set(['a', 'an', 'and', 'the', 'for', 'to', 'of', 'with', 'in', 'on', 'my', 'me', 'i', 'am', 'is', 'it', 'that', 'some', 'something', 'anything', 'need', 'want', 'help', 'can', 'you', 'do', 'have', 'good', 'best', 'please', 'get'])
 
 /** The words of a query that say what is wanted. A query of filler words alone keeps them all. */
-function meaningWords(query: string): string[] {
+export function meaningWords(query: string): string[] {
   const words = wordsOf(query)
   const meant = words.filter((word) => !FILLER.has(word))
   return meant.length ? meant : words
@@ -89,6 +90,17 @@ function fit(phrase: string[], product: SearchableProduct): number {
     return phrase.filter((word) => words.some((w) => w.startsWith(word))).length / phrase.length
   }
   return (wordsOf(product.name).join(' ') === phrase.join(' ') ? 5 : 1) + parts.reduce((score, [text, weight], i) => score + (i === 0 ? weight * share(text) : share(text) > 0 ? weight : 0), 0)
+}
+
+/**
+ * How well a query, with the words a synonym adds to it, fits a product: what `searchStore`
+ * orders by, and what the admin's Search preview shows as the search score. 0 is not found.
+ */
+export function relevance(query: string, alsoSearched: string[], product: SearchableProduct): number {
+  // What the shopper typed outweighs what a synonym added.
+  const own = fit(meaningWords(clean(query)), product)
+  const widened = Math.max(0, ...alsoSearched.map((term) => fit(wordsOf(term), product)))
+  return own + widened * 0.6
 }
 
 /** Whether `query` is, or holds as whole words, `term`. */
@@ -126,12 +138,7 @@ export function searchStore<T extends SearchableProduct>(query: string, all: T[]
   const products = all.filter((p) => !rules.hiddenProductIds.includes(String(p.id)))
   const alsoSearched = synonymsFor(q, rules.synonyms)
   const scored = products
-    .map((product, index) => {
-      // What the shopper typed outweighs what a synonym added.
-      const own = fit(meaningWords(q), product)
-      const widened = Math.max(0, ...alsoSearched.map((term) => fit(wordsOf(term), product)))
-      return { product, index, score: own + widened * 0.6 }
-    })
+    .map((product, index) => ({ product, index, score: relevance(q, alsoSearched, product) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score || a.index - b.index)
 

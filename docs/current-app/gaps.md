@@ -146,6 +146,12 @@ For LiquidSky, the "Missing components" list is the one to read.
   (General, Search, Collections, Recommendations). Live greys the last three on a store without
   data, so their tables are the replica's own. "Page Redirects", which UAT's menu shows, is left out
   at the product owner's word, with everything else the first wave lacks.
+- **Merchandising's pages are the target app's own screens** (later on 17 Dec 2026, at the product
+  owner's ask: the same Merchandise Cloud in both prototypes). Each `page.vue` under
+  `pages/merchandise/stores/[storeId]/` only imports its view from `src/views/Merchandising/`; the
+  rail stays the first-wave menu, and `shell/MerchShell.vue` gives the screens the store's sales
+  channel and the replica's addresses (`src/composables/useMerchLinks.ts`). Change a screen in the
+  target, never here. `current:check` lets `src/current/` import these views as it does Service's.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`

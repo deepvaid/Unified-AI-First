@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -16,12 +17,13 @@ import {
 } from '@/stores/useMerchandising'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
 // Channel-scoped routes — this editor only mounts inside the merchandising shell.
-const listRoute = computed(() => ({ name: 'MerchandisingChannelDefaults', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelDefaults')))
 
 /* ── Mode: edit existing rule or create a new one ─────────────── */
 const ruleId = computed(() => String(route.params.ruleId))
@@ -134,7 +136,7 @@ function save() {
   if (isNew.value) {
     const created = store.createPinningRule(collectionId.value)
     store.savePinningRule(created.id, { collectionId: collectionId.value, pinnedProductIds: pinnedIds.value })
-    router.replace({ name: 'MerchandisingChannelPinning', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId: created.id } })
+    router.replace(links.to('MerchandisingChannelPinning', { ruleId: created.id }))
   } else if (rule.value) {
     store.savePinningRule(rule.value.id, { collectionId: collectionId.value, pinnedProductIds: pinnedIds.value })
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -14,8 +15,8 @@ const route = useRoute()
 const router = useRouter()
 const salesChannels = useSalesChannelsStore()
 const merchandising = useMerchandisingStore()
-const accountId = computed(() => String(route.params.accountId ?? '2000290'))
-const channelId = computed(() => String(route.params.channelId ?? ''))
+const links = useMerchLinks()
+const { accountId, channelId } = links
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 
 const kpis = computed(() => [
@@ -44,7 +45,7 @@ const dateRange = ref('Last 30 days')
 const DATE_RANGES = ['Last 7 days', 'Last 30 days', 'Last 90 days']
 
 function go(name: string) {
-  router.push({ name, params: { accountId: accountId.value, channelId: channelId.value } })
+  router.push(links.to(name))
 }
 </script>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -15,21 +16,24 @@ import SearchPinning from './SearchPinning.vue'
 import SearchRules from './SearchRules.vue'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 
 // Channel-scoped editor routes — this view only mounts inside the merchandising shell.
 function pinningRoute(ruleId: string) {
-  return { name: 'MerchandisingChannelPinning', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId } }
+  return links.to('MerchandisingChannelPinning', { ruleId })
 }
 
 function ruleRoute(ruleId: string) {
-  return { name: 'MerchandisingChannelRuleEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId } }
+  return links.to('MerchandisingChannelRuleEdit', { ruleId })
 }
 
 // One page for Search and for Smart Collections (route meta `merchScope`): pinning, merchandising
 // rules and promo cards as three tabs. Search's tabs are its own lists, drawn without their headers.
-const scope = computed(() => (route.meta.merchScope === 'search' ? 'search' : 'collections'))
+// A frame with no route meta of its own (the replica at /current) says which with the `scope` prop.
+const props = defineProps<{ scope?: 'search' | 'collections' }>()
+const scope = computed(() => props.scope ?? (route.meta.merchScope === 'search' ? 'search' : 'collections'))
 const inSearch = computed(() => scope.value === 'search')
 const pinCount = computed(() => (inSearch.value ? store.searchPinList.length : store.pinningRuleList.length))
 const ruleCount = computed(() => (inSearch.value ? store.searchRuleList.length : store.merchRuleList.length))
@@ -250,7 +254,7 @@ function performConfirm() {
     </v-card>
 
     <!-- Promo cards tab (both scopes) -->
-    <MerchPromoCards v-else ref="promoCards" embedded />
+    <MerchPromoCards v-else ref="promoCards" embedded :scope="scope" />
 
     <!-- Confirm dialog -->
     <MpConfirmDialog
