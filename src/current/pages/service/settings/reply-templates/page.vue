@@ -45,7 +45,7 @@ function save() {
       <v-btn color="primary" variant="flat" @click="open = true">New Reply Template</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All reply templates" empty-text="No records found">
       <template #item.actions="{ item }">
         <div class="d-flex justify-end">
           <MpRowActionsMenu ariaLabel="Reply template actions" :itemLabel="item.name">

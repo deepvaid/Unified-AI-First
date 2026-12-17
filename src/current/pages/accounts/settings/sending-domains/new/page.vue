@@ -16,7 +16,7 @@ const domain = ref('')
 <template>
   <CurPage title="What's your domain name?" eyebrow="Settings · Sending Domains · New Domain" :back-to="cur(`/accounts/${accountId}/settings/sending-domains`)">
     <MpProgressCard :done="7" :total="16" title="Onboarding: Set up your sending domain" caption="You're completing this task as part of Connect with Your Customers onboarding process" actionLabel="View all tasks" :to="cur(`/accounts/${accountId}/onboarding`)" />
-    <div class="d-flex flex-column ga-4">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
       <p class="text-medium-emphasis">Set up and verify your sending domain for a better sending reputation and higher deliverability. To learn more, see <a class="mp-link" href="#" @click.prevent>Set Up and Manage Sending Domains</a></p>
       <v-text-field v-model="domain" label="Domain Name *"  />
       <MpAlert tone="info" live="off">Sending domain must be verified to send emails.</MpAlert>
@@ -24,6 +24,6 @@ const domain = ref('')
         <v-btn variant="outlined" :to="cur(`/accounts/${accountId}/settings/sending-domains`)">Back</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!domain.trim()">Next</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>

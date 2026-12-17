@@ -114,6 +114,7 @@ const shownItems = computed(() => {
 <style scoped>
 .cur-table__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--mp-space-24);
@@ -124,6 +125,7 @@ const shownItems = computed(() => {
 
 .cur-table__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--mp-space-8);
   margin-inline-start: auto;

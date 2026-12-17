@@ -43,7 +43,7 @@ function save() {
       <v-btn color="primary" variant="flat" @click="open = true">New Type</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All ticket types" empty-text="No records found">
       <template #item.description="{ item }">{{ item.description || '—' }}</template>
       <template #item.actions="{ item }">
         <div class="d-flex justify-end">

@@ -25,7 +25,7 @@ const headers = [
     title="Agent Management"
     :breadcrumb="[{ title: 'Settings', to: cur(`/accounts/${accountId}/settings`) }, { title: 'Agent Management' }]"
   >
-    <CurTable :headers="headers" :items="rows" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All agents" empty-text="No records found">
       <template #item.nickname="{ item }">{{ item.nickname || '—' }}</template>
       <template #item.jobTitle="{ item }">{{ item.jobTitle || '—' }}</template>
       <template #item.phone="{ item }">{{ item.phone || '—' }}</template>

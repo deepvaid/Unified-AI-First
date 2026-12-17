@@ -8,6 +8,8 @@ import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import CurrentAppBar from './CurrentAppBar.vue'
+import SettingsShell from './SettingsShell.vue'
+import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
 import { CURRENT_ACCOUNT_ID } from '../paths'
 
@@ -26,6 +28,20 @@ watch(width, (w, prevW) => {
   if (w < 768 && prevW >= 768) drawer.value = false
   if (w >= 768 && prevW < 768) drawer.value = true
 })
+
+// Beside a second rail (Settings, a web store) or around a builder the sidebar steps back to its
+// icons, as the target's does. Only on the way in and out, so opening it again is respected.
+const shell = computed(() => route.meta.currentShell)
+let railBefore: boolean | null = null
+watch(shell, (now, was) => {
+  if (now && !was) {
+    railBefore = rail.value
+    rail.value = true
+  } else if (!now && was) {
+    if (railBefore === false && width.value >= 1180) rail.value = false
+    railBefore = null
+  }
+}, { immediate: true })
 
 // The live app's chrome: gray sidebar skin, studio shell, rounded content frame. Stamped on the
 // document while the replica is on screen and put back on the way out, so a stored or
@@ -57,7 +73,9 @@ onUnmounted(() => {
   <CurrentAppBar :account-id="accountId" />
   <div class="mp-content-frame">
     <v-container fluid class="mp-main-shell">
-      <router-view />
+      <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>
+      <StoreShell v-else-if="shell === 'store'"><router-view /></StoreShell>
+      <router-view v-else />
     </v-container>
   </div>
 </template>

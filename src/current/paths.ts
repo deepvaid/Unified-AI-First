@@ -20,7 +20,7 @@ export function livePathOf(path: string): string {
 }
 
 /** The target app's account whose web stores the replica's Sales Channels and Dashboard list. */
-const STOREFRONT_ACCOUNT_ID = '2000290'
+export const STOREFRONT_ACCOUNT_ID = '2000290'
 
 /**
  * The one address outside `/current`: a web store's storefront, which the shopper sees. Open store

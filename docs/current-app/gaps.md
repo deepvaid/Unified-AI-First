@@ -36,8 +36,9 @@ For LiquidSky, the "Missing components" list is the one to read.
   for future Maropost, not a free canvas), so the replica draws its tiles as buttons and its arrows as
   SVG on tokens (`docs/current-app/specs/journey-builder.md`).
 - **Emoji picker.** Subject and preheader fields (the email campaign wizard, the A/B wizard, the
-  journey's Send Email) carry a smiley button that opens an emoji picker. The design system has none,
-  so the replica's smiley buttons open nothing.
+  journey's Send Email) carry a smiley button that opens an emoji picker. The design system has none:
+  both campaign wizards open a list of eighteen (`campaigns/new/email/EmojiButton.vue`), and the
+  journey's smiley opens nothing.
 
 ## Not captured (live, 15 Dec 2026, account 2002172)
 
@@ -98,11 +99,16 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **More stores than live's account has.** Sales Channels and the Commerce dashboard's store picker
   list seven web stores (`src/current/kit/stores.ts`: the target app's demo stores Vitaheal,
   Northfold, Torqline, Lumos Home, Aurora Outdoor, Daybloom, Hallonvik) besides the account's POS;
-  live's account 2002172 has POS only. Their rows and Open store open the store's storefront in the
-  target app, in a new tab (`paths.ts` `storefrontUrl`, the one address outside `/current`). Live's
-  page for editing a web store (the store builder) is **not rebuilt**: a web store's row offers
-  Open store only. The Commerce dashboard's figures for those stores are drawn from a profile each,
+  live's account 2002172 has POS only. A row opens the store's own pages
+  (`specs/store-admin.md`); Open store opens its storefront in the target app, in a new tab
+  (`paths.ts` `storefrontUrl`, the one address outside `/current`). The Commerce dashboard's figures for those stores are drawn from a profile each,
   not from orders.
+- **Settings, a store's pages, the theme builder and both campaign wizards are in the target look**
+  (product owner's ask, 17 Dec 2026): the Settings rail, the store rail, the target's builder frame
+  and its wizard frame. Live's controls and wording, with nothing live lacks; what differs is in
+  `specs/settings.md`, `store-admin.md`, `theme-builder.md`, `email-campaign-wizard.md` and
+  `ab-campaign-wizard.md`. Not rebuilt: a store's setup progress page, Edit Code, Checkout Builder,
+  five of six integrations, and twenty of the builder's twenty-four page types.
 - **Contact Search lists the top seven contacts** under its field (live: the field alone), and the
   first seven rows of All Contacts are full records with order histories (product owner's ask).
 - "DaVinci AI" is a label row live; in the replica it highlights on hover but goes nowhere.

@@ -2,7 +2,7 @@
 // Sales Channels — live /commerce/:accountId/sales-channel (docs/current-app/specs/sales-channels.md),
 // in the target app's list look: eyebrow, title and subtitle, New Sales Channel and one table card
 // with its title and record count (no tabs or search: live has none). The account's web stores
-// (kit/stores.ts) open their storefront in a new tab; POS opens its settings.
+// (kit/stores.ts) open their own admin, as live's do; Open store shows the storefront. POS opens its settings.
 import { useRoute } from 'vue-router'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -29,9 +29,8 @@ const headers = [
 ]
 const sortBy = [{ key: 'added', order: 'desc' as const }]
 
-/** A web store's row opens its storefront; POS opens its settings. */
-const link = (row: ChannelRow) =>
-  row.channelId ? { href: storefrontUrl(row.channelId), target: '_blank', rel: 'noopener' } : { to: c(`/pos/${row.id}/general`) }
+/** A web store's row opens its admin on General, as live's does (pages/commerce/stores/); POS opens its settings. */
+const link = (row: ChannelRow) => c(row.channelId ? `/stores/${row.store}/settings/general` : `/pos/${row.id}/general`)
 </script>
 
 <template>
@@ -48,12 +47,10 @@ const link = (row: ChannelRow) =>
       empty-text="No records found"
     >
       <template #item.store="{ item }">
-        <component :is="item.channelId ? 'a' : 'router-link'" class="mp-link" v-bind="link(item)">#{{ item.store }}</component>
+        <router-link class="mp-link" :to="link(item)">#{{ item.store }}</router-link>
       </template>
       <template #item.title="{ item }">
-        <component :is="item.channelId ? 'a' : 'router-link'" class="mp-link d-inline-flex align-center ga-1" v-bind="link(item)">
-          {{ item.title }}<v-icon v-if="item.channelId" icon="arrow-up-right" size="14" aria-label="opens in a new tab" />
-        </component>
+        <router-link class="mp-link" :to="link(item)">{{ item.title }}</router-link>
       </template>
       <template #item.type="{ item }"><MpStatusChip :status="item.type" type="general" size="sm" variant="outlined" /></template>
       <template #item.description="{ item }"><span class="cur-channel-description">{{ item.description }}</span></template>
@@ -62,8 +59,8 @@ const link = (row: ChannelRow) =>
       <template #item.actions="{ item }">
         <div class="d-flex justify-end">
           <MpRowActionsMenu ariaLabel="Sales channel actions" :itemLabel="item.title">
+            <MpMenuItem title="Edit" icon="pencil" :to="link(item)" />
             <MpMenuItem v-if="item.channelId" title="Open store" icon="arrow-up-right" :href="storefrontUrl(item.channelId)" target="_blank" rel="noopener" />
-            <MpMenuItem v-else title="Edit" icon="pencil" :to="c(`/pos/${item.id}/general`)" />
           </MpRowActionsMenu>
         </div>
       </template>
