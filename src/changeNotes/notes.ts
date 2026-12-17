@@ -31,6 +31,27 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'MerchandisingHome' },
   },
   {
+    id: 'merchandising-colour-mapping',
+    date: '2026-12-17',
+    title: 'Colour mapping in Merchandising',
+    body: 'A store’s Merchandising now has Colour mapping under Channel setup: the colour names its products use, gathered into groups the colour filter shows as one swatch each, with a hex colour or a pattern image. It starts from the groups the colour names suggest, and any colour can be moved between groups.',
+    area: 'Commerce',
+  },
+  {
+    id: 'merchandising-filters',
+    date: '2026-12-17',
+    title: 'Filters in Merchandising',
+    body: 'A store’s Merchandising now has Filters under Channel setup: the filters shoppers use in search results and smart collections, with how many products and values each has, read from the store’s own products. Filters can be renamed, shown or hidden, reordered, drawn as checkboxes, a range or colour swatches, and made from a product tag prefix.',
+    area: 'Commerce',
+  },
+  {
+    id: 'merchandising-promo-card-campaigns',
+    date: '2026-12-17',
+    title: 'Promo cards hold their cards, pick collections and can be edited',
+    body: 'A promo card in Merchandising is now a campaign: a title, the search terms or collections it shows for, and one or more cards, each an image with a link at a position in the results. Collections are picked from the store’s own, and a campaign opens again for editing. Banners pick collections the same way.',
+    area: 'Commerce',
+  },
+  {
     id: 'current-app-dashboards',
     date: '2026-12-16',
     title: 'The current app’s Dashboard: four dashboards in the new look',

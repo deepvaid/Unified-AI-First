@@ -14,6 +14,10 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { BRANDS, CATALOGUE, CATEGORIES } from '@/business/catalogue'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
+import { optionKind } from '@/storefront/variants'
+import type { PromoCardItem } from '@/merchandising/promoCards'
+import { filterGroups, moveFilter, settingOf, type FilterSetting } from '@/merchandising/filters'
+import { defaultColorGroups, productColors, type ColorGroup } from '@/merchandising/colorMapping'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -86,6 +90,9 @@ export interface MerchProduct {
   brand: string
   color: string
   size: string
+  /** Every colour and size the product comes in, read from its variant options. Absent: `color` / `size`. */
+  colors?: string[]
+  sizes?: string[]
   category: string
   tags: string[]
   popularity: number
@@ -205,6 +212,8 @@ export interface PromoCard {
   imageLabel: string
   /** Search terms (or collections) that trigger the card (Findify wizard step 2). */
   terms: string[]
+  /** The campaign's cards (Findify's "Manage promo cards"). Absent on a campaign saved before cards: read it with promoCardItems(). */
+  cards?: PromoCardItem[]
   status: 'active' | 'inactive'
   updatedAt: string
 }
@@ -788,6 +797,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
         brand: product.vendor,
         color: '',
         size: '',
+        colors: optionValuesOfKind(product.detail?.options, 'color'),
+        sizes: optionValuesOfKind(product.detail?.options, 'size'),
         category: product.collections[0] ?? product.category,
         tags: [...product.collections],
         // The store's own order stands for popularity, and a later product has a higher number.
@@ -795,6 +806,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
         createdAt: String(product.id).padStart(10, '0'),
       }
     })
+  }
+
+  /** The values of a product's colour (or size) options, for the Filters and Colour mapping pages. */
+  function optionValuesOfKind(options: { name: string; values: string[]; display?: 'buttons' | 'swatches'; swatches?: Record<string, string> }[] | undefined, kind: 'color' | 'size'): string[] {
+    return (options ?? []).filter((option) => optionKind(option) === kind).flatMap((option) => option.values)
   }
 
   /* — Internal state (all channels) — */
@@ -813,6 +829,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allBlacklistTerms = ref<BlacklistTerm[]>([...blacklistTerms])
   const allBlacklistedProducts = ref<BlacklistedProduct[]>([...blacklistedProducts])
   const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
+  const allFilterSettings = ref<FilterSetting[]>([])
+  const allColorGroups = ref<ColorGroup[]>([])
 
   /* — Channel-scoped views (names kept stable for consumers) — */
 
@@ -831,6 +849,22 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const blacklistTermList = channelView(allBlacklistTerms)
   const blacklistedProductList = channelView(allBlacklistedProducts)
   const campaignList = channelView(allCampaigns)
+
+  /** Collections a promo card can show in: the smart collections, and a store's own Commerce collections. */
+  const collectionNames = computed(() => [...new Set([
+    ...collectionList.value.map((c) => c.name),
+    ...(ownData.value ? merchProductList.value.flatMap((p) => p.tags) : []),
+  ])])
+
+  // Filters and colour groups are the store's own: never borrowed from another channel.
+  const ownRows = <T extends { channelId: string }>(rows: Ref<T[]>) => rows.value.filter((row) => row.channelId === seedChannelId())
+  const filterGroupList = computed(() => filterGroups(merchProductList.value, ownRows(allFilterSettings)))
+  const productColorList = computed(() => productColors(merchProductList.value))
+  /** The store's colour groups; until one is saved, the groups its colour names suggest. */
+  const colorGroupList = computed(() => {
+    const saved = ownRows(allColorGroups)
+    return saved.length > 0 ? saved : defaultColorGroups(productColorList.value, seedChannelId())
+  })
 
   const analytics = computed<MerchAnalytics>(() =>
     !activeChannelId.value || activeChannelId.value === DEFAULT_CHANNEL_ID
@@ -978,6 +1012,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     promoCards: demoRows(allPromoCards),
     blacklistTerms: demoRows(allBlacklistTerms),
     blacklistedProducts: demoRows(allBlacklistedProducts),
+    filterSettings: demoRows(allFilterSettings),
+    colorGroups: demoRows(allColorGroups),
   }
 
   /** What a store's lists start from: the search rules and engines of the theme it runs now (none for a blank store). */
@@ -1504,19 +1540,89 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     if (row) row.status = row.status === 'active' ? 'inactive' : 'active'
   }
 
-  function createPromoCard(payload: { scope: MerchPromoScope; title: string; imageLabel: string; terms: string[] }): PromoCard {
+  function createPromoCard(payload: { scope: MerchPromoScope; title: string; terms: string[]; cards: PromoCardItem[] }): PromoCard {
     const card: PromoCard = {
       id: `promo${Date.now()}`,
       channelId: seedChannelId(),
       scope: payload.scope,
       title: payload.title,
-      imageLabel: payload.imageLabel,
+      imageLabel: payload.cards[0]?.label ?? '',
       terms: [...payload.terms],
+      cards: payload.cards.map((c) => ({ ...c })),
       status: 'active',
       updatedAt: todayLabel(),
     }
     allPromoCards.value.unshift(card)
     return card
+  }
+
+  function savePromoCard(id: string, payload: { title: string; terms: string[]; cards: PromoCardItem[] }) {
+    const row = allPromoCards.value.find((c) => c.id === id)
+    if (!row) return
+    row.title = payload.title
+    row.terms = [...payload.terms]
+    row.cards = payload.cards.map((c) => ({ ...c }))
+    row.imageLabel = payload.cards[0]?.label ?? row.imageLabel
+    row.updatedAt = todayLabel()
+  }
+
+  /* — Filters — */
+
+  /** Keeps every filter's setting at its place in `order`, so a move or a change sticks. */
+  function keepFilters(order: string[], patch: (setting: FilterSetting) => FilterSetting = (s) => s) {
+    const channelId = seedChannelId()
+    const settings = filterGroupList.value.map((group) => patch({ ...settingOf(group, channelId), position: order.indexOf(group.id) }))
+    allFilterSettings.value = [...allFilterSettings.value.filter((s) => s.channelId !== channelId), ...settings]
+  }
+  const filterOrder = () => filterGroupList.value.map((g) => g.id)
+
+  function saveFilter(id: string, patch: Pick<FilterSetting, 'label' | 'display' | 'searchable' | 'enabled'>) {
+    keepFilters(filterOrder(), (s) => (s.id === id ? { ...s, ...patch } : s))
+  }
+
+  function toggleFilter(id: string) {
+    keepFilters(filterOrder(), (s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+  }
+
+  function moveFilterBy(id: string, by: -1 | 1) {
+    keepFilters(moveFilter(filterOrder(), id, by))
+  }
+
+  function createFilter(payload: { tagPrefix: string; internalName: string; label: string }) {
+    keepFilters(filterOrder())
+    allFilterSettings.value.push({
+      id: `tag-${payload.internalName}`, channelId: seedChannelId(), source: 'tag-prefix',
+      internalName: payload.internalName, label: payload.label, tagPrefix: payload.tagPrefix,
+      enabled: true, position: filterGroupList.value.length, display: 'checkbox', searchable: false,
+    })
+  }
+
+  function deleteFilter(id: string) {
+    allFilterSettings.value = allFilterSettings.value.filter((s) => !(s.channelId === seedChannelId() && s.id === id))
+  }
+
+  /* — Colour mapping — */
+
+  /** Saves the groups as they are shown, the suggested ones included, then changes them. */
+  function keepColorGroups(change: (groups: ColorGroup[]) => ColorGroup[]) {
+    const channelId = seedChannelId()
+    allColorGroups.value = [...allColorGroups.value.filter((g) => g.channelId !== channelId), ...change(colorGroupList.value.map((g) => ({ ...g, colors: [...g.colors] })))]
+  }
+
+  /** Puts a group in place; its colours leave any other group. */
+  function saveColorGroup(group: Omit<ColorGroup, 'channelId'>) {
+    const saved: ColorGroup = { ...group, channelId: seedChannelId(), colors: [...group.colors] }
+    keepColorGroups((groups) => {
+      const others = groups
+        .filter((g) => g.id !== saved.id)
+        .map((g) => ({ ...g, colors: g.colors.filter((c) => !saved.colors.some((s) => s.toLowerCase() === c.toLowerCase())) }))
+      const at = groups.findIndex((g) => g.id === saved.id)
+      return at < 0 ? [...others, saved] : [...others.slice(0, at), saved, ...others.slice(at)]
+    })
+  }
+
+  function deleteColorGroup(id: string) {
+    keepColorGroups((groups) => groups.filter((g) => g.id !== id))
   }
 
   function deletePromoCard(id: string) {
@@ -1588,6 +1694,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     deleteCampaignRule,
     searchRuleList,
     promoCardList,
+    collectionNames,
+    filterGroupList,
+    productColorList,
+    colorGroupList,
     blacklistTermList,
     blacklistedProductList,
     analytics,
@@ -1644,6 +1754,14 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     toggleSearchRuleStatus,
     togglePromoCard,
     createPromoCard,
+    savePromoCard,
+    saveFilter,
+    toggleFilter,
+    moveFilterBy,
+    createFilter,
+    deleteFilter,
+    saveColorGroup,
+    deleteColorGroup,
     deletePromoCard,
     createBlacklistTerm,
     deleteBlacklistTerm,

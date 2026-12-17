@@ -5,9 +5,11 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpFormSection from '@/components/MpFormSection.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useMerchandisingStore, type MerchPromoScope, type PromoCard } from '@/stores/useMerchandising'
+import { blankPromoItem, promoCardItems, promoFormError, type PromoCardItem } from '@/merchandising/promoCards'
 
 const route = useRoute()
 const store = useMerchandisingStore()
@@ -23,32 +25,59 @@ const scopeLabel = computed(() => (scope.value === 'collections' ? 'Smart collec
 const termsLabel = computed(() => (scope.value === 'collections' ? 'Collections' : 'Search terms'))
 const termsHint = computed(() =>
   scope.value === 'collections'
-    ? 'Collections where this card appears — press Enter to add'
-    : 'Search terms that trigger this card — press Enter to add',
+    ? 'The collections whose pages show the cards.'
+    : 'Searches that show the cards. Press Enter after each term.',
 )
 
 const cards = computed(() => store.promoCardList.filter((c) => c.scope === scope.value))
 
-/* — Create drawer — */
+/* — Create / edit drawer — */
+// A campaign is its title, where it shows (search terms or collections) and its cards, as in
+// Findify's create promo campaign. The collections are picked from the store's own.
 const drawer = ref(false)
-const form = ref<{ title: string; imageLabel: string; terms: string[] }>({ title: '', imageLabel: '', terms: [] })
-const canSave = computed(() => form.value.title.trim() !== '' && form.value.imageLabel.trim() !== '')
+const editingId = ref<string | null>(null)
+const form = ref<{ title: string; terms: string[]; cards: PromoCardItem[] }>({ title: '', terms: [], cards: [] })
+const formError = computed(() => promoFormError(form.value))
+
+let itemSeq = 0
+const newItem = (position: number) => blankPromoItem(`item${Date.now()}-${++itemSeq}`, position)
 
 function openCreate() {
-  form.value = { title: '', imageLabel: '', terms: [] }
+  editingId.value = null
+  form.value = { title: '', terms: [], cards: [newItem(1)] }
   drawer.value = true
 }
 
+function openEdit(card: PromoCard) {
+  editingId.value = card.id
+  form.value = { title: card.title, terms: [...card.terms], cards: promoCardItems(card).map((c) => ({ ...c })) }
+  drawer.value = true
+}
+
+function addItem() {
+  const last = form.value.cards[form.value.cards.length - 1]
+  form.value.cards.push(newItem((last?.position ?? 0) + 1))
+}
+
+function removeItem(id: string) {
+  form.value.cards = form.value.cards.filter((c) => c.id !== id)
+}
+
 function save() {
-  if (!canSave.value) return
-  store.createPromoCard({
-    scope: scope.value,
+  if (formError.value) return
+  const payload = {
     title: form.value.title.trim(),
-    imageLabel: form.value.imageLabel.trim(),
     terms: form.value.terms,
-  })
+    cards: form.value.cards.map((c) => ({ ...c, label: c.label.trim(), imageUrl: c.imageUrl.trim(), linkUrl: c.linkUrl.trim() })),
+  }
+  if (editingId.value) {
+    store.savePromoCard(editingId.value, payload)
+    toast.info('Promo card saved')
+  } else {
+    store.createPromoCard({ scope: scope.value, ...payload })
+    toast.info('Promo card created')
+  }
   drawer.value = false
-  toast.info('Promo card created')
 }
 
 /* — Delete — */
@@ -97,13 +126,22 @@ defineExpose({ create: openCreate })
 
     <div v-else class="promo-grid">
       <v-card v-for="card in cards" :key="card.id" flat border rounded="lg" class="promo-card">
-        <div class="promo-card__art">
+        <v-img
+          v-if="promoCardItems(card)[0]!.imageUrl"
+          :src="promoCardItems(card)[0]!.imageUrl"
+          :alt="promoCardItems(card)[0]!.label"
+          :aspect-ratio="4 / 3"
+          cover
+        />
+        <div v-else class="promo-card__art">
           <v-icon size="22" color="primary">tags</v-icon>
-          <span class="text-caption font-weight-medium text-primary text-center px-3">{{ card.imageLabel }}</span>
+          <span class="text-caption font-weight-medium text-primary text-center px-3">{{ promoCardItems(card)[0]!.label }}</span>
         </div>
         <div class="pa-4">
           <div class="text-body-2 font-weight-bold text-truncate" :title="card.title">{{ card.title }}</div>
-          <div class="text-caption text-medium-emphasis mt-1">Updated {{ card.updatedAt }}</div>
+          <div class="text-caption text-medium-emphasis mt-1">
+            {{ promoCardItems(card).length }} {{ promoCardItems(card).length === 1 ? 'card' : 'cards' }} · Updated {{ card.updatedAt }}
+          </div>
           <!-- Card-row switch: `hide-details` is deliberate so the row stays one line tall. -->
           <div class="d-flex align-center mt-3">
             <v-switch
@@ -122,6 +160,14 @@ defineExpose({ create: openCreate })
             </span>
             <v-spacer />
             <v-btn
+              icon="pencil"
+              variant="text"
+              size="x-small"
+              class="text-medium-emphasis"
+              :aria-label="`Edit ${card.title}`"
+              @click="openEdit(card)"
+            />
+            <v-btn
               icon="trash-2"
               variant="text"
               size="x-small"
@@ -134,36 +180,96 @@ defineExpose({ create: openCreate })
       </v-card>
     </div>
 
-    <MpDrawerWrapper v-model="drawer" title="Create promo card" :subtitle="`Shown in ${scopeLabel.toLowerCase()}`">
+    <MpDrawerWrapper
+      v-model="drawer"
+      :title="editingId ? 'Edit promo card' : 'Create promo card'"
+      :subtitle="`Shown in ${scopeLabel.toLowerCase()}`"
+      size="lg"
+    >
+      <MpFormSection title="Campaign" />
       <MpFormGrid>
         <v-text-field
           v-model="form.title"
           label="Title *"
           placeholder="e.g. Summer sale — up to 40% off"
         />
-        <v-text-field
-          v-model="form.imageLabel"
-          label="Image label *"
-          placeholder="Describes the card artwork"
-          :hint="store.ownData ? 'A short name for the artwork, shown in this list' : 'Describes the artwork for screen readers'"
-          persistent-hint
-        />
-        <v-combobox
+      </MpFormGrid>
+
+      <MpFormSection title="Where it shows" :description="termsHint" />
+      <MpFormGrid>
+        <v-autocomplete
+          v-if="scope === 'collections'"
           v-model="form.terms"
           :label="termsLabel"
-          :hint="termsHint"
-          persistent-hint
+          :items="store.collectionNames"
+          placeholder="Choose collections"
+          no-data-text="This store has no collections yet"
           multiple
           chips
           closable-chips
         />
-        <div class="text-caption text-medium-emphasis">
-          Placement: {{ scopeLabel }} — preset from the current section.
-        </div>
+        <v-combobox
+          v-else
+          v-model="form.terms"
+          :label="termsLabel"
+          placeholder="e.g. sale"
+          multiple
+          chips
+          closable-chips
+        />
       </MpFormGrid>
+
+      <MpFormSection title="Cards" description="Each card is an image with a link, placed among the results at its position." />
+      <v-card
+        v-for="(item, i) in form.cards"
+        :key="item.id"
+        flat
+        border
+        rounded="lg"
+        class="mp-card-inset mp-card-inset--compact"
+      >
+        <div class="d-flex align-center justify-space-between mb-3">
+          <h4 class="text-body-2 font-weight-bold mb-0">Card {{ i + 1 }}</h4>
+          <v-btn
+            icon="trash-2"
+            variant="text"
+            size="small"
+            :disabled="form.cards.length === 1"
+            :aria-label="`Remove card ${i + 1}`"
+            @click="removeItem(item.id)"
+          />
+        </div>
+        <MpFormGrid :cols="2">
+          <v-text-field
+            v-model="item.label"
+            class="mp-form-grid__full"
+            label="Image label *"
+            placeholder="e.g. Model in the summer dress"
+            hint="What the artwork shows, for screen readers"
+            persistent-hint
+          />
+          <v-text-field v-model="item.imageUrl" label="Image URL" placeholder="https://…/promo.jpg" />
+          <v-text-field v-model="item.linkUrl" label="Link" placeholder="/collections/summer-sale" />
+          <v-text-field
+            v-model.number="item.position"
+            label="Position *"
+            type="number"
+            min="1"
+            hint="1 is the first place in the results"
+            persistent-hint
+          />
+        </MpFormGrid>
+      </v-card>
+      <div>
+        <v-btn variant="tonal" class="text-none" prepend-icon="plus" @click="addItem">Add promo card</v-btn>
+      </div>
+
+      <template #footerStart>
+        <span v-if="formError" class="text-caption text-medium-emphasis">{{ formError }}</span>
+      </template>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :disabled="!!formError" @click="save">Save</v-btn>
       </template>
     </MpDrawerWrapper>
 

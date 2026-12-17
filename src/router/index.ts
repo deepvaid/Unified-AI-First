@@ -211,6 +211,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'setup/product-sync', name: 'MerchandisingChannelProductSync', component: () => import('@/views/Merchandising/MerchProductSync.vue') },
       { path: 'setup/integrations', name: 'MerchandisingChannelIntegrations', component: () => import('@/views/Merchandising/MerchIntegrationsPage.vue') },
       { path: 'setup/fields', name: 'MerchandisingChannelFields', component: () => import('@/views/Merchandising/FieldTransformations.vue') },
+      { path: 'setup/filters', name: 'MerchandisingChannelFilters', component: () => import('@/views/Merchandising/MerchFilters.vue') },
+      { path: 'setup/colour-mapping', name: 'MerchandisingChannelColorMapping', component: () => import('@/views/Merchandising/MerchColorMapping.vue') },
       { path: ':pathMatch(.*)*', redirect: { name: 'MerchandisingChannelOverview' } },
     ],
   },
