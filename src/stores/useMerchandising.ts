@@ -209,19 +209,6 @@ export interface PromoCard {
   updatedAt: string
 }
 
-export interface MerchBanner {
-  id: string
-  channelId: string
-  scope: MerchPromoScope
-  title: string
-  imageLabel: string
-  targetUrl: string
-  /** Search terms (or collections) that trigger the banner (Findify wizard step). */
-  terms: string[]
-  status: 'active' | 'inactive'
-  updatedAt: string
-}
-
 export type BlacklistLogic = 'exact' | 'contains'
 
 export interface BlacklistTerm {
@@ -495,7 +482,7 @@ const fashionFieldTransformations: FieldTransformation[] = withChannel<FieldTran
   { id: 'fft2', name: 'Size normalization', inputField: 'Size', outputField: null, ruleType: 'value_transformation', translations: ['EN'], status: 'inactive', updatedAt: 'Apr 28, 2026' },
 ])
 
-/* New entity seeds (search pins, promos, banners, blacklists, sync) */
+/* New entity seeds (search pins, promos, blacklists, sync) */
 
 const searchPins: SearchPin[] = [
   { id: 'sp1', channelId: DEFAULT_CHANNEL_ID, query: 'helmet', pinnedProductIds: ['p11', 'p13'], updatedAt: 'May 16, 2026' },
@@ -528,12 +515,6 @@ const promoCards: PromoCard[] = [
   { id: 'promo2', channelId: DEFAULT_CHANNEL_ID, scope: 'collections', title: 'New e-bike range', imageLabel: 'E-bike street shot', terms: ['collections/new-arrivals'], status: 'inactive', updatedAt: 'Apr 29, 2026' },
   { id: 'promo3', channelId: FASHION_CHANNEL_ID, scope: 'search', title: 'New season edit', imageLabel: 'Runway lookbook card', terms: ['new', 'dress'], status: 'active', updatedAt: 'May 18, 2026' },
   { id: 'promo4', channelId: FASHION_CHANNEL_ID, scope: 'collections', title: 'Outerwear event — 20% off', imageLabel: 'Trench coat street style', terms: ['collections/outerwear'], status: 'active', updatedAt: 'May 6, 2026' },
-]
-
-const merchBanners: MerchBanner[] = [
-  { id: 'bn1', channelId: DEFAULT_CHANNEL_ID, scope: 'search', title: 'Free shipping over $150', imageLabel: 'Free shipping ribbon', targetUrl: 'https://MyDemostore.com/pages/shipping', terms: ['shipping', 'delivery'], status: 'active', updatedAt: 'May 12, 2026' },
-  { id: 'bn2', channelId: DEFAULT_CHANNEL_ID, scope: 'collections', title: 'Members get early access', imageLabel: 'Loyalty banner', targetUrl: 'https://MyDemostore.com/pages/rewards', terms: ['collections/sale'], status: 'inactive', updatedAt: 'Apr 24, 2026' },
-  { id: 'bn3', channelId: FASHION_CHANNEL_ID, scope: 'search', title: 'Spring lookbook is live', imageLabel: 'Spring lookbook banner', targetUrl: 'https://fashionboutique.com/pages/lookbook', terms: ['spring', 'lookbook'], status: 'active', updatedAt: 'May 15, 2026' },
 ]
 
 const blacklistTerms: BlacklistTerm[] = [
@@ -829,7 +810,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allSearchPins = ref<SearchPin[]>(searchPins.map((p) => ({ ...p, pinnedProductIds: [...p.pinnedProductIds] })))
   const allSearchRules = ref<SearchRule[]>(searchRules.map((r) => ({ ...r, terms: [...r.terms], conditions: r.conditions.map((c) => ({ ...c, values: [...c.values] })) })))
   const allPromoCards = ref<PromoCard[]>([...promoCards])
-  const allBanners = ref<MerchBanner[]>([...merchBanners])
   const allBlacklistTerms = ref<BlacklistTerm[]>([...blacklistTerms])
   const allBlacklistedProducts = ref<BlacklistedProduct[]>([...blacklistedProducts])
   const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
@@ -848,7 +828,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const searchPinList = channelView(allSearchPins)
   const searchRuleList = channelView(allSearchRules)
   const promoCardList = channelView(allPromoCards)
-  const bannerList = channelView(allBanners)
   const blacklistTermList = channelView(allBlacklistTerms)
   const blacklistedProductList = channelView(allBlacklistedProducts)
   const campaignList = channelView(allCampaigns)
@@ -997,7 +976,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     fields: demoRows(allFields),
     searchRules: demoRows(allSearchRules),
     promoCards: demoRows(allPromoCards),
-    banners: demoRows(allBanners),
     blacklistTerms: demoRows(allBlacklistTerms),
     blacklistedProducts: demoRows(allBlacklistedProducts),
   }
@@ -1545,33 +1523,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     allPromoCards.value = allPromoCards.value.filter((c) => c.id !== id)
   }
 
-  /* — Banners — */
-
-  function toggleBanner(id: string) {
-    const row = allBanners.value.find((b) => b.id === id)
-    if (row) row.status = row.status === 'active' ? 'inactive' : 'active'
-  }
-
-  function createBanner(payload: { scope: MerchPromoScope; title: string; imageLabel: string; targetUrl: string; terms: string[] }): MerchBanner {
-    const banner: MerchBanner = {
-      id: `bn${Date.now()}`,
-      channelId: seedChannelId(),
-      scope: payload.scope,
-      title: payload.title,
-      imageLabel: payload.imageLabel,
-      targetUrl: payload.targetUrl,
-      terms: [...payload.terms],
-      status: 'active',
-      updatedAt: todayLabel(),
-    }
-    allBanners.value.unshift(banner)
-    return banner
-  }
-
-  function deleteBanner(id: string) {
-    allBanners.value = allBanners.value.filter((b) => b.id !== id)
-  }
-
   /* — Search blacklists — */
 
   function createBlacklistTerm(payload: { logic: BlacklistLogic; term: string }): BlacklistTerm {
@@ -1637,7 +1588,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     deleteCampaignRule,
     searchRuleList,
     promoCardList,
-    bannerList,
     blacklistTermList,
     blacklistedProductList,
     analytics,
@@ -1695,9 +1645,6 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     togglePromoCard,
     createPromoCard,
     deletePromoCard,
-    toggleBanner,
-    createBanner,
-    deleteBanner,
     createBlacklistTerm,
     deleteBlacklistTerm,
     toggleBlacklistedProduct,

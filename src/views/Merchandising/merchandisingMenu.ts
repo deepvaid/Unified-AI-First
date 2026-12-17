@@ -36,7 +36,7 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
         { slug: 'search-preview', label: 'Search preview', icon: 'scan-search', to: route('MerchandisingChannelSearchPreview', accountId, channelId), match: ['MerchandisingChannelSearchPreview'] },
         { slug: 'search-synonyms', label: 'Synonyms', icon: 'repeat', to: route('MerchandisingChannelSynonyms', accountId, channelId), match: ['MerchandisingChannelSynonyms'] },
         // Below: not in the new Merchandising UI's first wave. They stay here, on the target.
-        { slug: 'search-banners', label: 'Banners', icon: 'image', to: route('MerchandisingChannelSearchBanners', accountId, channelId), match: ['MerchandisingChannelSearchBanners'] },
+        // (Banners are gone from both groups: the feature is being retired.)
         { slug: 'search-blacklisting', label: 'Blacklisting', icon: 'ban', to: route('MerchandisingChannelBlacklisting', accountId, channelId), match: ['MerchandisingChannelBlacklisting'] },
         { slug: 'search-redirects', label: 'Redirects', icon: 'corner-up-right', to: route('MerchandisingChannelRedirects', accountId, channelId), match: ['MerchandisingChannelRedirects'] },
         { slug: 'search-content', label: 'Content', icon: 'file-text', to: route('MerchandisingChannelContent', accountId, channelId), match: ['MerchandisingChannelContent'] },
@@ -48,7 +48,6 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
         { slug: 'collections', label: 'Collections', icon: 'layers', to: route('MerchandisingChannelCollections', accountId, channelId), match: ['MerchandisingChannelCollections', 'MerchandisingChannelCollectionEdit'] },
         { slug: 'collection-merchandising', label: 'Default merchandising', icon: 'pin', to: route('MerchandisingChannelDefaults', accountId, channelId), match: ['MerchandisingChannelDefaults', 'MerchandisingChannelPinning', 'MerchandisingChannelRuleEdit'] },
         { slug: 'collection-campaigns', label: 'Collection campaigns', icon: 'calendar-range', to: route('MerchandisingChannelCampaigns', accountId, channelId), match: ['MerchandisingChannelCampaigns', 'MerchandisingChannelCampaignEdit'] },
-        { slug: 'collection-banners', label: 'Banners', icon: 'image', to: route('MerchandisingChannelCollectionBanners', accountId, channelId), match: ['MerchandisingChannelCollectionBanners'] },
       ],
     },
     {

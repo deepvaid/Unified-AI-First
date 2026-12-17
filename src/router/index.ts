@@ -184,7 +184,6 @@ const routes: RouteRecordRaw[] = [
       { path: 'search/pinning/:pinId', name: 'MerchandisingChannelSearchPinEdit', component: () => import('@/views/Merchandising/SearchPinningEditor.vue') },
       { path: 'search/rules', name: 'MerchandisingChannelSearchRules', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'rules' } }) },
       { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'promo' } }) },
-      { path: 'search/banners', name: 'MerchandisingChannelSearchBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'search' } },
       { path: 'search/blacklisting', name: 'MerchandisingChannelBlacklisting', component: () => import('@/views/Merchandising/SearchBlacklisting.vue') },
       { path: 'search/synonyms', name: 'MerchandisingChannelSynonyms', component: () => import('@/views/Merchandising/Synonyms.vue') },
       { path: 'search/redirects', name: 'MerchandisingChannelRedirects', component: () => import('@/views/Merchandising/PageRedirects.vue') },
@@ -198,7 +197,6 @@ const routes: RouteRecordRaw[] = [
       { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', redirect: to => ({ name: 'MerchandisingChannelDefaults', params: to.params, query: { tab: 'promo' } }) },
       { path: 'smart-collections/campaigns', name: 'MerchandisingChannelCampaigns', component: () => import('@/views/Merchandising/CollectionCampaigns.vue') },
       { path: 'smart-collections/campaigns/:campaignId', name: 'MerchandisingChannelCampaignEdit', component: () => import('@/views/Merchandising/CollectionCampaignEditor.vue') },
-      { path: 'smart-collections/banners', name: 'MerchandisingChannelCollectionBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'collections' } },
       // Recommendations
       { path: 'recommendations/:engineId', name: 'MerchandisingChannelEngineEdit', component: () => import('@/views/Merchandising/EngineEditor.vue'), meta: { wizardFlush: true } },
       { path: 'recommendations', name: 'MerchandisingChannelRecommendations', component: () => import('@/views/Merchandising/RecommendationEngines.vue') },
