@@ -606,8 +606,14 @@ router.beforeEach((to) => {
 })
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
-router.afterEach((to) => {
-  setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+// A replica screen's route name is its address (`cur:…`): its fallback is its menu title, and a
+// change of query alone (a tab, a selected ticket) keeps the title the page's heading set.
+router.afterEach((to, from) => {
+  if (to.meta.current) {
+    if (to.path !== from.path) setPageTitle(to.meta.current.title)
+  } else {
+    setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+  }
   // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
   if (!to.meta.fullPage) markDashboardTipSeen()
 })

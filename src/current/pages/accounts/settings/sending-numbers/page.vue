@@ -15,8 +15,8 @@ const items = [{ id: 1, phone: '+1 555 0142', rate: '0.0%', status: 'Active', ac
 </script>
 
 <template>
-  <CurPage title="Sending Numbers" eyebrow="Settings · Sending Numbers">
-    <CurTable :headers="headers" :items="items">
+  <CurPage title="Sending Numbers" eyebrow="Settings">
+    <CurTable :headers="headers" :items="items" title="All sending numbers">
       <template #item.status="{ item }"><MpStatusChip :status="item.status" type="general" size="sm" variant="outlined" /></template>
     </CurTable>
   </CurPage>

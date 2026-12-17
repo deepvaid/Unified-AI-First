@@ -30,10 +30,23 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   so no search on a table unless live searches it (`CurTable` `searchable`), no column picker, no
   tabs, filters or bulk actions of the target's. Live moves a row into a folder by dragging it; the
   replica's Move to folder is the design system's way to the same move.
+- **Service and ticketing** (`service/`) are the target app's own screens, mounted as they are
+  (17 Dec 2026): each `page.vue` there only imports the target's view. Change them in the target
+  (`src/views/Service/`, `src/views/Settings/pages/service/`), never here. No other folder may import
+  a sandbox page.
 - **The Dashboard** (`accounts/dashboard/`) is drawn wholly in the target look, as phase one of the
   live dashboard will be (16 Dec 2026), and opens on Commerce. Its store picker lists the web stores
   of `kit/stores.ts` (the target app's demo stores), which Sales Channels lists too. Do not copy the
   rest of its look onto another screen.
+
+- **Settings, a web store's pages, the theme builder and the campaign wizards** are in the target
+  look too (17 Dec 2026). `routes.ts` gives a screen its frame by address (`meta.currentShell`):
+  `shell/SettingsShell.vue` puts live's settings menu beside every settings page (an item is a line
+  in `accounts/settings/data.ts`; `nav/settingsRail.ts` maps addresses to items),
+  `shell/StoreShell.vue` a store's menu beside its pages, and the builder has the frame to itself.
+  Write such a page as any other: `CurPage` sees the rail and drops the eyebrow and back link from a
+  section's own page. A wizard is `MpWizardShell` + `MpWizardStepCard` with live's buttons in its foot
+  (`accounts/campaigns/new/email/`); confirm a draft in its caption, since a toast covers the buttons.
 
 ## Your files
 
@@ -47,7 +60,8 @@ src/current/pages/<live path without the account id>/
   shots.json    what the screenshot script shoots (see below)
 ```
 
-- Live `/accounts/2002172/lists` → `pages/accounts/lists/page.vue`. Live `/commerce/2002172/orders/:id`
+- Live `/accounts/2002172/lists` → `pages/accounts/lists/page.vue`. The account id follows `accounts`, `commerce`,
+  `service` and `merchandise` (`/merchandise/2002172/stores` → `pages/merchandise/stores/page.vue`). Live `/commerce/2002172/orders/:id`
   → `pages/commerce/orders/[orderId]/page.vue`. Case matters (`pages/commerce/gift-cards/Purchasable/`).
 - The file **is** the route: no router, menu or shared edit is needed. Never edit anything outside
   your folder: not the kit, the menu, a store, a design-system component, `CLAUDE.md`, notes.
@@ -63,6 +77,7 @@ src/current/pages/<live path without the account id>/
 | `CurPage` | Every screen's top. Props `title` (live title verbatim, count included: `` `Contacts (${rows.length})` ``), `subtitle?` (the line under the title, where live has one), `breadcrumb?` (the plain line above the title on older pages: a string, or `BreadcrumbItem[]` when its levels are links), `eyebrow?` (the small uppercase label on newer pages). Slots `#lead` (a control left of the title), `#above-title` (what live puts between the breadcrumb and the title, such as a step indicator), `#title-append`, `#actions`, `#tabs`, default (the page). It spaces its regions; add no margins. |
 | `CurTable` | Every live table. Props `headers` (live headers verbatim, live order, `sortable: false` unless live sorts), `items`, `itemValue?` (`id`), `title?` + `meta?` (a card header: "Sales Orders" / "921 records"), `emptyText?` (live's sentence: "No data available", "No records found"), `emptyDescription?` + `emptyIcon?` (`inbox`) where live's empty state has a second line or its own icon, `itemsPerPage?` (10). Slots `#actions` (controls at the card header's right: a folder menu, a search) and `#filters` (a row under the card header). `#item.<key>` / `#header.<key>` / `#expanded-row` templates and v-data-table props (`v-model:sort-by`, `@click:row`, `hide-default-footer`, `show-expand`) pass through: rows that open child rows use `show-expand` and `#expanded-row`. Footer reads "Rows per page:" 5/10/25/50/100 and "1-10 of 750". |
 | `seed.ts` | Fictional data: `person(i)` / `people(n)` (names, `@example.com`, `+1 555 01xx`), `ago(days, minutes)`, `liveDateTime(d)` → "Dec 15, 2026 at 02:48 AM", `isoDate(d)` → "2026-12-15", `money(n)` → "$ 111.20", `SAMPLE_USER`, `SAMPLE_TODAY`. |
+| `useStorePage.ts` | A web store's page: `{ store, admin, at }`, the store in the address, its content for the visit (`storeContent.ts`; themes in `storeThemes.ts`) and links beside it (`at('pages')`). |
 | `paths.ts` | `cur('/accounts/2002172/…')` makes every address. Read the account as `String(route.params.accountId)`. |
 
 ## Live pattern → design system

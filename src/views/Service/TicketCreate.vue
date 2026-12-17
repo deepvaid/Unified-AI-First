@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpTagChip from '@/components/MpTagChip.vue'
@@ -26,6 +27,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 
 const form = reactive({
   inboxId: '',
@@ -72,7 +74,7 @@ const canCreate = computed(() =>
 )
 
 function cancel() {
-  router.push({ name: 'Tickets', params: { accountId: accountId.value } })
+  router.push(links.tickets(accountId.value))
 }
 
 function create() {
@@ -94,18 +96,18 @@ function create() {
   const order = contactOrders.value.find(o => o.id === form.orderId)
   if (order) store.linkOrder(id, order)
   toast.success(`Ticket #${id} created`)
-  router.push({ name: 'Tickets', params: { accountId: accountId.value }, query: { selected: String(id) } })
+  router.push(links.tickets(accountId.value, { selected: String(id) }))
 }
 
 function addNewContact() {
-  router.push({ name: 'CreateContact', params: { accountId: accountId.value } })
+  router.push(links.contactCreate(accountId.value))
 }
 </script>
 
 <template>
   <div class="pa-6">
     <MpPageHeader
-      :backTo="{ name: 'Tickets', params: { accountId } }"
+      :backTo="links.tickets(accountId)"
       eyebrow="All Tickets"
       title="New Ticket"
     >

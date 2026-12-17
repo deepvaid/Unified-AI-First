@@ -5,8 +5,8 @@ import { CAMPAIGN_TAGS, CONTENT_NAMES, JOURNEY_OPTIONS, LANGUAGES, LIST_OPTIONS,
 
 export { CAMPAIGN_TAGS, CONTENT_NAMES, LANGUAGES, NO_OPTIONS }
 
-/** Live's stepper shows the two numbers only, no step names. */
-export const STEPS: string[] = ['', '']
+/** Live's stepper shows the two numbers only; the steps are named by live's own headings. */
+export const STEPS: string[] = ['Campaign Information', 'Split Groups']
 
 const byName = (a: Option, b: Option) => a.title.localeCompare(b.title)
 export const LISTS: Option[] = [...LIST_OPTIONS].sort(byName)

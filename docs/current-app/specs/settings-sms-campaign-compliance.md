@@ -43,4 +43,4 @@ Nothing opened (Upload Logo would open a file picker; not pressed).
 - "SAVE CHANGES" is uppercase here but "Save Changes" on the sibling Test Campaign Subject Line page.
 
 ## Deviations
-- Upload Logo opens nothing. Required-red on load is drawn with the field `error` state, the link's message as its error message.
+- Upload Logo opens nothing. The two required fields carry an asterisk and turn red only once left empty (17 Dec 2026: the target's form rule; live paints them red on load).

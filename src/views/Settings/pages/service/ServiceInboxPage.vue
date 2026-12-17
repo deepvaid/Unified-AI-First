@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -83,7 +84,8 @@ const subtitle = computed(() => {
   ].filter(Boolean).join(' · ')
 })
 
-const listRoute = computed(() => ({ name: 'SettingsServiceInboxes', params: { accountId: accountId.value } }))
+const links = useServiceLinks()
+const listRoute = computed(() => links.inboxes(accountId.value))
 </script>
 
 <template>

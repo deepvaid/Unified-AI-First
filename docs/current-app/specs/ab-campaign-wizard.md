@@ -49,21 +49,11 @@ Only the preview-link ⓘ was hovered.
 - No From Name on step 1 (it is per group); no Brand select today (the August record had one).
 
 ## Deviations
-- Display headings → the design system's heading type; uppercase buttons → sentence case where live's uppercase is only CSS ("BACK" is DOM "back").
-- Floating labels → static top labels.
-- ⓘ with no recorded text show the icon only; the emoji buttons open nothing (no emoji picker, see gaps).
+- **The target look** (17 Dec 2026, with the email wizard's): the same wizard frame. The trail is the eyebrow and a back link, live's two step headings name the stepper's two numbers, and live's buttons are in the band at the foot, with the reason while the way on waits.
 - Step 2's layout and texts beyond its labels are from the August record.
-- Nothing saves or sends: NEXT and back move between the steps in the browser; Save, Send Test, send now and schedule campaign do nothing.
-- Breadcrumb → `MpBreadcrumb` (its eyebrow type, a chevron between levels); "Email Campaigns" stays a link to the list.
-- Stepper → `MpWizardSteps` with empty names: two numbers and a short rail. On step 2 the first number shows the component's done check (live's stepper on step 2 was not seen).
-- Each step's heading ("Campaign Information", "Split Groups") is the page's h1 and "Contacts" an h2, all in the page-title type; the tab reads "New A/B Campaign".
-- Both notices → `MpAlert` info blocks (`live="off"`).
-- Select Campaign Tags → `MpTreeDropdown` (multiple, Select all) with the email wizard's fictional tag tree; its options were not recorded.
-- Lists, segments, journeys and contents are the replica's sample rows (lists and segments alphabetical, the suppress selects reuse them); Select Suppress Secure Lists has no options, as the replica has no secure lists.
-- Split groups: each row of four fields is a two-column grid of two-column grids. Delete and duplicate sit at the right above the groups (their side was not recorded); duplicate adds copies of the ticked groups after the last, delete removes the ticked groups (live's minimum of groups was not recorded, so every group can be deleted).
-- Size (%) is a plain text field; Select Date and Select Time are text fields whose calendar and clock open no picker.
-- Send Test card: its heading "Send Test" (first in today's markup) → `MpFormSection`; Enter Email takes typed addresses as chips, its count in the label.
-- Winning Criteria's ⓘ sits at the field's right end inside the column (its place was not recorded).
-- The 0-contacts toast is not drawn: no sample list has 0 contacts.
-- Each step opens at the top of the window.
-- Shots: `lower` reaches the bottom of step 1 by clicking the empty end of the Back / Next row (the click scrolls it into view; it does nothing). No `preview-tip` state: the shots script moves the pointer away before it shoots, which closes the tooltip.
+- Live's ⓘ texts are the fields' hints; Winning Criteria shows the chosen one's. An ⓘ whose text was not recorded is left out. The smileys open a short list of emoji.
+- Selects and fields sit two to a row; each split group is a card headed by its tick ("Group 1").
+- Delete and duplicate sit at the right above the groups (their side was not recorded) and act on the ticked groups. Send now and Schedule campaign wait for what live's notice asks: two or more groups, every field, 100% at most.
+- Dates and times are the browser's own pickers. Enter Email takes typed addresses as chips, its count in the label.
+- Save, Send now and Schedule campaign keep the campaign in Email Campaigns for the visit; nothing is sent. Leaving with unsaved changes asks first.
+- Select Campaign Tags → `MpTreeDropdown` with the email wizard's fictional tags. Lists, segments, journeys and contents are the replica's sample rows; Select Suppress Secure Lists has no options. The 0-contacts toast is not drawn: no sample list is empty.

@@ -15,7 +15,7 @@ const domain = ref('')
 <template>
   <CurPage title="What's your SMS link tracking domain?" eyebrow="Settings · SMS Link Tracking Domains · New Domain" :back-to="cur(`/accounts/${accountId}/settings/sms-link-tracking-domains`)">
     
-    <div class="d-flex flex-column ga-4">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
       <p class="text-medium-emphasis">Set up and verify your link tracking domain for a better sending reputation and higher deliverability using a subdomain.</p>
       <v-text-field v-model="domain" label="SMS Link Tracking Domain *" hint="Enter a subdomain of your sending domain. Do not set up link tracking with a root domain as it can overwrite DNS records and affect website hosting servers." persistent-hint />
       <MpAlert tone="info" live="off">SMS link tracking domain must be verified to track clicks.</MpAlert>
@@ -23,6 +23,6 @@ const domain = ref('')
         <v-btn variant="outlined" :to="cur(`/accounts/${accountId}/settings/sms-link-tracking-domains`)">Back</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!domain.trim()">Next</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>

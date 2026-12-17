@@ -5,8 +5,11 @@
 // linked breadcrumb is drawn this way, as the design system draws a page's place. `#lead` is the
 // control some live pages hang left of the title. `#above-title` holds what a live page puts between
 // its trail and its title (the acquisition form builder's step indicator). The title is the live
-// title verbatim, its count included ("Contacts (750)").
-import { computed } from 'vue'
+// title verbatim, its count included ("Contacts (750)"). Beside a rail (Settings, a web store:
+// kit/railShell.ts) a section's own page has neither, as the target's has not: the rail says where
+// you are. A page below a section keeps the section as its eyebrow and its back link.
+import { computed, inject } from 'vue'
+import { RAIL_ROOT } from './railShell'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 
 interface TrailItem {
@@ -28,11 +31,25 @@ const props = defineProps<{
   backTo?: string
 }>()
 
+const railRoot = inject(RAIL_ROOT, null)
 const trail = computed<TrailItem[]>(() =>
   typeof props.breadcrumb === 'string' ? [{ title: props.breadcrumb }] : (props.breadcrumb ?? []),
 )
-const label = computed(() => props.eyebrow ?? (trail.value.length ? trail.value.map((t) => t.title).join(' · ') : undefined))
-const back = computed(() => props.backTo ?? [...trail.value].reverse().find((t) => t.to && !t.disabled)?.to)
+const fullBack = computed(() => props.backTo ?? [...trail.value].reverse().find((t) => t.to && !t.disabled)?.to)
+/** The path alone: a back link may carry a query. */
+const atRoot = computed(() => !!railRoot && fullBack.value?.split('?')[0] === railRoot.path.value)
+const back = computed(() => (atRoot.value ? undefined : fullBack.value))
+const label = computed(() => {
+  const full = props.eyebrow ?? (trail.value.length ? trail.value.map((t) => t.title).join(' · ') : undefined)
+  // A place that only says the title again ("Sales Channels" over "Sales Channels") says nothing.
+  if (full?.toLowerCase() === props.title.toLowerCase()) return undefined
+  if (!railRoot || !full) return full
+  // "Settings · Sending Domains · New" beside the Settings rail: the section the page is under.
+  const levels = full.split(' · ')
+  if (levels[0] === railRoot.title.value) levels.shift()
+  if (atRoot.value) return undefined
+  return levels.slice(0, -1).join(' · ') || levels[0]
+})
 </script>
 
 <template>

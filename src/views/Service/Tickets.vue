@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -60,6 +61,7 @@ const router = useRouter()
 const toast = useToast()
 const { mdAndUp } = useDisplay()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 const CURRENT_AGENT = 'Deepak Vaidya'
 const plural = (n: number, word = 'ticket') => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -485,10 +487,10 @@ const newActions: SplitButtonItem[] = [
   { key: 'contact', icon: 'user-plus', title: 'New contact' },
 ]
 function newTicket() {
-  router.push({ name: 'TicketCreate', params: { accountId: accountId.value } })
+  router.push(links.ticketCreate(accountId.value))
 }
 function newContact() {
-  router.push({ name: 'CreateContact', params: { accountId: accountId.value } })
+  router.push(links.contactCreate(accountId.value))
 }
 </script>
 

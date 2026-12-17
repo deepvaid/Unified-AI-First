@@ -48,16 +48,17 @@ export interface Sender {
   language: string
   address: string
 }
-/** A list's own sender settings, which picking the list fills in. */
-export const LIST_SENDER: Record<string, Sender> = {
-  'list-1': {
-    fromName: 'Scooter Village',
-    fromEmail: 'news@example.com',
-    replyTo: 'hello@example.com',
-    language: 'English',
-    address: '120 Harbor Street, Portland, OR 97201',
-  },
+/** A list's own sender settings, which picking the list fills in. The shop sends VIP mail and reminders from their own desks. */
+const SENDERS: Record<string, Pick<Sender, 'fromName' | 'fromEmail'>> = {
+  'VIP customers': { fromName: 'Scooter Village VIP', fromEmail: 'vip@example.com' },
+  'Service reminders': { fromName: 'Scooter Village Service', fromEmail: 'service@example.com' },
 }
+export const LIST_SENDER: Record<string, Sender> = Object.fromEntries(listRows.map((row) => [`list-${row.id}`, {
+  ...(SENDERS[row.name] ?? { fromName: 'Scooter Village', fromEmail: 'news@example.com' }),
+  replyTo: 'hello@example.com',
+  language: 'English',
+  address: '120 Harbor Street, Portland, OR 97201',
+}]))
 
 /** Fictional campaign tags, two of them with tags inside. */
 export const CAMPAIGN_TAGS: TreeItem[] = [
@@ -143,3 +144,15 @@ export function newForm(): WizardForm {
 const pad = (n: number) => String(n).padStart(2, '0')
 /** "Day and Time" for Send Now: the sample today, as live writes it ("15/12/2026 09:30"). */
 export const NOW_TEXT = `${pad(SAMPLE_TODAY.getDate())}/${pad(SAMPLE_TODAY.getMonth() + 1)}/${SAMPLE_TODAY.getFullYear()} ${pad(SAMPLE_TODAY.getHours())}:${pad(SAMPLE_TODAY.getMinutes())}`
+
+/** How many lists, segments and tables the campaign goes to: live's Next waits for one. */
+export const audienceOf = (form: WizardForm) => form.lists.length + form.segments.length + form.tables.length
+/** The contacts the chosen lists, segments and tables hold, as each option counts them. */
+export function contactsIn(...chosen: string[][]): number {
+  const ids = chosen.flat()
+  return [...LIST_OPTIONS, ...SEGMENT_OPTIONS, ...TABLE_OPTIONS]
+    .filter((option) => ids.includes(option.value))
+    .reduce((sum, option) => sum + Number(/\((\d+)\)$/.exec(option.title)?.[1] ?? 0), 0)
+}
+/** The methods that go out at a chosen date and time. */
+export const isDated = (method: string | null) => method === 'Priority Send' || method === 'Time Zone Optimization'

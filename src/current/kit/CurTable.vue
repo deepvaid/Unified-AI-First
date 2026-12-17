@@ -6,7 +6,7 @@
 // off unless the live page searches this table (`searchable` draws the design system's toolbar
 // with its search), and there is no column picker (checked against UAT, 16 Dec 2026). Cell templates (`#item.<key>`, `#header.<key>`,
 // `#expanded-row`) and v-data-table props (`sort-by`, `show-select`, `show-expand`, …) pass through.
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 
@@ -44,7 +44,8 @@ const PER_PAGE = [5, 10, 25, 50, 100].map((value) => ({ value, title: String(val
 const cellSlots = (slots: Record<string, unknown>) =>
   Object.keys(slots).filter((name) => name.startsWith('item.') || name.startsWith('header.') || name === 'expanded-row')
 
-const search = ref('')
+/** What is typed in the toolbar's search; a page that draws the rows another way too can share it. */
+const search = defineModel<string>('search', { default: '' })
 /** A row matches when any of its columns' plain values holds what was typed. */
 const shownItems = computed(() => {
   const text = search.value.trim().toLowerCase()
@@ -114,6 +115,7 @@ const shownItems = computed(() => {
 <style scoped>
 .cur-table__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--mp-space-24);
@@ -124,6 +126,7 @@ const shownItems = computed(() => {
 
 .cur-table__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--mp-space-8);
   margin-inline-start: auto;

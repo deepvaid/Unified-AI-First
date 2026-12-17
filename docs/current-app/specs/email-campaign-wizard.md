@@ -93,26 +93,16 @@ Step 1's emoji pickers and the tag list were not opened. Nothing after step 1 wa
 - Review shows the language code "en"; "will not be send" (live's wording).
 
 ## Deviations
-- Eyebrow: its first part stays a link to the list; no title, as live. The stepper → `MpWizardSteps`, centred under the eyebrow.
-- Floating labels → static top labels (the design system's one label strategy).
-- Smiley (emoji) buttons and the ⓘ icons → icon buttons; ⓘ texts in tooltips as live. The emoji buttons open nothing (no emoji picker in the design system; see gaps).
-- Select Campaign tag → `MpTreeDropdown` (multiple, Select All, nested tags with counts).
+Checked again 2026-12-17: step 1 reads word for word as above (at a narrow window the stepper shows its numbers only).
+
+- **The target look** (product owner's ask, 17 Dec 2026): the target's wizard frame (`MpWizardShell` + `MpWizardStepCard`). The eyebrow stays, "New Email Campaign" is the title, the stepper sits under it, each screen's heading and line head its card, and live's buttons are in the band at the foot, with the reason while the way on waits. A back link goes to the list.
 - Steps 2–4, Spam Check and Review are drawn from the September record and were not seen live today.
-- The autofill notice on step 2 is not drawn (cut off in the record).
-- Content pencil: live opens the drag-and-drop editor full screen; here it does nothing.
-- Nothing saves or sends: Save, Send Test, Send Now and Schedule do nothing; Next, Back, Spam Check, Review and the pencils move between screens in the browser only. The spam check always passes.
-- Eyebrow: live's "·" between its two parts → `MpBreadcrumb`'s chevron.
-- Each screen's heading ("Campaign Details", "Contacts", …) is the page's h1, at 18px (the nearest size in the scale to live's 17px).
-- Step 1's plain ⓘ line and step 2's notices → `MpAlert` info blocks (`live="off"`).
-- Shots: no `preheader-tip` or `tag-tip` state. The ⓘ tooltips open on hover and keyboard focus, but the shots script moves the pointer away before it shoots, which closes them.
-- The ⓘ whose texts were not recorded (Select Suppress List, Select Suppress Secure List, Send Test's Select List) show the icon with no tooltip.
-- Select Campaign tag's first row reads "Select all (7)" (`MpTreeDropdown`'s wording; the record has "Select All (n)"). The tags are fictional.
-- Brands and Select Suppress Secure List have no options, as the replica's Brands and Secure Lists pages have none. Select Table's two tables are fictional; lists, segments, journeys and contents are the replica's own sample rows (the content select lists each name once).
-- Step 2: the audience selects and the suppress selects stack in one column (the record does not say how they are laid out). Picking lists fills the sender block from the first chosen list that has settings (the record's rule for several lists is cut off).
-- The 0-contacts notice is not drawn: no sample list has 0 contacts.
-- "Add Suppress Contacts" and "Send Test Email" → `MpFormSection` headings; Review's section titles → `MpSectionHeader`.
-- Step 3: Render Preview does nothing (choosing a content renders the sample email at once); the placeholder is a grey panel with an image icon.
-- Spam Check: the spinner shows for 0.4 s.
-- Schedule: Select Date and Select Time are text fields; their calendar and clock icons open no picker. Recurring's grey panels → bordered cards; the Repeat Every interval select has no visible label (none recorded) and is named "Repeat Every" for screen readers. Back goes one screen back, to Spam Check.
-- Review: "Day and Time" shows the date and time typed for the dated methods, and the chosen time for Recurring (only Send Now's was recorded).
-- Each screen opens at the top of the window.
+- Live's ⓘ texts are the fields' hints; "Schedule with" shows the chosen method's. An ⓘ whose text was not recorded is left out.
+- The smileys open a short list of emoji (`EmojiButton.vue`); live's full picker is not in the design system (see gaps).
+- Steps 2 and 4 put the audience selects side by side (the record does not say how they are laid out) and head the sender fields "Sender". Picking lists fills the sender from the first chosen list; every sample list has settings. The notice "Please select either List, Segment or Table." goes once one is chosen.
+- Step 3: "Edit Content" (live: a pencil) opens the content in the replica's email editor, in a new tab. Render Preview is left out: choosing a content renders it at once.
+- Dates and times are the browser's own pickers. Recurring's grey panels are bordered cards, and its interval select is named "Interval" (no label was recorded).
+- Save keeps the campaign in Email Campaigns as a draft, Send Now and Schedule as sent or scheduled, for the visit (`campaigns/useCampaignDraft.ts`); nothing is sent. Leaving with unsaved changes asks first.
+- Review lists the chosen segments and tables too, and shows "Day and Time" for every method (only Send Now's was recorded).
+- The spam check always passes, after 0.4 s. The autofill notice (cut off in the record) and the 0-contacts notice (no sample list is empty) are not drawn.
+- Select Campaign tag → `MpTreeDropdown`; its tags and Select Table's two tables are fictional. Brands and Select Suppress Secure List have no options, as the replica has none. Lists, segments, journeys and contents are the replica's sample rows.
