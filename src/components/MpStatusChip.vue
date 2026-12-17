@@ -62,6 +62,8 @@ const toneMap: Record<string, Record<string, Tone>> = {
     sent: 'success', scheduled: 'brand', draft: 'neutral', sending: 'warning',
     active: 'success', paused: 'warning', completed: 'success', failed: 'danger',
     archived: 'neutral', aborted: 'danger', recurring: 'brand',
+    // A collection campaign (Merchandising): Live / Scheduled / Draft / Disabled / Expired.
+    live: 'success', disabled: 'neutral', expired: 'neutral',
   },
   contact: {
     active: 'success', subscribed: 'success', unsubscribed: 'neutral', bounced: 'danger',

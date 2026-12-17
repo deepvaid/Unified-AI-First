@@ -54,11 +54,23 @@ export interface MerchRule {
   conditions: Condition[]
 }
 
+/** Search › Default Merchandising: a pinning rule is for a search query (an empty one reads "Empty query"). */
+export interface SearchPinRule {
+  id: string
+  query: string
+  pinned: string[]
+}
+
+/** Search › Default Merchandising: a merchandising rule applies to search queries, not collections. */
+export type SearchMerchRule = Omit<MerchRule, 'collectionIds'> & { queries: string[] }
+
 export interface StoreMerch {
   products: MerchProduct[]
   collections: MerchCollection[]
   pinning: PinRule[]
   rules: MerchRule[]
+  searchPinning: SearchPinRule[]
+  searchRules: SearchMerchRule[]
 }
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -111,7 +123,23 @@ export function useStoreMerch(store: WebStore): StoreMerch {
     rules.push({ id: 'rule-2', name: `Only ${category} in ${side.name}`, active: false, collectionIds: [side.id], weight: 2, conditions: [{ id: 'c-2', action: 'Include', level: 'Higher', field: 'Category', values: [category] }] })
   }
 
-  const merch = reactive<StoreMerch>({ products, collections, pinning, rules })
+  // Search: shoppers type what a collection or a category is called, so those are the sample queries.
+  const word = (text: string | undefined) => (text ?? '').toLowerCase()
+  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))]
+  const searchPinning: SearchPinRule[] = collections.slice(0, 4).map((c, i) => ({
+    id: `search-pin-${i + 1}`,
+    query: word(c.name),
+    pinned: c.productIds.slice(0, 3 - (i % 2)),
+  }))
+  const searchRules: SearchMerchRule[] = []
+  if (brand && categories[0]) {
+    searchRules.push({ id: 'search-rule-1', name: `Promote ${brand} for "${word(categories[0])}"`, active: true, queries: [word(categories[0])], weight: 2, conditions: [{ id: 'sc-1', action: 'Promote', level: 'Boost', field: 'Brand', values: [brand] }] })
+  }
+  if (categories[1]) {
+    searchRules.push({ id: 'search-rule-2', name: `Only ${categories[1]} for "${word(categories[1])}"`, active: false, queries: [word(categories[1])], weight: 2, conditions: [{ id: 'sc-2', action: 'Include', level: 'Higher', field: 'Category', values: [categories[1]] }] })
+  }
+
+  const merch = reactive<StoreMerch>({ products, collections, pinning, rules, searchPinning, searchRules })
   held.set(store.key, merch)
   return merch
 }
@@ -120,6 +148,15 @@ export const collectionName = (merch: StoreMerch, id: string) => merch.collectio
 export const productsOf = (merch: StoreMerch, collectionId: string): MerchProduct[] => {
   const ids = merch.collections.find((c) => c.id === collectionId)?.productIds ?? []
   return merch.products.filter((p) => ids.includes(p.id))
+}
+
+/** Default Merchandising is one page for two things a rule applies to: a collection, or a search query. */
+export type RuleScope = 'collections' | 'search'
+
+/** What a search query finds: products whose title, category or brand holds it; every product for an empty query. */
+export const productsFor = (merch: StoreMerch, query: string): MerchProduct[] => {
+  const text = query.trim().toLowerCase()
+  return text ? merch.products.filter((p) => [p.title, p.category, p.brand].some((value) => value.toLowerCase().includes(text))) : merch.products
 }
 
 /** What a product holds in a condition's field. */
@@ -135,15 +172,19 @@ export const fieldValues = (merch: StoreMerch, field: Condition['field']): strin
 
 const LIFT: Record<PromoteLevel, number> = { Bury: -2, Lower: -1, Higher: 1, Boost: 2 }
 
-/** A collection's products as a rule leaves them: Include and Exclude decide which, Promote the order. */
-export function previewProducts(merch: StoreMerch, collectionId: string, conditions: Condition[]): MerchProduct[] {
+/** Products as a rule leaves them: Include and Exclude decide which, Promote the order. */
+export function rankProducts(products: MerchProduct[], conditions: Condition[]): MerchProduct[] {
   const ready = conditions.filter((c) => c.field && c.values.length)
   const matches = (p: MerchProduct, c: Condition) => valuesOf(p, c.field).some((v) => c.values.includes(v))
   const lift = (p: MerchProduct) => ready.filter((c) => c.action === 'Promote' && matches(p, c)).reduce((sum, c) => sum + LIFT[c.level], 0)
-  return productsOf(merch, collectionId)
+  return products
     .filter((p) => ready.every((c) => (c.action === 'Include' ? matches(p, c) : c.action === 'Exclude' ? !matches(p, c) : true)))
     .sort((a, b) => lift(b) - lift(a) || b.popularity - a.popularity)
 }
+
+/** A collection's products as a rule leaves them. */
+export const previewProducts = (merch: StoreMerch, collectionId: string, conditions: Condition[]): MerchProduct[] =>
+  rankProducts(productsOf(merch, collectionId), conditions)
 
 /** Live's sort choices for a list of products. */
 export const PRODUCT_SORTS = [
@@ -260,5 +301,9 @@ export function useMerchPage() {
     { title: 'Merchandising', to: stores },
     ...levels.map((level) => (typeof level === 'string' ? { title: level } : { title: level[0], to: level[1] })),
   ]
-  return { route, store, merch: useStoreMerch(store), stores, at, trail, rulesAt: at('smart-collections/default-merchandising') }
+  return {
+    route, store, merch: useStoreMerch(store), stores, at, trail,
+    rulesAt: at('smart-collections/default-merchandising'),
+    searchRulesAt: at('search/default-merchandising'),
+  }
 }

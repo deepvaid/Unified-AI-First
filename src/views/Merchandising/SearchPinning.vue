@@ -8,6 +8,8 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useMerchandisingStore, type SearchPin } from '@/stores/useMerchandising'
 
+// As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
+defineProps<{ embedded?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const store = useMerchandisingStore()
@@ -44,11 +46,14 @@ function confirmDelete() {
   if (pinPendingDelete.value) store.deleteSearchPin(pinPendingDelete.value.id)
   pinPendingDelete.value = null
 }
+
+defineExpose({ create: () => openEditor('new') })
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5" :class="embedded ? 'flex-grow-1' : 'h-100'">
     <MpPageHeader
+      v-if="!embedded"
       title="Pinning"
       :subtitle="`Fix products to the top of search results for ${store.activeStore.domain}`"
     >

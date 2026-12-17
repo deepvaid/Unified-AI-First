@@ -25,7 +25,6 @@ declare module 'vue-router' {
     storeEditor?: boolean
     merchandisingShell?: boolean
     merchScope?: 'search' | 'collections'
-    reportKind?: 'snapshot' | 'search' | 'collections' | 'recommendations'
     requires?: SubscriptionKey
     /** Passes when the account holds ANY of these — for surfaces shared by more than one cloud. */
     requiresAny?: SubscriptionKey[]
@@ -179,10 +178,12 @@ const routes: RouteRecordRaw[] = [
       { path: '', name: 'MerchandisingChannelOverview', component: () => import('@/views/Merchandising/MerchandisingChannelOverview.vue') },
       // Search tools (Findify parity, A12)
       { path: 'search/preview', name: 'MerchandisingChannelSearchPreview', component: () => import('@/views/Merchandising/SearchPreview.vue') },
-      { path: 'search/pinning', name: 'MerchandisingChannelSearchPinning', component: () => import('@/views/Merchandising/SearchPinning.vue') },
+      // Pinning, rules and promo cards are the tabs of one page; their old addresses open the tab.
+      { path: 'search/default-merchandising', name: 'MerchandisingChannelSearchDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue'), meta: { merchScope: 'search' } },
+      { path: 'search/pinning', name: 'MerchandisingChannelSearchPinning', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'pinning' } }) },
       { path: 'search/pinning/:pinId', name: 'MerchandisingChannelSearchPinEdit', component: () => import('@/views/Merchandising/SearchPinningEditor.vue') },
-      { path: 'search/rules', name: 'MerchandisingChannelSearchRules', component: () => import('@/views/Merchandising/SearchRules.vue') },
-      { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'search' } },
+      { path: 'search/rules', name: 'MerchandisingChannelSearchRules', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'rules' } }) },
+      { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'promo' } }) },
       { path: 'search/banners', name: 'MerchandisingChannelSearchBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'search' } },
       { path: 'search/blacklisting', name: 'MerchandisingChannelBlacklisting', component: () => import('@/views/Merchandising/SearchBlacklisting.vue') },
       { path: 'search/synonyms', name: 'MerchandisingChannelSynonyms', component: () => import('@/views/Merchandising/Synonyms.vue') },
@@ -191,20 +192,23 @@ const routes: RouteRecordRaw[] = [
       // Smart Collections
       { path: 'smart-collections/collections', name: 'MerchandisingChannelCollections', component: () => import('@/views/Merchandising/Collections.vue') },
       { path: 'smart-collections/collections/:collectionId', name: 'MerchandisingChannelCollectionEdit', component: () => import('@/views/Merchandising/CollectionEditor.vue') },
-      { path: 'smart-collections/default-merchandising', name: 'MerchandisingChannelDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue') },
+      { path: 'smart-collections/default-merchandising', name: 'MerchandisingChannelDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue'), meta: { merchScope: 'collections' } },
       { path: 'smart-collections/default-merchandising/pinning/:ruleId', name: 'MerchandisingChannelPinning', component: () => import('@/views/Merchandising/PinningEditor.vue') },
       { path: 'smart-collections/default-merchandising/rules/:ruleId', name: 'MerchandisingChannelRuleEdit', component: () => import('@/views/Merchandising/RuleEditor.vue') },
-      { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'collections' } },
+      { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', redirect: to => ({ name: 'MerchandisingChannelDefaults', params: to.params, query: { tab: 'promo' } }) },
+      { path: 'smart-collections/campaigns', name: 'MerchandisingChannelCampaigns', component: () => import('@/views/Merchandising/CollectionCampaigns.vue') },
+      { path: 'smart-collections/campaigns/:campaignId', name: 'MerchandisingChannelCampaignEdit', component: () => import('@/views/Merchandising/CollectionCampaignEditor.vue') },
       { path: 'smart-collections/banners', name: 'MerchandisingChannelCollectionBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'collections' } },
       // Recommendations
       { path: 'recommendations/:engineId', name: 'MerchandisingChannelEngineEdit', component: () => import('@/views/Merchandising/EngineEditor.vue'), meta: { wizardFlush: true } },
       { path: 'recommendations', name: 'MerchandisingChannelRecommendations', component: () => import('@/views/Merchandising/RecommendationEngines.vue') },
-      // Analytics (one shared view, four reports)
-      { path: 'analytics', name: 'MerchandisingChannelAnalytics', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'snapshot' } },
-      { path: 'analytics/search', name: 'MerchandisingChannelAnalyticsSearch', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'search' } },
-      { path: 'analytics/collections', name: 'MerchandisingChannelAnalyticsCollections', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'collections' } },
-      { path: 'analytics/recommendations', name: 'MerchandisingChannelAnalyticsRecommendations', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'recommendations' } },
+      // The reports are tabs of the Overview; the old Analytics addresses open the tab.
+      { path: 'analytics', name: 'MerchandisingChannelAnalytics', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params }) },
+      { path: 'analytics/search', name: 'MerchandisingChannelAnalyticsSearch', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'search' } }) },
+      { path: 'analytics/collections', name: 'MerchandisingChannelAnalyticsCollections', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'collections' } }) },
+      { path: 'analytics/recommendations', name: 'MerchandisingChannelAnalyticsRecommendations', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'recommendations' } }) },
       // Settings
+      { path: 'setup/data-preview', name: 'MerchandisingChannelDataPreview', component: () => import('@/views/Merchandising/MerchDataPreview.vue') },
       { path: 'setup', name: 'MerchandisingChannelSetup', component: () => import('@/views/Merchandising/MerchandisingChannelSetup.vue') },
       { path: 'setup/product-sync', name: 'MerchandisingChannelProductSync', component: () => import('@/views/Merchandising/MerchProductSync.vue') },
       { path: 'setup/integrations', name: 'MerchandisingChannelIntegrations', component: () => import('@/views/Merchandising/MerchIntegrationsPage.vue') },
@@ -606,13 +610,12 @@ router.beforeEach((to) => {
 })
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
-// A replica screen's route name is its address (`cur:…`): its fallback is its menu title, and a
-// change of query alone (a tab, a selected ticket) keeps the title the page's heading set.
+// A replica screen's route name is its address (`cur:…`): its fallback is its menu title.
+// A change of query alone (a tab, a selected ticket) keeps the title the page's heading set.
 router.afterEach((to, from) => {
-  if (to.meta.current) {
-    if (to.path !== from.path) setPageTitle(to.meta.current.title)
-  } else {
-    setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+  if (to.path !== from.path) {
+    if (to.meta.current) setPageTitle(to.meta.current.title)
+    else setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
   }
   // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
   if (!to.meta.fullPage) markDashboardTipSeen()

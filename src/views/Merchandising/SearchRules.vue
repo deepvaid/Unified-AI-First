@@ -19,6 +19,8 @@ import {
   type SearchRule,
 } from '@/stores/useMerchandising'
 
+// As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
+defineProps<{ embedded?: boolean }>()
 const store = useMerchandisingStore()
 const search = ref('')
 
@@ -166,11 +168,14 @@ function confirmDelete() {
   if (rulePendingDelete.value) store.deleteSearchRule(rulePendingDelete.value.id)
   rulePendingDelete.value = null
 }
+
+defineExpose({ create: openCreate })
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5" :class="embedded ? 'flex-grow-1' : 'h-100'">
     <MpPageHeader
+      v-if="!embedded"
       title="Merchandising rules"
       :subtitle="`Boost, bury or exclude products for search terms on ${store.activeStore.domain}`"
     >

@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { duplicateCampaign as copyCampaign, type Campaign, type CampaignRule } from '@/merchandising/campaigns'
 import { computed, ref, type Ref } from 'vue'
 import { parseDecimal } from '@/maropay/money'
 import { keepPerChannel } from '@/stores/demoKeep'
@@ -701,6 +702,52 @@ function isKeptRows(channelId: string, value: unknown): value is KeptRows {
 
 /* ── Store ────────────────────────────────────────────────────── */
 
+/* — Collection Campaigns (rules in src/merchandising/campaigns.ts) — */
+
+/** A campaign's rule: a pinning rule also holds its pinned products. */
+export interface CollectionCampaignRule extends CampaignRule {
+  pinnedProductIds?: string[]
+}
+
+export interface CollectionCampaign extends Campaign<CollectionCampaignRule> {
+  channelId: string
+}
+
+/** A day as the campaign rules compare it: "2026-12-17", in the browser's own time zone. */
+export function isoDay(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** Sample campaigns, dated around today so every status is on the list whenever the page is opened. */
+function seedCampaigns(channelId: string): CollectionCampaign[] {
+  const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return isoDay(d) }
+  const rule = (id: string, kind: CampaignRule['kind'], name: string, collectionIds: string[], from: number, to: number, pinnedProductIds?: string[]): CollectionCampaignRule =>
+    ({ id, kind, name, collectionIds, start: day(from), end: day(to), active: true, ...(pinnedProductIds ? { pinnedProductIds } : {}) })
+  const campaign = (id: string, name: string, enabled: boolean, from: number, to: number, rules: CollectionCampaignRule[] = []): CollectionCampaign =>
+    ({ id, channelId, name, enabled, start: day(from), end: day(to), rules })
+  return [
+    campaign('camp1', 'Holiday gifting', true, -16, 9, [
+      rule('camp1-r1', 'pinning', 'Best sellers', ['c14'], -16, -5, ['p5', 'p4', 'p11']),
+      rule('camp1-r2', 'pinning', 'Best sellers', ['c14'], -4, 9, ['p11', 'p32', 'p5', 'p4']),
+      rule('camp1-r3', 'merchandising', 'Promote gift sets', ['c14', 'c2'], -16, 9),
+      rule('camp1-r4', 'promo', 'Free gift wrapping', ['c14'], -10, 9),
+    ]),
+    campaign('camp2', 'New Year clearance', true, 11, 24, [
+      rule('camp2-r1', 'pinning', 'Sale', ['c2'], 11, 24, ['p6', 'p8']),
+      rule('camp2-r2', 'merchandising', 'Bury full-price items', ['c2', 'c1'], 11, 24),
+    ]),
+    campaign('camp3', 'Spring launch', true, 40, 70),
+    campaign('camp4', 'Loyalty week', false, -2, 12, [rule('camp4-r1', 'promo', 'Members save 15%', ['c1', 'c4'], -2, 12)]),
+    campaign('camp5', 'Black Friday', false, -32, -18, [
+      rule('camp5-r1', 'pinning', 'Sale', ['c2'], -32, -18, ['p4', 'p5', 'p6']),
+      rule('camp5-r2', 'merchandising', 'Boost doorbusters', ['c2'], -32, -18),
+    ]),
+    campaign('camp6', 'Back to school', false, -130, -100, [rule('camp6-r1', 'pinning', 'New arrivals', ['c1'], -130, -100, ['p11', 'p13'])]),
+    campaign('camp7', 'Summer sale', false, -190, -170, [rule('camp7-r1', 'merchandising', 'Promote summer range', ['c4'], -190, -170)]),
+  ]
+}
+
 export const useMerchandisingStore = defineStore('merchandising', () => {
   const merchStores = ref<MerchStore[]>(stores)
   const activeStoreId = ref<string>(stores[0]!.id)
@@ -785,6 +832,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allBanners = ref<MerchBanner[]>([...merchBanners])
   const allBlacklistTerms = ref<BlacklistTerm[]>([...blacklistTerms])
   const allBlacklistedProducts = ref<BlacklistedProduct[]>([...blacklistedProducts])
+  const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
 
   /* — Channel-scoped views (names kept stable for consumers) — */
 
@@ -803,6 +851,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const bannerList = channelView(allBanners)
   const blacklistTermList = channelView(allBlacklistTerms)
   const blacklistedProductList = channelView(allBlacklistedProducts)
+  const campaignList = channelView(allCampaigns)
 
   const analytics = computed<MerchAnalytics>(() =>
     !activeChannelId.value || activeChannelId.value === DEFAULT_CHANNEL_ID
@@ -1312,6 +1361,54 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     allPinningRules.value = allPinningRules.value.filter((r) => r.id !== id)
   }
 
+  /* — Collection Campaigns — */
+
+  function getCampaign(id: string) {
+    return allCampaigns.value.find((c) => c.id === id)
+  }
+
+  function createCampaign(payload: { name: string; start: string; end: string }): CollectionCampaign {
+    const campaign: CollectionCampaign = { id: `camp${Date.now()}`, channelId: seedChannelId(), name: payload.name.trim(), enabled: true, start: payload.start, end: payload.end, rules: [] }
+    allCampaigns.value.unshift(campaign)
+    return campaign
+  }
+
+  function saveCampaign(id: string, payload: { name: string; start: string; end: string }) {
+    const campaign = getCampaign(id)
+    if (campaign) Object.assign(campaign, { name: payload.name.trim(), start: payload.start, end: payload.end })
+  }
+
+  function toggleCampaign(id: string) {
+    const campaign = getCampaign(id)
+    if (campaign) campaign.enabled = !campaign.enabled
+  }
+
+  function duplicateCampaign(id: string): CollectionCampaign | undefined {
+    const source = getCampaign(id)
+    if (!source) return undefined
+    const copy: CollectionCampaign = { ...copyCampaign(source, `camp${Date.now()}`, allCampaigns.value.map((c) => c.name)), channelId: source.channelId }
+    allCampaigns.value.splice(allCampaigns.value.indexOf(source) + 1, 0, copy)
+    return copy
+  }
+
+  function deleteCampaign(id: string) {
+    allCampaigns.value = allCampaigns.value.filter((c) => c.id !== id)
+  }
+
+  /** Adds the rule, or replaces the one with its id. */
+  function saveCampaignRule(campaignId: string, rule: CollectionCampaignRule) {
+    const campaign = getCampaign(campaignId)
+    if (!campaign) return
+    const at = campaign.rules.findIndex((r) => r.id === rule.id)
+    if (at === -1) campaign.rules.push(rule)
+    else campaign.rules.splice(at, 1, rule)
+  }
+
+  function deleteCampaignRule(campaignId: string, ruleId: string) {
+    const campaign = getCampaign(campaignId)
+    if (campaign) campaign.rules = campaign.rules.filter((r) => r.id !== ruleId)
+  }
+
   /* — Default Merchandising: merchandising rules — */
 
   function getMerchRule(id: string) {
@@ -1529,6 +1626,15 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     engineList,
     fieldList,
     searchPinList,
+    campaignList,
+    getCampaign,
+    createCampaign,
+    saveCampaign,
+    toggleCampaign,
+    duplicateCampaign,
+    deleteCampaign,
+    saveCampaignRule,
+    deleteCampaignRule,
     searchRuleList,
     promoCardList,
     bannerList,

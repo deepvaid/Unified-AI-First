@@ -13,7 +13,9 @@ const route = useRoute()
 const store = useMerchandisingStore()
 const toast = useToast()
 
-// Same component instance serves both routes — everything scope-derived is computed.
+// A tab of Default merchandising (Search's or Smart Collections'): everything scope-derived is computed.
+// The host leaves the page's own header out and its "Add new rule" calls create().
+defineProps<{ embedded?: boolean }>()
 const scope = computed<MerchPromoScope>(() =>
   route.meta.merchScope === 'collections' ? 'collections' : 'search',
 )
@@ -64,11 +66,14 @@ function doDelete() {
   pendingDelete.value = null
   toast.info('Promo card deleted')
 }
+
+defineExpose({ create: openCreate })
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5" :class="embedded ? 'flex-grow-1' : 'h-100'">
     <MpPageHeader
+      v-if="!embedded"
       title="Promo Cards"
       :subtitle="`Promotional cards injected into ${scopeLabel.toLowerCase()} for ${store.activeStore.domain}`"
     >

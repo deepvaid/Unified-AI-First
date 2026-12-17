@@ -136,6 +136,16 @@ For LiquidSky, the "Missing components" list is the one to read.
   legacy "Merchandising" menu item is not in the replica's menu. The live store is empty, so the
   product card, a condition's form and the rules' rows are the design system's
   (`specs/merchandising-unified.md` › Not seen, Deviations).
+- **Merchandising (Unified) is the new UI's first wave** (product owner's review, 17 Dec 2026). The
+  store's rail is Overview, Search (Default Merchandising, Search Preview, Synonyms), Smart Collections
+  (Collections, Default Merchandising, Collection Campaigns), Recommendations (Recommendation Engines)
+  and Fields and Filters (Data Preview). Account 2000290's own login shows less of that menu (no
+  Search, no Recommendations), so those pages are built from the micro-frontend's message catalogue
+  and router, the call's recording and the Figma file "MerchCloud Merchant Dashboard 2.0", not from a
+  running screen. Live's Analytics page is not a menu item: its reports are the Overview's tabs
+  (General, Search, Collections, Recommendations). Live greys the last three on a store without
+  data, so their tables are the replica's own. "Page Redirects", which UAT's menu shows, is left out
+  at the product owner's word, with everything else the first wave lacks.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`
