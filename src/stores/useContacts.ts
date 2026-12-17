@@ -1,9 +1,14 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage } from '@/stores/demoKeep'
+import type { Segment } from '@/segments/model'
+import { seedSegments } from '@/segments/seeds'
+import { readSegments, writeSegments } from '@/segments/storage'
 
 // ── Seeded random for deterministic mock data ──────────────────────────────────
 function seededRandom(seed: number) {
@@ -96,34 +101,9 @@ export interface Contact {
   triggerJourneys?: boolean
 }
 
-// ── Segment condition builder ─────────────────────────────────────────────────
-export type SegmentMatchLogic = 'all' | 'any' | 'active'
-
-export interface SegmentCriterion {
-  id: number
-  category: string
-  field: string
-  operator: string
-  value: string
-}
-
-export interface SegmentRule {
-  id: number
-  matchAll: boolean
-  criteria: SegmentCriterion[]
-}
-
-export interface Segment {
-  id: number
-  name: string
-  description: string
-  count: number
-  type: string
-  status: string
-  lastCalc: string
-  matchLogic?: SegmentMatchLogic
-  rules?: SegmentRule[]
-}
+// ── Segments ──────────────────────────────────────────────────────────────────
+// The types and the sample segments live in src/segments/ (pure, node-tested).
+export type { Segment, SegmentCriterion, SegmentMatchLogic, SegmentRule } from '@/segments/model'
 
 export const useContactsStore = defineStore('contacts', () => {
   // The people the shop knows: about 54,000, of whom exactly 45,231 are subscribed (who each one is,
@@ -250,20 +230,13 @@ export const useContactsStore = defineStore('contacts', () => {
     contact.loyalty.tier = spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member'
   }
 
-  const segments = ref<Segment[]>([
-    { id: 1, name: 'High Value Customers', description: 'Contacts with LTV > $500', count: 1842, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07' },
-    { id: 2, name: 'Lapsed 90 Days', description: 'No activity in 90+ days', count: 4201, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07' },
-    { id: 3, name: 'Newsletter Subscribers', description: 'Opted in to weekly newsletter', count: 18432, type: 'Static', status: 'Active', lastCalc: '2026-03-06' },
-    { id: 4, name: 'Abandoned Cart - 7 Days', description: 'Cart abandoned in last 7 days', count: 892, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07' },
-    { id: 5, name: 'VIP Members', description: 'Tagged as VIP or Loyalty tier', count: 312, type: 'Static', status: 'Active', lastCalc: '2026-03-05' },
-    { id: 6, name: 'New Signups - 30 Days', description: 'Joined in the last 30 days', count: 2341, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07' },
-    { id: 7, name: 'Repeat Buyers', description: '2+ orders in any period', count: 5621, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-06' },
-    { id: 8, name: 'SMS Opted-In', description: 'Consented to SMS marketing', count: 7892, type: 'Static', status: 'Active', lastCalc: '2026-03-04' },
-    { id: 9, name: 'Bounced Emails', description: 'Hard or soft email bounces', count: 1243, type: 'Dynamic', status: 'Active', lastCalc: '2026-03-07' },
-    { id: 10, name: 'Re-Engagement Targets', description: '120+ days inactive, still subscribed', count: 3102, type: 'Dynamic', status: 'Paused', lastCalc: '2026-02-28' },
-    { id: 11, name: 'Flash Sale Buyers', description: 'Purchased during last flash sale', count: 4892, type: 'Static', status: 'Active', lastCalc: '2026-03-01' },
-    { id: 12, name: 'Referral Program', description: 'Joined via referral link', count: 923, type: 'Static', status: 'Active', lastCalc: '2026-03-05' },
-  ])
+  // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
+  const accounts = useAccountsStore()
+  const segments = ref<Segment[]>(readSegments(browserStorage(), accounts.activeId) ?? seedSegments())
+  watch(() => accounts.activeId, (accountId) => {
+    segments.value = readSegments(browserStorage(), accountId) ?? seedSegments()
+  })
+  const keepSegments = () => writeSegments(browserStorage(), accounts.activeId, segments.value)
 
   const statusCount = (status: string) => contacts.value.filter((c) => c.status === status).length
 
@@ -570,17 +543,22 @@ export const useContactsStore = defineStore('contacts', () => {
     const id = segments.value.reduce((max, s) => Math.max(max, s.id), 0) + 1
     const segment: Segment = { ...input, id, lastCalc: new Date().toISOString().slice(0, 10) }
     segments.value.unshift(segment)
+    keepSegments()
     return segment
   }
 
   function updateSegment(id: number, patch: Partial<Omit<Segment, 'id'>>): void {
     const segment = segments.value.find(s => s.id === id)
-    if (segment) Object.assign(segment, patch)
+    if (!segment) return
+    Object.assign(segment, patch)
+    keepSegments()
   }
 
   function deleteSegment(id: number): void {
     const ix = segments.value.findIndex(s => s.id === id)
-    if (ix !== -1) segments.value.splice(ix, 1)
+    if (ix === -1) return
+    segments.value.splice(ix, 1)
+    keepSegments()
   }
 
   function recalcSegment(id: number): void {

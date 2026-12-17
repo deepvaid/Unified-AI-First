@@ -96,7 +96,7 @@ export const VITAHEAL_APP_DAY = '2026-11-18'
 /** Every merchandising list a demo store keeps, by the name of its channel view in useMerchandising. */
 const MERCH_LISTS = [
   'synonymList', 'redirectList', 'searchPinList', 'engineList', 'collectionList', 'pinningRuleList', 'merchRuleList',
-  'fieldList', 'searchRuleList', 'promoCardList', 'bannerList', 'blacklistTermList', 'blacklistedProductList',
+  'fieldList', 'searchRuleList', 'promoCardList', 'blacklistTermList', 'blacklistedProductList',
 ]
 
 const plain = (value) => JSON.parse(JSON.stringify(value))
