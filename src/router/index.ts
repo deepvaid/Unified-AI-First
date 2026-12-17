@@ -98,6 +98,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/segments', name: 'Segments', component: () => import('@/views/Contacts/Segments.vue') },
   { path: '/accounts/:accountId/segments/types', name: 'SegmentBuilderChooser', component: () => import('@/views/Contacts/SegmentBuilderChooser.vue') },
   { path: '/accounts/:accountId/segments/next-gen', name: 'CreateSegmentNextGen', component: () => import('@/views/Contacts/CreateSegmentNextGen.vue'), meta: { builderShell: true } },
+  { path: '/accounts/:accountId/segments/:segmentId(\\d+)/edit', name: 'EditSegment', component: () => import('@/views/Contacts/CreateSegmentNextGen.vue'), meta: { builderShell: true } },
   { path: '/accounts/:accountId/contact_fields', name: 'ContactFields', component: () => import('@/views/Contacts/ContactFields.vue') },
   { path: '/accounts/:accountId/tags', name: 'ContactTags', component: () => import('@/views/Contacts/ContactTags.vue') },
   { path: '/accounts/:accountId/relational_tables', name: 'RelationalTables', component: () => import('@/views/Contacts/RelationalTables.vue') },

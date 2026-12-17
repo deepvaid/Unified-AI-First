@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'segments-build-with-ai-and-edit',
+    date: '2026-12-17',
+    title: 'Build with AI makes the rule you describe, and segments open for editing',
+    body: 'In the Next-Gen segment builder, Build with AI now turns a description such as “over 10 clicks in 30 days” into that rule, counts and days included, and Preview shows exactly what Add as rule adds. Edit on a segment opens the builder on its own rules, and segments are kept in this browser, so an edit is still there after a reload.',
+    area: 'Platform',
+    to: { name: 'Segments' },
+  },
+  {
     id: 'current-app-dashboards',
     date: '2026-12-16',
     title: 'The current app’s Dashboard: four dashboards in the new look',

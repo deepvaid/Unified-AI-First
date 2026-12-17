@@ -1,4 +1,5 @@
-// Option sets for the Next-Gen segment builder.
+// Option sets for the Next-Gen segment builder. Pure: the builder, its rule
+// summaries and Build with AI (fromDescription.ts) share them.
 //
 // Every list here was transcribed verbatim from the source page — see
 // docs/rebuild/new-segment/AUDIT.md §4. Keep them in source order: the builder's
@@ -139,3 +140,11 @@ export const AI_PROMPTS = [
 
 /** The source caps a segment at 100 criteria across all its rules. */
 export const MAX_CRITERIA = 100
+
+/** Date operators whose value is a number of days ("In The Past 30"), not a date. */
+export const DAY_COUNT_OPERATORS = new Set([
+  'More Than', 'Less Than', 'In The Past', 'In The Next', 'Day Is In The Past', 'Day Is In The Next',
+])
+
+/** How an amount compares: the Lifetime Value rule and the Monetary Value filter. */
+export const AMOUNT_COMPARATORS = ['Equal To', 'Not Equal To', 'Less Than', 'At Most', 'Greater Than', 'At Least']
