@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Retail › Registers — live /commerce/:accountId/retail/registers (docs/current-app/specs/retail-registers.md).
-// Newer layout: eyebrow, sub line, Add Register drawer, a table card sorted by Locations.
-import { computed, ref } from 'vue'
+// Newer layout: eyebrow, sub line, Add Register drawer, the "All registers" table card sorted by Locations.
+import { ref } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -14,7 +14,6 @@ import { liveDateTime } from '../../../../kit/seed'
 import { LOCATION_NAMES, registerRows, type RegisterRow } from './data'
 
 const rows = ref<RegisterRow[]>([...registerRows])
-const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 const drawerOpen = ref(false)
 const name = ref('')
 const location = ref<string | null>(null)
@@ -44,7 +43,7 @@ function openDrawer() {
       <v-btn color="primary" variant="flat" @click="openDrawer">Add Register</v-btn>
     </template>
 
-    <CurTable v-model:sort-by="sortBy" :headers="headers" :items="rows" title="Registers" :meta="recordsLabel" empty-text="No data available">
+    <CurTable v-model:sort-by="sortBy" :headers="headers" :items="rows" title="All registers" empty-text="No data available">
       <template #item.name="{ item }"><span class="mp-link font-weight-bold">{{ item.name }}</span></template>
       <template #item.added="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.added)) }}</span></template>
       <template #item.status="{ item }"><MpStatusChip :status="item.status" type="general" size="sm" /></template>

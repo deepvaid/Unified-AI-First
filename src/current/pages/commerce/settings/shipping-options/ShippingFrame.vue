@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// The top the four Shipping Configuration tabs share, in live's order: the eyebrow, the onboarding
-// card (every tab but Shipping Methods), the four tabs (each its own route), then the tab's page (the
-// default slot, a CurPage with its title and actions).
+// The page the four Shipping Configuration tabs share, in the target's order: the "Settings · Shipping
+// Configuration" eyebrow with the back link to Settings over the tab's title and actions, the four
+// tabs (each its own route), the onboarding card (every tab but Shipping Methods), then the tab's
+// content (the default slot).
 import { useRoute, useRouter } from 'vue-router'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
+import CurPage from '../../../../kit/CurPage.vue'
 import { cur } from '../../../../paths'
 
 export type ShippingTab = 'shipstation' | 'custom' | 'shipping-zones' | 'shipping-methods'
 
-defineProps<{ current: ShippingTab }>()
+defineProps<{ current: ShippingTab; title: string; subtitle?: string }>()
 
 const route = useRoute()
 const router = useRouter()
@@ -24,8 +26,11 @@ const go = (key: string) => router.push(cur(`/commerce/${accountId}/settings/shi
 </script>
 
 <template>
-  <div class="cur-shipping">
-    <span class="cur-shipping__eyebrow mp-meta-label">Settings · Shipping Configuration</span>
+  <CurPage :title="title" :subtitle="subtitle" eyebrow="Settings · Shipping Configuration" :back-to="cur(`/accounts/${accountId}/settings`)">
+    <template v-if="$slots.actions" #actions><slot name="actions" /></template>
+    <template #tabs>
+      <MpFilterTabs :model-value="current" :tabs="TABS" aria-label="Shipping configuration" @update:model-value="go" />
+    </template>
     <MpProgressCard
       v-if="current !== 'shipping-methods'"
       :done="7"
@@ -35,20 +40,6 @@ const go = (key: string) => router.push(cur(`/commerce/${accountId}/settings/shi
       actionLabel="View all tasks"
       :to="cur(`/accounts/${accountId}/onboarding`)"
     />
-    <MpFilterTabs :model-value="current" :tabs="TABS" aria-label="Shipping configuration" @update:model-value="go" />
     <slot />
-  </div>
+  </CurPage>
 </template>
-
-<style scoped>
-.cur-shipping {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-12);
-}
-
-/* MpPageHeader's eyebrow, standing above the onboarding card and tabs as live's does. */
-.cur-shipping__eyebrow {
-  color: var(--text-muted);
-}
-</style>

@@ -20,7 +20,7 @@ const canContinue = computed(() =>
 </script>
 
 <template>
-  <h1 class="mp-page-title">Campaign Information</h1>
+  <h2 class="mp-section-title">Campaign Information</h2>
 
   <MpFormGrid :cols="2">
     <v-text-field

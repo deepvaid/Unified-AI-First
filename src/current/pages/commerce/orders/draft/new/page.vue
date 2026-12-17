@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // New Draft Order — live /commerce/:accountId/orders/draft/new (docs/current-app/specs/draft-order-new.md).
-// The empty form: the account's defaults in the identity card, the payment buttons off. Nothing saves.
+// The empty form under the eyebrow and the back link to Draft Orders (live's header "Back"): the
+// account's defaults in the identity card, the payment buttons off. Nothing saves.
 import { useRoute } from 'vue-router'
 import CurPage from '../../../../../kit/CurPage.vue'
 import { cur } from '../../../../../paths'
@@ -13,10 +14,7 @@ const accountId = String(route.params.accountId)
 </script>
 
 <template>
-  <CurPage title="New Draft Order" eyebrow="Draft Orders · New Draft Order">
-    <template #actions>
-      <v-btn variant="outlined" :to="cur(`/commerce/${accountId}/orders/draft`)">Back</v-btn>
-    </template>
+  <CurPage title="New Draft Order" eyebrow="Draft Orders · New Draft Order" :back-to="cur(`/commerce/${accountId}/orders/draft`)">
 
     <ContactCard />
 

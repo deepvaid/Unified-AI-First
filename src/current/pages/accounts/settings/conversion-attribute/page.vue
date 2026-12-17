@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // Conversion Attribution — live /accounts/:accountId/settings/conversion-attribute
 // (docs/current-app/specs/settings-conversion-attribution.md). Captured with the master toggle off;
-// switching it on enables the rest. Save leaves the values as typed; Cancel puts them back.
+// switching it on enables the rest, all in one form card. Save leaves the values as typed; Cancel puts them back.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpFormField from '@/components/MpFormField.vue'
 import CurPage from '../../../../kit/CurPage.vue'
+import { cur } from '../../../../paths'
+
+const accountId = String(useRoute().params.accountId)
 
 const DEFAULTS = { enabled: false, opened: 'opened', status: 'any', exclude: true, days: 7 }
 const saved = ref({ ...DEFAULTS })
@@ -37,8 +41,8 @@ function save() {
 </script>
 
 <template>
-  <CurPage title="Conversion Attribution" eyebrow="Settings · Conversion Attribution">
-    <div class="d-flex flex-column ga-4">
+  <CurPage title="Conversion Attribution" eyebrow="Settings · Conversion Attribution" :back-to="cur(`/accounts/${accountId}/settings`)">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
       <p class="text-medium-emphasis">
         Set up the attribution parameters for the Last-Touch attribution model.
         <a class="mp-link" href="#" @click.prevent>Learn more.</a>
@@ -65,9 +69,9 @@ function save() {
       <MpFormField label="Attribution Window">
         <p class="text-caption text-medium-emphasis mb-3">You can select minimum 1 day and maximum 30 days.</p>
         <div class="d-flex align-center ga-2">
-          <v-btn icon="minus" variant="outlined" aria-label="Decrease days" :disabled="!enabled" @click="step(-1)" />
+          <v-btn icon="minus" variant="outlined" size="small" aria-label="Decrease days" :disabled="!enabled" @click="step(-1)" />
           <v-text-field v-model="days" type="number" aria-label="Attribution window in days" :disabled="!enabled" hide-details class="cur-days" />
-          <v-btn icon="plus" variant="outlined" aria-label="Increase days" :disabled="!enabled" @click="step(1)" />
+          <v-btn icon="plus" variant="outlined" size="small" aria-label="Increase days" :disabled="!enabled" @click="step(1)" />
           <span>day(s)</span>
         </div>
       </MpFormField>
@@ -80,7 +84,7 @@ function save() {
         <v-switch v-model="refresh" label="Refresh previous attributions" hide-details />
         <v-icon icon="info" size="18" class="text-medium-emphasis" aria-label="About refreshing previous attributions" />
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
 

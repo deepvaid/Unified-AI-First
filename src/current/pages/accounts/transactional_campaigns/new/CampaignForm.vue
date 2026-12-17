@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The Transactional Campaign form, shared by New and Edit (docs/current-app/specs/transactional-new.md):
-// eleven outlined fields, the Preview link beside Content, the preview-link switch and SAVE, which
-// waits for the required fields. Save goes back to the list; nothing is stored.
+// eleven outlined fields, the Preview link beside Content, the preview-link switch and Save, in one
+// card; Save waits for the required fields. Save goes back to the list; nothing is stored.
 import { computed } from 'vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 
@@ -38,7 +38,7 @@ const valid = computed(() => {
 </script>
 
 <template>
-  <div class="cur-campaign-form">
+  <v-card flat border rounded="lg" class="mp-card-inset cur-campaign-form">
     <MpFormGrid :cols="2">
       <v-text-field v-model="model.name" label="Campaign Name*" hint="You cannot use emojis in this field." persistent-hint class="mp-form-grid__full" />
       <v-text-field v-model="model.subject" label="Subject*" append-inner-icon="smile" class="mp-form-grid__full" />
@@ -47,9 +47,9 @@ const valid = computed(() => {
       <v-text-field v-model="model.fromEmail" label="From Email*" />
       <v-text-field v-model="model.replyTo" label="Reply To*" />
       <v-select v-model="model.language" :items="LANGUAGES" label="Language" />
-      <div class="d-flex align-center ga-4">
+      <div class="d-flex align-end ga-4">
         <v-select v-model="model.content" :items="CONTENTS" label="Content*" class="flex-grow-1" />
-        <a class="mp-link d-inline-flex align-center ga-1" href="#" @click.prevent>Preview<v-icon icon="eye" size="small" /></a>
+        <a class="mp-link d-inline-flex align-center ga-1 cur-campaign-form__preview" href="#" @click.prevent>Preview<v-icon icon="eye" size="small" /></a>
       </div>
       <div class="d-flex align-center ga-1 mp-form-grid__full">
         <v-switch v-model="model.previewLink" label="Show email preview link" class="flex-grow-0" />
@@ -59,9 +59,9 @@ const valid = computed(() => {
       <v-text-field v-model="model.address" label="Address*" class="mp-form-grid__full" />
     </MpFormGrid>
     <div class="d-flex ga-2">
-      <v-btn color="primary" variant="flat" :disabled="!valid" :to="listPath">SAVE</v-btn>
+      <v-btn color="primary" variant="flat" :disabled="!valid" :to="listPath">Save</v-btn>
     </div>
-  </div>
+  </v-card>
 </template>
 
 <style scoped>
@@ -69,5 +69,10 @@ const valid = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-24);
+}
+
+/* Preview sits on the Content field's box line, under its label. */
+.cur-campaign-form__preview {
+  height: var(--mp-component-control-height);
 }
 </style>

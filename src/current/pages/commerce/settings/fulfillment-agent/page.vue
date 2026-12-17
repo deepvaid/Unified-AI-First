@@ -24,6 +24,7 @@ const RULES = [
     title="Fulfillment Agent"
     eyebrow="Settings · Fulfillment Agent"
     subtitle="Fulfillment logic runs from top to bottom and determines which locations are best to fulfill an order"
+    :back-to="cur(`/accounts/${accountId}/settings`)"
   >
     <ol class="cur-agent">
       <li v-for="(rule, index) in RULES" :key="rule.title" class="cur-agent__step">

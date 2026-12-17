@@ -9,7 +9,7 @@ const form = ref({ ...PROFILE })
 </script>
 
 <template>
-  <div class="d-flex flex-column ga-6">
+  <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
     <MpFormGrid :cols="2">
       <v-text-field v-model="form.firstName" label="First Name *" />
       <v-text-field v-model="form.lastName" label="Last Name *" />
@@ -23,5 +23,5 @@ const form = ref({ ...PROFILE })
     <div>
       <v-btn color="primary" variant="flat">Save Changes</v-btn>
     </div>
-  </div>
+  </v-card>
 </template>

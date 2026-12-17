@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Reservations — live /commerce/:accountId/inventory/reservations (docs/current-app/specs/reservations.md).
-// Newer layout: eyebrow, a location select and New Reservation in the title row, a table card with
-// its record count, and the New Reservation dialog.
+// Newer layout: eyebrow and New Reservation, the reservations card with its record count and the
+// location select in its head, and the New Reservation dialog.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpDialog from '@/components/MpDialog.vue'
@@ -28,6 +28,7 @@ const newLocation = ref<string | null>(null)
 const description = ref('')
 const ITEMS: string[] = CATALOGUE.map((p) => p.name)
 const LOCATION_ITEMS: string[] = [...LOCATIONS]
+const FILTER_ITEMS: string[] = [ALL_LOCATIONS, ...LOCATIONS]
 
 function openDialog() {
   item.value = null
@@ -53,12 +54,14 @@ function remove(row: ReservationRow) {
 <template>
   <CurPage title="Reservations" eyebrow="Multi-location · Reservations">
     <template #actions>
-      <!-- A filter in the title row: no label, no message line, as live. -->
-      <v-select v-model="location" :items="[ALL_LOCATIONS, ...LOCATIONS]" aria-label="Location" hide-details class="cur-location-select" />
       <v-btn color="primary" variant="flat" @click="openDialog">New Reservation</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="visible" title="All reservations" :meta="recordsLabel">
+      <template #actions>
+        <!-- A filter of this table: no label, no message line, as live. -->
+        <v-select v-model="location" :items="FILTER_ITEMS" aria-label="Location" hide-details class="cur-location-select" />
+      </template>
       <template #item.orderNumber="{ item: row }">
         <router-link v-if="row.orderId" class="mp-link" :to="cur(`/commerce/${accountId}/orders/${row.orderId}`)">#{{ row.orderNumber }}</router-link>
         <span v-else>N/A</span>

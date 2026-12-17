@@ -3,12 +3,26 @@
     "slug": "product-recommendations",
     "path": "/current/accounts/2002172/product_recommendations",
     "states": {
-      "source-select": [".toolbar__select .v-field"],
-      "row-menu": ["button[aria-label^='Product actions']"],
-      "edit-drawer": ["button[aria-label^='Product actions']", "text=Edit Product"],
-      "feeds-tab": ["[role='tab']:has-text('Product Feeds')"],
-      "new-feed-drawer": ["[role='tab']:has-text('Product Feeds')", "button:has-text('New Product Feed')"],
-      "templates-tab": ["[role='tab']:has-text('Product Feed Templates')"]
+      "source-select": [
+        ".cur-head-select .v-field"
+      ],
+      "row-menu": [
+        "button[aria-label^='Product actions']"
+      ],
+      "edit-drawer": [
+        "button[aria-label^='Product actions']",
+        "text=Edit Product"
+      ],
+      "feeds-tab": [
+        "[role='tab']:has-text('Product Feeds')"
+      ],
+      "new-feed-drawer": [
+        "[role='tab']:has-text('Product Feeds')",
+        "button:has-text('New Product Feed')"
+      ],
+      "templates-tab": [
+        "[role='tab']:has-text('Product Feed Templates')"
+      ]
     }
   }
 ]

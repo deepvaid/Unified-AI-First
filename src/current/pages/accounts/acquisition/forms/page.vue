@@ -1,16 +1,18 @@
 <script setup lang="ts">
-// Acquisition Forms — live /accounts/:accountId/acquisition/forms (docs/current-app/specs/acquisition-forms.md).
-// The older layout: the folder button left of the title, "My Acquisition Forms" above it, New Form,
-// one table with a select column and a row menu. No search or filters, as live.
+// Acquisition Forms — live /accounts/:accountId/acquisition/forms (docs/current-app/specs/acquisition-forms.md),
+// in the target app's table card and folders (the product owner's ask, 16 Dec 2026): "My Acquisition
+// Forms" as the eyebrow, New Form on the right, and one table card with a select column whose toolbar
+// holds the folder menu (kit/CurFolders.vue); each row's menu can move it to another folder.
 import { ref } from 'vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpStatusToggle from '@/components/MpStatusToggle.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useRoute } from 'vue-router'
+import CurFolders from '../../../../kit/CurFolders.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { useCurFolders } from '../../../../kit/folders'
 import { cur } from '../../../../paths'
 import ScriptDialog from './ScriptDialog.vue'
 import { formRows, type FormRow } from './data'
@@ -19,9 +21,8 @@ const route = useRoute()
 const accountId = String(route.params.accountId)
 
 const rows = ref<FormRow[]>([...formRows])
+const folders = useCurFolders('forms', () => rows.value)
 const selected = ref<number[]>([])
-const foldersOpen = ref(false)
-const alwaysOpen = ref(false)
 const scriptFor = ref<FormRow | null>(null)
 const scriptOpen = ref(false)
 const deleting = ref<FormRow | null>(null)
@@ -55,14 +56,20 @@ function toggle(row: FormRow) {
 
 <template>
   <CurPage title="Acquisition Forms" breadcrumb="My Acquisition Forms">
-    <template #lead>
-      <v-btn icon="folder" variant="tonal" aria-label="New Folder" @click="foldersOpen = true" />
-    </template>
     <template #actions>
-      <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/acquisition/forms/select`)">New Form</v-btn>
+      <v-btn color="primary" variant="flat" prepend-icon="plus" :to="cur(`/accounts/${accountId}/acquisition/forms/select`)">New Form</v-btn>
     </template>
 
-    <CurTable v-model="selected" :headers="headers" :items="rows" show-select>
+    <CurTable v-model="selected" :headers="headers" :items="[...folders.visible.value]" show-select title="All forms">
+      <template #actions>
+        <CurFolders :folders="folders" />
+      </template>
+      <template #item.name="{ item }">
+        <div>
+          <div class="font-weight-medium">{{ item.name }}</div>
+          <div class="text-caption text-medium-emphasis">{{ folders.folderName(item) }}</div>
+        </div>
+      </template>
       <template #item.status="{ item }">
         <MpStatusToggle :status="item.status" @toggle="toggle(item)" />
       </template>
@@ -72,21 +79,12 @@ function toggle(row: FormRow) {
             <MpMenuItem title="Show Script Link" icon="code" @click="showScript(item)" />
             <MpMenuItem title="Edit" icon="pencil" :to="formPath(item)" />
             <MpMenuItem title="Preview Form" icon="eye" />
+            <MpMenuItem title="Move to folder" icon="folder-input" @click="folders.startMove(item)" />
             <MpMenuItem title="Delete Permanently" icon="trash-2" danger @click="askDelete(item)" />
           </MpRowActionsMenu>
         </div>
       </template>
     </CurTable>
-
-    <MpDrawerWrapper v-model="foldersOpen" title="Folders" size="sm">
-      <v-switch v-model="alwaysOpen" label="Always Open" hide-details />
-      <div>
-        <v-btn variant="outlined" prepend-icon="plus">New Folder</v-btn>
-      </div>
-      <v-list density="compact" aria-label="Folders">
-        <v-list-item prepend-icon="folder" title="My Acquisition Forms" active rounded="lg" />
-      </v-list>
-    </MpDrawerWrapper>
 
     <ScriptDialog v-if="scriptFor" v-model="scriptOpen" :form-id="scriptFor.id" :account-id="accountId" />
     <MpConfirmDialog

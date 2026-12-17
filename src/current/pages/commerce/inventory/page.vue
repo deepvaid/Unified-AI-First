@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Inventory — live /commerce/:accountId/inventory (docs/current-app/specs/inventory.md).
-// Newer layout: eyebrow, Export, Import (a menu) and the location select, then one table card.
+// Newer layout: eyebrow, Export and Import (a menu), then the Inventory Items card with its record
+// count and the location select in its head.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpSplitButton from '@/components/MpSplitButton.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { cur } from '../../../paths'
@@ -13,6 +15,7 @@ import { ALL_LOCATIONS, LOCATIONS, inventoryRows, locationText, type InventoryRo
 const route = useRoute()
 const accountId = String(route.params.accountId)
 
+const LOCATION_ITEMS: string[] = [ALL_LOCATIONS, ...LOCATIONS]
 const location = ref(ALL_LOCATIONS)
 const rows = ref<InventoryRow[]>([...inventoryRows])
 const visible = computed(() =>
@@ -40,20 +43,14 @@ function remove(row: InventoryRow) {
   <CurPage title="Inventory" eyebrow="Multi-location · Inventory">
     <template #actions>
       <v-btn variant="outlined">Export</v-btn>
-      <v-menu>
-        <template #activator="{ props: menu }">
-          <v-btn v-bind="menu" variant="outlined" append-icon="chevron-down">Import</v-btn>
-        </template>
-        <v-list role="menu" aria-label="Import">
-          <MpMenuItem title="Import FTP" />
-          <MpMenuItem title="Upload File" />
-        </v-list>
-      </v-menu>
-      <!-- A filter in the title row: no label, no message line, as live. -->
-      <v-select v-model="location" :items="[ALL_LOCATIONS, ...LOCATIONS]" aria-label="Location" hide-details class="cur-location-select" />
+      <MpSplitButton label="Import" :items="[{ key: 'ftp', title: 'Import FTP' }, { key: 'upload', title: 'Upload File' }]" />
     </template>
 
     <CurTable :headers="headers" :items="visible" title="Inventory Items" :meta="recordsLabel">
+      <template #actions>
+        <!-- A filter of this table: no label, no message line, as live. -->
+        <v-select v-model="location" :items="LOCATION_ITEMS" aria-label="Location" hide-details class="cur-location-select" />
+      </template>
       <template #item.title="{ item }">
         <div class="d-flex align-center ga-3">
           <v-avatar rounded="lg" size="32" color="surface-variant"><v-icon icon="image" size="16" /></v-avatar>

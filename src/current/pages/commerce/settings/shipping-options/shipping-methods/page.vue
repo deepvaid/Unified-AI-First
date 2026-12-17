@@ -1,15 +1,14 @@
 <script setup lang="ts">
 // Shipping Configuration › Shipping Methods — live /commerce/:accountId/settings/shipping-options/shipping-methods
-// (docs/current-app/specs/settings-shipping-settings.md). The shared top without the onboarding card;
-// the title, its line and Add Shipping Method (its own page); the dismissible note; the "All" view
-// row; the Shipping Methods table with a kebab per row.
+// (docs/current-app/specs/settings-shipping-settings.md). The shared page (ShippingFrame) without the
+// onboarding card, with its line and Add Shipping Method (its own page); the dismissible note; the
+// "All" view row; the methods table with a kebab per row.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import { cur } from '../../../../../paths'
 import AllViewRow from '../AllViewRow.vue'
@@ -52,37 +51,35 @@ function remove(row: ShippingMethodRow) {
 </script>
 
 <template>
-  <ShippingFrame current="shipping-methods">
-    <CurPage title="Shipping Methods" subtitle="Control Shopper-facing delivery options and view rate mappings">
-      <template #actions>
-        <v-btn color="primary" variant="flat" :to="methods('/new')">Add Shipping Method</v-btn>
+  <ShippingFrame current="shipping-methods" title="Shipping Methods" subtitle="Control Shopper-facing delivery options and view rate mappings">
+    <template #actions>
+      <v-btn color="primary" variant="flat" :to="methods('/new')">Add Shipping Method</v-btn>
+    </template>
+
+    <MpAlert v-if="showNote" tone="info" live="off" dismissible @dismiss="showNote = false">
+      Shipping methods define what shoppers see. Delivery ETA comes from mapped rates/services, or from min/max days
+      when live rates have no ETA. Delivery charges &amp; Sales Channels are set by rates, not shipping methods
+    </MpAlert>
+
+    <AllViewRow @add="filtersOpen = true" />
+
+    <CurTable :headers="headers" :items="rows" title="All shipping methods" :meta="recordsLabel" empty-text="No records found">
+      <template #item.name="{ item }">
+        <router-link class="mp-link" :to="methodTo(item)">{{ item.name }}</router-link>
       </template>
-
-      <MpAlert v-if="showNote" tone="info" live="off" dismissible @dismiss="showNote = false">
-        Shipping methods define what shoppers see. Delivery ETA comes from mapped rates/services, or from min/max days
-        when live rates have no ETA. Delivery charges &amp; Sales Channels are set by rates, not shipping methods
-      </MpAlert>
-
-      <AllViewRow @add="filtersOpen = true" />
-
-      <CurTable :headers="headers" :items="rows" title="Shipping Methods" :meta="recordsLabel" empty-text="No records found">
-        <template #item.name="{ item }">
-          <router-link class="mp-link" :to="methodTo(item)">{{ item.name }}</router-link>
-        </template>
-        <template #item.mappedRates="{ item }">
-          <a class="mp-link" href="#" @click.prevent>{{ item.mappedRates }}</a>
-        </template>
-        <template #item.status="{ item }"><MpStatusChip :status="item.status" type="general" size="sm" variant="outlined" /></template>
-        <template #item.actions="{ item }">
-          <div class="d-flex justify-end">
-            <MpRowActionsMenu ariaLabel="Shipping method actions" :itemLabel="item.name">
-              <MpMenuItem title="Edit" icon="pencil" :to="methodTo(item)" />
-              <MpMenuItem title="Delete" icon="trash-2" danger @click="remove(item)" />
-            </MpRowActionsMenu>
-          </div>
-        </template>
-      </CurTable>
-    </CurPage>
+      <template #item.mappedRates="{ item }">
+        <a class="mp-link" href="#" @click.prevent>{{ item.mappedRates }}</a>
+      </template>
+      <template #item.status="{ item }"><MpStatusChip :status="item.status" type="general" size="sm" variant="outlined" /></template>
+      <template #item.actions="{ item }">
+        <div class="d-flex justify-end">
+          <MpRowActionsMenu ariaLabel="Shipping method actions" :itemLabel="item.name">
+            <MpMenuItem title="Edit" icon="pencil" :to="methodTo(item)" />
+            <MpMenuItem title="Delete" icon="trash-2" danger @click="remove(item)" />
+          </MpRowActionsMenu>
+        </div>
+      </template>
+    </CurTable>
 
     <ShippingFiltersDrawer v-model="filtersOpen" :fields="FIELDS" :applied="filters" @apply="(next) => (filters = next)" />
   </ShippingFrame>

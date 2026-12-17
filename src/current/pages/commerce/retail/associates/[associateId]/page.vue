@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Retail › Staff details — live /commerce/:accountId/retail/associates/:id (docs/current-app/specs/retail-staff.md).
-// Newer layout: eyebrow with three levels, name as the title, Back / Delete staff / Save changes,
-// a notice when delete is off, a profile card and a Timeline card.
+// Newer layout: eyebrow with three levels and the back link to Staff, name as the title, Delete staff /
+// Save changes, a notice when delete is off, a profile card and a Timeline card.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
@@ -32,9 +32,13 @@ function generatePin() {
 </script>
 
 <template>
-  <CurPage :title="fullName" eyebrow="Retail · Staff · Staff Details" :subtitle="`Review and edit POS settings for ${fullName}.`">
+  <CurPage
+    :title="fullName"
+    eyebrow="Retail · Staff · Staff Details"
+    :subtitle="`Review and edit POS settings for ${fullName}.`"
+    :back-to="cur(`/commerce/${accountId}/retail/associates`)"
+  >
     <template #actions>
-      <v-btn variant="text" prepend-icon="chevron-left" :to="cur(`/commerce/${accountId}/retail/associates`)">Back</v-btn>
       <v-btn variant="outlined" color="error" :disabled="member.hasTransactions">Delete staff</v-btn>
       <v-btn color="primary" variant="flat">Save changes</v-btn>
     </template>

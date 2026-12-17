@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Service's calendar-clock button on a tile: a small menu of ranges, the chosen one marked.
-import MpMenuItem from '@/components/MpMenuItem.vue'
+// Service's date range on a tile: the same small pill as every other widget choice, with the
+// calendar-clock mark live's tile button has.
+import RangeSelect from './RangeSelect.vue'
 import { TICKET_RANGES, type TicketRange } from './data'
 
 const model = defineModel<TicketRange>({ required: true })
@@ -8,12 +9,5 @@ defineProps<{ title: string }>()
 </script>
 
 <template>
-  <v-menu location="bottom end">
-    <template #activator="{ props: activator }">
-      <v-btn v-bind="activator" icon="calendar-clock" variant="outlined" size="small" :aria-label="`Date range for ${title}`" aria-haspopup="menu" />
-    </template>
-    <v-list density="compact" role="menu">
-      <MpMenuItem v-for="range in TICKET_RANGES" :key="range" :title="range" :active="range === model" color="primary" @click="model = range" />
-    </v-list>
-  </v-menu>
+  <RangeSelect v-model="model" :items="TICKET_RANGES" icon="calendar-clock" :ariaLabel="`Date range for ${title}`" />
 </template>

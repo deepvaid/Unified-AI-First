@@ -12,14 +12,18 @@ export interface ContactRow {
 
 export const CONTACT_TOTAL = 750
 
+/** The first rows of the list are the account's best customers, with full records and order histories. */
+export const TOP_CONTACTS = 7
+
 export const contactRows: ContactRow[] = Array.from({ length: CONTACT_TOTAL }, (_, i) => {
   const p = person(i)
   return {
     id: p.id,
     // Live shows "Guest Customer" for a guest checkout and "--" for a contact with no name or phone.
-    name: i % 9 === 4 ? 'Guest Customer' : i % 23 === 0 ? '--' : p.name,
+    // The first rows are the account's best customers (TOP_CONTACTS): always a full record.
+    name: i >= TOP_CONTACTS && i % 9 === 4 ? 'Guest Customer' : i >= TOP_CONTACTS && i % 23 === 0 ? '--' : p.name,
     email: p.email,
-    phone: i % 13 === 7 ? '--' : p.phone,
+    phone: i >= TOP_CONTACTS && i % 13 === 7 ? '--' : p.phone,
     createdAt: liveDateTime(ago(i * 1.3 + 2, i * 17)),
     updatedAt: liveDateTime(ago(i * 0.4, i * 11)),
   }

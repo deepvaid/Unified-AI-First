@@ -2,7 +2,8 @@
 // Dashboard › Commerce (docs/current-app/specs/dashboard-commerce.md), built from the dev team's
 // screens of the phase-one dashboard: Overview and Campaigns tabs with Open store and Export at
 // their end, the store and the date range, and twelve cards whose figures all come from one table a
-// day (commerceData.ts). Campaigns and Export's menu were not in those screens.
+// day (commerceData.ts). The store picker lists the account's web stores (the target app's) and POS;
+// Open store opens the chosen web store's storefront. Campaigns and Export's menu were not in those screens.
 import { computed, ref } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -11,6 +12,7 @@ import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChart
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import DashCard from './DashCard.vue'
 import DashboardFrame from './DashboardFrame.vue'
+import { storefrontUrl } from '../../../paths'
 import { COMMERCE_RANGES, COMMERCE_STORES, commerceCards, type CommerceRange, type CommerceStore } from './commerceData'
 
 const TABS = [
@@ -21,7 +23,14 @@ const tab = ref('overview')
 
 const store = ref<CommerceStore>('online')
 const range = ref<CommerceRange>(90)
-const storeTitle = computed(() => COMMERCE_STORES.find((s) => s.value === store.value)!.title)
+const chosenStore = computed(() => COMMERCE_STORES.find((s) => s.value === store.value)!)
+const storeTitle = computed(() => chosenStore.value.title)
+const STORE_GROUPS = [
+  { title: 'Online stores', stores: COMMERCE_STORES.filter((s) => s.kind === 'online') },
+  { title: 'In-store', stores: COMMERCE_STORES.filter((s) => s.kind === 'in_store') },
+]
+/** Open store opens a web store's storefront; the register has none. */
+const storeHref = computed(() => (chosenStore.value.channelId ? storefrontUrl(chosenStore.value.channelId) : undefined))
 const rangeTitle = computed(() => COMMERCE_RANGES.find((r) => r.value === range.value)!.title)
 
 const cards = computed(() => commerceCards(store.value, range.value))
@@ -30,7 +39,7 @@ const cards = computed(() => commerceCards(store.value, range.value))
 <template>
   <DashboardFrame v-model:tab="tab" :tabs="TABS">
     <template #actions>
-      <v-btn variant="outlined" prepend-icon="arrow-up-right">Open store</v-btn>
+      <v-btn variant="outlined" prepend-icon="arrow-up-right" :href="storeHref" target="_blank" rel="noopener" :disabled="!storeHref">Open store</v-btn>
       <v-btn variant="outlined" prepend-icon="download" append-icon="chevron-down">Export</v-btn>
     </template>
 
@@ -42,7 +51,11 @@ const cards = computed(() => commerceCards(store.value, range.value))
           </v-btn>
         </template>
         <v-list density="compact" role="menu" aria-label="Stores">
-          <MpMenuItem v-for="s in COMMERCE_STORES" :key="s.value" :title="s.title" :active="s.value === store" color="primary" @click="store = s.value" />
+          <template v-for="(group, g) in STORE_GROUPS" :key="group.title">
+            <v-divider v-if="g" class="my-1" />
+            <v-list-subheader>{{ group.title }}</v-list-subheader>
+            <MpMenuItem v-for="s in group.stores" :key="s.value" :title="s.title" :active="s.value === store" color="primary" @click="store = s.value" />
+          </template>
         </v-list>
       </v-menu>
       <v-menu location="bottom start">

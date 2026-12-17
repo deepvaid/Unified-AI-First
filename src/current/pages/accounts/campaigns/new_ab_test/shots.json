@@ -9,7 +9,7 @@
         "fill:.v-text-field:has(label:has-text('From Email')) input::news@example.com",
         "fill:.v-text-field:has(label:has-text('Reply To')) input::hello@example.com",
         ".v-autocomplete:has(label:has-text('Select Lists')) input",
-        ".v-overlay--active .v-list-item:has-text('Newsletter (1)')",
+        ".v-overlay--active .v-list-item:has-text('Newsletter (')",
         "h1",
         "button:has-text('Next')"
       ]

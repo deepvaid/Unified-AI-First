@@ -1,6 +1,9 @@
 <script setup lang="ts" generic="T extends string">
-// A widget's select: live draws it with a filter icon inside and no label ("Last 7 Days", "7 Days",
-// "gmail.com"). Marketing's icon is the lines filter, Service's the funnel.
+// A widget's choice ("Last 7 Days", "7 Days", "gmail.com"): a small tonal pill with the value and a
+// chevron, opening a menu with the chosen one marked, the same control as the Commerce dashboard's
+// filters at the size a card's head takes.
+import MpMenuItem from '@/components/MpMenuItem.vue'
+
 const model = defineModel<T>({ required: true })
 
 withDefaults(defineProps<{
@@ -8,25 +11,27 @@ withDefaults(defineProps<{
   ariaLabel: string
   icon?: string
 }>(), {
-  icon: 'list-filter',
+  icon: 'calendar',
 })
 </script>
 
 <template>
-  <!-- A widget control: no label and no message line, as live. -->
-  <v-select
-    v-model="model"
-    :items="items"
-    :aria-label="ariaLabel"
-    :prepend-inner-icon="icon"
-    hide-details
-    class="dash-range-select"
-  />
+  <v-menu location="bottom end">
+    <template #activator="{ props: activator }">
+      <v-btn
+        v-bind="activator"
+        variant="tonal"
+        size="small"
+        :prepend-icon="icon"
+        append-icon="chevron-down"
+        aria-haspopup="menu"
+        :aria-label="`${ariaLabel}: ${model}`"
+      >
+        {{ model }}
+      </v-btn>
+    </template>
+    <v-list density="compact" role="menu" :aria-label="ariaLabel">
+      <MpMenuItem v-for="item in items" :key="item" :title="item" :active="item === model" color="primary" @click="model = item" />
+    </v-list>
+  </v-menu>
 </template>
-
-<style scoped>
-.dash-range-select {
-  flex: 0 0 auto;
-  width: var(--mp-component-toolbar-searchMinWidth);
-}
-</style>

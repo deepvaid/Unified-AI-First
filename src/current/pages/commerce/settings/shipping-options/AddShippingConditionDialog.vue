@@ -55,7 +55,7 @@ watch(open, (isOpen) => {
       <v-textarea v-model="form.notes" label="Notes" rows="3" class="mp-form-grid__full" />
     </MpFormGrid>
     <template #footer>
-      <v-btn variant="text" @click="open = false">Cancel</v-btn>
+      <v-btn variant="outlined" @click="open = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" @click="open = false">Save</v-btn>
     </template>
   </MpDialog>

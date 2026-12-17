@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Draft Order details — live /commerce/:accountId/orders/draft/:draftId (docs/current-app/specs/draft-order-detail.md).
-// The New Draft Order form filled: the draft from the list's sample rows, its items, the totals panel
+// The New Draft Order form filled, under the eyebrow and the back link to Draft Orders: the draft from the list's sample rows, its items, the totals panel
 // and the Add Shipping, Apply Discount and Gift Card dialogs. Nothing saves, and the total stays $ 0.00
 // as live's does.
 import { computed, ref } from 'vue'
@@ -39,7 +39,7 @@ const hasLine = ref(true)
 </script>
 
 <template>
-  <CurPage title="Draft Order details" :eyebrow="`Draft Orders · #${draft.number}`">
+  <CurPage title="Draft Order details" :eyebrow="`Draft Orders · #${draft.number}`" :back-to="c('/orders/draft')">
     <template #actions>
       <v-btn color="primary" variant="flat">Delete</v-btn>
     </template>

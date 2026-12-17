@@ -7,10 +7,10 @@
         "button[aria-label='Widget actions for Email Usage']"
       ],
       "date-select": [
-        ".dash-subscribers-range"
+        "button[aria-label^='Subscriber Summary date range']"
       ],
       "datepicker": [
-        "input[aria-label='From date']"
+        "button[aria-label^='From date']"
       ]
     }
   },
@@ -19,7 +19,7 @@
     "path": "/current/accounts/2002172/dashboard?tab=service",
     "states": {
       "date-menu": [
-        "button[aria-label='Date range for Tickets by Priority']"
+        "button[aria-label^='Date range for Tickets by Priority']"
       ]
     }
   },

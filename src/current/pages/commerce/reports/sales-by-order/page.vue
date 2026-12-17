@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Sales By Order — live /commerce/:accountId/reports/sales-by-order (docs/current-app/specs/sales-by-order.md).
-// Date range, download, Columns menu and Filter drawer over a wide card table of orders.
+// Date range, download, Columns menu and Filter drawer, in the head of wide the card table of orders.
 import { computed, ref } from 'vue'
 import MpFilterButton from '@/components/MpFilterButton.vue'
 import CurPage from '../../../../kit/CurPage.vue'
@@ -34,31 +34,29 @@ const drawerOpen = ref(false)
 
 <template>
   <CurPage title="Sales By Order" eyebrow="Sales By Order">
-    <div class="d-flex align-center ga-3 flex-wrap">
-      <v-menu v-model="rangeOpen" :close-on-content-click="false">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="outlined" prepend-icon="calendar" append-icon="chevron-down">{{ rangeLabel }}</v-btn>
-        </template>
-        <v-date-picker v-model="range" multiple="range" :max="today" hide-header />
-      </v-menu>
-      <v-spacer />
-      <v-btn icon="download" variant="text" aria-label="Download" />
-      <v-menu :close-on-content-click="false">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" variant="text" append-icon="chevron-down">
-            Columns: <span class="text-primary ml-1">{{ columnsLabel }}</span>
-          </v-btn>
-        </template>
-        <v-card flat border rounded="lg" class="mp-card-inset">
-          <v-text-field v-model="search" placeholder="Search" aria-label="Search columns" prepend-inner-icon="search" hide-details />
-          <v-checkbox v-model="allPicked" label="All" hide-details />
-          <v-checkbox v-for="c in shownOptions" :key="c.key" v-model="picked" :value="c.key" :label="c.title" hide-details />
-        </v-card>
-      </v-menu>
-      <MpFilterButton @click="drawerOpen = true" />
-    </div>
-
     <CurTable :headers="headers" :items="ROWS" :sort-by="sortBy">
+      <template #actions>
+        <v-menu v-model="rangeOpen" :close-on-content-click="false">
+          <template #activator="{ props }">
+            <v-btn v-bind="props" variant="outlined" prepend-icon="calendar" append-icon="chevron-down">{{ rangeLabel }}</v-btn>
+          </template>
+          <v-date-picker v-model="range" multiple="range" :max="today" hide-header />
+        </v-menu>
+        <v-btn icon="download" variant="text" aria-label="Download" />
+        <v-menu :close-on-content-click="false">
+          <template #activator="{ props }">
+            <v-btn v-bind="props" variant="text" append-icon="chevron-down">
+              Columns: <span class="text-primary ml-1">{{ columnsLabel }}</span>
+            </v-btn>
+          </template>
+          <v-card flat border rounded="lg" class="mp-card-inset">
+            <v-text-field v-model="search" placeholder="Search" aria-label="Search columns" prepend-inner-icon="search" hide-details />
+            <v-checkbox v-model="allPicked" label="All" hide-details />
+            <v-checkbox v-for="c in shownOptions" :key="c.key" v-model="picked" :value="c.key" :label="c.title" hide-details />
+          </v-card>
+        </v-menu>
+        <MpFilterButton @click="drawerOpen = true" />
+      </template>
       <template #item.dated="{ item }"><span class="text-no-wrap">{{ date(item.dated) }}</span></template>
       <template #item.lastOrder="{ item }"><span class="text-no-wrap">{{ date(item.lastOrder) }}</span></template>
       <template v-for="key in MONEY_KEYS" :key="key" #[`item.${key}`]="{ item }">

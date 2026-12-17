@@ -55,8 +55,6 @@ import { HELP_ROWS, METERS, QUICK_ACTIONS, SUBSCRIPTIONS } from './data'
         </v-col>
       </v-row>
 
-      <v-divider />
-
       <v-row>
         <v-col cols="12" md="6">
           <v-card flat border rounded="lg" class="mp-card-inset h-100">
@@ -78,8 +76,6 @@ import { HELP_ROWS, METERS, QUICK_ACTIONS, SUBSCRIPTIONS } from './data'
           </v-card>
         </v-col>
       </v-row>
-
-      <v-divider />
 
       <v-card flat border rounded="lg" class="mp-card-inset">
         <div class="d-flex ga-3">

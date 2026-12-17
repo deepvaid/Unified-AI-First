@@ -68,6 +68,7 @@ As listed above.
 - Kebab menu overflows the right edge of the window.
 
 ## Deviations
+- Folders the target app's way (product owner, 16 Dec 2026): the folder menu in the table card's head (All folders, each folder with its count, Manage folders), the folder under each list's name and "Move to folder" in its row menu, in place of live's folder panel left of the title (live moves a list by dragging it). "My Contact Lists" is the eyebrow. Eight lists, not live's one, so the folders hold something.
 - Row checkbox always shown (live shows it, with the drag handle, only on hover); the drag handle is left out.
 - Folder tab opens as a right `MpDrawerWrapper`, not a left panel that collapses the nav (as Email Campaigns).
 - Kebab items other than View Contacts and Delete List do nothing; refresh icon does nothing; Archive List does not remove the row.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Product editor — live /commerce/:accountId/products/:productId (docs/current-app/specs/product-editor.md).
-// The newer layout, one scrolling page with no tabs: the eyebrow, the product's name, Cancel and Save
-// (both back to the Products list; nothing is stored), then two columns. Main: General Information,
+// The newer layout, one scrolling page with no tabs: the eyebrow with the back link to Products, the
+// product's name, Cancel and Save (both back to the list; nothing is stored), then two columns. Main: General Information,
 // Media, Variants, Inventory with its stock table, SEO Settings, Custom Fields. Side: Product Status,
 // Sales channels & templates, Attributes, Pricing, Organise. The pencils open the live dialogs; what
 // Attributes and Organise save shows on their rows for this visit.
@@ -87,7 +87,7 @@ const stockHeaders = [
 </script>
 
 <template>
-  <CurPage :title="product.title" eyebrow="Products · Product Details">
+  <CurPage :title="product.title" eyebrow="Products · Product Details" :back-to="listPath">
     <template #actions>
       <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>
@@ -125,17 +125,15 @@ const stockHeaders = [
           </MpSectionHeader>
         </v-card>
 
-        <section>
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Variants" />
-          <v-card flat border rounded="lg" class="mp-card-inset">
-            <v-switch
-              v-model="form.variants"
-              label="Yes, this is a product with variants"
-              hint="When unchecked, we will create a default variant for you"
-              persistent-hint
-            />
-          </v-card>
-        </section>
+          <v-switch
+            v-model="form.variants"
+            label="Yes, this is a product with variants"
+            hint="When unchecked, we will create a default variant for you"
+            persistent-hint
+          />
+        </v-card>
 
         <v-card flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Inventory" />
@@ -158,13 +156,12 @@ const stockHeaders = [
               class="mp-form-grid__full"
             />
             <div class="mp-form-grid__full">
-              <MpSectionHeader title="Stock" :heading-level="3">
+              <CurTable :headers="stockHeaders" :items="product.stock" title="Stock" hide-default-footer>
                 <template #actions>
                   <!-- Live's menu was not opened: the button keeps its look and opens nothing. -->
                   <v-btn icon="ellipsis-vertical" variant="text" aria-label="Stock actions" />
                 </template>
-              </MpSectionHeader>
-              <CurTable :headers="stockHeaders" :items="product.stock" hide-default-footer />
+              </CurTable>
             </div>
           </MpFormGrid>
         </v-card>

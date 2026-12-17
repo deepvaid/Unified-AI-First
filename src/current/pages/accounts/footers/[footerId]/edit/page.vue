@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The footer editor — live /accounts/:accountId/footers/:footerId/edit, what Footer Management's
 // Edit Footer and the details page's preview pencil open (docs/current-app/specs/footer-edit.md,
-// screenshots footer-edit, --rows and --settings). The footer's name under "Footer Management",
-// Back and Save, the sentence on the tags a footer must carry, then the drag-and-drop builder.
-// Nothing saves: Back returns to Footer Management and Save does nothing.
+// screenshots footer-edit, --rows and --settings). The footer's name under "Footer Management", live's
+// Back as the back link, Save, the sentence on the tags a footer must carry, then the drag-and-drop
+// builder. Nothing saves: the back link returns to Footer Management and Save does nothing.
 import { useRoute } from 'vue-router'
 import CurPage from '../../../../../kit/CurPage.vue'
 import { cur } from '../../../../../paths'
@@ -18,9 +18,8 @@ const [unsubscribeLink, unsubscribeUrl, oneClick] = FOOTER_UNSUBSCRIBE_TAGS
 </script>
 
 <template>
-  <CurPage :title="footer.name" :eyebrow="`Footer Management · ${footer.name}`">
+  <CurPage :title="footer.name" :eyebrow="`Footer Management · ${footer.name}`" :back-to="cur(`/accounts/${accountId}/footers`)">
     <template #actions>
-      <v-btn variant="outlined" :to="cur(`/accounts/${accountId}/footers`)">Back</v-btn>
       <v-btn color="primary" variant="flat">Save</v-btn>
     </template>
 

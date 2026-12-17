@@ -18,3 +18,14 @@ export function cur(livePath: string): string {
 export function livePathOf(path: string): string {
   return path.startsWith(CURRENT_PREFIX) ? path.slice(CURRENT_PREFIX.length) || '/' : path
 }
+
+/** The target app's account whose web stores the replica's Sales Channels and Dashboard list. */
+const STOREFRONT_ACCOUNT_ID = '2000290'
+
+/**
+ * The one address outside `/current`: a web store's storefront, which the shopper sees. Open store
+ * and a web store's row open it in a new tab, as live opens the store's own site.
+ */
+export function storefrontUrl(channelId: string): string {
+  return `/accounts/${STOREFRONT_ACCOUNT_ID}/sales_channels/${channelId}/storefront`
+}

@@ -50,10 +50,10 @@ function save() {
 </script>
 
 <template>
-  <CurPage :title="name" :eyebrow="`My Footers · ${name}`">
+  <CurPage :title="name" :eyebrow="`My Footers · ${name}`" :back-to="listPath">
     <template #actions>
       <MpSegmentedControl v-model="device" :items="DEVICES" ariaLabel="Preview device" />
-      <v-btn icon="external-link" variant="outlined" aria-label="Open preview in a new window" />
+      <v-btn icon="external-link" variant="outlined" size="small" aria-label="Open preview in a new window" />
       <v-btn color="primary" variant="flat" :to="listPath">Exit</v-btn>
     </template>
 

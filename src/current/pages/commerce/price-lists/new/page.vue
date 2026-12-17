@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // New Pricing Configuration — live /commerce/:accountId/price-lists/new (docs/current-app/specs/price-lists.md › New Price List).
+// Eyebrow with the back link to Price Lists, Cancel and Save, and the form in one card.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -27,9 +28,9 @@ const percentage = ref('')
 </script>
 
 <template>
-  <CurPage title="New Pricing Configuration" eyebrow="Price Lists · New Price List">
+  <CurPage title="New Pricing Configuration" eyebrow="Price Lists · New Price List" :back-to="listPath">
     <template #actions>
-      <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
+      <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>
     </template>
 

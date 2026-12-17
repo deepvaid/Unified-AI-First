@@ -28,7 +28,7 @@ const expiryText = computed(() => expires.value || 'No expiration')
 </script>
 
 <template>
-  <CurPage title="Create Gift Card" eyebrow="Gift Cards · Create">
+  <CurPage title="Create Gift Card" eyebrow="Gift Cards · Create" :back-to="listPath">
     <template #actions>
       <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>

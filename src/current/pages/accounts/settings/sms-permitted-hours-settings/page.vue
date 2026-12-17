@@ -1,12 +1,16 @@
 <script setup lang="ts">
 // Permitted SMS Sending Hours — live /accounts/:accountId/settings/sms-permitted-hours-settings
-// (docs/current-app/specs/settings-permitted-sms-hours.md). A form column and a notice at its foot.
+// (docs/current-app/specs/settings-permitted-sms-hours.md). A form card with a notice at its foot.
 // Save leaves the values as typed; Cancel puts them back.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import CurPage from '../../../../kit/CurPage.vue'
+import { cur } from '../../../../paths'
+
+const accountId = String(useRoute().params.accountId)
 
 const TIMES: string[] = Array.from({ length: 48 }, (_, i) => {
   const h = Math.floor(i / 2)
@@ -44,8 +48,8 @@ function save() {
 </script>
 
 <template>
-  <CurPage title="Manage Permitted SMS Sending Hours Settings" eyebrow="Settings · Permitted SMS Sending Hours" subtitle="Avoid sending messages to contacts at inappropriate times to ensure compliance with local SMS regulations.">
-    <div class="d-flex flex-column ga-4">
+  <CurPage title="Manage Permitted SMS Sending Hours Settings" eyebrow="Settings · Permitted SMS Sending Hours" :back-to="cur(`/accounts/${accountId}/settings`)" subtitle="Avoid sending messages to contacts at inappropriate times to ensure compliance with local SMS regulations.">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
       <MpSectionHeader title="Permitted Sending Hours" />
       <p class="text-medium-emphasis">
         Campaign/Journey timezone uses the campaign/journey's timezone. Contact timezone uses each contact's timezone based on their phone number country code.
@@ -69,6 +73,6 @@ function save() {
         <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save Changes</v-btn>
       </div>
       <MpAlert tone="info" live="off">The saved changes will not apply to the campaigns created in the past, unless you edit the campaign.</MpAlert>
-    </div>
+    </v-card>
   </CurPage>
 </template>

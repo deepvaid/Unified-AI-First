@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // New Lead Ad — live /accounts/:accountId/social_leads/new (docs/current-app/specs/lead-ads.md).
-// Four sections, each a heading, its line and one full-width field; Cancel and Save at the foot.
+// Four sections in one card, each a heading, its line and one full-width field; Cancel and Save at the foot.
 // The account has no Facebook page connected, so the page and lead ad selects have no options.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -25,7 +25,7 @@ const canSave = computed(() => !!name.value.trim() && !!page.value && !!leadAd.v
 
 <template>
   <CurPage title="New Lead Ad" subtitle="Enter details of your new lead ad" :breadcrumb="crumbs">
-    <div class="cur-new-lead d-flex flex-column ga-6">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
       <section>
         <MpSectionHeader title="Lead Ad Name" description="How we'll reference the lead ad in MMC" />
         <v-text-field v-model="name" label="Lead Ad Name*" />
@@ -59,13 +59,6 @@ const canSave = computed(() => !!name.value.trim() && !!page.value && !!leadAd.v
         <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!canSave" :to="listPath">Save</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
-
-<style scoped>
-/* Live's form sits in a column inset from both sides of the content. */
-.cur-new-lead {
-  padding-inline: var(--mp-space-80);
-}
-</style>

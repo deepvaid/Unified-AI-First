@@ -3,7 +3,7 @@
 // (docs/current-app/specs/settings-shipping-settings.md › Connect Account). The capture saw only this
 // step: the stepper, the line, "Getting Started", the name, API key (left empty) and sales channel.
 // Next keeps its look and goes nowhere; Cancel asks first and Yes returns to the Shipstation tab.
-// Nothing connects.
+// Nothing connects. One card (stepper, then the step) under a back link to the Shipstation tab.
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
@@ -23,18 +23,20 @@ const apiKey = ref('')
 const channel = ref<string | null>(null)
 const confirmOpen = ref(false)
 
+const shipstationPath = cur(`/commerce/${accountId}/settings/shipping-options/shipstation`)
 function leave() {
   confirmOpen.value = false
-  router.push(cur(`/commerce/${accountId}/settings/shipping-options/shipstation`))
+  router.push(shipstationPath)
 }
 </script>
 
 <template>
-  <CurPage title="Connect New Account" eyebrow="Settings · Shipstation · New">
+  <CurPage title="Connect New Account" eyebrow="Settings · Shipstation · New" :back-to="shipstationPath">
     <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
       <MpWizardSteps :steps="STEPS" :current="1" />
+      <v-divider />
 
-      <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+      <div class="d-flex flex-column ga-4">
         <p>
           Easily link your store or marketplace to ShipStation to manage shipping in one place. Once connected, orders
           will import automatically, and tracking details will update back to your store.
@@ -62,14 +64,14 @@ function leave() {
           <v-btn variant="outlined" @click="confirmOpen = true">Cancel</v-btn>
           <v-btn color="primary" variant="flat">Next</v-btn>
         </div>
-      </v-card>
+      </div>
     </v-card>
 
     <MpDialog v-model="confirmOpen" title="Cancel Shipstation Connection" size="sm">
       <p>Are you sure you want to cancel connecting this account?</p>
       <p>Warning: This action cannot be undone.</p>
       <template #footer>
-        <v-btn variant="text" @click="confirmOpen = false">Cancel</v-btn>
+        <v-btn variant="outlined" @click="confirmOpen = false">Cancel</v-btn>
         <v-btn color="error" variant="flat" @click="leave">Yes</v-btn>
       </template>
     </MpDialog>

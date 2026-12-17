@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Stripe payments for POS — live /commerce/:accountId/retail/payments/stripe
 // (docs/current-app/specs/retail-payments.md › Edit). Reached from the Stripe card's Edit on Retail ›
-// Payments. Eyebrow, title and sub with "Back" at the top right; the provider row; then three cards:
-// Stripe configuration, Disconnect Stripe, Terminal offline payments. Both Backs return to Payments;
+// Payments. Eyebrow, title and sub with the back link to Payments; the provider row (with live's Back);
+// then three cards: Stripe configuration, Disconnect Stripe, Terminal offline payments. Back returns to Payments;
 // nothing is stored, and Disconnect, Go to Stripe and Save offline settings keep their look.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -29,10 +29,8 @@ const maxOffline = ref('1000')
     title="Stripe payments for POS"
     eyebrow="Retail · Payments · Stripe"
     subtitle="Connect and manage the Stripe account used for in-store terminal payments."
+    :back-to="paymentsPath"
   >
-    <template #actions>
-      <v-btn variant="text" prepend-icon="chevron-left" :to="paymentsPath">Back</v-btn>
-    </template>
 
     <div class="d-flex align-center flex-wrap ga-2">
       <span class="cur-stripe__provider">Stripe</span>

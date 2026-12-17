@@ -3,17 +3,21 @@
 // (docs/current-app/specs/settings-product-categories.md). Settings › Store Setup. The newer layout:
 // eyebrow, Filter and New Product Category, a table card with its record count and a kebab per row.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { cur } from '../../../../paths'
 import { liveDateTime } from '../../../../kit/seed'
 import CategoryDrawer from './CategoryDrawer.vue'
 import CategoryFiltersDrawer, { type CategoryFilters } from './CategoryFiltersDrawer.vue'
 import { categoryRows, type CategoryRow } from './data'
 
+const route = useRoute()
+const settingsPath = cur(`/accounts/${String(route.params.accountId)}/settings`)
 const all = ref<CategoryRow[]>([...categoryRows])
 const filters = ref<CategoryFilters>({ status: null, visibility: null, parent: null })
 const filterCount = computed(() => Object.values(filters.value).filter(Boolean).length)
@@ -50,13 +54,13 @@ function remove(row: CategoryRow) {
 </script>
 
 <template>
-  <CurPage title="Product Categories" eyebrow="Settings · Product Categories">
+  <CurPage title="Product Categories" eyebrow="Settings · Product Categories" :back-to="settingsPath">
     <template #actions>
       <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
       <v-btn color="primary" variant="flat" @click="openNew">New Product Category</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" title="Product Categories" :meta="recordsLabel" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All product categories" :meta="recordsLabel" empty-text="No records found">
       <template #item.name="{ item }">
         <div class="d-flex align-center ga-1">
           <span>{{ item.name }}</span>

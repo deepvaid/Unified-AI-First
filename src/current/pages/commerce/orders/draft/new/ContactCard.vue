@@ -46,7 +46,8 @@ function close() {
       <v-text-field v-model="email" label="Email *" class="mp-form-grid__full" />
       <v-text-field v-model="firstName" label="First Name *" />
       <v-text-field v-model="lastName" label="Last Name" />
-      <div class="d-flex ga-2">
+      <!-- Code and Phone share one cell, spaced as the grid spaces its fields. -->
+      <div class="d-flex ga-4">
         <v-select v-model="dialCode" :items="DIAL_CODES" label="Code" class="dc-dial" />
         <v-text-field v-model="phone" label="Phone" />
       </div>

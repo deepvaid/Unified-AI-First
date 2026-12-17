@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Price Lists — live /commerce/:accountId/price-lists (docs/current-app/specs/price-lists.md).
-// Newer layout: eyebrow, Filter and New Price List, one table card. The account has none, so the
-// table shows live's "No records found".
+// Newer layout: eyebrow, Filter and New Price List, one list card with its title and count. The account
+// has none, so the table shows live's "No records found".
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'

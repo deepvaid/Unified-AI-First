@@ -6,11 +6,13 @@ import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
+import { cur } from '../../../paths'
 
 interface Row { id: number; name: string; status: string; createdAt: string; archivedAt: string }
 
 const TYPES: string[] = ['Campaign Tag', 'Contact List', 'Segment', 'Content', 'Dynamic Content']
 const route = useRoute()
+const accountId = String(route.params.accountId)
 // The links from Email Content, Contact Lists, Segments and Campaign Tags carry ?filter=; read it as a type.
 const fromQuery = (): string => {
   const raw = String(route.query.filter ?? '').toLowerCase().replace(/[^a-z]/g, '')
@@ -31,7 +33,7 @@ const headers = computed(() => [
 </script>
 
 <template>
-  <CurPage title="Archives" eyebrow="Settings · Archives">
+  <CurPage title="Archives" eyebrow="Settings · Archives" :back-to="cur(`/accounts/${accountId}/settings`)">
     <template #actions>
       <!-- no label: live shows the chosen type only; hide-details: no message line -->
       <v-select v-model="type" :items="TYPES" aria-label="Archive type" hide-details class="cur-archive-type" />

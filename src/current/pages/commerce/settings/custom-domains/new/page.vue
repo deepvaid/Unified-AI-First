@@ -17,7 +17,7 @@ const CHANNELS: string[] = ['Scooter Village POS']
 </script>
 
 <template>
-  <CurPage title="What's your domain name?" eyebrow="Settings · Custom Domains · New">
+  <CurPage title="What's your domain name?" eyebrow="Settings · Custom Domains · New" :back-to="cur(`/commerce/${accountId}/settings/custom-domains`)">
     <MpProgressCard :done="7" :total="16" title="Onboarding: Connect your domain" caption="You're completing this task as part of Launch Your Store onboarding process" actionLabel="View all tasks" :to="cur(`/accounts/${accountId}/onboarding`)" />
     <v-card flat border rounded="lg" class="mp-card-inset cur-domain-card">
       <p class="text-medium-emphasis mb-4">Set up and verify your custom domain for storefront.</p>
@@ -29,7 +29,7 @@ const CHANNELS: string[] = ['Scooter Village POS']
         <v-autocomplete v-model="channel" :items="CHANNELS" label="Select Sales Channel" />
       </MpFormGrid>
       <div class="d-flex ga-2 mt-4">
-        <v-btn variant="text" :to="cur(`/commerce/${accountId}/settings/custom-domains`)">Cancel</v-btn>
+        <v-btn variant="outlined" :to="cur(`/commerce/${accountId}/settings/custom-domains`)">Cancel</v-btn>
         <v-btn color="primary" variant="flat" type="button">Next</v-btn>
       </div>
     </v-card>

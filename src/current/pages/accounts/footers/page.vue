@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Footer Management — live /accounts/:accountId/footers (docs/current-app/specs/footer-management.md).
-// Newer layout: eyebrow, an editor-type select and New Footer, a card of footers with a kebab per row.
+// Newer layout: eyebrow, New Footer, a card of footers with the editor-type select in its head and a kebab per row.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -40,12 +40,14 @@ function remove(row: FooterRow) {
 <template>
   <CurPage title="Footer Management" eyebrow="My Footers">
     <template #actions>
-      <!-- No label and no message line on live's select: aria-label, hide-details. -->
-      <v-select v-model="type" :items="TYPES" aria-label="Editor type" hide-details class="cur-type-select" />
       <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/footers/new`)">New Footer</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="rows" title="Footers" :meta="recordsLabel" empty-text="No records found">
+      <template #actions>
+        <!-- No label and no message line on live's select: aria-label, hide-details. -->
+        <v-select v-model="type" :items="TYPES" aria-label="Editor type" hide-details class="cur-type-select" />
+      </template>
       <template #item.name="{ item }">
         <span class="d-inline-flex align-center ga-2">
           <router-link class="mp-link" :to="cur(`/accounts/${accountId}/footers/${item.id}`)">{{ item.name }}</router-link>
@@ -60,7 +62,8 @@ function remove(row: FooterRow) {
             <MpMenuItem title="Set as Default" icon="check" @click="makeDefault(item)" />
             <MpMenuItem title="Preview Footer" icon="eye" />
             <MpMenuItem title="Edit Footer" icon="pencil" :to="cur(`/accounts/${accountId}/footers/${item.id}/edit`)" />
-            <MpMenuItem title="Delete Footer" icon="trash-2" @click="remove(item)" />
+            <v-divider class="my-1" />
+            <MpMenuItem title="Delete Footer" icon="trash-2" danger @click="remove(item)" />
           </MpRowActionsMenu>
         </div>
       </template>

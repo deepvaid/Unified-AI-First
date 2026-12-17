@@ -33,7 +33,7 @@ const hasRecipient = computed(() => props.form.testEmails.length + props.form.te
 </script>
 
 <template>
-  <h1 class="mp-page-title">Split Groups</h1>
+  <h2 class="mp-section-title">Split Groups</h2>
 
   <MpFormGrid>
     <div class="mp-form-grid__trailing">

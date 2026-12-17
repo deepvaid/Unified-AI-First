@@ -89,10 +89,26 @@ For LiquidSky, the "Missing components" list is the one to read.
   straight to the page, and the page's title switches between them in place of live's tab row. In
   the collapsed rail, Dashboard opens its flyout on hover like the other groups and has no highlight
   of its own.
+- **Page heads, table heads and folders in the target look** (the product owner's ask, 16 Dec 2026;
+  recipe.md says how far): the trail is the eyebrow with a back link, not live's linked breadcrumb;
+  each table card has a title and record count; the pages live files in folders have the target's
+  folder menu, Manage folders and a "Move to folder" row action (live: a folder panel left of the
+  page, and a row is dragged into a folder). Checked against UAT that day so nothing live lacks was
+  added: no table search beyond live's, no column picker, no new tabs or filters.
+- **More stores than live's account has.** Sales Channels and the Commerce dashboard's store picker
+  list seven web stores (`src/current/kit/stores.ts`: the target app's demo stores Vitaheal,
+  Northfold, Torqline, Lumos Home, Aurora Outdoor, Daybloom, Hallonvik) besides the account's POS;
+  live's account 2002172 has POS only. Their rows and Open store open the store's storefront in the
+  target app, in a new tab (`paths.ts` `storefrontUrl`, the one address outside `/current`). Live's
+  page for editing a web store (the store builder) is **not rebuilt**: a web store's row offers
+  Open store only. The Commerce dashboard's figures for those stores are drawn from a profile each,
+  not from orders.
+- **Contact Search lists the top seven contacts** under its field (live: the field alone), and the
+  first seven rows of All Contacts are full records with order histories (product owner's ask).
 - "DaVinci AI" is a label row live; in the replica it highlights on hover but goes nowhere.
 - Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
-- Breadcrumbs and table headers wear the design system's uppercase label style on the older pages
-  too (live: sentence case there, uppercase on the newer pages).
+- Trails (eyebrows) and table headers wear the design system's uppercase label style on the older
+  pages too (live: sentence case there, uppercase on the newer pages).
 - The collapsed rail's flyout keeps the design system's card heading.
 - Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
   every page.

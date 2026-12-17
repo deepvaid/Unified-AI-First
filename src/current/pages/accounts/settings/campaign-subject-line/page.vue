@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Test Campaign Subject Line — live /accounts/:accountId/settings/campaign-subject-line
 // (docs/current-app/specs/settings-test-campaign-subject-line.md). A switch, the subject (max 25) and
-// Save Changes, off until something changes. Save keeps what was typed; nothing is stored.
+// Save Changes in one card, off until something changes. Save keeps what was typed; nothing is stored.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CurPage from '../../../../kit/CurPage.vue'
@@ -21,13 +21,15 @@ function save() {
 
 <template>
   <CurPage title="Test Campaign Subject Line" :breadcrumb="crumbs">
-    <div class="cur-form d-flex flex-column ga-4">
-      <v-switch v-model="on" label="Include Custom Email Subject Line in all Test Campaigns" hide-details />
-      <v-text-field v-model="subject" label="Test Campaign Email Subject Line" counter="25" persistent-counter maxlength="25" />
-      <div>
-        <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save Changes</v-btn>
+    <v-card flat border rounded="lg" class="mp-card-inset">
+      <div class="cur-form d-flex flex-column ga-4">
+        <v-switch v-model="on" label="Include Custom Email Subject Line in all Test Campaigns" hide-details />
+        <v-text-field v-model="subject" label="Test Campaign Email Subject Line" counter="25" persistent-counter maxlength="25" />
+        <div>
+          <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save Changes</v-btn>
+        </div>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
 

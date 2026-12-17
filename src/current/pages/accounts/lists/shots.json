@@ -3,8 +3,12 @@
     "slug": "contact-lists",
     "path": "/current/accounts/2002172/lists",
     "states": {
-      "row-menu": ["button[aria-label^='List actions']"],
-      "folders-panel": ["button[aria-label='Folders']"]
+      "row-menu": [
+        "button[aria-label^='List actions']"
+      ],
+      "folder-menu": [
+        "button[aria-label^='Filter by folder']"
+      ]
     }
   }
 ]

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Sales Order details — live /commerce/:accountId/orders/:orderId (docs/current-app/specs/order-detail.md).
-// The newer layout with a small title: "return" back to Sales Orders, then the order, its Summary,
+// The newer layout with a small title: the eyebrow and the back link to Sales Orders (live's "return"), then the order, its Summary,
 // Payment, Shipping Information and Fulfillment cards, and a rail with the statuses, Tags and the
 // Timeline. Payment Details is its own page (not rebuilt yet). The Refund dialog opens over this
 // page when the address carries `?dialog=refund` (live opens it from Payment Details).
@@ -37,10 +37,7 @@ const LINE_HEADERS = [
 </script>
 
 <template>
-  <CurPage title="Sales Order details" :eyebrow="`Sales Orders · #${row.number}`">
-    <template #actions>
-      <v-btn variant="outlined" :to="c('/orders')">return</v-btn>
-    </template>
+  <CurPage title="Sales Order details" :eyebrow="`Sales Orders · #${row.number}`" :back-to="c('/orders')">
 
     <v-row>
       <v-col cols="12" md="8" class="d-flex flex-column ga-4">

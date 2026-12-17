@@ -5,7 +5,8 @@
     "states": {
       "status-select": [".cur-status-select"],
       "row-menu": ["button[aria-label^='Journey actions']"],
-      "new-journey": ["a:has-text('New Journey')"]
+      "new-journey": ["a:has-text('New Journey')"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"]
     }
   }
 ]

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Fulfillments — live /commerce/:accountId/fulfillment (docs/current-app/specs/fulfillment.md).
-// The newer layout: eyebrow, Filter and the locations select, one table card with its record count,
-// and a row menu with Edit (the detail page) and Change Location (a dialog). No tabs, no search.
+// The newer layout: eyebrow and Filter, then the Fulfillment Queue card with its record count and the
+// locations select in its head, and a row menu with Edit (the detail page) and Change Location (a
+// dialog). No tabs, no search.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'
@@ -20,6 +21,7 @@ const route = useRoute()
 const accountId = String(route.params.accountId)
 const c = (path: string) => cur(`/commerce/${accountId}${path}`)
 
+const LOCATION_ITEMS: string[] = [ALL_LOCATIONS, ...LOCATIONS]
 const rows = ref<FulfillmentRow[]>([...fulfillmentRows])
 const location = ref(ALL_LOCATIONS)
 const filters = ref<FulfillmentFilters>({})
@@ -63,11 +65,13 @@ function moveTo(next: string) {
   <CurPage title="Fulfillments" eyebrow="Fulfillments">
     <template #actions>
       <MpFilterButton :count="Object.keys(filters).length" @click="drawerOpen = true" />
-      <!-- A filter in the title row: no label, no message line, as live. -->
-      <v-select v-model="location" :items="[ALL_LOCATIONS, ...LOCATIONS]" aria-label="Location" hide-details class="ff-location" />
     </template>
 
     <CurTable v-model:sort-by="sortBy" :headers="headers" :items="visible" title="Fulfillment Queue" :meta="recordsLabel">
+      <template #actions>
+        <!-- A filter of this table: no label, no message line, as live. -->
+        <v-select v-model="location" :items="LOCATION_ITEMS" aria-label="Location" hide-details class="ff-location" />
+      </template>
       <template #item.number="{ item }">
         <router-link class="mp-link" :to="detailPath(item)">#{{ item.number }}</router-link>
       </template>

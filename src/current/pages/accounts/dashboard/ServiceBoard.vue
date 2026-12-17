@@ -40,7 +40,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
       <v-col cols="12">
         <DashCard title="Tickets Summary" :footer-stats="averages">
           <template #controls>
-            <RangeSelect v-model="summaryRange" :items="TICKET_RANGES" icon="funnel" ariaLabel="Tickets Summary date range" />
+            <RangeSelect v-model="summaryRange" :items="TICKET_RANGES" ariaLabel="Tickets Summary date range" />
           </template>
           <dl class="mp-label-value dash-ticket-totals">
             <div><dt>Received Tickets</dt><dd>{{ summary.received }}</dd></div>
@@ -53,7 +53,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
       <v-col cols="12" md="8">
         <DashCard title="Tickets by Channel" info>
           <template #controls>
-            <RangeSelect v-model="channelRange" :items="TICKET_RANGES" icon="funnel" ariaLabel="Tickets by Channel date range" />
+            <RangeSelect v-model="channelRange" :items="TICKET_RANGES" ariaLabel="Tickets by Channel date range" />
           </template>
           <DashboardBarListWidget :data="ticketsByChannel(channelRange)" />
         </DashCard>
@@ -71,7 +71,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
       <v-col cols="12" md="8">
         <DashCard title="Ticket By Type" info>
           <template #controls>
-            <v-btn variant="outlined" prepend-icon="plus">New Ticket Type</v-btn>
+            <v-btn variant="outlined" size="small" prepend-icon="plus">New Ticket Type</v-btn>
           </template>
           <DashboardBarListWidget :data="ticketsByType" />
         </DashCard>

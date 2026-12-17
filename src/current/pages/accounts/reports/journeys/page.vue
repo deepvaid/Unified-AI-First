@@ -34,6 +34,7 @@ const headers = [
       title="Journey Reports"
       :meta="`${journeyRows.length} records`"
     >
+      <template #item.updatedAt="{ item }"><span class="text-no-wrap">{{ item.updatedAt }}</span></template>
       <template #expanded-row="{ columns, item }">
         <tr v-for="email in item.emails" :key="email.id">
           <td />
@@ -46,7 +47,7 @@ const headers = [
           <td class="text-end"><router-link class="mp-link" :to="here">{{ email.clicks }}</router-link></td>
           <td class="text-end"><router-link class="mp-link" :to="here">{{ email.bounces }}</router-link></td>
           <td class="text-end">{{ email.revenue }}</td>
-          <td>{{ email.updatedAt }}</td>
+          <td class="text-no-wrap">{{ email.updatedAt }}</td>
         </tr>
         <tr v-if="!item.emails.length">
           <td :colspan="columns.length" class="text-center">Sorry, No send email present in journey.</td>

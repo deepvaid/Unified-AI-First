@@ -5,7 +5,8 @@
     "states": {
       "status-select": [".cur-status-select"],
       "new-dialog": ["button:has-text('New Data Journey')"],
-      "row-menu": ["button[aria-label^='Data journey actions']"]
+      "row-menu": ["button[aria-label^='Data journey actions']"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"]
     }
   }
 ]

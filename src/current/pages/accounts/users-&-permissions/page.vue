@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // Users & permissions — live /accounts/:accountId/users-&-permissions (docs/current-app/specs/users-permissions.md).
-// New layout: title, a "Users" heading with Invite at its right, one table card (no search, no
-// filters, no selection). The first row, the account Admin, has no row menu.
+// New layout: title with Invite at its right, one "Users" table card (no search, no filters, no
+// selection). The first row, the account Admin, has no row menu.
 import { ref } from 'vue'
-import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import CurPage from '../../../kit/CurPage.vue'
@@ -28,13 +27,11 @@ function remove(row: UserRow) {
 
 <template>
   <CurPage title="Users & permissions">
-    <MpSectionHeader title="Users">
-      <template #actions>
-        <v-btn color="primary" variant="flat" @click="inviteOpen = true">Invite</v-btn>
-      </template>
-    </MpSectionHeader>
+    <template #actions>
+      <v-btn color="primary" variant="flat" @click="inviteOpen = true">Invite</v-btn>
+    </template>
 
-    <CurTable :headers="headers" :items="rows">
+    <CurTable :headers="headers" :items="rows" title="Users">
       <template #item.access="{ item }">
         <div class="d-flex align-center ga-3">
           <template v-for="(a, i) in item.access" :key="a">
@@ -49,7 +46,8 @@ function remove(row: UserRow) {
             <MpMenuItem title="Edit" icon="pencil" />
             <MpMenuItem title="Deactivate" icon="user-x" />
             <MpMenuItem title="Duplicate" icon="users" />
-            <MpMenuItem title="Delete" icon="trash-2" @click="remove(item)" />
+            <v-divider class="my-1" />
+            <MpMenuItem title="Delete" icon="trash-2" danger @click="remove(item)" />
           </MpRowActionsMenu>
         </div>
       </template>

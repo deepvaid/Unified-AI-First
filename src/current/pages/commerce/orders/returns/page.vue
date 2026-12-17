@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Returns — live /commerce/:accountId/orders/returns (docs/current-app/specs/returns.md).
-// Newer layout: eyebrow, a Filter button, an "All" tab with "Add filter +", and a table card with
-// no title of its own. Every row's kebab is disabled, as live.
+// Newer layout: eyebrow, a Filter button, an "All" tab with "Add filter +", and the "All returns" card with
+// its record count. Every row's kebab is disabled, as live.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'
@@ -49,7 +49,7 @@ const dollars = (n: number) => money(n).replace('$ ', '$')
       </div>
     </template>
 
-    <CurTable :headers="headers" :items="rows" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All returns" empty-text="No records found">
       <template #item.order="{ item }">
         <router-link class="mp-link" :to="cur(`/commerce/${accountId}/orders/${item.orderId}`)">{{ item.orderNumber }}</router-link>
       </template>
@@ -61,7 +61,7 @@ const dollars = (n: number) => money(n).replace('$ ', '$')
       <template #item.updated="{ item }"><span class="text-no-wrap">{{ liveDateTime(new Date(item.updated)) }}</span></template>
       <template #item.next>-</template>
       <template #item.actions="{ item }">
-        <v-btn icon="more-vertical" variant="text" size="x-small" disabled :aria-label="`Return actions for ${item.id}`" />
+        <v-btn icon="more-vertical" variant="text" size="small" disabled :aria-label="`Return actions for ${item.id}`" />
       </template>
     </CurTable>
 

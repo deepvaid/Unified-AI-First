@@ -66,13 +66,19 @@ function resetToBlank() {
       <v-btn icon="chevron-left" variant="text" aria-label="Back to receipt templates" class="cur-editor__back" @click="emit('close')" />
     </template>
     <template #actions>
-      <v-select v-model="width" :items="WIDTHS" label="Paper width" class="cur-editor__width" />
-      <MpSegmentedControl v-model="country" :items="COUNTRIES" ariaLabel="Receipt country" />
-      <v-switch v-model="giftReceipt" label="Gift receipt" class="flex-grow-0" />
-      <MpStatusChip status="Unsaved" size="sm" />
-      <v-btn variant="outlined" prepend-icon="eye">Preview</v-btn>
-      <v-btn variant="outlined">Save</v-btn>
-      <v-btn color="primary" variant="flat" @click="emit('close')">Save &amp; close</v-btn>
+      <!-- The labelled select's box and the rest of the row share one 40px line: the row sits on its
+           bottom edge, the label above. -->
+      <div class="d-flex align-end flex-wrap ga-2">
+        <v-select v-model="width" :items="WIDTHS" label="Paper width" class="cur-editor__width" />
+        <div class="d-flex align-center flex-wrap ga-2 cur-editor__controls">
+          <MpSegmentedControl v-model="country" :items="COUNTRIES" ariaLabel="Receipt country" />
+          <v-switch v-model="giftReceipt" label="Gift receipt" class="flex-grow-0" />
+          <MpStatusChip status="Unsaved" size="sm" />
+          <v-btn variant="outlined" prepend-icon="eye">Preview</v-btn>
+          <v-btn variant="outlined">Save</v-btn>
+          <v-btn color="primary" variant="flat" @click="emit('close')">Save &amp; close</v-btn>
+        </div>
+      </div>
     </template>
 
     <v-card flat border rounded="lg" class="cur-editor">
@@ -224,6 +230,10 @@ function resetToBlank() {
 .cur-editor__width {
   flex: 0 0 auto;
   width: calc(var(--mp-space-80) * 2);
+}
+
+.cur-editor__controls {
+  min-height: var(--mp-component-control-height);
 }
 
 /* Beside the title rather than the breadcrumb line above it, as live's back arrow sits. */

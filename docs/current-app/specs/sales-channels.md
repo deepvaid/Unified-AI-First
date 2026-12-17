@@ -53,4 +53,6 @@ In page text there is also a hidden "New sales channel" dialog (Name*, Descripti
 - The Type pill is black-outlined while status chips are green.
 
 ## Deviations
+- Rows: live's account has the POS channel only; the replica adds seven web stores (`src/current/kit/stores.ts`, the target app's demo stores) at the product owner's ask (16 Dec 2026). A web store's Store number, Title and its row menu's Open store open its storefront in the target app, in a new tab; live's page for editing a web store (the store builder) is not rebuilt.
+- Table card: a title ("All sales channels") and record count over the table, the target app's list card; no search, tabs or column picker (live has none).
 - The New sales channel page and the channel editor are not built; links go through cur() to /sales-channel/new and /sales-channel/:id (the editor path is a guess; the spec gives none).

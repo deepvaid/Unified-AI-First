@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // All Contacts — live /accounts/:accountId/contacts (docs/current-app/specs/all-contacts.md).
-// The older layout: a plain "My Contacts" line, the title with its count, Import and New Contact,
-// one table with a row menu. No search, filters or selection, as live.
+// In the target app's list look: "My Contacts" as the eyebrow, the title with its count, Import and
+// New Contact, one table card (title and count) with a row menu. No search, filters or selection, as live.
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -45,7 +45,7 @@ function remove(row: ContactRow) {
       <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/contact/new`)">New Contact</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" @click:row="openContact">
+    <CurTable :headers="headers" :items="rows" title="All contacts" @click:row="openContact">
       <template #item.actions="{ item }">
         <div class="d-flex justify-end" @click.stop>
           <MpRowActionsMenu ariaLabel="Contact actions" :itemLabel="item.name">

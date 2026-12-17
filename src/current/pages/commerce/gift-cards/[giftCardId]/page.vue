@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Gift Card detail, live /commerce/:accountId/gift-cards/:id (docs/current-app/specs/gift-card-detail.md).
-// Balance (with the expiry pencil), Transaction History, then the status, sales channels and contact
-// cards on the right. The card is the Gift Cards list's sample row whose id is in the address.
+// Eyebrow with the back link to Gift Cards; Balance (with the expiry pencil), Transaction History, then
+// the status, sales channels and contact cards on the right. The card is the Gift Cards list's sample row whose id is in the address.
 // Save stays off until something changes. Nothing sends or saves.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -54,7 +54,7 @@ const dollars = (n: number) => `$${n.toFixed(2)}`
 </script>
 
 <template>
-  <CurPage :title="card.code" eyebrow="Gift Cards · Custom Gift Card Details">
+  <CurPage :title="card.code" eyebrow="Gift Cards · Custom Gift Card Details" :back-to="cur(`/commerce/${accountId}/gift-cards`)">
     <template #title-append><MpStatusChip :status="status" type="general" size="sm" variant="outlined" /></template>
     <template #actions>
       <v-btn variant="outlined" @click="open.send = true">Send Gift Card</v-btn>

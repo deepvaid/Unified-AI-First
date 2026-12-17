@@ -1,4 +1,7 @@
-// Email Content's template categories (card headers in live's order, options as written) and the library's cards.
+// Email Content's template categories (card headers in live's order, options as written), the library's
+// cards and the account's saved templates (My Templates; live's account has none, these are fictional).
+import { ago, liveDateTime, person, SAMPLE_USER } from '../../../../kit/seed'
+
 export const GROUPS: { title: string; options: string[] }[] = [
   {
     title: 'Industry',
@@ -45,5 +48,32 @@ export const MY_HEADERS = [
   { title: 'Editor Type', key: 'editorType', sortable: false },
   { title: 'Updated At', key: 'updatedAt', sortable: false },
   { title: 'Created At', key: 'createdAt', sortable: false },
-  { title: 'Actions', key: 'actions', sortable: false },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+
+export interface MyTemplateRow {
+  id: number
+  name: string
+  createdBy: string
+  editorType: string
+  updatedAt: string
+  createdAt: string
+}
+
+const SAVED: [string, string][] = [
+  ['Monthly newsletter', 'Drag & Drop'],
+  ['New arrivals spotlight', 'Drag & Drop'],
+  ['Service reminder', 'WYSIWYG'],
+  ['Holiday gift guide', 'Drag & Drop'],
+  ['Order thank-you', 'Drag & Drop (Legacy)'],
+  ['E-bike launch teaser', 'Drag & Drop'],
+]
+
+export const myTemplateRows: MyTemplateRow[] = SAVED.map(([name, editorType], i) => ({
+  id: 5200 + i,
+  name,
+  createdBy: i % 3 === 2 ? person(i).name : SAMPLE_USER.name,
+  editorType,
+  updatedAt: liveDateTime(ago(3 + i * 5, 40 + i * 13)),
+  createdAt: liveDateTime(ago(30 + i * 9, 120 + i * 7)),
+}))

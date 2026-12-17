@@ -3,6 +3,7 @@
 // A table card, a kebab per row (Edit, Add Sales Channels, Delete), the Create Location drawer and
 // the Add Sales Channels drawer. Address 1's search does nothing here.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -10,9 +11,12 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { cur } from '../../../../paths'
 import { liveDateTime } from '../../../../kit/seed'
 import { COUNTRIES, PHONE_CODES, SALES_CHANNELS, locationRows, type LocationRow } from './data'
 
+const route = useRoute()
+const settingsPath = cur(`/accounts/${String(route.params.accountId)}/settings`)
 const rows = ref<LocationRow[]>([...locationRows])
 const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 
@@ -68,12 +72,12 @@ function remove(row: LocationRow) {
 </script>
 
 <template>
-  <CurPage title="Locations" eyebrow="Settings · Locations">
+  <CurPage title="Locations" eyebrow="Settings · Locations" :back-to="settingsPath">
     <template #actions>
       <v-btn color="primary" variant="flat" @click="openNew">New Location</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" title="Locations" :meta="recordsLabel" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All locations" :meta="recordsLabel" empty-text="No records found">
       <template #item.channels="{ item }">{{ item.channels.join(', ') }}</template>
       <template #item.updatedAt="{ item }"><span class="text-no-wrap">{{ liveDateTime(item.updatedAt) }}</span></template>
       <template #item.actions="{ item }">

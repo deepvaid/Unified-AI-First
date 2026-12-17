@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Product Recommendations — live /accounts/:accountId/product_recommendations
-// (docs/current-app/specs/product-recommendations.md). Newer layout: eyebrow, three tabs (catalog,
-// feeds, feed templates), each with its notice or toolbar and a table card.
+// (docs/current-app/specs/product-recommendations.md). Newer layout: eyebrow, the tab's main action in the
+// title row, three tabs (catalog, feeds, feed templates), each with its notice and a table card whose head holds its select.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
@@ -69,20 +69,28 @@ function edit(row: CatalogRow) {
 
 <template>
   <CurPage title="Product Recommendations" eyebrow="My Product Recommendations">
+    <template #actions>
+      <v-btn v-if="tab === 'catalog'" color="primary" variant="flat">Import Product Catalog</v-btn>
+      <v-btn v-else-if="tab === 'feeds'" color="primary" variant="flat" @click="feedOpen = true">New Product Feed</v-btn>
+      <v-btn v-else color="primary" variant="flat" :to="cur(`/accounts/${accountId}/product_recommendations/product_feed_templates/new`)">
+        New Product Feed Template
+      </v-btn>
+    </template>
     <template #tabs>
       <MpFilterTabs v-model="tab" :tabs="TABS" aria-label="Product recommendations" />
     </template>
 
     <template v-if="tab === 'catalog'">
-      <div class="toolbar">
-        <MpAlert tone="warning" live="off" class="toolbar__notice">
-          Import Product Catalog to create or update existing products. Products with incomplete information will not be included in product recommendations.
-          <a class="mp-link" href="#" @click.prevent>Learn more about Product Catalog.</a>
-        </MpAlert>
-        <v-select v-model="source" :items="SOURCES" hint="Select Source" persistent-hint aria-label="Source" class="toolbar__select" />
-        <v-btn color="primary" variant="flat">Import Product Catalog</v-btn>
-      </div>
+      <MpAlert tone="warning" live="off">
+        Import Product Catalog to create or update existing products. Products with incomplete information will not be included in product recommendations.
+        <a class="mp-link" href="#" @click.prevent>Learn more about Product Catalog.</a>
+      </MpAlert>
       <CurTable :headers="catalogHeaders" :items="catalogRows" title="Product Catalog" :meta="recordsLabel" empty-text="No records found">
+        <template #actions>
+          <!-- Live's caption under the select ("Select Source") sits beside it, so the select keeps the head row's 40px. -->
+          <span class="text-caption text-medium-emphasis" aria-hidden="true">Select Source</span>
+          <v-select v-model="source" :items="SOURCES" aria-label="Select Source" hide-details class="cur-head-select" />
+        </template>
         <template #item.image><v-icon icon="image" aria-hidden="true" /></template>
         <template #item.price="{ item }"><span class="text-no-wrap">{{ item.price }}</span></template>
         <template #item.createdAt="{ item }"><span class="text-no-wrap">{{ liveDateTime(item.createdAt) }}</span></template>
@@ -99,25 +107,18 @@ function edit(row: CatalogRow) {
 
     <template v-else-if="tab === 'feeds'">
       <MpAlert tone="warning" live="off">Without importing a product catalog, product recommendations will not be generated.</MpAlert>
-      <div class="toolbar toolbar--end">
-        <v-btn color="primary" variant="flat" @click="feedOpen = true">New Product Feed</v-btn>
-      </div>
       <CurTable :headers="feedHeaders" :items="NONE" title="Product Feeds" meta="0 records" empty-text="No records found" />
     </template>
 
-    <template v-else>
-      <div class="toolbar toolbar--end">
-        <v-select v-model="templateFilter" :items="TEMPLATE_FILTERS" aria-label="Template filter" hide-details class="toolbar__select" />
-        <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/product_recommendations/product_feed_templates/new`)">
-          New Product Feed Template
-        </v-btn>
-      </div>
-      <CurTable :headers="templateHeaders" :items="NONE" title="Product Feed Templates" meta="0 records" empty-text="No records found">
-        <template #header.layout="{ column }">
-          <span class="d-inline-flex align-center ga-1">{{ column.title }}<v-icon icon="info" size="small" aria-label="About block layout" /></span>
-        </template>
-      </CurTable>
-    </template>
+    <CurTable v-else :headers="templateHeaders" :items="NONE" title="Product Feed Templates" meta="0 records" empty-text="No records found">
+      <template #actions>
+        <!-- The table's filter in its head: no label, no message line, as live. -->
+        <v-select v-model="templateFilter" :items="TEMPLATE_FILTERS" aria-label="Template filter" hide-details class="cur-head-select" />
+      </template>
+      <template #header.layout="{ column }">
+        <span class="d-inline-flex align-center ga-1">{{ column.title }}<v-icon icon="info" size="small" aria-label="About block layout" /></span>
+      </template>
+    </CurTable>
 
     <EditProductDrawer v-model="editOpen" :row="editing" />
     <NewFeedDrawer v-model="feedOpen" />
@@ -125,19 +126,8 @@ function edit(row: CatalogRow) {
 </template>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--mp-space-16);
-}
-.toolbar--end {
-  justify-content: flex-end;
-  align-items: center;
-}
-.toolbar__notice {
-  flex: 1;
-}
-.toolbar__select {
+.cur-head-select {
   flex: 0 0 var(--mp-component-toolbar-searchMinWidth);
+  width: var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

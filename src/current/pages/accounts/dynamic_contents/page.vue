@@ -34,7 +34,7 @@ function archive(row: DynamicContentRow) {
 <template>
   <CurPage title="Dynamic Content" breadcrumb="My Dynamic Content">
     <template #title-append>
-      <v-btn variant="outlined">View Archives</v-btn>
+      <v-btn variant="outlined" size="small" :to="cur(`/accounts/${accountId}/archive?filter=dynamic_content`)">View Archives</v-btn>
     </template>
     <template #actions>
       <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/dynamic_contents/new`)">New Dynamic Content</v-btn>

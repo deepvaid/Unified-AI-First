@@ -2,7 +2,7 @@
 // Edit Journey Settings — live /accounts/:accountId/journeys/:journeyId/edit, from the Journeys row menu
 // (docs/current-app/specs/journey-selection.md; the September record docs/rebuild/new-journey/AUDIT.md §3,
 // last bullet). Live's Journey Settings form filled with the journey's settings, Update for Create and
-// Cancel back to Journeys. Update does nothing: nothing is saved.
+// Cancel back to Journeys, in one card. Update does nothing: nothing is saved.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CurPage from '../../../../../kit/CurPage.vue'
@@ -22,13 +22,13 @@ const valid = ref<boolean | null>(null)
 
 <template>
   <CurPage title="Journey Settings" :breadcrumb="crumbs">
-    <div class="cur-journey-edit">
+    <v-card flat border rounded="lg" class="mp-card-inset cur-journey-edit">
       <JourneySettingsForm v-model="settings" v-model:valid="valid" />
       <div class="d-flex ga-2">
         <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
         <v-btn color="primary" variant="flat" :disabled="valid === false">Update</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
 

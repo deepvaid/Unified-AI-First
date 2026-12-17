@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Fulfillment detail — live /commerce/:accountId/fulfillment/:fulfillmentId
-// (docs/current-app/specs/fulfillment-detail.md). The newer layout with a small title and a cube
-// mark: the next step and a menu, then Products, the four steps with where and when it was
+// (docs/current-app/specs/fulfillment-detail.md). The newer layout with a small title, the back link
+// to Fulfillments and the cube mark after the title: the next step and a menu, then Products, the four steps with where and when it was
 // fulfilled, Shipping Information and "Fulfillment Created by System"; a rail with the statuses,
 // the order and the Timeline. Of the menu, only Change Location opens something (the list's dialog);
 // live pressed none of them.
@@ -47,9 +47,10 @@ const HEADERS = [
 </script>
 
 <template>
-  <CurPage :title="`Fulfillment #${fulfillment.number}`" :eyebrow="`Fulfillments · #${fulfillment.number}`">
-    <template #lead>
-      <v-icon icon="box" color="primary" class="fd-mark" />
+  <CurPage :title="`Fulfillment #${fulfillment.number}`" :eyebrow="`Fulfillments · #${fulfillment.number}`" :back-to="c('/fulfillment')">
+    <!-- Live's cube mark, after the title: the back link leads the title row, as in the target. -->
+    <template #title-append>
+      <v-icon icon="box" color="primary" />
     </template>
     <template #actions>
       <v-btn v-if="nextStep" variant="outlined">{{ nextStep }}</v-btn>
@@ -154,11 +155,6 @@ const HEADERS = [
 </template>
 
 <style scoped>
-/* The mark sits on the title's line, under the eyebrow. */
-.fd-mark {
-  margin-top: var(--mp-space-24);
-}
-
 /* "Fulfilled from: … | Fulfilled on: …" on one line, as live. */
 .fd-strip {
   display: flex;

@@ -3,7 +3,7 @@
     "slug": "content-feeds",
     "path": "/current/accounts/2002172/content_feeds",
     "states": {
-      "folders-panel": ["button[aria-label='Folders']"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
       "new-feed-dialog": ["button:has-text('New Feed')"]
     }
   }

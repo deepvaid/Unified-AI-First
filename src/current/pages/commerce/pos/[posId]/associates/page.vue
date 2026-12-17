@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // POS channel editor › Associates — live /commerce/:accountId/pos/:id/associates (docs/current-app/specs/sales-channel-edit.md).
-// Eyebrow, title, sub line and New Associate; one table: Name (link), Role, Active, Created At, Updated At, Actions (Edit).
+// Eyebrow, back link to Sales Channels, title, sub line and New Associate; one table card with its title:
+// Name (link), Role, Active, Created At, Updated At, Actions (Edit).
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AssociateDrawer from './AssociateDrawer.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -9,8 +11,12 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import { liveDateTime } from '../../../../../kit/seed'
+import { cur } from '../../../../../paths'
 import PosEditorShell from '../PosEditorShell.vue'
 import { associateRows, type AssociateRow } from './data'
+
+const route = useRoute()
+const listPath = cur(`/commerce/${String(route.params.accountId)}/sales-channel`)
 
 // Live opens both forms as a drawer over this list; the address does not change.
 const drawer = ref<'new' | 'edit' | null>(null)
@@ -38,12 +44,13 @@ const headers = [
       title="Associates"
       eyebrow="Sales Channels · POS · Associates"
       subtitle="Control which associates are available in which sales channels"
+      :back-to="listPath"
     >
       <template #actions>
         <v-btn color="primary" variant="flat" @click="openDrawer('new')">New Associate</v-btn>
       </template>
 
-      <CurTable :headers="headers" :items="associateRows">
+      <CurTable :headers="headers" :items="associateRows" title="All associates">
         <template #item.name="{ item }">
           <a v-if="item.name" class="mp-link" href="#" @click.prevent="openDrawer('edit', item)">{{ item.name }}</a>
         </template>

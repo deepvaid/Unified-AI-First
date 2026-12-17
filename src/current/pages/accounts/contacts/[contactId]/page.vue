@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Contact detail — live /accounts/:accountId/contacts/:contactId (docs/current-app/specs/contact-detail.md).
-// The older layout: a breadcrumb and no page title (the contact's name, in the profile card, is the
-// page's heading), a column of cards on the left and the tabbed dashboard on the right.
+// The trail as the eyebrow with a back link to Contacts, the contact's name as the page title (the
+// profile card repeats it, as the target app's contact page does), a column of cards on the left and
+// the tabbed dashboard on the right.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import MpBreadcrumb from '@/components/transitional/MpBreadcrumb.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
@@ -13,6 +13,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
 import { cur } from '../../../../paths'
 import EngagementFilters from './EngagementFilters.vue'
@@ -70,16 +71,14 @@ function deleteContact() {
 </script>
 
 <template>
-  <div class="cur-contact">
-    <MpBreadcrumb :items="crumbs" />
-
+  <CurPage :title="contact.name" :breadcrumb="crumbs">
     <div class="cur-contact__columns">
       <div class="cur-contact__cards">
         <v-card flat border rounded="lg" class="mp-card-inset">
           <div class="d-flex align-start ga-4">
             <v-avatar color="error" variant="tonal" size="64" icon="user-round" />
             <div class="cur-contact__identity">
-              <h1 class="cur-contact__name">{{ contact.name }}</h1>
+              <div class="cur-contact__name mp-section-title text-truncate">{{ contact.name }}</div>
               <a class="mp-link cur-contact__email" :href="`mailto:${contact.email}`">{{ contact.email }}</a>
             </div>
             <MpRowActionsMenu ariaLabel="Contact actions" :itemLabel="contact.name">
@@ -212,6 +211,7 @@ function deleteContact() {
 
         <CurTable
           v-else-if="tab === 'orders'"
+         
           :title="`All Orders (${detail.orders.length})`"
           :headers="ORDER_HEADERS"
           :items="detail.orders"
@@ -247,16 +247,10 @@ function deleteContact() {
 
     <ManageTagsDrawer v-model="tagsOpen" />
     <ManageListsDrawer v-model="listsOpen" />
-  </div>
+  </CurPage>
 </template>
 
 <style scoped>
-.cur-contact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-24);
-}
-
 .cur-contact__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -276,8 +270,6 @@ function deleteContact() {
 }
 
 .cur-contact__name {
-  font-size: var(--mp-fontSize-20);
-  font-weight: var(--mp-fontWeight-bold);
   color: var(--on-surface);
 }
 

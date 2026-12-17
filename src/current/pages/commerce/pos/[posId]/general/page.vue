@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // POS channel editor › General — live /commerce/:accountId/pos/:id/general (docs/current-app/specs/sales-channel-edit.md).
-// Eyebrow, title, Cancel and Save; the form (Name, type, Location multi-select, Internal Note) and the Status card.
+// Eyebrow, back link to Sales Channels, title, Cancel and Save; the form card (Name, type, Location
+// multi-select, Internal Note) and the Status card beside it, tops aligned.
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -25,26 +26,28 @@ const status = ref('Published')
 
 <template>
   <PosEditorShell>
-    <CurPage title="General" eyebrow="Sales Channels · POS · General">
+    <CurPage title="General" eyebrow="Sales Channels · POS · General" :back-to="listPath">
       <template #actions>
-        <v-btn variant="text" :to="listPath">Cancel</v-btn>
+        <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
         <v-btn color="primary" variant="flat" @click="router.push(listPath)">Save</v-btn>
       </template>
 
       <div class="cur-general">
-        <MpFormGrid :cols="1">
-          <v-text-field v-model="name" label="Name *" />
-          <v-select v-model="type" :items="TYPES" label="Sales Channel Type *" />
-          <v-select v-model="locations" :items="LOCATIONS" label="Location" multiple clearable>
-            <template #selection="{ item, index }">
-              <v-chip v-if="index === 0" size="small" closable @click:close="locations = locations.filter((l) => l !== item.value)">{{ item.title }}</v-chip>
-              <span v-else-if="index === 1" class="text-body-2 ms-2">+{{ locations.length - 1 }} others</span>
-            </template>
-          </v-select>
-          <v-textarea v-model="note" label="Internal Note" rows="3" />
-        </MpFormGrid>
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpFormGrid :cols="1">
+            <v-text-field v-model="name" label="Name *" />
+            <v-select v-model="type" :items="TYPES" label="Sales Channel Type *" />
+            <v-select v-model="locations" :items="LOCATIONS" label="Location" multiple clearable>
+              <template #selection="{ item, index }">
+                <v-chip v-if="index === 0" size="small" closable @click:close="locations = locations.filter((l) => l !== item.value)">{{ item.title }}</v-chip>
+                <span v-else-if="index === 1" class="text-body-2 ms-2">+{{ locations.length - 1 }} others</span>
+              </template>
+            </v-select>
+            <v-textarea v-model="note" label="Internal Note" rows="3" />
+          </MpFormGrid>
+        </v-card>
         <v-card flat border rounded="lg" class="mp-card-inset cur-general__status">
-          <h2 class="text-h6 mb-4">Status</h2>
+          <h2 class="mp-section-title mb-4">Status</h2>
           <v-select v-model="status" :items="STATUSES" aria-label="Status" hide-details />
         </v-card>
       </div>
