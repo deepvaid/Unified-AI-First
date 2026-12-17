@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -69,7 +70,8 @@ const signaturePreview = computed(() =>
 const signatureTags = TEMPLATE_TAG_GROUPS.filter(group => group.title === 'Agent')
 
 const emailsRoute = computed(() => ({ query: { ...route.query, tab: 'emails' } }))
-const templatesRoute = computed(() => ({ name: 'SettingsServiceReplyTemplates', params: { accountId: accountId.value } }))
+const links = useServiceLinks()
+const templatesRoute = computed(() => links.replyTemplates(accountId.value))
 
 function discard() {
   Object.assign(draft, saved())

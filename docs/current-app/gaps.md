@@ -118,6 +118,15 @@ For LiquidSky, the "Missing components" list is the one to read.
 - The collapsed rail's flyout keeps the design system's card heading.
 - Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
   every page.
+- **Service and ticketing are the target app's own screens** (the product owner's ask, 17 Dec 2026):
+  Tickets, a ticket on its own page, New Ticket, and Settings › Reply Templates, Ticket Types, Ticket
+  Tags, Inboxes (with an inbox's own page) and Agent Settings mount the target's views
+  (`src/views/Service/Ticket*.vue`, `src/views/Settings/pages/service/`) at the live addresses, in the
+  replica's frame. They are not skin-only: they have what the target's service desk has (views, spam
+  and trash, the orders panel, tags, an inbox's tabs). Their links stay inside `/current`
+  (`kit/serviceLinks.ts`, through `src/composables/useServiceLinks.ts`); an order opens Sales Orders,
+  since the replica's order page holds other orders. The live captures stay in `specs/` as the record
+  of live. `current:check` lets `src/current/` import these views and no other sandbox page.
 - **Merchandising (Unified) opens the product, not the upsell page** (17 Dec 2026): the menu item goes
   to the store selection at `/merchandise/:accountId/stores`, as on a live account with Merchandising
   Cloud (2000290). The store selection is the Figma's ("Merchandising" file, grid and list), not

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
@@ -26,6 +27,7 @@ const router = useRouter()
 const toast = useToast()
 const settings = useServiceSettingsStore()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 
 const STEPS = ['Basics', 'Support email']
 
@@ -58,7 +60,7 @@ const isDirty = computed(() =>
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
   useDirtyLeaveGuard(isDirty, { title: 'Discard this inbox?', message: 'Nothing has been created yet. Leaving now discards what you’ve entered.' })
 
-const listRoute = computed(() => ({ name: 'SettingsServiceInboxes', params: { accountId: accountId.value } }))
+const listRoute = computed(() => links.inboxes(accountId.value))
 
 function create(withEmail: boolean) {
   if (!basicsValid.value || (withEmail && !emailValid.value)) return
@@ -74,11 +76,7 @@ function create(withEmail: boolean) {
       : `${form.name.trim()} created — add a support email before it can receive tickets`,
   )
   allowNextLeave()
-  router.push({
-    name: 'SettingsServiceInbox',
-    params: { accountId: accountId.value, inboxId: id },
-    query: { tab: 'emails' },
-  })
+  router.push(links.inbox(accountId.value, id, 'emails'))
 }
 </script>
 

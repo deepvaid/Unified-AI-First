@@ -12,9 +12,13 @@ import MerchShell from './MerchShell.vue'
 import SettingsShell from './SettingsShell.vue'
 import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
+import { provideServiceLinks } from '@/composables/useServiceLinks'
+import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
 import { CURRENT_ACCOUNT_ID } from '../paths'
 
 const route = useRoute()
+// The target's Service screens are shown here as they are: their links stay inside the replica.
+provideServiceLinks(CURRENT_SERVICE_LINKS)
 const accountId = computed(() => String(route.params.accountId ?? CURRENT_ACCOUNT_ID))
 const menu = computed(() => buildCurrentMenu(accountId.value))
 

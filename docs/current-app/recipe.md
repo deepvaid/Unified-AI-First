@@ -30,6 +30,10 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   so no search on a table unless live searches it (`CurTable` `searchable`), no column picker, no
   tabs, filters or bulk actions of the target's. Live moves a row into a folder by dragging it; the
   replica's Move to folder is the design system's way to the same move.
+- **Service and ticketing** (`service/`) are the target app's own screens, mounted as they are
+  (17 Dec 2026): each `page.vue` there only imports the target's view. Change them in the target
+  (`src/views/Service/`, `src/views/Settings/pages/service/`), never here. No other folder may import
+  a sandbox page.
 - **The Dashboard** (`accounts/dashboard/`) is drawn wholly in the target look, as phase one of the
   live dashboard will be (16 Dec 2026), and opens on Commerce. Its store picker lists the web stores
   of `kit/stores.ts` (the target app's demo stores), which Sales Channels lists too. Do not copy the
