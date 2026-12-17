@@ -22,7 +22,7 @@ function save() {
 </script>
 
 <template>
-  <div class="d-flex flex-column ga-6">
+  <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
     <MpFormSection title="Default Account" description="Choose the default account at launch when you login to Maropost Cloud.">
       <MpFormGrid :cols="2">
         <MpFormGrid>
@@ -59,7 +59,7 @@ function save() {
     <div>
       <v-btn color="primary" variant="flat" :disabled="!changed" @click="save">Save Changes</v-btn>
     </div>
-  </div>
+  </v-card>
 </template>
 
 <style scoped>

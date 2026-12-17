@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Recent Updated Lists' date field: a calendar icon and "2026-11-15"; it opens a month calendar.
+// Recent Updated Lists' date ("2026-11-15"): a small tonal pill with the calendar mark, opening a
+// month calendar, the same control as the other widget choices.
 import { computed, ref } from 'vue'
 import { isoDate } from '../../../kit/seed'
 
@@ -19,24 +20,10 @@ const picked = computed({
 <template>
   <v-menu v-model="open" :close-on-content-click="false" location="bottom start">
     <template #activator="{ props: activator }">
-      <!-- A widget control: no label and no message line, as live. -->
-      <v-text-field
-        v-bind="activator"
-        :model-value="model"
-        :aria-label="ariaLabel"
-        prepend-inner-icon="calendar"
-        readonly
-        hide-details
-        class="dash-date-field"
-      />
+      <v-btn v-bind="activator" variant="tonal" size="small" prepend-icon="calendar" aria-haspopup="dialog" :aria-label="`${ariaLabel}: ${model}`">
+        {{ model }}
+      </v-btn>
     </template>
     <v-date-picker v-model="picked" show-adjacent-months />
   </v-menu>
 </template>
-
-<style scoped>
-.dash-date-field {
-  flex: 0 0 auto;
-  width: var(--mp-component-toolbar-titleMinWidth);
-}
-</style>

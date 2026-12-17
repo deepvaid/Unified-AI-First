@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Retail › Staff — live /commerce/:accountId/retail/associates (docs/current-app/specs/retail-staff.md).
-// Newer layout: eyebrow, sub line, All / Active / Inactive tabs with counts, a search field, a table
-// card with an Active switch per row, and the Create POS Only Staff drawer.
+// Newer layout: eyebrow, sub line, All / Active / Inactive tabs with counts, the table card with live's
+// search in its toolbar and an Active switch per row, and the Create POS Only Staff drawer.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
@@ -18,21 +18,12 @@ const accountId = String(route.params.accountId)
 
 const rows = ref<StaffRow[]>(staffRows.map((r) => ({ ...r })))
 const tab = ref('all')
-const search = ref('')
 const tabs = computed(() => [
   { key: 'all', label: 'All', count: rows.value.length },
   { key: 'active', label: 'Active', count: rows.value.filter((r) => r.active).length },
   { key: 'inactive', label: 'Inactive', count: rows.value.filter((r) => !r.active).length },
 ])
-const shown = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  return rows.value.filter(
-    (r) =>
-      (tab.value === 'all' || (tab.value === 'active') === r.active) &&
-      (!q || `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(q)),
-  )
-})
-const recordsLabel = computed(() => `${shown.value.length} ${shown.value.length === 1 ? 'record' : 'records'}`)
+const shown = computed(() => rows.value.filter((r) => tab.value === 'all' || (tab.value === 'active') === r.active))
 
 const headers = [
   { title: 'Name', key: 'name', sortable: false },
@@ -70,14 +61,10 @@ function generatePin() {
     </template>
 
     <template #tabs>
-      <div class="d-flex align-center justify-space-between flex-wrap ga-3">
-        <MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Staff views" />
-        <!-- Chrome search: no label, no message line, as live. -->
-        <v-text-field v-model="search" placeholder="Search staff" aria-label="Search staff" prepend-inner-icon="search" hide-details class="staff-search" />
-      </div>
+      <MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Staff views" />
     </template>
 
-    <CurTable :headers="headers" :items="shown" title="Staff" :meta="recordsLabel" empty-text="No data available">
+    <CurTable :headers="headers" :items="shown" title="All staff" searchable search-placeholder="Search staff" empty-text="No data available">
       <template #item.name="{ item }">
         <div class="d-flex flex-column">
           <router-link v-if="item.name" class="mp-link font-weight-bold" :to="cur(`/commerce/${accountId}/retail/associates/${item.id}`)">{{ item.name }}</router-link>
@@ -116,10 +103,3 @@ function generatePin() {
     </MpDrawerWrapper>
   </CurPage>
 </template>
-
-<style scoped>
-.staff-search {
-  flex: 0 1 var(--mp-component-toolbar-searchWidth);
-  margin-inline-start: auto;
-}
-</style>

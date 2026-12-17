@@ -38,6 +38,7 @@ function remove(row: Row) {
   <CurPage
     title="Sending Domains"
     eyebrow="Settings · Sending Domains"
+    :back-to="cur(`/accounts/${accountId}/settings`)"
     subtitle="Set up and verify sending domains for a better sending reputation and higher deliverability."
   >
     <template #actions>

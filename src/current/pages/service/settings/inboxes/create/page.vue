@@ -49,14 +49,14 @@ const TABS = [
     <MpWizardSteps :steps="['Basics', 'Support email']" :current="1" />
 
     <div class="inbox-card">
-      <v-card flat border rounded="lg" class="mp-card-inset">
+      <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
         <MpFormSection title="Basics" description="Name it after what customers write about, so agents can tell at a glance where a ticket came from." />
         <v-text-field v-model="name" label="Inbox Name" />
         <MpFormSection title="Description" :headingLevel="3" />
         <v-textarea v-model="description" placeholder="Description" aria-label="Description" rows="3" />
         <v-select v-model="crm" :items="CRM_OPTIONS" label="Select CRM" />
 
-        <v-divider class="my-4" />
+        <v-divider />
         <MpListRow
           clickable
           title="Ticket handling"
@@ -86,7 +86,7 @@ const TABS = [
             </div>
             <v-divider />
             <MpFormSection title="SLA Settings" description="Agent will be notified roughly 1 hour before breach time." :headingLevel="3" />
-            <div class="d-flex align-center ga-3">
+            <div class="inbox-sla">
               <v-text-field v-model="slaTime" label="SLA Breach Time" />
               <v-select v-model="slaFrame" :items="FRAMES" label="SLA Timeframe" clearable />
               <span class="text-body-2 text-no-wrap">from ticket creation</span>
@@ -104,8 +104,8 @@ const TABS = [
         </template>
       </v-card>
       <div class="d-flex justify-space-between mt-4">
-        <v-btn variant="text" :to="inboxesPath">Cancel</v-btn>
-        <v-btn variant="outlined" append-icon="arrow-right" :disabled="!name.trim()">Next</v-btn>
+        <v-btn variant="outlined" :to="inboxesPath">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" append-icon="arrow-right" :disabled="!name.trim()">Next</v-btn>
       </div>
     </div>
   </CurPage>
@@ -114,5 +114,16 @@ const TABS = [
 <style scoped>
 .inbox-card {
   max-width: var(--mp-component-dialog-width-lg);
+}
+
+/* The two fields and their trailing words share the fields' box line, under the labels. */
+.inbox-sla {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mp-space-12);
+}
+
+.inbox-sla > span {
+  line-height: var(--mp-component-control-height);
 }
 </style>

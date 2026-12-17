@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // New Text Campaign: Compose — live /accounts/:accountId/sms_campaigns/new (docs/current-app/specs/sms-compose.md).
-// The newer layout with no title: the "Text Campaign · New Campaign" eyebrow, the Compose / Send
-// stepper, the Message and Settings tabs, then Back and Next. The Message tab's From number, Contact
+// The "Text Campaign · New Campaign" trail as the eyebrow with a back link and its last level as the
+// title, the Compose / Send stepper, the Message and Settings tabs, then Back and Next. The Message tab's From number, Contact
 // Tags and Keywords open as live; Keywords' "Add New Keyword" opens the keyword drawer. The phone
 // preview beside the form has no design-system part and is left out (docs/current-app/gaps.md).
 // Back returns to Text Campaigns; nothing sends.
@@ -13,6 +13,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
+import CurPage from '../../../../kit/CurPage.vue'
 import { cur } from '../../../../paths'
 import { ANALYTICS_PARAMETERS, CONTACT_TAGS, FROM_NUMBERS } from './data'
 import KeywordDrawer from './KeywordDrawer.vue'
@@ -20,6 +21,7 @@ import KeywordDrawer from './KeywordDrawer.vue'
 const route = useRoute()
 const accountId = String(route.params.accountId)
 const listPath = cur(`/accounts/${accountId}/sms_campaigns`)
+const crumbs = [{ title: 'Text Campaign', to: listPath }, { title: 'New Campaign' }]
 const compliancePath = cur(`/accounts/${accountId}/settings/sms-compliance-settings`)
 
 const STEPS = ['Compose', 'Send']
@@ -71,167 +73,164 @@ const optOutOn = ref(false)
 </script>
 
 <template>
-  <div class="cur-sms">
-    <div class="cur-sms__eyebrow mp-meta-label">
-      <router-link class="mp-link" :to="listPath">Text Campaign</router-link> · New Campaign
-    </div>
-    <h1 class="d-sr-only">New Text Campaign</h1>
-
-    <div class="d-flex justify-center">
-      <MpWizardSteps :steps="STEPS" :current="1" />
-    </div>
-
-    <MpFilterTabs v-model="tab" :tabs="TABS" ariaLabel="Campaign sections" grow />
-
-    <div v-if="tab === 'message'" class="cur-sms__stack">
-      <v-text-field v-model="name" label="Text Campaign Name *" />
-
-      <MpFormField label="Channel Type" required>
-        <MpSegmentedControl :model-value="CHANNEL" :items="CHANNELS" ariaLabel="Channel Type" />
-      </MpFormField>
-
-      <v-combobox v-model="fromNumber" :items="FROM_NUMBERS" label="From Number" class="cur-sms__from" />
-
-      <div class="cur-sms__composer">
-        <v-textarea v-model="message" label="Message *" rows="8" />
-        <div class="d-flex align-center ga-2">
-          <v-icon icon="crosshair" size="small" aria-hidden="true" />
-          <v-switch v-model="clickTracking" label="Click Tracking" hide-details class="flex-grow-0" />
-          <v-divider vertical class="cur-sms__divider" />
-          <v-spacer />
-          <v-btn icon="smile" variant="text" aria-label="Emoji" />
-          <v-menu v-model="tagsOpen" :close-on-content-click="false" location="top">
-            <template #activator="{ props }">
-              <v-btn v-bind="props" variant="text" prepend-icon="tag">Contact Tags</v-btn>
-            </template>
-            <v-card flat border rounded="lg" class="mp-card-inset--compact cur-sms__popover">
-              <!-- A search inside a popover: no label and no message line, as live. -->
-              <v-text-field v-model="tagSearch" placeholder="Search contact tags" aria-label="Search contact tags" hide-details />
-              <MpListRow v-for="tag in visibleTags" :key="tag" :title="tag" density="compact" clickable @click="insertTag(tag)" />
-              <div v-if="!visibleTags.length" class="text-body-2 text-medium-emphasis">No record found</div>
-            </v-card>
-          </v-menu>
-          <v-menu v-model="keywordsOpen" :close-on-content-click="false" location="top end">
-            <template #activator="{ props }">
-              <v-btn v-bind="props" variant="text" prepend-icon="briefcase">Keywords</v-btn>
-            </template>
-            <v-card flat border rounded="lg" class="mp-card-inset--compact cur-sms__popover">
-              <!-- A search inside a popover: no label and no message line, as live. -->
-              <v-text-field v-model="keywordSearch" placeholder="Search keywords…" aria-label="Search keywords" hide-details />
-              <div class="text-body-2 text-medium-emphasis">No record found</div>
-              <v-btn variant="text" prepend-icon="plus" class="align-self-start" @click="addKeyword">Add New Keyword</v-btn>
-            </v-card>
-          </v-menu>
-        </div>
-        <div class="d-flex align-center justify-end ga-1 text-body-2">
-          <span>{{ segments }} SMS</span>
-          <v-icon icon="info" size="small" aria-hidden="true" />
-          <span>{{ message.length }}/160</span>
-        </div>
+  <CurPage title="New Campaign" :breadcrumb="crumbs">
+    <div class="cur-sms">
+      <div class="d-flex justify-center">
+        <MpWizardSteps :steps="STEPS" :current="1" />
       </div>
 
-      <div class="d-flex align-start ga-3">
-        <v-text-field
-          v-model="testPhone"
-          label="Test Phone Number"
-          hint="e.g. For US/Canada, 1-xxx-xxx-xxxx"
-          persistent-hint
-          class="flex-grow-1"
-        />
-        <v-btn variant="text" :disabled="!testPhone.trim() || !message.trim()" class="cur-sms__send-test">Send Test</v-btn>
-      </div>
-    </div>
+      <MpFilterTabs v-model="tab" :tabs="TABS" ariaLabel="Campaign sections" grow />
 
-    <div v-else class="cur-sms__stack">
-      <MpAlert tone="info" live="off">
-        Some information on this page comes from
-        <router-link class="mp-link" :to="compliancePath">Settings &gt; SMS Campaign Compliance Settings.</router-link>
-        Any change from here will be only campaign specific and won't change the values under Account Settings.
-      </MpAlert>
+      <div v-if="tab === 'message'" class="cur-sms__stack">
+        <v-text-field v-model="name" label="Text Campaign Name *" />
 
-      <div class="cur-setting">
-        <v-icon icon="grip-vertical" aria-hidden="true" />
-        <v-switch v-model="orgNameOn" aria-label="Organization Name" hide-details />
-        <div class="font-weight-bold">Organization Name</div>
-        <div class="cur-setting__body">
-          <div class="text-body-2 text-medium-emphasis">
-            Include your organization name at the start of every message. Recommended by carriers and required in certain
-            international jurisdictions.
-          </div>
+        <MpFormField label="Channel Type" required>
+          <MpSegmentedControl :model-value="CHANNEL" :items="CHANNELS" ariaLabel="Channel Type" />
+        </MpFormField>
+
+        <v-combobox v-model="fromNumber" :items="FROM_NUMBERS" label="From Number" class="cur-sms__from" />
+
+        <div class="cur-sms__composer">
+          <v-textarea v-model="message" label="Message *" rows="8" />
           <div class="d-flex align-center ga-2">
-            <v-text-field v-model="orgName" placeholder="Organization Name" aria-label="Organization Name" />
-            <v-btn icon="pencil" variant="text" aria-label="Edit Organization Name" />
+            <v-icon icon="crosshair" size="small" aria-hidden="true" />
+            <v-switch v-model="clickTracking" label="Click Tracking" hide-details class="flex-grow-0" />
+            <v-divider vertical class="cur-sms__divider" />
+            <v-spacer />
+            <v-btn icon="smile" variant="text" aria-label="Emoji" />
+            <v-menu v-model="tagsOpen" :close-on-content-click="false" location="top">
+              <template #activator="{ props }">
+                <v-btn v-bind="props" variant="text" prepend-icon="tag">Contact Tags</v-btn>
+              </template>
+              <v-card flat border rounded="lg" class="mp-card-inset--compact cur-sms__popover">
+                <!-- A search inside a popover: no label and no message line, as live. -->
+                <v-text-field v-model="tagSearch" placeholder="Search contact tags" aria-label="Search contact tags" hide-details />
+                <MpListRow v-for="tag in visibleTags" :key="tag" :title="tag" density="compact" clickable @click="insertTag(tag)" />
+                <div v-if="!visibleTags.length" class="text-body-2 text-medium-emphasis">No record found</div>
+              </v-card>
+            </v-menu>
+            <v-menu v-model="keywordsOpen" :close-on-content-click="false" location="top end">
+              <template #activator="{ props }">
+                <v-btn v-bind="props" variant="text" prepend-icon="briefcase">Keywords</v-btn>
+              </template>
+              <v-card flat border rounded="lg" class="mp-card-inset--compact cur-sms__popover">
+                <!-- A search inside a popover: no label and no message line, as live. -->
+                <v-text-field v-model="keywordSearch" placeholder="Search keywords…" aria-label="Search keywords" hide-details />
+                <div class="text-body-2 text-medium-emphasis">No record found</div>
+                <v-btn variant="text" prepend-icon="plus" class="align-self-start" @click="addKeyword">Add New Keyword</v-btn>
+              </v-card>
+            </v-menu>
+          </div>
+          <div class="d-flex align-center justify-end ga-1 text-body-2">
+            <span>{{ segments }} SMS</span>
+            <v-icon icon="info" size="small" aria-hidden="true" />
+            <span>{{ message.length }}/160</span>
           </div>
         </div>
-      </div>
 
-      <div class="cur-setting">
-        <v-icon icon="grip-vertical" aria-hidden="true" />
-        <v-icon icon="message-square" aria-hidden="true" class="cur-setting__mark" />
-        <div class="font-weight-bold">Message Campaign</div>
-        <div class="cur-setting__body">
-          <div class="text-body-2 text-medium-emphasis">You may move the campaign of the message around other campaign settings.</div>
+        <div class="d-flex align-start ga-3">
+          <v-text-field
+            v-model="testPhone"
+            label="Test Phone Number"
+            hint="e.g. For US/Canada, 1-xxx-xxx-xxxx"
+            persistent-hint
+            class="flex-grow-1"
+          />
+          <v-btn variant="text" :disabled="!testPhone.trim() || !message.trim()" class="cur-sms__send-test">Send Test</v-btn>
         </div>
       </div>
 
-      <div class="cur-setting">
-        <v-icon icon="grip-vertical" aria-hidden="true" />
-        <v-switch v-model="linkOn" aria-label="Company Information Link" hide-details />
-        <div class="font-weight-bold">Company Information Link</div>
-        <div class="cur-setting__body">
-          <div class="text-body-2 text-medium-emphasis">Includes a link with sender information after message campaign.</div>
-          <div class="d-flex align-center ga-2">
-            <v-text-field v-model="companyLink" placeholder="Company Information Link" aria-label="Company Information Link" />
-            <v-btn icon="pencil" variant="text" aria-label="Edit Company Information Link" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Live draws no grip on this row. -->
-      <div class="cur-setting">
-        <span class="cur-setting__no-grip" />
-        <v-switch v-model="optOutOn" aria-label="Opt-Out Text" hide-details />
-        <div class="font-weight-bold">Opt-Out Text</div>
-        <div class="cur-setting__body">
-          <div class="text-body-2 text-medium-emphasis">
-            Adds instructions on how users can opt-out of receiving messaging from this phone number.
-          </div>
-        </div>
-      </div>
-
-      <v-card flat border rounded="lg" class="mp-card-inset cur-sms__analytics">
-        <h2 class="text-subtitle-2 font-weight-bold">Web Analytics Query Parameters</h2>
-        <p class="text-body-2">
-          Each provided name and value pair will be appended as a query string parameter on the end of all website link
-          URLs in the content.
-          <a class="mp-link" href="#" @click.prevent>Click here to read more about Web Analytics Query Parameters.</a>
-        </p>
-        <MpAlert tone="info" :icon="false" live="off">
-          <p>
-            Note: In order to see conversion events captured in Google Analytics to be attributed to Maropost, please
-            ensure the following query parameters are present with the values indicated:
-          </p>
-          <div v-for="line in ANALYTICS_PARAMETERS" :key="line">{{ line }}</div>
+      <div v-else class="cur-sms__stack">
+        <MpAlert tone="info" live="off">
+          Some information on this page comes from
+          <router-link class="mp-link" :to="compliancePath">Settings &gt; SMS Campaign Compliance Settings.</router-link>
+          Any change from here will be only campaign specific and won't change the values under Account Settings.
         </MpAlert>
-        <div class="d-flex align-center justify-space-between ga-3">
-          <span class="font-weight-bold">Default Parameters</span>
-          <v-btn variant="outlined">Edit For This Campaign</v-btn>
-        </div>
-        <v-divider />
-        <div class="d-flex align-center justify-space-between ga-3">
-          <span class="font-weight-bold">Custom Parameters</span>
-          <v-btn variant="outlined" prepend-icon="plus">Add Parameter</v-btn>
-        </div>
-      </v-card>
-    </div>
 
-    <div class="d-flex ga-3">
-      <v-btn variant="outlined" :to="listPath">Back</v-btn>
-      <v-btn color="primary" variant="flat" :disabled="!canNext">Next</v-btn>
-    </div>
+        <div class="cur-setting">
+          <v-icon icon="grip-vertical" aria-hidden="true" />
+          <v-switch v-model="orgNameOn" aria-label="Organization Name" hide-details />
+          <div class="font-weight-bold">Organization Name</div>
+          <div class="cur-setting__body">
+            <div class="text-body-2 text-medium-emphasis">
+              Include your organization name at the start of every message. Recommended by carriers and required in certain
+              international jurisdictions.
+            </div>
+            <div class="d-flex align-center ga-2">
+              <v-text-field v-model="orgName" placeholder="Organization Name" aria-label="Organization Name" />
+              <v-btn icon="pencil" variant="text" aria-label="Edit Organization Name" />
+            </div>
+          </div>
+        </div>
 
-    <KeywordDrawer v-model="drawerOpen" />
-  </div>
+        <div class="cur-setting">
+          <v-icon icon="grip-vertical" aria-hidden="true" />
+          <v-icon icon="message-square" aria-hidden="true" class="cur-setting__mark" />
+          <div class="font-weight-bold">Message Campaign</div>
+          <div class="cur-setting__body">
+            <div class="text-body-2 text-medium-emphasis">You may move the campaign of the message around other campaign settings.</div>
+          </div>
+        </div>
+
+        <div class="cur-setting">
+          <v-icon icon="grip-vertical" aria-hidden="true" />
+          <v-switch v-model="linkOn" aria-label="Company Information Link" hide-details />
+          <div class="font-weight-bold">Company Information Link</div>
+          <div class="cur-setting__body">
+            <div class="text-body-2 text-medium-emphasis">Includes a link with sender information after message campaign.</div>
+            <div class="d-flex align-center ga-2">
+              <v-text-field v-model="companyLink" placeholder="Company Information Link" aria-label="Company Information Link" />
+              <v-btn icon="pencil" variant="text" aria-label="Edit Company Information Link" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Live draws no grip on this row. -->
+        <div class="cur-setting">
+          <span class="cur-setting__no-grip" />
+          <v-switch v-model="optOutOn" aria-label="Opt-Out Text" hide-details />
+          <div class="font-weight-bold">Opt-Out Text</div>
+          <div class="cur-setting__body">
+            <div class="text-body-2 text-medium-emphasis">
+              Adds instructions on how users can opt-out of receiving messaging from this phone number.
+            </div>
+          </div>
+        </div>
+
+        <v-card flat border rounded="lg" class="mp-card-inset cur-sms__analytics">
+          <h2 class="text-subtitle-2 font-weight-bold">Web Analytics Query Parameters</h2>
+          <p class="text-body-2">
+            Each provided name and value pair will be appended as a query string parameter on the end of all website link
+            URLs in the content.
+            <a class="mp-link" href="#" @click.prevent>Click here to read more about Web Analytics Query Parameters.</a>
+          </p>
+          <MpAlert tone="info" :icon="false" live="off">
+            <p>
+              Note: In order to see conversion events captured in Google Analytics to be attributed to Maropost, please
+              ensure the following query parameters are present with the values indicated:
+            </p>
+            <div v-for="line in ANALYTICS_PARAMETERS" :key="line">{{ line }}</div>
+          </MpAlert>
+          <div class="d-flex align-center justify-space-between ga-3">
+            <span class="font-weight-bold">Default Parameters</span>
+            <v-btn variant="outlined">Edit For This Campaign</v-btn>
+          </div>
+          <v-divider />
+          <div class="d-flex align-center justify-space-between ga-3">
+            <span class="font-weight-bold">Custom Parameters</span>
+            <v-btn variant="outlined" prepend-icon="plus">Add Parameter</v-btn>
+          </div>
+        </v-card>
+      </div>
+
+      <div class="d-flex ga-3">
+        <v-btn variant="outlined" :to="listPath">Back</v-btn>
+        <v-btn color="primary" variant="flat" :disabled="!canNext">Next</v-btn>
+      </div>
+
+      <KeywordDrawer v-model="drawerOpen" />
+    </div>
+  </CurPage>
 </template>
 
 <style scoped>
@@ -240,11 +239,6 @@ const optOutOn = ref(false)
   flex-direction: column;
   gap: var(--mp-space-16);
   max-width: var(--mp-component-dialog-width-md);
-}
-
-/* MpPageHeader's eyebrow, standing alone: the page has no title. */
-.cur-sms__eyebrow {
-  color: var(--text-muted);
 }
 
 .cur-sms__stack {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Retail › Locations — live /commerce/:accountId/retail/locations (docs/current-app/specs/retail-locations.md).
-// Newer layout: eyebrow, count line, Add Location(s) dialog, a table card with its record count.
-import { computed, ref } from 'vue'
+// Newer layout: eyebrow, count line, Add Location(s) dialog, the "All locations" table card with its count.
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpDialog from '@/components/MpDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -18,7 +18,6 @@ const accountId = String(route.params.accountId)
 const rows = ref<LocationRow[]>([...locationRows])
 const addOpen = ref(false)
 const search = ref('')
-const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 
 const headers = [
   { title: 'Location', key: 'name', sortable: false },
@@ -38,7 +37,7 @@ const registersPath = (row: LocationRow) => cur(`/commerce/${accountId}/retail/r
       <v-btn color="primary" variant="flat" @click="addOpen = true">Add Location(s)</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" title="Locations" :meta="recordsLabel" empty-text="No data available">
+    <CurTable :headers="headers" :items="rows" title="All locations" empty-text="No data available">
       <template #item.name="{ item }">
         <div class="d-flex flex-column">
           <router-link class="mp-link font-weight-bold" :to="registersPath(item)">{{ item.name }}</router-link>

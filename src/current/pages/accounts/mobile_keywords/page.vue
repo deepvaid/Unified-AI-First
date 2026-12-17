@@ -2,13 +2,17 @@
 // SMS Keywords — live /accounts/:accountId/mobile_keywords (docs/current-app/specs/settings-sms-keywords.md).
 // Newer layout: eyebrow, Invalid Response Message and New Keyword, an empty table card, two drawers.
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
+import { cur } from '../../../paths'
 import MessageField from './MessageField.vue'
+
+const accountId = String(useRoute().params.accountId)
 
 const headers = [
   { title: 'Keyword', key: 'keyword', sortable: false },
@@ -50,7 +54,7 @@ function saveInvalid() {
 </script>
 
 <template>
-  <CurPage title="SMS Keywords" eyebrow="Settings · SMS Keywords">
+  <CurPage title="SMS Keywords" eyebrow="Settings · SMS Keywords" :back-to="cur(`/accounts/${accountId}/settings`)">
     <template #actions>
       <v-btn variant="outlined" @click="invalidOpen = true">Invalid Response Message</v-btn>
       <v-btn color="primary" variant="flat" @click="newOpen = true">New Keyword</v-btn>

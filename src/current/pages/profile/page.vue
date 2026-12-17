@@ -2,7 +2,7 @@
 // User Profile — live /profile, no account id (docs/current-app/specs/profile.md; the avatar menu's
 // Timezone row lands here too, docs/current-app/specs/timezone.md). The title, then three tabs, each
 // the address's `tab` query as live: Profile (none), Security (`?tab=security`), Preferences
-// (`?tab=preferences`). Nothing saves.
+// (`?tab=preferences`), each tab in one card. Nothing saves.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'

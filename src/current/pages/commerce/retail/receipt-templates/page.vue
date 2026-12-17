@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Retail › Receipt Templates — live /commerce/:accountId/retail/receipt-templates
-// (docs/current-app/specs/receipt-templates.md). The newer layout with live's doubled eyebrow (the
-// frame's line, then "Retail / Receipts"), "Create template", the Ready-made / My templates tabs and a
-// grid of template cards. Create template opens the editor in place, as live: the address does not
+// (docs/current-app/specs/receipt-templates.md). The newer layout: the trail as the eyebrow (live's frame
+// line; its second eyebrow "Retail / Receipts" is the same place), "Create template", the Ready-made /
+// My templates tabs and a grid of template cards. Create template opens the editor in place, as live: the address does not
 // change. Preview, Customise, Publish / Unpublish keep their look (live did not press them).
 import { computed, ref } from 'vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -29,8 +29,7 @@ const shown = computed(() => (tab.value === 'ready' ? readyMade : mine))
   <CurPage
     v-else
     title="Receipt Templates"
-    breadcrumb="Retail · Receipt Templates"
-    eyebrow="Retail / Receipts"
+    eyebrow="Retail · Receipt Templates"
     subtitle="Save your receipt designs, then publish them for selection in POS printer settings."
   >
     <template #actions>

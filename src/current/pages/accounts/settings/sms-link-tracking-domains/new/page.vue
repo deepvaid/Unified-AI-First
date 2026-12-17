@@ -13,7 +13,7 @@ const domain = ref('')
 </script>
 
 <template>
-  <CurPage title="What's your SMS link tracking domain?" eyebrow="Settings · SMS Link Tracking Domains · New Domain">
+  <CurPage title="What's your SMS link tracking domain?" eyebrow="Settings · SMS Link Tracking Domains · New Domain" :back-to="cur(`/accounts/${accountId}/settings/sms-link-tracking-domains`)">
     
     <div class="d-flex flex-column ga-4">
       <p class="text-medium-emphasis">Set up and verify your link tracking domain for a better sending reputation and higher deliverability using a subdomain.</p>

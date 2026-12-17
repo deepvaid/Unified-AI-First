@@ -29,7 +29,7 @@ function apply() {
     </MpFormGrid>
     <template #footer>
       <v-btn variant="outlined" @click="open = false">Cancel</v-btn>
-      <v-btn color="primary" variant="flat" @click="apply">Apply</v-btn>
+      <v-btn variant="outlined" @click="apply">Apply</v-btn>
       <v-btn color="primary" variant="flat" @click="apply">Save</v-btn>
     </template>
   </MpDrawerWrapper>

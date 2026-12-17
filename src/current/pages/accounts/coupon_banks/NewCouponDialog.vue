@@ -43,7 +43,7 @@ watch(open, (isOpen) => {
     />
     <v-textarea v-model="codes" label="Default Coupon Codes*" append-icon="info" rows="3" />
     <template #footer>
-      <v-btn variant="text" @click="open = false">Cancel</v-btn>
+      <v-btn variant="outlined" @click="open = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" @click="open = false">Save</v-btn>
     </template>
   </MpDialog>

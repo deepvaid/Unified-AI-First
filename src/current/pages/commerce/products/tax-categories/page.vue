@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Product Tax Category — live /commerce/:accountId/products/tax-categories
 // (docs/current-app/specs/tax-categories.md). Newer layout: eyebrow, Filter and Export, a read-only
-// table card with its record count.
+// list card with its title and count.
 import { computed, ref } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFilterButton from '@/components/MpFilterButton.vue'
@@ -40,7 +40,7 @@ function apply() {
       <v-btn variant="outlined">Export</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" title="Product Tax Category" :meta="recordsLabel" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All tax categories" :meta="recordsLabel" empty-text="No records found">
       <template #item.description="{ item }"><span class="clamp">{{ item.description }}</span></template>
     </CurTable>
 

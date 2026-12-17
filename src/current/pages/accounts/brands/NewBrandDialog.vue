@@ -59,7 +59,7 @@ watch(open, (isOpen) => {
       </tbody>
     </v-table>
     <template #footer>
-      <v-btn variant="text" @click="open = false">Cancel</v-btn>
+      <v-btn variant="outlined" @click="open = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" @click="open = false">Create</v-btn>
     </template>
   </MpDialog>

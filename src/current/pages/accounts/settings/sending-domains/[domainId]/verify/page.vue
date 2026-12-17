@@ -27,11 +27,10 @@ const returnPath = ref(true)
 </script>
 
 <template>
-  <CurPage :title="domain" eyebrow="Settings · Sending Domains · Domain Verification">
+  <CurPage :title="domain" eyebrow="Settings · Sending Domains · Domain Verification" :back-to="cur(`/accounts/${accountId}/settings/sending-domains`)">
     <MpProgressCard :done="7" :total="16" title="Onboarding: Set up your sending domain" caption="You're completing this task as part of Connect with Your Customers onboarding process" actionLabel="View all tasks" :to="cur(`/accounts/${accountId}/onboarding`)" />
     <div class="d-flex flex-column ga-4">
-      <MpSectionHeader title="Domain Verification" />
-      <p class="text-medium-emphasis">Please verify each record in order to complete setup for your domain.</p>
+      <MpSectionHeader title="Domain Verification" description="Please verify each record in order to complete setup for your domain." />
       <v-expansion-panels v-model="open" multiple variant="accordion" class="d-flex flex-column ga-3">
         <v-expansion-panel v-for="r in records" :key="r.key" :value="r.key" :readonly="!r.blurb" rounded="lg" class="border">
           <v-expansion-panel-title>
@@ -45,10 +44,10 @@ const returnPath = ref(true)
           <v-expansion-panel-text v-if="r.blurb">
             <div class="d-flex flex-column ga-4">
               <p>{{ r.blurb }}</p>
-              <dl class="mp-label-value">
-                <dt>Type</dt><dd class="d-flex align-center ga-1">{{ r.type }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd>
-                <dt>Hostname</dt><dd class="d-flex align-center ga-1">{{ r.host }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd>
-                <dt>Value</dt><dd class="d-flex align-center ga-1">{{ r.value }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd>
+              <dl class="mp-label-value mp-label-value--inline cur-records">
+                <div><dt>Type</dt><dd class="d-flex align-center ga-1">{{ r.type }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd></div>
+                <div><dt>Hostname</dt><dd class="d-flex align-center ga-1">{{ r.host }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd></div>
+                <div><dt>Value</dt><dd class="d-flex align-center ga-1">{{ r.value }}<v-btn icon="copy" variant="text" size="small" aria-label="Copy" /></dd></div>
               </dl>
               <div><v-btn variant="outlined">{{ r.verify }}</v-btn></div>
             </div>
@@ -59,3 +58,10 @@ const returnPath = ref(true)
     </div>
   </CurPage>
 </template>
+
+<style scoped>
+/* A record's label sits on its value's line, which the copy button makes taller. */
+.cur-records {
+  align-items: center;
+}
+</style>

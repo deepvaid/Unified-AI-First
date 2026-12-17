@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Collections — live /commerce/:accountId/products/collections (docs/current-app/specs/collections.md).
+// Eyebrow, Filter and New Collection, then the list card with its title and count.
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'

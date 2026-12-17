@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Custom Fields — live /commerce/:accountId/settings/custom-fields (docs/current-app/specs/settings-custom-fields.md).
-// The level select filters the table (a "Filter by:" chip says which); New Custom Field opens its own page.
+// The level select, in the table card's toolbar, filters the table (a "Filter by:" chip says which); New
+// Custom Field opens its own page.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CurPage from '../../../../kit/CurPage.vue'
@@ -28,14 +29,16 @@ const headers = [
 </script>
 
 <template>
-  <CurPage title="Custom Fields" eyebrow="Settings · Custom Fields">
+  <CurPage title="Custom Fields" eyebrow="Settings · Custom Fields" :back-to="cur(`/accounts/${accountId}/settings`)">
     <template #actions>
-      <!-- hide-details: a toolbar select with no message line -->
-      <v-select v-model="level" :items="LEVELS" label="Select Level" hide-details class="cur-level" />
       <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/settings/custom-fields/new`)">New Custom Field</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="shown" title="Custom Fields" :meta="recordsLabel" empty-text="No records found">
+    <CurTable :headers="headers" :items="shown" title="All custom fields" :meta="recordsLabel" empty-text="No records found">
+      <template #actions>
+        <!-- A toolbar select: its name as placeholder and aria-label, no label headroom and no message line. -->
+        <v-select v-model="level" :items="LEVELS" placeholder="Select Level" aria-label="Select Level" hide-details class="cur-level" />
+      </template>
       <template v-if="level" #filters>
         <div class="d-flex align-center flex-wrap ga-2">
           <span class="text-body-2 text-medium-emphasis">Filter by:</span>

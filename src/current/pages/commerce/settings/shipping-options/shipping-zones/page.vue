@@ -1,12 +1,11 @@
 <script setup lang="ts">
 // Shipping Configuration › Shipping Zones — live /commerce/:accountId/settings/shipping-options/shipping-zones
-// (docs/current-app/specs/settings-shipping-settings.md). The shared top; Filter, Export, Import and
-// New Shipping Zone (its own page); the "All" view row; the Shipping Zones table, empty on this
-// store. Export and Import keep their look and do nothing (the capture did not press them).
+// (docs/current-app/specs/settings-shipping-settings.md). The shared page (ShippingFrame) with Filter,
+// Export, Import and New Shipping Zone (its own page); the "All" view row; the zones table, empty on
+// this store. Export and Import keep their look and do nothing (the capture did not press them).
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'
-import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import { cur } from '../../../../../paths'
 import AllViewRow from '../AllViewRow.vue'
@@ -49,20 +48,26 @@ const filtersOpen = ref(false)
 </script>
 
 <template>
-  <ShippingFrame current="shipping-zones">
-    <CurPage title="Shipping Zones">
-      <template #actions>
-        <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
-        <v-btn variant="outlined">Export</v-btn>
-        <v-btn variant="outlined">Import</v-btn>
-        <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/settings/shipping-options/shipping-zones/new`)">New Shipping Zone</v-btn>
-      </template>
+  <ShippingFrame current="shipping-zones" title="Shipping Zones">
+    <template #actions>
+      <MpFilterButton :count="filterCount" @click="filtersOpen = true" />
+      <v-btn variant="outlined">Export</v-btn>
+      <v-btn variant="outlined">Import</v-btn>
+      <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/settings/shipping-options/shipping-zones/new`)">New Shipping Zone</v-btn>
+    </template>
 
-      <AllViewRow @add="filtersOpen = true" />
+    <AllViewRow @add="filtersOpen = true" />
 
-      <!-- No zone exists on this store, so live's cells and row menu were not seen. -->
-      <CurTable :headers="headers" :items="rows" title="Shipping Zones" :meta="recordsLabel" empty-text="You have no Shipping zones created yet!" />
-    </CurPage>
+    <!-- No zone exists on this store, so live's cells and row menu were not seen. -->
+    <CurTable
+      :headers="headers"
+      :items="rows"
+      title="All shipping zones"
+      :meta="recordsLabel"
+      empty-text="You have no Shipping zones created yet!"
+      empty-description="Please create new shipping zones or import existing ones. This helps ensure accurate rates for different regions."
+      empty-icon="truck"
+    />
 
     <ShippingFiltersDrawer v-model="filtersOpen" :fields="FIELDS" :applied="filters" @apply="(next) => (filters = next)" />
   </ShippingFrame>

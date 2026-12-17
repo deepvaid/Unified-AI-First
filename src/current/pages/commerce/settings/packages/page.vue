@@ -3,6 +3,7 @@
 // A table card, a kebab per row (Edit, Delete) and the Add New Package dialog. Live's grid order
 // (Length, Height, Width, Max Weight) is kept.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -11,9 +12,12 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { cur } from '../../../../paths'
 
 interface PackageRow { id: number; name: string; length: string; width: string; height: string; weight: string; isDefault: boolean }
 
+const route = useRoute()
+const settingsPath = cur(`/accounts/${String(route.params.accountId)}/settings`)
 const rows = ref<PackageRow[]>([{ id: 1, name: 'Box', length: '20.00', width: '30.00', height: '5.00', weight: '1.00', isDefault: true }])
 const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 
@@ -54,12 +58,12 @@ function remove(row: PackageRow) {
 </script>
 
 <template>
-  <CurPage title="Packages" eyebrow="Settings · Packages">
+  <CurPage title="Packages" eyebrow="Settings · Packages" :back-to="settingsPath">
     <template #actions>
       <v-btn color="primary" variant="flat" @click="openNew">New Package</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" title="Packages" :meta="recordsLabel" empty-text="No records found">
+    <CurTable :headers="headers" :items="rows" title="All packages" :meta="recordsLabel" empty-text="No records found">
       <template #item.name="{ item }">
         <div>{{ item.name }}</div>
         <MpStatusChip v-if="item.isDefault" status="Default" size="sm" variant="outlined" />
@@ -92,7 +96,7 @@ function remove(row: PackageRow) {
         <div class="text-caption text-medium-emphasis">Only one package can be set as default. If a default already exists, it will be replaced.</div>
       </div>
       <template #footer>
-        <v-btn variant="text" @click="open = false">Cancel</v-btn>
+        <v-btn variant="outlined" @click="open = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" @click="save">Save</v-btn>
       </template>
     </MpDialog>

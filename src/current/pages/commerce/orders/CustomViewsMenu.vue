@@ -25,7 +25,7 @@ function startNew() {
 <template>
   <v-menu v-model="open" location="bottom start" :close-on-content-click="false" @update:model-value="onOpen">
     <template #activator="{ props: menuProps }">
-      <v-btn v-bind="menuProps" variant="text" append-icon="plus">Add filter</v-btn>
+      <v-btn v-bind="menuProps" variant="text" append-icon="plus" height="48" rounded="0" class="cur-add-filter">Add filter</v-btn>
     </template>
     <v-card width="400" class="mp-card-inset">
       <div class="d-flex align-start ga-2">
@@ -49,3 +49,12 @@ function startNew() {
     </v-card>
   </v-menu>
 </template>
+
+<style scoped>
+/* Drawn as one more tab of the row it ends: the tabs' height, type and quiet ink. */
+.cur-add-filter {
+  font-weight: var(--mp-fontWeight-medium);
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+</style>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The collection form, shared by New Collection (manual and automated) and a collection's own page
-// (docs/current-app/specs/collection-new.md, collection-detail.md). Eyebrow, title, Cancel and Save
-// (back to the list; nothing is stored), then two columns: General Information, SEO Settings and
-// Products (manual) or Conditions (automated); Status, Sales channels & templates, Collection Image
-// and, on an automated one, Preview.
-import { computed, reactive, ref } from 'vue'
+// (docs/current-app/specs/collection-new.md, collection-detail.md). Eyebrow, the back link to the list,
+// title, Cancel and Save (back to the list; nothing is stored), then two columns: General Information,
+// SEO Settings and Products (manual: a list card with the table toolbar's search) or Conditions
+// (automated); Status, Sales channels & templates, Collection Image and, on an automated one, Preview.
+import { reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -65,11 +65,6 @@ const removeRule = (id: number) => {
 }
 
 const picked = ref<ProductRow[]>([])
-const search = ref('')
-const shown = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  return q ? picked.value.filter((row) => row.name.toLowerCase().includes(q) || row.sku.includes(q)) : picked.value
-})
 const selected = ref<number[]>([])
 const productHeaders = [
   { title: 'Name', key: 'name', sortable: false },
@@ -81,7 +76,7 @@ const dialogs = reactive({ products: false, channels: false })
 </script>
 
 <template>
-  <CurPage :title="title" :eyebrow="eyebrow">
+  <CurPage :title="title" :eyebrow="eyebrow" :back-to="listPath">
     <template #actions>
       <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>
@@ -119,21 +114,25 @@ const dialogs = reactive({ products: false, channels: false })
           </MpFormGrid>
         </v-card>
 
-        <v-card v-if="kind === 'static'" flat border rounded="lg" class="mp-card-inset">
-          <MpSectionHeader title="Products">
-            <template #actions>
-              <!-- Live's search has no label: placeholder and aria-label, no message line. -->
-              <v-text-field v-model="search" placeholder="Search" aria-label="Search products" hide-details class="cur-collection__search" />
-              <v-btn variant="outlined" @click="dialogs.products = true">Add Products</v-btn>
-            </template>
-          </MpSectionHeader>
-          <CurTable v-model="selected" :headers="productHeaders" :items="shown" empty-text="No data available" show-select>
-            <template #item.name="{ item }"><span class="mp-link">{{ item.name }}</span></template>
-            <template #item.action="{ item }">
-              <v-btn icon="trash-2" variant="text" size="small" :aria-label="`Remove ${item.name}`" @click="picked = picked.filter((row) => row.id !== item.id)" />
-            </template>
-          </CurTable>
-        </v-card>
+        <CurTable
+          v-if="kind === 'static'"
+          v-model="selected"
+          :headers="productHeaders"
+          :items="picked"
+          title="Products"
+          searchable
+          search-placeholder="Search"
+          empty-text="No data available"
+          show-select
+        >
+          <template #actions>
+            <v-btn variant="outlined" @click="dialogs.products = true">Add Products</v-btn>
+          </template>
+          <template #item.name="{ item }"><span class="mp-link">{{ item.name }}</span></template>
+          <template #item.action="{ item }">
+            <v-btn icon="trash-2" variant="text" size="small" :aria-label="`Remove ${item.name}`" @click="picked = picked.filter((row) => row.id !== item.id)" />
+          </template>
+        </CurTable>
 
         <v-card v-else flat border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Conditions">
@@ -223,10 +222,6 @@ const dialogs = reactive({ products: false, channels: false })
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-16);
-}
-
-.cur-collection__search {
-  min-width: var(--mp-component-toolbar-searchMinWidth);
 }
 
 .cur-collection__rule {

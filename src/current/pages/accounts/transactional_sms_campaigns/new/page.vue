@@ -54,7 +54,7 @@ function save() {
 </script>
 
 <template>
-  <CurPage title="New Transactional Campaign" eyebrow="Transaction SMS Campaign">
+  <CurPage title="New Transactional Campaign" eyebrow="Transaction SMS Campaign" :back-to="listPath">
     <MpFilterTabs v-model="tab" :tabs="TABS" ariaLabel="Campaign sections" />
 
     <div v-if="tab === 'message'" class="cur-sms-form">

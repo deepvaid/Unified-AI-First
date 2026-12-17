@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // New Footer — live /accounts/:accountId/footers/new (docs/current-app/specs/footer-management.md),
-// first screen: Fill out Details. Next waits for a name; Cancel goes back to the list. Nothing is stored.
+// first screen: Fill out Details, in one card. Next waits for a name; Cancel goes back to the list. Nothing is stored.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -26,7 +26,7 @@ const pickers = ref([
 
 <template>
   <CurPage title="Fill out Details" :breadcrumb="crumbs">
-    <div class="d-flex flex-column ga-4">
+    <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
       <v-text-field v-model="name" label="Name *" />
       <MpFormSection title="Preference Page Type" />
       <MpFormGrid :cols="2">
@@ -45,7 +45,7 @@ const pickers = ref([
         <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!name.trim()">Next</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
 

@@ -2,5 +2,6 @@
    "states": {
      "usage": ["text=Usage"],
      "my-templates": ["button:has-text('My Templates')"],
-     "my-templates-type": ["button:has-text('My Templates')", ".cur-type-select"]
+     "my-templates-type": ["button:has-text('My Templates')", ".cur-type-select"],
+     "folder-menu": ["button:has-text('My Templates')", "button[aria-label^='Filter by folder']"]
    } }]

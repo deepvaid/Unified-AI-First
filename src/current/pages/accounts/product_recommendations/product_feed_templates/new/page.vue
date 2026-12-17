@@ -34,7 +34,7 @@ const backgroundColor = ref('')
 </script>
 
 <template>
-  <CurPage title="New Product Feed Template" eyebrow="My Product Recommendations · New Product Feed Template">
+  <CurPage title="New Product Feed Template" eyebrow="My Product Recommendations · New Product Feed Template" :back-to="listPath">
     <template #actions>
       <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>

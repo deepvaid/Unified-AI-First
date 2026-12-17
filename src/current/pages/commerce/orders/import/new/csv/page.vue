@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Import Orders (CSV) — live /commerce/:accountId/orders/import/new/csv, step 1 only
-// (docs/current-app/specs/order-import-logs.md). Next stays off until a file is added.
+// (docs/current-app/specs/order-import-logs.md). Eyebrow and the back link to Import Logs, then the
+// step card. Next stays off until a file is added.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
@@ -15,7 +16,7 @@ const file = ref<string | null>(null)
 </script>
 
 <template>
-  <CurPage title="Import Orders (CSV)" eyebrow="Sales Orders · New Import">
+  <CurPage title="Import Orders (CSV)" eyebrow="Sales Orders · New Import" :back-to="cur(`/commerce/${accountId}/orders/import`)">
     <v-card flat border rounded="lg" class="mp-card-inset--spacious cio-card">
       <div class="cio-body d-flex flex-column ga-4">
         <MpWizardSteps :steps="STEPS" :current="1" />

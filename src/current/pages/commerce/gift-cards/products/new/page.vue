@@ -41,7 +41,7 @@ const open = reactive({ channels: false, organise: false })
 </script>
 
 <template>
-  <CurPage title="Create gift card product" eyebrow="Gift Cards · Create Gift Card Product">
+  <CurPage title="Create gift card product" eyebrow="Gift Cards · Create Gift Card Product" :back-to="listPath">
     <template #actions>
       <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>

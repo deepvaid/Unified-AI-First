@@ -6,18 +6,37 @@
 // The Online Store's days are the demo business's web orders (src/business/orders.ts) and POS's its
 // in-store sales (src/business/storeSales.ts); both hold 60 days, so days 60 to 89 ("Last 90 days")
 // are drawn a day at a time from the revenue each store aims for and the shape of its own 60 days.
+// The other web stores (the target app's demo stores) hold no orders here: their 90 days are drawn
+// from a profile each (size, average order, discounts, refunds, cost of goods).
 // Pure TS.
 import { webOrderFacts } from '@/business/orders'
 import { BUSINESS, webRevenueTarget } from '@/business/profile'
 import { CATALOGUE, isVehicle } from '@/business/catalogue'
 import { seeded } from '@/business/random'
 import { STORES, STORE_PRODUCTS, storeRevenueTarget, storeSaleFacts } from '@/business/storeSales'
+import { WEB_STORES, type WebStore } from '../../../kit/stores'
 import { cents, dateAgo, dollars, monD } from './data'
 
-export type CommerceStore = 'online' | 'pos'
-export const COMMERCE_STORES: { value: CommerceStore; title: string }[] = [
-  { value: 'online', title: 'Online Store' },
-  { value: 'pos', title: 'POS' },
+export type CommerceStore = 'online' | 'pos' | WebStore['key']
+
+export interface CommerceStoreOption {
+  value: CommerceStore
+  title: string
+  /** Online stores list first in the picker, then the in-store register. */
+  kind: 'online' | 'in_store'
+  /** The web store's sales channel, whose storefront Open store opens. */
+  channelId?: string
+}
+
+/**
+ * The account's stores: its own Online Store and POS, and the web stores Sales Channels lists
+ * (kit/stores.ts, the target app's demo stores), so the picker has the stores a merchant with several
+ * sites would.
+ */
+export const COMMERCE_STORES: CommerceStoreOption[] = [
+  { value: 'online', title: 'Online Store', kind: 'online' },
+  ...WEB_STORES.map((store) => ({ value: store.key, title: store.title, kind: 'online' as const, channelId: store.channelId })),
+  { value: 'pos', title: 'POS', kind: 'in_store' },
 ]
 
 export type CommerceRange = 7 | 30 | 90
@@ -172,14 +191,74 @@ function olderDays(store: CommerceStore, known: CommerceDay[]): CommerceDay[] {
   return days
 }
 
+/**
+ * What one of the other web stores is like: its size against the Online Store, its average order,
+ * and what share of its sales go on discounts, refunds and the cost of goods. Its days follow the
+ * Online Store's week and its two 30-day windows.
+ */
+interface StoreProfile {
+  /** Its daily revenue as a share of the Online Store's. */
+  size: number
+  averageOrder: number
+  discounts: number
+  /** Orders refunded, of those kept. */
+  refunds: number
+  cogs: number
+  canceled: number
+  pending: number
+  /** Orders from first-time buyers, of those kept. */
+  newBuyers: number
+  seed: number
+}
+
+const PROFILES: Record<WebStore['key'], StoreProfile> = {
+  vitaheal: { size: 0.34, averageOrder: 58, discounts: 0.11, refunds: 0.02, cogs: 0.29, canceled: 0.02, pending: 0.04, newBuyers: 0.38, seed: 11 },
+  northfold: { size: 0.52, averageOrder: 96, discounts: 0.14, refunds: 0.07, cogs: 0.42, canceled: 0.03, pending: 0.05, newBuyers: 0.47, seed: 23 },
+  torqline: { size: 0.41, averageOrder: 142, discounts: 0.06, refunds: 0.04, cogs: 0.56, canceled: 0.02, pending: 0.06, newBuyers: 0.33, seed: 37 },
+  lumos: { size: 0.29, averageOrder: 312, discounts: 0.09, refunds: 0.05, cogs: 0.48, canceled: 0.04, pending: 0.07, newBuyers: 0.58, seed: 41 },
+  aurora: { size: 0.44, averageOrder: 168, discounts: 0.12, refunds: 0.06, cogs: 0.45, canceled: 0.03, pending: 0.05, newBuyers: 0.51, seed: 53 },
+  daybloom: { size: 0.19, averageOrder: 47, discounts: 0.13, refunds: 0.02, cogs: 0.31, canceled: 0.02, pending: 0.04, newBuyers: 0.35, seed: 67 },
+  hallonvik: { size: 0.23, averageOrder: 418, discounts: 0.04, refunds: 0.01, cogs: 0.52, canceled: 0.01, pending: 0.09, newBuyers: 0.18, seed: 79 },
+}
+
+function profileDays(profile: StoreProfile): CommerceDay[] {
+  const days: CommerceDay[] = []
+  for (let daysAgo = 0; daysAgo < HISTORY; daysAgo++) {
+    const next = seeded(48271 + daysAgo * 211 + profile.seed * 7919)
+    const window = daysAgo < BUSINESS.historyDays ? 1 : BUSINESS.previousWindowShare
+    const target = webRevenueTarget(daysAgo) * window * profile.size
+    const kept = Math.max(0, Math.round((target / profile.averageOrder) * (0.85 + 0.3 * next())))
+    const some = (rate: number) => Math.round(kept * rate * (0.6 + 0.8 * next()))
+    const day = blank(daysAgo)
+    day.canceled = some(profile.canceled)
+    // The last few days' orders are still being packed and shipped.
+    day.pending = Math.min(kept, some(profile.pending * (daysAgo < 3 ? 3 : 1)))
+    day.inTransit = daysAgo < 3 ? Math.round((kept - day.pending) * 0.4) : 0
+    day.completed = kept - day.pending - day.inTransit
+    day.gross = round2(kept * profile.averageOrder * (0.92 + 0.16 * next()))
+    day.discounts = round2(day.gross * profile.discounts * (0.7 + 0.6 * next()))
+    day.refundCount = some(profile.refunds)
+    day.refunds = round2(day.refundCount * profile.averageOrder * (0.8 + 0.3 * next()))
+    day.cogs = round2((day.gross - day.discounts) * profile.cogs * (0.94 + 0.12 * next()))
+    day.newCustomers = Math.min(kept, some(profile.newBuyers))
+    day.returningCustomers = kept - day.newCustomers
+    days.push(day)
+  }
+  return days
+}
+
 const histories = new Map<CommerceStore, CommerceDay[]>()
 
 /** The store's last 90 days, today first. */
 export function commerceDays(store: CommerceStore): readonly CommerceDay[] {
   let days = histories.get(store)
   if (!days) {
-    const known = store === 'online' ? onlineHistory() : posHistory()
-    days = [...known, ...olderDays(store, known)]
+    if (store === 'online' || store === 'pos') {
+      const known = store === 'online' ? onlineHistory() : posHistory()
+      days = [...known, ...olderDays(store, known)]
+    } else {
+      days = profileDays(PROFILES[store])
+    }
     histories.set(store, days)
   }
   return days

@@ -4,7 +4,8 @@
     "path": "/current/accounts/2002172/contents",
     "states": {
       "type-select": [".cur-type-select"],
-      "row-menu": ["button[aria-label^='Content actions']"]
+      "row-menu": ["button[aria-label^='Content actions']"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"]
     }
   }
 ]

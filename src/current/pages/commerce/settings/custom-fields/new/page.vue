@@ -25,9 +25,9 @@ const status = ref('Active')
 </script>
 
 <template>
-  <CurPage title="Add Custom Fields" eyebrow="Settings · Custom Fields · New">
+  <CurPage title="Add Custom Fields" eyebrow="Settings · Custom Fields · New" :back-to="listPath">
     <template #actions>
-      <v-btn variant="text" :to="listPath">Cancel</v-btn>
+      <v-btn variant="outlined" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>
     </template>
 

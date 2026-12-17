@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Log Inspector — live /accounts/:accountId/get_logs (docs/current-app/specs/log-inspector.md).
-// A legacy page: no title, a search row, then a table that is empty on the account.
+// A legacy page: no title, then a table card, empty on the account, with live's search row in its head.
 import { ref } from 'vue'
 import CurTable from '../../../kit/CurTable.vue'
 
@@ -21,13 +21,14 @@ const text = ref('')
 <template>
   <div class="cur-logs">
     <h1 class="d-sr-only">Log Inspector</h1>
-    <div class="cur-logs__bar d-flex align-center justify-end ga-2">
-      <!-- no label and no message line: it is a toolbar control, as live draws it -->
-      <v-select v-model="field" :items="FIELDS" aria-label="Search field" hide-details class="cur-logs__field" />
-      <v-text-field v-model="text" aria-label="Search text" hide-details class="cur-logs__text" />
-      <v-btn color="primary" variant="flat">Search</v-btn>
-    </div>
-    <CurTable :headers="headers" :items="[]" empty-text="No data found" hide-default-footer />
+    <CurTable :headers="headers" :items="[]" empty-text="No data found" hide-default-footer>
+      <template #actions>
+        <!-- no label and no message line: it is a toolbar control, as live draws it -->
+        <v-select v-model="field" :items="FIELDS" aria-label="Search field" hide-details class="cur-logs__field" />
+        <v-text-field v-model="text" aria-label="Search text" hide-details class="cur-logs__text" />
+        <v-btn color="primary" variant="flat">Search</v-btn>
+      </template>
+    </CurTable>
   </div>
 </template>
 
@@ -38,11 +39,9 @@ const text = ref('')
   gap: var(--mp-space-16);
 }
 
-.cur-logs__field {
-  max-width: var(--mp-component-toolbar-searchMinWidth);
-}
-
+.cur-logs__field,
 .cur-logs__text {
-  max-width: var(--mp-component-toolbar-searchMinWidth);
+  flex: 0 0 var(--mp-component-toolbar-searchMinWidth);
+  width: var(--mp-component-toolbar-searchMinWidth);
 }
 </style>

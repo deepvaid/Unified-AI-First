@@ -32,6 +32,7 @@ function remove(row: Row) {
   <CurPage
     title="Link Tracking Domains"
     eyebrow="Settings · Link Tracking Domains"
+    :back-to="cur(`/accounts/${accountId}/settings`)"
     subtitle="Set up and verify link tracking domains for a better sending reputation and higher deliverability."
   >
     <template #actions>

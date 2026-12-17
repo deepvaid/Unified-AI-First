@@ -22,7 +22,7 @@ const status = ref('Active')
 </script>
 
 <template>
-  <CurPage title="Create New Shipping Zone" eyebrow="Settings · Shipping Zones · New">
+  <CurPage title="Create New Shipping Zone" eyebrow="Settings · Shipping Zones · New" :back-to="zonesTo">
     <template #actions>
       <v-btn variant="outlined" :to="zonesTo">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="zonesTo">Save</v-btn>

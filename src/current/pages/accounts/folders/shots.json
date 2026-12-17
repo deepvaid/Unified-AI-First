@@ -4,8 +4,8 @@
     "path": "/current/accounts/2002172/folders",
     "states": {
       "grid-view": ["button[aria-label='Grid View']"],
-      "folder-menu": ["button:has-text('My Images')"],
-      "manage-folders": ["button:has-text('My Images')", "text=Manage folders"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
+      "manage-folders": ["button[aria-label^='Filter by folder']", "text=Manage folders"],
       "add-new": ["button:has-text('Add New')"]
     }
   }

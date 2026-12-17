@@ -44,7 +44,13 @@ export function subscribedDashboards(subscriptions: readonly { key: string }[] =
   return DASHBOARDS.filter((d) => keys.has(d.key))
 }
 
-/** The dashboard an address asks for, or the account's first when it names none or one it lacks. */
+/** The dashboard Dashboard opens on when the address names none (the product owner's ask, 16 Dec 2026). */
+export const DEFAULT_DASHBOARD: DashboardKey = 'commerce'
+
+/**
+ * The dashboard an address asks for. When it names none, or one the account lacks: Commerce, or the
+ * account's first dashboard when it has no Commerce Cloud.
+ */
 export function resolveDashboard(wanted: unknown, options: readonly DashboardOption[] = subscribedDashboards()): DashboardOption | undefined {
-  return options.find((d) => d.key === wanted) ?? options[0]
+  return options.find((d) => d.key === wanted) ?? options.find((d) => d.key === DEFAULT_DASHBOARD) ?? options[0]
 }

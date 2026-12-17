@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Payment Details — live /commerce/:accountId/orders/:orderId/payment-details
-// (docs/current-app/specs/payment-details.md). The order's payment facts, its progress, Payment
-// History, Refund History with Initiate Refund, and Charge Back History. Nothing is refunded.
+// (docs/current-app/specs/payment-details.md). Eyebrow and the back link to the order (live's "Back"),
+// the payment facts, its progress, then Payment History, Refund History (Initiate Refund in its head)
+// and Charge Back History, each a titled table card. Nothing is refunded.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
@@ -67,13 +67,16 @@ const NONE: Record<string, string>[] = []
 </script>
 
 <template>
-  <CurPage :title="`Payment Details - #${row.number}`" :eyebrow="`Sales Orders · #${row.number} · Payment Details`">
+  <CurPage
+    :title="`Payment Details - #${row.number}`"
+    :eyebrow="`Sales Orders · #${row.number} · Payment Details`"
+    :back-to="cur(`/commerce/${accountId}/orders/${row.id}`)"
+  >
     <template #title-append>
       <MpStatusChip :status="row.payment" type="payment" size="sm" variant="outlined" />
     </template>
     <template #actions>
       <v-btn color="primary" variant="flat" prepend-icon="refresh-cw">Refresh</v-btn>
-      <v-btn variant="outlined" :to="cur(`/commerce/${accountId}/orders/${row.id}`)">Back</v-btn>
     </template>
 
     <v-card flat border rounded="lg" class="mp-card-inset">
@@ -85,26 +88,22 @@ const NONE: Record<string, string>[] = []
       </dl>
     </v-card>
 
-    <v-row>
-      <v-col cols="12" md="6">
-        <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
-          <div class="d-flex justify-space-between align-center">
-            <span class="text-body-2">Total Amount:</span>
-            <v-icon icon="credit-card" color="primary" />
-          </div>
-          <span class="text-primary font-weight-bold">{{ money(order.total) }}</span>
-        </v-card>
-      </v-col>
-      <v-col cols="12" md="6">
-        <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
-          <div class="d-flex justify-space-between align-center">
-            <span class="text-body-2">Total Paid:</span>
-            <v-icon icon="circle-check" color="success" />
-          </div>
-          <span class="text-primary font-weight-bold">{{ money(order.paid) }}</span>
-        </v-card>
-      </v-col>
-    </v-row>
+    <div class="pd-stats">
+      <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+        <div class="d-flex justify-space-between align-center">
+          <span class="text-body-2">Total Amount:</span>
+          <v-icon icon="credit-card" color="primary" />
+        </div>
+        <span class="text-primary font-weight-bold">{{ money(order.total) }}</span>
+      </v-card>
+      <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+        <div class="d-flex justify-space-between align-center">
+          <span class="text-body-2">Total Paid:</span>
+          <v-icon icon="circle-check" color="success" />
+        </div>
+        <span class="text-primary font-weight-bold">{{ money(order.paid) }}</span>
+      </v-card>
+    </div>
 
     <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-3">
       <div class="d-flex justify-space-between">
@@ -118,26 +117,30 @@ const NONE: Record<string, string>[] = []
       </div>
     </v-card>
 
-    <MpSectionHeader title="Payment History" />
-    <CurTable :headers="HISTORY_HEADERS" :items="history">
+    <CurTable :headers="HISTORY_HEADERS" :items="history" title="Payment History">
       <template #item.status="{ item }"><MpStatusChip :status="item.status" type="payment" size="sm" variant="outlined" /></template>
     </CurTable>
 
-    <MpSectionHeader title="Refund History">
+    <CurTable :headers="REFUND_HEADERS" :items="NONE" title="Refund History" empty-text="No Refunds Found">
       <template #actions>
-        <v-btn color="primary" variant="flat" prepend-icon="hand-coins" @click="refundOpen = true">Initiate Refund</v-btn>
+        <v-btn variant="outlined" prepend-icon="hand-coins" @click="refundOpen = true">Initiate Refund</v-btn>
       </template>
-    </MpSectionHeader>
-    <CurTable :headers="REFUND_HEADERS" :items="NONE" empty-text="No Refunds Found" />
+    </CurTable>
 
-    <MpSectionHeader title="Charge Back History" />
-    <CurTable :headers="CHARGEBACK_HEADERS" :items="NONE" empty-text="No Charge Backs Found" />
+    <CurTable :headers="CHARGEBACK_HEADERS" :items="NONE" title="Charge Back History" empty-text="No Charge Backs Found" />
 
     <RefundDialog v-model="refundOpen" :refundable="money(order.paid)" />
   </CurPage>
 </template>
 
 <style scoped>
+/* The two totals side by side, spaced as the page spaces its cards. */
+.pd-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mp-space-16);
+}
+
 .pd-rows {
   grid-template-columns: minmax(0, 1fr) auto;
 }

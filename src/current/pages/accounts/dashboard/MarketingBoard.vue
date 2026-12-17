@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // Dashboard › Marketing (docs/current-app/specs/dashboard-marketing.md), in the target look: the
 // frame with the greeting under the title and Add Widget (disabled, as live), then live's sixteen
-// widgets in live order on a three-column grid, each with "Remove Widget" in its kebab.
+// widgets in live order on a three-column grid, each with "Remove Widget" in its kebab. A row never
+// leaves a hole: a widget live draws at two thirds with nothing beside it takes the full row, and
+// two such widgets in a row share it.
 import { computed, reactive, ref } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import DashboardGaugeWidget from '@/components/dashboards/widgets/DashboardGaugeWidget.vue'
@@ -34,8 +37,10 @@ const WIDGETS = [
 
 const listsFrom = ref(isoDate(dateAgo(30)))
 const listsTo = ref(isoDate(TODAY))
-const usagePeriod = ref<'month' | 'annual'>('month')
-const opensKind = ref<'opens' | 'clicks'>('opens')
+const usagePeriod = ref<string | null>('month')
+const USAGE_PERIODS = [{ value: 'month', label: 'Month to date' }, { value: 'annual', label: 'Contract Annual Usage' }]
+const opensKind = ref<string | null>('opens')
+const OPENS_KINDS = [{ value: 'opens', label: 'Opens' }, { value: 'clicks', label: 'Clicks' }]
 const rfmByRevenue = ref(false)
 const range = reactive<Record<'subscribers' | 'opens' | 'revenue' | 'rfm' | 'performance' | 'isp' | 'emailVolume' | 'smsVolume', Range>>({
   subscribers: 'Last 7 Days',
@@ -92,9 +97,9 @@ const campaignTable = computed(() => ({
     <v-row v-else>
       <v-col v-if="!removed.includes('lists')" cols="12" md="4">
         <DashCard title="Recent Updated Lists" removable @remove="$emit('remove', 'lists')">
-          <div class="d-flex align-center ga-2">
+          <div class="d-flex align-center flex-wrap ga-2">
             <DateField v-model="listsFrom" ariaLabel="From date" />
-            <span>-</span>
+            <span class="text-medium-emphasis" aria-hidden="true">–</span>
             <DateField v-model="listsTo" ariaLabel="To date" />
           </div>
           <MpEmptyState title="No data is available" :heading-level="3" />
@@ -109,21 +114,15 @@ const campaignTable = computed(() => ({
 
       <v-col v-if="!removed.includes('usage')" cols="12" md="4">
         <DashCard title="Email Usage" removable @remove="$emit('remove', 'usage')">
-          <div>
-            <!-- Live's radios sit flush above the chart: no message line. -->
-            <v-radio-group v-model="usagePeriod" inline hide-details aria-label="Email usage period">
-              <v-radio label="Month to date" value="month" />
-              <v-radio label="Contract Annual Usage" value="annual" />
-            </v-radio-group>
-          </div>
-          <DashboardGaugeWidget :data="emailUsage(usagePeriod)" />
+          <MpSegmentedControl v-model="usagePeriod" :items="USAGE_PERIODS" size="sm" ariaLabel="Email usage period" />
+          <DashboardGaugeWidget :data="emailUsage(usagePeriod === 'annual' ? 'annual' : 'month')" />
         </DashCard>
       </v-col>
 
       <v-col v-if="!removed.includes('subscribers')" cols="12" md="8">
         <DashCard title="Subscriber Summary" removable @remove="$emit('remove', 'subscribers')">
           <template #controls>
-            <RangeSelect v-model="range.subscribers" :items="RANGES" ariaLabel="Subscriber Summary date range" class="dash-subscribers-range" />
+            <RangeSelect v-model="range.subscribers" :items="RANGES" ariaLabel="Subscriber Summary date range" />
           </template>
           <v-row>
             <v-col cols="12" sm="7">
@@ -176,14 +175,8 @@ const campaignTable = computed(() => ({
           <template #controls>
             <RangeSelect v-model="range.opens" :items="RANGES" ariaLabel="Opens and Clicks Source date range" />
           </template>
-          <div>
-            <!-- Live's radios sit flush above the chart: no message line. -->
-            <v-radio-group v-model="opensKind" inline hide-details aria-label="Opens or clicks">
-              <v-radio label="Opens" value="opens" />
-              <v-radio label="Clicks" value="clicks" />
-            </v-radio-group>
-          </div>
-          <DashboardDonutWidget :data="opensSource(range.opens, opensKind)" />
+          <MpSegmentedControl v-model="opensKind" :items="OPENS_KINDS" size="sm" ariaLabel="Opens or clicks" />
+          <DashboardDonutWidget :data="opensSource(range.opens, opensKind === 'clicks' ? 'clicks' : 'opens')" />
         </DashCard>
       </v-col>
 
@@ -193,19 +186,19 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('revenue')" cols="12" md="8">
+      <v-col v-if="!removed.includes('revenue')" cols="12">
         <DashCard title="Total Campaign Revenue" removable @remove="$emit('remove', 'revenue')">
           <template #controls>
             <RangeSelect v-model="range.revenue" :items="RANGES" ariaLabel="Total Campaign Revenue date range" />
           </template>
           <template #headline>
             <div>
-              <div class="text-body-2">Total Revenue</div>
-              <div class="mp-kpi-value">{{ revenue.total }}</div>
+              <div class="text-body-2 text-medium-emphasis">Total Revenue</div>
+              <div class="d-flex align-center ga-2">
+                <span class="mp-kpi-value">{{ revenue.total }}</span>
+                <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
+              </div>
             </div>
-          </template>
-          <template #headline-aside>
-            <div class="mp-section-title text-medium-emphasis text-end">{{ revenue.change }}</div>
           </template>
           <DashboardChartWidget :data="revenue.chart" widget-type="timeseries" chart-variant="line" />
         </DashCard>
@@ -237,7 +230,7 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('isp')" cols="12" md="8">
+      <v-col v-if="!removed.includes('isp')" cols="12" md="6">
         <DashCard title="ISP Report" removable @remove="$emit('remove', 'isp')">
           <template #controls>
             <RangeSelect v-model="range.isp" :items="RANGES" ariaLabel="ISP Report date range" />
@@ -247,7 +240,7 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('domains')" cols="12" md="8">
+      <v-col v-if="!removed.includes('domains')" cols="12" md="6">
         <DashCard title="Email Address by Domain" removable @remove="$emit('remove', 'domains')">
           <DashboardDonutWidget :data="domainDonut()" />
         </DashCard>
@@ -262,7 +255,7 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('emailVolume')" cols="12" md="8">
+      <v-col v-if="!removed.includes('emailVolume')" cols="12" md="6">
         <DashCard title="Email Volume" removable @remove="$emit('remove', 'emailVolume')">
           <template #controls>
             <RangeSelect v-model="range.emailVolume" :items="RANGES" ariaLabel="Email Volume date range" />
@@ -271,7 +264,7 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('smsVolume')" cols="12" md="8">
+      <v-col v-if="!removed.includes('smsVolume')" cols="12" md="6">
         <DashCard title="SMS Volume" removable @remove="$emit('remove', 'smsVolume')">
           <template #controls>
             <RangeSelect v-model="range.smsVolume" :items="RANGES" ariaLabel="SMS Volume date range" />
@@ -284,7 +277,7 @@ const campaignTable = computed(() => ({
         </DashCard>
       </v-col>
 
-      <v-col v-if="!removed.includes('calendar')" cols="12" md="8">
+      <v-col v-if="!removed.includes('calendar')" cols="12">
         <DashCard title="Calendar" removable @remove="$emit('remove', 'calendar')">
           <MarketingCalendar />
         </DashCard>

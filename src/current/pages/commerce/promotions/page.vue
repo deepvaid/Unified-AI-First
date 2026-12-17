@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Promotions — live /commerce/:accountId/promotions (docs/current-app/specs/promotions.md).
-// The newer layout: eyebrow, New Promotion, All / Active / Inactive tabs, one card with its record count.
+// The newer layout: eyebrow, New Promotion, All / Active / Inactive tabs, one list card with the table
+// title and count.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // Taxes › Stripe Tax — live /commerce/:accountId/settings/taxes/stripe-tax
-// (docs/current-app/specs/settings-taxes.md). The eyebrow and tabs, "Stripe Tax Integration" with its
-// line, the "Maropost will be able to:" box and Connect Stripe Account, a hairline, then the accounts
-// table (none connected). Nothing connects.
+// (docs/current-app/specs/settings-taxes.md). The shared page (TaxesFrame) titled "Stripe Tax
+// Integration" with its line, the "Maropost will be able to:" box and Connect Stripe Account, then the
+// accounts table card (none connected). Nothing connects.
 import { ref } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import CurPage from '../../../../../kit/CurPage.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
 import ConnectStripeDrawer from '../ConnectStripeDrawer.vue'
 import TaxesFrame from '../TaxesFrame.vue'
@@ -27,20 +26,20 @@ const connectOpen = ref(false)
 </script>
 
 <template>
-  <TaxesFrame current="stripe-tax">
-    <CurPage title="Stripe Tax Integration" subtitle="Connect your Stripe accounts to automatically calculate and collect taxes across your storefronts.">
-      <div class="d-flex flex-column align-start ga-4">
-        <MpAlert tone="info" live="off" :icon="false" title="Maropost will be able to:">
-          Connect your Stripe account to start automatically calculating and collecting taxes on your orders.
-        </MpAlert>
-        <v-btn color="primary" variant="flat" @click="connectOpen = true">Connect Stripe Account</v-btn>
-      </div>
+  <TaxesFrame
+    current="stripe-tax"
+    title="Stripe Tax Integration"
+    subtitle="Connect your Stripe accounts to automatically calculate and collect taxes across your storefronts."
+  >
+    <MpAlert tone="info" live="off" :icon="false" title="Maropost will be able to:">
+      Connect your Stripe account to start automatically calculating and collecting taxes on your orders.
+    </MpAlert>
+    <div>
+      <v-btn color="primary" variant="flat" @click="connectOpen = true">Connect Stripe Account</v-btn>
+    </div>
 
-      <v-divider />
-
-      <!-- No account is connected on this store, so live's rows (and their menu) were not seen. -->
-      <CurTable :headers="headers" :items="rows" title="Stripe Tax Integration" :meta="recordsLabel" empty-text="No Stripe Account connected" />
-    </CurPage>
+    <!-- No account is connected on this store, so live's rows (and their menu) were not seen. -->
+    <CurTable :headers="headers" :items="rows" title="All Stripe accounts" :meta="recordsLabel" empty-text="No Stripe Account connected" />
 
     <ConnectStripeDrawer v-model="connectOpen" />
   </TaxesFrame>

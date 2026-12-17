@@ -24,10 +24,10 @@ const headers = [
 </script>
 
 <template>
-  <CurPage title="Custom Domains" eyebrow="Settings · Custom Domains">
+  <CurPage title="Custom Domains" eyebrow="Settings · Custom Domains" :back-to="cur(`/accounts/${accountId}/settings`)">
     <template #actions>
       <v-btn color="primary" variant="flat" :to="cur(`/commerce/${accountId}/settings/custom-domains/new`)">New Custom Domain</v-btn>
     </template>
-    <CurTable :headers="headers" :items="rows" title="Custom Domains" :meta="recordsLabel" empty-text="No records found" />
+    <CurTable :headers="headers" :items="rows" title="All custom domains" :meta="recordsLabel" empty-text="No records found" />
   </CurPage>
 </template>

@@ -9,7 +9,7 @@ import { SECURITY } from './data'
 </script>
 
 <template>
-  <div class="d-flex flex-column ga-6">
+  <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
     <section>
       <MpSectionHeader title="Basic authentication" />
       <MpSectionHeader
@@ -64,7 +64,7 @@ import { SECURITY } from './data'
         </MpListRow>
       </div>
     </section>
-  </div>
+  </v-card>
 </template>
 
 <style scoped>

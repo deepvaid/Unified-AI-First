@@ -3,7 +3,7 @@
 // (docs/current-app/specs/journey-selection.md; the September record docs/rebuild/new-journey/AUDIT.md §3).
 // Opened by "Create from scratch" or Build with AI on Journey Selection, the same page either way;
 // loaded by address without coming from there, it goes back to Journey Selection, as live's does.
-// Create waits for a valid name, then does nothing: live's creates a journey.
+// The form is one card. Create waits for a valid name, then does nothing: live's creates a journey.
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CurPage from '../../../../../kit/CurPage.vue'
@@ -31,13 +31,13 @@ const valid = ref<boolean | null>(null)
 
 <template>
   <CurPage v-if="cameFromSelection" title="Journey Settings" :breadcrumb="crumbs">
-    <div class="cur-journey-scratch">
+    <v-card flat border rounded="lg" class="mp-card-inset cur-journey-scratch">
       <JourneySettingsForm v-model="settings" v-model:valid="valid" />
       <div class="d-flex ga-2">
         <v-btn variant="outlined" :to="selectionPath">Cancel</v-btn>
         <v-btn color="primary" variant="flat" :disabled="!valid">Create</v-btn>
       </div>
-    </div>
+    </v-card>
   </CurPage>
 </template>
 

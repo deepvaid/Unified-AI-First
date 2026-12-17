@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Preference Management — live /accounts/:accountId/preference_pages
-// (docs/current-app/specs/preference-management.md). Newer layout: eyebrow, two unlabeled selects, New Page.
+// (docs/current-app/specs/preference-management.md). Newer layout: eyebrow, New Page, the two unlabeled selects in the table card's head.
 import { computed, ref } from 'vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -38,13 +38,15 @@ function remove(row: PageRow) {
 <template>
   <CurPage title="Preference Management" eyebrow="My Preference Pages">
     <template #actions>
-      <!-- Filters in the title row: no label, no message line, as live. -->
-      <v-select v-model="editorType" :items="EDITOR_TYPES" aria-label="Editor type" hide-details class="cur-filter" />
-      <v-select v-model="pageType" :items="PAGE_TYPES" aria-label="Page type" hide-details class="cur-filter" />
       <v-btn color="primary" variant="flat" @click="newOpen = true">New Page</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="visible" empty-text="No records found">
+      <template #actions>
+        <!-- The table's filters in its head: no label, no message line, as live. -->
+        <v-select v-model="editorType" :items="EDITOR_TYPES" aria-label="Editor type" hide-details class="cur-filter" />
+        <v-select v-model="pageType" :items="PAGE_TYPES" aria-label="Page type" hide-details class="cur-filter" />
+      </template>
       <template #item.name="{ item }">
         <a class="mp-link" href="#" @click.prevent>{{ item.name }}</a>
       </template>

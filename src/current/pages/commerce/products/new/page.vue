@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // New Product, step 1 of 3 — live /commerce/:accountId/products/new (docs/current-app/specs/product-new.md).
-// Eyebrow, no title, the stepper, then General Information, Media and Variants in one card and the
-// buttons inline at the end. Only step 1 was captured: Continue and Save as Draft go back to the list.
+// Eyebrow and the back link to Products, the title, then the stepper, General Information, Media and
+// Variants in one card and the buttons inline at the end. Only step 1 was captured: Continue and Save as Draft go back to the list.
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -28,7 +28,7 @@ const blocked = computed(() => variants.value && (!options.value.length || optio
 </script>
 
 <template>
-  <CurPage title="New Product" eyebrow="Products · New Product">
+  <CurPage title="New Product" eyebrow="Products · New Product" :back-to="listPath">
     <v-card flat border rounded="lg" class="mp-card-inset cur-new__card">
       <MpWizardSteps :steps="['Details', 'Organise', 'Variants']" :current="1" />
 

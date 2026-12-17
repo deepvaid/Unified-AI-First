@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Text Campaigns — live /accounts/:accountId/sms_campaigns (docs/current-app/specs/text-campaigns.md).
-// The older layout: breadcrumb, the status select and Compose Your Message in the title row, one table.
+// "My Text Campaigns" as the eyebrow, Compose Your Message in the title row, the status select in the table card's head.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -38,12 +38,14 @@ function remove(row: SmsRow) {
 <template>
   <CurPage title="Text Campaigns" breadcrumb="My Text Campaigns">
     <template #actions>
-      <!-- A filter in the title row: no label, no message line, as live. -->
-      <v-select v-model="status" :items="SMS_STATUS_OPTIONS" aria-label="Campaign status" hide-details class="cur-status-select" />
       <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/sms_campaigns/new`)">Compose Your Message</v-btn>
     </template>
 
     <CurTable :headers="headers" :items="visible">
+      <template #actions>
+        <!-- The table's filter in its head: no label, no message line, as live. -->
+        <v-select v-model="status" :items="SMS_STATUS_OPTIONS" aria-label="Campaign status" hide-details class="cur-status-select" />
+      </template>
       <template #item.status="{ item }">
         <MpStatusChip :status="item.status" type="campaign" size="sm" variant="outlined" />
       </template>

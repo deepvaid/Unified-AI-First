@@ -3,11 +3,11 @@
     "slug": "contact-tags",
     "path": "/current/accounts/2002172/tags",
     "states": {
-      "folder-menu": ["button[aria-label='Folder']"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
       "row-menu": ["button[aria-label^='Tag actions']"],
       "new-dialog": ["button:has-text('New Tag')"],
       "import-dialog": ["button:has-text('Import Tag')"],
-      "manage-folders": ["button[aria-label='Folder']", "text=Manage folders"]
+      "manage-folders": ["button[aria-label^='Filter by folder']", "text=Manage folders"]
     }
   }
 ]

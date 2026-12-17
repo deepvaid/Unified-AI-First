@@ -10,9 +10,9 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
 - **Keep** every element, its region on the page, its order and its wording; every column, tab,
   menu item, field and button. A modal stays a modal, a drawer a drawer, a page a page. Odd things
   stay (Email Campaigns keeps "Change Content URL" under its table).
-- **Never add** search, a toolbar, filter tabs, KPI cards, a select column, a bulk bar, sorting,
-  columns, helper copy, button icons, back links, confirmations, tooltips, or anything Da Vinci, that
-  the live screen does not have.
+- **Never add** search, filter tabs, KPI cards, a select column, a bulk bar, sorting, columns,
+  helper copy, confirmations, tooltips, or anything Da Vinci, that the live screen does not have.
+  (The kit's back link and table head are the exception below.)
 - **Never remove or reword** anything the live screen has, even when it looks wrong.
 - **May change:** type, colour, radius, spacing, button shape and weight, icons (Lucide names), table
   styling, status text drawn as `MpStatusChip`, and casing where live's uppercase is only CSS.
@@ -21,9 +21,19 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   no new token, no edit to a shared file.
 - **Had to move or approximate something?** Add it to your spec under a `## Deviations` heading
   (one line each: "DNS notice: title row → own row").
-- **One exception: the Dashboard** (`accounts/dashboard/`) is drawn in the target look, as phase one of
-  the live dashboard will be, at the product owner's ask (16 Dec 2026). Do not copy its look onto
-  another screen.
+- **The target look, where the product owner asked for it (16 Dec 2026).** The kit now draws three
+  things the target app's way on every screen: the page head (the trail as the eyebrow, "Settings ·
+  Tags", and a back link to the level above: `CurPage` `breadcrumb` or `backTo`), the table card's
+  head (its title and record count: `CurTable` `title`) and folders (`kit/folders.ts` +
+  `kit/CurFolders.vue`: the folder menu in the table head, Manage folders, Move to folder on a row,
+  where live files the rows in folders). **Still nothing live lacks:** checked against UAT that day,
+  so no search on a table unless live searches it (`CurTable` `searchable`), no column picker, no
+  tabs, filters or bulk actions of the target's. Live moves a row into a folder by dragging it; the
+  replica's Move to folder is the design system's way to the same move.
+- **The Dashboard** (`accounts/dashboard/`) is drawn wholly in the target look, as phase one of the
+  live dashboard will be (16 Dec 2026), and opens on Commerce. Its store picker lists the web stores
+  of `kit/stores.ts` (the target app's demo stores), which Sales Channels lists too. Do not copy the
+  rest of its look onto another screen.
 
 ## Your files
 

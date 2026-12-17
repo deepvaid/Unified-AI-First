@@ -1,16 +1,19 @@
 <script setup lang="ts">
-// Email Campaigns — live /accounts/:accountId/campaigns (docs/current-app/specs/email-campaigns.md).
-// The older layout: the folder button left of the title, the folder name above it, the DNS notice
-// in the title row, the status select and New Campaign, one table, and Change Content URL under it.
+// Email Campaigns — live /accounts/:accountId/campaigns (docs/current-app/specs/email-campaigns.md),
+// in the target app's table card and folders (the product owner's ask, 16 Dec 2026): "My Campaigns"
+// as the eyebrow, New Campaign on the right, the DNS notice above one table card whose toolbar holds
+// the folder menu (kit/CurFolders.vue) and the status select; each row's menu can move it to another
+// folder. Change Content URL stays under the table.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
+import { useCurFolders } from '../../../kit/folders'
 import { cur } from '../../../paths'
 import ChangeContentUrlDialog from './ChangeContentUrlDialog.vue'
 import { STATUS_OPTIONS, campaignRows, matches, type CampaignRow, type StatusOption } from './data'
@@ -20,9 +23,8 @@ const accountId = String(route.params.accountId)
 
 const status = ref<StatusOption>('All')
 const rows = ref<CampaignRow[]>([...campaignRows])
-const visible = computed(() => rows.value.filter((row) => matches(row, status.value)))
-const foldersOpen = ref(false)
-const alwaysOpen = ref(false)
+const byStatus = computed(() => rows.value.filter((row) => matches(row, status.value)))
+const folders = useCurFolders('campaigns', () => byStatus.value)
 const changeUrlOpen = ref(false)
 
 const headers = [
@@ -31,7 +33,7 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false },
   { title: 'Sent At', key: 'sentAt', sortable: false },
   { title: 'Updated At', key: 'updatedAt', sortable: false },
-  { title: 'Actions', key: 'actions', sortable: false },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
 
 function remove(row: CampaignRow) {
@@ -41,30 +43,41 @@ function remove(row: CampaignRow) {
 
 <template>
   <CurPage title="Email Campaigns" breadcrumb="My Campaigns">
-    <template #lead>
-      <v-btn icon="folder" variant="tonal" aria-label="Folders" @click="foldersOpen = true" />
-    </template>
     <template #actions>
-      <MpAlert tone="warning" class="cur-dns-notice">
-        You will not be able to send campaigns until DNS setup is verified.
-        <router-link class="mp-link font-weight-bold" :to="cur(`/accounts/${accountId}/settings`)">Verify DNS</router-link>
-      </MpAlert>
-      <!-- A filter in the title row: no label, no message line, as live. -->
-      <v-select v-model="status" :items="STATUS_OPTIONS" aria-label="Campaign status" hide-details class="cur-status-select" />
-      <v-btn color="primary" variant="flat" :to="cur(`/accounts/${accountId}/campaigns/new`)">New Campaign</v-btn>
+      <v-btn color="primary" variant="flat" prepend-icon="plus" :to="cur(`/accounts/${accountId}/campaigns/new`)">New Campaign</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="visible">
+    <MpAlert tone="warning">
+      You will not be able to send campaigns until DNS setup is verified.
+      <router-link class="mp-link font-weight-bold" :to="cur(`/accounts/${accountId}/settings`)">Verify DNS</router-link>
+    </MpAlert>
+
+    <CurTable :headers="headers" :items="[...folders.visible.value]" title="All campaigns">
+      <template #actions>
+        <CurFolders :folders="folders" />
+        <!-- Live's status filter: no label, no message line. -->
+        <v-select v-model="status" :items="STATUS_OPTIONS" aria-label="Campaign status" hide-details class="cur-status-select" />
+      </template>
+      <template #item.name="{ item }">
+        <div>
+          <div class="font-weight-medium">{{ item.name }}</div>
+          <div class="text-caption text-medium-emphasis">{{ folders.folderName(item) }}</div>
+        </div>
+      </template>
       <template #item.contacts="{ item }">{{ item.contacts.toLocaleString('en-US') }}</template>
       <template #item.status="{ item }">
         <MpStatusChip :status="item.status" type="campaign" size="sm" />
       </template>
       <template #item.actions="{ item }">
-        <div class="d-flex align-center ga-1">
+        <div class="d-flex align-center justify-end ga-1">
           <v-btn icon="copy" variant="text" size="small" :aria-label="`Duplicate ${item.name}`" />
-          <MpRowActionsMenu v-if="item.status === 'Draft'" ariaLabel="Campaign actions" :itemLabel="item.name">
-            <MpMenuItem title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/campaigns/new`)" />
-            <MpMenuItem title="Delete Campaign Permanently" icon="trash-2" danger @click="remove(item)" />
+          <MpRowActionsMenu ariaLabel="Campaign actions" :itemLabel="item.name">
+            <MpMenuItem v-if="item.status === 'Draft'" title="Edit Campaign" icon="pencil" :to="cur(`/accounts/${accountId}/campaigns/new`)" />
+            <MpMenuItem title="Move to folder" icon="folder-input" @click="folders.startMove(item)" />
+            <template v-if="item.status === 'Draft'">
+              <v-divider class="my-1" />
+              <MpMenuItem title="Delete Campaign Permanently" icon="trash-2" danger @click="remove(item)" />
+            </template>
           </MpRowActionsMenu>
         </div>
       </template>
@@ -74,26 +87,11 @@ function remove(row: CampaignRow) {
       <v-btn variant="outlined" @click="changeUrlOpen = true">Change Content URL</v-btn>
     </div>
 
-    <MpDrawerWrapper v-model="foldersOpen" title="Folders" size="sm">
-      <v-switch v-model="alwaysOpen" label="Always Open" hide-details />
-      <div>
-        <v-btn variant="outlined" prepend-icon="plus">New Folder</v-btn>
-      </div>
-      <v-list density="compact" aria-label="Folders">
-        <v-list-item prepend-icon="folder" title="My Campaigns" active rounded="lg" />
-      </v-list>
-    </MpDrawerWrapper>
-
     <ChangeContentUrlDialog v-model="changeUrlOpen" />
   </CurPage>
 </template>
 
 <style scoped>
-.cur-dns-notice {
-  flex: 1 1 auto;
-  max-width: var(--mp-component-dialog-width-sm);
-}
-
 .cur-status-select {
   width: var(--mp-component-toolbar-searchMinWidth);
   flex: 0 0 auto;

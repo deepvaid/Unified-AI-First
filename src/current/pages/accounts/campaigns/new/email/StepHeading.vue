@@ -1,16 +1,12 @@
 <script setup lang="ts">
-// A wizard screen's heading and the grey line under it. Live has no page title, so this heading is
-// the page's h1, at live's small bold size, and it names the browser tab.
-import { watchEffect } from 'vue'
-import { setPageTitle } from '@/composables/usePageTitle'
-
-const props = defineProps<{ title: string; subtitle: string }>()
-watchEffect(() => setPageTitle(props.title))
+// A wizard screen's heading and the grey line under it, at live's small bold size, under the page's
+// title ("New Email Campaign").
+defineProps<{ title: string; subtitle: string }>()
 </script>
 
 <template>
   <div>
-    <h1 class="cur-step-heading__title">{{ title }}</h1>
+    <h2 class="cur-step-heading__title">{{ title }}</h2>
     <p class="text-body-2 text-medium-emphasis">{{ subtitle }}</p>
   </div>
 </template>

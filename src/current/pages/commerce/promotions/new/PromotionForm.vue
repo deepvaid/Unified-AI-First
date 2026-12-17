@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The promotion form, as live (docs/current-app/specs/promotion-new.md, promotion-edit.md): two
-// columns, the general fields and the discount branches on the left, Discount Status, Sales Channels
-// and Details on the right. Create Promotion and Edit Promotion are this one form; edit passes the
+// The promotion form, as live (docs/current-app/specs/promotion-new.md, promotion-edit.md): the back
+// link to Promotions, then two columns, the general fields and the discount branches in one card on
+// the left, Discount Status, Sales Channels and Details cards on the right. Create Promotion and Edit Promotion are this one form; edit passes the
 // promotion it fills from. Nothing is saved: Save and Cancel go back to Promotions.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -129,7 +129,7 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
 </script>
 
 <template>
-  <CurPage :title="pageTitle" :eyebrow="eyebrow">
+  <CurPage :title="pageTitle" :eyebrow="eyebrow" :back-to="listPath">
     <template #actions>
       <v-btn variant="text" :to="listPath">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="listPath">Save</v-btn>
@@ -137,7 +137,8 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
 
     <v-row>
       <v-col cols="12" md="8">
-        <div class="d-flex flex-column ga-4">
+        <!-- The form in one card, so the two columns open on the same line, as the target's editors do. -->
+        <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
           <section class="d-flex flex-column ga-4">
             <MpFormSection title="General" />
             <v-text-field v-model="title" label="Title *" />
@@ -184,7 +185,7 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
             <v-divider />
             <section class="d-flex flex-column ga-4">
               <MpFormSection title="Eligibility - Who can use this code?" description="Which Contact List is allowed to use this promotion? If left empty, this Promotion can be used by all Contacts." />
-              <v-card flat rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+              <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
                 <MpFormGrid :cols="2">
                   <v-select v-model="contactAttribute" :items="CONTACT_ATTRIBUTES" label="Select Attribute" />
                   <v-select model-value="Equal" :items="OPERATORS" label="Select Operator" />
@@ -198,7 +199,7 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
             <v-divider />
             <section class="d-flex flex-column ga-4">
               <MpFormSection title="What products will the promotion be applied to? *" description="The promotion will be applied to items that match the following conditions." />
-              <v-card flat rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+              <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
                 <MpFormGrid :cols="2">
                   <v-select v-model="attribute" :items="ATTRIBUTES" label="Select Attribute" />
                   <v-select model-value="Equal" :items="OPERATORS" label="Select Operator" />
@@ -227,7 +228,7 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
             <v-divider />
             <section class="d-flex flex-column ga-4">
               <MpFormSection title="Choose Quantity Tier(s) for Discount *" description="Define the minimum quantity for which you would like to specify the discount. If you require more quantity tiers, add and define the discount for each tier." />
-              <v-card v-for="(tier, index) in tiers" :key="index" flat rounded="lg" class="mp-card-inset">
+              <v-card v-for="(tier, index) in tiers" :key="index" flat border rounded="lg" class="mp-card-inset">
                 <MpFormGrid :cols="2">
                   <v-text-field v-model="tier.buy" label="Buy" hint="Buy at least this many items" persistent-hint />
                   <v-text-field v-model="tier.get" label="Get" hint="Discount the customer receives" persistent-hint />
@@ -268,7 +269,7 @@ const eyebrow = seed ? 'Promotions · Promotion Details' : 'Promotions · New'
               <strong>Note:</strong> Customers can apply only one discount code per order at checkout - multiple codes cannot be combined. If you want discounts to apply together, use automatic product discounts instead or combine both codes &amp; automatic discounts. Each product can receive a max of only one automatic discount at a time
             </MpAlert>
           </template>
-        </div>
+        </v-card>
       </v-col>
 
       <v-col cols="12" md="4">

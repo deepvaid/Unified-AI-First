@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Sales Orders — live /commerce/:accountId/orders (docs/current-app/specs/sales-orders.md).
 // The newer layout: eyebrow, Filter / Export / Import / Import Logs / New Draft Order, the saved-view
-// tabs with "Add filter +", and a table card with its record count and the "Filter by:" chips.
+// tabs with "Add filter +" on the tabs' line, and the "All orders" card with its record count and the "Filter by:" chips.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFilterButton from '@/components/MpFilterButton.vue'
@@ -81,7 +81,7 @@ const sortBy = ref([{ key: 'added', order: 'desc' as const }])
       v-model:sort-by="sortBy"
       :headers="headers"
       :items="rows"
-      title="Sales Orders"
+      title="All orders"
       :meta="recordsLabel"
       empty-text="No records found"
     >

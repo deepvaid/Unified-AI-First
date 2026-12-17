@@ -89,7 +89,7 @@ function save() {
           <v-icon icon="grip-vertical" aria-hidden="true" class="cur-segment__grip" />
           <v-select v-model="item.category" :items="CATEGORIES" label="Select the category *" class="cur-segment__category" />
           <v-spacer />
-          <v-btn icon="trash-2" variant="outlined" aria-label="Delete criteria" @click="removeCriteria(rule, item.id)" />
+          <v-btn icon="trash-2" variant="outlined" size="small" aria-label="Delete criteria" @click="removeCriteria(rule, item.id)" />
         </v-card>
 
         <div class="d-flex align-center ga-3">

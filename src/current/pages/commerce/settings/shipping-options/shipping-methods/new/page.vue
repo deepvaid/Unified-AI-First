@@ -23,7 +23,7 @@ const notes = ref('')
 </script>
 
 <template>
-  <CurPage title="Add Shipping Method" eyebrow="Settings · Shipping Methods · New" subtitle="Configure how this shipping method appears to shoppers at checkout.">
+  <CurPage title="Add Shipping Method" eyebrow="Settings · Shipping Methods · New" :back-to="methodsTo" subtitle="Configure how this shipping method appears to shoppers at checkout.">
     <template #actions>
       <v-btn variant="outlined" :to="methodsTo">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :to="methodsTo">Add Shipping Method</v-btn>

@@ -2,15 +2,19 @@
 // Reasons — live /commerce/:accountId/settings/reasons (docs/current-app/specs/settings-manage-reasons.md).
 // A table card with its record count, a kebab per row, and the Create Reason drawer.
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { cur } from '../../../../paths'
 import { liveDateTime } from '../../../../kit/seed'
 import { REASON_TYPES, reasonRows, type ReasonRow } from './data'
 
+const route = useRoute()
+const settingsPath = cur(`/accounts/${String(route.params.accountId)}/settings`)
 const rows = ref<ReasonRow[]>([...reasonRows])
 const recordsLabel = computed(() => `${rows.value.length} ${rows.value.length === 1 ? 'record' : 'records'}`)
 const sortBy = ref([{ key: 'addedAt', order: 'desc' as const }])
@@ -57,12 +61,12 @@ function save() {
 </script>
 
 <template>
-  <CurPage title="Reasons" eyebrow="Settings · Reasons">
+  <CurPage title="Reasons" eyebrow="Settings · Reasons" :back-to="settingsPath">
     <template #actions>
       <v-btn color="primary" variant="flat" @click="openNew">New Reason</v-btn>
     </template>
 
-    <CurTable v-model:sort-by="sortBy" :headers="headers" :items="rows" title="Reasons" :meta="recordsLabel" empty-text="No records found">
+    <CurTable v-model:sort-by="sortBy" :headers="headers" :items="rows" title="All reasons" :meta="recordsLabel" empty-text="No records found">
       <template #header.label="{ column }">
         <span class="d-inline-flex align-center ga-1"><v-icon icon="info" size="small" />{{ column.title }}</span>
       </template>

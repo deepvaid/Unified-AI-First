@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// Content Feeds — live /accounts/:accountId/content_feeds (docs/current-app/specs/content-feeds.md).
-// Older layout: folder button left of the title, New Feed, one table with a select column.
+// Content Feeds — live /accounts/:accountId/content_feeds (docs/current-app/specs/content-feeds.md), in
+// the target app's table card and folders (the product owner's ask, 16 Dec 2026): "My Content Feeds" as
+// the eyebrow, New Feed on the right, and one table card whose toolbar holds the folder menu
+// (kit/CurFolders.vue); a row's menu, beside its Edit button, can move it to another folder.
 import { ref } from 'vue'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFolders from '../../../kit/CurFolders.vue'
 import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
+import { useCurFolders } from '../../../kit/folders'
 import NewFeedDialog from './NewFeedDialog.vue'
 import { feedRows, type FeedRow } from './data'
 
 const rows = ref<FeedRow[]>([...feedRows])
-const foldersOpen = ref(false)
-const alwaysOpen = ref(false)
+const folders = useCurFolders('content_feeds', () => rows.value)
 const newOpen = ref(false)
 
 const headers = [
@@ -23,31 +27,29 @@ const headers = [
 
 <template>
   <CurPage title="Content Feeds" breadcrumb="My Content Feeds">
-    <template #lead>
-      <v-btn icon="folder" variant="tonal" aria-label="Folders" @click="foldersOpen = true" />
-    </template>
     <template #actions>
-      <v-btn color="primary" variant="flat" @click="newOpen = true">New Feed</v-btn>
+      <v-btn color="primary" variant="flat" prepend-icon="plus" @click="newOpen = true">New Feed</v-btn>
     </template>
 
-    <CurTable :headers="headers" :items="rows" show-select empty-text="No data available">
+    <CurTable :headers="headers" :items="[...folders.visible.value]" show-select title="All content feeds" empty-text="No data available">
+      <template #actions>
+        <CurFolders :folders="folders" />
+      </template>
       <template #item.name="{ item }">
-        <a class="mp-link" href="#" @click.prevent>{{ item.name }}</a>
+        <div>
+          <a class="mp-link" href="#" @click.prevent>{{ item.name }}</a>
+          <div class="text-caption text-medium-emphasis">{{ folders.folderName(item) }}</div>
+        </div>
       </template>
       <template #item.actions="{ item }">
-        <v-btn icon="pencil" variant="text" size="small" :aria-label="`Edit ${item.name}`" />
+        <div class="d-flex align-center justify-end ga-1">
+          <v-btn icon="pencil" variant="text" size="small" :aria-label="`Edit ${item.name}`" />
+          <MpRowActionsMenu ariaLabel="Feed actions" :itemLabel="item.name">
+            <MpMenuItem title="Move to folder" icon="folder-input" @click="folders.startMove(item)" />
+          </MpRowActionsMenu>
+        </div>
       </template>
     </CurTable>
-
-    <MpDrawerWrapper v-model="foldersOpen" title="Folders" size="sm">
-      <v-switch v-model="alwaysOpen" label="Always Open" hide-details />
-      <div>
-        <v-btn variant="outlined" prepend-icon="plus">New Folder</v-btn>
-      </div>
-      <v-list density="compact" aria-label="Folders">
-        <v-list-item prepend-icon="folder" title="My Content Feeds" active rounded="lg" />
-      </v-list>
-    </MpDrawerWrapper>
 
     <NewFeedDialog v-model="newOpen" />
   </CurPage>

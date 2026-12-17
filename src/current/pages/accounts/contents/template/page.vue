@@ -1,19 +1,23 @@
 <script setup lang="ts">
 // Select Template — live /accounts/:accountId/contents/template (docs/current-app/specs/email-content-templates.md).
-// The older layout: breadcrumb, the onboarding card, title, Library and My Templates tabs. Library is the
-// category cards over the template cards (shared with Landing Pages); My Templates is a table with a type
-// select, New Template and Start from Scratch at the top right, a folder button at its edge, and Back below.
+// Breadcrumb, the onboarding card, title, Library and My Templates tabs. Library is the category cards over
+// the template cards (shared with Landing Pages); My Templates is the target app's table card with its
+// folders (the product owner's ask, 16 Dec 2026): New Template and Start from Scratch at the top right, the
+// folder menu (kit/CurFolders.vue) and the type select in the card's toolbar, and Back below.
 // New Template and Start from Scratch start an editor on live; here they do nothing.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import CurFolders from '../../../../kit/CurFolders.vue'
 import CurPage from '../../../../kit/CurPage.vue'
 import CurTable from '../../../../kit/CurTable.vue'
+import { useCurFolders } from '../../../../kit/folders'
 import { cur } from '../../../../paths'
 import TemplateLibrary from '../../landing_pages/template/TemplateLibrary.vue'
-import { GROUPS, MY_HEADERS, TEMPLATES, TYPE_OPTIONS } from './data'
+import { GROUPS, MY_HEADERS, TEMPLATES, TYPE_OPTIONS, myTemplateRows } from './data'
 
 const route = useRoute()
 const accountId = String(route.params.accountId)
@@ -25,22 +29,16 @@ const tabs = [
   { label: 'My Templates', key: 'mytemplate' },
 ]
 const type = ref('All')
-const myTemplates: Record<string, string>[] = []
-const foldersOpen = ref(false)
-const alwaysOpen = ref(false)
+const byType = computed(() => myTemplateRows.filter((row) => type.value === 'All' || row.editorType === type.value))
+const folders = useCurFolders('content_templates', () => byType.value)
 </script>
 
 <template>
   <CurPage title="Select Template" :breadcrumb="[{ title: 'My Email Contents', to: listPath }, { title: 'Templates' }]">
-    <template v-if="tab === 'mytemplate'" #lead>
-      <v-btn icon="folder" variant="tonal" aria-label="New Folder" @click="foldersOpen = true" />
-    </template>
     <template #actions>
       <template v-if="tab === 'mytemplate'">
-        <!-- A filter in the title row: no label, no message line, as live. -->
-        <v-select v-model="type" :items="TYPE_OPTIONS" aria-label="Editor type" hide-details class="cur-type-select" />
-        <v-btn color="primary" variant="flat">New Template</v-btn>
-        <v-btn color="primary" variant="flat">Start from Scratch</v-btn>
+        <v-btn color="primary" variant="flat" prepend-icon="plus">New Template</v-btn>
+        <v-btn variant="outlined">Start from Scratch</v-btn>
       </template>
     </template>
 
@@ -57,21 +55,30 @@ const alwaysOpen = ref(false)
 
     <TemplateLibrary v-if="tab === 'library'" :groups="GROUPS" :templates="TEMPLATES" />
     <template v-else>
-      <CurTable :headers="MY_HEADERS" :items="myTemplates" />
+      <CurTable :headers="MY_HEADERS" :items="[...folders.visible.value]" title="My templates">
+        <template #actions>
+          <CurFolders :folders="folders" />
+          <!-- Live's type filter: no label, no message line. -->
+          <v-select v-model="type" :items="TYPE_OPTIONS" aria-label="Editor type" hide-details class="cur-type-select" />
+        </template>
+        <template #item.name="{ item }">
+          <div>
+            <div class="font-weight-medium">{{ item.name }}</div>
+            <div class="text-caption text-medium-emphasis">{{ folders.folderName(item) }}</div>
+          </div>
+        </template>
+        <template #item.actions="{ item }">
+          <div class="d-flex justify-end">
+            <MpRowActionsMenu ariaLabel="Template actions" :itemLabel="item.name">
+              <MpMenuItem title="Move to folder" icon="folder-input" @click="folders.startMove(item)" />
+            </MpRowActionsMenu>
+          </div>
+        </template>
+      </CurTable>
       <div>
         <v-btn variant="outlined" :to="listPath">Back</v-btn>
       </div>
     </template>
-
-    <MpDrawerWrapper v-model="foldersOpen" title="Folders" size="sm">
-      <v-switch v-model="alwaysOpen" label="Always Open" hide-details />
-      <div>
-        <v-btn variant="outlined" prepend-icon="plus">New Folder</v-btn>
-      </div>
-      <v-list density="compact" aria-label="Folders">
-        <v-list-item prepend-icon="folder" title="My Content Templates" active rounded="lg" />
-      </v-list>
-    </MpDrawerWrapper>
   </CurPage>
 </template>
 

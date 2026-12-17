@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Retail › Payments — live /commerce/:accountId/retail/payments (docs/current-app/specs/retail-payments.md).
 // The newer layout: eyebrow and title, then two tabs. Integrated Payments: the Stripe provider card
-// (Type, Status, Edit → the Stripe page) holding its Locations table. Manual Payments: the methods
-// card with "Add Manual payment" (→ the new method page) and its table. The tab is kept in the
-// address (`&tab=manual`), as live, so the new method page's Cancel lands back on it.
-import { computed, ref } from 'vue'
+// (Type, Status, Edit → the Stripe page), then its Locations table card. Manual Payments: the heading
+// with "Add Manual payment" (→ the new method page), then the methods table card. The tab is kept in
+// the address (`&tab=manual`), as live, so the new method page's Cancel lands back on it.
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -34,8 +34,6 @@ function chooseTab(key: string) {
   router.replace({ query: { ...route.query, tab: key === 'manual' ? 'manual' : undefined } })
 }
 
-const recordsLabel = computed(() => `${paymentLocations.length} ${paymentLocations.length === 1 ? 'record' : 'records'}`)
-
 const locationHeaders = [
   { title: 'Location', key: 'name', sortable: false },
   { title: 'Stripe Location', key: 'stripeLocation', sortable: false },
@@ -56,53 +54,46 @@ const methodHeaders = [
       <MpFilterTabs :model-value="tab" :tabs="TABS" ariaLabel="Payment types" @update:model-value="chooseTab" />
     </template>
 
-    <section v-if="tab === 'integrated'">
+    <section v-if="tab === 'integrated'" class="d-flex flex-column ga-4">
       <MpSectionHeader
         title="Connect Payment Provider"
         description="Support integrated in-store payments via payment terminals using one of the providers below"
         :heading-level="2"
       />
-      <v-card flat border rounded="lg" class="mp-card-inset">
-        <div class="d-flex align-center flex-wrap ga-4">
-          <span class="cur-payments__provider">Stripe</span>
-          <div class="d-flex align-center flex-wrap ga-4 ms-auto">
-            <span class="d-flex align-center ga-2 text-body-2">
-              Type: <MpStatusChip status="Sandbox" size="sm" variant="outlined" />
-            </span>
-            <span class="d-flex align-center ga-2 text-body-2">
-              Status: <MpStatusChip status="Connected" type="connection" size="sm" variant="outlined" />
-            </span>
-            <v-btn variant="outlined" prepend-icon="pencil" :to="stripePath">Edit</v-btn>
-          </div>
+      <v-card flat border rounded="lg" class="mp-card-inset d-flex align-center flex-wrap ga-4">
+        <span class="cur-payments__provider">Stripe</span>
+        <div class="d-flex align-center flex-wrap ga-4 ms-auto">
+          <span class="d-flex align-center ga-2 text-body-2">
+            Type: <MpStatusChip status="Sandbox" size="sm" variant="outlined" />
+          </span>
+          <span class="d-flex align-center ga-2 text-body-2">
+            Status: <MpStatusChip status="Connected" type="connection" size="sm" variant="outlined" />
+          </span>
+          <v-btn variant="outlined" prepend-icon="pencil" :to="stripePath">Edit</v-btn>
         </div>
-        <v-divider class="my-4" />
-        <div class="mb-4">
-          <div class="font-weight-bold">Locations</div>
-          <div class="text-body-2 text-medium-emphasis">{{ recordsLabel }}</div>
-        </div>
-        <CurTable :headers="locationHeaders" :items="paymentLocations" title="Locations" :meta="recordsLabel">
-          <template #item.name="{ item }">
-            <div class="d-flex flex-column">
-              <span class="font-weight-bold">{{ item.name }}</span>
-              <span class="text-body-2 text-medium-emphasis">{{ item.address }}</span>
-            </div>
-          </template>
-          <template #item.stripeLocation="{ item }">
-            <span v-if="item.stripeLocation" class="font-weight-bold">{{ item.stripeLocation }}</span>
-            <span v-else class="text-medium-emphasis">Not mapped</span>
-          </template>
-          <template #item.actions="{ item }">
-            <div class="d-flex justify-end">
-              <MpRowActionsMenu ariaLabel="Location actions" :itemLabel="item.name">
-                <MpMenuItem title="Edit" icon="pencil" :to="stripePath" />
-              </MpRowActionsMenu>
-            </div>
-          </template>
-        </CurTable>
       </v-card>
+      <CurTable :headers="locationHeaders" :items="paymentLocations" title="Locations">
+        <template #item.name="{ item }">
+          <div class="d-flex flex-column">
+            <span class="font-weight-bold">{{ item.name }}</span>
+            <span class="text-body-2 text-medium-emphasis">{{ item.address }}</span>
+          </div>
+        </template>
+        <template #item.stripeLocation="{ item }">
+          <span v-if="item.stripeLocation" class="font-weight-bold">{{ item.stripeLocation }}</span>
+          <span v-else class="text-medium-emphasis">Not mapped</span>
+        </template>
+        <template #item.actions="{ item }">
+          <div class="d-flex justify-end">
+            <MpRowActionsMenu ariaLabel="Location actions" :itemLabel="item.name">
+              <MpMenuItem title="Edit" icon="pencil" :to="stripePath" />
+            </MpRowActionsMenu>
+          </div>
+        </template>
+      </CurTable>
     </section>
 
-    <v-card v-else flat border rounded="lg" class="mp-card-inset">
+    <section v-else class="d-flex flex-column ga-4">
       <MpSectionHeader
         title="Manual Payment Methods"
         description="Payments made outside your online store. Orders paid manually must be approved before being fulfilled."
@@ -132,7 +123,7 @@ const methodHeaders = [
           </div>
         </template>
       </CurTable>
-    </v-card>
+    </section>
   </CurPage>
 </template>
 

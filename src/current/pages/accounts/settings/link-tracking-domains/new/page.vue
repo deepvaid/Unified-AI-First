@@ -14,7 +14,7 @@ const domain = ref('')
 </script>
 
 <template>
-  <CurPage title="What's your link tracking domain?" eyebrow="Settings · Link Tracking Domains · New Domain">
+  <CurPage title="What's your link tracking domain?" eyebrow="Settings · Link Tracking Domains · New Domain" :back-to="cur(`/accounts/${accountId}/settings/link-tracking-domains`)">
     <MpProgressCard :done="7" :total="16" title="Onboarding: Configure link tracking" caption="You're completing this task as part of Connect with Your Customers onboarding process" actionLabel="View all tasks" :to="cur(`/accounts/${accountId}/onboarding`)" />
     <div class="d-flex flex-column ga-4">
       <p class="text-medium-emphasis">Set up and verify your link tracking domain for a better sending reputation and higher deliverability using a subdomain.</p>

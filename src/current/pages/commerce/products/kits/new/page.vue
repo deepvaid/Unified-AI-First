@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // New Kit, step 1 of 3 — live /commerce/:accountId/products/kits/new (docs/current-app/specs/kit-new.md).
-// Eyebrow, no title, the stepper, General Information, then Kit Components: a search over a table of
-// products and variants. Only step 1 was captured: Continue and Save as Draft go back to the list.
-import { computed, reactive, ref } from 'vue'
+// Eyebrow and the back link to Products, the title, a card with the stepper and General Information,
+// then Kit Components: a list card of products and variants with the table toolbar's search. Only step 1 was captured: Continue and Save as Draft go back to the list.
+import { reactive } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpRichTextArea from '@/components/MpRichTextArea.vue'
@@ -18,11 +18,6 @@ const route = useRoute()
 const listPath = cur(`/commerce/${String(route.params.accountId)}/products`)
 
 const form = reactive({ title: '', sku: '', subtitle: '', url: '', description: '' })
-const search = ref('')
-const rows = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  return q ? componentRows.filter((row) => row.name.toLowerCase().includes(q) || row.sku.toLowerCase().includes(q)) : componentRows
-})
 
 const headers = [
   { title: 'Name', key: 'name', sortable: false },
@@ -33,8 +28,8 @@ const headers = [
 </script>
 
 <template>
-  <CurPage title="New Kit" eyebrow="Products · New Kit">
-    <div class="cur-kit">
+  <CurPage title="New Kit" eyebrow="Products · New Kit" :back-to="listPath">
+    <v-card flat border rounded="lg" class="mp-card-inset cur-kit">
       <MpWizardSteps :steps="['Add Product', 'Kit Setup', 'Settings']" :current="1" />
 
       <section>
@@ -47,30 +42,23 @@ const headers = [
           <MpRichTextArea v-model="form.description" label="Description" class="mp-form-grid__full" />
         </MpFormGrid>
       </section>
+    </v-card>
 
-      <section>
-        <MpSectionHeader title="Kit Components" icon="info" />
-        <v-card flat border rounded="lg" class="mp-card-inset cur-kit__components">
-          <!-- Live's search has no label: placeholder and aria-label, no message line. -->
-          <v-text-field v-model="search" placeholder="Search..." aria-label="Search kit components" prepend-inner-icon="search" hide-details />
-          <CurTable :headers="headers" :items="rows" empty-text="No data available">
-            <template #item.name="{ item }">
-              <div class="d-flex align-center ga-3">
-                <v-avatar rounded="lg" size="28" color="surface-variant"><v-icon icon="package" size="16" /></v-avatar>
-                <span class="mp-link">{{ item.name }}</span>
-              </div>
-            </template>
-            <template #item.stock="{ item }">{{ item.stock.toLocaleString('en-US') }}</template>
-            <template #item.price="{ item }">{{ money(item.price) }}</template>
-          </CurTable>
-        </v-card>
-      </section>
+    <CurTable :headers="headers" :items="componentRows" title="Kit Components" searchable search-placeholder="Search..." empty-text="No data available">
+      <template #item.name="{ item }">
+        <div class="d-flex align-center ga-3">
+          <v-avatar rounded="lg" size="28" color="surface-variant"><v-icon icon="package" size="16" /></v-avatar>
+          <span class="mp-link">{{ item.name }}</span>
+        </div>
+      </template>
+      <template #item.stock="{ item }">{{ item.stock.toLocaleString('en-US') }}</template>
+      <template #item.price="{ item }">{{ money(item.price) }}</template>
+    </CurTable>
 
-      <div class="d-flex align-center ga-2">
-        <v-btn variant="text" :to="listPath">Cancel</v-btn>
-        <v-btn variant="outlined" color="primary" :to="listPath">Save as Draft</v-btn>
-        <v-btn color="primary" variant="flat" :to="listPath">Continue</v-btn>
-      </div>
+    <div class="d-flex align-center ga-2">
+      <v-btn variant="text" :to="listPath">Cancel</v-btn>
+      <v-btn variant="outlined" color="primary" :to="listPath">Save as Draft</v-btn>
+      <v-btn color="primary" variant="flat" :to="listPath">Continue</v-btn>
     </div>
   </CurPage>
 </template>
@@ -80,11 +68,5 @@ const headers = [
   display: flex;
   flex-direction: column;
   gap: var(--mp-space-24);
-}
-
-.cur-kit__components {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mp-space-16);
 }
 </style>

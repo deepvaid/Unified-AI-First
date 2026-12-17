@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Gift Cards — live /commerce/:accountId/gift-cards (docs/current-app/specs/gift-cards.md).
-// The newer layout: eyebrow, three pill buttons, one card of issued gift cards. Create and the product
-// form are pages in the live app, so the buttons link to them.
+// The newer layout: eyebrow, three pill buttons (one primary), one list card of issued gift cards with
+// its title and count. Create and the product form are pages in the live app, so the buttons link to them.
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -30,8 +30,8 @@ const sortBy = ref([{ key: 'created', order: 'desc' as const }])
 <template>
   <CurPage title="Gift Cards" eyebrow="Gift Cards">
     <template #actions>
-      <v-btn variant="outlined" :to="c('/products?filter=is_giftcard')">View gift card products</v-btn>
-      <v-btn color="primary" variant="flat" :to="c('/gift-cards/products/new?from=gift_cards')">Add gift card product</v-btn>
+      <v-btn variant="outlined" :to="c('/products?is_giftcard=yes')">View gift card products</v-btn>
+      <v-btn variant="outlined" :to="c('/gift-cards/products/new?from=gift_cards')">Add gift card product</v-btn>
       <v-btn color="primary" variant="flat" :to="c('/gift-cards/create')">Create gift card</v-btn>
     </template>
 

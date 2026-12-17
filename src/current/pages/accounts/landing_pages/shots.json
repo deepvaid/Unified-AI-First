@@ -4,7 +4,7 @@
     "path": "/current/accounts/2002172/landing_pages",
     "states": {
       "type-filter": [".cur-type-select"],
-      "folders-panel": ["button[aria-label='New Folder']"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
       "row-menu": ["button[aria-label^='Landing page actions']"]
     }
   }
