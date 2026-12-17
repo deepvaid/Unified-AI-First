@@ -17,6 +17,7 @@
     "test:sample": "node --experimental-strip-types --test 'tests/sample/*.test.ts'",
     "test:marketing": "node --experimental-strip-types --test 'tests/marketing/*.test.ts'",
     "test:davinci": "node --experimental-strip-types --test 'tests/davinci/*.test.ts'",
+    "test:merchandising": "node --experimental-strip-types --test 'tests/merchandising/*.test.ts'",
     "test:catalog": "node --experimental-strip-types --test 'tests/davinci-catalog/*.test.ts'",
     "test:commerce": "node --experimental-strip-types --test 'tests/commerce/*.test.ts'",
     "test:pos": "node --experimental-strip-types --test 'tests/pos/*.test.ts'",

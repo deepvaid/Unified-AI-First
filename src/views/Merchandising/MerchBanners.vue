@@ -21,7 +21,7 @@ const scopeLabel = computed(() => (scope.value === 'collections' ? 'Smart collec
 const termsLabel = computed(() => (scope.value === 'collections' ? 'Collections' : 'Search terms'))
 const termsHint = computed(() =>
   scope.value === 'collections'
-    ? 'Collections where this banner appears — press Enter to add'
+    ? 'Collections whose pages show this banner'
     : 'Search terms that trigger this banner — press Enter to add',
 )
 
@@ -154,7 +154,21 @@ function doDelete() {
           label="Target URL *"
           placeholder="https://yourstore.com/pages/promo"
         />
+        <!-- Collections are picked from the store's own; search terms are typed. -->
+        <v-autocomplete
+          v-if="scope === 'collections'"
+          v-model="form.terms"
+          :label="termsLabel"
+          :hint="termsHint"
+          persistent-hint
+          :items="store.collectionNames"
+          no-data-text="This store has no collections yet"
+          multiple
+          chips
+          closable-chips
+        />
         <v-combobox
+          v-else
           v-model="form.terms"
           :label="termsLabel"
           :hint="termsHint"

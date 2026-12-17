@@ -68,6 +68,8 @@ function allGroups(accountId: string, channelId: string): MpSectionRailGroup[] {
       items: [
         { slug: 'setup', label: 'Connection & sync', icon: 'settings', to: route('MerchandisingChannelSetup', accountId, channelId), match: ['MerchandisingChannelSetup'] },
         { slug: 'product-sync', label: 'Product sync', icon: 'package', to: route('MerchandisingChannelProductSync', accountId, channelId), match: ['MerchandisingChannelProductSync'] },
+        { slug: 'filters', label: 'Filters', icon: 'list-filter', to: route('MerchandisingChannelFilters', accountId, channelId), match: ['MerchandisingChannelFilters'] },
+        { slug: 'color-mapping', label: 'Colour mapping', icon: 'palette', to: route('MerchandisingChannelColorMapping', accountId, channelId), match: ['MerchandisingChannelColorMapping'] },
         { slug: 'integrations', label: 'Integrations', icon: 'puzzle', to: route('MerchandisingChannelIntegrations', accountId, channelId), match: ['MerchandisingChannelIntegrations'] },
         { slug: 'fields', label: 'Field transformations', icon: 'wand-sparkles', to: route('MerchandisingChannelFields', accountId, channelId), match: ['MerchandisingChannelFields'] },
       ],

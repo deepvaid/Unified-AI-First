@@ -27,9 +27,14 @@ const activeTab = ref('pinning')
 const tabs = computed(() => [
   { label: 'Pinning', key: 'pinning', count: store.pinningRuleList.length },
   { label: 'Merchandising rules', key: 'rules', count: store.merchRuleList.length },
-  // "Coming soon", so a store with its own data does not offer it.
-  ...(store.ownData ? [] : [{ label: 'Promo cards', key: 'promo' }]),
+  { label: 'Promo cards', key: 'promo', count: store.promoCardList.filter((c) => c.scope === 'collections').length },
 ])
+
+/** Collection promo cards have their own page; this tab and the menu lead there. */
+const promoRoute = computed(() => ({
+  name: 'MerchandisingChannelCollectionPromos',
+  params: { accountId: route.params.accountId, channelId: route.params.channelId },
+}))
 
 function collectionName(id: string) {
   return store.collectionList.find((c) => c.id === id)?.name ?? id
@@ -129,10 +134,8 @@ function performConfirm() {
           <v-list role="menu" aria-label="Add new rule">
             <MpMenuItem icon="pin" title="Pinning rule" @click="router.push(pinningRoute('new'))" />
             <MpMenuItem icon="sliders-horizontal" title="Merchandising rule" @click="router.push(ruleRoute('new'))" />
-            <template v-if="!store.ownData">
-              <v-divider class="my-1" />
-              <MpMenuItem icon="tags" title="Promo card" subtitle="Not available yet" disabled />
-            </template>
+            <v-divider class="my-1" />
+            <MpMenuItem icon="tags" title="Promo card" @click="router.push(promoRoute)" />
           </v-list>
         </v-menu>
       </template>
@@ -232,8 +235,11 @@ function performConfirm() {
     <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
         icon="tags"
-        title="Promo cards are not available yet"
+        title="Promo cards for collections"
         description="Create promotional messages within the product grid to highlight offers and drive users to key pages."
+        action-label="Open promo cards"
+        action-icon="arrow-right"
+        @action="router.push(promoRoute)"
       />
     </v-card>
 
