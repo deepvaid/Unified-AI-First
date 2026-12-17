@@ -175,7 +175,9 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
     // A label row with its chip: live it opens nothing. The two rows under it are its pages.
     { title: 'DaVinci AI', icon: 'sparkles', badge: 'NEW', items: [] },
     { id: 'davinci-dashboard', title: 'Dashboard', icon: 'chart-column-big', singleRoute: c('/davinci/dashboard'), items: [] },
-    { title: 'Conversations', icon: 'message-square-text', singleRoute: c('/davinci'), dividerAfter: true, items: [] },
+    { title: 'Conversations', icon: 'message-square-text', singleRoute: c('/davinci'), items: [] },
+    // Not in live's menu: the target app's Chatbots, where its Da Vinci AI group has them (the product owner's ask, 17 Dec 2026).
+    { title: 'Chatbots', icon: 'bot', singleRoute: a('/chatbot'), dividerAfter: true, items: [] },
     { title: 'Apps', icon: 'puzzle', singleRoute: a('/integrations'), items: [] },
   ]
 

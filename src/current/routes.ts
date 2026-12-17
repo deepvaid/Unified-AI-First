@@ -69,6 +69,10 @@ const OTHER_SCREENS: [path: string, title: string][] = [
   ['accounts/:accountId/settings', 'Settings'],
   ['accounts/:accountId/onboarding', 'Get Started with Maropost'],
   ['accounts/:accountId/notifications', 'Notifications'],
+  // The target's Chatbots flow, which the menu's Chatbots opens.
+  ['accounts/:accountId/chatbot/archived', 'Archived Chatbots'],
+  ['accounts/:accountId/chatbot/:id', 'Chatbot builder'],
+  ['accounts/:accountId/chatbot/:id/conversations', 'Conversations'],
 ]
 
 /** A web store's screens its built ones lead to: they say "Not rebuilt yet" beside the store's own rail. */
@@ -91,6 +95,8 @@ for (const [path, title] of [...OTHER_SCREENS, ...SETTINGS_PATHS, ...storeScreen
 
 function shellOf(path: string): CurrentShell | undefined {
   if (path === `${STORE_ROOT}/themes/:themeId/builder`) return 'builder'
+  // A chatbot's builder has the frame to itself too.
+  if (path === 'accounts/:accountId/chatbot/:id') return 'builder'
   if (path.startsWith(`${STORE_ROOT}/`)) return 'store'
   if (path.startsWith(`${MERCH_ROOT}/`)) return 'merch'
   return isSettingsPath(path) ? 'settings' : undefined
