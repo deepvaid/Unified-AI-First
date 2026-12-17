@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-dashboards',
+    date: '2026-12-16',
+    title: 'The current app’s Dashboard: four dashboards in the new look',
+    body: 'At /current, Dashboard now opens Marketing, Service, Commerce or Retail, from the left menu or the arrow beside the page title, as phase one of the live dashboard will. Commerce is built from the dev team’s screens, twelve cards that agree with each other; the other three keep live’s widgets in the new cards. A menu entry with a tab in its address, such as Stores, now shows as the open page in the side menu too.',
+    area: 'Platform',
+  },
+  {
     id: 'more-values-panel',
     date: '2026-12-15',
     title: '“+N more” opens a list that stays one size',

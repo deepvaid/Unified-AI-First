@@ -52,6 +52,8 @@ Four options: "Today", "7 Days" (selected in blue), "30 Days", "90 Days". Screen
 
 ## Deviations
 
+- Target look, at the product owner's ask (16 Dec 2026): the Dashboard is drawn as phase one of the live dashboard will be, not skin only. The tab row is gone: the dashboard is chosen from the left menu's Dashboard (Marketing, Service, Commerce, Retail, those the account subscribes to) or the switcher on the title, and the address keeps live's `?tab=`. The title, its line and any controls sit in a band in the card colour pinned at the top; the cards scroll under it.
+- Title: "Service" with the switcher; the greeting is the line under it. The outer panel around the tiles is gone, and Tickets Summary's chart is no longer in a card of its own: its three averages are the figures at the card's foot.
 - Figures: a small local seed of tickets replaces live's zeros. Every range control changes them.
 - Tiles: numbers in the surface colour (live: black, sky, dark blue, pink).
 - Tickets Summary: the two counts are a label/value row and the swatches are the chart's own legend. The three averages are a label/value list. The select's options are taken to be Tickets by Channel's (Today, 7 Days, 30 Days, 90 Days), because they were not opened live.

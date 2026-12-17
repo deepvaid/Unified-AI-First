@@ -21,6 +21,9 @@ screen; read it, your spec, your screenshots and one exemplar, then build.
   no new token, no edit to a shared file.
 - **Had to move or approximate something?** Add it to your spec under a `## Deviations` heading
   (one line each: "DNS notice: title row → own row").
+- **One exception: the Dashboard** (`accounts/dashboard/`) is drawn in the target look, as phase one of
+  the live dashboard will be, at the product owner's ask (16 Dec 2026). Do not copy its look onto
+  another screen.
 
 ## Your files
 
@@ -154,7 +157,8 @@ Round 1 left more to copy from, by kind: a report with a date range and column c
 (`commerce/reports/sales-summary/`, `accounts/reports/`), a list with a folder menu in the card header
 (`accounts/tags/`), a detail page with a side rail (`commerce/orders/[orderId]/`), a form page
 (`accounts/contact/new/`), a page of link cards (`accounts/settings/`), widgets in cards
-(`accounts/dashboard/`), an inbox (`service/tickets/`), a choose-a-type page (`accounts/journeys/new/`).
+(`accounts/campaigns/[campaignId]/`; not the dashboard, which is in the target look), an inbox
+(`service/tickets/`), a choose-a-type page (`accounts/journeys/new/`).
 
 ## Done means
 
