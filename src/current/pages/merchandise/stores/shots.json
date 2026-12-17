@@ -1,12 +1,270 @@
 [
-  { "slug": "merchandising-unified", "path": "/current/merchandise/2002172/stores", "states": { "list-view": ["button[aria-label='List view']"] } },
-  { "slug": "merchandising-unified--overview", "path": "/current/merchandise/2002172/stores/3/home" },
-  { "slug": "merchandising-unified--default-merchandising", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising", "states": { "row-menu": ["tbody button[aria-haspopup='menu']"] } },
-  { "slug": "merchandising-unified--merchandising-rules", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising?tab=merchandising" },
-  { "slug": "merchandising-unified--new-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/create" },
-  { "slug": "merchandising-unified--create-pinning", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/create" },
-  { "slug": "merchandising-unified--edit-pinning", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/pin-sleep/edit" },
-  { "slug": "merchandising-unified--create-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/create" },
-  { "slug": "merchandising-unified--edit-rule", "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/rule-1/edit" },
-  { "slug": "merchandising-unified--data-preview", "path": "/current/merchandise/2002172/stores/3/fields-and-filters/data-preview" }
+  {
+    "slug": "merchandising-unified",
+    "path": "/current/merchandise/2002172/stores",
+    "states": {
+      "list-view": [
+        "button[aria-label='List view']"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--overview",
+    "path": "/current/merchandise/2002172/stores/3/home"
+  },
+  {
+    "slug": "merchandising-unified--overview-search",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=search"
+  },
+  {
+    "slug": "merchandising-unified--overview-collections",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=collections"
+  },
+  {
+    "slug": "merchandising-unified--overview-recommendations",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=recommendations"
+  },
+  {
+    "slug": "merchandising-unified--default-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--merchandising-rules",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising?tab=merchandising"
+  },
+  {
+    "slug": "merchandising-unified--new-rule",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/create"
+  },
+  {
+    "slug": "merchandising-unified--create-pinning",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/create"
+  },
+  {
+    "slug": "merchandising-unified--edit-pinning",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/pin-sleep/edit"
+  },
+  {
+    "slug": "merchandising-unified--create-rule",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/create"
+  },
+  {
+    "slug": "merchandising-unified--edit-rule",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/rule-1/edit"
+  },
+  {
+    "slug": "merchandising-unified--data-preview",
+    "path": "/current/merchandise/2002172/stores/3/fields-and-filters/data-preview"
+  },
+  {
+    "slug": "merchandising-unified--collections",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/collections",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ],
+      "delete": [
+        "tbody button[aria-haspopup='menu']",
+        "[role='menuitem']:has-text('Delete')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--create-collection",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/collections/create",
+    "states": {
+      "add-condition": [
+        "button:has-text('Add condition')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--edit-collection",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/collections/edit/sleep",
+    "states": {
+      "filters": [
+        "button:has-text('Filters')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--engines",
+    "path": "/current/merchandise/2002172/stores/3/recommendations/engines",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--create-engine",
+    "path": "/current/merchandise/2002172/stores/3/recommendations/engines/create",
+    "states": {
+      "recommendation-type": [
+        ".mp-option-card:has-text('Home Page')",
+        "button:has-text('Next')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--edit-engine",
+    "path": "/current/merchandise/2002172/stores/3/recommendations/engines/product-rec-3/edit",
+    "states": {
+      "settings": [
+        "button.mp-wizard-step:has-text('Settings')"
+      ],
+      "filters": [
+        "button.mp-wizard-step:has-text('Filters')",
+        "button:has-text('Add Filter')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--search-default-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--search-merchandising-rules",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising?tab=merchandising"
+  },
+  {
+    "slug": "merchandising-unified--search-new-rule",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/create"
+  },
+  {
+    "slug": "merchandising-unified--search-create-pinning",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/pinning/create"
+  },
+  {
+    "slug": "merchandising-unified--search-edit-pinning",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/pinning/search-pin-1/edit"
+  },
+  {
+    "slug": "merchandising-unified--search-create-rule",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/merch-rule/create"
+  },
+  {
+    "slug": "merchandising-unified--search-edit-rule",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/merch-rule/search-rule-1/edit"
+  },
+  {
+    "slug": "merchandising-unified--campaigns",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ],
+      "delete": [
+        "tbody button[aria-haspopup='menu']",
+        "[role='menuitem']:has-text('Delete')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--create-campaign",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/create",
+    "states": {
+      "errors": [
+        "button:has-text('Save')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--edit-campaign",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/edit",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ],
+      "unsaved-changes": [
+        "fill:.mp-form-grid input[type='text']::Holiday Gift Guide 2026",
+        "button:has-text('Add Rule')"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--edit-campaign-rules",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/edit?tab=merchandising"
+  },
+  {
+    "slug": "merchandising-unified--edit-campaign-expired",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-6/edit"
+  },
+  {
+    "slug": "merchandising-unified--campaign-rule-type",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/select-rule-type"
+  },
+  {
+    "slug": "merchandising-unified--campaign-create-pinning",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/create-pinning"
+  },
+  {
+    "slug": "merchandising-unified--campaign-edit-pinning",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/campaign-rule-1/edit-pinning"
+  },
+  {
+    "slug": "merchandising-unified--campaign-create-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/create-merchandising"
+  },
+  {
+    "slug": "merchandising-unified--campaign-edit-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/campaign-1/campaign-rule-2/edit-merchandising"
+  },
+  {
+    "slug": "merchandising-unified--search-preview",
+    "path": "/current/merchandise/2002172/stores/3/search/preview",
+    "states": {
+      "results": [
+        "fill:.preview-search input::beauty & health"
+      ],
+      "pinned-product": [
+        "fill:.preview-search input::beauty & health",
+        ".result__open"
+      ],
+      "product": [
+        "fill:.preview-search input::beauty & health",
+        ".result:nth-child(4) .result__open"
+      ],
+      "synonym": [
+        "fill:.preview-search input::insomnia",
+        ".result__open"
+      ],
+      "no-results": [
+        "fill:.preview-search input::snowboard"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--synonyms",
+    "path": "/current/merchandise/2002172/stores/3/search/synonyms",
+    "states": {
+      "add": [
+        "button:has-text('Add New')"
+      ],
+      "add-errors": [
+        "button:has-text('Add New')",
+        "button:has-text('Save')"
+      ],
+      "upload": [
+        "button:has-text('Upload')"
+      ],
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ],
+      "selected": [
+        "tbody tr:nth-child(1) input[type='checkbox'][aria-label^='Select']",
+        "tbody tr:nth-child(4) input[type='checkbox'][aria-label^='Select']"
+      ]
+    }
+  }
 ]

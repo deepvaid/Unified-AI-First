@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-first-wave',
+    date: '2026-12-17',
+    title: 'Merchandising: one Default merchandising page, reports on the Overview, Collection campaigns',
+    body: 'A sales channel’s Merchandising menu is shorter. Pinning, Rules and Promo cards are now three tabs of one Default merchandising page, under Search as under Smart Collections; the Analytics reports are tabs of the Overview; Smart Collections has Collection campaigns, which schedule rules between two dates; Channel Setup has a Data preview. At /current, Merchandising (Unified) shows the new UI’s first wave only: Search, Collections, Collection Campaigns and Recommendation Engines are there, Banners, Blacklisting, Redirects and Content are not.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingHome' },
+  },
+  {
     id: 'current-app-dashboards',
     date: '2026-12-16',
     title: 'The current app’s Dashboard: four dashboards in the new look',

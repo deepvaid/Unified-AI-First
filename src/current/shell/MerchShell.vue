@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A store's Merchandising, the target app's way (as a web store's admin is drawn, shell/StoreShell.vue):
-// live's store menu (Overview, Smart Collections › Default Merchandising, Fields and Filters › Data
-// Preview; nothing more is in it) as a rail beside the page, with the store's name, live's store
-// switcher and "Switch to main" back to the store selection. Switching store keeps the section.
-// Read on UAT 17 Dec 2026, account 2000290 (docs/current-app/specs/merchandising-unified.md).
+// the new Merchandising UI's first-wave menu as a rail beside the page, with the store's name, live's
+// store switcher and "Switch to main" back to the store selection. Switching store keeps the section.
+// The menu is the product owner's (review of 17 Dec 2026): Analytics is the Overview's tabs, and what
+// the first wave does not have (Page Redirects, Blacklisting, Banners, Content) is not listed.
+// docs/current-app/specs/merchandising-unified.md
 import { computed, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -17,8 +18,24 @@ const MERCH_ROUTE = 'merchandise/:accountId/stores/:storeId'
 /** Live's menu. `at` is the address under the store; a page below it keeps the item lit. */
 const MENU: { title?: string; items: { label: string; icon: string; at: string }[] }[] = [
   { items: [{ label: 'Overview', icon: 'house', at: 'home' }] },
-  { title: 'Smart Collections', items: [{ label: 'Default Merchandising', icon: 'pin', at: 'smart-collections/default-merchandising' }] },
-  { title: 'Fields and Filters', items: [{ label: 'Data Preview', icon: 'scan-search', at: 'fields-and-filters/data-preview' }] },
+  {
+    title: 'Search',
+    items: [
+      { label: 'Default Merchandising', icon: 'pin', at: 'search/default-merchandising' },
+      { label: 'Search Preview', icon: 'scan-search', at: 'search/preview' },
+      { label: 'Synonyms', icon: 'repeat', at: 'search/synonyms' },
+    ],
+  },
+  {
+    title: 'Smart Collections',
+    items: [
+      { label: 'Collections', icon: 'layers', at: 'smart-collections/collections' },
+      { label: 'Default Merchandising', icon: 'pin', at: 'smart-collections/default-merchandising' },
+      { label: 'Collection Campaigns', icon: 'calendar-range', at: 'smart-collections/campaigns' },
+    ],
+  },
+  { title: 'Recommendations', items: [{ label: 'Recommendation Engines', icon: 'sparkles', at: 'recommendations/engines' }] },
+  { title: 'Fields and Filters', items: [{ label: 'Data Preview', icon: 'table-properties', at: 'fields-and-filters/data-preview' }] },
 ]
 
 const route = useRoute()
