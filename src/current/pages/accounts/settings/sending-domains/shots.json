@@ -1,0 +1,2 @@
+[{ "slug": "settings-sending-domains", "path": "/current/accounts/2002172/settings/sending-domains",
+   "states": { "new-domain": ["button:has-text('New Domain'), a:has-text('New Domain')"], "row-menu": ["button[aria-label^='Domain actions']"] } }]

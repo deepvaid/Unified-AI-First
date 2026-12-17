@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "retail-payments--manual-new",
+    "path": "/current/commerce/2002172/retail/payments/manual-payment-method/new?salesChannelId=2&page=1&tab=manual",
+    "states": {
+      "type": [".v-select:has(label:has-text('Payment Type')) .v-field"],
+      "2": ["text=The customer should make the payment to the following account details."]
+    }
+  }
+]

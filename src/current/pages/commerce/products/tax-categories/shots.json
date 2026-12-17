@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "tax-categories",
+    "path": "/current/commerce/2002172/products/tax-categories",
+    "states": {
+      "filter": ["button:has-text('Filter')"],
+      "type-select": ["button:has-text('Filter')", "[role='dialog'] .v-field"]
+    }
+  }
+]

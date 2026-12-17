@@ -1,0 +1,2 @@
+[{ "slug": "settings-bulk-delete-contacts", "path": "/current/accounts/2002172/settings/bulk-delete-contacts",
+   "states": { "import-dialog": ["button:has-text('Import')"] } }]

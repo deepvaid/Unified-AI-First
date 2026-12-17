@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "secure-lists",
+    "path": "/current/accounts/2002172/secure_lists",
+    "states": {
+      "new-dialog": ["button:has-text('New Secure List')"]
+    }
+  }
+]

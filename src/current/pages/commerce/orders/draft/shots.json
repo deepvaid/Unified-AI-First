@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "draft-orders",
+    "path": "/current/commerce/2002172/orders/draft",
+    "states": {
+      "row-menu": ["button[aria-label^='Draft order actions']"]
+    }
+  }
+]

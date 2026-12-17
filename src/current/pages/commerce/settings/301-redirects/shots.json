@@ -1,0 +1,5 @@
+[{ "slug": "settings-301-redirects", "path": "/current/commerce/2002172/settings/301-redirects",
+   "states": {
+     "tooltip": ["button[aria-label='About 301 Redirects']"],
+     "field-tooltip": ["button[aria-label='About Redirect To']"]
+   } }]

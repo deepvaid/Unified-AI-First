@@ -10,6 +10,13 @@ export type FolderScope =
   | 'content_templates'
   | 'content_feeds'
   | 'image_groups'
+  // The replica of the current live app (/current) files these lists in folders too.
+  | 'lists'
+  | 'segments'
+  | 'tags'
+  | 'campaign_tags'
+  | 'journeys'
+  | 'data_journeys'
 
 /** Owner-only, or visible to everyone on the account. Only the owner can change this. */
 export type FolderPrivacy = 'private' | 'shared'
@@ -98,6 +105,28 @@ export const useFoldersStore = defineStore('folders', () => {
     mine('iog-seasonal', 'Seasonal Swaps', 'image_groups'),
     shared('iog-harpreet', 'Harpreet_QA', 'image_groups', 'Harpreet Singh'),
     // Saved content templates (the gallery's own folder scope)
+    mine('lst-newsletters', 'Newsletters', 'lists'),
+    mine('lst-customers', 'Customers', 'lists'),
+    mine('lst-vip', 'VIP', 'lists', 'lst-customers'),
+    mine('lst-events', 'Events & Pop-ups', 'lists'),
+
+    mine('seg-engagement', 'Engagement', 'segments'),
+    mine('seg-purchase', 'Purchase behaviour', 'segments'),
+    mine('seg-winback', 'Win-back', 'segments', 'seg-purchase'),
+
+    mine('tag-product', 'Product interest', 'tags'),
+    mine('tag-source', 'Sign-up source', 'tags'),
+
+    mine('ctg-seasonal', 'Seasonal', 'campaign_tags'),
+    mine('ctg-product', 'Product launches', 'campaign_tags'),
+
+    mine('jrn-onboarding', 'Onboarding', 'journeys'),
+    mine('jrn-retention', 'Retention', 'journeys'),
+    mine('jrn-cart', 'Cart recovery', 'journeys', 'jrn-retention'),
+
+    mine('djr-sync', 'Data syncs', 'data_journeys'),
+    mine('djr-imports', 'Imports', 'data_journeys'),
+
     mine('ctpl-brand', 'Brand Templates', 'content_templates'),
     mine('ctpl-seasonal', 'Seasonal Templates', 'content_templates'),
     shared('ctpl-yash', 'yash', 'content_templates', 'Yash Patel'),

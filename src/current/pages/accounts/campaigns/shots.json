@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "email-campaigns",
+    "path": "/current/accounts/2002172/campaigns",
+    "states": {
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
+      "status-select": [".cur-status-select"],
+      "change-content-url": ["button:has-text('Change Content URL')"]
+    }
+  }
+]

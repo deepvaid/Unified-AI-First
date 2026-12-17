@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "settings-ticket-tags",
+    "path": "/current/service/2002172/tags",
+    "states": {
+      "new-drawer": ["button:has-text('New Tag')"]
+    }
+  }
+]

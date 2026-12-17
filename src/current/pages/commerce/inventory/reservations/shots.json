@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "reservations",
+    "path": "/current/commerce/2002172/inventory/reservations",
+    "states": {
+      "location-select": [".cur-location-select"],
+      "row-menu": ["button[aria-label^='Reservation actions']"],
+      "new-dialog": ["button:has-text('New Reservation')"]
+    }
+  }
+]

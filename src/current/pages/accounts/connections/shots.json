@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "connections",
+    "path": "/current/accounts/2002172/connections",
+    "states": {
+      "graphql": ["role=tab[name='GraphQL API']"],
+      "infusionsoft": ["role=tab[name='Infusionsoft']"],
+      "infusionsoft-open": ["role=tab[name='Infusionsoft']", ".v-expansion-panel-title:has-text('Contact Import')"]
+    }
+  }
+]

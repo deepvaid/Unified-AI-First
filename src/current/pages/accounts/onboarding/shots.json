@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "onboarding",
+    "path": "/current/accounts/2002172/onboarding",
+    "states": {
+      "steps-open": ["button[aria-label^='Configure link tracking']"],
+      "2": ["text=Customize your store branding."],
+      "3": ["text=Design an email using the editor or available templates."],
+      "first-campaign": ["text=Send your first campaign"],
+      "ticket": ["text=Create a ticket"]
+    }
+  }
+]

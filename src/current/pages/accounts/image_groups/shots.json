@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "optimise-on-open",
+    "path": "/current/accounts/2002172/image_groups",
+    "states": {
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
+      "manage-folders": ["button[aria-label^='Filter by folder']", "text=Manage folders"],
+      "row-menu": ["button[aria-label^='Image group actions']"]
+    }
+  }
+]

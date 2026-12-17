@@ -1,0 +1,25 @@
+[
+  {
+    "slug": "all-contacts",
+    "path": "/current/accounts/2002172/contacts",
+    "states": {
+      "import-dialog": [
+        "button:has-text('Import')"
+      ],
+      "import-ftp": [
+        "button:has-text('Import')",
+        "text=FTP Import"
+      ],
+      "import-automated": [
+        "button:has-text('Import')",
+        "text=Automated Import"
+      ],
+      "row-menu": [
+        "button[aria-label^='Contact actions']"
+      ],
+      "rows-per-page": [
+        ".v-data-table-footer__items-per-page .v-select"
+      ]
+    }
+  }
+]

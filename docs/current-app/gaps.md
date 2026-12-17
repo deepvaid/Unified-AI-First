@@ -1,0 +1,133 @@
+# The current app at `/current`: gaps
+
+What the replica could not take from the live app, and where it had to depart from it. Each screen's
+own departures are in its spec under `## Deviations`; this file holds what is wider than one screen.
+For LiquidSky, the "Missing components" list is the one to read.
+
+## Missing components
+
+- **Folder panel from the left.** The older lists (Email Campaigns, Contact Lists, Segments, Journeys,
+  Email Content, Acquisition Forms, Landing Pages) open an untitled folder panel from the page's left
+  edge, with an "Always Open" pin, that collapses the app's sidebar while open. The design system's
+  only side panel is `MpDrawerWrapper`, from the right and titled, so the replica uses it with the
+  title "Folders". A left, pinnable panel is a Transitional candidate if LiquidSky must keep it.
+- **Accordion / expansion panels.** eRFM's Settings drawer lists definitions that expand in place. The
+  design system has no accordion (LiquidSky's map also has none: `qa:export` reports "expansion-panels
+  — 0 stories"), so the replica uses Vuetify's `v-expansion-panels` with the theme's defaults.
+- **Choropleth world map.** A campaign report's "Clicks by Country" card shades a world map by clicks,
+  with a 0–max colour scale and + / − zoom. The design system has no map component (the sandbox's
+  Live View draws its own from `src/assets/geo/`, outside the system), so the replica keeps only the
+  card's "Top Countries" panel (`docs/current-app/specs/campaign-report.md`).
+- **A full rich-text toolbar.** Live's rich-text fields (product, kit, collection, gift card, price
+  list, manual payment method and dynamic content forms) carry about twenty tools: undo and redo,
+  paragraph style, strike, highlight, button, image, table, font size and family, colour, alignment,
+  indent, rule, code and template. `MpRichTextArea` has a fixed, shorter toolbar (bold, italic,
+  underline, lists, link, quote, insert tag), so the replica's fields show only those.
+- **Docked chat popup.** The DaVinci pill's "Co-pilot" opens a chat panel docked at the bottom right
+  (blue header with Conversations, Expand and Close; greeting, four suggestion buttons; a composer with
+  Dictate and Send; "Powered by Maropost"), with the page usable behind it. The design system has
+  `MpChatBubble` for its messages but no non-modal docked panel to hold them, and the sandbox's own
+  Da Vinci surfaces are future Maropost, so the replica's "Co-pilot" row only closes the menu
+  (`docs/current-app/specs/davinci-pill.md`).
+
+- **Flow canvas.** The Journey Builder draws a journey as step tiles joined by arrows on a grid, with
+  a palette to drag steps from, handles to connect them and copy / remove badges on a selected step.
+  The design system has no flow or graph canvas (the sandbox's `JourneyFlowColumn` is a single column
+  for future Maropost, not a free canvas), so the replica draws its tiles as buttons and its arrows as
+  SVG on tokens (`docs/current-app/specs/journey-builder.md`).
+- **Emoji picker.** Subject and preheader fields (the email campaign wizard, the A/B wizard, the
+  journey's Send Email) carry a smiley button that opens an emoji picker. The design system has none,
+  so the replica's smiley buttons open nothing.
+
+## Not captured (live, 15 Dec 2026, account 2002172)
+
+- **Ticket detail:** the account has no tickets, so no ticket page could be opened. The August record
+  `docs/rebuild/service-tickets/AUDIT.md` (another account) is the only description.
+- **Find or Ask results:** with nothing typed the field opens no panel; typing was not allowed during
+  capture. The replica's field focuses and opens nothing.
+- **Dashboard › Add Widget:** disabled on the account, so its panel was not seen.
+- **Dashboard › Commerce** (16 Dec 2026): built from the dev team's screens of the phase-one
+  dashboard, not live (which still shows "Content Coming Soon"). Not in those screens: the Campaigns
+  tab (a "Not rebuilt yet" panel), Export's menu (the button opens nothing), where Open store goes,
+  and the store and range pills' full lists (the replica offers Online Store and POS, and Last 7, 30
+  and 90 days). The status rows of Total Orders have no coloured dot and Gross Margin's line no point
+  on each day, because the dashboard widgets draw neither.
+- **Tables with no rows on the account:** Email Campaigns, Image Library, Campaign Reports, Custom
+  Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
+  from older records where one exists (Email Campaigns: `docs/uat-parity/marketing-flow-specs.md` §2),
+  otherwise the replica shows the live empty state.
+- **Records the account has none of** (round 5): Dynamic Content, Image Library and Landing Pages have
+  no rows, so their edit pages (`/dynamic_contents/:id/edit`, `/image_groups/:id/edit`,
+  `/landing_pages/:id`) were not seen and their links still land on "Not rebuilt yet". Acquisition Forms
+  has none either: only its builder's first step, reached from "Create from scratch", was recorded.
+- **Journey creation past Journey Selection** (round 7): the template dialogs were seen; their CREATE
+  (refused by the auto-mode safety check) and the "Create from scratch" card were not clicked, and the
+  wizard and the scratch form bounce to Journey Selection when loaded by address. The Journey Templates
+  wizard, Journey Settings (scratch, Build with AI) and Edit Journey Settings come from the September
+  record `docs/rebuild/new-journey/AUDIT.md`.
+- **A/B email wizard, step 2** (round 7): its labels, icons and buttons were read from the live page's
+  markup (present, hidden, while step 1 shows); its layout, Winning Criteria options and ⓘ texts come
+  from the August record.
+- **Email campaign wizard, steps 2–4** (round 6): moving past Details needs a name and subject typed,
+  and Content and Schedule need Save on Contacts, which creates a draft campaign; UAT was not changed
+  (Deepak's choice, 16 Dec). Contacts, Content, Spam Check, Schedule and Review come from the August
+  record `docs/rebuild/new-campaign/AUDIT.md` (same path, another account), whose Details step matches
+  today's word for word.
+- **Journey steps' settings** (round 6): the account's journeys hold only Abandoned Cart, Send Email
+  and End, which were opened. The other steps' settings come from the September record of a newer
+  builder (`docs/rebuild/journey-builder/AUDIT.md` §6) where it has them; fourteen steps have no record.
+  Exit's confirm is a browser box from an embedded frame whose text could not be read.
+- **API Keys, JSON Web Token, SFTP Access, SFTP Import and Export** (Settings › Connections): never opened,
+  because they show the account's live keys and credentials. Their cards land on "Not rebuilt yet".
+
+## Shell departures
+
+- The logo goes to the dashboard (live: not a link).
+- **The Dashboard is drawn in the target look** (the product owner's ask, 16 Dec 2026): phase one of
+  the live dashboard. The left menu's Dashboard opens the account's dashboards (Marketing, Service,
+  Commerce, Retail, those it subscribes to, from `src/current/kit/subscriptions.ts`) instead of going
+  straight to the page, and a segmented switch in the page's header shows them all, one click each, in place of live's tab row. In
+  the collapsed rail, Dashboard opens its flyout on hover like the other groups and has no highlight
+  of its own.
+- **Page heads, table heads and folders in the target look** (the product owner's ask, 16 Dec 2026;
+  recipe.md says how far): the trail is the eyebrow with a back link, not live's linked breadcrumb;
+  each table card has a title and record count; the pages live files in folders have the target's
+  folder menu, Manage folders and a "Move to folder" row action (live: a folder panel left of the
+  page, and a row is dragged into a folder). Checked against UAT that day so nothing live lacks was
+  added: no table search beyond live's, no column picker, no new tabs or filters.
+- **More stores than live's account has.** Sales Channels and the Commerce dashboard's store picker
+  list seven web stores (`src/current/kit/stores.ts`: the target app's demo stores Vitaheal,
+  Northfold, Torqline, Lumos Home, Aurora Outdoor, Daybloom, Hallonvik) besides the account's POS;
+  live's account 2002172 has POS only. Their rows and Open store open the store's storefront in the
+  target app, in a new tab (`paths.ts` `storefrontUrl`, the one address outside `/current`). Live's
+  page for editing a web store (the store builder) is **not rebuilt**: a web store's row offers
+  Open store only. The Commerce dashboard's figures for those stores are drawn from a profile each,
+  not from orders.
+- **Contact Search lists the top seven contacts** under its field (live: the field alone), and the
+  first seven rows of All Contacts are full records with order histories (product owner's ask).
+- "DaVinci AI" is a label row live; in the replica it highlights on hover but goes nowhere.
+- Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
+- Trails (eyebrows) and table headers wear the design system's uppercase label style on the older
+  pages too (live: sentence case there, uppercase on the newer pages).
+- The collapsed rail's flyout keeps the design system's card heading.
+- Live hides the sidebar's "Get Started" bar on Merchandising (Unified); the replica keeps it on
+  every page.
+
+- **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
+  number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`
+  (Product › Products) adds a label and hint live lacks, so the replica leaves the block out.
+
+- **SMS message preview.** Transactional SMS's new-campaign page shows the message in a phone-shaped
+  "Message Preview" panel. The design system has no phone preview (the sandbox's SMS phone mock is a
+  one-off, outside the system), so the replica leaves the panel out.
+
+## Design-system issues found on the way
+
+- **A drawer's backdrop on a scrolled page:** `MpDrawerWrapper`'s scrim is positioned to the layout, not
+  the window, so after the page scrolls it dims only the top of the screen (on the sandbox's own Sales
+  Orders: scrolled 500px, the scrim covers the top 284px). Seen first in the replica; it is a shared fix.
+
+- **`MpFilterTabs` in a narrow column:** its `min-width: 0` on a tab loses to Vuetify's
+  `.v-tab.v-tab.v-btn { min-width: 90px }`, and it adds its own bottom margin, so the Tickets inbox
+  shows three of its five status tabs before the scroll arrow. Fixing it changes a shared component
+  (and the sandbox pages using it), so it is left for a design-system pass.

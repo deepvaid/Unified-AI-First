@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "lead-ads--new",
+    "path": "/current/accounts/2002172/social_leads/new",
+    "states": {
+      "2": ["text=Select the Contact list(s) that will receive the Lead Ad"],
+      "page-select": [".v-select:has(label:has-text('Facebook Page*')) .v-field"],
+      "page-tooltip": ["button[aria-label='About Facebook Page']"]
+    }
+  }
+]

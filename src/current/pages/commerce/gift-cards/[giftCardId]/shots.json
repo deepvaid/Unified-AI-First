@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "gift-card-detail",
+    "path": "/current/commerce/2002172/gift-cards/9100",
+    "states": {
+      "2": ["text=\"Transaction History\""],
+      "channels-dialog": ["button[aria-label='Edit sales channels']"],
+      "expiry-dialog": ["button[aria-label='Edit expiration date']"],
+      "status-menu": [".v-select .v-field"],
+      "send-dialog": ["button:has-text('Send Gift Card')"]
+    }
+  }
+]
