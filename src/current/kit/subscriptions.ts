@@ -30,11 +30,14 @@ export interface DashboardOption {
   icon: string
 }
 
-/** Every dashboard, in the order the menu and the switcher list them. */
+/**
+ * Every dashboard, in the order the menu and the switcher list them: Commerce first, the one
+ * Dashboard opens on (the product owner's order, 17 Dec 2026; live's tab row starts with Marketing).
+ */
 export const DASHBOARDS: readonly DashboardOption[] = [
+  { key: 'commerce', label: 'Commerce', icon: 'shopping-cart' },
   { key: 'marketing', label: 'Marketing', icon: 'megaphone' },
   { key: 'service', label: 'Service', icon: 'headset' },
-  { key: 'commerce', label: 'Commerce', icon: 'shopping-cart' },
   { key: 'retail', label: 'Retail', icon: 'store' },
 ]
 

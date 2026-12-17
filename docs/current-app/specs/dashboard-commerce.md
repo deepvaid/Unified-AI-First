@@ -1,7 +1,7 @@
 # Dashboard › Commerce
 
 - **Live path:** `/accounts/2002172/dashboard?tab=commerce`
-- **Reached from:** left menu › Dashboard › "Commerce", or the switcher on the dashboard's title
+- **Reached from:** left menu › Dashboard › "Commerce", or the dashboard switch in its header
 - **Captured:** 2026-12-16 · from eight screenshots of the dev team's phase-one Commerce dashboard (a local build, shared by the product owner; not live UAT, which still shows "Content Coming Soon" here). Not kept: they show a development account's figures.
 - **Older record:** 2026-12-15, live UAT: a single "Content Coming Soon" empty state (clock icon, "We're working hard to bring you this feature. Please check back later.").
 - **Generation:** phase-one dashboard in the target look (card-coloured title band, pill filters, rounded cards).
@@ -50,6 +50,7 @@ Not seen. A card with no data draws its axes with a flat line at zero.
 ## Deviations
 
 - Built from the dev team's screens of the phase-one dashboard, at the product owner's ask (16 Dec 2026), not from live, which still shows "Content Coming Soon".
+- Dashboard switch: the dev screens' chevron beside the title is a segmented control at the band's right instead (Commerce, Marketing, Service, Retail, the dashboards the account has), so every dashboard is in view and one click away, as live's tab row has them (product owner, 17 Dec 2026). Overview and Campaigns stay tabs: views inside Commerce.
 - Opens by default: Dashboard with no tab, or a tab the account lacks, opens Commerce (product owner, 16 Dec 2026).
 - Stores: the picker lists "Online stores" (the account's Online Store, then the web stores of `src/current/kit/stores.ts`, the target app's demo stores, which Sales Channels lists too) and "In-store" (POS). Open store opens the chosen web store's storefront in the target app, in a new tab; it is off for the Online Store (no storefront in the replica) and POS.
 - Figures: the demo business's own, never the screens'. "Online Store" is its web orders and "POS" its in-store sales; the other web stores' 90 days are drawn from a profile each (size against the Online Store, average order, discounts, refunds, cost of goods). Every card is worked out from one table a day (`commerceData.ts`), so they agree: the statuses add up to Total Orders, Net Revenue is gross sales less discounts and refunds, Avg Order Value is net revenue over the orders, gross profit is net revenue less the cost of goods.

@@ -86,7 +86,7 @@ For LiquidSky, the "Missing components" list is the one to read.
 - **The Dashboard is drawn in the target look** (the product owner's ask, 16 Dec 2026): phase one of
   the live dashboard. The left menu's Dashboard opens the account's dashboards (Marketing, Service,
   Commerce, Retail, those it subscribes to, from `src/current/kit/subscriptions.ts`) instead of going
-  straight to the page, and the page's title switches between them in place of live's tab row. In
+  straight to the page, and a segmented switch in the page's header shows them all, one click each, in place of live's tab row. In
   the collapsed rail, Dashboard opens its flyout on hover like the other groups and has no highlight
   of its own.
 - **Page heads, table heads and folders in the target look** (the product owner's ask, 16 Dec 2026;

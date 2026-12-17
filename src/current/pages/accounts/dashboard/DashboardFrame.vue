@@ -1,13 +1,14 @@
 <script setup lang="ts">
 // The Dashboard's frame, in the target look (the prototype's dashboard header): one band in the
-// card colour pinned at the top of the frame, holding the dashboard's name with its switcher (the
-// account's other dashboards), an optional tab row with the page actions at its end, and an
-// optional filter row; the cards scroll under it. At phone width the band scrolls with the page.
+// card colour pinned at the top of the frame, holding the dashboard's name, the switch between the
+// account's dashboards (a segmented control: every dashboard in view, one click away, as live's
+// tab row is), an optional tab row with the page actions at its end, and an optional filter row;
+// the cards scroll under it. At phone width the band scrolls with the page.
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
-import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { resolveDashboard, subscribedDashboards, type DashboardKey } from '../../../kit/subscriptions'
 
 defineProps<{
@@ -18,15 +19,16 @@ defineProps<{
 
 const tab = defineModel<string>('tab')
 
-/** The account's dashboards; the switcher lists them when there is more than one. */
+/** The account's dashboards; the switch shows them when there is more than one. */
 const dashboards = subscribedDashboards()
+const switchItems = dashboards.map((d) => ({ value: d.key, label: d.label }))
 const route = useRoute()
 const router = useRouter()
 const current = computed(() => resolveDashboard(route.query.tab, dashboards))
 const title = computed(() => current.value?.label ?? 'Dashboard')
 
-function choose(key: DashboardKey) {
-  if (key !== current.value?.key) router.push({ query: { tab: key } })
+function choose(key: string | null) {
+  if (key && key !== current.value?.key) router.push({ query: { tab: key as DashboardKey } })
 }
 </script>
 
@@ -35,34 +37,16 @@ function choose(key: DashboardKey) {
     <header class="dash-frame__band">
       <div class="dash-frame__top">
         <MpPageHeader :title="title" :subtitle="subtitle" density="compact">
-          <template v-if="dashboards.length > 1" #title-append>
-            <v-menu location="bottom start">
-              <template #activator="{ props: activator, isActive }">
-                <v-btn
-                  v-bind="activator"
-                  :icon="isActive ? 'chevron-up' : 'chevron-down'"
-                  variant="text"
-                  size="small"
-                  :aria-label="`Switch dashboard. Current: ${title}`"
-                  aria-haspopup="menu"
-                  class="dash-frame__switcher"
-                />
-              </template>
-              <v-list density="compact" role="menu" aria-label="Dashboards">
-                <MpMenuItem
-                  v-for="d in dashboards"
-                  :key="d.key"
-                  :title="d.label"
-                  :icon="d.icon"
-                  :active="d.key === current?.key"
-                  color="primary"
-                  @click="choose(d.key)"
-                />
-              </v-list>
-            </v-menu>
-          </template>
-          <template v-if="!tabs && $slots.actions" #actions>
-            <slot name="actions" />
+          <template v-if="dashboards.length > 1 || (!tabs && $slots.actions)" #actions>
+            <MpSegmentedControl
+              v-if="dashboards.length > 1"
+              :model-value="current?.key ?? null"
+              :items="switchItems"
+              ariaLabel="Dashboards"
+              class="dash-frame__switch"
+              @update:model-value="choose"
+            />
+            <slot v-if="!tabs" name="actions" />
           </template>
         </MpPageHeader>
       </div>
@@ -113,8 +97,9 @@ function choose(key: DashboardKey) {
   margin-bottom: 0 !important;
 }
 
-.dash-frame__switcher {
-  color: var(--on-surface-muted);
+/* The switch leads the header's actions; a narrow header wraps it under the title, whole. */
+.dash-frame__switch {
+  flex: none;
 }
 
 .dash-frame__tabs {

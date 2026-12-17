@@ -5,6 +5,7 @@
 // leaves a hole: a widget live draws at two thirds with nothing beside it takes the full row, and
 // two such widgets in a row share it.
 import { computed, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
@@ -13,17 +14,19 @@ import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonut
 import DashboardGaugeWidget from '@/components/dashboards/widgets/DashboardGaugeWidget.vue'
 import DashboardTableWidget from '@/components/dashboards/widgets/DashboardTableWidget.vue'
 import { isoDate } from '../../../kit/seed'
+import { cur } from '../../../paths'
+import { listRows } from '../lists/data'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
 import DashboardFrame from './DashboardFrame.vue'
-import DateField from './DateField.vue'
+import DateRangeField from './DateRangeField.vue'
 import MarketingCalendar from './MarketingCalendar.vue'
 import RangeSelect from './RangeSelect.vue'
 import RfmInsights from './RfmInsights.vue'
 import {
-  RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, deliverability, domainDonut, domains, emailUsage,
-  emailVolume, ispReport, lifetimeTotals, opensSource, performance, recentCampaigns, smsVolume, subscriberSummary,
-  type Range,
+  RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, daysAgoOf, deliverability, domainDonut, domains, emailUsage,
+  emailVolume, ispReport, lifecycleFacts, lifetimeTotals, monD, opensSource, performance, recentCampaigns, smsVolume,
+  subscriberSummary, type Range,
 } from './data'
 
 defineProps<{ greeting: string; removed: readonly string[] }>()
@@ -35,8 +38,17 @@ const WIDGETS = [
   'rfm', 'performance', 'isp', 'domains', 'campaigns', 'emailVolume', 'smsVolume', 'calendar',
 ] as const
 
+const accountId = String(useRoute().params.accountId)
 const listsFrom = ref(isoDate(dateAgo(30)))
 const listsTo = ref(isoDate(TODAY))
+/** The account's lists that changed between the two dates, newest first. */
+const updatedLists = computed(() => {
+  const newest = daysAgoOf(new Date(`${listsFrom.value}T00:00:00`))
+  const oldest = daysAgoOf(new Date(`${listsTo.value}T00:00:00`))
+  return listRows
+    .filter((list) => list.updatedDaysAgo <= newest && list.updatedDaysAgo >= oldest)
+    .sort((a, b) => a.updatedDaysAgo - b.updatedDaysAgo)
+})
 const usagePeriod = ref<string | null>('month')
 const USAGE_PERIODS = [{ value: 'month', label: 'Month to date' }, { value: 'annual', label: 'Contract Annual Usage' }]
 const opensKind = ref<string | null>('opens')
@@ -60,8 +72,10 @@ const CAMPAIGN_LIMITS = ['Last 5 Campaigns'] as const
 const campaignLimit = ref<(typeof CAMPAIGN_LIMITS)[number]>('Last 5 Campaigns')
 
 const subscribers = computed(() => subscriberSummary(range.subscribers))
+const opens = computed(() => opensSource(range.opens, opensKind.value === 'clicks' ? 'clicks' : 'opens'))
 const lifetime = lifetimeTotals()
 const lifecycle = contactLifecycle()
+const lifecycleFooter = lifecycleFacts()
 const revenue = computed(() => campaignRevenue(range.revenue))
 const perf = computed(() => performance(range.performance))
 const sms = computed(() => smsVolume(range.smsVolume))
@@ -97,12 +111,25 @@ const campaignTable = computed(() => ({
     <v-row v-else>
       <v-col v-if="!removed.includes('lists')" cols="12" md="4">
         <DashCard title="Recent Updated Lists" removable @remove="$emit('remove', 'lists')">
-          <div class="d-flex align-center flex-wrap ga-2">
-            <DateField v-model="listsFrom" ariaLabel="From date" />
-            <span class="text-medium-emphasis" aria-hidden="true">–</span>
-            <DateField v-model="listsTo" ariaLabel="To date" />
+          <div>
+            <DateRangeField v-model:from="listsFrom" v-model:to="listsTo" ariaLabel="Recent Updated Lists dates" />
           </div>
-          <MpEmptyState title="No data is available" :heading-level="3" />
+          <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
+            <MpListRow
+              v-for="list in updatedLists"
+              :key="list.id"
+              role="listitem"
+              variant="divided"
+              :title="list.name"
+              :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
+              :to="cur(`/accounts/${accountId}/lists`)"
+            >
+              <template #trailing>
+                <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
+              </template>
+            </MpListRow>
+          </div>
+          <MpEmptyState v-else title="No data is available" :heading-level="3" />
         </DashCard>
       </v-col>
 
@@ -114,7 +141,10 @@ const campaignTable = computed(() => ({
 
       <v-col v-if="!removed.includes('usage')" cols="12" md="4">
         <DashCard title="Email Usage" removable @remove="$emit('remove', 'usage')">
-          <MpSegmentedControl v-model="usagePeriod" :items="USAGE_PERIODS" size="sm" ariaLabel="Email usage period" />
+          <!-- Live's radios, one under the other, so "Contract Annual Usage" fits a narrow card. -->
+          <v-radio-group v-model="usagePeriod" hide-details aria-label="Email usage period" class="dash-usage-period">
+            <v-radio v-for="period in USAGE_PERIODS" :key="period.value" :label="period.label" :value="period.value" />
+          </v-radio-group>
           <DashboardGaugeWidget :data="emailUsage(usagePeriod === 'annual' ? 'annual' : 'month')" />
         </DashCard>
       </v-col>
@@ -149,20 +179,24 @@ const campaignTable = computed(() => ({
               </MpListRow>
             </v-col>
             <v-col cols="12" sm="5">
-              <v-card color="primary" variant="flat" rounded="lg" class="mp-card-inset text-center d-flex flex-column ga-3">
-                <div class="font-weight-medium">Lifetime Total</div>
-                <template v-for="(value, i) in lifetime" :key="i">
-                  <v-divider v-if="i" />
-                  <div class="mp-kpi-value">{{ value }}</div>
-                </template>
-              </v-card>
+              <!-- Live's Lifetime Total panel, its three figures named and set as rows so the panel is
+                   as tall as the list beside it. -->
+              <div class="dash-lifetime">
+                <div class="dash-lifetime__title">Lifetime Total</div>
+                <dl class="dash-lifetime__list">
+                  <div v-for="total in lifetime" :key="total.label">
+                    <dt>{{ total.label }}</dt>
+                    <dd>{{ total.value }}</dd>
+                  </div>
+                </dl>
+              </div>
             </v-col>
           </v-row>
         </DashCard>
       </v-col>
 
       <v-col v-if="!removed.includes('lifecycle')" cols="12" md="4">
-        <DashCard title="Average Contact Lifecycle" removable @remove="$emit('remove', 'lifecycle')">
+        <DashCard title="Average Contact Lifecycle" :footer-stats="lifecycleFooter" removable @remove="$emit('remove', 'lifecycle')">
           <div class="d-flex flex-column align-center justify-center flex-grow-1">
             <span class="mp-kpi-value--hero">{{ lifecycle }}</span>
             <span class="mp-meta-label text-medium-emphasis">Days</span>
@@ -171,12 +205,12 @@ const campaignTable = computed(() => ({
       </v-col>
 
       <v-col v-if="!removed.includes('opens')" cols="12" md="8">
-        <DashCard title="Opens and Clicks Source" removable @remove="$emit('remove', 'opens')">
+        <DashCard title="Opens and Clicks Source" :footer-stats="opens.footer" removable @remove="$emit('remove', 'opens')">
           <template #controls>
             <RangeSelect v-model="range.opens" :items="RANGES" ariaLabel="Opens and Clicks Source date range" />
           </template>
           <MpSegmentedControl v-model="opensKind" :items="OPENS_KINDS" size="sm" ariaLabel="Opens or clicks" />
-          <DashboardDonutWidget :data="opensSource(range.opens, opensKind === 'clicks' ? 'clicks' : 'opens')" />
+          <DashboardDonutWidget :data="opens" />
         </DashCard>
       </v-col>
 
@@ -187,7 +221,7 @@ const campaignTable = computed(() => ({
       </v-col>
 
       <v-col v-if="!removed.includes('revenue')" cols="12">
-        <DashCard title="Total Campaign Revenue" removable @remove="$emit('remove', 'revenue')">
+        <DashCard title="Total Campaign Revenue" :footer-stats="revenue.footer" removable @remove="$emit('remove', 'revenue')">
           <template #controls>
             <RangeSelect v-model="range.revenue" :items="RANGES" ariaLabel="Total Campaign Revenue date range" />
           </template>
@@ -197,6 +231,7 @@ const campaignTable = computed(() => ({
               <div class="d-flex align-center ga-2">
                 <span class="mp-kpi-value">{{ revenue.total }}</span>
                 <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
+                <span class="text-body-2 text-medium-emphasis">{{ revenue.against }}</span>
               </div>
             </div>
           </template>
@@ -234,7 +269,7 @@ const campaignTable = computed(() => ({
         <DashCard title="ISP Report" removable @remove="$emit('remove', 'isp')">
           <template #controls>
             <RangeSelect v-model="range.isp" :items="RANGES" ariaLabel="ISP Report date range" />
-            <RangeSelect v-model="ispDomain" :items="DOMAINS" ariaLabel="ISP Report domain" />
+            <RangeSelect v-model="ispDomain" :items="DOMAINS" icon="at-sign" ariaLabel="ISP Report domain" />
           </template>
           <DashboardChartWidget :data="ispReport(range.isp, ispDomain)" widget-type="timeseries" chart-variant="line" />
         </DashCard>
@@ -249,7 +284,7 @@ const campaignTable = computed(() => ({
       <v-col v-if="!removed.includes('campaigns')" cols="12">
         <DashCard title="Recent Sent Campaigns" removable @remove="$emit('remove', 'campaigns')">
           <template #controls>
-            <RangeSelect v-model="campaignLimit" :items="CAMPAIGN_LIMITS" ariaLabel="Recent Sent Campaigns count" />
+            <RangeSelect v-model="campaignLimit" :items="CAMPAIGN_LIMITS" icon="list" ariaLabel="Recent Sent Campaigns count" />
           </template>
           <DashboardTableWidget :data="campaignTable" />
         </DashCard>
@@ -287,6 +322,50 @@ const campaignTable = computed(() => ({
 </template>
 
 <style scoped>
+.dash-lifetime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-8);
+  padding: var(--mp-component-card-paddingCompact) var(--mp-space-16);
+  border-radius: var(--mp-radius-12);
+  background: var(--accent-container);
+  color: var(--accent-on-container);
+}
+
+.dash-lifetime__title {
+  font-size: var(--mp-fontSize-13);
+  font-weight: var(--mp-fontWeight-semibold);
+}
+
+.dash-lifetime__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-6);
+  margin: 0;
+}
+
+.dash-lifetime__list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mp-space-12);
+}
+
+.dash-lifetime__list dt {
+  font-size: var(--mp-fontSize-13);
+}
+
+.dash-lifetime__list dd {
+  margin: 0;
+  font-size: var(--mp-fontSize-20);
+  font-weight: var(--mp-fontWeight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-usage-period {
+  flex: none;
+}
+
 .dash-totals {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
