@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'current-app-chatbots',
+    date: '2026-12-17',
+    title: 'Chatbots in the current app’s menu',
+    body: 'At /current, the side menu now has Chatbots under DaVinci AI. It opens the same Chatbots flow as this app’s: the list, the archive, a chatbot’s conversations and its builder.',
+    area: 'Platform',
+  },
+  {
     id: 'merchandising-campaign-builder-preview-content',
     date: '2026-12-17',
     title: 'Merchandising: a campaign page like the live one, Search preview on every store, Content',

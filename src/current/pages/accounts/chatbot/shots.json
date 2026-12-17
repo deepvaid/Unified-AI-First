@@ -1,0 +1,18 @@
+[
+  {
+    "slug": "chatbots",
+    "path": "/current/accounts/2002172/chatbot"
+  },
+  {
+    "slug": "chatbots--archived",
+    "path": "/current/accounts/2002172/chatbot/archived"
+  },
+  {
+    "slug": "chatbots--conversations",
+    "path": "/current/accounts/2002172/chatbot/101/conversations"
+  },
+  {
+    "slug": "chatbots--builder",
+    "path": "/current/accounts/2002172/chatbot/101"
+  }
+]

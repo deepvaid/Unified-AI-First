@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { storeToRefs } from 'pinia'
 import type { Chatbot } from '@/stores/useChatbot'
@@ -9,6 +10,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 
 const route = useRoute()
+const links = useChatbotLinks()
 const accountId = computed(() => route.params.accountId as string)
 
 const cb = useChatbotStore()
@@ -41,7 +43,7 @@ function restore(c: Chatbot) { cb.restore(c.id) }
     <MpPageHeader
       title="Archived Chatbots"
       :subtitle="`${archivedCount} chatbot${archivedCount === 1 ? '' : 's'}`"
-      :back-to="{ name: 'ChatbotList', params: { accountId } }"
+      :back-to="links.list(accountId)"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">

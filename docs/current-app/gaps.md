@@ -152,6 +152,14 @@ For LiquidSky, the "Missing components" list is the one to read.
   rail stays the first-wave menu, and `shell/MerchShell.vue` gives the screens the store's sales
   channel and the replica's addresses (`src/composables/useMerchLinks.ts`). Change a screen in the
   target, never here. `current:check` lets `src/current/` import these views as it does Service's.
+- **Chatbots is in the menu, though live has no such item** (17 Dec 2026, at the product owner's
+  ask: the same Chatbots flow as the target's). "Chatbots" sits under DaVinci AI, after
+  Conversations, where the target's Da Vinci AI group has it, and opens the target app's own screens
+  at `/accounts/:accountId/chatbot`: the list, the archive, a chatbot's conversations and its builder
+  (which has the frame to itself). Each `page.vue` under `pages/accounts/chatbot/` only imports its
+  view from `src/views/Service/Chatbot*.vue`; their links stay in the replica through
+  `src/composables/useChatbotLinks.ts` (`kit/chatbotLinks.ts`). "View plans" opens Settings: the
+  replica has no plans page. The chatbots are the target account's, as the screens read them.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`
