@@ -143,10 +143,21 @@ export function campaignRevenue(range: Range) {
   const n = rangeDays(range)
   const total = emailTotal(daysOf(range), 'revenue')
   const before = emailTotal(Array.from({ length: n }, (_, d) => n + d), 'revenue')
+  const days = daysOf(range)
+  const campaigns = sum(days.map(campaignsOn))
+  const sent = emailTotal(days, 'sent')
+  const change = Math.round(((total - before) / before) * 100)
   return {
     total: dollars(total),
-    change: `${Math.round(((total - before) / before) * 100)}%`,
+    change: `${change >= 0 ? '+' : ''}${change}%`,
+    /** "vs previous 7 days", or "vs previous year to date". */
+    against: `vs previous ${range === 'Year To Date' ? 'year to date' : `${n} days`}`,
     chart: emailSeries(range, ddMon, [['Revenue', 'revenue']], 'currency'),
+    footer: [
+      { label: 'Campaigns sent', value: count(campaigns) },
+      { label: 'Emails sent', value: count(sent) },
+      { label: 'Revenue per email', value: `$${(sent ? total / sent : 0).toFixed(2)}` },
+    ],
   }
 }
 
@@ -186,6 +197,11 @@ export function opensSource(range: Range, kind: 'opens' | 'clicks') {
     ],
     centerValue: `${Math.round(centre * 100)}%`,
     centerCaption: 'Data Center',
+    footer: [
+      { label: kind === 'opens' ? 'Total opens' : 'Total clicks', value: count(total) },
+      { label: 'From data centers', value: count(fromCentre) },
+      { label: 'From people', value: count(total - fromCentre) },
+    ],
   }
 }
 
@@ -243,7 +259,8 @@ export function domainDonut() {
   const total = sum(list.map((d) => d.count))
   return {
     kind: 'donut' as const,
-    variant: 'pie' as const,
+    // A half-width card: the legend goes under the ring, where its counts have room.
+    variant: 'ring' as const,
     segments: list.map((d) => ({ label: d.label, value: d.count, formattedValue: count(d.count) })),
     centerValue: `${((list[0]!.count / total) * 100).toFixed(1)}%`,
     centerCaption: list[0]!.label,
@@ -273,7 +290,21 @@ export function subscriberSummary(range: Range) {
 export function lifetimeTotals() {
   const subscribed = allContacts().filter((c) => c.status === 'Subscribed').length
   const unsubscribed = allContacts().filter((c) => c.status === 'Unsubscribed').length
-  return [count(subscribed + unsubscribed), count(unsubscribed), count(subscribed)]
+  return [
+    { label: 'Ever subscribed', value: count(subscribed + unsubscribed) },
+    { label: 'Unsubscribed', value: count(unsubscribed) },
+    { label: 'Subscribed now', value: count(subscribed) },
+  ]
+}
+
+/** What Average Contact Lifecycle's figure is drawn from, under it. */
+export function lifecycleFacts() {
+  const list = allContacts()
+  return [
+    { label: 'Contacts', value: count(list.length) },
+    { label: 'Active in 30 days', value: count(list.filter((c) => c.lastActiveDaysAgo < 30).length) },
+    { label: 'Joined in 30 days', value: count(list.filter((c) => c.createdDaysAgo < 30).length) },
+  ]
 }
 
 /** Average Contact Lifecycle: days from joining to the last open, click or purchase. */
@@ -389,6 +420,34 @@ export function recentCampaigns(limit = 5): SentCampaign[] {
     })
   }
   return rows
+}
+
+/** The campaigns sent before today, by how many days ago they went out (their `id`). */
+let pastCampaigns: Map<number, SentCampaign> | null = null
+/** What goes out on the next campaign days, in order. */
+const SCHEDULED_NAMES = ['Last Shipping Day Reminder', 'Holiday Hours', 'New Year Ride Challenge', 'Winter Clearance', 'January Service Deals']
+
+export interface CalendarCampaign {
+  name: string
+  status: 'Sent' | 'Scheduled'
+  time: string
+  /** "43,874 sent · 11,823 opened", or "About 43,874 contacts" for one not yet sent. */
+  detail: string
+}
+
+/** Calendar: the campaigns of one day (sent before today, scheduled from today on). */
+export function calendarCampaigns(daysAgo: number): CalendarCampaign[] {
+  if (!campaignsOn(daysAgo)) return []
+  if (daysAgo >= 1) {
+    pastCampaigns ??= new Map(recentCampaigns(40).map((c) => [c.id, c]))
+    const sent = pastCampaigns.get(daysAgo)
+    return sent ? [{ name: sent.name, status: 'Sent', time: '10:00 AM', detail: `${sent.sent} sent · ${sent.opened} opened` }] : []
+  }
+  // The coming campaign days, counted from today: the first is the first scheduled name.
+  let order = 0
+  for (let d = 0; d > daysAgo; d--) if (campaignsOn(d)) order++
+  const audience = Math.round(BUSINESS.subscribers * 0.97)
+  return [{ name: SCHEDULED_NAMES[order % SCHEDULED_NAMES.length]!, status: 'Scheduled', time: '10:00 AM', detail: `About ${count(audience)} contacts` }]
 }
 
 // ── Service (tickets: a local seed) ─────────────────────────────────────────

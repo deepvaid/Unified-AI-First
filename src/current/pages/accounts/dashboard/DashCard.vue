@@ -88,9 +88,10 @@ defineEmits<{ remove: [] }>()
   padding: var(--mp-component-card-padding) var(--mp-component-card-padding) var(--mp-component-card-gapCompact);
 }
 
-/* The title keeps a column of its own before the controls wrap under it. */
+/* The title takes its own width, so a short title keeps its controls beside it; the controls
+   wrap under it only when the two do not fit on one line. */
 .dash-card__heading {
-  flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
+  flex: 1 1 auto;
   min-width: 0;
 }
 

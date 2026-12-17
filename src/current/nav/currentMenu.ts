@@ -6,7 +6,7 @@
 // Live, a group's clusters are set apart by dividers and have no headings, so its sub-groups here
 // carry no title. To change the menu, change it here to match live. Never add an item live does not have.
 // One exception, at the product owner's ask (16 Dec 2026): Dashboard opens the account's dashboards
-// (Marketing, Service, Commerce, Retail, those of the clouds it subscribes to), as phase one of the
+// (Commerce, Marketing, Service, Retail, those of the clouds it subscribes to), as phase one of the
 // live dashboard will.
 
 import type { NavGroup, SidebarMenu } from '../../navigation/appMenu.ts'

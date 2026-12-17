@@ -10,7 +10,7 @@
         "button[aria-label^='Subscriber Summary date range']"
       ],
       "datepicker": [
-        "button[aria-label^='From date']"
+        "button[aria-label^='Recent Updated Lists dates']"
       ]
     }
   },
@@ -27,8 +27,8 @@
     "slug": "dashboard-commerce",
     "path": "/current/accounts/2002172/dashboard?tab=commerce",
     "states": {
-      "switcher": [
-        "button[aria-label^='Switch dashboard']"
+      "switch-to-retail": [
+        "[aria-label='Dashboards'] button:has-text('Retail')"
       ],
       "store-picker": [
         "button[aria-label^='Store:']"

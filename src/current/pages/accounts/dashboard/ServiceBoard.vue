@@ -30,9 +30,12 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
   <DashboardFrame :subtitle="greeting">
     <v-row>
       <v-col v-for="tile in TICKET_TILES" :key="tile.title" cols="12" sm="6" lg="3">
+        <!-- The range sits beside the figure, so all four tiles line up whatever their title's length. -->
         <DashCard :title="tile.title" info :headline="String(tile.values[tileRange[tile.key]])">
-          <template #controls>
-            <RangeMenu v-model="tileRange[tile.key]" :title="tile.title" />
+          <template #headline-aside>
+            <div class="d-flex justify-end">
+              <RangeMenu v-model="tileRange[tile.key]" :title="tile.title" />
+            </div>
           </template>
         </DashCard>
       </v-col>
