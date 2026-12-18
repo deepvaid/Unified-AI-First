@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "gift-card-create",
+    "path": "/current/commerce/2002172/gift-cards/create",
+    "states": {
+      "contact-dialog": ["button:has-text('Create new contact')"],
+      "channels-dialog": ["button[aria-label='Select sales channels']"],
+      "expiry-dialog": [".v-field:has-text('Expires on')"]
+    }
+  }
+]

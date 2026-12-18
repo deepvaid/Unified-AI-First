@@ -1,0 +1,18 @@
+[
+  {
+    "slug": "email-content-editor",
+    "path": "/current/accounts/2002172/contents/drag_and_drop_beta/7000",
+    "states": {
+      "content-palette": ["[data-tile='Text']"],
+      "rows-tab": ["[data-tabs='panel'] [role='tab']:has-text('Rows')"],
+      "settings-tab": ["[data-tabs='panel'] [role='tab']:has-text('Settings')"],
+      "settings-2": ["[data-tabs='panel'] [role='tab']:has-text('Settings')", "[data-setting='link-color']"],
+      "row-properties": ["[data-email-row-end]"],
+      "html-properties": ["[data-email-block='header']"],
+      "footer-tab": ["[data-tabs='page'] [role='tab']:has-text('Footer')"],
+      "preview-tab": ["[data-tabs='page'] [role='tab']:has-text('Preview')"],
+      "advanced-tab": ["[data-tabs='page'] [role='tab']:has-text('Advanced')"],
+      "custom-rows-tab": ["[data-tabs='page'] [role='tab']:has-text('Custom Row Categories')"]
+    }
+  }
+]

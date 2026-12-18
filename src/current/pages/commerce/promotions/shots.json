@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "promotions",
+    "path": "/current/commerce/2002172/promotions",
+    "states": {
+      "row-menu": ["button[aria-label^='Promotion actions']"],
+      "tab-active": ["[role='tab']:nth-child(2)"],
+      "tab-inactive": ["[role='tab']:has-text('Inactive')"]
+    }
+  }
+]

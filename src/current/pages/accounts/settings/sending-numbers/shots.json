@@ -1,0 +1,7 @@
+[
+  {
+    "slug": "settings-sending-numbers",
+    "path": "/current/accounts/2002172/settings/sending-numbers",
+    "states": { "rows-per-page": ["text=Rows per page:"] }
+  }
+]

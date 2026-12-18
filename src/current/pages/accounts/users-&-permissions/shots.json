@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "users-permissions",
+    "path": "/current/accounts/2002172/users-&-permissions",
+    "states": {
+      "row-menu": ["button[aria-label^='User actions']"],
+      "invite-drawer": ["button:has-text('Invite')"],
+      "invite-marketing": ["button:has-text('Invite')", "role=tab[name='Marketing']"],
+      "invite-service": ["button:has-text('Invite')", "role=tab[name='Service']"],
+      "invite-commerce": ["button:has-text('Invite')", "role=tab[name='Commerce']"],
+      "invite-retail": ["button:has-text('Invite')", "role=tab[name='Retail']"]
+    }
+  }
+]

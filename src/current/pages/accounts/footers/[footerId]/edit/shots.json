@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "footer-edit",
+    "path": "/current/accounts/2002172/footers/1/edit",
+    "states": {
+      "rows": ["[data-tabs='panel'] [role='tab']:has-text('Rows')"],
+      "settings": ["[data-tabs='panel'] [role='tab']:has-text('Settings')"]
+    }
+  }
+]

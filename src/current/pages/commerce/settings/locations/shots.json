@@ -1,0 +1,6 @@
+[{ "slug": "settings-locations", "path": "/current/commerce/2002172/settings/locations",
+   "states": {
+     "row-menu": ["button[aria-label^='Location actions']"],
+     "new-drawer": ["button:has-text('New Location')"],
+     "sales-channels": ["button[aria-label^='Location actions']", "text=Add Sales Channels"]
+   } }]

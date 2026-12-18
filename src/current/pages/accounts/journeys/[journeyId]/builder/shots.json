@@ -1,0 +1,21 @@
+[
+  {
+    "slug": "journey-builder",
+    "path": "/current/accounts/2002172/journeys/1/builder",
+    "states": {
+      "palette-actions": ["[data-palette-group='Actions'] button:has-text('Send Email')"],
+      "palette-end": ["[data-palette-group='End'] button:has-text('End')"],
+      "search": ["button[aria-label='Search contacts']"]
+    }
+  },
+  {
+    "slug": "journey-builder-steps",
+    "path": "/current/accounts/2002172/journeys/2/builder",
+    "states": {
+      "selected": ["[data-step-name='Abandoned Cart'] .cur-step__tile"],
+      "trigger": ["dblclick:[data-step-name='Abandoned Cart'] .cur-step__tile"],
+      "send-email": ["dblclick:[data-step-name='Email 1'] .cur-step__tile"],
+      "end": ["dblclick:[data-step-name='End'] .cur-step__tile"]
+    }
+  }
+]

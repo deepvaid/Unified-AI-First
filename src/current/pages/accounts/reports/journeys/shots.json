@@ -1,0 +1,5 @@
+[{ "slug": "journey-reports", "path": "/current/accounts/2002172/reports/journeys",
+   "states": {
+     "expanded-empty": ["tbody tr:nth-child(1) button"],
+     "expanded": ["tbody tr:nth-child(3) button"]
+   } }]

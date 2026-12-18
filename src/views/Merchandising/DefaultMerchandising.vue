@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -8,28 +9,69 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpSplitButton from '@/components/MpSplitButton.vue'
 import { useMerchandisingStore, type MerchRule } from '@/stores/useMerchandising'
+import MerchPromoCards from './MerchPromoCards.vue'
+import SearchPinning from './SearchPinning.vue'
+import SearchRules from './SearchRules.vue'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 
 // Channel-scoped editor routes — this view only mounts inside the merchandising shell.
 function pinningRoute(ruleId: string) {
-  return { name: 'MerchandisingChannelPinning', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId } }
+  return links.to('MerchandisingChannelPinning', { ruleId })
 }
 
 function ruleRoute(ruleId: string) {
-  return { name: 'MerchandisingChannelRuleEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId } }
+  return links.to('MerchandisingChannelRuleEdit', { ruleId })
 }
 
-const activeTab = ref('pinning')
+// One page for Search and for Smart Collections (route meta `merchScope`): pinning, merchandising
+// rules and promo cards as three tabs. Search's tabs are its own lists, drawn without their headers.
+// A frame with no route meta of its own (the replica at /current) says which with the `scope` prop.
+const props = defineProps<{ scope?: 'search' | 'collections' }>()
+const scope = computed(() => props.scope ?? (route.meta.merchScope === 'search' ? 'search' : 'collections'))
+const inSearch = computed(() => scope.value === 'search')
+const pinCount = computed(() => (inSearch.value ? store.searchPinList.length : store.pinningRuleList.length))
+const ruleCount = computed(() => (inSearch.value ? store.searchRuleList.length : store.merchRuleList.length))
+const promoCount = computed(() => store.promoCardList.filter((card) => card.scope === scope.value).length)
+
+const TAB_KEYS = ['pinning', 'rules', 'promo'] as const
+type TabKey = (typeof TAB_KEYS)[number]
+// The tab is in the address (`?tab=`), so a link can open one and each scope starts on its first.
+const activeTab = computed<string>({
+  get: () => TAB_KEYS.find((key) => key === route.query.tab) ?? 'pinning',
+  set: (tab) => router.replace({ query: { ...route.query, tab } }),
+})
 const tabs = computed(() => [
-  { label: 'Pinning', key: 'pinning', count: store.pinningRuleList.length },
-  { label: 'Merchandising rules', key: 'rules', count: store.merchRuleList.length },
-  // "Coming soon", so a store with its own data does not offer it.
-  ...(store.ownData ? [] : [{ label: 'Promo cards', key: 'promo' }]),
+  { label: 'Pinning', key: 'pinning', count: pinCount.value },
+  { label: 'Merchandising rules', key: 'rules', count: ruleCount.value },
+  { label: 'Promo cards', key: 'promo', count: promoCount.value },
 ])
+
+/* ── Add new rule ─────────────────────────────────────────────── */
+const ADD_ITEMS = [
+  { key: 'pinning', title: 'Pinning rule', icon: 'pin' },
+  { key: 'rules', title: 'Merchandising rule', icon: 'sliders-horizontal' },
+  { key: 'promo', title: 'Promo card', icon: 'tags' },
+]
+const searchPinning = ref<InstanceType<typeof SearchPinning> | null>(null)
+const searchRules = ref<InstanceType<typeof SearchRules> | null>(null)
+const promoCards = ref<InstanceType<typeof MerchPromoCards> | null>(null)
+
+/** A collection's pinning and rules have their own pages; the rest is made on its tab. */
+async function add(key: string) {
+  if (!inSearch.value && key === 'pinning') return router.push(pinningRoute('new'))
+  if (!inSearch.value && key === 'rules') return router.push(ruleRoute('new'))
+  // The tab is in the address: its list is on the page once the navigation has finished.
+  await router.replace({ query: { ...route.query, tab: key } })
+  await nextTick()
+  const tab: Record<TabKey, { create: () => void } | null> = { pinning: searchPinning.value, rules: searchRules.value, promo: promoCards.value }
+  tab[key as TabKey]?.create()
+}
 
 function collectionName(id: string) {
   return store.collectionList.find((c) => c.id === id)?.name ?? id
@@ -110,39 +152,22 @@ function performConfirm() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Default Merchandising"
-      :subtitle="`${store.pinningRuleList.length} pinning rules · ${store.merchRuleList.length} merchandising rules · ${store.activeStore.domain}`"
+      :subtitle="`${pinCount} pinning rules · ${ruleCount} merchandising rules · ${inSearch ? 'search results on' : 'collections on'} ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-menu location="bottom end">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              color="primary"
-              variant="flat"
-              class="text-none"
-              prepend-icon="plus"
-              append-icon="chevron-down"
-            >
-              Add new rule
-            </v-btn>
-          </template>
-          <v-list role="menu" aria-label="Add new rule">
-            <MpMenuItem icon="pin" title="Pinning rule" @click="router.push(pinningRoute('new'))" />
-            <MpMenuItem icon="sliders-horizontal" title="Merchandising rule" @click="router.push(ruleRoute('new'))" />
-            <template v-if="!store.ownData">
-              <v-divider class="my-1" />
-              <MpMenuItem icon="tags" title="Promo card" subtitle="Not available yet" disabled />
-            </template>
-          </v-list>
-        </v-menu>
+        <MpSplitButton label="Add new rule" icon="plus" emphasis="prominent" :items="ADD_ITEMS" @select="add" />
       </template>
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Default merchandising sections" />
       </template>
     </MpPageHeader>
 
+    <!-- Search: each tab is that list's own page, without its header -->
+    <SearchPinning v-if="inSearch && activeTab === 'pinning'" ref="searchPinning" embedded />
+    <SearchRules v-else-if="inSearch && activeTab === 'rules'" ref="searchRules" embedded />
+
     <!-- Pinning tab -->
-    <v-card v-if="activeTab === 'pinning'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
+    <v-card v-else-if="activeTab === 'pinning'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <v-data-table
         :headers="pinningHeaders"
         :items="pinningRows"
@@ -228,14 +253,8 @@ function performConfirm() {
       </v-data-table>
     </v-card>
 
-    <!-- Promo cards tab -->
-    <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
-      <MpEmptyState
-        icon="tags"
-        title="Promo cards are not available yet"
-        description="Create promotional messages within the product grid to highlight offers and drive users to key pages."
-      />
-    </v-card>
+    <!-- Promo cards tab (both scopes) -->
+    <MerchPromoCards v-else ref="promoCards" embedded :scope="scope" />
 
     <!-- Confirm dialog -->
     <MpConfirmDialog

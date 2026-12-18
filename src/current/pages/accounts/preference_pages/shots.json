@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "preference-management",
+    "path": "/current/accounts/2002172/preference_pages",
+    "states": {
+      "editor-type-select": [".cur-filter >> nth=0"],
+      "page-type-select": [".cur-filter >> nth=1"],
+      "new-page-dialog": ["button:has-text('New Page')"]
+    }
+  }
+]

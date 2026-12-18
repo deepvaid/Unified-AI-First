@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "lead-ads",
+    "path": "/current/accounts/2002172/social_leads",
+    "states": {
+      "row-menu": ["button[aria-label^='Lead ad actions']"]
+    }
+  }
+]

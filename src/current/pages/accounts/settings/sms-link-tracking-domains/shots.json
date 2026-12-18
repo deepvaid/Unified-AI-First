@@ -1,0 +1,2 @@
+[{ "slug": "settings-sms-link-tracking-domains", "path": "/current/accounts/2002172/settings/sms-link-tracking-domains",
+   "states": { "new-domain": ["a:has-text('New Domain'), button:has-text('New Domain')"] } }]

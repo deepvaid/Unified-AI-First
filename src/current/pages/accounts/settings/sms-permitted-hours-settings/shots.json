@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "settings-permitted-sms-hours",
+    "path": "/current/accounts/2002172/settings/sms-permitted-hours-settings",
+    "states": {
+      "start-time": [".v-select:has-text('Start Time')"]
+    }
+  }
+]

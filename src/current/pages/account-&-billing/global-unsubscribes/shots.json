@@ -1,0 +1,5 @@
+[{ "slug": "settings-global-suppression-lists--manage", "path": "/current/account-&-billing/global-unsubscribes",
+   "states": {
+     "manage-add-dialog": ["button:has-text('Add New')"],
+     "manage-row-menu": ["button[aria-label^='Unsubscriber actions']"]
+   } }]

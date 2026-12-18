@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const links = useServiceLinks()
 const tickets = useTicketsStore()
 const commerce = useCommerceStore()
 const toast = useToast()
@@ -85,7 +87,7 @@ async function back() {
 
 const commerceRoute = computed(() =>
   order.value
-    ? { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.value.id) } }
+    ? links.order(route.params.accountId as string, String(order.value.id))
     : undefined,
 )
 const recentActivity = computed(() => (order.value ? [...order.value.timeline].reverse().slice(0, 3) : []))

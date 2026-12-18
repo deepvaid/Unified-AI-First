@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "product-editor",
+    "path": "/current/commerce/2002172/products/7004",
+    "states": {
+      "2": ["text=\"Variants\""],
+      "3": ["text=\"Stock\""],
+      "4": ["text=\"Edit to add more custom fields to this product\""],
+      "organise-dialog": ["button[aria-label='Edit organisation']"],
+      "custom-fields": ["button[aria-label='Edit custom fields']"],
+      "sales-channels": ["button[aria-label='Edit sales channels']"],
+      "attributes": ["button[aria-label='Edit attributes']"],
+      "images": ["button:has-text('Edit')"]
+    }
+  }
+]

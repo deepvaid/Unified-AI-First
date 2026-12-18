@@ -1,0 +1,95 @@
+[
+  {
+    "slug": "store-admin",
+    "path": "/current/commerce/2002172/stores/3/themes",
+    "states": {
+      "row-menu": [
+        "tbody button[aria-haspopup='menu']"
+      ],
+      "switch-store": [
+        ".mp-section-rail button:visible"
+      ]
+    }
+  },
+  {
+    "slug": "store-admin--pages",
+    "path": "/current/commerce/2002172/stores/3/pages"
+  },
+  {
+    "slug": "store-admin--new-page",
+    "path": "/current/commerce/2002172/stores/3/pages/new"
+  },
+  {
+    "slug": "store-admin--blogs",
+    "path": "/current/commerce/2002172/stores/3/blogs"
+  },
+  {
+    "slug": "store-admin--policies",
+    "path": "/current/commerce/2002172/stores/3/policies"
+  },
+  {
+    "slug": "store-admin--navigation",
+    "path": "/current/commerce/2002172/stores/3/navigation"
+  },
+  {
+    "slug": "store-admin--edit-navigation",
+    "path": "/current/commerce/2002172/stores/3/navigation/footer-main-menu",
+    "states": {
+      "item": [
+        "button:has-text('Privacy Policy')"
+      ]
+    }
+  },
+  {
+    "slug": "store-admin--campaigns",
+    "path": "/current/commerce/2002172/stores/3/campaigns"
+  },
+  {
+    "slug": "store-admin--new-campaign",
+    "path": "/current/commerce/2002172/stores/3/campaigns/new"
+  },
+  {
+    "slug": "store-admin--page-templates",
+    "path": "/current/commerce/2002172/stores/3/campaigns/templates"
+  },
+  {
+    "slug": "store-admin--assets",
+    "path": "/current/commerce/2002172/stores/6/assets"
+  },
+  {
+    "slug": "store-admin--integrations",
+    "path": "/current/commerce/2002172/stores/3/integrations"
+  },
+  {
+    "slug": "store-admin--google-analytics",
+    "path": "/current/commerce/2002172/stores/3/integrations/google-analytics"
+  },
+  {
+    "slug": "store-admin--settings",
+    "path": "/current/commerce/2002172/stores/3/settings"
+  },
+  {
+    "slug": "store-admin--general",
+    "path": "/current/commerce/2002172/stores/3/settings/general"
+  },
+  {
+    "slug": "store-admin--website-configuration",
+    "path": "/current/commerce/2002172/stores/3/settings/website-configuration"
+  },
+  {
+    "slug": "store-admin--abandoned-cart",
+    "path": "/current/commerce/2002172/stores/3/settings/abandoned-cart/settings"
+  },
+  {
+    "slug": "store-admin--payments",
+    "path": "/current/commerce/2002172/stores/3/settings/payments/gateway"
+  },
+  {
+    "slug": "store-admin--manual-payments",
+    "path": "/current/commerce/2002172/stores/3/settings/payments/manual"
+  },
+  {
+    "slug": "store-admin--email-templates",
+    "path": "/current/commerce/2002172/stores/3/settings/email-templates"
+  }
+]

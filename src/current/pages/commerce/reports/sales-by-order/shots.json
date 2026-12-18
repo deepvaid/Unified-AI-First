@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "sales-by-order",
+    "path": "/current/commerce/2002172/reports/sales-by-order",
+    "states": {
+      "date-range": ["button:has-text('16 Jun')"],
+      "columns": ["button:has-text('Columns:')"],
+      "filters": ["button:has-text('Filter')"],
+      "filter-by-options": ["button:has-text('Filter')", ".v-select:has-text('Filter By') .v-field"]
+    }
+  }
+]

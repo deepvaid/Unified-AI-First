@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -24,7 +25,8 @@ const toast = useToast()
 const settings = useServiceSettingsStore()
 const tickets = useTicketsStore()
 const accountId = computed(() => route.params.accountId as string)
-const usersRoute = computed(() => ({ name: 'SettingsUsersPermissions', params: { accountId: accountId.value } }))
+const links = useServiceLinks()
+const usersRoute = computed(() => links.users(accountId.value))
 
 const openCount = (name: string) =>
   tickets.visibleTickets.filter(t => t.assignee === name && t.status !== 'Closed').length

@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "campaign-reports",
+    "path": "/current/accounts/2002172/reports",
+    "states": {
+      "date-picker": ["input[aria-label='Start Date']"]
+    }
+  }
+]

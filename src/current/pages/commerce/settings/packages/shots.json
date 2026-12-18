@@ -1,0 +1,5 @@
+[{ "slug": "settings-packages", "path": "/current/commerce/2002172/settings/packages",
+   "states": {
+     "row-menu": ["button[aria-label^='Package actions']"],
+     "new-dialog": ["button:has-text('New Package')"]
+   } }]

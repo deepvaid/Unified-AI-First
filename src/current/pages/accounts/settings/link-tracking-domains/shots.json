@@ -1,0 +1,2 @@
+[{ "slug": "settings-link-tracking-domains", "path": "/current/accounts/2002172/settings/link-tracking-domains",
+   "states": { "row-menu": ["button[aria-label^='Domain actions']"], "new-domain": ["a:has-text('New Domain'), button:has-text('New Domain')"] } }]
