@@ -14,14 +14,15 @@ import CurPage from '../../../kit/CurPage.vue'
 import CurTable from '../../../kit/CurTable.vue'
 import { useCurFolders } from '../../../kit/folders'
 import { cur } from '../../../paths'
-import { STATUS_OPTIONS, journeyRows, matches, type JourneyRow, type StatusOption } from './data'
+import { STATUS_OPTIONS, matches, type StatusOption } from './data'
+import { journeysFor, type Journey } from './visit'
 
 const route = useRoute()
 const accountId = String(route.params.accountId)
 
 const status = ref<StatusOption>('All')
-const rows = ref<JourneyRow[]>(journeyRows.map((row) => ({ ...row })))
-const byStatus = computed(() => rows.value.filter((row) => matches(row, status.value)))
+const { rows, duplicate } = journeysFor(accountId)
+const byStatus = computed(() => rows.filter((row) => matches(row, status.value)))
 const folders = useCurFolders('journeys', () => byStatus.value)
 
 const headers = [
@@ -35,11 +36,9 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
 
-function remove(row: JourneyRow) {
-  rows.value = rows.value.filter((r) => r.id !== row.id)
-}
-function duplicate(row: JourneyRow) {
-  rows.value = [...rows.value, { ...row, id: Math.max(...rows.value.map((r) => r.id)) + 1, name: `${row.name} (copy)` }]
+function remove(row: Journey) {
+  const index = rows.findIndex(r => r.id === row.id)
+  if (index >= 0) rows.splice(index, 1)
 }
 </script>
 
@@ -62,12 +61,12 @@ function duplicate(row: JourneyRow) {
       </template>
       <template #item.name="{ item }">
         <div>
-          <div class="font-weight-medium">{{ item.name }}</div>
+          <router-link class="mp-link font-weight-medium" :to="cur(`/accounts/${accountId}/journeys/${item.id}/builder`)">{{ item.name }}</router-link>
           <div class="text-caption text-medium-emphasis">{{ folders.folderName(item) }}</div>
         </div>
       </template>
       <template #item.enabled="{ item }">
-        <v-switch v-model="item.enabled" :aria-label="`Journey status: ${item.name}`" hide-details />
+        <v-switch v-model="item.enabled" :aria-label="`Journey status: ${item.name}`" hide-details @update:model-value="enabled => { if (enabled) item.draft = false }" />
       </template>
       <template #item.actions="{ item }">
         <div class="d-flex align-center justify-end ga-1">

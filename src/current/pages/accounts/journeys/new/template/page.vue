@@ -14,13 +14,16 @@ import JourneySettingsForm from '../JourneySettingsForm.vue'
 import TemplateFlow from '../TemplateFlow.vue'
 import { blankSettings, templateNamed } from '../data'
 import { FLOWS } from '../flows'
-import { journeyTitle } from '../picked'
+import { takeJourney } from '../picked'
+import { journeysFor } from '../../visit'
+import type { JourneyGraph } from '../../[journeyId]/builder/data'
 import TemplateSetup from './TemplateSetup.vue'
 import { TEMPLATE_SETUP } from './data'
 
 const route = useRoute()
 const router = useRouter()
-const listPath = cur(`/accounts/${String(route.params.accountId)}/journeys`)
+const accountId = String(route.params.accountId)
+const listPath = cur(`/accounts/${accountId}/journeys`)
 const selectionPath = `${listPath}/new`
 const crumbs = [
   { title: 'My Journeys', to: listPath },
@@ -28,7 +31,7 @@ const crumbs = [
   { title: 'Journey Templates' },
 ]
 
-const template = templateNamed(journeyTitle.value)
+const template = templateNamed(takeJourney(accountId))
 if (!template) void router.replace(selectionPath)
 
 /** Live's stepper shows the two numbers and no labels. */
@@ -36,6 +39,11 @@ const STEPS = ['', '']
 const step = ref(1)
 const settings = ref(blankSettings())
 const settingsValid = ref<boolean | null>(null)
+
+function finish(graph: JourneyGraph) {
+  const id = journeysFor(accountId).create(settings.value, graph)
+  void router.push(`${listPath}/${id}/builder`)
+}
 
 const title = computed(() => `${step.value === 1 ? 'Settings' : 'Setup'} for ${template?.title} Journey`)
 const subtitle = computed(() => (step.value === 1 ? 'Enter the details of your Journey.' : TEMPLATE_SETUP[template?.slug ?? '']?.description))
@@ -62,7 +70,7 @@ watch(step, () => window.scrollTo({ top: 0 }))
     </div>
 
     <div v-show="step === 2" class="cur-template-wizard__column">
-      <TemplateSetup :slug="template.slug" @back="step = 1" />
+      <TemplateSetup :slug="template.slug" @back="step = 1" @finish="finish" />
     </div>
   </CurPage>
 </template>
@@ -77,6 +85,6 @@ watch(step, () => window.scrollTo({ top: 0 }))
 
 /* Live's thumbnail of the flow, beside the title. */
 .cur-template-wizard__flow {
-  width: calc(var(--mp-space-80) * 5);
+  width: min(100%, calc(var(--mp-space-80) * 5));
 }
 </style>

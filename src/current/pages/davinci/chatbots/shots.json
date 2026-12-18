@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "chatbots--davinci",
+    "path": "/current/davinci/chatbots",
+    "states": {
+      "filter": [".cur-bot-filter .v-field"],
+      "actions": ["button[aria-label^='Chatbot actions']"]
+    }
+  }
+]
