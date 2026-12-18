@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trade-company-admin-credit',
+    date: '2026-12-18',
+    title: 'Manage buyers and credit by location',
+    body: 'Set a credit limit and payment terms for each shop, then record invoice payments in B2B. One company admin can add buyers and look up orders by PO across every location.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'current-davinci-sidebar',
     date: '2026-12-18',
     title: 'Work beside DaVinci Co-pilot',

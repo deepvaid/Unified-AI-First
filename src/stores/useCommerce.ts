@@ -1923,6 +1923,20 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   /** The store's orders of an account are gone (a payments reset): so is what was done to their fulfillments. */
+  function resetTradeOrders(channelId: string, accountId: string, ids: number[]): boolean {
+    const removed = new Set([...ids, ...orders.value.filter(o => o.channelId === channelId && o.companyId).map(o => o.id)])
+    const progress = progressSlot.load() ?? progressByOrder.value
+    const kept = { ...progress }
+    for (const id of removed) delete kept[accountId + ':' + id]
+    if (Object.keys(kept).length !== Object.keys(progress).length && !progressSlot.save(kept)) return false
+    progressByOrder.value = kept
+    for (const id of removed) clearPaymentSummary(id)
+    orders.value = orders.value.filter(o => !removed.has(o.id))
+    fulfillments.value = fulfillments.value.filter(f => !removed.has(f.orderId))
+    seedTradeOrders(channelId)
+    return true
+  }
+
   function forgetCheckoutFulfillments(accountId: string): void {
     progressByOrder.value = Object.fromEntries(Object.entries(progressByOrder.value).filter(([key]) => !key.startsWith(`${accountId}:`)))
   }
@@ -2245,7 +2259,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     adjustStock, transferStock, inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
-    applyPaymentSummary, clearPaymentSummary, createCheckoutOrder,
+    applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref } from 'vue'
+import { isolateStorage, overlayDocs } from '@/stories/decorators'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import TradePaymentDrawer from './TradePaymentDrawer.vue'
 
@@ -7,7 +8,8 @@ const meta = {
   title: 'Product/B2B/TradePaymentDrawer',
   component: TradePaymentDrawer,
   tags: ['autodocs'],
-  parameters: { docs: { description: { component: '### Overview\nRecord a full payment against an overdue sample invoice. A paid invoice shows its receipt.' } } },
+  decorators: [isolateStorage],
+  parameters: { docs: { ...overlayDocs().docs, description: { component: '### Overview\nRecord a full payment against an overdue sample invoice. A paid invoice shows its receipt.' } } },
 } satisfies Meta<typeof TradePaymentDrawer>
 export default meta
 type Story = StoryObj<typeof meta>

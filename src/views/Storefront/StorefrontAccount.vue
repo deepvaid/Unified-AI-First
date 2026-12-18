@@ -200,7 +200,7 @@ watch(mine, (list) => {
       <section v-if="application || buyer" class="sf-acct__section" aria-labelledby="sf-acct-trade">
         <h2 id="sf-acct-trade" class="sf-acct__section-title">Trade account</h2>
         <div v-if="buyer" class="d-flex flex-column align-start ga-2">
-          <strong>{{ buyer.company.name }}</strong>
+          <strong v-if="!buyer.application || buyer.company.parentId">{{ buyer.company.name }}</strong>
           <StorefrontAnchor v-if="buyer.isCompanyAdmin" href="/account/company" class="sf-button sf-button--secondary">Company</StorefrontAnchor>
           <p v-else>{{ admin ? 'Company admin · ' + admin.name : 'Contact the store for help until a company admin is appointed.' }}</p>
           <StorefrontAnchor v-if="!buyer.application" href="/quick-order">Quick order</StorefrontAnchor>

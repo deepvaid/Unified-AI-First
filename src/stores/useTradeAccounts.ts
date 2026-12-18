@@ -72,7 +72,6 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     applications.value = replaceStoreRows(applications.value, (app) => app.channelId === channelId, list.filter((app) => app.channelId === channelId))
   }
 
-  // `null` from another tab: it restored the store or applied a theme, so seed it again.
   // ── Companies ────────────────────────────────────────────────────────────
 
   const records = ref<Record<string, CompanyRecords>>({})
@@ -145,6 +144,8 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   }
 
   function setTerms(company: Company, terms: TradeTerms): void {
+    if (terms.creditLimit !== null && (terms.creditLimit < 0 || !Number.isSafeInteger(terms.creditLimit)
+      || !Number.isSafeInteger(terms.creditLimit * 100))) return
     records.value[company.channelId]!.terms[company.id] = { ...terms }
     activity(company, 'Updated credit and payment terms')
   }
@@ -428,9 +429,6 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const channel = demoChannel(channelId)
     if (!channel) return
     attachStore(channel)
-    keptCompanies.clear(channelId)
-    records.value[channelId] = seededCompanies(channelId)
-    keptCompanies.adopt(channelId)
     keptApplications.clear(channelId)
     setStoreApplications(channelId, seededApplications(channelId))
     keptApplications.adopt(channelId)
@@ -455,5 +453,10 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,
     submit, reply, withdraw, approve, reject, requestInfo, reopen, revoke, assign, addNote,
     attachDemo, reseedDemo, restoreDemoHistory,
+    restoreCompanyHistory(channelId: string) {
+      keptCompanies.clear(channelId)
+      records.value[channelId] = seededCompanies(channelId)
+      keptCompanies.adopt(channelId)
+    },
   }
 })

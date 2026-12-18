@@ -1,5 +1,4 @@
 import { termsLabels, canCharge, type companyCredit } from '../b2b/invoices.ts'
-import { subtract } from './money.ts'
 /**
  * What a shopper sees of a store's payment setup — the one derivation behind the
  * storefront's product page, cart, footer and checkout. A store offers every
@@ -12,7 +11,7 @@ import { subtract } from './money.ts'
  *
  * Pure module — relative `.ts` imports only (see money.ts).
  */
-import { formatMoney, money } from './money.ts'
+import { formatMoney, money, subtract } from './money.ts'
 import type { Money } from './money.ts'
 import { PAY_BUTTON_LABELS, defaultCheckoutSettings } from './model.ts'
 import type { MaropayAccountState, MaropayProvider, MethodCategory, PayButtonLabel, Payment, PaymentMethodCatalogEntry, ShopperFlow, StoreBinding } from './model.ts'

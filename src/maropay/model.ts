@@ -803,6 +803,7 @@ export interface MaropayAccountState {
   movements: BalanceMovement[]
   tasks: ActionTask[]
   sessions: CheckoutSession[]
+  tradeResets?: Record<string, string>
   history: HistoryEntry[]
   milestones: { firstPaymentId: string | null; firstPayoutId: string | null; dismissed: Array<'first_payment' | 'first_payout'> }
   /** Methods a newly linked store starts with (Settings › Payment methods). */

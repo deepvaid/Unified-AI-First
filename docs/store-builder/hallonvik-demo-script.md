@@ -104,3 +104,11 @@ Candy wholesalers have asked about these. None is part of this demo; if asked, s
 - **The store looks like Torqline or Vitaheal:** another theme is applied. Restore the store.
 - **The Hallonvik card in the theme library has no picture:** its thumbnail has not been captured yet
   (`npm run themes:thumbnails -- --only=hallonvik`).
+
+## Company credit at Saltwater Sweets
+
+Open Hallonvik signed out to show that prices are restricted. Sign in with **clara.holm@example.com** and any six digits.
+Under **Your account → Company**, show Elsa Norberg and the $2,400 available against a $3,000 Net 30 limit.
+Open **Company orders** and select #68001 to see the $600 invoice. In the merchant tab filter **B2B → Invoices** by Saltwater Sweets and record payment.
+Check that Clara sees Paid and the full $3,000 available. **elsa.norberg@example.com** can buy but cannot manage other buyers.
+Restoring Hallonvik returns this invoice to Open and leaves Northside’s records alone.

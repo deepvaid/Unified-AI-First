@@ -4,6 +4,8 @@ import { browserStorage } from '@/stores/demoKeep'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useChatbotStore } from '@/stores/useChatbot'
+import { useMaropayStore } from '@/stores/useMaropay'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
@@ -157,12 +159,24 @@ export const useDemoStores = defineStore('demoStores', () => {
    * the sample account's address-book changes forgotten. False when the store cannot take
    * a theme.
    */
+  const resetKey = (account: string) => 'mp.trade-reset:' + account
   function restore(channelId: string): boolean {
     const channel = channelOf(channelId)
     if (!channel || !canApplyTheme(channel)) return false
+    if (!useMaropayStore().resetStoreTrade(channelId)) return false
+    useTradeAccountsStore().restoreCompanyHistory(channelId)
     clearInstalled(channelId, browserStorage())
     reseed(channelId)
     restoreHistory(channelId)
+    // Also notify tabs with only draft or sample orders and no installed theme record.
+    const storage = browserStorage()
+    const key = resetKey(useAccountsStore().activeId)
+    try {
+      storage?.setItem(key, channelId)
+      storage?.removeItem(key)
+    } catch {
+      return false
+    }
     markSeeded(channel)
     useStorefrontCartStore().storeChanged(channelId)
     useStorefrontVehicleStore().clearVehicle(channelId)
@@ -349,6 +363,10 @@ export const useDemoStores = defineStore('demoStores', () => {
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
       // Another tab made or deleted a store: the list follows, and a new store comes in.
+      if (event.key === resetKey(useAccountsStore().activeId) && event.newValue && channelOf(event.newValue)) {
+        useCommerceStore().resetTradeOrders(event.newValue, useAccountsStore().activeId, [])
+        return
+      }
       if (event.key === CREATED_STORES_KEY) {
         const listed = new Set(readCreatedStores(browserStorage()).map((channel) => channel.id))
         // A deleted store empties here too before it leaves the list, or its products would linger until a reload.

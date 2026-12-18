@@ -1,3 +1,4 @@
+import { resetTradeJournal } from '@/b2b/restore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { canCharge, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
@@ -117,7 +118,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   const lastError = ref<MaropayError | null>(null)
   const stepUp = ref<{ challenge: StepUpChallenge | null; token: StepUpToken | null }>({ challenge: null, token: null })
 
-  if (typeof window !== 'undefined') window.setInterval(() => { now.value = Date.now() }, 60_000)
+  if (typeof window !== 'undefined') window.setInterval?.(() => { now.value = Date.now() }, 60_000)
 
   // ── Persistence ─────────────────────────────────────────────────────
 
@@ -130,7 +131,17 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
+  // A tab may resume after a restore before it has received the storage event.
+  // Never write its old checkout graph back over a newer store reset.
+  function staleJournal(): boolean {
+    const stored = readStored(state.value.accountId)
+    if (!stored?.tradeResets || !Object.entries(stored.tradeResets).some(([id, stamp]) => state.value.tradeResets?.[id] !== stamp)) return false
+    adoptJournal(stored)
+    return true
+  }
+
   function persist(): boolean {
+    if (staleJournal()) return false
     state.value.updatedAt = new Date(now.value).toISOString()
     hasExplicitState.value = true
     if (typeof window === 'undefined') return true
@@ -247,6 +258,33 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   watch(() => accounts.activeId, (id) => activateAccount(id), { immediate: true, flush: 'sync' })
 
+  function adoptJournal(stored: MaropayAccountState) {
+    const surviving = new Set(stored.sessions.map(s => s.id))
+    for (const s of state.value.sessions) {
+      if (s.order && !surviving.has(s.id)) commerce.clearPaymentSummary(s.order.id)
+    }
+    state.value = stored
+    project()
+  }
+
+  function resetStoreTrade(channelId: string): boolean {
+    const accountId = state.value.accountId
+    const next = readStored(accountId) ?? JSON.parse(JSON.stringify(state.value)) as MaropayAccountState
+    const before = next.sessions.length
+    const ids = resetTradeJournal(next, channelId)
+    if (!commerce.resetTradeOrders(channelId, accountId, ids)) return false
+    if (before === next.sessions.length) return true
+    next.tradeResets = { ...next.tradeResets, [channelId]: crypto.randomUUID() }
+    try {
+      window.localStorage.setItem(storageKey(accountId), JSON.stringify(next))
+    } catch {
+      project()
+      return false
+    }
+    adoptJournal(next)
+    return true
+  }
+
   // Another tab took or changed a payment (the storefront, beside an open admin):
   // follow it, so its order is here without a reload. A removed record is a reset.
   if (typeof window !== 'undefined') {
@@ -257,8 +295,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       if (!stored) unproject()
       hasExplicitState.value = stored !== null
       now.value = Date.now()
-      state.value = stored ?? emptyState(accountId, now.value)
-      project()
+      adoptJournal(stored ?? emptyState(accountId, now.value))
     })
   }
 
@@ -277,6 +314,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   /** Runs an operation; on success applies side effects and saves, on failure keeps the error for the UI. */
   function run<T>(op: (e: AdapterEnv) => Result<T>, after?: (value: T) => void): Result<T> {
+    if (staleJournal()) return fail('stale_state', 'The demo store was restored. Try again.')
     const result = op(env())
     if (result.ok) {
       lastError.value = null
@@ -684,7 +722,12 @@ export const useMaropayStore = defineStore('maropay', () => {
       }
     }
     const hadFirst = state.value.milestones.firstPaymentId !== null
-    return run(e => adapter.confirmCheckoutSession(state.value, sessionId, e), step => {
+    if (session?.methodId === 'on_account') {
+      if (staleJournal()) return fail('stale_state', 'The demo store was restored. Try again.')
+      const prior = JSON.stringify(state.value)
+      const result = adapter.confirmCheckoutSession(state.value, sessionId, env())
+      if (!result.ok) return result
+      const step = result.value
       const s = step.session
       if (step.createdOrder && s.companyId && s.accountTerms && s.methodId === 'on_account') {
         s.invoice = issueInvoice(trade.invoices, {
@@ -692,8 +735,16 @@ export const useMaropayStore = defineStore('maropay', () => {
           issued: step.createdOrder.date, orderId: step.createdOrder.id, orderNumber: step.createdOrder.orderNumber,
         })
       }
+      // The session is the recovery record. Do not change credit or show an order
+      // until its invoice is durable, even if the browser is out of storage.
+      if (!persist()) {
+        state.value = readStored(state.value.accountId) ?? JSON.parse(prior)
+        return fail('stale_state', 'Could not save this order. Check browser storage and try again.')
+      }
       applyCheckoutStep(step, hadFirst)
-    })
+      return result
+    }
+    return run(e => adapter.confirmCheckoutSession(state.value, sessionId, e), step => applyCheckoutStep(step, hadFirst))
   }
 
   // One account owns the payment journal and the shared order counter. Read it inside
@@ -703,8 +754,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       trade.refreshTrade(channelId)
       const stored = readStored(state.value.accountId)
       if (stored) {
-        state.value = stored
-        project()
+        adoptJournal(stored)
       }
       return action()
     }
@@ -913,7 +963,8 @@ export const useMaropayStore = defineStore('maropay', () => {
     stepUp.value = { challenge: null, token: null }
     lastError.value = null
     Object.assign(failures, adapter.defaultFailures())
-    state.value = buildScenario(key, scenarioContext())
+    const tradeResets = state.value.tradeResets
+    state.value = { ...buildScenario(key, scenarioContext()), tradeResets }
     persist()
     project()
     for (const task of openTasks.value) notifyTask(task)
@@ -980,7 +1031,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     // account settings
     requestBusinessChange, simulateBusinessChangeOutcome, updatePublicDetails, closeAccount,
     // checkout and payments
-    startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
+    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
     // payouts
     runPayout, markPayoutPaid, failPayout, retryPayout, requestStepUp, confirmStepUp, updateBankAccount,
     // disputes

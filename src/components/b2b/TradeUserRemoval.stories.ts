@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref } from 'vue'
+import { isolateStorage, overlayDocs } from '@/stories/decorators'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import TradeUserRemoval from './TradeUserRemoval.vue'
 
@@ -7,7 +8,8 @@ const meta = {
   title: 'Product/B2B/TradeUserRemoval',
   component: TradeUserRemoval,
   tags: ['autodocs'],
-  parameters: { docs: { description: { component: '### Overview\nRevoke a Northside admin with a replacement or leave the appointment vacant. A buyer only needs confirmation.' } } },
+  decorators: [isolateStorage],
+  parameters: { docs: { ...overlayDocs().docs, description: { component: '### Overview\nRevoke a Northside admin with a replacement or leave the appointment vacant. A buyer only needs confirmation.' } } },
 } satisfies Meta<typeof TradeUserRemoval>
 export default meta
 type Story = StoryObj<typeof meta>

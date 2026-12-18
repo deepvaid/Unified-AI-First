@@ -4,7 +4,6 @@ import { invoiceStatus } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
-const selectedInvoice = ref<Invoice>()
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
@@ -39,6 +38,7 @@ const router = useRouter()
 const store = useCommerceStore()
 
 const accountId = computed(() => route.params.accountId as string)
+const selectedInvoice = ref<Invoice>()
 const tradeAccounts = useTradeAccountsStore()
 const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
 const order = computed(() => store.getOrderById(Number(route.params.orderId)))

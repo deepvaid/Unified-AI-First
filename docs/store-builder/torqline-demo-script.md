@@ -106,3 +106,14 @@ These are not part of this demo. If asked, say so.
 - **No search icon on the store:** Merchandise Cloud was disconnected. Restore the store, or
   connect it again in Merchandising.
 - **A part says Check fit:** no vehicle is chosen. Press **Select vehicle** in the header.
+
+## Company accounts and invoices
+
+Use separate tabs for the merchant, Nina and Sam in the same browser. Demo sign-in accepts any six digits.
+
+1. Open **Commerce → B2B → Companies → Northside Tire & Brake**. Show the two shops and the parent’s $10,000 limit. The $960 overdue invoice leaves $9,040 available. Record the full amount and show $10,000 available again.
+2. Open **Add sub-company** to show the editable tax ID. A new shop starts with the parent’s group and Net 30. Set its own credit limit before buying on account.
+3. On Torqline, sign in as **nina.kowalski@example.com**. Open **Your account → Company**, choose **Add user** and give Sam Patel, **sam.patel@example.com**, access at Northside Dublin.
+4. Sign in as Sam in the third tab. In Quick order add ten front ceramic brake pads. At $48.74 each, the $487.40 order clears the $300 minimum. Enter **DUB-SAM-18** and select **Pay on account (Net 30)**. To show a shortfall, first lower Dublin’s limit to $400 in the merchant tab, then restore it to $5,000.
+5. Nina can find the order by PO under **Company orders**. The merchant can open it from **B2B → Invoices** and record payment. Dublin’s available credit returns to $5,000. Nina can remove Sam and still see the order.
+6. In the merchant tab choose **Torqline → Settings → Restore original store**. This resets B2B activity for Torqline and keeps retail orders.

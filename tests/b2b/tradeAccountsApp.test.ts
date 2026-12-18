@@ -338,6 +338,11 @@ test('a draft order raised on a demo store becomes that store\'s order, tagged W
   // Once access is revoked, a new draft for them is an ordinary order.
   app.trade.revoke(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id)
   assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Vitaheal (demo)'), ['Vitaheal (demo)', 'web_store', VH, []])
+  const ownOrders = () => commerce.orders.filter(o => o.channelId === VH && o.customer.email.toLowerCase() === VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(ownOrders().filter(o => o.companyId).length, 1)
+  assert.ok(app.demoStores.restore(VH))
+  assert.equal(ownOrders().filter(o => o.companyId).length, 0)
+  assert.ok(ownOrders().some(o => !o.companyId))
 })
 
 test('an approval in the admin tab makes the shopper a trade buyer in the storefront tab, at the price list\'s discount', async () => {
@@ -554,4 +559,42 @@ test('Northside keeps a single admin after handoff, vacancy and reload', async (
   assert.equal(other.adminFor(shop!), undefined)
   assert.ok(other.appoint(parent!, other.members(shop!)[0]!.id))
   assert.equal(other.adminFor(parent!)?.companyId, shop!.id)
+})
+
+test('merchant can revoke now and appoint later, then reapprove the original founder into a shop', async () => {
+  const { trade } = startApp()
+  const founder = trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!
+  const company = founder.company
+  assert.ok(trade.revoke(founder.id))
+  assert.ok(trade.reopen(founder.id))
+  assert.equal(trade.companyById(company.id)?.name, company.name)
+  assert.equal(trade.adminFor(company), undefined)
+  assert.equal(trade.addUser(company, 'Sam Webb', 'sam.webb@example.com'), undefined)
+  const sam = trade.buyerFor(VH, 'sam.webb@example.com')!
+  assert.equal(sam.isCompanyAdmin, false)
+  assert.ok(trade.appoint(company, sam.id))
+  const shop = trade.addShop(company, 'Downtown', company.address, company.taxId)!
+  assert.equal(trade.addShop(shop, 'Nested', company.address, company.taxId), undefined)
+  assert.ok(trade.approve(founder.id, { group: 'Wholesale', joinCompanyId: shop.id }))
+  assert.equal(trade.buyerFor(VH, founder.email)?.companyId, shop.id)
+  assert.equal(trade.adminFor(shop)?.id, sam.id)
+  const torqline = trade.companiesOn('torqline-demo')[0]!
+  assert.equal(trade.addUser(torqline, 'Sam Webb', sam.email), undefined)
+  assert.equal(trade.buyerFor('torqline-demo', sam.email)?.companyId, torqline.id)
+  assert.equal(trade.buyerFor(VH, sam.email)?.companyId, company.id)
+  await settle()
+  const loaded = startApp(savedBrowser()).trade
+  assert.equal(loaded.adminFor(company)?.id, sam.id)
+  assert.equal(loaded.buyerFor(VH, founder.email)?.companyId, shop.id)
+  assert.equal(loaded.companyById(company.id)?.applicationId, founder.id)
+})
+
+test('a pending application cannot duplicate a buyer added before approval', () => {
+  const { trade } = startApp()
+  const company = trade.companiesOn(VH)[0]!
+  const pending = trade.applicationsFor(VH).find(app => app.status === 'Pending')!
+  assert.equal(trade.addUser(company, 'New buyer', pending.applicant.email.toUpperCase()), undefined)
+  assert.equal(trade.approve(pending.id, { group: 'Wholesale' }), false)
+  assert.equal(trade.applicationById(pending.id)?.status, 'Pending')
+  assert.equal(trade.buyerFor(VH, pending.applicant.email)?.companyId, company.id)
 })

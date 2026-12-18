@@ -429,3 +429,16 @@ or restored elsewhere.
 | B.7 | Apply a theme, then look at the store's keys. | `<prefix>installed.v1` holds `{ blueprintId, seedVersion, appliedAt }`. Restore removes it. On Vitaheal, Restore writes it again at once, naming Vitaheal and seed 4. |
 | B.8 | Choose a vehicle and fill a cart, then paste the store's address into a new tab. | The new tab has an empty cart and no vehicle (they live in sessionStorage, per tab). |
 | B.9 | Fill the browser's storage, then change a product. | One warning toast, "Changes not kept". The app keeps working. |
+
+## B2B company administration
+
+| Check | Expected result |
+| --- | --- |
+| Open Northside, add a user and repeat the email in mixed case in another shop. | The duplicate names the original company. A buyer can have one active membership per store. |
+| Add a shop. Approve a same-tax-ID application. | Choose a location explicitly. Shops inherit group and terms and have independent credit. No nested shops. |
+| Revoke Nina on the application or company page. Choose Appoint later. | Admin required. Appoint a buyer from any Northside location. Reopen and approve Nina again. The replacement remains admin. |
+| Follow the [Torqline walkthrough](torqline-demo-script.md#company-accounts-and-invoices) in three tabs. | The PO, date, location, order total, due date and payment agree. Search by PO, open an order and go back. Filters remain. |
+| Try a colleague’s URL as a buyer, a former admin or signed out. | No other buyer’s order details appear. The current admin can still see a removed buyer’s trade order. |
+| Pay once, reload and check both invoices and orders. | The same location regains the full invoice amount once. Changing terms leaves previous due dates intact. |
+| Follow the [Hallonvik walkthrough](hallonvik-demo-script.md#company-credit-at-saltwater-sweets). | Trade-only prices and separate credit. Check keyboard operation and both storefront drawings. |
+| Apply a different theme, then restore twice in Settings. | Apply preserves purchases. Restore resets this store’s B2B activity, including orders in a second open tab. Retail purchases by the same email and other stores stay. |
