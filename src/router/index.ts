@@ -327,6 +327,7 @@ const routes: RouteRecordRaw[] = [
       // The products the shopper saved with a heart, on a store whose theme has a wishlist (Lumos); the store's 404 elsewhere.
       { path: 'wishlist', name: 'StorefrontWishlist', component: () => import('@/views/Storefront/StorefrontWishlist.vue') },
       // The shopper's own page: sign in (mocked), then their subscriptions (on a store that sells them) and orders.
+      { path: 'account/company', name: 'StorefrontCompany', component: () => import('@/views/Storefront/StorefrontCompany.vue') },
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".
       { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },

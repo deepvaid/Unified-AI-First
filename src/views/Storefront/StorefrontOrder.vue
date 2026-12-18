@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { companyOrders } from '@/b2b/accounts'
 import { invoiceStatus } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 
@@ -46,7 +47,13 @@ const email = computed(() => shopper.emailFor(channelId.value))
 const number = computed(() => orderParam(String(route.params.number ?? '')))
 const tradeAccounts = useTradeAccountsStore()
 const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
-const order = computed(() => orderOfShopper(commerce.orders, channelId.value, email.value, number.value))
+const personal = computed(() => orderOfShopper(commerce.orders, channelId.value, email.value, number.value))
+const order = computed(() => personal.value ?? companyOrders(commerce.orders, storefront.trade.buyer.value, tradeAccounts.companies)
+  .find(o => orderParam(o.orderNumber) === number.value))
+const accountHref = computed(() => {
+  if (!storefront.trade.buyer.value?.isCompanyAdmin || route.query.orders !== 'company') return '/account'
+  return '/account?' + new URLSearchParams({ orders: 'company', po: String(route.query.po ?? ''), shop: String(route.query.shop ?? '') })
+})
 const status = computed(() => (order.value ? shopperOrderStatus(order.value) : null))
 const sums = computed(() => (order.value ? orderSums(order.value) : null))
 const formatMoney = storefront.formatExact
@@ -91,7 +98,7 @@ function unitPrice(line: OrderLineItem) {
 // once, at the price this shopper is shown today (src/b2b/ordering.ts). The cart
 // page names the lines that could not be put back.
 async function orderAgain(): Promise<void> {
-  if (!order.value) return
+  if (!order.value || !personal.value) return
   const { lines, unavailable } = reorderLines(order.value, storefrontProducts(commerce.products, channelId.value))
   for (const line of lines) cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
   cart.noteUnavailable(channelId.value, unavailable)
@@ -140,7 +147,7 @@ async function signedIn(): Promise<void> {
     <nav class="sf-crumbs sf-ord__crumbs" aria-label="Breadcrumb">
       <StorefrontAnchor href="/">Home</StorefrontAnchor>
       <span aria-hidden="true">{{ crumbSeparator }}</span>
-      <StorefrontAnchor href="/account">Your account</StorefrontAnchor>
+      <StorefrontAnchor :href="accountHref">Your account</StorefrontAnchor>
       <span aria-hidden="true">{{ crumbSeparator }}</span>
       <span aria-current="page">Order #{{ number }}</span>
     </nav>
@@ -162,7 +169,7 @@ async function signedIn(): Promise<void> {
         It may have been placed with another email address.
       </p>
       <div class="sf-ord__missing-actions">
-        <StorefrontAnchor href="/account" class="sf-button">See your orders</StorefrontAnchor>
+        <StorefrontAnchor :href="accountHref" class="sf-button">See your orders</StorefrontAnchor>
         <button type="button" class="sf-button sf-button--secondary" @click="signOut">Sign in with another email</button>
       </div>
     </section>
@@ -177,7 +184,7 @@ async function signedIn(): Promise<void> {
         </div>
         <div class="sf-ord__head-side">
           <StorefrontOrderStatus :status="status" />
-          <button v-if="storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
+          <button v-if="personal && storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
         </div>
       </header>
 
@@ -243,7 +250,7 @@ async function signedIn(): Promise<void> {
         </p>
         <div class="sf-ord__help-actions">
           <StorefrontAnchor v-if="contactHref" :href="contactHref" class="sf-button sf-button--secondary">Contact us</StorefrontAnchor>
-          <StorefrontAnchor href="/account" class="sf-ord__back">
+          <StorefrontAnchor :href="accountHref" class="sf-ord__back">
             <v-icon size="16" aria-hidden="true">arrow-left</v-icon> All your orders
           </StorefrontAnchor>
         </div>

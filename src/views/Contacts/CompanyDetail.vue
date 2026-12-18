@@ -239,7 +239,7 @@ const history = computed(() => {
             <template #actions><v-btn variant="text" prepend-icon="plus" @click="open('Add sub-company')">Add sub-company</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="shop in shops" :key="shop.id" variant="divided" :title="shop.name" :to="detail(shop.id)"
-            :subtitle="shop.address.line1 + ' · ' + trade.members(shop).length + ' users'"
+            :subtitle="shop.address.line1 + ' · ' + trade.members(shop).length + (trade.members(shop).length === 1 ? ' user' : ' users')"
             :meta="formatMoney(trade.creditFor(shop).balance) + ' of ' + formatMoney(trade.creditFor(shop).limit) + ' used'" />
           <MpEmptyState v-if="!shops.length" title="No sub-companies" icon="building-2" />
         </v-card>
