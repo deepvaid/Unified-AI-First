@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useTheme } from 'vuetify'
 import { MAX_QUICK_PROMPTS, useChatbotStore } from '@/stores/useChatbot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -13,7 +14,7 @@ import type { SubscriptionKey } from '@/stores/useAccounts'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -26,6 +27,7 @@ import ChatbotSiteCrawl from '@/components/chatbot/ChatbotSiteCrawl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const route = useRoute()
+const links = useChatbotLinks()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
 const id = computed(() => Number(route.params.id))
@@ -118,7 +120,7 @@ const LOCK_DESCRIPTIONS: Partial<Record<Section, string>> = {
 }
 const lockedDescription = computed(() => LOCK_DESCRIPTIONS[section.value] ?? '')
 const salesMailto = 'mailto:sales@maropost.com?subject=Chatbot%20%E2%80%94%20plan%20upgrade'
-function viewPlans() { router.push({ name: 'Billing', params: { accountId: accountId.value } }) }
+function viewPlans() { router.push(links.plans(accountId.value)) }
 
 const savedSnapshot = ref('')
 function captureConfigSnapshot() {
@@ -142,7 +144,7 @@ const {
 
 onMounted(() => {
   if (!chatbot.value) {
-    router.replace({ name: 'ChatbotList', params: { accountId: accountId.value } })
+    router.replace(links.list(accountId.value))
     return
   }
   // Deep link: honor ?section=<key> when it is a valid, unlocked section.
@@ -257,7 +259,7 @@ function confirmRemoveSource() {
   sourceToRemove.value = null
 }
 
-function goBack() { router.push({ name: 'ChatbotList', params: { accountId: accountId.value } }) }
+function goBack() { router.push(links.list(accountId.value)) }
 
 // Publish modal
 const publishOpen = ref(false)
@@ -747,7 +749,7 @@ function restartPreview() {
                 @confirm="confirmRemoveSource"
               />
 
-              <MpFormDrawer
+              <MpDrawerWrapper
                 v-model="kbDrawer"
                 title="Knowledge base questionnaire"
                 subtitle="Answer what you can — we'll turn it into a knowledge source. You can update it later."
@@ -775,7 +777,7 @@ function restartPreview() {
                     @click="submitQuestionnaire"
                   >Create knowledge base</v-btn>
                 </template>
-              </MpFormDrawer>
+              </MpDrawerWrapper>
             </template>
 
             <!-- PRE-CHAT FORM -->

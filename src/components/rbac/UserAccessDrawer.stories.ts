@@ -57,7 +57,7 @@ grants (\`PermissionMatrix\` inside role management).
   real user resolves.
 
 ### A11y
-- **Provides:** inherits \`MpFormDrawer\`'s dialog semantics (focus trap, Escape, focus restore); the
+- **Provides:** inherits \`MpDrawerWrapper\`'s dialog semantics (focus trap, Escape, focus restore); the
   owner's shield icon carries its explanation via \`v-tooltip\` rather than being decorative; the
   status chip conveys state with icon + text, not color alone; the danger zone is set apart with a
   border (not color alone), and its buttons are explicitly labelled ("Reactivate user" /
@@ -108,7 +108,7 @@ grants (\`PermissionMatrix\` inside role management).
 export default meta
 type Story = StoryObj<typeof meta>
 
-// MpFormDrawer teleports to <body>. Each story that opens it on mount gets its own frame on the
+// MpDrawerWrapper teleports to <body>. Each story that opens it on mount gets its own frame on the
 // docs page (`overlayDocs`), so one story's drawer and play function never reach another's.
 
 /** Closed — just the trigger button, the resting state from a row's "Manage access" action. */
@@ -140,7 +140,7 @@ export const EffectivePermissionsExpanded: Story = {
   parameters: overlayDocs('760px'),
   play: async () => {
     await wait(300)
-    const toggle = Array.from(document.querySelectorAll<HTMLButtonElement>('.mp-form-drawer__body button'))
+    const toggle = Array.from(document.querySelectorAll<HTMLButtonElement>('.mp-drawer-wrapper__body button'))
       .find(btn => btn.textContent?.includes('Show effective permissions'))
     toggle?.click()
   },

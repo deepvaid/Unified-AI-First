@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -60,12 +61,9 @@ const filteredRows = computed(() => {
   )
 })
 
-const inboxRoute = (id: string, tab?: string) => ({
-  name: 'SettingsServiceInbox',
-  params: { accountId: accountId.value, inboxId: id },
-  query: tab ? { tab } : undefined,
-})
-const createRoute = computed(() => ({ name: 'SettingsServiceInboxCreate', params: { accountId: accountId.value } }))
+const links = useServiceLinks()
+const inboxRoute = (id: string, tab?: string) => links.inbox(accountId.value, id, tab)
+const createRoute = computed(() => links.inboxCreate(accountId.value))
 
 // ── Delete: tickets move to another inbox, nothing is lost ──────────────────
 const deleteTarget = ref<Inbox | null>(null)

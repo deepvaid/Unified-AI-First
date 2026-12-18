@@ -15,7 +15,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -325,7 +325,7 @@ async function copyTracking(): Promise<void> {
       </div>
     </div>
 
-    <MpFormDrawer v-model="carrierDrawer" title="Pick carrier" :subtitle="`${number} · ${order.customer.name}, ${order.shippingAddress.country}`" size="sm">
+    <MpDrawerWrapper v-model="carrierDrawer" title="Pick carrier" :subtitle="`${number} · ${order.customer.name}, ${order.shippingAddress.country}`" size="sm">
       <MpFormSection title="Label" />
       <MpFormGrid>
         <v-select
@@ -356,7 +356,7 @@ async function copyTracking(): Promise<void> {
         <v-btn variant="text" class="text-none" @click="carrierDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="tag" @click="saveCarrier">Create label</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
   </div>
 
   <MpErrorState

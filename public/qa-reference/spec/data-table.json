@@ -1,7 +1,7 @@
 {
   "key": "data-table",
   "liquidsky": [
-    "AppDataTable",
+    "MpDataTable",
     "MpVDataTable",
     "MpVDataTableServer",
     "MpVDataTableVirtual",

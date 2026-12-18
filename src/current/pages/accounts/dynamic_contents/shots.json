@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "dynamic-content",
+    "path": "/current/accounts/2002172/dynamic_contents",
+    "states": {
+      "row-menu": ["button[aria-label^='Dynamic content actions']"]
+    }
+  }
+]

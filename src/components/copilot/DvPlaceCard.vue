@@ -23,11 +23,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <v-card variant="outlined" class="dv-place-card">
+  <v-card flat border rounded="lg" class="dv-place-card">
     <div v-for="place in places" :key="place.id" class="dv-place-card__place">
       <MpListRow emphasis="prominent" :title="place.label" :subtitle="place.trail" class="dv-place-card__words">
         <template #lead>
-          <v-avatar size="32" :color="place.locked ? 'surface-variant' : 'primary'" variant="tonal">
+          <v-avatar size="32" :color="place.locked ? undefined : 'primary'" variant="tonal">
             <v-icon size="18">{{ place.locked ? 'lock' : 'compass' }}</v-icon>
           </v-avatar>
         </template>
@@ -82,9 +82,12 @@ const emit = defineEmits<{
   width: auto;
 }
 
+/* Indented by the lead (the 32px disc and the row gap), so when the buttons wrap under the words they start under
+   the text, not at the card's edge. Beside the words, the words' flex-grow takes up the difference. */
 .dv-place-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mp-space-8);
+  margin-inline-start: calc(var(--mp-space-32) + var(--mp-component-listItem-gap));
 }
 </style>

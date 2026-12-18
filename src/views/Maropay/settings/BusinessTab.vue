@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import { useToast } from '@/composables/useToast'
@@ -206,7 +206,7 @@ function savePublic(): void {
     </v-card>
   </div>
 
-  <MpFormDrawer v-model="changeOpen" title="Request a change" subtitle="Our payments partner checks it before it applies" size="sm">
+  <MpDrawerWrapper v-model="changeOpen" title="Request a change" subtitle="Our payments partner checks it before it applies" size="sm">
     <MpFormGrid>
       <v-select
         v-model="change.field"
@@ -230,9 +230,9 @@ function savePublic(): void {
       <v-btn variant="text" class="text-none" @click="changeOpen = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="sendChange">Send for review</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
-  <MpFormDrawer v-model="publicOpen" title="Edit what shoppers see" subtitle="Applies to new payments straight away" size="sm">
+  <MpDrawerWrapper v-model="publicOpen" title="Edit what shoppers see" subtitle="Applies to new payments straight away" size="sm">
     <MpFormGrid>
       <v-text-field
         v-model="publicForm.statementDescriptor"
@@ -250,7 +250,7 @@ function savePublic(): void {
       <v-btn variant="text" class="text-none" @click="publicOpen = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="savePublic">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>

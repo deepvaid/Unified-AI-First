@@ -1,13 +1,211 @@
 {
   "key": "user-menu",
   "liquidsky": [
-    "TheAccountDropdown",
+    "MpUserDropdown",
+    "MpAccountDropdown",
     "TheThemeSwitcher"
   ],
   "status": "matched",
-  "reference": "The profile menu in AppBar (Patterns › App Shell)",
-  "note": "As in LiquidSky, switching account and the light / dark theme both live in the profile menu.",
+  "reference": "MpUserDropdown",
+  "note": "The avatar at the end of the bar and the panel it opens. Switching account and the light / dark theme both live in the panel, as in LiquidSky.",
   "stories": [
+    {
+      "id": "molecules-mpuserdropdown--open",
+      "label": "Panel open",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--open",
+      "png": {
+        "light": "png/user-menu/molecules-mpuserdropdown--open--light.png",
+        "dark": "png/user-menu/molecules-mpuserdropdown--open--dark.png"
+      },
+      "parts": [
+        {
+          "part": "trigger",
+          "props": {
+            "width": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "height": {
+              "light": "40px",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "box-shadow": {
+              "light": "rgb(229, 229, 229) 0px 0px 0px 1px",
+              "dark": "rgb(61, 66, 73) 0px 0px 0px 1px"
+            }
+          }
+        },
+        {
+          "part": "panel",
+          "props": {
+            "width": {
+              "light": "360px",
+              "dark": "360px"
+            },
+            "border-radius": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "box-shadow": {
+              "light": "rgba(11, 53, 88, 0.08) 0px 2px 16px -8px",
+              "dark": "rgba(0, 0, 0, 0.55) 0px 8px 24px -6px"
+            }
+          }
+        },
+        {
+          "part": "name",
+          "props": {
+            "font-size": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "21.6px",
+              "dark": "21.6px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "group heading",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "letter-spacing": {
+              "light": "1.2px",
+              "dark": "1.2px"
+            },
+            "text-transform": {
+              "light": "uppercase",
+              "dark": "uppercase"
+            }
+          }
+        },
+        {
+          "part": "row",
+          "props": {
+            "min-height": {
+              "light": "40px",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "8px 12px",
+              "dark": "8px 12px"
+            },
+            "column-gap": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "row title",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "18.2px",
+              "dark": "18.2px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "row second line",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "15.6px",
+              "dark": "15.6px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpuserdropdown--accounts-panel",
+      "label": "Account switcher open",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--accounts-panel",
+      "png": {
+        "light": "png/user-menu/molecules-mpuserdropdown--accounts-panel--light.png",
+        "dark": "png/user-menu/molecules-mpuserdropdown--accounts-panel--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpuserdropdown--language-panel",
+      "label": "Language open",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--language-panel",
+      "png": {
+        "light": "png/user-menu/molecules-mpuserdropdown--language-panel--light.png",
+        "dark": "png/user-menu/molecules-mpuserdropdown--language-panel--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpuserdropdown--states",
+      "label": "Guest",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--states",
+      "png": {
+        "light": "png/user-menu/molecules-mpuserdropdown--states--light.png",
+        "dark": "png/user-menu/molecules-mpuserdropdown--states--dark.png"
+      },
+      "parts": []
+    },
     {
       "id": "patterns-app-shell-appbar--profile-menu-open",
       "label": "Profile menu open",

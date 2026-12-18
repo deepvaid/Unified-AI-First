@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -10,12 +11,13 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 
 const route = useRoute()
+const links = useChatbotLinks()
 const accountId = computed(() => route.params.accountId as string)
 const chatbotId = computed(() => Number(route.params.id))
 
 const cb = useChatbotStore()
 const chatbot = computed(() => cb.getById(chatbotId.value))
-const listRoute = computed(() => ({ name: 'ChatbotList', params: { accountId: accountId.value } }))
+const listRoute = computed(() => links.list(accountId.value))
 
 const conversations = computed(() => cb.conversationsFor(chatbotId.value))
 const search = ref('')

@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "products",
+    "path": "/current/commerce/2002172/products",
+    "states": {
+      "filter": ["button:has-text('Filter')"],
+      "import-menu": ["button:has-text('Import')"],
+      "views": ["button:has-text('Add filter')"],
+      "new-menu": ["button:has-text('New Product')"],
+      "row-menu": ["button[aria-label^='Product actions']"]
+    }
+  }
+]

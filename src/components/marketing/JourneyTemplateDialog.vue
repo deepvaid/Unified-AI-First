@@ -84,10 +84,11 @@ function isExternal(href: string): boolean {
 </template>
 
 <style scoped>
+/* `safe`: a flow wider than the well scrolls from its left edge instead of losing it. */
 .jtd-preview {
   padding: var(--mp-space-20) var(--mp-space-16);
   overflow-x: auto;
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
 }
 </style>

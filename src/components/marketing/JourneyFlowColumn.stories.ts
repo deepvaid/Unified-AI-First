@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { buildSegments } from '@/composables/useFlowTree'
 import type { FlowNode } from '@/stores/journeyFlowData'
-import { dataJourneyTemplates, dataNodeCatalog, instantiateFrom, instantiateTemplate } from '@/stores/journeyFlowData'
+import { dataJourneyTemplates, dataNodeCatalog, instantiateFrom, instantiateTemplate, seedJourneyFlows } from '@/stores/journeyFlowData'
 import JourneyFlowColumn from './JourneyFlowColumn.vue'
 
 /** First `count` nodes of a flow with the tail edge cleared → a pure linear run. */
@@ -13,11 +13,14 @@ function linearSlice(nodes: FlowNode[], count: number): FlowNode[] {
   return sliced
 }
 
-// Realistic graphs from the journey template gallery (journeyFlowData.ts).
+// Realistic graphs from the journey template gallery (journeyFlowData.ts). The gallery's
+// templates mirror production's thumbnails, which are mostly straight runs, so the branching
+// shapes come from the app's seeded journeys (Welcome, Lapsed Buyer, Advocacy) instead.
+const SEEDED = seedJourneyFlows()
 const LINEAR = buildSegments(linearSlice(instantiateTemplate('abandoned-cart', 0), 4))
-const BRANCHED = buildSegments(instantiateTemplate('welcome', 0))
-const NESTED = buildSegments(instantiateTemplate('lapsed-buyer', 0))
-const EMPTY_BRANCH = buildSegments(instantiateTemplate('advocacy', 0))
+const BRANCHED = buildSegments(SEEDED[1]!)
+const NESTED = buildSegments(SEEDED[4]!)
+const EMPTY_BRANCH = buildSegments(SEEDED[6]!)
 const SELECTABLE = buildSegments(instantiateTemplate('abandoned-cart', 1))
 const DATA_FLOW = buildSegments(instantiateFrom(dataJourneyTemplates[0]!, 'sb'))
 

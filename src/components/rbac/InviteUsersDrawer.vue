@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -103,7 +103,7 @@ function sendInvites() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="open"
     title="Invite users"
     :subtitle="`Step ${step} of 2`"
@@ -215,7 +215,7 @@ function sendInvites() {
         Send invitation{{ emails.length === 1 ? '' : 's' }}
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"

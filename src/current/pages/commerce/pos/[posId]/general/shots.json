@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "sales-channel-edit",
+    "path": "/current/commerce/2002172/pos/2/general",
+    "states": {
+      "switcher": ["button[aria-label='Switch sales channel']"],
+      "location-menu": [".v-select:has(label:has-text('Location')) .v-field"],
+      "status-menu": [".v-select:has(input[aria-label='Status']) .v-field"]
+    }
+  }
+]

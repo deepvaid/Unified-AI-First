@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "sales-channel-edit--payment-new",
+    "path": "/current/commerce/2002172/pos/2/settings/payments/manual-payment-method/new",
+    "states": {
+      "type-menu": [".v-select:has(label:has-text('Payment Type')) .v-field"]
+    }
+  }
+]

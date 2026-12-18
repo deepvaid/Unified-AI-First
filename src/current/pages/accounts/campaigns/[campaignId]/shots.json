@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "campaign-report",
+    "path": "/current/accounts/2002172/campaigns/1",
+    "states": {
+      "2": ["h2:has-text('Opens by Device')"],
+      "3": ["h2:has-text('Coupon Bank Usage')"]
+    }
+  }
+]

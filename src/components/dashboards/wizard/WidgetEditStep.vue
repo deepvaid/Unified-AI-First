@@ -122,14 +122,19 @@ const subtitleModel = computed({
 
     <MpFormSection title="Preview" />
     <div class="widget-edit__preview-body">
-      <DashboardWidgetCard
+      <div
         v-if="previewWidget"
-        :account-id="accountId"
-        :widget="previewWidget"
-        :filters="filters"
-        preview
-        :show-actions="false"
-      />
+        class="widget-edit__preview-frame"
+        :class="{ 'widget-edit__preview-frame--kpi': previewWidget.type === 'kpi' }"
+      >
+        <DashboardWidgetCard
+          :account-id="accountId"
+          :widget="previewWidget"
+          :filters="filters"
+          preview
+          :show-actions="false"
+        />
+      </div>
     </div>
   </MpFormGrid>
 </template>
@@ -215,7 +220,14 @@ const subtitleModel = computed({
   background: var(--surface-secondary);
 }
 
-.widget-edit__preview-body :deep(.dashboard-widget-card) {
-  min-height: 240px;
+/* A DashboardWidgetCard sizes its chart from its own body, so the frame needs a
+   definite height — under a min-height the chart and the card grew each other
+   without end. */
+.widget-edit__preview-frame {
+  height: var(--mp-component-preview-widgetHeight-md);
+}
+
+.widget-edit__preview-frame--kpi {
+  height: var(--mp-component-preview-widgetHeight-sm);
 }
 </style>

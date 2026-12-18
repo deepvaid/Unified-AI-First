@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -24,7 +25,8 @@ const toast = useToast()
 const settings = useServiceSettingsStore()
 const tickets = useTicketsStore()
 const accountId = computed(() => route.params.accountId as string)
-const usersRoute = computed(() => ({ name: 'SettingsUsersPermissions', params: { accountId: accountId.value } }))
+const links = useServiceLinks()
+const usersRoute = computed(() => links.users(accountId.value))
 
 const openCount = (name: string) =>
   tickets.visibleTickets.filter(t => t.assignee === name && t.status !== 'Closed').length
@@ -216,7 +218,7 @@ const signaturePreview = computed(() =>
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawerOpen"
       title="Edit agent"
       :subtitle="editing?.name"
@@ -266,7 +268,7 @@ const signaturePreview = computed(() =>
         <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

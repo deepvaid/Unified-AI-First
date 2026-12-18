@@ -5,7 +5,7 @@ import { useLandingPagesStore, defaultLandingBlock, defaultLandingStyle } from '
 import type { LandingPageBlock, LandingPageBlockType, LandingPageStyle, BaseFont } from '@/stores/useLandingPages'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -481,7 +481,7 @@ function saveAndClose() {
       </div>
 
       <!-- Page settings drawer -->
-      <MpFormDrawer v-model="settingsOpen" title="Page Settings" subtitle="SEO, URL, and tracking for this page">
+      <MpDrawerWrapper v-model="settingsOpen" title="Page Settings" subtitle="SEO, URL, and tracking for this page">
         <MpFormSection title="URL">
           <MpFormGrid>
             <v-text-field v-model="pageUrl" label="Page URL" />
@@ -504,7 +504,7 @@ function saveAndClose() {
           <v-btn variant="text" class="text-none" @click="settingsOpen = false">Cancel</v-btn>
           <v-btn color="primary" variant="flat" class="text-none" @click="settingsOpen = false">Done</v-btn>
         </template>
-      </MpFormDrawer>
+      </MpDrawerWrapper>
 
       <MpBuilderPreviewDialog v-model="previewOpen" :title="pageName || 'Preview'">
         <template #toolbar>

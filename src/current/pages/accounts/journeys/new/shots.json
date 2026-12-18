@@ -1,0 +1,27 @@
+[
+  {
+    "slug": "journey-selection",
+    "path": "/current/accounts/2002172/journeys/new",
+    "states": {
+      "welcome": ["[data-template='welcome']"],
+      "abandoned-cart": ["[data-template='abandoned-cart']"],
+      "nurture": ["[data-template='nurture']"],
+      "advocacy": ["[data-template='advocacy']"],
+      "re-engagement": ["[data-template='re-engagement']"],
+      "lapsed-buyer": ["[data-template='lapsed-buyer']"],
+      "template-step-1": [
+        "[data-template='welcome']",
+        ".v-overlay--active button:has-text('Create')",
+        "fill:.v-text-field:has(label:has-text('Journey Name')) input::Spring welcome series"
+      ],
+      "template-step-2": [
+        "[data-template='welcome']",
+        ".v-overlay--active button:has-text('Create')",
+        "fill:.v-text-field:has(label:has-text('Journey Name')) input::Spring welcome series",
+        "button:has-text('Next')"
+      ],
+      "scratch": ["[data-template='scratch']"],
+      "ai-settings": ["button:has-text('Build with AI')"]
+    }
+  }
+]

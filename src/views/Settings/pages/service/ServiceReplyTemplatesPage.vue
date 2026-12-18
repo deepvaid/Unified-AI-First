@@ -8,7 +8,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpRichTextArea from '@/components/MpRichTextArea.vue'
@@ -360,7 +360,7 @@ function performDelete() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawerOpen"
       :title="drawerTitle"
       :subtitle="drawerSubtitle"
@@ -415,7 +415,7 @@ function performDelete() {
           {{ editingId ? 'Save' : 'Create template' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

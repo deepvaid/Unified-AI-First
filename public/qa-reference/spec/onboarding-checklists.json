@@ -1,19 +1,19 @@
 {
   "key": "onboarding-checklists",
   "liquidsky": [
-    "TheOnboardingScreenChecklists"
+    "MpOnboardingScreenChecklists"
   ],
   "status": "matched",
-  "reference": "The Get started page (Product › Onboarding)",
-  "note": "The card at the top of the page is the onboarding-banner entry.",
+  "reference": "MpChecklist",
+  "note": "The checklist on its own: groups of tasks, each row done, to do or skipped, one task open at a time. The page title and the progress card (MpProgressCard) sit above it and are not part of it.",
   "stories": [
     {
-      "id": "product-onboarding-get-started--default",
-      "label": "Get started",
-      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--default",
+      "id": "molecules-mpchecklist--default",
+      "label": "The checklist alone",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--default",
       "png": {
-        "light": "png/onboarding-checklists/product-onboarding-get-started--default--light.png",
-        "dark": "png/onboarding-checklists/product-onboarding-get-started--default--dark.png"
+        "light": "png/onboarding-checklists/molecules-mpchecklist--default--light.png",
+        "dark": "png/onboarding-checklists/molecules-mpchecklist--default--dark.png"
       },
       "parts": [
         {
@@ -118,8 +118,8 @@
               "dark": "19.95px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.6)",
-              "dark": "rgba(236, 236, 236, 0.7)"
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
             }
           }
         },
@@ -156,7 +156,7 @@
               "dark": "19.95px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.87)",
+              "light": "rgb(26, 24, 20)",
               "dark": "rgb(236, 236, 236)"
             }
           }
@@ -189,7 +189,7 @@
               "dark": "15px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.87)",
+              "light": "rgb(26, 24, 20)",
               "dark": "rgb(236, 236, 236)"
             }
           }
@@ -197,12 +197,32 @@
       ]
     },
     {
-      "id": "product-onboarding-get-started--task-open",
+      "id": "molecules-mpchecklist--task-open",
       "label": "A task open",
-      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--task-open",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--task-open",
       "png": {
-        "light": "png/onboarding-checklists/product-onboarding-get-started--task-open--light.png",
-        "dark": "png/onboarding-checklists/product-onboarding-get-started--task-open--dark.png"
+        "light": "png/onboarding-checklists/molecules-mpchecklist--task-open--light.png",
+        "dark": "png/onboarding-checklists/molecules-mpchecklist--task-open--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpchecklist--states",
+      "label": "Task states",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--states",
+      "png": {
+        "light": "png/onboarding-checklists/molecules-mpchecklist--states--light.png",
+        "dark": "png/onboarding-checklists/molecules-mpchecklist--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "product-onboarding-get-started--default",
+      "label": "On the Get started page",
+      "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--default",
+      "png": {
+        "light": "png/onboarding-checklists/product-onboarding-get-started--default--light.png",
+        "dark": "png/onboarding-checklists/product-onboarding-get-started--default--dark.png"
       },
       "parts": []
     }

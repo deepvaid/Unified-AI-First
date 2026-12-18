@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -20,11 +21,12 @@ import {
 // Smart-collection editor (Findify "Collections ▸ edit"): three tabs —
 // Shopify Filters / Activation / Configured Filters & Sorting.
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
-const listRoute = computed(() => ({ name: 'MerchandisingChannelCollections', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelCollections')))
 
 const collectionId = computed(() => String(route.params.collectionId))
 const collection = computed(() => store.collectionList.find((c) => c.id === collectionId.value))

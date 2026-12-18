@@ -16,7 +16,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -590,7 +590,7 @@ function restore(template: FeedTemplate) {
     </div>
 
     <!-- ── Edit catalog product ─────────────────────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="editDrawer"
       title="Edit product"
       subtitle="Catalog record used by recommendation blocks"
@@ -658,7 +658,7 @@ function restore(template: FeedTemplate) {
         <v-btn variant="text" class="text-none" @click="requestCloseEdit">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!editValid" @click="saveProduct">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="editGuard"
@@ -735,7 +735,7 @@ function restore(template: FeedTemplate) {
     </MpDialog>
 
     <!-- ── New / Edit product feed ──────────────────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="feedDrawer"
       :title="editingFeedId !== null ? 'Edit product feed' : 'New product feed'"
       subtitle="Choose which catalog products a recommendation block draws from"
@@ -830,7 +830,7 @@ function restore(template: FeedTemplate) {
           {{ editingFeedId !== null ? 'Save changes' : 'Create feed' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="feedGuard"

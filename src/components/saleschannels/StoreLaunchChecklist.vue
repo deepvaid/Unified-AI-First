@@ -76,10 +76,13 @@ function press(step: LaunchStep, action: LaunchAction): void {
           >
             {{ step.action.label }}
           </v-btn>
+          <!-- Alone, the link takes the done steps' outlined look: a text button's
+               label would sit a padding's width in from the step's words. -->
           <v-btn
             v-if="step.link"
             size="small"
-            variant="text"
+            :variant="step.action ? 'text' : 'outlined'"
+            :color="step.action ? undefined : 'primary'"
             class="text-none"
             :aria-label="`${step.link.label}: ${step.title}`"
             @click="press(step, step.link)"

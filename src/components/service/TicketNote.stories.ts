@@ -18,7 +18,12 @@ const meta = {
   title: 'Product/Service/TicketNote',
   component: TicketNote,
   tags: ['autodocs'],
-  decorators: [surfaceFrame({ width: '560px' })],
+  // The thread column: a card with its standard inset, so the meta row and the
+  // last bubble sit inside the frame rather than on its edge.
+  decorators: [
+    () => ({ template: '<div class="mp-card-inset"><story /></div>' }),
+    surfaceFrame({ width: '560px' }),
+  ],
   parameters: {
     docs: {
       description: {

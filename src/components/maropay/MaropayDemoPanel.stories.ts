@@ -36,12 +36,19 @@ dispute).
 export default meta
 type Story = StoryObj<typeof meta>
 
+// The rows the store's Payments page puts in its panel: a decision is an Approve / Decline pair,
+// a failure to simulate is a checkbox.
 const rows = `
-  <MpListRow variant="divided" title="Approve Klarna" subtitle="Our payments partner's decision on a method that needed review">
-    <template #trailing><v-btn size="small" variant="outlined" class="text-none">Approve</v-btn></template>
+  <MpListRow variant="divided" title="Klarna" subtitle="Awaiting our payments partner's approval">
+    <template #trailing>
+      <span class="d-flex flex-wrap ga-2">
+        <v-btn size="small" variant="outlined" class="text-none">Approve</v-btn>
+        <v-btn size="small" variant="text" class="text-none">Decline</v-btn>
+      </span>
+    </template>
   </MpListRow>
-  <MpListRow variant="divided" title="Make test checkouts fail" subtitle="The next activation test checkout is declined">
-    <template #trailing><v-btn size="small" variant="text" class="text-none">Arm</v-btn></template>
+  <MpListRow variant="divided" title="Test checkouts" subtitle="Make the next test checkout fail">
+    <template #trailing><v-checkbox-btn aria-label="Make test checkouts fail" /></template>
   </MpListRow>
 `
 

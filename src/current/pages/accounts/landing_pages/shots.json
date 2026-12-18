@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "landing-pages",
+    "path": "/current/accounts/2002172/landing_pages",
+    "states": {
+      "type-filter": [".cur-type-select"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
+      "row-menu": ["button[aria-label^='Landing page actions']"]
+    }
+  }
+]

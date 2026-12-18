@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTagChip from '@/components/MpTagChip.vue'
@@ -12,16 +13,13 @@ const store = useTicketsStore()
 const settings = useServiceSettingsStore()
 const route = useRoute()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 const ticketId = computed(() => Number(route.params.id))
 const ticket = computed(() => store.find(ticketId.value))
 
 // Expand carries the list's query here (see Tickets.vue), so Back lands on the
 // same inbox, view, filters and search with this ticket still selected.
-const backTo = computed(() => ({
-  name: 'Tickets',
-  params: { accountId: accountId.value },
-  query: { ...route.query, selected: String(ticketId.value) },
-}))
+const backTo = computed(() => links.tickets(accountId.value, { ...route.query, selected: String(ticketId.value) }))
 
 // Same wording as the list's views trigger: where the agent came from.
 const listLabel = computed(() => {

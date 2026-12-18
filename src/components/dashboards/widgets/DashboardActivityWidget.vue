@@ -50,6 +50,17 @@ function getTagStyle(tag: string) {
   height: 100%;
   min-height: 0;
   overflow-y: auto;
+  /* A row cut by the bottom edge reads as "more below": a bottom-edge scroll
+     shadow, the tables' CSS-only recipe (global.scss, UX-009) turned vertical.
+     The cover scrolls with the content and hides the shadow once the end is
+     reached or nothing overflows. */
+  background-repeat: no-repeat;
+  background-position: center bottom, center bottom;
+  background-size: 100% var(--mp-space-20), 100% var(--mp-space-20);
+  background-attachment: local, scroll;
+  background-image:
+    linear-gradient(var(--surface-primary), var(--surface-primary)),
+    linear-gradient(to top, color-mix(in srgb, var(--scrim-overlay) 35%, transparent), transparent);
 }
 
 .activity-feed__row {
@@ -80,7 +91,7 @@ function getTagStyle(tag: string) {
 }
 
 .activity-feed__eyebrow {
-  font-family: ui-monospace, "SF Mono", monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: var(--mp-fontSize-11);
   font-weight: var(--mp-fontWeight-medium);
   color: var(--muted);

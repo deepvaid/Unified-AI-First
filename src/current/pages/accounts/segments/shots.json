@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "segments",
+    "path": "/current/accounts/2002172/segments",
+    "states": {
+      "row-menu": ["button[aria-label^='Segment actions']"],
+      "builder-filter": [".cur-builder-select .v-field"],
+      "folder-menu": ["button[aria-label^='Filter by folder']"]
+    }
+  }
+]

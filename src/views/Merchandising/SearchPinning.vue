@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -8,7 +9,9 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useMerchandisingStore, type SearchPin } from '@/stores/useMerchandising'
 
-const route = useRoute()
+// As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
+defineProps<{ embedded?: boolean }>()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const search = ref('')
@@ -28,7 +31,7 @@ const filteredPins = computed(() => {
 
 // Full-page pin editor (Findify parity: query results grid w/ pin + drag rank)
 function openEditor(pinId: string) {
-  router.push({ name: 'MerchandisingChannelSearchPinEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, pinId } })
+  router.push(links.to('MerchandisingChannelSearchPinEdit', { pinId }))
 }
 
 // ── Delete flow ──────────────────────────────────────────────────
@@ -44,11 +47,14 @@ function confirmDelete() {
   if (pinPendingDelete.value) store.deleteSearchPin(pinPendingDelete.value.id)
   pinPendingDelete.value = null
 }
+
+defineExpose({ create: () => openEditor('new') })
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
+  <div class="d-flex flex-column gap-5" :class="embedded ? 'flex-grow-1' : 'h-100'">
     <MpPageHeader
+      v-if="!embedded"
       title="Pinning"
       :subtitle="`Fix products to the top of search results for ${store.activeStore.domain}`"
     >

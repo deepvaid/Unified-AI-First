@@ -20,7 +20,7 @@ const oil = part(4010)
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const buttonIn = (root: ParentNode | null | undefined, text: string) =>
   [...(root?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((b) => b.textContent?.trim() === text)
-const drawer = () => document.querySelector<HTMLElement>('.mp-form-drawer')
+const drawer = () => document.querySelector<HTMLElement>('.mp-drawer-wrapper')
 
 /** Opens the Add vehicle drawer from the card's toolbar. */
 async function openDrawer() {

@@ -34,7 +34,7 @@ Enforces Mp* component conventions so new or updated components match the design
 - Cards: `v-card flat border rounded="lg"` (no elevation).
 - Use `MpStatusChip` for any status display (with correct `type` prop).
 - Icons: MDI only via `mdi-*` (e.g. `prepend-icon="mdi-plus"`).
-- Forms: use `MpFormDrawer`, not `v-dialog`.
+- Forms: use `MpDrawerWrapper`, not `v-dialog`.
 - Slots must be named (e.g. `#actions`, `#footer`); no unnamed default-only slots for public API.
 
 ### Styles

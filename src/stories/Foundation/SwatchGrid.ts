@@ -50,8 +50,8 @@ export const SwatchGrid = {
               border: '1px solid ' + panelBorder,
             }"
           />
-          <div :style="{ fontSize: mp_fontSize_12, fontWeight: 600, marginTop: mp_space_6, wordBreak: 'break-all' }">{{ s.name }}</div>
-          <div :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, color: panelMuted, wordBreak: 'break-all' }">{{ s.value }}</div>
+          <div :style="{ fontSize: mp_fontSize_12, fontWeight: 600, marginTop: mp_space_6, overflowWrap: 'anywhere' }">{{ s.name }}</div>
+          <div :style="{ fontFamily: mp_fontFamily_mono, fontSize: mp_fontSize_11, color: panelMuted, overflowWrap: 'anywhere' }">{{ s.value }}</div>
         </div>
       </div>
     </section>

@@ -7,7 +7,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -118,7 +118,7 @@ function confirmDelete() {
     </v-card>
 
     <!-- Create / edit secure list -->
-    <MpFormDrawer v-model="drawer" :title="editingId != null ? 'Edit Secure List' : 'New Secure List'">
+    <MpDrawerWrapper v-model="drawer" :title="editingId != null ? 'Edit Secure List' : 'New Secure List'">
       <MpFormGrid>
         <v-text-field
           v-model="listName"
@@ -131,7 +131,7 @@ function confirmDelete() {
         <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!listName.trim()" @click="save">Save</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="deleteDialog"

@@ -72,6 +72,7 @@ defineEmits<{ remove: [] }>()
 /* The remove mark tucks into the end padding so a removable chip is no wider
    than it needs to be; its hit area grows past the painted glyph instead. */
 .mp-tag-chip--removable {
+  gap: var(--mp-space-4);
   padding-inline-end: var(--mp-space-2);
 }
 
@@ -107,7 +108,14 @@ defineEmits<{ remove: [] }>()
   background: color-mix(in srgb, var(--mp-tag-chip-fg) 14%, transparent);
 }
 
-/* The focus ring itself is the global `button:focus-visible` rule (global.scss). */
+/* The focus ring is the global `button:focus-visible` rule (global.scss), drawn
+   tight here: at its 2px offset it spilled past the chip and over the name's last
+   letter. */
+.mp-tag-chip__remove:focus-visible {
+  outline-offset: 0;
+}
+
+/* The glyph takes the button's size and colour. */
 .mp-tag-chip__remove :deep(.v-icon) {
   font-size: inherit;
   color: inherit;

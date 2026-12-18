@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "content-feeds",
+    "path": "/current/accounts/2002172/content_feeds",
+    "states": {
+      "folder-menu": ["button[aria-label^='Filter by folder']"],
+      "new-feed-dialog": ["button:has-text('New Feed')"]
+    }
+  }
+]

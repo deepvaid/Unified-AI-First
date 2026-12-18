@@ -1,0 +1,26 @@
+[
+  {
+    "slug": "davinci-conversations",
+    "path": "/current/commerce/2002172/davinci",
+    "states": {
+      "detail": ["#main-content .dv-row >> nth=1"]
+    }
+  },
+  {
+    "slug": "davinci-conversations--2000290",
+    "path": "/current/commerce/2000290/davinci",
+    "states": {
+      "top-products": [".dv-group .mp-option-card:has-text('Top 10 products by revenue in last 30 days')"],
+      "search": ["fill:.dv-list input[aria-label='Search conversations']::helmet"],
+      "follow-up": [
+        ".dv-group .mp-option-card:has-text('AOV by channel this quarter')",
+        "fill:.dv-composer textarea[aria-label='Ask about your store data']::Compare this month to last month",
+        ".dv-composer button[aria-label='Send']"
+      ],
+      "new": [
+        ".dv-group .mp-option-card:has-text('Customer churn rate')",
+        ".dv-list button:has-text('New Conversation')"
+      ]
+    }
+  }
+]

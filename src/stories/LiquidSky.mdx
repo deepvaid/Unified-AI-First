@@ -23,7 +23,7 @@ export const Names = ({ status }) => (
       </tr>
     </thead>
     <tbody>
-      {QA_COMPONENTS.filter((c) => c.status === status).map((c) => (
+      {QA_COMPONENTS.filter((c) => c.status === status && !c.transitional).map((c) => (
         <tr key={c.key}>
           <td style={{ ...cell, width: '30%' }}>
             {c.liquidsky.length
@@ -48,6 +48,76 @@ export const Names = ({ status }) => (
   </table>
 )
 
+export const Transitional = () => (
+  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--mp-fontSize-14)' }}>
+    <thead>
+      <tr>
+        <th style={head}>LiquidSky</th>
+        <th style={head}>Design in Marobase</th>
+        <th style={head}>In future Maropost</th>
+        <th style={head}>Open</th>
+      </tr>
+    </thead>
+    <tbody>
+      {QA_COMPONENTS.filter((c) => c.transitional).map((c) => (
+        <tr key={c.key}>
+          <td style={{ ...cell, width: '20%' }}>{c.liquidsky.map((name) => <div key={name}><code>{name}</code></div>)}</td>
+          <td style={cell}>
+            {c.reference}
+            {c.note && <div style={muted}>{c.note}</div>}
+          </td>
+          <td style={{ ...cell, width: '26%' }}>{c.transitional.why}</td>
+          <td style={{ ...cell, width: '22%' }}>
+            {c.stories.map((s) => <div key={s.id}><AnchorMdx href={`?path=/story/${s.id}`}>{s.label}</AnchorMdx></div>)}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)
+
+export const PLANNED = [
+  [['MpBreadcrumb'], 'A trail of links above the page title', 'Transitional', 'Ready'],
+  [['MpDialogWrapper', 'MpConfirmationDialog'], 'Title centred in the header band; exact gap under the title', 'Molecules', 'Ready'],
+  [['MpPageTitle'], 'No separate component: MpPageHeader with no eyebrow and no back link. The breadcrumb sits above it; a pinned title is a recipe', 'Molecules, Transitional', 'Ready'],
+  [['MpFilterButton'], 'The Filter button with its count, as its own component', 'Atoms', 'Ready'],
+  [['MpSplitButton'], 'A button that opens a short list of actions', 'Molecules', 'Ready'],
+  [['MpExpandableList'], 'The first value and "+N more", as its own component', 'Molecules', 'Ready'],
+  [['MpDropdown'], 'Stories for choosing several values, with the chosen values as chips', 'Patterns › Form Fields', 'Ready'],
+  [['MpOnboardingBanner'], 'Its own component under a generic name: MpProgressCard', 'Molecules', 'Ready; name proposed'],
+  [['MpOnboardingScreenChecklists'], 'The checklist alone, under a generic name: MpChecklist', 'Molecules', 'Ready; name proposed'],
+  [['MpStepper'], 'Steps, content and actions are MpWizardShell; its entry points there', 'Patterns › Wizard Shell', 'Ready'],
+  [['MpSearchBar', 'MpUserDropdown'], 'Each as its own component with its own stories', 'Molecules', 'Ready'],
+  [['MpHeader'], 'The bar as a frame with places for its parts', 'Patterns › App Shell', 'Ready'],
+  [['MpDrawerWrapper'], 'The drawer frame under the same name (it was MpFormDrawer here)', 'Molecules', 'Ready'],
+  [['MpAlertModal'], 'A notice with a call to action, placed in a corner or the centre', 'Transitional', 'Ready'],
+  [['MpTreeDropdown'], 'A dropdown of nested values', 'Transitional', 'Ready'],
+  [['MpGridTable'], 'A table whose cells are edited in place', 'Transitional', 'Ready'],
+]
+
+export const Planned = () => (
+  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--mp-fontSize-14)' }}>
+    <thead>
+      <tr>
+        <th style={head}>LiquidSky</th>
+        <th style={head}>The design</th>
+        <th style={head}>Where it will be</th>
+        <th style={head}>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {PLANNED.map(([names, what, where, status]) => (
+        <tr key={names[0]}>
+          <td style={{ ...cell, width: '26%' }}>{names.map((name) => <div key={name}><code>{name}</code></div>)}</td>
+          <td style={cell}>{what}</td>
+          <td style={{ ...cell, width: '18%' }}>{where}</td>
+          <td style={{ ...cell, width: '16%', fontWeight: status.startsWith('Ready') ? 'var(--mp-fontWeight-semibold)' : undefined }}>{status}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)
+
 export const NotRequired = () => (
   <ul>
     {QA_COMPONENTS.filter((c) => c.notRequired).flatMap((c) => c.notRequired.map((line) => (
@@ -62,9 +132,10 @@ export const count = (status) => QA_COMPONENTS.filter((c) => c.status === status
 
 # For LiquidSky developers
 
-This page is for anyone building `@maropost-ui/liquidsky-ui` to the Marobase design. LiquidSky names
-its components `App*` (used in many places), `The*` (one per app) and `MpV*` (Vuetify wrappers).
-Marobase names everything `Mp*`. The tables below give each LiquidSky name its page here.
+This page is for anyone building `@maropost-ui/liquidsky-ui` to the Marobase design. Both libraries
+name their components `Mp*`, and LiquidSky also has `MpV*` (Vuetify wrappers). Most names are the
+same on both sides; two differ (`MpDialogWrapper` there is `MpDialog` here). The tables below give
+each LiquidSky name its page here, whatever it is called.
 
 **{count('matched')}** LiquidSky names have a full design here, **{count('partial')}** have part of one,
 and **{count('no-reference')}** have none yet.
@@ -83,8 +154,16 @@ and **{count('no-reference')}** have none yet.
 
 ## Names that work differently
 
-- **`AppBar` and `AppSidebar` here are one-per-app parts.** In LiquidSky they would be `The*`: AppBar is
-  `TheHeader`, AppSidebar is `TheUnifiedNavigation`. They sit under *Patterns › App Shell*.
+- **`MpHeader` is the bar as a frame; `AppBar` is this app's bar.** `MpHeader` owns the height, the
+  insets and three places for parts. `AppBar` fills them with `MpSearchBar`, `MpNotificationsMenu`,
+  `MpUserDropdown` and this app's own menus. `AppSidebar` is LiquidSky's `MpUnifiedNavigation`. All
+  sit under *Patterns › App Shell*.
+- **Two names differ for the same part:** `MpDialogWrapper` is `MpDialog` here and
+  `MpConfirmationDialog` is `MpConfirmDialog`. The drawer is `MpDrawerWrapper` in both (it was
+  `MpFormDrawer` here until December 2026).
+- **Two generic names are proposed for both libraries:** `MpOnboardingBanner` is `MpProgressCard` here
+  and `MpOnboardingScreenChecklists` is `MpChecklist`. Neither is tied to the onboarding screen, so a
+  launch checklist or any other set of tasks can use them. Say so if you would name them differently.
 - **No `MpV*` wrappers here.** Marobase styles plain Vuetify components through the theme defaults and
   global styles. Where your `MpV*` wraps a Vuetify component, its design is the story for that
   component (for example `MpVBtn` is *Foundations › Buttons*).
@@ -104,11 +183,25 @@ and **{count('no-reference')}** have none yet.
 
 <Names status="partial" />
 
+## For the current app only
+
+<div style={muted}>These are designed, and filed under <AnchorMdx href="?path=/docs/transitional-overview--docs">Transitional</AnchorMdx>: the current app needs them and future Maropost does not. Build them to the stories here like any other.</div>
+
+<Transitional />
+
 ## Not designed yet
 
 <p style={muted}>{STATUS['no-reference'].hint} Ask the design team before building these to the Marobase look.</p>
 
 <Names status="no-reference" />
+
+## The December 2026 gap list
+
+The gaps LiquidSky listed in December 2026 ("Mapping LiquidSky Implementation Components to UX Design
+Team Storybook and Identifying Gaps"), and where each one stands. *Transitional* means the current app
+only; a tier name means future Maropost uses it too.
+
+<Planned />
 
 ## Not required in this phase
 

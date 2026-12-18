@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "ask-davinci",
+    "path": "/current/davinci/chat",
+    "states": {
+      "new": [".ad-frame button:has-text('New Conversation')"],
+      "empty": [".ad-frame button:has-text('New Conversation')", "button:has-text('Start new')"],
+      "rename": [".ad-row button[aria-label='Rename']"],
+      "search": ["fill:.ad-list input[aria-label='Search conversations']::buyers"],
+      "reply": ["fill:#current-chat-message::What does a hard bounce mean?", ".ad-frame button[aria-label='Send']"]
+    }
+  },
+  {
+    "slug": "ask-davinci--dock",
+    "path": "/current/accounts/2002172/contacts",
+    "states": {
+      "empty": ["#current-davinci", ".assistant-menu-card button:has-text('Co-pilot')"],
+      "history": ["#current-davinci", ".assistant-menu-card button:has-text('Co-pilot')", ".assistant-dock button[aria-label='Conversations']"],
+      "expanded": ["#current-davinci", ".assistant-menu-card button:has-text('Co-pilot')", ".ad-suggestions button", "fill:#current-dock-message::What if it bounced?", ".assistant-dock button[aria-label='Expand to full screen']"]
+    }
+  }
+]

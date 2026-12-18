@@ -1,13 +1,32 @@
 {
   "key": "header",
   "liquidsky": [
-    "TheHeader",
-    "TheUserDropdown"
+    "MpHeader"
   ],
   "status": "matched",
-  "reference": "AppBar (Patterns › App Shell), MpNotificationsMenu",
-  "note": "The bar and its controls are covered. The profile and create menus open from a click, so they are checked by eye in the AppBar stories.",
+  "reference": "MpHeader (Patterns › App Shell); AppBar is this app's composition of it",
+  "note": "MpHeader is the frame: the bar, its height and insets, and three places for parts (start, actions, end). AppBar fills them with MpSearchBar, quick create, MpNotificationsMenu, Settings, the Da Vinci menu and MpUserDropdown. The measured parts are taken on AppBar, where the frame has its real parts.",
   "stories": [
+    {
+      "id": "patterns-app-shell-mpheader--default",
+      "label": "The frame, with stand-ins",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-mpheader--default",
+      "png": {
+        "light": "png/header/patterns-app-shell-mpheader--default--light.png",
+        "dark": "png/header/patterns-app-shell-mpheader--default--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-app-shell-mpheader--places",
+      "label": "The frame with fewer parts",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-mpheader--places",
+      "png": {
+        "light": "png/header/patterns-app-shell-mpheader--places--light.png",
+        "dark": "png/header/patterns-app-shell-mpheader--places--dark.png"
+      },
+      "parts": []
+    },
     {
       "id": "patterns-app-shell-appbar--default",
       "label": "Default",

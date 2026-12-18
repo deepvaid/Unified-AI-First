@@ -155,8 +155,11 @@ function download(n: AppNotification) {
   flex-shrink: 0;
 }
 
+/* Rows bleed 12px into this inset (MpListRow), so 16 puts their text on the header
+   title's 16 and leaves the hover fill 4px in from the panel edge, as in a menu. At 4
+   the rows ran 8px past the list and it scrolled sideways. */
 .mp-notifications__list {
-  padding: var(--mp-space-4);
+  padding: var(--mp-space-4) var(--mp-space-16);
   max-height: 420px;
   overflow-y: auto;
 }

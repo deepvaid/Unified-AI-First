@@ -19,7 +19,7 @@ Escape-close for overlays · headings/labels programmatically associated.
 | MpSourceCloudChip | role="img" so the aria-label is announced | `92c284d` |
 | MpFloatingBulkBar | Status region semantics (selection count announced) | `6a92bfd` |
 | MpConfirmDialog / MpMoveToFolderDialog / MpManageFoldersDrawer | Dialog labelling (aria-labelledby/described) | `b6ae38f` |
-| MpFormDrawer | Focus trap skips hidden elements | `d43f831` |
+| MpDrawerWrapper | Focus trap skips hidden elements | `d43f831` |
 | MpFolderSelect | Activator announces current selection | `6b63a7a` |
 | MpWizardSteps | Completed steps announced | `daf1768` |
 | MpDataTableToolbar | Badge counts included in button accessible names | `9414087` |

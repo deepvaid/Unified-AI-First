@@ -1,0 +1,100 @@
+{
+  "key": "filter-button",
+  "liquidsky": [
+    "MpFilterButton"
+  ],
+  "status": "matched",
+  "reference": "MpFilterButton",
+  "note": "An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpDrawerWrapper.",
+  "stories": [
+    {
+      "id": "atoms-mpfilterbutton--default",
+      "label": "Filter button",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--default",
+      "png": {
+        "light": "png/filter-button/atoms-mpfilterbutton--default--light.png",
+        "dark": "png/filter-button/atoms-mpfilterbutton--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "filter button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "border-top-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            }
+          }
+        },
+        {
+          "part": "filter button (hover)",
+          "state": "hover",
+          "props": {
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "border-top-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpfilterbutton--states",
+      "label": "With a count",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--states",
+      "png": {
+        "light": "png/filter-button/atoms-mpfilterbutton--states--light.png",
+        "dark": "png/filter-button/atoms-mpfilterbutton--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpfilterbutton--with-filters",
+      "label": "With the drawer it opens",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--with-filters",
+      "png": {
+        "light": "png/filter-button/atoms-mpfilterbutton--with-filters--light.png",
+        "dark": "png/filter-button/atoms-mpfilterbutton--with-filters--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpdatatabletoolbar--with-single-filter",
+      "label": "In a table toolbar",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdatatabletoolbar--with-single-filter",
+      "png": {
+        "light": "png/filter-button/molecules-mpdatatabletoolbar--with-single-filter--light.png",
+        "dark": "png/filter-button/molecules-mpdatatabletoolbar--with-single-filter--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

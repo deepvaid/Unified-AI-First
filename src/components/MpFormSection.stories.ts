@@ -37,6 +37,10 @@ scoped classes. No two forms agreed on the type, the case, or the space around t
 <MpFormGrid> … </MpFormGrid>
 \`\`\`
 
+These sit in a container that gaps on \`component.field.groupGap\`: an \`MpDialog\` or
+\`MpDrawerWrapper\` body already does. A section adds only the difference up to \`sectionGap\`, so
+in a plain \`<div>\` the heading lands on the fields.
+
 ### It is a heading, not a wrapper
 It renders in the flow between field groups and states its own rhythm, rather than nesting the
 group inside it. That is deliberate: with ~260 sites to convert, a heading element is a one-line
@@ -93,7 +97,7 @@ export const Variants: Story = {
   render: () => ({
     components: { MpFormSection, MpFormGrid },
     template: `
-      <div>
+      <div class="d-flex flex-column" style="gap: var(--mp-component-field-groupGap);">
         <MpFormSection title="General" />
         <MpFormGrid><v-text-field label="Campaign name" /></MpFormGrid>
 
@@ -145,7 +149,7 @@ export const States: Story = {
   render: () => ({
     components: { MpFormSection, MpFormGrid },
     template: `
-      <div style="border: 1px dashed var(--border-subtle); padding: var(--mp-component-dialog-padding);">
+      <div class="d-flex flex-column" style="gap: var(--mp-component-field-groupGap); border: 1px dashed var(--border-subtle); padding: var(--mp-component-dialog-padding);">
         <MpFormSection title="General" />
         <MpFormGrid>
           <v-text-field label="Campaign name" />
@@ -178,7 +182,7 @@ export const InContextGiftCardSections: Story = {
   render: () => ({
     components: { MpFormSection, MpFormGrid },
     template: `
-      <div>
+      <div class="d-flex flex-column" style="gap: var(--mp-component-field-groupGap);">
         <MpFormSection title="General" />
         <MpFormGrid>
           <v-text-field label="Initial value *" model-value="50" type="number" prepend-inner-icon="dollar-sign" />

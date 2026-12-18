@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "footer-management",
+    "path": "/current/accounts/2002172/footers",
+    "states": {
+      "type-select": [".cur-type-select .v-field"],
+      "row-menu": ["button[aria-label^='Footer actions']"]
+    }
+  }
+]

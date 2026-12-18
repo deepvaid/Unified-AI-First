@@ -6,7 +6,7 @@ import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -497,7 +497,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
     </MpFloatingBulkBar>
 
     <!-- Quick-Add Contact Drawer -->
-    <MpFormDrawer v-model="addDrawer" title="Add Contact" :subtitle="`Step ${addStep} of 2`" size="sm">
+    <MpDrawerWrapper v-model="addDrawer" title="Add Contact" :subtitle="`Step ${addStep} of 2`" size="sm">
       <!-- Step 1: Basic Info -->
       <template v-if="addStep===1">
         <div class="d-flex justify-center">
@@ -543,7 +543,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         <v-btn v-if="addStep===1" color="primary" variant="flat" class="text-none" :disabled="!newContact.email||!newContact.firstName" @click="addStep=2">Next</v-btn>
         <v-btn v-else color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveContact">Save Contact</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Import Contacts — a centred modal in the source, not a drawer. -->
     <MpDialog

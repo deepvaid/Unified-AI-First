@@ -1761,7 +1761,7 @@
   --mp-color-chart-dark-tooltipBorder: #3D4249;
   --mp-rgb-color-chart-dark-tooltipBorder: 61, 66, 73;
   --mp-fontFamily-base: Inter, system-ui, -apple-system, sans-serif;
-  --mp-fontFamily-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --mp-fontFamily-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --mp-fontSize-10: 10px;
   --mp-fontSize-11: 11px;
   --mp-fontSize-12: 12px;
@@ -1959,6 +1959,15 @@
   --mp-component-toolbar-searchWidth: 300px;
   --mp-component-toolbar-searchMinWidth: 240px;
   --mp-component-pageHeader-titleMinWidth: 280px;
+  --mp-component-breadcrumb-gap: var(--mp-space-4);
+  --mp-component-breadcrumb-separatorSize: var(--mp-fontSize-12);
+  --mp-component-breadcrumb-itemMaxWidth: 160px;
+  --mp-component-expandableList-panelMaxWidth: 320px;
+  --mp-component-expandableList-panelMaxHeight: 316px;
+  --mp-component-tree-indent: var(--mp-space-20);
+  --mp-component-tree-toggleSize: var(--mp-space-24);
+  --mp-component-grid-cellPaddingInline: var(--mp-space-12);
+  --mp-component-grid-columnMinWidth: 96px;
   --mp-component-nav-itemRadius: var(--mp-radius-8);
   --mp-component-nav-groupGap: var(--mp-space-16);
   --mp-component-nav-activeBarInset: var(--mp-space-6);
@@ -1982,6 +1991,7 @@
   --mp-layout-sidebarRailWidth: 72px;
   --mp-layout-appbarHeight: 56px;
   --mp-layout-drawerWidth: var(--mp-component-drawer-width-md);
+  --mp-layout-copilotWidth: 400px;
   --mp-layout-searchMaxWidth: 560px;
   --mp-layout-contentMaxWidth: 1280px;
   --mp-layout-shellInsetBlock: 32px;

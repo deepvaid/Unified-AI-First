@@ -38,7 +38,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-The design reference for LiquidSky. LiquidSky (\`App*\` components) implements this design system
+The design reference for LiquidSky. LiquidSky implements this design system
 for production, and there is no Figma file — this Storybook is the reference.
 
 ### Compare, Approve, Lock

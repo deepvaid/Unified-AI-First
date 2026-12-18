@@ -1,10 +1,51 @@
 {
   "key": "split-button",
   "liquidsky": [
-    "AppSplitButton"
+    "MpSplitButton"
   ],
-  "status": "no-reference",
-  "reference": "None",
-  "note": "No split button in Marobase. The button follows Foundations › Buttons and the menu follows MpRowActionsMenu; the joined shape needs a design decision.",
-  "stories": []
+  "status": "matched",
+  "reference": "MpSplitButton",
+  "note": "A button with a chevron that opens a short list of actions. The whole button opens the list. `emphasis=\"prominent\"` is LiquidSky's Default and `emphasis=\"default\"` is its Secondary.",
+  "stories": [
+    {
+      "id": "molecules-mpsplitbutton--default",
+      "label": "Primary",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--default",
+      "png": {
+        "light": "png/split-button/molecules-mpsplitbutton--default--light.png",
+        "dark": "png/split-button/molecules-mpsplitbutton--default--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpsplitbutton--variants",
+      "label": "Primary and secondary",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--variants",
+      "png": {
+        "light": "png/split-button/molecules-mpsplitbutton--variants--light.png",
+        "dark": "png/split-button/molecules-mpsplitbutton--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpsplitbutton--states",
+      "label": "Disabled, no items, a disabled item",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--states",
+      "png": {
+        "light": "png/split-button/molecules-mpsplitbutton--states--light.png",
+        "dark": "png/split-button/molecules-mpsplitbutton--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpsplitbutton--menu-open",
+      "label": "List open",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--menu-open",
+      "png": {
+        "light": "png/split-button/molecules-mpsplitbutton--menu-open--light.png",
+        "dark": "png/split-button/molecules-mpsplitbutton--menu-open--dark.png"
+      },
+      "parts": []
+    }
+  ]
 }

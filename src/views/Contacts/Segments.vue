@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useContactsStore, type Segment, type SegmentRule, type SegmentMatchLogic } from '@/stores/useContacts'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -9,17 +9,19 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { estimateMatches } from '@/segments/model'
 
 const store = useContactsStore()
 const toast = useToast()
 const route = useRoute()
+const router = useRouter()
 const search = ref('')
 
 // Creating a segment starts at the builder chooser (/segments/types).
@@ -101,7 +103,12 @@ onMounted(() => {
   if (route.query.create === 'legacy') openCreate()
 })
 
+/** Edit opens the Next-Gen builder on the segment's rules; only a segment made in this drawer comes back here. */
 function openEdit(segment: Segment) {
+  if (segment.nextGen || !segment.rules) {
+    router.push({ name: 'EditSegment', params: { accountId: route.params.accountId, segmentId: String(segment.id) } })
+    return
+  }
   editingId.value = segment.id
   segName.value = segment.name
   matchLogic.value = segment.matchLogic ?? 'all'
@@ -152,18 +159,13 @@ const plainLanguageSummary = computed(() => {
 const audienceSize = computed(() => store.contacts.filter((c) => c.status === 'Subscribed').length)
 
 /** Deterministic mock match estimate so merchants get sizing feedback as they build. */
-const matchEstimate = computed(() => {
-  const AUDIENCE_SIZE = audienceSize.value
-  if (matchLogic.value === 'active') return AUDIENCE_SIZE
-  const narrowing = matchLogic.value === 'all' ? 0.45 : 0.72
-  // Hash the rule contents (not the name) for a stable per-definition jitter (0.7–1.3).
-  const ruleKey = JSON.stringify(rules.value.map(r => [r.matchAll, r.criteria.map(c => [c.category, c.field, c.operator, c.value])]))
-  let hash = 0
-  for (const ch of ruleKey) hash = (hash * 31 + ch.charCodeAt(0)) | 0
-  const jitter = 0.7 + (Math.abs(hash) % 600) / 1000
-  const estimate = Math.round(AUDIENCE_SIZE * Math.pow(narrowing, totalFilters.value) * jitter)
-  return Math.max(25, Math.min(AUDIENCE_SIZE, estimate))
-})
+const matchEstimate = computed(() => estimateMatches({
+  audience: audienceSize.value,
+  logic: matchLogic.value,
+  criteria: totalFilters.value,
+  // The rule contents (not the name) give a stable per-definition jitter.
+  key: JSON.stringify(rules.value.map(r => [r.matchAll, r.criteria.map(c => [c.category, c.field, c.operator, c.value])])),
+}))
 
 function describe(): string {
   if (matchLogic.value === 'active') return 'All active contacts'
@@ -257,14 +259,14 @@ function confirmDelete() {
             action-label="Create segment"
             action-icon="plus"
             class="py-10"
-            @action="openCreate"
+            @action="router.push(chooserRoute)"
           />
         </template>
       </v-data-table>
     </v-card>
 
     <!-- ── Condition builder drawer ─────────────────────────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId != null ? 'Edit Segment' : 'Create Segment'" size="lg"
       :guarded="drawerDirty"
@@ -364,7 +366,7 @@ function confirmDelete() {
         <v-btn variant="text" class="text-none" @click="requestCloseDrawer">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save Segment</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

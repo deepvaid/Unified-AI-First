@@ -1,0 +1,9 @@
+[
+  {
+    "slug": "sales-channels",
+    "path": "/current/commerce/2002172/sales-channel",
+    "states": {
+      "row-menu": ["button[aria-label^='Sales channel actions']"]
+    }
+  }
+]

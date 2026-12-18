@@ -29,7 +29,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-Refund a payment from its Maropay page or from the order. Composes \`MpFormDrawer\` at \`sm\`. The
+Refund a payment from its Maropay page or from the order. Composes \`MpDrawerWrapper\` at \`sm\`. The
 amount defaults to what's left to refund and can't exceed it; the note says where the money comes
 from (the Maropay balance, fees not returned) — or, for a payment an **earlier provider** took,
 that the refund goes back through that provider and never touches the Maropay balance.
@@ -82,10 +82,17 @@ export const OriginalProvider: Story = {
   args: { payment: paypal, remaining: paypal.amount, refund: fakeRefund(paypal) },
 }
 
-/** The store can't cover the refund right now (the reviewer's "Balance too low" switch). */
+/** The store can't cover the refund right now (the reviewer's "Balance too low" switch): Refund pressed, the reason shown. */
 export const Refused: Story = {
   args: {
     remaining: money(ours.amount.amount - 2500, 'USD'),
     refund: () => fail('insufficient_balance', 'Your Maropay balance can’t cover this refund right now. It can be issued once new payments settle.'),
+  },
+  // The refusal only shows once Refund is pressed; the drawer teleports, so it is found in `document`.
+  play: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const refund = [...document.querySelectorAll<HTMLButtonElement>('.mp-drawer-wrapper button')].find((b) => b.textContent?.trim().startsWith('Refund'))
+    refund?.click()
+    await new Promise((resolve) => setTimeout(resolve, 700))
   },
 }

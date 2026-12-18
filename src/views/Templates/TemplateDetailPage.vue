@@ -7,7 +7,7 @@ import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -209,7 +209,7 @@ const subtitle = computed(() => (record.value ? `Record ID · ${String(record.va
       </div>
     </div>
 
-    <MpFormDrawer v-model="editOpen" title="Edit record" :subtitle="record.name">
+    <MpDrawerWrapper v-model="editOpen" title="Edit record" :subtitle="record.name">
       <MpFormGrid :cols="2">
         <v-text-field v-model="form.name" label="Name" class="mp-form-grid__full" />
         <v-select v-model="form.category" label="Category" :items="CATEGORY_OPTIONS" />
@@ -220,7 +220,7 @@ const subtitle = computed(() => (record.value ? `Record ID · ${String(record.va
         <v-btn variant="text" class="text-none" @click="editOpen = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveEdit">Save changes</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

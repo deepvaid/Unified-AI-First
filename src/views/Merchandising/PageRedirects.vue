@@ -5,7 +5,7 @@ import { redirectPath } from '@/storefront/search'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -271,7 +271,7 @@ function submitEdit() {
     </v-card>
 
     <!-- Edit redirect drawer -->
-    <MpFormDrawer v-model="editDrawer" title="Edit page redirect" subtitle="Update the queries and destination URL">
+    <MpDrawerWrapper v-model="editDrawer" title="Edit page redirect" subtitle="Update the queries and destination URL">
       <MpFormGrid>
         <v-text-field
           v-model="editQueryInput"
@@ -313,7 +313,7 @@ function submitEdit() {
           Save changes
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
   </div>
 </template>

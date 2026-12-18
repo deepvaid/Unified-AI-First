@@ -26,7 +26,7 @@ Refines existing screens and components into consistent, production-quality UI w
 
 1. **Audit the current UI**
    - Identify visible inconsistencies: spacing rhythm, misalignment, weak hierarchy, noisy density, unclear actions, missing empty/loading states.
-   - Locate existing design-system primitives that already solve each issue (`MpPageHeader`, `MpFilterTabs`, `MpDataTableToolbar`, `MpEmptyState`, `MpFloatingBulkBar`, `MpFormDrawer`, `MpSectionHeader`, `MpStatusChip`).
+   - Locate existing design-system primitives that already solve each issue (`MpPageHeader`, `MpFilterTabs`, `MpDataTableToolbar`, `MpEmptyState`, `MpFloatingBulkBar`, `MpDrawerWrapper`, `MpSectionHeader`, `MpStatusChip`).
 
 2. **Apply minimal, high-value refinements**
    - Favor practical polish over broad redesign.
@@ -41,7 +41,7 @@ Refines existing screens and components into consistent, production-quality UI w
      - `v-data-table`
      - `MpEmptyState` when no data
      - `MpFloatingBulkBar` for multi-select actions
-   - For forms, use `MpFormDrawer` instead of `v-dialog`.
+   - For forms, use `MpDrawerWrapper` instead of `v-dialog`.
 
 4. **Validate responsive behavior**
    - Check both desktop and mobile/tablet behavior.

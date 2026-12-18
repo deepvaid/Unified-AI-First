@@ -5,7 +5,7 @@ import { accentParts, getBlockDef, storefrontThemeVars, type TemplateType, type 
 import { FACET_LABELS } from '@/storefront/facets'
 import { toHandle } from '@/storefront/handles'
 import { isNewCollection } from '@/storefront/listing'
-import { relatedByCollection } from '@/storefront/productPage'
+import { relatedByCollection, rowTitleOf } from '@/storefront/productPage'
 import { withProductName } from '@/storefront/productSections'
 import { optionKind } from '@/storefront/variants'
 import { ONE_TIME } from '@/subscriptions/plans'
@@ -904,9 +904,10 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
             </div>
           </div>
 
-          <!-- The sections drawing's product page: a stacked gallery beside the buy box, its collapsible rows under it. -->
+          <!-- The sections drawing's product page: a stacked gallery beside the buy box, its collapsible rows under it.
+               A product with one photo shows it across the gallery, not in half of it. -->
           <div v-else-if="section.kind === 'product-detail' && sectionsDrawing" class="sf-pdp">
-            <div class="sf-pdp__gallery sf-pdp__gallery--stacked" :class="{ 'sf-pdp__gallery--single': section.settings.galleryLayout !== 'Stacked' }" :style="{ '--sf-tile-ratio': ratioOf(text(section, 'imageRatio')) }">
+            <div class="sf-pdp__gallery sf-pdp__gallery--stacked" :class="{ 'sf-pdp__gallery--single': section.settings.galleryLayout !== 'Stacked' || (pdpProduct(section) && !pdpProduct(section)?.images?.[1]) }" :style="{ '--sf-tile-ratio': ratioOf(text(section, 'imageRatio')) }">
               <span class="sf-pdp__img"><img v-if="pdpProduct(section)?.image" :src="pdpProduct(section)!.image" alt="" loading="lazy"></span>
               <!-- The second photo when the product has one; the drawn stand-in shows an empty tile. -->
               <span v-if="pdpProduct(section)?.images?.[1]" class="sf-pdp__img"><img :src="pdpProduct(section)!.images![1]" alt="" loading="lazy"></span>
@@ -1148,7 +1149,7 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
               </span>
               <span v-else-if="block.kind === 'collapsible-row'" class="sf-block__row">
                 <span class="sf-block__row-head">
-                  <span>{{ blockText(block, 'title', 'Details') }}</span>
+                  <span>{{ rowTitleOf(block.settings) }}</span>
                   <v-icon size="13" aria-hidden="true">{{ block.settings.open === true ? 'minus' : 'plus' }}</v-icon>
                 </span>
                 <span v-if="block.settings.open === true" class="sf-line sf-line--full" />
@@ -1924,11 +1925,13 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
   font-size: 11.5px;
 }
 
+/* The page gutter every other section has; the photo used to meet the frame's edges. */
 .sf-story {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
   gap: 16px;
+  padding: var(--mp-space-20) var(--mp-space-16);
 }
 
 .sf-story__media {
@@ -2398,7 +2401,6 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
 .sf-preview--sections .sf-story {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
-  padding: 20px 16px;
 }
 
 /* The tiles are the section's blocks, right under its title. */

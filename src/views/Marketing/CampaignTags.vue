@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useMarketingAssetsStore, type CampaignTag } from '@/stores/useMarketingAssets'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -133,7 +133,7 @@ function notify(text: string) { toast.success(text) }
     </v-card>
 
     <!-- Create / edit drawer -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId !== null ? 'Edit Tag' : 'New Tag'" size="sm"
     >
@@ -153,10 +153,10 @@ function notify(text: string) { toast.success(text) }
           {{ editingId !== null ? 'Save' : 'Create' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Import tags drawer -->
-    <MpFormDrawer v-model="importDialog" title="Import Tags" size="sm">
+    <MpDrawerWrapper v-model="importDialog" title="Import Tags" size="sm">
       <p class="text-body-2 text-medium-emphasis">
         Paste tag names separated by commas or new lines. Each one becomes a new tag.
       </p>
@@ -175,7 +175,7 @@ function notify(text: string) { toast.success(text) }
         <v-btn variant="text" class="text-none" @click="importDialog = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!importPreview.length" @click="importTags">Import</v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

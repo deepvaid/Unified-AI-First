@@ -90,8 +90,8 @@ export default {
       },
     },
     {
-      figma: 'MpFormDrawer',
-      code: 'src/components/MpFormDrawer.vue',
+      figma: 'MpDrawerWrapper',
+      code: 'src/components/MpDrawerWrapper.vue',
       figmaNodeUrl: 'REPLACE_WITH_FIGMA_NODE_URL',
       props: {
         title:    { kind: 'string', figmaPropName: 'Title' },

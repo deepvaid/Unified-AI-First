@@ -16,7 +16,14 @@ const props = withDefaults(
     /** Accessible label for the dismiss button, e.g. "Dismiss for this session". */
     dismissLabel?: string
   }>(),
-  { tone: 'info', dismissible: false, dismissLabel: 'Dismiss' }
+  {
+    tone: 'info',
+    dismissible: false,
+    dismissLabel: 'Dismiss',
+    // Explicit: `string | false` is a Boolean-typed prop, which Vue casts to `false` when it is
+    // left out, so the tone icon never showed.
+    icon: undefined,
+  }
 )
 
 const emit = defineEmits<{ dismiss: [] }>()

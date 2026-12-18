@@ -13,7 +13,7 @@
 // and score of 3". Nothing in the UI is labelled "score of 2", and the grammar
 // made the direction unrecoverable; these name the sibling field instead.
 import { computed, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -178,7 +178,7 @@ async function apply() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="model"
     title="RFM settings"
     subtitle="Set the thresholds that score recency, frequency and monetary value."
@@ -296,7 +296,7 @@ async function apply() {
         Apply
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"

@@ -22,7 +22,11 @@ const headingId = useId()
     :class="{ 'settings-section--compact': density === 'compact' }"
     :aria-labelledby="title ? headingId : undefined"
   >
-    <div v-if="title || description || $slots.actions" class="settings-section__head">
+    <div
+      v-if="title || description || $slots.actions"
+      class="settings-section__head"
+      :class="{ 'settings-section__head--single': !description }"
+    >
       <div class="settings-section__head-left">
         <h3 v-if="title" :id="headingId" class="settings-section__title mp-section-title">{{ title }}</h3>
         <p v-if="description" class="settings-section__description">{{ description }}</p>
@@ -63,6 +67,15 @@ const headingId = useId()
 .settings-section__head-left {
   flex: 1;
   min-width: 0;
+}
+
+/* A title alone is one line: centred on the actions instead of riding their top edge. */
+.settings-section__head--single {
+  align-items: center;
+}
+
+.settings-section__head--single .settings-section__title {
+  margin-bottom: 0;
 }
 
 .settings-section__head-actions {

@@ -322,6 +322,15 @@ a {
   transform: none;
 }
 
+/* Every text button sits on the 40px control baseline with the button inset (they were
+   an inline style in the VBtn default). Icon buttons keep Vuetify's square sizes: the
+   floor made a small icon button a 32×40 pill, so a kebab's hover was a stadium and
+   every table with a row-actions column grew to 69px rows. */
+.v-btn:not(.v-btn--icon) {
+  min-height: var(--mp-component-control-height);
+  padding-inline: var(--mp-component-button-paddingInline);
+}
+
 .v-btn--variant-flat:not(.v-btn--disabled) {
   box-shadow: var(--btn-flat-shadow);
 }
@@ -549,12 +558,12 @@ tr:focus-within .action-btns {
 }
 
 /* Generic dividers outside cards/overlays — Vuetify defaults to 50% border opacity. */
-.v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-form-drawer .v-divider) {
+.v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   opacity: 1;
   border-top-color: var(--mp-border-subtle);
 }
 
-.v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-form-drawer .v-divider) {
+.v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   border-top-color: var(--mp-color-dark-borderDividerMuted);
 }
 
@@ -666,6 +675,13 @@ tr:focus-within .action-btns {
   vertical-align: middle;
 }
 
+/* The select-all checkbox is a control, not header type: the icon is sized in em, so
+   the header's 11px uppercase made it 17px and muted beside the 21px row boxes. */
+.v-table .v-table__wrapper > table > thead > tr > th .v-selection-control {
+  font-size: var(--mp-fontSize-14);
+  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+}
+
 .v-table .v-table__wrapper > table > thead > tr > th .v-data-table-header__content,
 .v-table .v-table__wrapper > table > thead > tr > th .v-data-table-header__content span,
 .v-data-table .v-table__wrapper > table > thead > tr > th.v-data-table__th .v-data-table-header__content,
@@ -726,20 +742,20 @@ tr:focus-within .action-btns {
 
 /* Form drawer (v-navigation-drawer renders inline, not inside .v-overlay__content,
    so it misses the rule above — mute its header/footer/body dividers too) */
-.mp-form-drawer .v-divider {
+.mp-drawer-wrapper .v-divider {
   opacity: 1;
   border-top-color: var(--mp-color-light-borderDividerMuted);
 }
 
-.mp-form-drawer .v-divider.v-theme--maropostDark {
+.mp-drawer-wrapper .v-divider.v-theme--maropostDark {
   border-top-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Shared closed-state escape for floating right drawers (the copilot dock and
-   MpFormDrawer — GAPS §4). Vuetify's inline translateX slides a drawer out by
+   MpDrawerWrapper — GAPS §4). Vuetify's inline translateX slides a drawer out by
    exactly its own width, but a floating shell keeps a 12px gutter plus shadow
    bleed inside the viewport, leaving a visible sliver at the right edge. Push
-   past both. Was duplicated verbatim in App.vue and MpFormDrawer.vue. */
+   past both. Was duplicated verbatim in App.vue and MpDrawerWrapper.vue. */
 .mp-float-drawer.v-navigation-drawer:not(.v-navigation-drawer--active) {
   transform: translateX(calc(100% + var(--mp-space-32))) !important;
 }
@@ -804,6 +820,26 @@ tr:focus-within .action-btns {
   min-height: var(--mp-component-menu-itemHeight);
   padding-block: var(--mp-component-menu-itemPaddingBlock);
   padding-inline: var(--mp-component-listItem-paddingInline);
+  /* Vuetify's icon gap is 32px; a menu row uses the list row's 12, as the user menu does. */
+  --v-list-prepend-gap: var(--mp-component-listItem-gap);
+}
+
+/* Menu text is body text: Vuetify's 16px title sat larger than the 14px field it
+   opens from and the 14px user menu. The icon box steps down with it (20, the
+   user menu's) so the glyph does not outweigh the label. */
+.v-menu > .v-overlay__content .v-list-item-title {
+  font-size: var(--mp-fontSize-14);
+}
+
+/* A checkbox in a menu row (multi-selects, the tree dropdown) is the glyph's size: its
+   40px ripple box made those rows 52px against 36 for every other menu row. */
+.v-menu > .v-overlay__content .v-list-item .v-selection-control {
+  --v-selection-control-size: var(--mp-space-24);
+  min-height: 0;
+}
+
+.v-menu > .v-overlay__content .v-list-item__prepend > .v-icon {
+  font-size: var(--mp-space-20);
 }
 
 /* UX-008: trailing checkmark on the selected option inside select/menu
@@ -815,9 +851,16 @@ tr:focus-within .action-btns {
   position: relative;
 }
 
+/* This shares ::after with Vuetify's list focus outline (`left: 0`, `opacity: 0`, a
+   2px border), so those are undone here: without that the mark never showed, and on
+   the focused row a faint one appeared at the leading edge. */
 .v-overlay .v-list-item--active[aria-selected='true']::after {
   content: '';
   position: absolute;
+  left: auto;
+  opacity: 1;
+  border: 0;
+  border-radius: 0;
   top: 50%;
   right: 12px;
   width: 16px;
@@ -982,9 +1025,25 @@ tr:focus-within .action-btns {
   box-shadow: var(--elevation-modal) !important;
 }
 
+/* The picked day in a date picker. With no `color` Vuetify painted it a pale grey with
+   grey ink, weaker than the days around it; it takes the accent pair. */
+.v-date-picker-month__day--selected > .v-btn.v-date-picker-month__day-btn {
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+
+/* A fullscreen dialog is the screen: no radius, border or shadow (the rule above
+   outranked `rounded-0` and MpDialog's own fullscreen class). */
+.v-dialog--fullscreen > .v-overlay__content > .v-card,
+.v-dialog--fullscreen > .v-overlay__content > .v-sheet {
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 
 /* The two `.v-card-title` size rules that used to follow are gone (P6-7). They set
-   a third overlay title size — 15px, against MpDialog's 16 and MpFormDrawer's 18 —
+   a third overlay title size — 15px, against MpDialog's 16 and MpDrawerWrapper's 18 —
    left over from when a dialog was a raw `v-card`. Every overlay composes a shell
    now, so the shell owns the title; the four `v-card-title` uses left in the app
    are page cards that set their own size. The radius/surface block above stays as

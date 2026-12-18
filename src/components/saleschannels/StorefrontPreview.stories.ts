@@ -238,7 +238,7 @@ export const WithStorePhotos: Story = {
 // Northfold, as its home channel is seeded: a theme on the sections drawing, with its own
 // photographs and products. The admin's store page, Themes page and builder draw it like this.
 const northfold = snapshotFor(demoStoreFor('northfold').homeChannel, 'northfold', '2026-11-20')
-const northfoldProducts = northfold.products.map((p) => ({ name: p.name, price: `$${p.price}`, image: p.imageUrls?.[0], collections: p.collections }))
+const northfoldProducts = northfold.products.map((p) => ({ name: p.name, price: `$${p.price}`, image: p.imageUrls?.[0], images: p.imageUrls?.slice(0, 2), collections: p.collections }))
 const northfoldArgs = { styles: northfold.theme.styles, products: northfoldProducts, brand: northfold.chrome.wordmark, menu: northfold.chrome.nav.map((item) => item.label) }
 
 /** Northfold's home page on the sections drawing: hero photo with its buttons, portrait tiles, the outerwear row, the icon row. */

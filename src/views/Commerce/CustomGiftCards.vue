@@ -7,7 +7,7 @@ import { useImagesStore } from '@/stores/useImages'
 import { downloadCsv } from '@/utils/exportCsv'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -350,7 +350,7 @@ function notify(text: string) { toast.success(text) }
     </MpFloatingBulkBar>
 
     <!-- ── Issue Gift Card drawer ──────────────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="issueDrawer"
       title="New custom gift card"
       subtitle="Issue a store-credit card and send it to a recipient"
@@ -471,10 +471,10 @@ function notify(text: string) { toast.success(text) }
           Save gift card
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- ── View Gift Card drawer (readonly) ────────────────────── -->
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="viewDrawer"
       title="Gift card details"
       :subtitle="viewing?.code"
@@ -525,7 +525,7 @@ function notify(text: string) { toast.success(text) }
           Disable
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

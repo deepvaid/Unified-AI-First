@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -10,10 +11,12 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpFilterButton from '@/components/MpFilterButton.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import MpSplitPane from '@/components/MpSplitPane.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -58,6 +61,7 @@ const router = useRouter()
 const toast = useToast()
 const { mdAndUp } = useDisplay()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 const CURRENT_AGENT = 'Deepak Vaidya'
 const plural = (n: number, word = 'ticket') => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -478,11 +482,15 @@ function confirmTrash() {
 }
 
 // ── Header actions ────────────────────────────────────────────────────────────
+const newActions: SplitButtonItem[] = [
+  { key: 'ticket', icon: 'ticket', title: 'New ticket' },
+  { key: 'contact', icon: 'user-plus', title: 'New contact' },
+]
 function newTicket() {
-  router.push({ name: 'TicketCreate', params: { accountId: accountId.value } })
+  router.push(links.ticketCreate(accountId.value))
 }
 function newContact() {
-  router.push({ name: 'CreateContact', params: { accountId: accountId.value } })
+  router.push(links.contactCreate(accountId.value))
 }
 </script>
 
@@ -493,34 +501,14 @@ function newContact() {
     <div v-show="stacked !== 'end'" class="tickets-head flex-shrink-0">
       <MpPageHeader title="Tickets" density="compact">
         <template #actions>
-          <v-badge
-            :model-value="appliedChips.length > 0"
-            :content="appliedChips.length"
-            color="primary"
-            location="top end"
-            offset-x="8"
-            offset-y="6"
-          >
-            <v-btn
-              variant="outlined"
-              class="text-none"
-              prepend-icon="list-filter"
-              :aria-label="appliedChips.length ? `Filters (${appliedChips.length} applied)` : 'Filters'"
-              @click="filtersOpen = true"
-            >
-              Filters
-            </v-btn>
-          </v-badge>
-          <v-menu location="bottom end">
-            <template #activator="{ props: activator }">
-              <v-btn v-bind="activator" color="primary" variant="flat" class="text-none"
-                prepend-icon="plus" append-icon="chevron-down">New</v-btn>
-            </template>
-            <v-list role="menu">
-              <MpMenuItem title="New ticket" icon="ticket" @click="newTicket" />
-              <MpMenuItem title="New contact" icon="user-plus" @click="newContact" />
-            </v-list>
-          </v-menu>
+          <MpFilterButton label="Filters" :count="appliedChips.length" @click="filtersOpen = true" />
+          <MpSplitButton
+            label="New"
+            icon="plus"
+            emphasis="prominent"
+            :items="newActions"
+            @select="(key) => key === 'contact' ? newContact() : newTicket()"
+          />
         </template>
       </MpPageHeader>
     </div>
@@ -752,7 +740,7 @@ function newContact() {
     </MpFloatingBulkBar>
 
     <!-- Filters -->
-    <MpFormDrawer v-model="filtersOpen" title="Filters" :subtitle="`${filtersSubtitle} Status stays on the tabs above the list.`" size="sm">
+    <MpDrawerWrapper v-model="filtersOpen" title="Filters" :subtitle="`${filtersSubtitle} Status stays on the tabs above the list.`" size="sm">
       <MpFormSection title="Ticket">
         <MpFormGrid>
           <MpFormField label="Priority">
@@ -825,7 +813,7 @@ function newContact() {
           Show {{ plural(previewCount) }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <!-- Save as View -->
     <MpDialog

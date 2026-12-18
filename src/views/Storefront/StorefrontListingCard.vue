@@ -206,7 +206,7 @@ const framed = computed(() => props.cardStyle === 'Framed')
     <component :is="`h${headingLevel}`" class="sf-bcard__name">
       <StorefrontAnchor :href="href" class="sf-bcard__link">{{ product.name }}</StorefrontAnchor>
     </component>
-    <StorefrontRating v-if="product.rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
+    <StorefrontRating v-if="product.rating" class="sf-bcard__rating" :average="product.rating.average" :count="product.rating.count" size="sm" />
     <p v-if="pricesShown" class="sf-bcard__price">
       <template v-if="price.compareAt">
         <span v-if="price.trade" class="sf-card-trade"><span class="sf-card-trade__label">Trade price</span> {{ price.from ? 'from ' : '' }}{{ money(price.price) }}</span>
@@ -675,6 +675,11 @@ const framed = computed(() => props.cardStyle === 'Framed')
 .sf-bcard__link:focus-visible::after {
   outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
   outline-offset: 2px;
+}
+
+/* On the name's inset, under it, as the price is. */
+.sf-bcard__rating {
+  margin: 6px 12px 0;
 }
 
 .sf-bcard__price {
@@ -1217,7 +1222,10 @@ const framed = computed(() => props.cardStyle === 'Framed')
   color: inherit;
 }
 
+/* The stock, the price and the button sit at the card's foot, so a fit chip or a longer name in
+   one card of a row does not push its price below its neighbours'. */
 .sf-dcard__stock {
+  margin-top: auto;
   font-size: 13px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
@@ -1267,7 +1275,6 @@ const framed = computed(() => props.cardStyle === 'Framed')
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: auto;
   padding: 0 16px;
   border: 1px solid var(--sf-button-border, var(--sf-brand, #121011));
   border-radius: var(--sf-button-radius, var(--sf-radius, 0));

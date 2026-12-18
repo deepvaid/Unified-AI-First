@@ -1,8 +1,8 @@
 {
   "key": "app-shell",
   "liquidsky": [
-    "TheAppShell",
-    "TheNavigation"
+    "MpAppShell",
+    "MpNavigation"
   ],
   "status": "matched",
   "reference": "AppBar + AppSidebar together (Patterns › App Shell)",

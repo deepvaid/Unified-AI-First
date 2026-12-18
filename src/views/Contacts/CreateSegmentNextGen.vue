@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
@@ -7,19 +7,27 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
   SEGMENT_CATEGORIES, STANDARD_FIELDS, CATEGORY_RULES, CAMPAIGN_ACTIVITY_GROUPS,
   OPERATORS_BY_TYPE, OPERATOR_LABEL, ENGAGEMENT_LEVELS, RFM_GROUPS, AS_OF_OPTIONS,
   FREQUENCY_OPTIONS, RECENCY_OPTIONS, SUBSCRIPTION_TYPES, SUBSCRIPTION_STATUSES,
-  LIST_TYPES, PURCHASE_OPTIONAL_FILTERS, VALUELESS_OPERATORS, RANGE_OPERATORS,
+  LIST_TYPES, PURCHASE_OPTIONAL_FILTERS, AMOUNT_COMPARATORS,
   AI_PROMPTS, MAX_CRITERIA,
-  type SegmentCategory, type SegmentFieldType,
-} from './segmentCatalog'
+  type SegmentFieldType,
+} from '@/segments/catalog'
+import {
+  blankCriterion, countForModel, describeModel, frequencyKind, isCriterionComplete, modelKey,
+  recencyKind, summarizeCriterion, toBuilderRules, toStoredRules, usesAmount, usesFrequency,
+  usesListDetails, valueKind,
+  type BuilderCriterion, type BuilderRule, type SegmentBuilderModel, type StoredRule, type ValueKind,
+} from '@/segments/model'
+import { ruleFromDescription } from '@/segments/fromDescription'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,57 +39,16 @@ const accountId = computed(() => route.params.accountId as string)
 const backTo = computed(() => ({ name: 'Segments', params: { accountId: accountId.value } }))
 
 // ── Model ─────────────────────────────────────────────────────────────────────
-interface Criterion {
-  id: number
-  category: SegmentCategory
-  /** Contact Attributes → a field name. Every other category → a rule name. */
-  field: string
-  operator: string
-  value: string
-  valueTo: string
-  includeBoundary: boolean
-  frequency: string
-  recency: string
-  subscriptionType: string
-  subscriptionStatus: string
-  listType: string
-  listName: string
-  optionalFilters: string[]
-  showMore: boolean
-  asOf: string
-  confirmed: boolean
-}
-
-interface Rule {
-  id: number
-  /** How criteria inside this rule combine. */
-  connector: 'AND' | 'OR'
-  criteria: Criterion[]
-}
+// The criterion and rule shapes are pure (src/segments/model.ts); this screen adds
+// an id, whether More options is open, and whether the criterion is confirmed.
+type Criterion = BuilderCriterion
+type Rule = BuilderRule
 
 let seq = 0
 const nextId = () => ++seq
 
 function newCriterion(): Criterion {
-  return {
-    id: nextId(),
-    category: 'Contact Attributes',
-    field: '',
-    operator: '',
-    value: '',
-    valueTo: '',
-    includeBoundary: false,
-    frequency: 'At Least Once',
-    recency: 'At Anytime',
-    subscriptionType: 'Both',
-    subscriptionStatus: 'Subscribed To',
-    listType: 'Any List Type',
-    listName: 'Any List',
-    optionalFilters: [],
-    showMore: false,
-    asOf: 'today',
-    confirmed: false,
-  }
+  return { ...blankCriterion(), id: nextId(), showMore: false, confirmed: false }
 }
 function newRule(): Rule {
   // The source defaults criteria within a rule to OR while the segment defaults
@@ -89,10 +56,15 @@ function newRule(): Rule {
   return { id: nextId(), connector: 'AND', criteria: [newCriterion()] }
 }
 
-const name = ref('')
+// ── New, or editing a segment the list opened (/segments/:segmentId/edit) ──────
+const editingId = route.name === 'EditSegment' ? Number(route.params.segmentId) : null
+const editing = editingId === null ? undefined : contacts.segments.find(s => s.id === editingId)
+if (editingId !== null && !editing) router.replace(backTo.value)
+
+const name = ref(editing?.name ?? '')
 const nameTouched = ref(false)
-const matchAll = ref(true)
-const includeAllActive = ref(false)
+const matchAll = ref((editing?.matchLogic ?? 'all') !== 'any')
+const includeAllActive = ref(editing?.nextGen?.includeAllActive ?? false)
 const rules = ref<Rule[]>([newRule()])
 
 // ── Field catalog ─────────────────────────────────────────────────────────────
@@ -114,9 +86,13 @@ const fieldTypeByName = computed(() => {
   return map
 })
 
+const typeOf = (field: string): SegmentFieldType => fieldTypeByName.value.get(field) ?? 'string'
 function fieldType(c: Criterion): SegmentFieldType {
-  return fieldTypeByName.value.get(c.field) ?? 'string'
+  return typeOf(c.field)
 }
+
+// The segment's own rules, now that custom field types are known.
+if (editing?.nextGen?.rules.length) rules.value = toBuilderRules(editing.nextGen.rules, nextId, typeOf)
 
 /** The second select's options depend on the chosen category. */
 function ruleOptions(c: Criterion) {
@@ -143,31 +119,9 @@ function operatorLabel(c: Criterion): string {
   return OPERATOR_LABEL[fieldType(c)]
 }
 
-/** Categories that use the Frequency / Recency pair. */
-function usesFrequency(c: Criterion): boolean {
-  return c.category === 'Purchase Activity' || c.category === 'Campaign Activity'
-}
-function usesListDetails(c: Criterion): boolean {
-  return c.category === 'Membership' && c.field === 'Lists'
-}
-
-function needsValue(c: Criterion): boolean {
-  if (c.category !== 'Contact Attributes') return false
-  if (!c.operator) return false
-  if (VALUELESS_OPERATORS.has(c.operator)) return false
-  if (fieldType(c) === 'boolean') return false
-  if (c.field === 'Engagement Level' || c.field === 'RFM Group') return false
-  return true
-}
-function needsRange(c: Criterion): boolean {
-  return needsValue(c) && RANGE_OPERATORS.has(c.operator)
-}
-function isDateValue(c: Criterion): boolean {
-  return needsValue(c) && fieldType(c) === 'datetime'
-}
-function isNumberValue(c: Criterion): boolean {
-  const t = fieldType(c)
-  return needsValue(c) && (t === 'float' || t === 'integer')
+/** The value a Contact Attributes operator takes ('days' for In The Past 30). */
+function kind(c: Criterion): ValueKind {
+  return c.category === 'Contact Attributes' ? valueKind(fieldType(c), c.operator) : 'none'
 }
 
 // ── Cascade resets ────────────────────────────────────────────────────────────
@@ -178,9 +132,25 @@ function onCategoryChange(c: Criterion) {
   c.valueTo = ''
 }
 function onFieldChange(c: Criterion) {
+  const blank = blankCriterion()
   c.operator = ''
   c.value = ''
   c.valueTo = ''
+  c.frequency = blank.frequency
+  c.frequencyValue = ''
+  c.frequencyValueTo = ''
+  c.recency = blank.recency
+  c.recencyValue = ''
+  c.recencyValueTo = ''
+  c.monetaryValue = ''
+}
+function onFrequencyChange(c: Criterion) {
+  c.frequencyValue = ''
+  c.frequencyValueTo = ''
+}
+function onRecencyChange(c: Criterion) {
+  c.recencyValue = ''
+  c.recencyValueTo = ''
 }
 function onOperatorChange(c: Criterion) {
   c.value = ''
@@ -189,28 +159,12 @@ function onOperatorChange(c: Criterion) {
 
 // ── Completeness ──────────────────────────────────────────────────────────────
 function isComplete(c: Criterion): boolean {
-  if (!c.category) return false
-  if (!c.field) return false
-  if (c.category !== 'Contact Attributes') return true
-  if (!c.operator) return false
-  if (!needsValue(c)) return true
-  if (c.value.trim() === '') return false
-  if (needsRange(c) && c.valueTo.trim() === '') return false
-  return true
+  return isCriterionComplete(c, fieldType(c))
 }
 
 /** A plain-language restatement of a completed criterion. */
 function summarize(c: Criterion): string {
-  if (c.category !== 'Contact Attributes') {
-    const bits = [c.field]
-    if (usesFrequency(c)) bits.push(`${c.frequency.toLowerCase()}, ${c.recency.toLowerCase()}`)
-    if (usesListDetails(c)) bits.push(`${c.subscriptionStatus.toLowerCase()} ${c.listName}`)
-    return bits.join(' · ')
-  }
-  const parts = [c.field, c.operator.toLowerCase()]
-  if (needsRange(c)) parts.push(`${c.value} and ${c.valueTo}`)
-  else if (needsValue(c)) parts.push(`“${c.value}”`)
-  return parts.join(' ')
+  return summarizeCriterion(c, fieldType(c))
 }
 
 const totalCriteria = computed(() => rules.value.reduce((n, r) => n + r.criteria.length, 0))
@@ -261,39 +215,55 @@ function removeRule(id: number) {
 
 // ── AI panel ──────────────────────────────────────────────────────────────────
 // The source opens this over the builder on every page load, before the user
-// has expressed any intent. Here it opens only from "Build with AI".
+// has expressed any intent. Here it opens only from "Build with AI", on the rule
+// whose button was pressed.
 const aiOpen = ref(false)
 const aiPrompt = ref('')
 const aiState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-const aiPreview = ref<string[]>([])
+/** What the description becomes: Preview lists it and Add as rule adds exactly it. */
+const aiRule = ref<StoredRule | null>(null)
+const aiTarget = ref<number | null>(null)
+const aiPreview = computed(() => aiRule.value?.criteria.map(c => summarizeCriterion(c, typeOf(c.field))) ?? [])
 let aiTimer: ReturnType<typeof setTimeout> | undefined
+
+function openAi(rule: Rule) {
+  aiTarget.value = rule.id
+  aiOpen.value = true
+}
+
+// A preview belongs to the description it was made from.
+watch(aiPrompt, () => {
+  clearTimeout(aiTimer)
+  aiState.value = 'idle'
+  aiRule.value = null
+}, { flush: 'sync' })
 
 function previewWithAi() {
   if (aiPrompt.value.trim() === '') return
   aiState.value = 'loading'
-  aiPreview.value = []
+  aiRule.value = null
   clearTimeout(aiTimer)
+  const rule = ruleFromDescription(aiPrompt.value)
   // The source's preview spins forever with no result, error or timeout.
   // This one always resolves.
   aiTimer = setTimeout(() => {
-    aiState.value = 'ready'
-    aiPreview.value = [
-      'Contact Attributes · created_at · in the past 30 days',
-      'Campaign Activity · Opened Emails · at least once, in the past 30 days',
-    ]
+    aiRule.value = rule
+    aiState.value = rule ? 'ready' : 'error'
   }, 1200)
 }
 
 function applyAiRule() {
-  const rule = newRule()
-  const c = rule.criteria[0]!
-  c.category = 'Contact Attributes'
-  c.field = 'created_at'
-  c.operator = 'In The Past'
-  c.value = '30'
-  rules.value.push(rule)
+  if (!aiRule.value) return
+  const [made] = toBuilderRules([aiRule.value], nextId, typeOf)
+  // A rule that is still empty takes the criteria; otherwise they arrive as a new rule.
+  const target = rules.value.find(r => r.id === aiTarget.value)
+  if (target && target.criteria.every(c => !c.field)) {
+    target.connector = made!.connector
+    target.criteria = made!.criteria
+  } else {
+    rules.value.push(made!)
+  }
   aiOpen.value = false
-  aiState.value = 'idle'
   aiPrompt.value = ''
   toast.success('Rule added from your description')
 }
@@ -315,20 +285,33 @@ const {
 
 const saving = ref(false)
 
+/** Who a segment is cut from: subscribed contacts, or every contact when all active are included. */
+const audience = computed(() =>
+  includeAllActive.value ? contacts.contacts.length : contacts.contacts.filter(c => c.status === 'Subscribed').length,
+)
+
 function save() {
   nameTouched.value = true
   if (!canSave.value || saving.value) return
   saving.value = true
-  contacts.addSegment({
-    name: name.value.trim(),
-    description: `${totalCriteria.value} criteria across ${rules.value.length} ${rules.value.length === 1 ? 'rule' : 'rules'}`,
-    count: 0,
-    type: 'Next Gen',
-    status: 'Active',
-    matchLogic: matchAll.value ? 'all' : 'any',
-  })
+  const model: SegmentBuilderModel = { includeAllActive: includeAllActive.value, rules: toStoredRules(rules.value) }
+  const matchLogic = matchAll.value ? 'all' : 'any'
+  const key = modelKey(model, matchLogic)
+  // A rename alone keeps the segment's count and description.
+  const same = editing?.nextGen && modelKey(editing.nextGen, editing.matchLogic ?? 'all') === key
+  const previous = editing?.nextGen ? { count: editing.count, model: editing.nextGen, logic: editing.matchLogic ?? 'all' } : undefined
+  const count = same ? editing!.count : countForModel({ audience: audience.value, model, logic: matchLogic, previous })
+  const description = same ? editing!.description : describeModel(model, typeOf)
+  if (editing) {
+    contacts.updateSegment(editing.id, {
+      name: name.value.trim(), description, count, matchLogic, nextGen: model,
+      ...(same ? {} : { lastCalc: new Date().toISOString().slice(0, 10) }),
+    })
+  } else {
+    contacts.addSegment({ name: name.value.trim(), description, count, type: 'Next Gen', status: 'Active', matchLogic, nextGen: model })
+  }
   savedSnapshot.value = serializeForm()
-  toast.success('Segment created')
+  toast.success(editing ? 'Segment updated' : 'Segment created')
   allowNextLeave()
   setTimeout(() => router.push(backTo.value), 700)
 }
@@ -338,7 +321,7 @@ function save() {
   <div class="mp-frame-fill d-flex flex-column">
     <div class="px-8 pt-6 pb-4 bg-surface page-head">
       <MpPageHeader
-        title="New segment"
+        :title="editing ? 'Edit segment' : 'New segment'"
         subtitle="Group contacts by the rules you define. Contacts move in and out as their data changes."
         :back-to="backTo"
       />
@@ -495,13 +478,21 @@ function save() {
 
                         <!-- Value, shaped by the operator -->
                         <v-text-field
-                          v-if="needsValue(crit) && !needsRange(crit) && !isDateValue(crit)"
+                          v-if="kind(crit) === 'text' || kind(crit) === 'number'"
                           v-model="crit.value"
                           label="Value *"
-                          :type="isNumberValue(crit) ? 'number' : 'text'"
+                          :type="kind(crit) === 'number' ? 'number' : 'text'"
+                        />
+                        <!-- In The Past / More Than … take a number of days, not a date. -->
+                        <v-text-field
+                          v-else-if="kind(crit) === 'days'"
+                          v-model="crit.value"
+                          label="Days *"
+                          type="number"
+                          min="1"
                         />
                         <v-text-field
-                          v-else-if="isDateValue(crit) && !needsRange(crit)"
+                          v-else-if="kind(crit) === 'date'"
                           v-model="crit.value"
                           label="Date *"
                           type="date"
@@ -509,16 +500,16 @@ function save() {
 
                         <!-- The source renders the two range inputs with no
                              labels at all — aria-label null, placeholder "". -->
-                        <template v-if="needsRange(crit)">
+                        <template v-if="kind(crit) === 'numberRange' || kind(crit) === 'dateRange'">
                           <v-text-field
                             v-model="crit.value"
                             label="From *"
-                            :type="isDateValue(crit) ? 'date' : 'number'"
+                            :type="kind(crit) === 'dateRange' ? 'date' : 'number'"
                           />
                           <v-text-field
                             v-model="crit.valueTo"
                             label="To *"
-                            :type="isDateValue(crit) ? 'date' : 'number'"
+                            :type="kind(crit) === 'dateRange' ? 'date' : 'number'"
                           />
                         </template>
 
@@ -530,9 +521,57 @@ function save() {
                         />
 
                         <!-- Frequency / recency for activity categories -->
+                        <!-- Each takes the count, days or dates it compares with. -->
                         <template v-if="usesFrequency(crit) && crit.field">
-                          <v-select v-model="crit.frequency" label="Frequency *" :items="FREQUENCY_OPTIONS" />
-                          <v-select v-model="crit.recency" label="Recency *" :items="RECENCY_OPTIONS" />
+                          <v-select
+                            v-model="crit.frequency"
+                            label="Frequency *"
+                            :items="FREQUENCY_OPTIONS"
+                            @update:model-value="onFrequencyChange(crit)"
+                          />
+                          <v-text-field
+                            v-if="frequencyKind(crit.frequency) !== 'none'"
+                            v-model="crit.frequencyValue"
+                            :label="frequencyKind(crit.frequency) === 'countRange' ? 'From (times) *' : 'Times *'"
+                            type="number"
+                            min="0"
+                          />
+                          <v-text-field
+                            v-if="frequencyKind(crit.frequency) === 'countRange'"
+                            v-model="crit.frequencyValueTo"
+                            label="To (times) *"
+                            type="number"
+                            min="0"
+                          />
+                          <v-select
+                            v-model="crit.recency"
+                            label="Recency *"
+                            :items="RECENCY_OPTIONS"
+                            @update:model-value="onRecencyChange(crit)"
+                          />
+                          <v-text-field
+                            v-if="recencyKind(crit.recency) === 'days'"
+                            v-model="crit.recencyValue"
+                            label="Days *"
+                            type="number"
+                            min="1"
+                          />
+                          <v-text-field
+                            v-else-if="recencyKind(crit.recency) === 'date'"
+                            v-model="crit.recencyValue"
+                            label="Date *"
+                            type="date"
+                          />
+                          <template v-else-if="recencyKind(crit.recency) === 'dateRange'">
+                            <v-text-field v-model="crit.recencyValue" label="From *" type="date" />
+                            <v-text-field v-model="crit.recencyValueTo" label="To *" type="date" />
+                          </template>
+                        </template>
+
+                        <!-- Lifetime Value is an amount, not a count. -->
+                        <template v-if="crit.field === 'Lifetime Value'">
+                          <v-select v-model="crit.monetaryOperator" label="Amount condition *" :items="AMOUNT_COMPARATORS" />
+                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" />
                         </template>
 
                         <!-- List membership detail -->
@@ -568,6 +607,14 @@ function save() {
                           chips
                           class="mt-2"
                         />
+                        <MpFormGrid
+                          v-if="crit.showMore && crit.field !== 'Lifetime Value' && usesAmount(crit)"
+                          :cols="2"
+                          class="mt-4"
+                        >
+                          <v-select v-model="crit.monetaryOperator" label="Monetary value *" :items="AMOUNT_COMPARATORS" />
+                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" />
+                        </MpFormGrid>
                       </div>
                     </div>
 
@@ -620,7 +667,7 @@ function save() {
                   size="small"
                   class="text-none"
                   prepend-icon="sparkles"
-                  @click="aiOpen = true"
+                  @click="openAi(rule)"
                 >
                   Build with AI
                 </v-btn>
@@ -672,13 +719,13 @@ function save() {
           :loading="saving"
           @click="save"
         >
-          Create segment
+          {{ editing ? 'Save changes' : 'Create segment' }}
         </v-btn>
       </div>
     </div>
 
     <!-- Build with AI -->
-    <MpFormDrawer v-model="aiOpen" title="Build with AI" size="lg">
+    <MpDrawerWrapper v-model="aiOpen" title="Build with AI" size="lg">
       <p class="text-body-2 text-medium-emphasis">
         Describe the contacts you want in plain English and we'll turn it into a rule.
         This currently supports a limited set of records.
@@ -719,12 +766,18 @@ function save() {
         <v-skeleton-loader type="text" />
         <v-skeleton-loader type="text" />
       </div>
-      <v-alert v-else-if="aiState === 'error'" type="error" variant="tonal" density="compact" rounded="lg">
-        We couldn't turn that description into a rule. Try rewording it.
-      </v-alert>
-      <ul v-else-if="aiState === 'ready'" class="sg-ai-preview">
-        <li v-for="line in aiPreview" :key="line" class="text-body-2">{{ line }}</li>
-      </ul>
+      <MpAlert v-else-if="aiState === 'error'" tone="error">
+        We couldn't turn that description into a rule. Name an activity and a time,
+        such as “opened at least 3 emails in the last 30 days”.
+      </MpAlert>
+      <div v-else-if="aiState === 'ready'" class="d-flex flex-column ga-2">
+        <p v-if="aiPreview.length > 1" class="text-body-2 text-medium-emphasis mb-0">
+          Contacts who match {{ aiRule?.connector === 'OR' ? 'any' : 'all' }} of these:
+        </p>
+        <ul class="sg-ai-preview">
+          <li v-for="line in aiPreview" :key="line" class="text-body-2">{{ line }}</li>
+        </ul>
+      </div>
       <p v-else class="text-body-2 text-medium-emphasis mb-0">
         Describe a rule above, then choose Preview.
       </p>
@@ -750,7 +803,7 @@ function save() {
           Add as rule
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmLeave"

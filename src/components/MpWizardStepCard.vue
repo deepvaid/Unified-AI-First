@@ -37,11 +37,11 @@ withDefaults(defineProps<{
     <component :is="`h${headingLevel}`" v-if="headless" class="d-sr-only">{{ title }}</component>
     <template v-if="!headless">
       <div class="d-flex align-center ga-2" :class="description ? 'mb-1' : 'mb-4'">
-        <component :is="`h${headingLevel}`" class="text-h6 font-weight-bold">{{ title }}</component>
+        <component :is="`h${headingLevel}`" class="mp-wizard-step-card__title text-h6 font-weight-bold">{{ title }}</component>
         <slot name="title-append" />
       </div>
       <p v-if="description" class="text-body-2 text-medium-emphasis mb-6">{{ description }}</p>
-      <v-divider v-if="divider" class="mb-6" />
+      <v-divider v-if="divider" class="mp-wizard-step-card__divider mb-6" />
     </template>
     <slot />
   </v-card>
@@ -50,5 +50,16 @@ withDefaults(defineProps<{
 <style scoped>
 .mp-wizard-step-card {
   padding: var(--mp-component-card-paddingSpacious);
+}
+
+/* Full ink, as the page title above it is; the card's own text colour is Vuetify's 87%. */
+.mp-wizard-step-card__title {
+  color: rgb(var(--v-theme-on-surface));
+}
+
+/* The one rule between a step's preamble and its fields takes the surface-divider hairline.
+   The card-divider token is 6% ink in light, which all but disappears; dark keeps its own. */
+.mp-wizard-step-card .mp-wizard-step-card__divider {
+  border-top-color: var(--border-subtle);
 }
 </style>

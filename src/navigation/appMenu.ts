@@ -6,15 +6,32 @@
 import type { SubscriptionKey } from '../stores/useAccounts.ts'
 
 export interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms'; /** A count beside the title: what waits on the merchant there. */ badge?: string }
-export interface NavSubGroup { title: string; isSubGroup: true; items: NavItem[] }
+/** A cluster of a group's pages. With a title it has a heading; without one it is only set apart by a divider. */
+export interface NavSubGroup { title?: string; isSubGroup: true; items: NavItem[] }
 export interface NavGroup {
+  /** What tells two groups apart; the title when absent. Needed when two groups share a title. */
+  id?: string
   title: string
   icon: string
   singleRoute?: string
   badge?: string
   requires?: SubscriptionKey | SubscriptionKey[]
+  /** Shown with the upgrade crown whatever the account holds: the menu says so itself. */
+  locked?: boolean
   dividerAfter?: boolean
   items: (NavItem | NavSubGroup)[]
+}
+
+/**
+ * A whole menu handed to the sidebar in place of this app's own. The replica of the current live
+ * app (src/current/) draws the live menu with it.
+ */
+export interface SidebarMenu {
+  groups: NavGroup[]
+  /** Where the logo goes. */
+  homeRoute: string
+  /** The progress pill pinned above the menu ("Get Started 7/16"); none when absent. */
+  progress?: { label: string; done: number; total: number; route: string }
 }
 
 export function buildNavGroups(accountId: string, pendingApplications: number): NavGroup[] {

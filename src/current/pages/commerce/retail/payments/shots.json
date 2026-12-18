@@ -1,0 +1,10 @@
+[
+  {
+    "slug": "retail-payments",
+    "path": "/current/commerce/2002172/retail/payments?salesChannelId=2",
+    "states": {
+      "row-menu": ["button[aria-label^='Location actions']"],
+      "manual": ["[role='tab']:has-text('Manual Payments')"]
+    }
+  }
+]

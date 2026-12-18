@@ -89,7 +89,7 @@ not reintroduce them.
 ## Don'ts (project-wide)
 
 - Don't hardcode hex/rgb in styles.
-- Don't use `v-dialog` for forms — use `MpFormDrawer`.
+- Don't use `v-dialog` for forms — use `MpDrawerWrapper`.
 - Don't introduce new Mp components without a Storybook story alongside.
 - Don't bypass `MpStatusChip` for status visuals.
 - Don't ship icon-only buttons without `aria-label`.

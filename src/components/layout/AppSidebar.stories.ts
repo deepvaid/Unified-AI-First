@@ -25,7 +25,7 @@ interface SidebarArgs {
 }
 
 /** A cropped piece of the shell: the height a sidebar specimen needs to show its whole nav. */
-const specimen = surfaceFrame({ height: '600px' })
+const specimen = surfaceFrame({ height: '660px' })
 
 /**
  * The content area exactly as App.vue nests it: `v-main` > `.mp-content-frame` >
@@ -177,7 +177,7 @@ export const CollapsedRail: Story = {
 
 /** The white skin: white nav chrome, and the content frame carries the gray. Light mode only. */
 export const SkinWhite: Story = {
-  parameters: { sidebarSkin: 'white', ...overlayDocs('680px') },
+  parameters: { sidebarSkin: 'white', ...overlayDocs('700px') },
   globals: { theme: 'light' },
   decorators: [specimen],
   render: sidebarStory('The <strong>white</strong> skin — white nav chrome, gray content frame.'),
@@ -188,7 +188,7 @@ export const SkinWhite: Story = {
  * from the `dark` token ramp by name, so they hold even though the surrounding theme is light.
  */
 export const SkinDark: Story = {
-  parameters: { sidebarSkin: 'dark', ...overlayDocs('680px') },
+  parameters: { sidebarSkin: 'dark', ...overlayDocs('700px') },
   globals: { theme: 'light' },
   decorators: [specimen],
   render: sidebarStory('The <strong>dark</strong> skin on a light app theme.'),
@@ -238,7 +238,8 @@ export const MobileTemporary: Story = {
  * so it cannot share this canvas: see **Skin White** and **Skin Dark**.
  */
 export const Variants: Story = {
-  decorators: [specimen],
+  // The specimen height, plus this story's own inset and captions.
+  decorators: [surfaceFrame({ height: '740px' })],
   render: () => ({
     components: { AppSidebar },
     template: `
@@ -267,7 +268,12 @@ export const Variants: Story = {
  */
 export const States: Story = {
   decorators: [specimen],
-  render: sidebarStory('Hover a parent row to reveal its chevron, click to open the flyout, and tab through the list to see the focus ring. The active row is whichever matches the current route.'),
+  render: sidebarStory('<strong>Dashboards</strong> is the active row and <strong>Analytics</strong> has keyboard focus (its ring). Hover a parent row to reveal its chevron, and click it to open the flyout.'),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const rows = [...canvasElement.querySelectorAll<HTMLElement>('.v-navigation-drawer .v-list-item')]
+    rows.find(row => row.textContent?.trim() === 'Analytics')?.focus()
+  },
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

@@ -1,14 +1,14 @@
 {
   "key": "dialogs",
   "liquidsky": [
-    "AppDialogWrapper",
-    "AppConfirmationDialog",
-    "AppDrawerWrapper",
+    "MpDialogWrapper",
+    "MpConfirmationDialog",
+    "MpDrawerWrapper",
     "MpVDialog",
     "MpVNavigationDrawer"
   ],
   "status": "matched",
-  "reference": "MpDialog, MpConfirmDialog, MpFormDrawer",
+  "reference": "MpDialog, MpConfirmDialog, MpDrawerWrapper",
   "stories": [
     {
       "id": "molecules-mpdialog--default",
@@ -382,12 +382,12 @@
       ]
     },
     {
-      "id": "molecules-mpformdrawer--filter-drawer",
+      "id": "molecules-mpdrawerwrapper--filter-drawer",
       "label": "Drawer",
-      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformdrawer--filter-drawer",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdrawerwrapper--filter-drawer",
       "png": {
-        "light": "png/dialogs/molecules-mpformdrawer--filter-drawer--light.png",
-        "dark": "png/dialogs/molecules-mpformdrawer--filter-drawer--dark.png"
+        "light": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--light.png",
+        "dark": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--dark.png"
       },
       "parts": [
         {

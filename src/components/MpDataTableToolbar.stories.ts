@@ -22,7 +22,7 @@ const meta = {
 ### Overview
 The \`MpDataTableToolbar\` is the primary control surface above Data Tables. It handles the table
 title + record count, instant search, a filter drawer (\`#filter-content\` slot rendered inside an
-\`MpFormDrawer\`), active-filter chips with per-chip remove and Clear, a column-visibility menu
+\`MpDrawerWrapper\`), active-filter chips with per-chip remove and Clear, a column-visibility menu
 (when \`headers\` is passed), an optional \`quickFilter\` pill dropdown leading the row, and an
 \`#actions\` slot for view-specific controls like \`MpFolderSelect\`.
 
@@ -77,7 +77,7 @@ page in the platform places this directly above the table inside the same \`v-ca
   two fight over the same slice of data.
 
 ### 💡 Best Practices
-- **Filter drawer:** the \`#filter-content\` slot renders inside an \`MpFormDrawer\` titled by
+- **Filter drawer:** the \`#filter-content\` slot renders inside an \`MpDrawerWrapper\` titled by
   \`filterTitle\`/\`filterSubtitle\`, with built-in "Clear all" and "Done" footer buttons.
 - **Column toggle:** pass all column headers (including \`actions\`) via \`:headers\` — the menu
   automatically excludes \`actions\`/select/expand keys. Bind \`v-model:hidden-columns\` and filter
@@ -114,7 +114,8 @@ page in the platform places this directly above the table inside the same \`v-ca
   borrow \`$mp-layout-appbarHeight\`, which coupled every table toolbar to app-shell chrome —
   resizing the app bar resized every table.
 - Counts are \`v-badge\`s that **wrap** their button, pinned to its top-right corner via
-  \`location="top end"\` + \`offset-x="8"\`. A \`v-badge\` positions its dot against its own default
+  \`location="top end"\` + \`offset-x="2"\` \`offset-y="2"\`, which centres the badge on the
+  corner so it clears the label and the neighbouring control. A \`v-badge\` positions its dot against its own default
   slot, so a badge placed *beside* a button (or nested inside one) anchors to a 0×0 box and drifts
   into the neighbouring control — that was a real bug here. Visibility is \`:model-value\`, not
   \`v-if\`, so the button still renders at zero count.
@@ -134,7 +135,7 @@ page in the platform places this directly above the table inside the same \`v-ca
   column-toggle buttons carry dynamic \`aria-label\`s that include their badge counts ("Open table
   filters (2 active)", "Toggle visible columns (1 hidden)") *(counts added in the Phase 4 a11y
   pass)*; filter chips are closable with Vuetify's built-in close-target; the filter drawer
-  inherits \`MpFormDrawer\`'s full dialog semantics (focus trap, Escape-close, labelled title);
+  inherits \`MpDrawerWrapper\`'s full dialog semantics (focus trap, Escape-close, labelled title);
   column checkboxes are real labelled \`v-checkbox\`es; the quick-filter pill carries the same
   count-bearing \`aria-label\` pattern ("Filter by Status (2 selected)") and its options are a
   labelled checkbox group via \`MpFormField\`.
@@ -164,7 +165,7 @@ page in the platform places this directly above the table inside the same \`v-ca
     removeFilter: { control: false, description: 'Event — a filter chip\'s close was clicked; payload is the filter key.', table: { category: 'events' } },
     clearFilters: { control: false, description: 'Event — "Clear" (chip row) or "Clear all" (drawer footer) was clicked.', table: { category: 'events' } },
     actions: { control: false, description: 'Slot — view-specific controls next to search (e.g. MpFolderSelect, Export).', table: { category: 'slots' } },
-    'filter-content': { control: false, description: 'Slot — filter form fields, rendered inside the MpFormDrawer.', table: { category: 'slots' } },
+    'filter-content': { control: false, description: 'Slot — filter form fields, rendered inside the MpDrawerWrapper.', table: { category: 'slots' } },
   },
 } satisfies Meta<typeof MpDataTableToolbar>
 
@@ -264,8 +265,9 @@ export const SharedControlHeight: Story = {
 }
 
 /**
- * Search empty vs typed, no filters vs some vs overflowing, and the sub-960px collapse where
- * the control cluster drops below the title and search goes full-width.
+ * Search empty vs typed, no filters vs some vs overflowing, and the narrow collapse (a card under
+ * 640px, or a window under 960px) where the control cluster drops below the title and search goes
+ * full-width.
  */
 export const States: Story = {
   render: () => ({
@@ -294,8 +296,8 @@ export const States: Story = {
           </v-card>
         </div>
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">narrow (&lt;960px) — controls wrap under the title</div>
-          <div style="max-width: ${measure.section}">
+          <div class="text-caption text-medium-emphasis mb-2">narrow (a card under 640px) — controls stack under the title</div>
+          <div style="max-width: ${measure.drawer}">
             <v-card flat border rounded="lg">
               <MpDataTableToolbar title="Sales Orders" :total-count="82" :headers="headers" search-placeholder="Search orders…" />
             </v-card>

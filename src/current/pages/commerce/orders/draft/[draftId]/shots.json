@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "draft-order-detail",
+    "path": "/current/commerce/2002172/orders/draft/9476",
+    "states": {
+      "add-shipping": ["button:has-text('Add Shipping')"],
+      "add-discount": ["button:has-text('Add Discount')"],
+      "add-gift-card": ["button:has-text('Add Gift Card')"]
+    }
+  }
+]

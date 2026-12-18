@@ -1,0 +1,96 @@
+[
+  {
+    "slug": "dashboard-marketing",
+    "path": "/current/accounts/2002172/dashboard?tab=marketing",
+    "states": {
+      "widget-menu": [
+        "button[aria-label='Widget actions for Email Usage']"
+      ],
+      "date-select": [
+        "button[aria-label^='Subscriber Summary date range']"
+      ],
+      "datepicker": [
+        "button[aria-label^='Recent Updated Lists dates']"
+      ]
+    }
+  },
+  {
+    "slug": "dashboard-service",
+    "path": "/current/accounts/2002172/dashboard?tab=service",
+    "states": {
+      "date-menu": [
+        "button[aria-label^='Date range for Tickets by Priority']"
+      ]
+    }
+  },
+  {
+    "slug": "dashboard-commerce",
+    "path": "/current/accounts/2002172/dashboard?tab=commerce",
+    "states": {
+      "switch-to-retail": [
+        "[aria-label='Dashboards'] button:has-text('Retail')"
+      ],
+      "store-picker": [
+        "button[aria-label^='Store:']"
+      ],
+      "date-range": [
+        "button[aria-label^='Date range:']"
+      ],
+      "campaigns": [
+        "[role='tab']:has-text('Campaigns')"
+      ]
+    }
+  },
+  {
+    "slug": "dashboard-retail",
+    "path": "/current/accounts/2002172/dashboard?tab=retail",
+    "states": {
+      "datepicker": [
+        "button:has-text('15 Dec 2026')"
+      ],
+      "location-select": [
+        ".dash-location-select"
+      ]
+    }
+  },
+  {
+    "slug": "shell",
+    "path": "/current/accounts/2002172/dashboard?tab=marketing",
+    "states": {
+      "dashboard-flyout": [
+        ".mp-sidebar .v-list-item:has-text('Dashboard')"
+      ],
+      "marketing-flyout": [
+        ".mp-sidebar .v-list-item:has-text('Marketing')"
+      ],
+      "quick-create": [
+        "button[aria-label='Quick create']"
+      ],
+      "notifications": [
+        "button[aria-label^='Notifications']"
+      ],
+      "davinci-menu": [
+        "button[aria-label='DaVinci']"
+      ],
+      "user-menu": [
+        "button[aria-label='Open user menu']"
+      ],
+      "account-switcher": [
+        "button[aria-label='Open user menu']",
+        "button:has-text('MRC QA 2026-Aug 001')"
+      ],
+      "collapsed": [
+        "button[aria-label='Collapse sidebar']"
+      ]
+    }
+  },
+  {
+    "slug": "davinci-pill",
+    "path": "/current/accounts/2002172/dashboard?tab=marketing",
+    "states": {
+      "menu": [
+        "button[aria-label='DaVinci']"
+      ]
+    }
+  }
+]

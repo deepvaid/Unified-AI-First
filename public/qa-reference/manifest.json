@@ -15,7 +15,7 @@
     {
       "key": "unified-navigation",
       "liquidsky": [
-        "TheUnifiedNavigation",
+        "MpUnifiedNavigation",
         "TheAppSidebar",
         "MarobaseSidebar"
       ],
@@ -46,14 +46,31 @@
     {
       "key": "header",
       "liquidsky": [
-        "TheHeader",
-        "TheUserDropdown"
+        "MpHeader"
       ],
       "status": "matched",
-      "reference": "AppBar (Patterns › App Shell), MpNotificationsMenu",
-      "note": "The bar and its controls are covered. The profile and create menus open from a click, so they are checked by eye in the AppBar stories.",
+      "reference": "MpHeader (Patterns › App Shell); AppBar is this app's composition of it",
+      "note": "MpHeader is the frame: the bar, its height and insets, and three places for parts (start, actions, end). AppBar fills them with MpSearchBar, quick create, MpNotificationsMenu, Settings, the Da Vinci menu and MpUserDropdown. The measured parts are taken on AppBar, where the frame has its real parts.",
       "spec": "spec/header.json",
       "stories": [
+        {
+          "id": "patterns-app-shell-mpheader--default",
+          "label": "The frame, with stand-ins",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-mpheader--default",
+          "png": {
+            "light": "png/header/patterns-app-shell-mpheader--default--light.png",
+            "dark": "png/header/patterns-app-shell-mpheader--default--dark.png"
+          }
+        },
+        {
+          "id": "patterns-app-shell-mpheader--places",
+          "label": "The frame with fewer parts",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-app-shell-mpheader--places",
+          "png": {
+            "light": "png/header/patterns-app-shell-mpheader--places--light.png",
+            "dark": "png/header/patterns-app-shell-mpheader--places--dark.png"
+          }
+        },
         {
           "id": "patterns-app-shell-appbar--default",
           "label": "Default",
@@ -68,10 +85,11 @@
     {
       "key": "page-title",
       "liquidsky": [
-        "AppPageTitle"
+        "MpPageTitle"
       ],
       "status": "matched",
-      "reference": "MpPageHeader",
+      "reference": "MpPageHeader, with no `eyebrow` and no `backTo`",
+      "note": "There is no separate page-title component: MpPageTitle is MpPageHeader showing a title, a subtitle and actions. Where a page of the current app has a breadcrumb, the trail sits directly above the title (Transitional › MpBreadcrumb › Page top). The back link is for future Maropost only.",
       "spec": "spec/page-title.json",
       "stories": [
         {
@@ -91,26 +109,75 @@
             "light": "png/page-title/molecules-mppageheader--with-back-link--light.png",
             "dark": "png/page-title/molecules-mppageheader--with-back-link--dark.png"
           }
+        },
+        {
+          "id": "transitional-recipes-sticky-page-title--default",
+          "label": "Pinned while the page scrolls (current app)",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-recipes-sticky-page-title--default",
+          "png": {
+            "light": "png/page-title/transitional-recipes-sticky-page-title--default--light.png",
+            "dark": "png/page-title/transitional-recipes-sticky-page-title--default--dark.png"
+          }
         }
       ]
     },
     {
       "key": "breadcrumb",
       "liquidsky": [
-        "AppBreadcrumb"
+        "MpBreadcrumb"
       ],
       "status": "matched",
-      "reference": "The `eyebrow` of MpPageHeader",
-      "note": "The trail is one line of text above the title: the levels joined by a middle dot, uppercase and muted. It is text, not links; a detail page has the back link (`backTo`) for going up a level.",
+      "reference": "MpBreadcrumb (Transitional)",
+      "note": "A trail of links above the page title, in the type of the eyebrow: small, uppercase and muted, with a chevron between levels. The last level is the current page and is plain text. There are no class props: one trail is not styled differently from another.",
+      "transitional": {
+        "why": "Future Maropost has no trail of links. It names where a page sits with the plain-text eyebrow of MpPageHeader, and a detail page has one back link.",
+        "retireWhen": "No page of the current app shows a breadcrumb trail."
+      },
       "spec": "spec/breadcrumb.json",
       "stories": [
         {
-          "id": "molecules-mppageheader--with-eyebrow",
-          "label": "Eyebrow above the title",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mppageheader--with-eyebrow",
+          "id": "transitional-mpbreadcrumb--default",
+          "label": "Trail of three levels",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--default",
           "png": {
-            "light": "png/breadcrumb/molecules-mppageheader--with-eyebrow--light.png",
-            "dark": "png/breadcrumb/molecules-mppageheader--with-eyebrow--dark.png"
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--default--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--default--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--states",
+          "label": "Disabled level, level with no link",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--states",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--states--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--ellipsis",
+          "label": "Long levels cut with an ellipsis",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--ellipsis",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--ellipsis--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--without-ellipsis",
+          "label": "Current page wraps",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--without-ellipsis",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--without-ellipsis--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpbreadcrumb--page-top",
+          "label": "Above the page title",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpbreadcrumb--page-top",
+          "png": {
+            "light": "png/breadcrumb/transitional-mpbreadcrumb--page-top--light.png",
+            "dark": "png/breadcrumb/transitional-mpbreadcrumb--page-top--dark.png"
           }
         }
       ]
@@ -118,7 +185,7 @@
     {
       "key": "tooltip",
       "liquidsky": [
-        "AppTooltip",
+        "MpTooltip",
         "MpVTooltip"
       ],
       "status": "matched",
@@ -139,7 +206,7 @@
     {
       "key": "data-table",
       "liquidsky": [
-        "AppDataTable",
+        "MpDataTable",
         "MpVDataTable",
         "MpVDataTableServer",
         "MpVDataTableVirtual",
@@ -204,14 +271,13 @@
     {
       "key": "table-actions",
       "liquidsky": [
-        "AppTableActionMenu",
-        "AppFilterButton",
+        "MpRowActionsMenu",
         "MpVMenu",
         "MpVList",
         "MpVListItem"
       ],
       "status": "matched",
-      "reference": "MpRowActionsMenu + MpMenuItem; the Filter button of MpDataTableToolbar",
+      "reference": "MpRowActionsMenu + MpMenuItem",
       "spec": "spec/table-actions.json",
       "stories": [
         {
@@ -222,43 +288,158 @@
             "light": "png/table-actions/molecules-mprowactionsmenu--open-menu--light.png",
             "dark": "png/table-actions/molecules-mprowactionsmenu--open-menu--dark.png"
           }
+        }
+      ]
+    },
+    {
+      "key": "filter-button",
+      "liquidsky": [
+        "MpFilterButton"
+      ],
+      "status": "matched",
+      "reference": "MpFilterButton",
+      "note": "An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpDrawerWrapper.",
+      "spec": "spec/filter-button.json",
+      "stories": [
+        {
+          "id": "atoms-mpfilterbutton--default",
+          "label": "Filter button",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--default",
+          "png": {
+            "light": "png/filter-button/atoms-mpfilterbutton--default--light.png",
+            "dark": "png/filter-button/atoms-mpfilterbutton--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpfilterbutton--states",
+          "label": "With a count",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--states",
+          "png": {
+            "light": "png/filter-button/atoms-mpfilterbutton--states--light.png",
+            "dark": "png/filter-button/atoms-mpfilterbutton--states--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpfilterbutton--with-filters",
+          "label": "With the drawer it opens",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpfilterbutton--with-filters",
+          "png": {
+            "light": "png/filter-button/atoms-mpfilterbutton--with-filters--light.png",
+            "dark": "png/filter-button/atoms-mpfilterbutton--with-filters--dark.png"
+          }
         },
         {
           "id": "molecules-mpdatatabletoolbar--with-single-filter",
-          "label": "Toolbar with Filter button",
+          "label": "In a table toolbar",
           "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdatatabletoolbar--with-single-filter",
           "png": {
-            "light": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--light.png",
-            "dark": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--dark.png"
+            "light": "png/filter-button/molecules-mpdatatabletoolbar--with-single-filter--light.png",
+            "dark": "png/filter-button/molecules-mpdatatabletoolbar--with-single-filter--dark.png"
           }
         }
       ]
     },
     {
-      "key": "overflow-cell",
+      "key": "split-button",
       "liquidsky": [
-        "AppExpandableList"
+        "MpSplitButton"
       ],
       "status": "matched",
-      "reference": "The overflow cell of the Data Table pattern: the first value, then \"+N more\" that shows the rest",
-      "spec": "spec/overflow-cell.json",
+      "reference": "MpSplitButton",
+      "note": "A button with a chevron that opens a short list of actions. The whole button opens the list. `emphasis=\"prominent\"` is LiquidSky's Default and `emphasis=\"default\"` is its Secondary.",
+      "spec": "spec/split-button.json",
       "stories": [
         {
-          "id": "patterns-data-table--overflow-cell",
-          "label": "Overflow cell",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell",
+          "id": "molecules-mpsplitbutton--default",
+          "label": "Primary",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--default",
           "png": {
-            "light": "png/overflow-cell/patterns-data-table--overflow-cell--light.png",
-            "dark": "png/overflow-cell/patterns-data-table--overflow-cell--dark.png"
+            "light": "png/split-button/molecules-mpsplitbutton--default--light.png",
+            "dark": "png/split-button/molecules-mpsplitbutton--default--dark.png"
           }
         },
         {
-          "id": "patterns-data-table--overflow-cell-open",
-          "label": "Overflow cell, list shown",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell-open",
+          "id": "molecules-mpsplitbutton--variants",
+          "label": "Primary and secondary",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--variants",
           "png": {
-            "light": "png/overflow-cell/patterns-data-table--overflow-cell-open--light.png",
-            "dark": "png/overflow-cell/patterns-data-table--overflow-cell-open--dark.png"
+            "light": "png/split-button/molecules-mpsplitbutton--variants--light.png",
+            "dark": "png/split-button/molecules-mpsplitbutton--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsplitbutton--states",
+          "label": "Disabled, no items, a disabled item",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--states",
+          "png": {
+            "light": "png/split-button/molecules-mpsplitbutton--states--light.png",
+            "dark": "png/split-button/molecules-mpsplitbutton--states--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsplitbutton--menu-open",
+          "label": "List open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitbutton--menu-open",
+          "png": {
+            "light": "png/split-button/molecules-mpsplitbutton--menu-open--light.png",
+            "dark": "png/split-button/molecules-mpsplitbutton--menu-open--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "expandable-list",
+      "liquidsky": [
+        "MpExpandableList"
+      ],
+      "status": "matched",
+      "reference": "MpExpandableList",
+      "note": "The first value as a chip, then \"+N more\" that opens the rest in a panel, one value to a line, on hover, click or Enter. The panel is at most 320px wide and eight and a half rows tall, and scrolls past that.",
+      "spec": "spec/expandable-list.json",
+      "stories": [
+        {
+          "id": "molecules-mpexpandablelist--default",
+          "label": "First value and \"+N more\"",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--default",
+          "png": {
+            "light": "png/expandable-list/molecules-mpexpandablelist--default--light.png",
+            "dark": "png/expandable-list/molecules-mpexpandablelist--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpexpandablelist--states",
+          "label": "Ten, three, one and no values",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--states",
+          "png": {
+            "light": "png/expandable-list/molecules-mpexpandablelist--states--light.png",
+            "dark": "png/expandable-list/molecules-mpexpandablelist--states--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpexpandablelist--open",
+          "label": "The rest shown",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--open",
+          "png": {
+            "light": "png/expandable-list/molecules-mpexpandablelist--open--light.png",
+            "dark": "png/expandable-list/molecules-mpexpandablelist--open--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpexpandablelist--many-values",
+          "label": "Thirty values: same panel, scrolls",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--many-values",
+          "png": {
+            "light": "png/expandable-list/molecules-mpexpandablelist--many-values--light.png",
+            "dark": "png/expandable-list/molecules-mpexpandablelist--many-values--dark.png"
+          }
+        },
+        {
+          "id": "patterns-data-table--overflow-cell",
+          "label": "In a table cell",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell",
+          "png": {
+            "light": "png/expandable-list/patterns-data-table--overflow-cell--light.png",
+            "dark": "png/expandable-list/patterns-data-table--overflow-cell--dark.png"
           }
         }
       ]
@@ -266,14 +447,14 @@
     {
       "key": "dialogs",
       "liquidsky": [
-        "AppDialogWrapper",
-        "AppConfirmationDialog",
-        "AppDrawerWrapper",
+        "MpDialogWrapper",
+        "MpConfirmationDialog",
+        "MpDrawerWrapper",
         "MpVDialog",
         "MpVNavigationDrawer"
       ],
       "status": "matched",
-      "reference": "MpDialog, MpConfirmDialog, MpFormDrawer",
+      "reference": "MpDialog, MpConfirmDialog, MpDrawerWrapper",
       "spec": "spec/dialogs.json",
       "stories": [
         {
@@ -295,12 +476,12 @@
           }
         },
         {
-          "id": "molecules-mpformdrawer--filter-drawer",
+          "id": "molecules-mpdrawerwrapper--filter-drawer",
           "label": "Drawer",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformdrawer--filter-drawer",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdrawerwrapper--filter-drawer",
           "png": {
-            "light": "png/dialogs/molecules-mpformdrawer--filter-drawer--light.png",
-            "dark": "png/dialogs/molecules-mpformdrawer--filter-drawer--dark.png"
+            "light": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--light.png",
+            "dark": "png/dialogs/molecules-mpdrawerwrapper--filter-drawer--dark.png"
           }
         }
       ]
@@ -308,29 +489,60 @@
     {
       "key": "alert-modal",
       "liquidsky": [
-        "AlertModal"
+        "MpAlertModal"
       ],
-      "status": "partial",
-      "reference": "MpConfirmDialog with `danger` (shell only)",
-      "note": "AlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.",
+      "status": "matched",
+      "reference": "MpAlertModal (Transitional)",
+      "note": "The dialog card (MpDialog) at its small size, with an icon in the tone's colour, a title, a line under it, a message and a call to action beside Dismiss. It sits in a corner with the page usable behind it, or in the centre over a scrim.",
+      "transitional": {
+        "why": "Future Maropost says these things with MpAlert in the page, MpBanner across it, a toast, or MpConfirmDialog when a decision cannot wait.",
+        "retireWhen": "No screen of the current app raises a notice with a call to action."
+      },
       "spec": "spec/alert-modal.json",
       "stories": [
         {
-          "id": "molecules-mpconfirmdialog--danger",
-          "label": "Destructive confirm",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--danger",
+          "id": "transitional-mpalertmodal--default",
+          "label": "In the bottom corner",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--default",
           "png": {
-            "light": "png/alert-modal/molecules-mpconfirmdialog--danger--light.png",
-            "dark": "png/alert-modal/molecules-mpconfirmdialog--danger--dark.png"
+            "light": "png/alert-modal/transitional-mpalertmodal--default--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--default--dark.png"
           }
         },
         {
-          "id": "molecules-mpconfirmdialog--with-consequences",
-          "label": "With consequences list",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpconfirmdialog--with-consequences",
+          "id": "transitional-mpalertmodal--variants",
+          "label": "Tones",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--variants",
           "png": {
-            "light": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--light.png",
-            "dark": "png/alert-modal/molecules-mpconfirmdialog--with-consequences--dark.png"
+            "light": "png/alert-modal/transitional-mpalertmodal--variants--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--variants--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--centered",
+          "label": "In the centre, over a scrim",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--centered",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--centered--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--centered--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--position-top-end",
+          "label": "In the top corner",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--position-top-end",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--position-top-end--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--position-top-end--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpalertmodal--states",
+          "label": "Dismiss only; close button only",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpalertmodal--states",
+          "png": {
+            "light": "png/alert-modal/transitional-mpalertmodal--states--light.png",
+            "dark": "png/alert-modal/transitional-mpalertmodal--states--dark.png"
           }
         }
       ]
@@ -338,7 +550,7 @@
     {
       "key": "snackbar",
       "liquidsky": [
-        "AppSnackbar",
+        "MpSnackbar",
         "MpVSnackbar"
       ],
       "status": "matched",
@@ -395,13 +607,23 @@
     {
       "key": "stepper",
       "liquidsky": [
-        "AppStepper",
+        "MpStepper",
         "MpVStepper"
       ],
       "status": "matched",
-      "reference": "MpWizardSteps",
+      "reference": "MpWizardShell (Patterns › Wizard Shell); the steps alone are MpWizardSteps",
+      "note": "MpStepper is steps, the content of the current step and the actions. That whole is MpWizardShell: the steps in its header, the content in its body, Back and Continue in its footer. Use its `standalone` form for a stepper inside a page.",
       "spec": "spec/stepper.json",
       "stories": [
+        {
+          "id": "patterns-wizard-shell-mpwizardshell--default",
+          "label": "Steps, content and actions",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-wizard-shell-mpwizardshell--default",
+          "png": {
+            "light": "png/stepper/patterns-wizard-shell-mpwizardshell--default--light.png",
+            "dark": "png/stepper/patterns-wizard-shell-mpwizardshell--default--dark.png"
+          }
+        },
         {
           "id": "atoms-mpwizardsteps--four-steps-mid-progress",
           "label": "Four steps, mid progress",
@@ -416,7 +638,7 @@
     {
       "key": "date-picker",
       "liquidsky": [
-        "AppDatePicker",
+        "MpDatePicker",
         "MpVDatePicker"
       ],
       "status": "matched",
@@ -474,7 +696,7 @@
     {
       "key": "dropdown",
       "liquidsky": [
-        "AppDropdown",
+        "MpDropdown",
         "MpVSelect",
         "MpVAutocomplete",
         "MpVCombobox"
@@ -496,6 +718,33 @@
           }
         },
         {
+          "id": "patterns-form-fields--multiple-with-chips",
+          "label": "Several values as chips",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-with-chips",
+          "png": {
+            "light": "png/dropdown/patterns-form-fields--multiple-with-chips--light.png",
+            "dark": "png/dropdown/patterns-form-fields--multiple-with-chips--dark.png"
+          }
+        },
+        {
+          "id": "patterns-form-fields--multiple-menu-open",
+          "label": "Several values, menu open",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-menu-open",
+          "png": {
+            "light": "png/dropdown/patterns-form-fields--multiple-menu-open--light.png",
+            "dark": "png/dropdown/patterns-form-fields--multiple-menu-open--dark.png"
+          }
+        },
+        {
+          "id": "patterns-form-fields--multiple-select-all",
+          "label": "Several values, with Select all",
+          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--multiple-select-all",
+          "png": {
+            "light": "png/dropdown/patterns-form-fields--multiple-select-all--light.png",
+            "dark": "png/dropdown/patterns-form-fields--multiple-select-all--dark.png"
+          }
+        },
+        {
           "id": "patterns-form-fields--all-states",
           "label": "Field states",
           "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--all-states",
@@ -509,29 +758,29 @@
     {
       "key": "onboarding-banner",
       "liquidsky": [
-        "TheOnboardingBanner"
+        "MpOnboardingBanner"
       ],
       "status": "matched",
-      "reference": "OnboardingProgressBanner (Product › Onboarding)",
-      "note": "The progress card that opens Get started. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.",
+      "reference": "MpProgressCard",
+      "note": "The progress card that opens Get started, under a name that says what it is, not where it is used. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.",
       "spec": "spec/onboarding-banner.json",
       "stories": [
         {
-          "id": "product-onboarding-onboardingprogressbanner--default",
+          "id": "molecules-mpprogresscard--default",
           "label": "On Get started",
-          "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpprogresscard--default",
           "png": {
-            "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--light.png",
-            "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--default--dark.png"
+            "light": "png/onboarding-banner/molecules-mpprogresscard--default--light.png",
+            "dark": "png/onboarding-banner/molecules-mpprogresscard--default--dark.png"
           }
         },
         {
-          "id": "product-onboarding-onboardingprogressbanner--on-task-page",
+          "id": "molecules-mpprogresscard--on-task-page",
           "label": "On a task page",
-          "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-onboardingprogressbanner--on-task-page",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpprogresscard--on-task-page",
           "png": {
-            "light": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--light.png",
-            "dark": "png/onboarding-banner/product-onboarding-onboardingprogressbanner--on-task-page--dark.png"
+            "light": "png/onboarding-banner/molecules-mpprogresscard--on-task-page--light.png",
+            "dark": "png/onboarding-banner/molecules-mpprogresscard--on-task-page--dark.png"
           }
         }
       ]
@@ -539,29 +788,47 @@
     {
       "key": "onboarding-checklists",
       "liquidsky": [
-        "TheOnboardingScreenChecklists"
+        "MpOnboardingScreenChecklists"
       ],
       "status": "matched",
-      "reference": "The Get started page (Product › Onboarding)",
-      "note": "The card at the top of the page is the onboarding-banner entry.",
+      "reference": "MpChecklist",
+      "note": "The checklist on its own: groups of tasks, each row done, to do or skipped, one task open at a time. The page title and the progress card (MpProgressCard) sit above it and are not part of it.",
       "spec": "spec/onboarding-checklists.json",
       "stories": [
         {
+          "id": "molecules-mpchecklist--default",
+          "label": "The checklist alone",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--default",
+          "png": {
+            "light": "png/onboarding-checklists/molecules-mpchecklist--default--light.png",
+            "dark": "png/onboarding-checklists/molecules-mpchecklist--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpchecklist--task-open",
+          "label": "A task open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--task-open",
+          "png": {
+            "light": "png/onboarding-checklists/molecules-mpchecklist--task-open--light.png",
+            "dark": "png/onboarding-checklists/molecules-mpchecklist--task-open--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpchecklist--states",
+          "label": "Task states",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchecklist--states",
+          "png": {
+            "light": "png/onboarding-checklists/molecules-mpchecklist--states--light.png",
+            "dark": "png/onboarding-checklists/molecules-mpchecklist--states--dark.png"
+          }
+        },
+        {
           "id": "product-onboarding-get-started--default",
-          "label": "Get started",
+          "label": "On the Get started page",
           "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--default",
           "png": {
             "light": "png/onboarding-checklists/product-onboarding-get-started--default--light.png",
             "dark": "png/onboarding-checklists/product-onboarding-get-started--default--dark.png"
-          }
-        },
-        {
-          "id": "product-onboarding-get-started--task-open",
-          "label": "A task open",
-          "url": "https://future.maropost.com/storybook/?path=/story/product-onboarding-get-started--task-open",
-          "png": {
-            "light": "png/onboarding-checklists/product-onboarding-get-started--task-open--light.png",
-            "dark": "png/onboarding-checklists/product-onboarding-get-started--task-open--dark.png"
           }
         }
       ]
@@ -569,7 +836,7 @@
     {
       "key": "buttons",
       "liquidsky": [
-        "AppButton",
+        "MpButton",
         "MpVBtn"
       ],
       "status": "matched",
@@ -642,7 +909,7 @@
         "MpVMaskInput",
         "MpVFileInput",
         "MpVDateInput",
-        "AppNumberInput",
+        "MpNumberInput",
         "MpVForm"
       ],
       "status": "matched",
@@ -817,13 +1084,49 @@
     {
       "key": "search-bar",
       "liquidsky": [
-        "TheSearchBar"
+        "MpSearchBar"
       ],
-      "status": "partial",
-      "reference": "The search in AppBar (Patterns › App Shell)",
-      "note": "In Marobase the search field opens a command palette with grouped results. The field in the bar is covered by the header entry.",
+      "status": "matched",
+      "reference": "MpSearchBar",
+      "note": "The field is a pill with a search icon, a placeholder and the shortcut. Here it also opens a panel of results and actions; a search bar that only filters the page behind it uses the field alone.",
       "spec": "spec/search-bar.json",
       "stories": [
+        {
+          "id": "molecules-mpsearchbar--default",
+          "label": "The field",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsearchbar--default",
+          "png": {
+            "light": "png/search-bar/molecules-mpsearchbar--default--light.png",
+            "dark": "png/search-bar/molecules-mpsearchbar--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsearchbar--open",
+          "label": "Panel open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsearchbar--open",
+          "png": {
+            "light": "png/search-bar/molecules-mpsearchbar--open--light.png",
+            "dark": "png/search-bar/molecules-mpsearchbar--open--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsearchbar--type-tabs",
+          "label": "Panel with type tabs",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsearchbar--type-tabs",
+          "png": {
+            "light": "png/search-bar/molecules-mpsearchbar--type-tabs--light.png",
+            "dark": "png/search-bar/molecules-mpsearchbar--type-tabs--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsearchbar--with-results",
+          "label": "A query with matches",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsearchbar--with-results",
+          "png": {
+            "light": "png/search-bar/molecules-mpsearchbar--with-results--light.png",
+            "dark": "png/search-bar/molecules-mpsearchbar--with-results--dark.png"
+          }
+        },
         {
           "id": "patterns-app-shell-appbar--search-open",
           "label": "Search open",
@@ -847,14 +1150,51 @@
     {
       "key": "user-menu",
       "liquidsky": [
-        "TheAccountDropdown",
+        "MpUserDropdown",
+        "MpAccountDropdown",
         "TheThemeSwitcher"
       ],
       "status": "matched",
-      "reference": "The profile menu in AppBar (Patterns › App Shell)",
-      "note": "As in LiquidSky, switching account and the light / dark theme both live in the profile menu.",
+      "reference": "MpUserDropdown",
+      "note": "The avatar at the end of the bar and the panel it opens. Switching account and the light / dark theme both live in the panel, as in LiquidSky.",
       "spec": "spec/user-menu.json",
       "stories": [
+        {
+          "id": "molecules-mpuserdropdown--open",
+          "label": "Panel open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--open",
+          "png": {
+            "light": "png/user-menu/molecules-mpuserdropdown--open--light.png",
+            "dark": "png/user-menu/molecules-mpuserdropdown--open--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpuserdropdown--accounts-panel",
+          "label": "Account switcher open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--accounts-panel",
+          "png": {
+            "light": "png/user-menu/molecules-mpuserdropdown--accounts-panel--light.png",
+            "dark": "png/user-menu/molecules-mpuserdropdown--accounts-panel--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpuserdropdown--language-panel",
+          "label": "Language open",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--language-panel",
+          "png": {
+            "light": "png/user-menu/molecules-mpuserdropdown--language-panel--light.png",
+            "dark": "png/user-menu/molecules-mpuserdropdown--language-panel--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpuserdropdown--states",
+          "label": "Guest",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpuserdropdown--states",
+          "png": {
+            "light": "png/user-menu/molecules-mpuserdropdown--states--light.png",
+            "dark": "png/user-menu/molecules-mpuserdropdown--states--dark.png"
+          }
+        },
         {
           "id": "patterns-app-shell-appbar--profile-menu-open",
           "label": "Profile menu open",
@@ -870,12 +1210,12 @@
       "key": "notifications",
       "liquidsky": [
         "MpNotificationsMenu",
-        "TheNotificationIcon",
-        "TheNotificationDrawer"
+        "MpNotificationIcon",
+        "MpNotificationDrawer"
       ],
       "status": "partial",
       "reference": "MpNotificationsMenu",
-      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to TheNotificationDrawer; the drawer frame follows MpFormDrawer.",
+      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.",
       "spec": "spec/notifications.json",
       "stories": [
         {
@@ -932,8 +1272,8 @@
     {
       "key": "app-shell",
       "liquidsky": [
-        "TheAppShell",
-        "TheNavigation"
+        "MpAppShell",
+        "MpNavigation"
       ],
       "status": "matched",
       "reference": "AppBar + AppSidebar together (Patterns › App Shell)",
@@ -1011,7 +1351,7 @@
     {
       "key": "apps-dropdown",
       "liquidsky": [
-        "TheAppsDropdown"
+        "MpAppsDropdown"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1022,23 +1362,12 @@
     {
       "key": "timezone",
       "liquidsky": [
-        "TheTimezone"
+        "MpTimezone"
       ],
       "status": "no-reference",
       "reference": "None",
       "note": "Marobase shows no live clock in the bar. Needs a design decision if LiquidSky keeps it.",
       "spec": "spec/timezone.json",
-      "stories": []
-    },
-    {
-      "key": "split-button",
-      "liquidsky": [
-        "AppSplitButton"
-      ],
-      "status": "no-reference",
-      "reference": "None",
-      "note": "No split button in Marobase. The button follows Foundations › Buttons and the menu follows MpRowActionsMenu; the joined shape needs a design decision.",
-      "spec": "spec/split-button.json",
       "stories": []
     },
     {
@@ -1056,10 +1385,10 @@
     {
       "key": "value-display",
       "liquidsky": [
-        "AppNumber",
-        "AppPriceDisplay",
-        "AppMultiCellValue",
-        "AppClipboard"
+        "MpNumber",
+        "MpPriceDisplay",
+        "MpMultiCellValue",
+        "MpClipboard"
       ],
       "status": "no-reference",
       "reference": "None",
@@ -1068,7 +1397,7 @@
       "stories": []
     },
     {
-      "key": "expandable-list",
+      "key": "expansion-panels",
       "liquidsky": [
         "MpVExpansionPanels",
         "MpVExpansionPanel"
@@ -1076,44 +1405,66 @@
       "status": "no-reference",
       "reference": "None",
       "note": "Marobase has no expansion-panel component. Needs a design decision before it can be reviewed.",
-      "spec": "spec/expandable-list.json",
+      "spec": "spec/expansion-panels.json",
       "stories": []
     },
     {
       "key": "tree-dropdown",
       "liquidsky": [
-        "AppTreeDropdown"
+        "MpTreeDropdown"
       ],
-      "status": "partial",
-      "reference": "No dedicated design yet. Build from these parts",
-      "note": "The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.",
+      "status": "matched",
+      "reference": "MpTreeDropdown (Transitional)",
+      "note": "The field, its label, the menu panel and the chips are the dropdown in Patterns › Form Fields. A tree row has an arrow that opens its children, a checkbox when several values can be chosen, its name and a muted count; each level steps in by `component.tree.indent`.",
+      "transitional": {
+        "why": "Future Maropost files things in flat lists with folders (MpFolderSelect) and collections, so it has no tree to choose from.",
+        "retireWhen": "No field of the current app chooses from nested categories."
+      },
       "spec": "spec/tree-dropdown.json",
       "stories": [
         {
-          "id": "patterns-form-fields--selected-with-checkmark",
-          "label": "Field and menu panel",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--selected-with-checkmark",
+          "id": "transitional-mptreedropdown--single-open",
+          "label": "One value, menu open",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--single-open",
           "png": {
-            "light": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--light.png",
-            "dark": "png/tree-dropdown/patterns-form-fields--selected-with-checkmark--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--single-open--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--single-open--dark.png"
           }
         },
         {
-          "id": "molecules-mpformfield--default",
-          "label": "Selection control with its label",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformfield--default",
+          "id": "transitional-mptreedropdown--multiple-open",
+          "label": "Several values, with Select all",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--multiple-open",
           "png": {
-            "light": "png/tree-dropdown/molecules-mpformfield--default--light.png",
-            "dark": "png/tree-dropdown/molecules-mpformfield--default--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--multiple-open--dark.png"
           }
         },
         {
-          "id": "molecules-mprowactionsmenu--open-menu",
-          "label": "Menu row density",
-          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprowactionsmenu--open-menu",
+          "id": "transitional-mptreedropdown--variants",
+          "label": "One value, several, with branches",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--variants",
           "png": {
-            "light": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--light.png",
-            "dark": "png/tree-dropdown/molecules-mprowactionsmenu--open-menu--dark.png"
+            "light": "png/tree-dropdown/transitional-mptreedropdown--variants--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--variants--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mptreedropdown--states",
+          "label": "Empty, many chosen, disabled",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--states",
+          "png": {
+            "light": "png/tree-dropdown/transitional-mptreedropdown--states--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mptreedropdown--leaf-only",
+          "label": "Only a row with no children can be chosen",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mptreedropdown--leaf-only",
+          "png": {
+            "light": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--light.png",
+            "dark": "png/tree-dropdown/transitional-mptreedropdown--leaf-only--dark.png"
           }
         }
       ]
@@ -1121,29 +1472,42 @@
     {
       "key": "grid-table",
       "liquidsky": [
-        "AppGridTable"
+        "MpGridTable"
       ],
-      "status": "partial",
-      "reference": "No dedicated design yet. Build from these parts",
-      "note": "The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.",
+      "status": "matched",
+      "reference": "MpGridTable (Transitional)",
+      "note": "The header and the row line are the Data Table pattern (`component.table.*`). A grid adds a line between columns, a cell `control.height` tall whose field fills it, and a 2px focus ring on the cell being edited. Search, Undo and Redo sit above it. The first column is not pinned.",
+      "transitional": {
+        "why": "Future Maropost edits a record in a drawer and uses tables to read and select (the Data Table pattern).",
+        "retireWhen": "No screen of the current app edits many rows at once in a grid."
+      },
       "spec": "spec/grid-table.json",
       "stories": [
         {
-          "id": "patterns-data-table--default",
-          "label": "Header and cell rhythm",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--default",
+          "id": "transitional-mpgridtable--default",
+          "label": "Text, currency, number and yes / no columns",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--default",
           "png": {
-            "light": "png/grid-table/patterns-data-table--default--light.png",
-            "dark": "png/grid-table/patterns-data-table--default--dark.png"
+            "light": "png/grid-table/transitional-mpgridtable--default--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--default--dark.png"
           }
         },
         {
-          "id": "patterns-form-fields--sizes",
-          "label": "Compact field for a cell editor",
-          "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--sizes",
+          "id": "transitional-mpgridtable--states",
+          "label": "A cell in focus; a search with no match",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--states",
           "png": {
-            "light": "png/grid-table/patterns-form-fields--sizes--light.png",
-            "dark": "png/grid-table/patterns-form-fields--sizes--dark.png"
+            "light": "png/grid-table/transitional-mpgridtable--states--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--states--dark.png"
+          }
+        },
+        {
+          "id": "transitional-mpgridtable--variants",
+          "label": "With and without search and history",
+          "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--variants",
+          "png": {
+            "light": "png/grid-table/transitional-mpgridtable--variants--light.png",
+            "dark": "png/grid-table/transitional-mpgridtable--variants--dark.png"
           }
         }
       ]

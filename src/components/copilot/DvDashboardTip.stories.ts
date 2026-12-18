@@ -27,12 +27,13 @@ Tokens: \`component.coachmark.*\` (width 320, touch target 44, offset and arrow 
       },
     },
   },
-  // The anchor it hangs under, as on the Da Vinci page's top bar.
+  // The anchor it hangs under, as on the Da Vinci page's top bar. align-items: flex-start keeps the wrapper the
+  // button's height: stretched to the frame, the tip hung under the frame instead of the button.
   render: (args) => ({
     components: { DvDashboardTip },
     setup: () => ({ args }),
     template: `
-      <div style="display: flex; justify-content: flex-end; min-height: var(--mp-component-state-minHeight);">
+      <div style="display: flex; justify-content: flex-end; align-items: flex-start; min-height: var(--mp-component-state-minHeight);">
         <span style="position: relative; display: inline-flex;">
           <v-btn variant="outlined" size="small" rounded="pill" prepend-icon="layout-dashboard">Go to dashboard</v-btn>
           <DvDashboardTip v-bind="args" />

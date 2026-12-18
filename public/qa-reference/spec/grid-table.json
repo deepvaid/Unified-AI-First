@@ -1,29 +1,155 @@
 {
   "key": "grid-table",
   "liquidsky": [
-    "AppGridTable"
+    "MpGridTable"
   ],
-  "status": "partial",
-  "reference": "No dedicated design yet. Build from these parts",
-  "note": "The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.",
+  "status": "matched",
+  "reference": "MpGridTable (Transitional)",
+  "note": "The header and the row line are the Data Table pattern (`component.table.*`). A grid adds a line between columns, a cell `control.height` tall whose field fills it, and a 2px focus ring on the cell being edited. Search, Undo and Redo sit above it. The first column is not pinned.",
+  "transitional": {
+    "why": "Future Maropost edits a record in a drawer and uses tables to read and select (the Data Table pattern).",
+    "retireWhen": "No screen of the current app edits many rows at once in a grid."
+  },
   "stories": [
     {
-      "id": "patterns-data-table--default",
-      "label": "Header and cell rhythm",
-      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--default",
+      "id": "transitional-mpgridtable--default",
+      "label": "Text, currency, number and yes / no columns",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--default",
       "png": {
-        "light": "png/grid-table/patterns-data-table--default--light.png",
-        "dark": "png/grid-table/patterns-data-table--default--dark.png"
+        "light": "png/grid-table/transitional-mpgridtable--default--light.png",
+        "dark": "png/grid-table/transitional-mpgridtable--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "header cell",
+          "props": {
+            "padding-left": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "border-left-color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "11.55px",
+              "dark": "11.55px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "cell",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding-left": {
+              "light": "0px",
+              "dark": "0px"
+            },
+            "border-bottom-color": {
+              "light": "rgba(0, 0, 0, 0.12)",
+              "dark": "rgba(255, 255, 255, 0.12)"
+            },
+            "border-left-color": {
+              "light": "rgba(26, 24, 20, 0.87)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "cell field",
+          "props": {
+            "padding-left": {
+              "light": "12px",
+              "token": "component.grid.cellPaddingInline",
+              "dark": "12px"
+            },
+            "column-gap": {
+              "light": "2px",
+              "dark": "2px"
+            }
+          }
+        },
+        {
+          "part": "cell value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "read-only value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "transitional-mpgridtable--states",
+      "label": "A cell in focus; a search with no match",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--states",
+      "png": {
+        "light": "png/grid-table/transitional-mpgridtable--states--light.png",
+        "dark": "png/grid-table/transitional-mpgridtable--states--dark.png"
       },
       "parts": []
     },
     {
-      "id": "patterns-form-fields--sizes",
-      "label": "Compact field for a cell editor",
-      "url": "https://future.maropost.com/storybook/?path=/story/patterns-form-fields--sizes",
+      "id": "transitional-mpgridtable--variants",
+      "label": "With and without search and history",
+      "url": "https://future.maropost.com/storybook/?path=/story/transitional-mpgridtable--variants",
       "png": {
-        "light": "png/grid-table/patterns-form-fields--sizes--light.png",
-        "dark": "png/grid-table/patterns-form-fields--sizes--dark.png"
+        "light": "png/grid-table/transitional-mpgridtable--variants--light.png",
+        "dark": "png/grid-table/transitional-mpgridtable--variants--dark.png"
       },
       "parts": []
     }

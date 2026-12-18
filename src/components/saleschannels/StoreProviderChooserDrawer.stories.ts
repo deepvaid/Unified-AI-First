@@ -17,7 +17,7 @@ const meta = {
         component: `
 ### Overview
 "Add a payment method": the real product's provider set as a select-then-commit \`MpOptionCard\` gallery in an
-\`MpFormDrawer\` — the merchant's own providers (PayPal, Stripe, eWay, Afterpay, Zip) and the manual methods
+\`MpDrawerWrapper\` — the merchant's own providers (PayPal, Stripe, eWay, Afterpay, Zip) and the manual methods
 (bank deposit, cheque, cash on delivery). Providers already on the store are left out. Choosing one emits its
 kind; the page connects it and opens its own drawer.
 

@@ -843,7 +843,9 @@ function toggleFavoriteActive() {
 }
 
 /* Bleeds over the .mp-main-shell inset (32/36 · 28 ≤1024 · 22 ≤640) so the
-   band spans the frame edge-to-edge; the values mirror the shell constants. */
+   band spans the frame edge-to-edge; the values mirror the shell constants.
+   It paints the card surface, so the title and date row read as one white
+   band above the dotted bed, like the cards below it. */
 .dashboard-page-header {
   margin: calc(-1 * var(--mp-layout-shellInsetBlock)) calc(-1 * var(--mp-layout-shellInsetInline)) var(--mp-space-12);
   border-bottom: 1px solid var(--border-subtle);
@@ -1006,7 +1008,6 @@ function toggleFavoriteActive() {
   justify-content: space-between;
   gap: var(--mp-space-12);
   padding: var(--mp-space-4) 36px;
-  background: var(--surface-primary);
   border-top: 1px solid var(--border-subtle);
 }
 

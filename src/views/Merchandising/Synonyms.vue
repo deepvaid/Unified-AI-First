@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -365,7 +365,7 @@ function doDelete() {
     </MpFloatingBulkBar>
 
     <!-- Edit synonym drawer -->
-    <MpFormDrawer v-model="editDrawer" :title="editTarget ? 'Edit synonym' : 'Add synonym'" :subtitle="editTarget ? 'Update this synonym mapping' : 'Words shoppers type, and the words your products use'">
+    <MpDrawerWrapper v-model="editDrawer" :title="editTarget ? 'Edit synonym' : 'Add synonym'" :subtitle="editTarget ? 'Update this synonym mapping' : 'Words shoppers type, and the words your products use'">
       <MpFormGrid>
         <v-select
           v-model="editType"
@@ -436,7 +436,7 @@ function doDelete() {
           {{ editTarget ? 'Save changes' : 'Add synonym' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

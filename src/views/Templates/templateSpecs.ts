@@ -187,7 +187,7 @@ export const TEMPLATE_SPECS: TemplateSpec[] = [
               },
             ],
           },
-          { name: 'MpFormDrawer', note: 'edit — copy the record into local refs, then flip the boolean' },
+          { name: 'MpDrawerWrapper', note: 'edit — copy the record into local refs, then flip the boolean' },
           { name: 'MpConfirmDialog (danger + consequences)' },
         ],
       },
@@ -204,7 +204,7 @@ export const TEMPLATE_SPECS: TemplateSpec[] = [
       { kind: 'do', text: 'Stack the split on the viewport ($mp-layout-breakpointSplit) in the product; this template wraps on its own width because it shares the column with the spec panel.' },
       { kind: 'do', text: 'Use a dl.mp-label-value for label/value pairs so the grid stays consistent.' },
       { kind: 'dont', text: 'Write a calc(100vh - Npx) anywhere — the shell owns the height.' },
-      { kind: 'dont', text: 'Open the edit form in a v-dialog; a create/edit form is MpFormDrawer.' },
+      { kind: 'dont', text: 'Open the edit form in a v-dialog; a create/edit form is MpDrawerWrapper.' },
     ],
   },
   {
@@ -231,7 +231,7 @@ export const TEMPLATE_SPECS: TemplateSpec[] = [
           { name: 'MpPageHeader', note: '#actions → the flat primary that opens the drawer in create mode' },
           { name: 'v-card → MpDataTableToolbar + v-data-table', note: 'the host list; row menu opens the drawer in edit mode' },
           {
-            name: 'MpFormDrawer (guarded)',
+            name: 'MpDrawerWrapper (guarded)',
             note: 'title switches on mode; guarded routes Esc / X / scrim to @close',
             children: [
               { name: 'MpFormSection "General" (required)' },

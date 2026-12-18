@@ -1,0 +1,7 @@
+[{ "slug": "landing-page-template", "path": "/current/accounts/2002172/landing_pages/template",
+   "states": {
+     "usage": ["text=Usage"],
+     "industry": ["text=Industry"],
+     "seasonal": ["text=Seasonal"],
+     "my-templates": ["text=My Templates"]
+   } }]

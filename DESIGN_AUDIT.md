@@ -5197,3 +5197,363 @@ Four points from Ross and Akhilesh after the profit work went live.
   default Overview beside "Where your profit comes from", with break-even and the watch list on the
   row below (`OWNER_VIEW_ROWS` 14 → 21). Four across was tried on the dashboard and cut labels short.
 - **Dashboard storage key v33 → v34**: saved layouts start again once.
+
+## Transitional: components only the current app needs — 2026-12-14
+
+LiquidSky is putting the Marobase look on the current live app. That app has components future
+Maropost deliberately does not, and LiquidSky's gap list (Confluence, "Mapping LiquidSky
+Implementation Components to UX Design Team Storybook and Identifying Gaps", 18 rows; call with
+Rahul Rawat, 14 Dec) asks for a design for each. Decided with Deepak the same day.
+
+- **New top-level bucket `Transitional`** (sixth; after Patterns, before Product), with
+  `Transitional/Overview`. The "five buckets, nothing else" rule in `CLAUDE.md` is now six.
+- **The rule:** does a page of this sandbox use it today? Yes → its tier. No → Transitional. So a
+  pattern the sandbox already hand-writes (the "+ New ▾" menu button, the "+N more" cell, the Filter
+  button) is a tier extraction when LiquidSky asks for it as a component, not Transitional.
+- **One folder, `src/components/transitional/`, and a guard.** `npm run transitional:check`
+  (`scripts/check-transitional.mjs`, in the Vercel build after `canvas:check`) fails when a file
+  outside the folder imports from it, when a story in it lacks the `Transitional/` title or the
+  `transitional` tag, or when a story outside uses either.
+- **`transitionalDocs(why)`** in `src/stories/storyTemplate.ts`: the banner at the top of each docs page.
+- **`QaComponent.transitional?: { why, retireWhen }`** in `src/stories/qa/liquidskyMap.ts`. The
+  LiquidSky page lists these under "For the current app only" and no longer in the status tables.
+- **New: `MpBreadcrumb`** (`src/components/transitional/`), props `items`, `ellipsis`, `ariaLabel`;
+  tokens `component.breadcrumb.{gap, separatorSize, itemMaxWidth}`. The eyebrow's type with links and
+  a chevron between levels. **Changed mapping:** LiquidSky's `MpBreadcrumb` pointed at
+  `molecules-mppageheader--with-eyebrow`; it now points at `transitional-mpbreadcrumb--*`. The
+  eyebrow story stays as future Maropost's design and is no longer in the map.
+- **`MpPageTitle` is not a new component.** It maps to `MpPageHeader` with no `eyebrow` and no
+  `backTo`; the breadcrumb sits above it (story `transitional-mpbreadcrumb--page-top`).
+- **Dialog and drawer header: `align-content: center`** (`MpDialog.vue`, `MpFormDrawer.vue`). The
+  header grid's rows stretched to fill the 88px floor, the empty eyebrow row included, so a title
+  with no subtitle sat about 7px below centre (every `MpConfirmDialog`) and the 2px gap under a
+  title rendered as 4px in the dialog and 5.5px in the drawer. The floor itself is unchanged. This
+  is LiquidSky's "title spacing issue" as read from the gap list; the call's audio was not heard.
+- **LiquidSky's names refreshed.** LiquidSky renamed `App*` / `The*` to `Mp*`. 37 names in the map
+  follow, and `liquidskyPairs.ts` points at the current story ids and class names: 22 of its 23 ids
+  no longer existed on staging, so `qa:compare` compared nothing. Names with no story on staging
+  (`TheAppSidebar`, `TheThemeSwitcher`, `StoreSectionRail`, `TheSecondaryNavigation`, the `MpV*`
+  wrappers) are left as they were, unverified.
+- **Docs corrected:** `CLAUDE.md` and `docs/design-system.md` still described a `breadcrumbs` prop
+  on `MpPageHeader`, which it does not have.
+- **Not done here (next, in this order):** tier extractions (`MpFilterButton`, `MpSplitButton`,
+  `MpExpandableList`, multi-select dropdown stories, onboarding names and a checklist component,
+  `MpStepper` → `MpWizardShell` in the map, a sticky page-title story); the header (`MpSearchBar`,
+  `MpUserDropdown`, an `MpHeader` slot shell that `AppBar` composes); `MpFormDrawer` →
+  `MpDrawerWrapper`; then `MpAlertModal`, `MpTreeDropdown`, `MpGridTable` as Transitional. The
+  LiquidSky page's "Being designed next" table carries the same list.
+
+## Tier extractions for LiquidSky's gap list — 2026-12-15
+
+Phase 2 of the Transitional work. By the rule (a sandbox page uses it today → its tier), the
+patterns the sandbox hand-wrote become components in the tiers. No page looks different.
+
+- **New `MpFilterButton` (Atoms).** The outlined Filter button with its count badge, out of
+  `MpDataTableToolbar` (which now composes it for the drawer button and the quick-filter pill) and
+  `Service/Tickets.vue`. Props `count`, `label`, `icon`, `appendIcon`; attrs fall through to the button.
+- **New `MpSplitButton` (Molecules).** A button with a chevron that opens a list of actions. Replaces
+  the hand-written `v-menu` + `v-btn` + `v-list` on six sites: `ProductsList.vue` (Import, New
+  product), `Collections.vue`, `ProductImportLogs.vue` (which used raw `v-list-item`s), 
+  `SubscriptionPlans.vue`, `Service/Tickets.vue`. Props `label`, `icon`, `items`, `emphasis`,
+  `disabled`, `menuLabel`; emits `select`. One hit target, as LiquidSky's has.
+- **New `MpExpandableList` (Molecules).** The first value as a chip and "+N more" in a tooltip.
+  Replaces the inline cell in `ProductsList.vue` and in the Data Table pattern's Overflow Cell
+  stories. `StoreNavigation.vue` shows four chips before its count and is left as it is.
+- **Renamed: `OnboardingProgressBanner` → `MpProgressCard`**, moved from
+  `src/components/onboarding/` to `src/components/`, story `Product/Onboarding/OnboardingProgressBanner`
+  → `Molecules/MpProgressCard`, classes `.onboarding-banner*` → `.mp-progress-card*`. LiquidSky asked
+  for a generic name; "banner" means the edge strip here (`MpBanner`). **The name is a proposal to
+  LiquidSky**, whose component is `MpOnboardingBanner`.
+- **New `MpChecklist` (Molecules)**, extracted from `GetStarted.vue` (the `.gs-step*` markup and
+  styles, now `.mp-checklist*` on tokens). Props `groups`, `headingLevel`; `v-model:expanded`; slot
+  `#actions`; exposes `focusTask`. The Get started page keeps its data, its buttons and its closing
+  card. Also a proposed generic name for LiquidSky's `MpOnboardingScreenChecklists`, and the
+  checklist-only story it asked for.
+- **Form Fields: three stories for several values** (`MultipleWithChips`, `MultipleMenuOpen`,
+  `MultipleSelectAll`), the design for `MpDropdown` with several values. Select all is the menu's
+  first row, above a rule (`#prepend-item`).
+- **New recipe story `Transitional/Recipes/Sticky Page Title`**: a pinned `MpPageHeader` is a
+  wrapper the page adds, not a prop.
+- **Map (`liquidskyMap.ts`):** new entries `filter-button` and `split-button`; `overflow-cell` is
+  now `expandable-list` and points at `MpExpandableList`; the entry that wrongly held that key
+  (expansion panels) is `expansion-panels`; `stepper` points at `MpWizardShell` first; `dropdown`
+  gains the three stories; the onboarding entries point at `MpProgressCard` and `MpChecklist`.
+  Story ids changed with the moves, so `public/qa-reference/` was re-exported.
+- **Not done here:** the header (`MpSearchBar`, `MpUserDropdown`, `MpHeader`), the
+  `MpFormDrawer` → `MpDrawerWrapper` rename, and the Transitional `MpAlertModal`, `MpTreeDropdown`
+  and `MpGridTable`.
+
+## The app bar as a frame with its parts — 2026-12-15
+
+Phase 3 of the Transitional work: LiquidSky asked for `MpHeader` (a frame that child components are
+added to), `MpSearchBar` and `MpUserDropdown` as their own components. The bar looks and behaves as
+before: 48 screenshots of it (default, tablet, mobile, the three skins, every menu, the search typed
+into, the demo controls; light and dark) are pixel-identical before and after.
+
+- **New `MpHeader` (`src/components/layout/`, Patterns › App Shell).** The `v-app-bar`, its height,
+  insets, the spacer and the rule before the last part; slots `#start`, `#actions`, `#end` and
+  default. `.mp-appbar`, `.mp-appbar-shell` and `.appbar-divider` moved here with their class names,
+  which `shell-variants.css` hooks on.
+- **`AppBar` is not renamed.** It composes `MpHeader` and keeps what is this app's own: the search
+  sources, quick create, the Da Vinci menu, the mobile search sheet and the demo controls. It went
+  from 2,135 lines to 1,055. LiquidSky's "rename AppBar to MpHeader" is met by the frame.
+- **New `MpSearchBar` (Molecules).** The search field and the panel it opens, with the keyboard
+  handling. Props `items`, `tabs`, `placeholder`, `ariaLabel`, `shortcut`; models `v-model`,
+  `v-model:open`, `v-model:tab`; emits `select`; slot `#brand`. AppBar still builds the items and
+  runs the one that is chosen. Class names `.appbar-search*` and `.cmd-*` are unchanged.
+- **New `MpUserDropdown` (Molecules).** The avatar trigger and its panels, store-driven. Prop
+  `accounts`; slot `#extra="{ close }"`, where AppBar puts the PLG, Catalog Co-Pilot, Maropay and
+  Trial Lab rows. Class names `.user-pill`, `.user-menu-card` and `.um-*` are unchanged.
+- **`src/styles/_user-menu-rows.scss`**: the `.um-divider`, `.um-section`, `.um-subheader` and
+  `.um-item*` rules, used by the scoped styles of both `MpUserDropdown` and `AppBar` (its Da Vinci
+  menu and its `#extra` rows draw the same rows). A partial two components use, not a global
+  stylesheet; it is not in `app-styles.ts`.
+- **Fixed: the AppBar story "Profile Menu (Open)"** clicked `.user-menu-trigger`, a class that does
+  not exist, so the story and its QA reference showed the menu closed. It clicks `.user-pill`.
+- **Found, not changed:** in the search, the down and up arrows move focus to the panel's first
+  control instead of moving the highlighted row (the `v-menu` takes the keys first), and a click on
+  the field closes the panel that focus has just opened. Both were so before the split and are
+  recorded as a gap in `MpSearchBar`'s docs.
+- **Map:** `header` is `MpHeader`; `search-bar` is matched on `MpSearchBar`; `user-menu` is
+  `MpUserDropdown` with measured parts.
+
+## Renamed: MpFormDrawer → MpDrawerWrapper — 2026-12-15
+
+Phase 4 of the Transitional work. LiquidSky asked for the drawer to carry one name in both
+Storybooks, and "form" undersold it: the same frame holds filters and folder management.
+
+- **Component:** `src/components/MpFormDrawer.vue` → `MpDrawerWrapper.vue` (and its stories file).
+  The API is unchanged: `title`, `subtitle`, `size`, `guarded`, `v-model`, `close`, the three slots.
+- **Story title and ids:** `Molecules/MpFormDrawer` → `Molecules/MpDrawerWrapper`;
+  `molecules-mpformdrawer--*` → `molecules-mpdrawerwrapper--*`. A link to an old story id no longer opens.
+- **CSS classes:** `.mp-form-drawer*` → `.mp-drawer-wrapper*` (the component, `global.scss`, the
+  film scripts `subscriptions.mjs` and `whats-new.mjs`, four stories, the LiquidSky map).
+- **Every use:** 131 files, 555 replacements, across `src/`, `scripts/`, `design-kit/`, `.cursor/`,
+  `figma.config.ts`, `scripts/verify-setup.sh` and the reference docs (`CLAUDE.md`, `AGENTS.md`,
+  `docs/design-system*.md` and the playbooks).
+- **Not renamed, on purpose:** dated records keep the name the component had when they were written
+  (the earlier sections of this file, `CHANGES.md`, `GAPS.md`, `POLISH-AUDIT.md`, the audits and
+  trackers under `docs/`, `docs/rebuild/**`). **Wherever one of them says `MpFormDrawer`, it means
+  `MpDrawerWrapper`.** The page archetype "form drawer" (`/templates/form-drawer`,
+  `TemplateFormDrawerPage.vue`) is the name of a pattern, not of the component, and stays.
+- `MpDialog` and `MpConfirmDialog` keep their names (decided 2026-12-14); LiquidSky's
+  `MpDialogWrapper` and `MpConfirmationDialog` are bridged by the map.
+- `public/qa-reference/` re-exported for the new story ids.
+
+## Three Transitional designs: alert modal, tree dropdown, grid table — 2026-12-15
+
+Phase 5, the last of the work for LiquidSky's December gap list. Each is something the current
+app has and future Maropost does not, so each lives in `src/components/transitional/`.
+
+- **New `MpAlertModal`.** A notice with one call to action: the tone's icon, title, a line under
+  it, a message, and a confirm button beside Dismiss. It composes `MpDialog` (the card, header band
+  and footer are the dialog's) and adds `tone` (the feedback-severity vocabulary), `position`
+  (centre or a corner) and `scrim`. With no scrim the page stays usable: a click outside does not
+  close it, focus is not held, the page scrolls. No new tokens.
+- **New `MpTreeDropdown`.** A `v-autocomplete` whose list is a tree. Row: an arrow that opens the
+  children (a leaf keeps its space), a checkbox with `multiple`, the name, a muted child count.
+  With `multiple` the value is the chosen leaves; a branch is checked, half-checked or empty from
+  its leaves and choosing it chooses them all. `selectAll` adds a pinned first row; `maxChips`
+  cuts the chips to "+N more"; `leafOnly` and `showPath` as named. Search lists matches from every
+  level with their branches. New tokens `component.tree.{indent, toggleSize}`.
+- **New `MpGridTable`.** A table whose cells are fields. Header and row line are the Data Table's;
+  the grid adds a line between columns, cells `control.height` tall whose field fills them, and a
+  2px focus ring on the cell's edge. Column types text, number, currency and boolean; read-only
+  columns; prefix and suffix. A change is kept on leaving the cell and emitted as `change`; Undo
+  and Redo step through changes; search narrows rows; arrow keys and Enter move between cells;
+  a number column refuses anything else. New tokens `component.grid.{cellPaddingInline, columnMinWidth}`.
+- **Decided while building:**
+  - The grid is modelled on the sandbox's size-chart table (every cell always a field), not on
+    click-to-edit, so there is one state per cell and the keyboard works without a mode.
+  - The tree's Select all is pinned, because the menu opens scrolled to the first chosen value.
+  - A currency sign sits at the start of its cell and the figure at the end, as in a ledger.
+- **Left out, and said so in each component's docs:** the grid's first column is not pinned and it
+  has no column filter; the tree has no async loading, paging or "create new" row, and the left and
+  right arrow keys do not open a branch; the alert modal with no scrim does not close on Escape.
+- **Map:** `alert-modal`, `tree-dropdown` and `grid-table` were partial with "no dedicated design";
+  all three are matched and carry `transitional`. `QA_BUILD_ONLY` is empty and the
+  `NO_DEDICATED_DESIGN` marker is gone. The LiquidSky page's table is renamed "The December 2026
+  gap list"; every row is Ready.
+- **Still without a design** (not on the gap list): `MpAppsDropdown`, `MpTimezone`, the folder
+  tree, the value-display helpers and expansion panels.
+
+## The search field takes its own arrow keys and clicks — 2026-12-15
+
+The two quirks recorded when `MpSearchBar` was split out of `AppBar` are fixed in `MpSearchBar.vue`.
+
+- **Down and Up move the highlighted row.** The `v-menu`'s activator keydown handler took the two
+  keys first, moved focus to the panel's first control and stopped the event, so the field's own
+  handler never ran and `aria-activedescendant` never changed. That handler is left off the field
+  (`withoutMenuKeys`). Focus stays in the input; Down also opens a closed panel; Tab still moves
+  into the panel, to the type tabs.
+- **A click on the field no longer closes the panel.** Focus opened it and the menu's click toggle
+  then closed it. The menu has `open-on-click="false"`; focus opens the panel and `click:control`
+  opens it again after Escape.
+- **Closing the panel resets the type tab only when there are tabs.** With none it set the tab to an
+  empty string, which emptied the results of a consumer that filters by tab (found in the story).
+- Checked by tracing focus, the highlighted row and `aria-activedescendant` through click, arrows,
+  Escape, typing, Tab and Enter, on `AppBar` and on the `MpSearchBar` story; the 24 screenshots of
+  the bar from the split are still pixel-identical. `MpSearchBar`'s docs no longer list a gap.
+
+## Storybook visual pass: alignment, spacing and broken stories — 2026-12-15
+
+Every story (1,182) was screenshotted in light theme, and the design-system tiers (410) again in dark,
+cropped to their content and reviewed by eye, with an in-page check for clipped text, overlapping
+text, off-centre icons, small targets and horizontal scroll. The smoke check found no console errors
+or Vue warnings. What was wrong, and what changed:
+
+**Design-system components**
+- **`MpListRow`** — interactive plain and divided rows bleed into the card inset with negative
+  margins, but kept `width: 100%`, so they shifted left and stopped 24px short on the right: the
+  divider, the hover fill and the meta column sat off-centre in every card. The row is now wider by
+  both bleeds.
+- **`MpFilterButton`** (and the column-toggle badge beside it in `MpDataTableToolbar`) — the count
+  badge sat over the label's last letter (offset 8/6). It is centred on the pill's corner (2/2), clear
+  of the label and of the next control.
+- **`MpSegmentedControl`** — rendered 42px (md) and 34px (sm): the 1px border came on top of
+  padding + segment + padding. The hairline is an inset ring now, so md is 40 and sm 32, level with
+  buttons and fields.
+- **`MpUsageMeter`** — the track was invisible: an 8% `bg-color` multiplied by Vuetify's own 12%
+  track opacity. It uses Vuetify's default track (the bar colour at 12%), as `MpProgressCard` does.
+- **`MpTagChip`** — the remove button's focus ring (2px offset) spilled past the chip onto the
+  name. The ring is drawn tight and the name/button gap is 4.
+- **`MpStatusChip`** — `variant="flat"` gave the neutral tone a pale grey with muted ink beside solid
+  green, amber and red. It takes the ink panel pair.
+- **`MpMenuItem`** and every `v-menu` list — Vuetify's 16px title, 24px icon box and 32px icon gap
+  sat larger than the 14px field a menu opens from and than the user menu. Menu text is 14px, the
+  icon box 20 and the gap the list row's 12 (global.scss); `MpMenuItem` carries the same geometry
+  itself, so it reads the same in its stories.
+- **`MpAlert`** — a text button leading the actions row started 14px in from the alert text (its own
+  padding). It is pulled back onto the text edge.
+- **`MpFormField`** — chips in a chip group touched: the gap was set on `.v-chip-group`, but the chips
+  sit in `.v-slide-group__content`, and their margins were zeroed.
+- **`MpDrawerWrapper`** — the panel takes focus on open; opened without a pointer, Chrome drew its
+  default ring round the whole drawer, clipped to two edges. The panel has no ring.
+
+**Global**
+- **Switches** — off, the track was surface-variant at 60% (about 1.1:1 on the canvas and a card), so
+  only the thumb showed. It takes `--border-strong`, the control-boundary token (settings-form.scss).
+- **Field hints and errors** — Vuetify's 12px line height and `hyphens: auto` set wrapped hints with
+  touching lines and split words. Line height compact, no automatic hyphens (settings-form.scss).
+- **`fontFamily.mono`** — neither JetBrains Mono nor Fira Code is loaded, so mono text was Courier.
+  The system mono fonts come before the generic fallback.
+
+**Stories**
+- Foundations › Buttons › Sizes said small and default differ; both are 40 (the theme's control-height
+  floor). The captions say so.
+- Foundations › Icons, Radius, Colors — names broke mid-word (`break-all`); they wrap at their hyphens.
+- `MpDataTableToolbar` › States — the "narrow" example was 720px, wider than the 640px at which the
+  toolbar stacks, so it showed nothing narrow. It is 480px.
+- `MpSectionHeader` and `MpStatusChip` stories — "View All" in title case and accent colour where the
+  app uses a neutral "View all"; "Ready For Fulfillment".
+
+**More design-system fixes from the review**
+- **`MpAlert` / `MpBanner` never drew their tone icon.** `icon?: string | false` compiles to a
+  `[String, Boolean]` prop, and Vue casts a Boolean prop that is left out to `false`, which the
+  components read as "no icon". Every alert and banner in the app had lost its icon. `icon` now
+  defaults to `undefined` (as `MpAlertModal` already did).
+- **Icon buttons** — the VBtn default wrote `min-height: 40px` and the button inset as an inline
+  style on every `v-btn`, so a small icon button was a 32×40 pill (the row kebab's hover was a
+  stadium; tables with a row-actions column were 69px a row). Both moved to global.scss for text
+  buttons only (`.v-btn:not(.v-btn--icon)`); icon buttons keep Vuetify's square sizes.
+- **Menus** — the selected option's trailing ✓ never showed: it shares `::after` with Vuetify's
+  list focus outline (`left: 0`, `opacity: 0`). A checkbox in a menu row now has the glyph's size,
+  so multi-select rows are 36 like the rest (they were 52).
+- **Fields** — select/autocomplete placeholders missed the placeholder rule (their input sits
+  inside `.v-field__input`) and showed at Vuetify's 0.38 opacity, about 2:1. A disabled field's
+  chevron and icons are muted with its text. A compact switch's box was 28px wide under a 36px
+  track, so the thumb hung 6px past both edges; the box is the switch's real 40.
+- **`MpDrawerWrapper`** — the full-height body let Vuetify's `.v-input { flex: 1 1 auto }` stretch
+  the fields of a short form (a text field 257px tall). Body children neither shrink nor grow.
+- **`MpSegmentedControl`** stretched across flex-column hosts with its segments packed left; it is
+  as wide as its segments.
+- **`MpKpiCard`** — in a row of equal-height cards a value without a trend dropped 56px; values
+  are top-aligned, the sparkline stays at the foot.
+- **`MpChatBubble`** — the meta row (author, time, ⋯) ran the full width past a short bubble; the
+  column is capped instead of the bubble. `pre-line` replaces `pre-wrap`, which kept the space a
+  slot written on its own line starts with.
+- **`MpDataTableToolbar`** — a title with no record count sat 6px above the controls' centre
+  line; the heading block is at least the control height, centred.
+- **Tables** — the select-all checkbox took the header's 11px muted type (17px against 21px row
+  boxes).
+- **Smaller:** `MpNotificationsMenu` list inset 16 (rows bleed 12; at 4 the list scrolled
+  sideways once `MpListRow` was fixed); `MpDateRangeSelect` on field tokens (radius 10, control
+  height, the ring only when open) and wide enough for a full custom range; `MpComingSoonTiles`
+  nested tiles at radius 12; `MpChecklist` heading flush with its card; `MpExpandableList`'s
+  tooltip capped at the state measure; fullscreen dialogs lose the card radius, border and
+  shadow; the date picker's chosen day takes the accent pair.
+- **Charts** — `readableInkOn` (heatmap and eRFM cells) split light and dark ink at luminance 0.5,
+  but the two inks cross at about 0.2, so mid-tone cells got white text at 4.2:1 down to 1.9:1. It
+  now picks whichever ink has the higher contrast.
+- **Stories** — `MpFormSection`'s heading-only mode adds only `sectionGap − groupGap` and expects a
+  host that gaps on `groupGap` (a dialog or drawer body); its stories and the `MpFormGrid` gift-card
+  story used a plain `<div>`, so headings sat on the fields. They have the host's gap now and the
+  usage docs say so. `MpFolderSelect` › Open menu never opened (its play looked for an exact label
+  that now ends in the folder name; it also failed silently — it throws now). Checkboxes meant to be
+  ticked used a bare `model-value` (an empty string): `MpFormField`, `MpDialog` and the app's
+  preference-page preview.
+- **Play functions that fail silently** — 49 plays click with `?.click()`, so a selector that stops
+  matching skips the step instead of failing. Checked by smoke-testing a copy of the build with every
+  `?.click()` made a plain `.click()`: two missed. PLG › Talk to sales › Filled in never chose its
+  option (a Vuetify select opens on mousedown on the field, not a click on its root); it does now
+  and throws if a step's target is missing. Storefront footer › on a phone only misses at desktop
+  width (its toggle exists in the phone layout the viewport addon gives it).
+
+**Feature areas** (Product stories; fixed in parallel by area, each finding checked first)
+- **Dashboards** — horizontal bars labelled every channel "$NaNk" (the money formatter ran on
+  categories); after a resize a chart could lose its y-axis formatter ("19000.000000000000")
+  because vue3-apexcharts sends option changes as JSON, which drops functions — the options object
+  is now stable and changes go through `updateOptions`; donuts spilled over the card top (fixed
+  200px chart in a shrinking block); the widget wizard's preview chart grew without end (a resize
+  feedback loop, now a fixed-height frame); lists clipped their last row (now a bottom scroll
+  shadow); crowded x axes thin their labels; legend markers were 16px (Apex reads `size` as a
+  radius); the gauge label overflowed at three-quarter sweep; the KPI fallback sparkline always
+  rose, even beside a falling delta. Stories framed below any real grid cell were resized.
+- **Da Vinci** — four cards used `variant="outlined"`, a text-coloured border and no fill, unlike
+  their siblings; invisible onboarding progress tracks; the expand dialog squeezed a KPI to 92px;
+  the history drawer's three left edges; stories that showed nothing they promised (toasts cropped
+  by the padded canvas, a dashboard tip pointing 230px away, the orb drawn dark on dark).
+- **Storefront** — the vehicle selector crushed its selects to 40px in a narrow container (now a
+  container query); a dark footer's Sign up button was the footer's own colour; a tinted band ran
+  into the untinted section before it; the boxed card's stars sat outside its text inset; Trial
+  Lab's name drawer opened empty when it mounted open (`immediate` missing on its watch).
+- **Commerce, Maropay, POS, settings** — a raw `v-alert` in the user access drawer shrank to 16px;
+  POS notices dropped their icon onto its own line; store preview product rows were all "Details"
+  (the storefront's row naming is shared now, `rowTitleOf`); journey mini previews cut off their
+  branches; the add-section dialog's rows sat flush with its edge; provider cards in one row had
+  different heights; money cells wrapped their minus sign; several stories seeded the wrong record
+  or never opened their state (no-orders, 3DS verifying, refused refund).
+
+**Left as they are, with the reason**
+- "On a phone" storefront stories render the desktop layout in a 1280 capture: the product page's
+  stacking is window-based in seven files and the swipe gallery is chosen in JS; a container-query
+  rewrite is its own piece of work.
+- `MpComingSoonTiles` is tinted with the Retail cloud's teal in every use (Retail pages and the
+  template gallery): a colour decision, not a defect.
+- A ` *` typed into a field label is grey, while `MpFormField` / `MpFormSection` draw their mark
+  red: both are sanctioned, but they differ. Which colour is the system's is a decision.
+- A disabled field's hint keeps Vuetify's fade (a recorded decision citing WCAG 1.4.3), even where
+  the hint says why the field is disabled.
+
+
+## "+N more" opens a bounded panel, not a tooltip — 2026-12-15
+
+Deepak's catch on the Data Table's Overflow Cell story: the rest of the values were one line of
+text in a tooltip, which grew sideways with the list and ran off the window at ten values. A cell
+can hold twenty or more.
+
+- **`MpExpandableList`: the rest opens in a panel** (a `v-menu` with a `v-list`), one value to a
+  line, in place of the `v-tooltip`. Props are unchanged.
+- **One size limit however many values there are.** New tokens `component.expandableList.panelMaxWidth`
+  (320px; a long value wraps) and `panelMaxHeight` (316px; the list scrolls). 316 is eight and a
+  half menu rows on purpose: the cut row shows there is more, where a scrollbar may be hidden.
+- **How it opens:** hover, click, tap, Enter or Space. "+N more" is now `role="button"` and is
+  named with the values it stands for, so they are read without opening anything. It does not open
+  on focus alone: Escape hands focus back to it, which reopened the panel. Tab moves into the open
+  panel, where the arrow keys scroll; Escape closes it and returns focus.
+- This also closes the gap the component's docs listed (a tooltip is not reachable on a touch
+  screen), and matches LiquidSky's own component, which lists the rest in a popover.
+- **Supersedes** the `max-width` the Storybook visual pass put on the tooltip (pull request 92): a
+  width limit alone still grows downwards without bound and cannot scroll.
+- New story `Molecules/MpExpandableList › Many Values` (thirty values, one of them long). The Data
+  Table's Overflow Cell stories use the same component and follow.

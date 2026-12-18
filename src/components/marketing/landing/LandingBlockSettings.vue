@@ -298,7 +298,7 @@ function removeLink(i: number) { props.block.links.splice(i, 1) }
   text-align: end;
 }
 :deep(.lbs-mono textarea) {
-  font-family: monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: 0.82rem;
 }
 </style>

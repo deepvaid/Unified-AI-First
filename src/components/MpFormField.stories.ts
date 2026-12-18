@@ -139,9 +139,9 @@ export const Variants: Story = {
         <MpFormField label="Notify me about" hint="Applies to this campaign only.">
           <template #default="{ labelId }">
             <div role="group" :aria-labelledby="labelId">
-              <v-checkbox label="Sends" model-value />
+              <v-checkbox label="Sends" :model-value="true" />
               <v-checkbox label="Bounces" />
-              <v-checkbox label="Unsubscribes" model-value />
+              <v-checkbox label="Unsubscribes" :model-value="true" />
             </div>
           </template>
         </MpFormField>

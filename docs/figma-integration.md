@@ -147,7 +147,7 @@ To link Figma components directly to source code:
 | KPI Card | `src/components/MpKpiCard.vue` |
 | Empty State | `src/components/MpEmptyState.vue` |
 | Filter Tabs | `src/components/MpFilterTabs.vue` |
-| Form Drawer | `src/components/MpFormDrawer.vue` |
+| Form Drawer | `src/components/MpDrawerWrapper.vue` |
 | Data Table Toolbar | `src/components/MpDataTableToolbar.vue` |
 | Section Header | `src/components/MpSectionHeader.vue` |
 

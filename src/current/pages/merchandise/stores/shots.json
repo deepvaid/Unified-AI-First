@@ -1,0 +1,91 @@
+[
+  {
+    "slug": "merchandising-unified",
+    "path": "/current/merchandise/2002172/stores",
+    "states": {
+      "list-view": [
+        "button[aria-label='List view']"
+      ]
+    }
+  },
+  {
+    "slug": "merchandising-unified--overview",
+    "path": "/current/merchandise/2002172/stores/3/home"
+  },
+  {
+    "slug": "merchandising-unified--overview-search",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=search"
+  },
+  {
+    "slug": "merchandising-unified--overview-collections",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=collections"
+  },
+  {
+    "slug": "merchandising-unified--overview-recommendations",
+    "path": "/current/merchandise/2002172/stores/3/home?tab=recommendations"
+  },
+  {
+    "slug": "merchandising-unified--search-default-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising"
+  },
+  {
+    "slug": "merchandising-unified--search-merchandising-rules",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising?tab=rules"
+  },
+  {
+    "slug": "merchandising-unified--search-promo-cards",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising?tab=promo"
+  },
+  {
+    "slug": "merchandising-unified--search-create-pinning",
+    "path": "/current/merchandise/2002172/stores/3/search/default-merchandising/pinning/new"
+  },
+  {
+    "slug": "merchandising-unified--search-preview",
+    "path": "/current/merchandise/2002172/stores/3/search/preview"
+  },
+  {
+    "slug": "merchandising-unified--synonyms",
+    "path": "/current/merchandise/2002172/stores/3/search/synonyms"
+  },
+  {
+    "slug": "merchandising-unified--collections",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/collections"
+  },
+  {
+    "slug": "merchandising-unified--default-merchandising",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising"
+  },
+  {
+    "slug": "merchandising-unified--merchandising-rules",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising?tab=rules"
+  },
+  {
+    "slug": "merchandising-unified--create-pinning",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/pinning/new"
+  },
+  {
+    "slug": "merchandising-unified--create-rule",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/default-merchandising/merch-rule/new"
+  },
+  {
+    "slug": "merchandising-unified--campaigns",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns"
+  },
+  {
+    "slug": "merchandising-unified--create-campaign",
+    "path": "/current/merchandise/2002172/stores/3/smart-collections/campaigns/new/edit"
+  },
+  {
+    "slug": "merchandising-unified--engines",
+    "path": "/current/merchandise/2002172/stores/3/recommendations/engines"
+  },
+  {
+    "slug": "merchandising-unified--create-engine",
+    "path": "/current/merchandise/2002172/stores/3/recommendations/engines/new/edit"
+  },
+  {
+    "slug": "merchandising-unified--data-preview",
+    "path": "/current/merchandise/2002172/stores/3/fields-and-filters/data-preview"
+  }
+]

@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "receipt-templates",
+    "path": "/current/commerce/2002172/retail/receipt-templates",
+    "states": {
+      "my-templates": ["[role='tab']:has-text('My templates')"],
+      "editor": ["button:has-text('Create template')"],
+      "editor-store": ["button:has-text('Create template')", ".mp-list-row__hit:has-text('Store')"]
+    }
+  }
+]

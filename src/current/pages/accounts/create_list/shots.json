@@ -1,0 +1,5 @@
+[{ "slug": "create-list", "path": "/current/accounts/2002172/create_list",
+   "states": {
+     "list-type": ["[role=combobox]:near(:text('List Type'))"],
+     "tooltip": ["button[aria-label='About Display Name']"]
+   } }]

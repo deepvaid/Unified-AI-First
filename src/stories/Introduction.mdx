@@ -16,14 +16,15 @@ exists, what each part is for, and what it looks like in light and dark.
 ## The sidebar
 
 Two documentation pages sit at the top: this one, and **LiquidSky**, the page for developers of
-the LiquidSky production library. Under them are five buckets, in the order you should read them:
+the LiquidSky production library. Under them are six buckets, in the order you should read them:
 
 | Bucket | What lives there |
 |---|---|
 | **Foundations** | The token scales themselves — colour, type, spacing, radius, icons, and the two stock Vuetify controls (buttons, tooltips) the system styles globally rather than wrapping. The QA Reference for the LiquidSky build is the last page. |
 | **Atoms** | One control or mark, no internal regions: `MpStatusChip`, `MpListRow`, `MpFilterTabs`, `MpTableSkeleton`… |
-| **Molecules** | Has internal regions (header / body / footer, trigger + panel), or composes another `Mp*`: `MpDialog`, `MpFormDrawer`, `MpDataTableToolbar`, `MpEmptyState`, `MpSectionRail`… |
+| **Molecules** | Has internal regions (header / body / footer, trigger + panel), or composes another `Mp*`: `MpDialog`, `MpDrawerWrapper`, `MpDataTableToolbar`, `MpEmptyState`, `MpSectionRail`… |
 | **Patterns** | Reusable multi-component compositions and app shells: the Data Table pattern, Form Fields, Layering, the Module Landing Page, the app bar and sidebar, the builder shell, the wizard shell, the Settings sections. |
+| **Transitional** | Components only the current Maropost app needs, such as a breadcrumb trail of links. LiquidSky builds them so that app can wear this look; future Maropost does not use them, so **do not use them in a new design**. |
 | **Product** | Surfaces specific to one Maropost feature area — Chatbot, Da Vinci, Dashboards, Maropay, Marketing, Merchandising, Onboarding, PLG, POS, RBAC, Sales Channels, Service, Trial Lab. Useful as reference, **not** as a general-purpose API. |
 
 Use the toolbar **Theme** (light / dark) and **Accent** (cyan / blue / gray / purple) globals to
@@ -86,7 +87,7 @@ in it are generated from the same `tokens.json` via `npm run tokens:push-figma`.
 - **Icons are Lucide only** — kebab-case names (`chevron-down`), resolved through the custom Vuetify
   icon set. No `mdi-*` strings in new code.
 - **Cards are `flat border rounded="lg"`** — depth comes from hairline borders and tint, not shadow.
-- **Never a raw `v-dialog`** — compose `MpDialog` (modals) or `MpFormDrawer` (create/edit forms).
+- **Never a raw `v-dialog`** — compose `MpDialog` (modals) or `MpDrawerWrapper` (create/edit forms).
   Never a hand-rolled rail (`MpSectionRail`) or repeating row (`MpListRow`) either.
 - **One mechanism per layer** — Vuetify utilities in templates (`pa-4`, `ga-3`), `var(--mp-*)` in
   CSS. Never a raw px literal in either, and never both for the same property on one element.

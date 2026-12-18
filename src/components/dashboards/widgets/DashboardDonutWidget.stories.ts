@@ -73,7 +73,9 @@ export const Pie: Story = {
 /**
  * **In context.** The widget inside a card, at the size a dashboard row gives it. The inset is
  * the card's (`mp-card-inset`, `component.card.padding`), so its content starts on the same
- * edge as every other widget in the family.
+ * edge as every other widget in the family. A ring with six channels and a footer is the
+ * Revenue attribution widget, 10 grid rows tall on the Commerce dashboard: the ring, legend and
+ * footer stack, so the card is that tall here too.
  */
 export const InContextDashboardRow: Story = {
   args: { data: RING },
@@ -82,8 +84,8 @@ export const InContextDashboardRow: Story = {
     setup: () => ({ args, second: PIE }),
     template: `
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--mp-component-card-gap)">
-        <v-card flat border rounded="lg" class="mp-card-inset" style="height: 320px"><DashboardDonutWidget v-bind="args" /></v-card>
-        <v-card flat border rounded="lg" class="mp-card-inset" style="height: 320px"><DashboardDonutWidget :data="second" /></v-card>
+        <v-card flat border rounded="lg" class="mp-card-inset" style="height: 540px"><DashboardDonutWidget v-bind="args" /></v-card>
+        <v-card flat border rounded="lg" class="mp-card-inset" style="height: 540px"><DashboardDonutWidget :data="second" /></v-card>
       </div>
     `,
   }),

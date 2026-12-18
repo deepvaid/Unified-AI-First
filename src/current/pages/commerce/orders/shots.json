@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "sales-orders",
+    "path": "/current/commerce/2002172/orders",
+    "states": {
+      "filter": ["button:has-text('Filter')"],
+      "add-filter": ["button:has-text('Add filter')"],
+      "tab-processing": ["[role='tab']:has-text('Processing')"]
+    }
+  }
+]

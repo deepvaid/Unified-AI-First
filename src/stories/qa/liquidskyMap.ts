@@ -1,9 +1,11 @@
 /**
  * LiquidSky ↔ Marobase component map, and the spec contract for each pair.
  *
- * LiquidSky (`@maropost-ui/liquidsky-ui`, `App*` names) implements this design system for
- * production. There is no Figma file, so this file is the reference: which `Mp*` story stands for
- * each LiquidSky component, and which parts and CSS properties are checked.
+ * LiquidSky (`@maropost-ui/liquidsky-ui`) implements this design system for production. There is
+ * no Figma file, so this file is the reference: which story here stands for each LiquidSky
+ * component, and which parts and CSS properties are checked. LiquidSky names its components `Mp*`
+ * as this repo does (they were `App*` / `The*` until December 2026), so a name can be the same on
+ * both sides and still be two components; where the names differ, this file is the bridge.
  *
  * `scripts/qa-export.mjs` reads it, measures every part in the built Storybook and writes
  * `public/qa-reference/`. `scripts/qa-compare.mjs` then measures the LiquidSky build against
@@ -57,6 +59,12 @@ export interface QaComponent {
    * fine in its place. Scope agreed with the LiquidSky team, so a design review does not raise them.
    */
   notRequired?: string[]
+  /**
+   * Set when the current live app needs a component that future Maropost does not use. Its design
+   * is under Storybook's Transitional bucket (`src/components/transitional/`); the entry's
+   * `transitional-…` stories are that design, and any other story is what future Maropost has instead.
+   */
+  transitional?: { why: string; retireWhen: string }
   stories: QaStory[]
 }
 
@@ -65,8 +73,6 @@ const SURFACE = ['background-color', 'border-radius']
 
 /** `notRequired` line shared by the field entries. */
 const LABEL_ABOVE_FIELD = 'The label above the field. A floating label inside the field is fine.'
-/** `reference` of an interim entry: nothing is designed for it, its stories are the parts to build from. */
-const NO_DEDICATED_DESIGN = 'No dedicated design yet. Build from these parts'
 
 const dialogShell = (root: string): QaPart[] => [
   { part: 'card', selector: `${root} .v-card`, props: ['width', ...SURFACE], tokens: { 'border-radius': 'component.dialog.radius' } },
@@ -88,7 +94,7 @@ const toastParts: QaPart[] = [
 export const QA_COMPONENTS: QaComponent[] = [
   {
     key: 'unified-navigation',
-    liquidsky: ['TheUnifiedNavigation', 'TheAppSidebar', 'MarobaseSidebar'],
+    liquidsky: ['MpUnifiedNavigation', 'TheAppSidebar', 'MarobaseSidebar'],
     status: 'matched',
     reference: 'AppSidebar (Patterns › App Shell)',
     stories: [
@@ -115,11 +121,13 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'header',
-    liquidsky: ['TheHeader', 'TheUserDropdown'],
+    liquidsky: ['MpHeader'],
     status: 'matched',
-    reference: 'AppBar (Patterns › App Shell), MpNotificationsMenu',
-    note: 'The bar and its controls are covered. The profile and create menus open from a click, so they are checked by eye in the AppBar stories.',
+    reference: 'MpHeader (Patterns › App Shell); AppBar is this app\'s composition of it',
+    note: 'MpHeader is the frame: the bar, its height and insets, and three places for parts (start, actions, end). AppBar fills them with MpSearchBar, quick create, MpNotificationsMenu, Settings, the Da Vinci menu and MpUserDropdown. The measured parts are taken on AppBar, where the frame has its real parts.',
     stories: [
+      { id: 'patterns-app-shell-mpheader--default', label: 'The frame, with stand-ins', parts: [] },
+      { id: 'patterns-app-shell-mpheader--places', label: 'The frame with fewer parts', parts: [] },
       {
         id: 'patterns-app-shell-appbar--default',
         label: 'Default',
@@ -134,9 +142,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'page-title',
-    liquidsky: ['AppPageTitle'],
+    liquidsky: ['MpPageTitle'],
     status: 'matched',
-    reference: 'MpPageHeader',
+    reference: 'MpPageHeader, with no `eyebrow` and no `backTo`',
+    note: 'There is no separate page-title component: MpPageTitle is MpPageHeader showing a title, a subtitle and actions. Where a page of the current app has a breadcrumb, the trail sits directly above the title (Transitional › MpBreadcrumb › Page top). The back link is for future Maropost only.',
     stories: [
       {
         id: 'molecules-mppageheader--default',
@@ -154,27 +163,40 @@ export const QA_COMPONENTS: QaComponent[] = [
           { part: 'title', selector: '.mp-page-header__title', props: TEXT },
         ],
       },
+      { id: 'transitional-recipes-sticky-page-title--default', label: 'Pinned while the page scrolls (current app)', parts: [] },
     ],
   },
   {
     key: 'breadcrumb',
-    liquidsky: ['AppBreadcrumb'],
+    liquidsky: ['MpBreadcrumb'],
     status: 'matched',
-    reference: 'The `eyebrow` of MpPageHeader',
-    note: 'The trail is one line of text above the title: the levels joined by a middle dot, uppercase and muted. It is text, not links; a detail page has the back link (`backTo`) for going up a level.',
+    reference: 'MpBreadcrumb (Transitional)',
+    note: 'A trail of links above the page title, in the type of the eyebrow: small, uppercase and muted, with a chevron between levels. The last level is the current page and is plain text. There are no class props: one trail is not styled differently from another.',
+    transitional: {
+      why: 'Future Maropost has no trail of links. It names where a page sits with the plain-text eyebrow of MpPageHeader, and a detail page has one back link.',
+      retireWhen: 'No page of the current app shows a breadcrumb trail.',
+    },
     stories: [
       {
-        id: 'molecules-mppageheader--with-eyebrow',
-        label: 'Eyebrow above the title',
+        id: 'transitional-mpbreadcrumb--default',
+        label: 'Trail of three levels',
         parts: [
-          { part: 'eyebrow', selector: '.mp-page-header__eyebrow', props: [...TEXT, 'letter-spacing', 'text-transform', 'margin-bottom'], tokens: { 'font-size': 'text.metaLabel.fontSize', 'font-weight': 'text.metaLabel.fontWeight', 'margin-bottom': 'space.4' } },
+          { part: 'trail', selector: '.mp-breadcrumb__list', props: ['column-gap', 'letter-spacing', 'text-transform'], tokens: { 'column-gap': 'component.breadcrumb.gap' } },
+          { part: 'link', selector: '.mp-breadcrumb__link', props: TEXT, tokens: { 'font-size': 'text.metaLabel.fontSize', 'font-weight': 'text.metaLabel.fontWeight' } },
+          { part: 'link (hover)', selector: '.mp-breadcrumb__link', state: 'hover', props: ['color', 'text-decoration-line'] },
+          { part: 'separator', selector: '.mp-breadcrumb__separator', props: ['width', 'height', 'color'], tokens: { width: 'component.breadcrumb.separatorSize' } },
+          { part: 'current page', selector: '.mp-breadcrumb__label--current', props: TEXT },
         ],
       },
+      { id: 'transitional-mpbreadcrumb--states', label: 'Disabled level, level with no link', parts: [] },
+      { id: 'transitional-mpbreadcrumb--ellipsis', label: 'Long levels cut with an ellipsis', parts: [] },
+      { id: 'transitional-mpbreadcrumb--without-ellipsis', label: 'Current page wraps', parts: [] },
+      { id: 'transitional-mpbreadcrumb--page-top', label: 'Above the page title', parts: [] },
     ],
   },
   {
     key: 'tooltip',
-    liquidsky: ['AppTooltip', 'MpVTooltip'],
+    liquidsky: ['MpTooltip', 'MpVTooltip'],
     status: 'matched',
     reference: 'v-tooltip on the global baseline (Foundations › Tooltips)',
     stories: [
@@ -189,7 +211,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'data-table',
-    liquidsky: ['AppDataTable', 'MpVDataTable', 'MpVDataTableServer', 'MpVDataTableVirtual', 'MpVPagination'],
+    liquidsky: ['MpDataTable', 'MpVDataTable', 'MpVDataTableServer', 'MpVDataTableVirtual', 'MpVPagination'],
     status: 'matched',
     reference: 'Data Table pattern: MpFilterTabs + MpDataTableToolbar + v-data-table + MpFloatingBulkBar',
     note: 'Cell content (chips, switches) follows its own component; this contract covers the table frame only.',
@@ -233,9 +255,9 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'table-actions',
-    liquidsky: ['AppTableActionMenu', 'AppFilterButton', 'MpVMenu', 'MpVList', 'MpVListItem'],
+    liquidsky: ['MpRowActionsMenu', 'MpVMenu', 'MpVList', 'MpVListItem'],
     status: 'matched',
-    reference: 'MpRowActionsMenu + MpMenuItem; the Filter button of MpDataTableToolbar',
+    reference: 'MpRowActionsMenu + MpMenuItem',
     stories: [
       {
         id: 'molecules-mprowactionsmenu--open-menu',
@@ -247,38 +269,75 @@ export const QA_COMPONENTS: QaComponent[] = [
           { part: 'item label', selector: '.mp-row-actions__list .v-list-item-title', props: TEXT },
         ],
       },
-      {
-        id: 'molecules-mpdatatabletoolbar--with-single-filter',
-        label: 'Toolbar with Filter button',
-        parts: [
-          { part: 'filter button', selector: '.mp-toolbar-controls .v-btn--variant-outlined', props: ['height', 'padding', 'border-radius', 'border-top-color', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.control.height' } },
-          { part: 'filter button (hover)', selector: '.mp-toolbar-controls .v-btn--variant-outlined', state: 'hover', props: ['background-color', 'border-top-color'] },
-        ],
-      },
     ],
   },
   {
-    key: 'overflow-cell',
-    liquidsky: ['AppExpandableList'],
+    key: 'filter-button',
+    liquidsky: ['MpFilterButton'],
     status: 'matched',
-    reference: 'The overflow cell of the Data Table pattern: the first value, then "+N more" that shows the rest',
+    reference: 'MpFilterButton',
+    note: 'An outlined button at the control height with a count of what is applied. MpDataTableToolbar composes it; the drawer it opens is MpDrawerWrapper.',
     stories: [
       {
-        id: 'patterns-data-table--overflow-cell',
-        label: 'Overflow cell',
+        id: 'atoms-mpfilterbutton--default',
+        label: 'Filter button',
         parts: [
-          { part: 'first value', selector: '.v-table tbody .v-chip.v-chip--variant-tonal.v-chip--size-x-small', props: ['height', 'border-radius', 'padding-left', ...TEXT] },
-          { part: '+N more trigger', selector: '.v-table tbody .v-chip.v-chip--variant-text.v-chip--size-x-small', props: ['height', ...TEXT] },
+          { part: 'filter button', selector: '.mp-filter-button__btn', props: ['height', 'padding', 'border-radius', 'border-top-color', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.control.height' } },
+          { part: 'filter button (hover)', selector: '.mp-filter-button__btn', state: 'hover', props: ['background-color', 'border-top-color'] },
         ],
       },
-      { id: 'patterns-data-table--overflow-cell-open', label: 'Overflow cell, list shown', parts: [] },
+      { id: 'atoms-mpfilterbutton--states', label: 'With a count', parts: [] },
+      { id: 'atoms-mpfilterbutton--with-filters', label: 'With the drawer it opens', parts: [] },
+      { id: 'molecules-mpdatatabletoolbar--with-single-filter', label: 'In a table toolbar', parts: [] },
+    ],
+  },
+  {
+    key: 'split-button',
+    liquidsky: ['MpSplitButton'],
+    status: 'matched',
+    reference: 'MpSplitButton',
+    note: 'A button with a chevron that opens a short list of actions. The whole button opens the list. `emphasis="prominent"` is LiquidSky\'s Default and `emphasis="default"` is its Secondary.',
+    stories: [
+      { id: 'molecules-mpsplitbutton--default', label: 'Primary', parts: [] },
+      { id: 'molecules-mpsplitbutton--variants', label: 'Primary and secondary', parts: [] },
+      { id: 'molecules-mpsplitbutton--states', label: 'Disabled, no items, a disabled item', parts: [] },
+      { id: 'molecules-mpsplitbutton--menu-open', label: 'List open', parts: [] },
+    ],
+  },
+  {
+    key: 'expandable-list',
+    liquidsky: ['MpExpandableList'],
+    status: 'matched',
+    reference: 'MpExpandableList',
+    note: 'The first value as a chip, then "+N more" that opens the rest in a panel, one value to a line, on hover, click or Enter. The panel is at most 320px wide and eight and a half rows tall, and scrolls past that.',
+    stories: [
+      {
+        id: 'molecules-mpexpandablelist--default',
+        label: 'First value and "+N more"',
+        parts: [
+          { part: 'first value', selector: '.mp-expandable-list .v-chip.v-chip--variant-tonal', props: ['height', 'border-radius', 'padding-left', ...TEXT] },
+          { part: '+N more trigger', selector: '.mp-expandable-list .v-chip.v-chip--variant-text', props: ['height', ...TEXT] },
+        ],
+      },
+      { id: 'molecules-mpexpandablelist--states', label: 'Ten, three, one and no values', parts: [] },
+      {
+        id: 'molecules-mpexpandablelist--open',
+        label: 'The rest shown',
+        parts: [
+          { part: 'panel', selector: '.mp-expandable-list__panel', props: ['max-width', 'max-height', 'padding', 'box-shadow', ...SURFACE], tokens: { 'max-width': 'component.expandableList.panelMaxWidth', 'max-height': 'component.expandableList.panelMaxHeight', 'border-radius': 'component.menu.radius' } },
+          { part: 'value', selector: '.mp-expandable-list__value', props: ['min-height', 'padding'], tokens: { 'min-height': 'component.menu.itemHeight' } },
+          { part: 'value text', selector: '.mp-expandable-list__value .v-list-item-title', props: TEXT },
+        ],
+      },
+      { id: 'molecules-mpexpandablelist--many-values', label: 'Thirty values: same panel, scrolls', parts: [] },
+      { id: 'patterns-data-table--overflow-cell', label: 'In a table cell', parts: [] },
     ],
   },
   {
     key: 'dialogs',
-    liquidsky: ['AppDialogWrapper', 'AppConfirmationDialog', 'AppDrawerWrapper', 'MpVDialog', 'MpVNavigationDrawer'],
+    liquidsky: ['MpDialogWrapper', 'MpConfirmationDialog', 'MpDrawerWrapper', 'MpVDialog', 'MpVNavigationDrawer'],
     status: 'matched',
-    reference: 'MpDialog, MpConfirmDialog, MpFormDrawer',
+    reference: 'MpDialog, MpConfirmDialog, MpDrawerWrapper',
     stories: [
       { id: 'molecules-mpdialog--default', label: 'Dialog', parts: dialogShell('.mp-dialog') },
       {
@@ -290,16 +349,16 @@ export const QA_COMPONENTS: QaComponent[] = [
         ],
       },
       {
-        id: 'molecules-mpformdrawer--filter-drawer',
+        id: 'molecules-mpdrawerwrapper--filter-drawer',
         label: 'Drawer',
         parts: [
           { part: 'drawer', selector: 'nav.v-navigation-drawer', props: ['width', 'background-color'], tokens: { width: 'component.drawer.width.md' } },
-          { part: 'header', selector: '.mp-form-drawer__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding' } },
-          { part: 'title', selector: '.mp-form-drawer__title', props: TEXT },
-          { part: 'subtitle', selector: '.mp-form-drawer__subtitle', props: TEXT },
-          { part: 'body', selector: '.mp-form-drawer__body', props: ['padding', 'row-gap'], tokens: { 'row-gap': 'component.dialog.gap' } },
-          { part: 'footer', selector: '.mp-form-drawer__footer', props: ['padding', 'column-gap', 'border-top-color'], tokens: { padding: 'component.dialog.padding' } },
-          { part: 'primary button', selector: '.mp-form-drawer__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color'], tokens: { height: 'component.control.height' } },
+          { part: 'header', selector: '.mp-drawer-wrapper__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding' } },
+          { part: 'title', selector: '.mp-drawer-wrapper__title', props: TEXT },
+          { part: 'subtitle', selector: '.mp-drawer-wrapper__subtitle', props: TEXT },
+          { part: 'body', selector: '.mp-drawer-wrapper__body', props: ['padding', 'row-gap'], tokens: { 'row-gap': 'component.dialog.gap' } },
+          { part: 'footer', selector: '.mp-drawer-wrapper__footer', props: ['padding', 'column-gap', 'border-top-color'], tokens: { padding: 'component.dialog.padding' } },
+          { part: 'primary button', selector: '.mp-drawer-wrapper__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color'], tokens: { height: 'component.control.height' } },
           { part: 'scrim', selector: '.v-navigation-drawer__scrim', props: ['background-color', 'opacity'] },
         ],
       },
@@ -307,26 +366,36 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'alert-modal',
-    liquidsky: ['AlertModal'],
-    status: 'partial',
-    reference: 'MpConfirmDialog with `danger` (shell only)',
-    note: 'AlertModal is a corner notice with a call to action, not a confirm prompt. Marobase has no such surface; only the card, type and button styling of the dialog shell carry over.',
+    liquidsky: ['MpAlertModal'],
+    status: 'matched',
+    reference: 'MpAlertModal (Transitional)',
+    note: 'The dialog card (MpDialog) at its small size, with an icon in the tone\'s colour, a title, a line under it, a message and a call to action beside Dismiss. It sits in a corner with the page usable behind it, or in the centre over a scrim.',
+    transitional: {
+      why: 'Future Maropost says these things with MpAlert in the page, MpBanner across it, a toast, or MpConfirmDialog when a decision cannot wait.',
+      retireWhen: 'No screen of the current app raises a notice with a call to action.',
+    },
     stories: [
       {
-        id: 'molecules-mpconfirmdialog--danger',
-        label: 'Destructive confirm',
+        id: 'transitional-mpalertmodal--default',
+        label: 'In the bottom corner',
         parts: [
-          ...dialogShell('.mp-dialog'),
-          { part: 'lead icon', selector: '.mp-dialog__lead', props: ['width', 'height', 'color', ...SURFACE] },
-          { part: 'message', selector: '.mp-confirm__message', props: TEXT },
+          { part: 'card', selector: '.mp-alert-modal .v-card', props: ['width', ...SURFACE], tokens: { 'border-radius': 'component.dialog.radius' } },
+          { part: 'lead icon', selector: '.mp-alert-modal .mp-dialog__lead .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'title', selector: '.mp-alert-modal .mp-dialog__title', props: TEXT },
+          { part: 'subtitle', selector: '.mp-alert-modal .mp-dialog__subtitle', props: TEXT },
+          { part: 'message', selector: '.mp-alert-modal__description', props: TEXT },
+          { part: 'primary button', selector: '.mp-alert-modal .mp-dialog__footer .v-btn--variant-flat', props: ['height', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.control.height' } },
         ],
       },
-      { id: 'molecules-mpconfirmdialog--with-consequences', label: 'With consequences list', parts: [] },
+      { id: 'transitional-mpalertmodal--variants', label: 'Tones', parts: [] },
+      { id: 'transitional-mpalertmodal--centered', label: 'In the centre, over a scrim', parts: [] },
+      { id: 'transitional-mpalertmodal--position-top-end', label: 'In the top corner', parts: [] },
+      { id: 'transitional-mpalertmodal--states', label: 'Dismiss only; close button only', parts: [] },
     ],
   },
   {
     key: 'snackbar',
-    liquidsky: ['AppSnackbar', 'MpVSnackbar'],
+    liquidsky: ['MpSnackbar', 'MpVSnackbar'],
     status: 'matched',
     reference: 'MpToastStack (driven by useToast)',
     stories: [
@@ -339,10 +408,12 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'stepper',
-    liquidsky: ['AppStepper', 'MpVStepper'],
+    liquidsky: ['MpStepper', 'MpVStepper'],
     status: 'matched',
-    reference: 'MpWizardSteps',
+    reference: 'MpWizardShell (Patterns › Wizard Shell); the steps alone are MpWizardSteps',
+    note: 'MpStepper is steps, the content of the current step and the actions. That whole is MpWizardShell: the steps in its header, the content in its body, Back and Continue in its footer. Use its `standalone` form for a stepper inside a page.',
     stories: [
+      { id: 'patterns-wizard-shell-mpwizardshell--default', label: 'Steps, content and actions', parts: [] },
       {
         id: 'atoms-mpwizardsteps--four-steps-mid-progress',
         label: 'Four steps, mid progress',
@@ -360,7 +431,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'date-picker',
-    liquidsky: ['AppDatePicker', 'MpVDatePicker'],
+    liquidsky: ['MpDatePicker', 'MpVDatePicker'],
     status: 'matched',
     reference: 'The single-date field (Patterns › Form Fields): a field that opens a calendar and takes one date',
     stories: [
@@ -408,7 +479,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'dropdown',
-    liquidsky: ['AppDropdown', 'MpVSelect', 'MpVAutocomplete', 'MpVCombobox'],
+    liquidsky: ['MpDropdown', 'MpVSelect', 'MpVAutocomplete', 'MpVCombobox'],
     status: 'matched',
     reference: 'v-select / v-autocomplete on the form-field baseline (Patterns › Form Fields)',
     notRequired: [LABEL_ABOVE_FIELD],
@@ -425,65 +496,70 @@ export const QA_COMPONENTS: QaComponent[] = [
           { part: 'selected option', selector: '.v-menu .v-list-item--active', props: ['background-color', 'color'] },
         ],
       },
+      { id: 'patterns-form-fields--multiple-with-chips', label: 'Several values as chips', parts: [] },
+      { id: 'patterns-form-fields--multiple-menu-open', label: 'Several values, menu open', parts: [] },
+      { id: 'patterns-form-fields--multiple-select-all', label: 'Several values, with Select all', parts: [] },
       { id: 'patterns-form-fields--all-states', label: 'Field states', parts: [] },
     ],
   },
   {
     key: 'onboarding-banner',
-    liquidsky: ['TheOnboardingBanner'],
+    liquidsky: ['MpOnboardingBanner'],
     status: 'matched',
-    reference: 'OnboardingProgressBanner (Product › Onboarding)',
-    note: 'The progress card that opens Get started. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.',
+    reference: 'MpProgressCard',
+    note: 'The progress card that opens Get started, under a name that says what it is, not where it is used. On a task page it takes the task as its title, puts the count on its own line and ends in a link back to the list.',
     stories: [
       {
-        id: 'product-onboarding-onboardingprogressbanner--default',
+        id: 'molecules-mpprogresscard--default',
         label: 'On Get started',
         parts: [
-          { part: 'card', selector: '.onboarding-banner', props: ['padding', 'column-gap', 'border-top-color', 'border-top-width', ...SURFACE], tokens: { padding: 'component.card.padding', 'column-gap': 'space.20', 'border-radius': 'component.card.radius' } },
-          { part: 'ring', selector: '.onboarding-banner__ring', props: ['width', 'height', 'color'] },
-          { part: 'title', selector: '.onboarding-banner__title', props: TEXT },
-          { part: 'caption', selector: '.onboarding-banner__caption', props: TEXT },
-          { part: 'bar', selector: '.onboarding-banner__bar', props: ['height', 'border-radius', 'color'] },
+          { part: 'card', selector: '.mp-progress-card', props: ['padding', 'column-gap', 'border-top-color', 'border-top-width', ...SURFACE], tokens: { padding: 'component.card.padding', 'column-gap': 'space.20', 'border-radius': 'component.card.radius' } },
+          { part: 'ring', selector: '.mp-progress-card__ring', props: ['width', 'height', 'color'] },
+          { part: 'title', selector: '.mp-progress-card__title', props: TEXT },
+          { part: 'caption', selector: '.mp-progress-card__caption', props: TEXT },
+          { part: 'bar', selector: '.mp-progress-card__bar', props: ['height', 'border-radius', 'color'] },
         ],
       },
       {
-        id: 'product-onboarding-onboardingprogressbanner--on-task-page',
+        id: 'molecules-mpprogresscard--on-task-page',
         label: 'On a task page',
         parts: [
-          { part: 'count', selector: '.onboarding-banner__count', props: TEXT },
-          { part: 'action', selector: '.onboarding-banner__action', props: [...TEXT, 'column-gap'] },
+          { part: 'count', selector: '.mp-progress-card__count', props: TEXT },
+          { part: 'action', selector: '.mp-progress-card__action', props: [...TEXT, 'column-gap'] },
         ],
       },
     ],
   },
   {
     key: 'onboarding-checklists',
-    liquidsky: ['TheOnboardingScreenChecklists'],
+    liquidsky: ['MpOnboardingScreenChecklists'],
     status: 'matched',
-    reference: 'The Get started page (Product › Onboarding)',
-    note: 'The card at the top of the page is the onboarding-banner entry.',
+    reference: 'MpChecklist',
+    note: 'The checklist on its own: groups of tasks, each row done, to do or skipped, one task open at a time. The page title and the progress card (MpProgressCard) sit above it and are not part of it.',
     stories: [
       {
-        id: 'product-onboarding-get-started--default',
-        label: 'Get started',
+        id: 'molecules-mpchecklist--default',
+        label: 'The checklist alone',
         parts: [
-          { part: 'group title', selector: '.gs-phase-title', props: TEXT },
-          { part: 'task group card', selector: '.gs-page section .v-card', props: ['border-radius', 'border-top-color', 'border-top-width', 'box-shadow', 'background-color'], tokens: { 'border-radius': 'component.card.radius' } },
-          { part: 'task row', selector: '.gs-step__row', props: ['padding', 'column-gap'] },
-          { part: 'task row divider', selector: '.gs-step', props: ['border-bottom-color'] },
-          { part: 'done check', selector: '.gs-step--done .gs-step__check .v-icon', props: ['width', 'height', 'color'] },
-          { part: 'done title', selector: '.gs-step--done .gs-step__title', props: TEXT },
-          { part: 'to-do check', selector: '.gs-step--todo .gs-step__check .v-icon', props: ['width', 'height', 'color'] },
-          { part: 'to-do title', selector: '.gs-step--todo .gs-step__title', props: TEXT },
-          { part: 'time chip', selector: '.gs-step--todo .v-chip', props: ['height', 'padding', 'border-radius', ...TEXT] },
+          { part: 'group title', selector: '.mp-checklist__title', props: TEXT },
+          { part: 'task group card', selector: '.mp-checklist__group .v-card', props: ['border-radius', 'border-top-color', 'border-top-width', 'box-shadow', 'background-color'], tokens: { 'border-radius': 'component.card.radius' } },
+          { part: 'task row', selector: '.mp-checklist__row', props: ['padding', 'column-gap'] },
+          { part: 'task row divider', selector: '.mp-checklist__task', props: ['border-bottom-color'] },
+          { part: 'done check', selector: '.mp-checklist__task--done .mp-checklist__check .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'done title', selector: '.mp-checklist__task--done .mp-checklist__task-title', props: TEXT },
+          { part: 'to-do check', selector: '.mp-checklist__task--todo .mp-checklist__check .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'to-do title', selector: '.mp-checklist__task--todo .mp-checklist__task-title', props: TEXT },
+          { part: 'time chip', selector: '.mp-checklist__task--todo .v-chip', props: ['height', 'padding', 'border-radius', ...TEXT] },
         ],
       },
-      { id: 'product-onboarding-get-started--task-open', label: 'A task open', parts: [] },
+      { id: 'molecules-mpchecklist--task-open', label: 'A task open', parts: [] },
+      { id: 'molecules-mpchecklist--states', label: 'Task states', parts: [] },
+      { id: 'product-onboarding-get-started--default', label: 'On the Get started page', parts: [] },
     ],
   },
   {
     key: 'buttons',
-    liquidsky: ['AppButton', 'MpVBtn'],
+    liquidsky: ['MpButton', 'MpVBtn'],
     status: 'matched',
     reference: 'v-btn on the global baseline (Foundations › Buttons)',
     stories: [
@@ -504,7 +580,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'text-fields',
-    liquidsky: ['MpVTextField', 'MpVTextarea', 'MpVMaskInput', 'MpVFileInput', 'MpVDateInput', 'AppNumberInput', 'MpVForm'],
+    liquidsky: ['MpVTextField', 'MpVTextarea', 'MpVMaskInput', 'MpVFileInput', 'MpVDateInput', 'MpNumberInput', 'MpVForm'],
     status: 'matched',
     reference: 'Vuetify fields on the form-field baseline (Patterns › Form Fields)',
     note: 'One label style (static top label), one size ramp (32 / 40 / 48 from the density prop). A number input is a text field with a suffix.',
@@ -559,31 +635,58 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'search-bar',
-    liquidsky: ['TheSearchBar'],
-    status: 'partial',
-    reference: 'The search in AppBar (Patterns › App Shell)',
-    note: 'In Marobase the search field opens a command palette with grouped results. The field in the bar is covered by the header entry.',
+    liquidsky: ['MpSearchBar'],
+    status: 'matched',
+    reference: 'MpSearchBar',
+    note: 'The field is a pill with a search icon, a placeholder and the shortcut. Here it also opens a panel of results and actions; a search bar that only filters the page behind it uses the field alone.',
     stories: [
+      {
+        id: 'molecules-mpsearchbar--default',
+        label: 'The field',
+        parts: [
+          { part: 'search field', selector: '.appbar-search .v-field', props: ['height', 'border-radius', 'background-color', 'border-top-color'] },
+          { part: 'shortcut', selector: '.appbar-search-cmd', props: ['padding', 'border-radius', 'border-top-color', ...TEXT] },
+        ],
+      },
+      { id: 'molecules-mpsearchbar--open', label: 'Panel open', parts: [] },
+      { id: 'molecules-mpsearchbar--type-tabs', label: 'Panel with type tabs', parts: [] },
+      { id: 'molecules-mpsearchbar--with-results', label: 'A query with matches', parts: [] },
       { id: 'patterns-app-shell-appbar--search-open', label: 'Search open', parts: [] },
       { id: 'patterns-app-shell-appbar--search-open-with-type-tabs', label: 'Search with type tabs', parts: [] },
     ],
   },
   {
     key: 'user-menu',
-    liquidsky: ['TheAccountDropdown', 'TheThemeSwitcher'],
+    liquidsky: ['MpUserDropdown', 'MpAccountDropdown', 'TheThemeSwitcher'],
     status: 'matched',
-    reference: 'The profile menu in AppBar (Patterns › App Shell)',
-    note: 'As in LiquidSky, switching account and the light / dark theme both live in the profile menu.',
+    reference: 'MpUserDropdown',
+    note: 'The avatar at the end of the bar and the panel it opens. Switching account and the light / dark theme both live in the panel, as in LiquidSky.',
     stories: [
+      {
+        id: 'molecules-mpuserdropdown--open',
+        label: 'Panel open',
+        parts: [
+          { part: 'trigger', selector: '.user-pill', props: ['width', 'height', 'border-radius', 'box-shadow'], tokens: { width: 'component.control.height' } },
+          { part: 'panel', selector: '.user-menu-card', props: ['width', 'border-radius', 'background-color', 'box-shadow'] },
+          { part: 'name', selector: '.um-header__name', props: TEXT },
+          { part: 'group heading', selector: '.um-subheader', props: [...TEXT, 'letter-spacing', 'text-transform'] },
+          { part: 'row', selector: '.um-item', props: ['min-height', 'padding', 'column-gap', 'border-radius'] },
+          { part: 'row title', selector: '.um-item__title', props: TEXT },
+          { part: 'row second line', selector: '.um-item__sub', props: TEXT },
+        ],
+      },
+      { id: 'molecules-mpuserdropdown--accounts-panel', label: 'Account switcher open', parts: [] },
+      { id: 'molecules-mpuserdropdown--language-panel', label: 'Language open', parts: [] },
+      { id: 'molecules-mpuserdropdown--states', label: 'Guest', parts: [] },
       { id: 'patterns-app-shell-appbar--profile-menu-open', label: 'Profile menu open', parts: [] },
     ],
   },
   {
     key: 'notifications',
-    liquidsky: ['MpNotificationsMenu', 'TheNotificationIcon', 'TheNotificationDrawer'],
+    liquidsky: ['MpNotificationsMenu', 'MpNotificationIcon', 'MpNotificationDrawer'],
     status: 'partial',
     reference: 'MpNotificationsMenu',
-    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to TheNotificationDrawer; the drawer frame follows MpFormDrawer.',
+    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.',
     stories: [
       { id: 'molecules-mpnotificationsmenu--open-panel', label: 'Panel open', parts: [] },
       { id: 'molecules-mpnotificationsmenu--empty', label: 'Nothing new', parts: [] },
@@ -601,7 +704,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'app-shell',
-    liquidsky: ['TheAppShell', 'TheNavigation'],
+    liquidsky: ['MpAppShell', 'MpNavigation'],
     status: 'matched',
     reference: 'AppBar + AppSidebar together (Patterns › App Shell)',
     stories: [
@@ -624,7 +727,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'apps-dropdown',
-    liquidsky: ['TheAppsDropdown'],
+    liquidsky: ['MpAppsDropdown'],
     status: 'no-reference',
     reference: 'None',
     note: 'Marobase has no product switcher in the bar; the clouds are sections of one sidebar. Needs a design decision if LiquidSky keeps it.',
@@ -632,18 +735,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'timezone',
-    liquidsky: ['TheTimezone'],
+    liquidsky: ['MpTimezone'],
     status: 'no-reference',
     reference: 'None',
     note: 'Marobase shows no live clock in the bar. Needs a design decision if LiquidSky keeps it.',
-    stories: [],
-  },
-  {
-    key: 'split-button',
-    liquidsky: ['AppSplitButton'],
-    status: 'no-reference',
-    reference: 'None',
-    note: 'No split button in Marobase. The button follows Foundations › Buttons and the menu follows MpRowActionsMenu; the joined shape needs a design decision.',
     stories: [],
   },
   {
@@ -656,14 +751,14 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'value-display',
-    liquidsky: ['AppNumber', 'AppPriceDisplay', 'AppMultiCellValue', 'AppClipboard'],
+    liquidsky: ['MpNumber', 'MpPriceDisplay', 'MpMultiCellValue', 'MpClipboard'],
     status: 'no-reference',
     reference: 'None',
     note: 'Formatting helpers with no design of their own: text follows the body or table-cell type around them.',
     stories: [],
   },
   {
-    key: 'expandable-list',
+    key: 'expansion-panels',
     liquidsky: ['MpVExpansionPanels', 'MpVExpansionPanel'],
     status: 'no-reference',
     reference: 'None',
@@ -672,25 +767,54 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'tree-dropdown',
-    liquidsky: ['AppTreeDropdown'],
-    status: 'partial',
-    reference: NO_DEDICATED_DESIGN,
-    note: 'The closed field and the menu panel are the dropdown in Patterns › Form Fields. A tree row is a menu row at the menu density (`component.menu.itemHeight`, `component.menu.itemPaddingBlock`) with a checkbox from the selection controls. The expand arrow, the indent of a child level and the child count have no design yet.',
+    liquidsky: ['MpTreeDropdown'],
+    status: 'matched',
+    reference: 'MpTreeDropdown (Transitional)',
+    note: 'The field, its label, the menu panel and the chips are the dropdown in Patterns › Form Fields. A tree row has an arrow that opens its children, a checkbox when several values can be chosen, its name and a muted count; each level steps in by `component.tree.indent`.',
+    transitional: {
+      why: 'Future Maropost files things in flat lists with folders (MpFolderSelect) and collections, so it has no tree to choose from.',
+      retireWhen: 'No field of the current app chooses from nested categories.',
+    },
     stories: [
-      { id: 'patterns-form-fields--selected-with-checkmark', label: 'Field and menu panel', parts: [] },
-      { id: 'molecules-mpformfield--default', label: 'Selection control with its label', parts: [] },
-      { id: 'molecules-mprowactionsmenu--open-menu', label: 'Menu row density', parts: [] },
+      {
+        id: 'transitional-mptreedropdown--single-open',
+        label: 'One value, menu open',
+        parts: [
+          { part: 'row', selector: '.mp-tree-dropdown__row', props: ['min-height', 'padding-left', 'border-radius', 'color'], tokens: { 'min-height': 'component.menu.itemHeight' } },
+          { part: 'arrow', selector: '.mp-tree-dropdown__toggle--button', props: ['width', 'height', 'color'], tokens: { width: 'component.tree.toggleSize' } },
+          { part: 'count', selector: '.mp-tree-dropdown__count', props: TEXT },
+        ],
+      },
+      { id: 'transitional-mptreedropdown--multiple-open', label: 'Several values, with Select all', parts: [] },
+      { id: 'transitional-mptreedropdown--variants', label: 'One value, several, with branches', parts: [] },
+      { id: 'transitional-mptreedropdown--states', label: 'Empty, many chosen, disabled', parts: [] },
+      { id: 'transitional-mptreedropdown--leaf-only', label: 'Only a row with no children can be chosen', parts: [] },
     ],
   },
   {
     key: 'grid-table',
-    liquidsky: ['AppGridTable'],
-    status: 'partial',
-    reference: NO_DEDICATED_DESIGN,
-    note: 'The header and cell rhythm are the Data Table pattern (`component.table.*`). An editor inside a cell is a compact field (`component.field.height.sm`) with no visible label; name it with `aria-label`. Grid lines between columns and a pinned first column have no design yet.',
+    liquidsky: ['MpGridTable'],
+    status: 'matched',
+    reference: 'MpGridTable (Transitional)',
+    note: 'The header and the row line are the Data Table pattern (`component.table.*`). A grid adds a line between columns, a cell `control.height` tall whose field fills it, and a 2px focus ring on the cell being edited. Search, Undo and Redo sit above it. The first column is not pinned.',
+    transitional: {
+      why: 'Future Maropost edits a record in a drawer and uses tables to read and select (the Data Table pattern).',
+      retireWhen: 'No screen of the current app edits many rows at once in a grid.',
+    },
     stories: [
-      { id: 'patterns-data-table--default', label: 'Header and cell rhythm', parts: [] },
-      { id: 'patterns-form-fields--sizes', label: 'Compact field for a cell editor', parts: [] },
+      {
+        id: 'transitional-mpgridtable--default',
+        label: 'Text, currency, number and yes / no columns',
+        parts: [
+          { part: 'header cell', selector: '.mp-grid-table__table thead th', props: ['padding-left', 'background-color', 'border-left-color', ...TEXT] },
+          { part: 'cell', selector: '.mp-grid-table__cell', props: ['height', 'padding-left', 'border-bottom-color', 'border-left-color'], tokens: { height: 'component.control.height' } },
+          { part: 'cell field', selector: '.mp-grid-table__field', props: ['padding-left', 'column-gap'], tokens: { 'padding-left': 'component.grid.cellPaddingInline' } },
+          { part: 'cell value', selector: '.mp-grid-table__input', props: TEXT },
+          { part: 'read-only value', selector: '.mp-grid-table__text', props: TEXT },
+        ],
+      },
+      { id: 'transitional-mpgridtable--states', label: 'A cell in focus; a search with no match', parts: [] },
+      { id: 'transitional-mpgridtable--variants', label: 'With and without search and history', parts: [] },
     ],
   },
 ]

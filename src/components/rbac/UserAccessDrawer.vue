@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -127,7 +127,7 @@ function askRemove() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-model="open"
     title="Manage access"
     :subtitle="user?.email"
@@ -160,7 +160,7 @@ function askRemove() {
         </div>
       </div>
 
-      <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" rounded="lg" class="text-body-2">
+      <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" rounded="lg" class="access-alert text-body-2">
         The account owner always has full access across every product. Roles can’t be changed here.
       </v-alert>
 
@@ -174,7 +174,7 @@ function askRemove() {
         variant="tonal"
         density="compact"
         rounded="lg"
-        class="text-body-2"
+        class="access-alert text-body-2"
       >
         {{ validation.conflicts[0]!.a.name }} can’t be combined with {{ validation.conflicts[0]!.b.name }}. Remove one to save.
       </v-alert>
@@ -184,7 +184,7 @@ function askRemove() {
         variant="tonal"
         density="compact"
         rounded="lg"
-        class="text-body-2"
+        class="access-alert text-body-2"
       >
         Users need at least one role. To take away all access, deactivate or remove the user instead.
       </v-alert>
@@ -281,7 +281,7 @@ function askRemove() {
       <v-btn variant="text" class="text-none" @click="requestCloseDrawer">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="save">Save changes</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MpConfirmDialog
     v-model="confirmDiscard"
@@ -318,6 +318,12 @@ function askRemove() {
   align-items: center;
   gap: 8px;
   margin-top: 3px;
+}
+
+/* The drawer body is a scrolling flex column and v-alert clips its overflow,
+   so without this the alert shrinks to a sliver instead of the body scrolling. */
+.access-alert {
+  flex-shrink: 0;
 }
 
 .access-products {

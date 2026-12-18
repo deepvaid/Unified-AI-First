@@ -1,0 +1,2 @@
+[{ "slug": "settings-brand-management", "path": "/current/accounts/2002172/brands",
+   "states": { "new-dialog": ["button:has-text('New Brand')"] } }]

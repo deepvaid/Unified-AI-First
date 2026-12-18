@@ -153,34 +153,42 @@ export const Variants: Story = {
   render: () => ({
     components: { MpMenuItem, MpRowActionsMenu },
     template: `
-      <div class="d-flex ga-10">
-        <div>
-          <div class="text-caption text-medium-emphasis mb-2">plain items</div>
-          <MpRowActionsMenu ariaLabel="Row actions">
-            <MpMenuItem title="View" />
-            <MpMenuItem title="Duplicate" />
-          </MpRowActionsMenu>
-        </div>
-        <div>
-          <div class="text-caption text-medium-emphasis mb-2">with icons</div>
-          <MpRowActionsMenu ariaLabel="Row actions">
-            <MpMenuItem title="View" icon="eye" />
-            <MpMenuItem title="Duplicate" icon="copy" />
-          </MpRowActionsMenu>
-        </div>
-        <div>
-          <div class="text-caption text-medium-emphasis mb-2">with a destructive action</div>
-          <MpRowActionsMenu ariaLabel="Row actions">
-            <MpMenuItem title="View" icon="eye" />
-            <MpMenuItem title="Duplicate" icon="copy" />
-            <v-divider class="my-1" />
-            <MpMenuItem title="Delete" icon="trash-2" danger />
-          </MpRowActionsMenu>
+      <div>
+        <p class="text-caption text-medium-emphasis mb-4">One menu opens at a time: click each trigger to open it.</p>
+        <div class="d-flex ga-10">
+          <div>
+            <div class="text-caption text-medium-emphasis mb-2">plain items</div>
+            <MpRowActionsMenu ariaLabel="Row actions">
+              <MpMenuItem title="View" />
+              <MpMenuItem title="Duplicate" />
+            </MpRowActionsMenu>
+          </div>
+          <div>
+            <div class="text-caption text-medium-emphasis mb-2">with icons</div>
+            <MpRowActionsMenu ariaLabel="Row actions">
+              <MpMenuItem title="View" icon="eye" />
+              <MpMenuItem title="Duplicate" icon="copy" />
+            </MpRowActionsMenu>
+          </div>
+          <div>
+            <div class="text-caption text-medium-emphasis mb-2">with a destructive action</div>
+            <MpRowActionsMenu ariaLabel="Row actions">
+              <MpMenuItem title="View" icon="eye" />
+              <MpMenuItem title="Duplicate" icon="copy" />
+              <v-divider class="my-1" />
+              <MpMenuItem title="Delete" icon="trash-2" danger />
+            </MpRowActionsMenu>
+          </div>
         </div>
       </div>
     `,
   }),
   args: {} as never,
+  parameters: overlayDocs('320px'),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.mp-row-actions__trigger')?.click()
+  },
 }
 
 /**
@@ -203,6 +211,12 @@ export const States: Story = {
     `,
   }),
   args: {} as never,
+  // The states are rows of the panel, so it opens on load.
+  parameters: overlayDocs('320px'),
+  play: async ({ canvasElement }) => {
+    await new Promise(resolve => setTimeout(resolve, 300))
+    canvasElement.querySelector<HTMLElement>('.mp-row-actions__trigger')?.click()
+  },
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

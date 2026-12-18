@@ -5,7 +5,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -163,7 +163,7 @@ function clearAll() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawerOpen"
       :title="drawerTitle"
       :subtitle="mode === 'edit' ? editing?.name : 'New record'"
@@ -226,7 +226,7 @@ function clearAll() {
           {{ mode === 'create' ? 'Create record' : 'Save changes' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDiscard"

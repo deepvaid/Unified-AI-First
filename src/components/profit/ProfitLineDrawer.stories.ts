@@ -16,7 +16,7 @@ const meta = {
 ### Overview
 One line of the Profit statement, opened from its button: how the figure was worked out, and for the
 two lines a merchant can improve here (the shipping estimate and the tax rate) the one input that does
-it. It composes \`MpFormDrawer\`; \`line\` says which line shows, and null closes it.
+it. It composes \`MpDrawerWrapper\`; \`line\` says which line shows, and null closes it.
 
 Operating costs are not in this drawer: they have their own card (\`ProfitOperatingCosts\`).
         `,

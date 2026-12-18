@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "collections",
+    "path": "/current/commerce/2002172/products/collections",
+    "states": {
+      "filter": ["button:has-text('Filter')"],
+      "new-menu": ["button:has-text('New Collection')"],
+      "row-menu": ["button[aria-label^='Collection actions']"]
+    }
+  }
+]

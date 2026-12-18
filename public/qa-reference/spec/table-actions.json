@@ -1,14 +1,13 @@
 {
   "key": "table-actions",
   "liquidsky": [
-    "AppTableActionMenu",
-    "AppFilterButton",
+    "MpRowActionsMenu",
     "MpVMenu",
     "MpVList",
     "MpVListItem"
   ],
   "status": "matched",
-  "reference": "MpRowActionsMenu + MpMenuItem; the Filter button of MpDataTableToolbar",
+  "reference": "MpRowActionsMenu + MpMenuItem",
   "stories": [
     {
       "id": "molecules-mprowactionsmenu--open-menu",
@@ -107,65 +106,6 @@
             "color": {
               "light": "rgba(26, 24, 20, 0.87)",
               "dark": "rgb(236, 236, 236)"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "id": "molecules-mpdatatabletoolbar--with-single-filter",
-      "label": "Toolbar with Filter button",
-      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpdatatabletoolbar--with-single-filter",
-      "png": {
-        "light": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--light.png",
-        "dark": "png/table-actions/molecules-mpdatatabletoolbar--with-single-filter--dark.png"
-      },
-      "parts": [
-        {
-          "part": "filter button",
-          "props": {
-            "height": {
-              "light": "40px",
-              "token": "component.control.height",
-              "dark": "40px"
-            },
-            "padding": {
-              "light": "0px 14px",
-              "dark": "0px 14px"
-            },
-            "border-radius": {
-              "light": "9999px",
-              "dark": "9999px"
-            },
-            "border-top-color": {
-              "light": "rgb(138, 138, 138)",
-              "dark": "rgb(124, 132, 143)"
-            },
-            "color": {
-              "light": "rgba(26, 24, 20, 0.87)",
-              "dark": "rgb(236, 236, 236)"
-            },
-            "font-size": {
-              "light": "14px",
-              "dark": "14px"
-            },
-            "font-weight": {
-              "light": "600",
-              "dark": "600"
-            }
-          }
-        },
-        {
-          "part": "filter button (hover)",
-          "state": "hover",
-          "props": {
-            "background-color": {
-              "light": "rgba(0, 0, 0, 0)",
-              "dark": "rgba(0, 0, 0, 0)"
-            },
-            "border-top-color": {
-              "light": "rgb(138, 138, 138)",
-              "dark": "rgb(124, 132, 143)"
             }
           }
         }

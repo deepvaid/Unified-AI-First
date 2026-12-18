@@ -48,7 +48,15 @@ const email = ref('')
 const consent = ref(false)
 const subscribing = ref(false)
 const subscribed = ref(false)
-const canSubscribe = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) && consent.value && !subscribing.value)
+const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))
+const canSubscribe = computed(() => emailValid.value && consent.value && !subscribing.value)
+/** While Sign up is unavailable, the line under it says what it waits for. */
+const subscribeHint = computed(() => {
+  if (subscribing.value || subscribed.value) return ''
+  if (!emailValid.value && !consent.value) return 'Enter your email and tick the box to sign up.'
+  if (!emailValid.value) return 'Enter your email to sign up.'
+  return consent.value ? '' : 'Tick the box to sign up.'
+})
 
 function subscribe(): void {
   if (!canSubscribe.value) return
@@ -64,6 +72,12 @@ function subscribe(): void {
 // ── Sections drawing ────────────────────────────────────────────────────
 const settings = computed(() => chromeSettings(storefront.theme.value, templateForRoute(route.name), 'footer'))
 const dark = computed(() => text(settings.value, 'colorScheme') === 'Dark')
+/** A dark footer is painted the brand colour: a button of that same colour (Northfold, Hallonvik) turns to the footer's ink. */
+const buttonOnBrand = computed(() => {
+  const styles = storefront.theme.value?.styles
+  const brand = styles?.brandColor?.trim().toLowerCase()
+  return dark.value && !!brand && (styles?.buttonColor || brand).trim().toLowerCase() === brand
+})
 const columns = computed(() => chrome.value.footerColumns.slice(0, Math.max(1, num(settings.value, 'columns', 3))))
 const social = computed(() => (flag(settings.value, 'showSocial') ? chrome.value.social : []))
 /** The home page's own newsletter section asks for the same thing: one form a page is enough. */
@@ -104,7 +118,7 @@ function toggleColumn(heading: string): void {
 <template>
   <template v-if="!minimal">
     <!-- ── Sections drawing, Menus and newsletter (Aurora) ────────────── -->
-    <footer v-if="storefront.sectionsDrawing.value && menusLayout" class="sff sff--menus" :class="{ 'sff--dark': dark }">
+    <footer v-if="storefront.sectionsDrawing.value && menusLayout" class="sff sff--menus" :class="{ 'sff--dark': dark, 'sff--button-on-brand': buttonOnBrand }">
       <div class="sff__menus-grid">
         <div v-if="columns.length" class="sff__menus" :style="{ '--sff-menus': columns.length }">
           <nav v-for="(column, index) in columns" :key="column.heading.label" class="sff__menu" :aria-label="column.heading.label">
@@ -154,7 +168,7 @@ function toggleColumn(heading: string): void {
     </footer>
 
     <!-- ── Sections drawing ──────────────────────────────────────────── -->
-    <footer v-else-if="storefront.sectionsDrawing.value" class="sff" :class="{ 'sff--dark': dark }">
+    <footer v-else-if="storefront.sectionsDrawing.value" class="sff" :class="{ 'sff--dark': dark, 'sff--button-on-brand': buttonOnBrand }">
       <div class="sff__grid" :class="{ 'sff__grid--news': newsletterColumn }" :style="newsletterColumn ? { '--sff-links': columns.length } : undefined">
         <div class="sff__lead">
           <StorefrontAnchor href="/" class="sff__wordmark">{{ chrome.wordmark }}</StorefrontAnchor>
@@ -234,9 +248,10 @@ function toggleColumn(heading: string): void {
               </template>
             </span>
           </label>
-          <button type="submit" class="sf-button" :disabled="!canSubscribe">
+          <button type="submit" class="sf-button" :disabled="!canSubscribe" :aria-describedby="subscribeHint ? `${uid}-news-hint` : undefined">
             {{ subscribing ? chrome.newsletter.busy : chrome.newsletter.button }}
           </button>
+          <p v-if="subscribeHint" :id="`${uid}-news-hint`" class="sf-newsletter__hint">{{ subscribeHint }}</p>
           <p v-if="subscribed && chrome.newsletter.success" class="sf-newsletter__done" role="status">{{ chrome.newsletter.success }}</p>
         </form>
       </div>
@@ -322,10 +337,15 @@ function toggleColumn(heading: string): void {
   font: inherit;
 }
 
-.sf-newsletter__done {
+.sf-newsletter__done,
+.sf-newsletter__hint {
   margin: 0;
   font-size: 13px;
   line-height: 18px;
+}
+
+.sf-newsletter__hint {
+  color: var(--sf-muted, #5f5f5f);
 }
 
 .sf-newsletter__consent {
@@ -430,6 +450,13 @@ function toggleColumn(heading: string): void {
   border-top-color: transparent;
   background: var(--sf-brand, #121011);
   color: var(--sf-on-brand, #ffffff);
+}
+
+.sff--button-on-brand {
+  --sf-button-bg: var(--sf-on-brand, #ffffff);
+  --sf-button-ink: var(--sf-brand, #121011);
+  --sf-button-border: var(--sf-on-brand, #ffffff);
+  --sf-button-hover: color-mix(in srgb, var(--sf-on-brand, #ffffff) 88%, var(--sf-brand, #121011));
 }
 
 .sff a {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import { BUSINESS } from '@/business/profile'
 import type { ProfitInputs } from '@/profit/inputs'
 import type { LineKey, Statement } from '@/profit/statement'
@@ -83,7 +83,7 @@ function saveTax() {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     :model-value="line !== null"
     :title="TITLES[shown] ?? ''"
     :subtitle="`${scope} · how this figure is worked out`"
@@ -146,7 +146,7 @@ function saveTax() {
 
     <!-- Payment fees: the gateway's rate on each payment. -->
     <template v-else-if="shown === 'paymentFees'">
-      <v-table density="compact" class="profit-line__table">
+      <v-table density="compact" class="profit-line__table profit-line__table--dense">
         <caption class="d-sr-only">Payment fees by how the sale was paid</caption>
         <thead>
           <tr>
@@ -157,7 +157,7 @@ function saveTax() {
         <tbody>
           <tr v-for="group in detail.paymentFees" :key="group.label">
             <td>{{ group.label }}</td>
-            <td>{{ group.rate }}</td>
+            <td class="num">{{ group.rate }}</td>
             <td class="text-end num">{{ group.payments.toLocaleString() }}</td>
             <td class="text-end num">{{ dollars(group.charged) }}</td>
             <td class="text-end num">{{ dollars(group.fee) }}</td>
@@ -264,7 +264,7 @@ function saveTax() {
       <v-btn v-if="shown === 'shipping'" type="submit" form="profit-shipping-form" color="primary" variant="flat" :disabled="shippingAmount === null">Save</v-btn>
       <v-btn v-else-if="shown === 'tax'" type="submit" form="profit-tax-form" color="primary" variant="flat" :disabled="taxRate === null">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped>
@@ -278,5 +278,23 @@ function saveTax() {
 .profit-line__table {
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-component-input-radius);
+}
+
+/* Five columns in a drawer: figures stay on one line and the inner cells take the
+   compact inset, so the payment method's name keeps room to read. */
+.profit-line__table--dense .num {
+  white-space: nowrap;
+}
+
+.profit-line__table--dense :is(th, td) {
+  padding-inline: var(--mp-component-table-cellPaddingInlineCompact) !important;
+}
+
+.profit-line__table--dense :is(th, td):first-child {
+  padding-inline-start: var(--mp-component-table-cellPaddingInline) !important;
+}
+
+.profit-line__table--dense :is(th, td):last-child {
+  padding-inline-end: var(--mp-component-table-cellPaddingInline) !important;
 }
 </style>

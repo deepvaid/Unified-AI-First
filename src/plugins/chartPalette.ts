@@ -1526,17 +1526,24 @@ export function tintHex(hex: string, t: number): string {
  * relative luminance is the runtime equivalent of that guarantee, and it holds
  * for every palette preset rather than only the default one.
  *
- * The 0.5 split is where #1a1814 and #ffffff cross over: both inks clear 4.5:1
- * against a fill on their own side of it.
+ * The ink with the higher contrast against the fill wins. (A fixed 0.5 luminance split
+ * was used before, but #1a1814 and #ffffff cross over at about 0.2, so every fill
+ * between the two got white text at 4.2:1 down to 1.9:1.)
  */
 export function readableInkOn(fillHex: string): string {
-  const clean = fillHex.replace('#', '')
-  const channel = (index: number) => {
-    const s = parseInt(clean.slice(index, index + 2), 16) / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  const luminance = (hex: string) => {
+    const clean = hex.replace('#', '')
+    const channel = (index: number) => {
+      const s = parseInt(clean.slice(index, index + 2), 16) / 255
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    }
+    return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
   }
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
-  return luminance > 0.5 ? mp_color_chart_heatmapInk : mp_color_chart_heatmapInkStrong
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  const fill = luminance(fillHex)
+  return contrast(fill, luminance(mp_color_chart_heatmapInk)) >= contrast(fill, luminance(mp_color_chart_heatmapInkStrong))
+    ? mp_color_chart_heatmapInk
+    : mp_color_chart_heatmapInkStrong
 }
 
 /** Build legend config with explicit marker colours (Apex omits them without fillColors). */

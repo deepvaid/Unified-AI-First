@@ -24,7 +24,7 @@ const typeConfig: Record<string, { icon: string; color: string; label: string; u
 </script>
 
 <template>
-  <v-card variant="outlined" class="content-card">
+  <v-card flat border rounded="lg" class="content-card">
     <v-card-text class="pa-4">
       <div class="d-flex align-center ga-2 mb-3">
         <v-avatar size="28" :color="typeConfig[type]?.color" variant="tonal">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, mergeProps } from 'vue'
-import MpFormDrawer from './MpFormDrawer.vue'
+import MpFilterButton from './MpFilterButton.vue'
+import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import MpFormField from './MpFormField.vue'
 
 const search = defineModel<string>('search', { default: '' })
@@ -121,25 +122,14 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
           location="bottom start"
         >
           <template #activator="{ props: menuProps }">
-            <v-badge
-              :model-value="quickFilterMultiple && quickFilterValue.length > 1"
-              :content="quickFilterValue.length"
-              color="primary"
-              location="top end"
-              offset-x="8"
-              offset-y="6"
-            >
-              <v-btn
-                v-bind="menuProps"
-                variant="outlined"
-                class="text-none mp-filter-btn"
-                :prepend-icon="quickFilter.icon"
-                append-icon="chevron-down"
-                :aria-label="quickFilterAriaLabel"
-              >
-                {{ quickFilterText }}
-              </v-btn>
-            </v-badge>
+            <MpFilterButton
+              v-bind="menuProps"
+              :count="quickFilterMultiple && quickFilterValue.length > 1 ? quickFilterValue.length : 0"
+              :label="quickFilterText"
+              :icon="quickFilter.icon ?? false"
+              append-icon="chevron-down"
+              :aria-label="quickFilterAriaLabel"
+            />
           </template>
 
           <v-card min-width="220" max-width="280" flat border class="mp-toolbar-panel">
@@ -195,25 +185,12 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
           </v-card>
         </v-menu>
 
-        <v-badge
+        <MpFilterButton
           v-if="$slots['filter-content']"
-          :model-value="!!drawerFilterCount"
-          :content="drawerFilterCount"
-          color="primary"
-          location="top end"
-          offset-x="8"
-          offset-y="6"
-        >
-          <v-btn
-            variant="outlined"
-            class="text-none mp-filter-btn"
-            prepend-icon="list-filter"
-            :aria-label="drawerFilterCount ? `Open table filters (${drawerFilterCount} active)` : 'Open table filters'"
-            @click="filterDrawer = true"
-          >
-            Filter
-          </v-btn>
-        </v-badge>
+          :count="drawerFilterCount"
+          :aria-label="drawerFilterCount ? `Open table filters (${drawerFilterCount} active)` : 'Open table filters'"
+          @click="filterDrawer = true"
+        />
 
         <v-menu
           v-if="headers?.length"
@@ -228,8 +205,8 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
                   :content="hiddenColumns.length"
                   color="primary"
                   location="top end"
-                  offset-x="8"
-                  offset-y="6"
+                  offset-x="2"
+                  offset-y="2"
                 >
                   <v-btn
                     v-bind="mergeProps(menuProps, tooltipProps)"
@@ -332,7 +309,7 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
 
   <v-divider class="mp-divider-toolbar" />
 
-  <MpFormDrawer
+  <MpDrawerWrapper
     v-if="$slots['filter-content']"
     v-model="filterDrawer"
     :title="filterTitle ?? 'Filters'"
@@ -349,7 +326,7 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
         Done
       </v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>
 
 <style scoped lang="scss">
@@ -491,8 +468,13 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
 .mp-toolbar-heading {
   flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
   min-width: 0;
+  /* At least the controls' height, content centred: a title alone sat 6px above the
+     controls' centre line in the top-aligned row. With a record count the block is
+     taller than the controls and this changes nothing. */
+  min-height: var(--mp-component-control-height);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--mp-space-4);
 }
 

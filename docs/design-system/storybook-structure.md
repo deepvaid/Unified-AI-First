@@ -28,7 +28,7 @@ never directly to `main.ts` or `preview.ts`.
 | Forms | 5 | 37 | Form Fields gallery, MpManageFoldersDrawer, MpMoveToFolderDialog, MpOptionCard, MpStatusToggle |
 | Data Display | 7 | 64 | MpDataTableToolbar, MpDateRangeSelect, MpFolderSelect, MpKpiCard, MpSourceCloudChip, MpStatusChip, MpUsageMeter |
 | Feedback | 7 | 40 | MpComingSoonTiles, MpEmptyState, MpErrorState, MpFloatingBulkBar, MpIllustration, MpTableSkeleton, MpToastStack |
-| Overlays | 4 | 24 | MpBuilderPreviewDialog, MpConfirmDialog, MpFormDrawer, MpRowActionsMenu |
+| Overlays | 4 | 24 | MpBuilderPreviewDialog, MpConfirmDialog, MpDrawerWrapper, MpRowActionsMenu |
 | Patterns | 3 | 18 | ModuleLandingPage · Data Table (canonical list-view composition: MpFilterTabs → MpDataTableToolbar → v-data-table → MpEmptyState → MpFloatingBulkBar) |
 | AI | 1 | 5 | MpDaVinciBot (app surface, tier P1) |
 | Copilot (+`/Voice`) | 25 | 92 | Dv* cards/dialogs incl. DvOnboardingCardShell + voice components |

@@ -65,8 +65,10 @@ fetched at runtime from \`public/dv-orb/dv-orb-engine.js\`). It renders live on 
 animation frame loop, reacts to an optional pull-based audio source, and resolves
 its palette from the \`--dv-*\` theme tokens.
 
-**Storybook notes:** stories pin a fixed-size dark surface so the additive glow
-reads clearly. \`public/\` is served by both the Storybook dev server and the static
+**Storybook notes:** stories pin a fixed-size frame on the surface colour. The engine
+takes its palette from the app theme (graphite ink on light, light dust on dark), so
+the Theme toolbar flips the frame and the orb together: forcing a dark frame under the
+light theme drew graphite on near-black, which read as an empty square. \`public/\` is served by both the Storybook dev server and the static
 build, so the live orb renders in each. The component's built-in CSS placeholder orb
 shows while the engine loads, and stays if WebGL is unavailable or the engine script
 fails to load — that graceful fallback is part of the component.
@@ -80,11 +82,11 @@ Listening/Speaking stories feed synthetic audio frames in place of
     components: { DvOrbCanvas },
     setup: () => ({ args }),
     template: `
-      <v-theme-provider theme="maropostDark" with-background class="rounded-lg" style="display: inline-block;">
+      <div class="bg-surface border rounded-lg d-inline-block overflow-hidden">
         <div style="width: 380px; height: 380px;">
           <DvOrbCanvas v-bind="args" />
         </div>
-      </v-theme-provider>
+      </div>
     `,
   }),
 } satisfies Meta<typeof DvOrbCanvas>

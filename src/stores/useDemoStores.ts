@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { browserStorage } from '@/stores/demoKeep'
+import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -152,8 +153,9 @@ export const useDemoStores = defineStore('demoStores', () => {
    * Puts the store back as it started: its theme (drafts and copies removed),
    * collections, pages, menus, products, plans, campaigns, search rules and chatbot
    * as seeded, with its subscribers, chats, campaign emails and Merchandise Cloud
-   * connection as they were. Orders stay; the cart is emptied and the vehicle
-   * forgotten. False when the store cannot take a theme.
+   * connection as they were. Orders stay; the cart is emptied, and the vehicle and
+   * the sample account's address-book changes forgotten. False when the store cannot take
+   * a theme.
    */
   function restore(channelId: string): boolean {
     const channel = channelOf(channelId)
@@ -165,6 +167,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useStorefrontCartStore().storeChanged(channelId)
     useStorefrontVehicleStore().clearVehicle(channelId)
     useStorefrontWishlistStore().clear(channelId)
+    useAddressBookStore().clear(channelId)
     return true
   }
 

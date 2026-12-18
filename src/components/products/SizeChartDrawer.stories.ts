@@ -27,7 +27,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-Creates or edits a size chart on Products › Size charts. An \`MpFormDrawer\` (lg) with the chart's
+Creates or edits a size chart on Products › Size charts. An \`MpDrawerWrapper\` (lg) with the chart's
 name, store and unit, its measurements as a \`SizeChartTable\`, the fit note and how-to-measure
 lines the size guide shows with it, and (when editing) the products that use it, each linking to
 its page.
@@ -84,7 +84,7 @@ export const NewChart: Story = {
   args: { chart: emptySizeChart('northfold-demo'), usedBy: [] },
 }
 
-/** A product that uses the chart sells XXL, which the chart has no row for. */
+/** A product that uses the chart sells XXL, which the chart has no row for: the warning under the grid says so. */
 export const SizesLeftOut: Story = {
   args: {
     chart: northfoldChart('Men’s tops'),
@@ -93,6 +93,11 @@ export const SizesLeftOut: Story = {
       { id: 3999, name: 'Relaxed Rugby Shirt', sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
     ],
   },
+  // The warning sits under the grid, past the drawer's first screen: bring it into view.
+  play: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    document.querySelector('.size-chart-drawer__gaps')?.scrollIntoView({ block: 'center' })
+  },
 }
 
 /** Save pressed on a new chart left empty: the problems are listed, marked, and focus is on the first. */
@@ -100,7 +105,7 @@ export const Problems: Story = {
   args: { chart: emptySizeChart('northfold-demo'), usedBy: [] },
   play: async () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
-    const save = [...document.querySelectorAll<HTMLButtonElement>('.mp-form-drawer button')].find((b) => b.textContent?.trim() === 'Create chart')
+    const save = [...document.querySelectorAll<HTMLButtonElement>('.mp-drawer-wrapper button')].find((b) => b.textContent?.trim() === 'Create chart')
     save?.click()
   },
 }

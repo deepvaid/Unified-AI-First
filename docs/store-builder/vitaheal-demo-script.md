@@ -249,9 +249,8 @@ five). If asked, say they are not part of this demo.
 - Email opens and clicks: a sent campaign reads "Sending".
 - Printed pick lists and packing slips, carrier rates, and a parcel split over two locations.
 - A second discount code on one order, or a discount on later deliveries.
-- A cart drawer, a free-shipping progress bar, a "Subscribe and save" switch on a cart line, and
-  an add-to-cart bar that stays on screen on a phone. Shipping is free on every order: the store has
-  no shipping rates yet.
+- A cart drawer, a free-shipping progress bar and a "Subscribe and save" switch on a cart line.
+  Shipping is free on every order: the store has no shipping rates yet.
 - Reviews beyond the three on each product: they are written for the demo, with no review
   requests, moderation, photos or filters. Nor a searchable FAQ, or lab reports to download.
 - Renewals that charge on their own: every renewal here is charged by **Charge now** (or the

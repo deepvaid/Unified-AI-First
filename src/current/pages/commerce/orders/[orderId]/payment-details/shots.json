@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "payment-details",
+    "path": "/current/commerce/2002172/orders/60966/payment-details",
+    "states": {
+      "refund-dialog": ["button:has-text('Initiate Refund')"],
+      "refund-type": ["button:has-text('Initiate Refund')", ".v-dialog .v-field:has-text('Select Refund type')"],
+      "refund-reason": ["button:has-text('Initiate Refund')", ".v-dialog .v-field:has-text('Reason for Refund')"]
+    }
+  }
+]

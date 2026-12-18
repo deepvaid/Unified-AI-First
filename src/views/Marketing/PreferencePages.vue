@@ -280,8 +280,8 @@ const toast = useToast()
           the {{ previewPage ? editorLabel(previewPage.editorType) : '' }} editor.
         </p>
         <template v-if="previewPage?.pageType === 'Manage Subscriptions'">
-          <v-checkbox density="compact" hide-details label="Weekly newsletter" model-value readonly />
-          <v-checkbox density="compact" hide-details label="Product announcements" model-value readonly />
+          <v-checkbox density="compact" hide-details label="Weekly newsletter" :model-value="true" readonly />
+          <v-checkbox density="compact" hide-details label="Product announcements" :model-value="true" readonly />
           <v-checkbox density="compact" hide-details label="Promotions and offers" readonly />
         </template>
         <p v-else class="pref-preview__copy">

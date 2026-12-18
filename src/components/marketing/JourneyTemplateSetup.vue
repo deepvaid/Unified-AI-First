@@ -151,7 +151,7 @@ function setProductMode(mode: 'product' | 'categories') {
           </MpListRow>
         </li>
       </ul>
-      <MpAlert v-for="p in missing" :key="`alert-${p.kind}`" tone="warning" class="mt-3" :title="p.error">
+      <MpAlert v-for="p in missing" :key="`alert-${p.kind}`" tone="warning" :title="p.error">
         {{ missingBody(p.tooltip) }}
         <template v-if="p.action" #actions>
           <v-btn variant="text" color="warning" class="text-none" :to="pathFor(p.action.path)" append-icon="arrow-right">
@@ -188,7 +188,7 @@ function setProductMode(mode: 'product' | 'categories') {
           @update:model-value="patch({ fromEmail: $event })"
         />
       </MpFormGrid>
-      <router-link :to="pathFor('/accounts/:accountId/settings')" class="text-body-2 text-primary d-inline-block mt-3">
+      <router-link :to="pathFor('/accounts/:accountId/settings')" class="text-body-2 text-primary align-self-start">
         View your account’s sending domains
       </router-link>
     </v-card>
@@ -360,9 +360,9 @@ function setProductMode(mode: 'product' | 'categories') {
     <v-card flat border rounded="lg" class="jts-card">
       <MpFormSection title="Set up content" :description="meta.contentIntro" :heading-level="2" />
       <div class="d-flex flex-column ga-6">
-        <div v-for="(email, i) in meta.emails" :key="email.title">
+        <div v-for="(email, i) in meta.emails" :key="email.title" class="jts-group">
           <MpFormSection :title="email.title" :description="email.description" :heading-level="3" />
-          <router-link v-if="email.link" :to="pathFor(email.link.path)" class="text-body-2 text-primary d-inline-block mb-3">
+          <router-link v-if="email.link" :to="pathFor(email.link.path)" class="text-body-2 text-primary align-self-start">
             {{ email.link.label }}
           </router-link>
           <MpFormGrid>
@@ -412,6 +412,14 @@ function setProductMode(mode: 'product' | 'categories') {
 </template>
 
 <style scoped>
+/* A section heading here is heading-only, so the card is the host that spaces it
+   from its fields (MpFormSection leaves that gap to its host). */
+.jts-card,
+.jts-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-component-field-groupGap);
+}
 .jts-card { padding: var(--mp-component-card-padding); }
 /* Keeps the intro from being squeezed before the wrapping row breaks. The
    token is camelCase; the kebab spelling here resolved to nothing, so this

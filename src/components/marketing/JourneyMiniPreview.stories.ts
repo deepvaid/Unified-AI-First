@@ -50,12 +50,14 @@ prop exists for its internal branch recursion only).
   args: {
     nodes: LINEAR_NODES,
   },
-  render: (args) => ({
+  // The template picker's preview well. Centred with auto margins, not justify-content, so a
+  // graph wider than the well scrolls from its left edge instead of losing it.
+  render: (args, { parameters }) => ({
     components: { JourneyMiniPreview },
     setup: () => ({ args }),
     template: `
-      <div class="bg-background border rounded-lg pa-4 d-flex justify-center" style="width: ${measure.narrow}; overflow-x: auto;">
-        <JourneyMiniPreview :nodes="args.nodes" />
+      <div class="bg-background border rounded-lg pa-4 d-flex" style="width: ${parameters.frameWidth ?? measure.narrow}; overflow-x: auto;">
+        <JourneyMiniPreview :nodes="args.nodes" class="mx-auto" />
       </div>
     `,
   }),
@@ -110,14 +112,16 @@ export const Sizes: Story = {
   args: {} as never,
 }
 
-/** Welcome Series: YES/NO branches that rejoin at a shared tag step. */
+/** Email Re-engagement: a five-way percent split that rejoins, then YES/NO filters whose YES branches end. In the template dialog's well (its large width). */
 export const Branched: Story = {
   args: { nodes: BRANCHED_NODES },
+  parameters: { frameWidth: measure.wide },
 }
 
-/** Lapsed Buyer: an A/B split nested inside the NO branch. */
+/** Lapsed Buyer: a YES/NO filter nested in each NO branch, four deep. In the template dialog's well (its large width). */
 export const NestedSplit: Story = {
   args: { nodes: NESTED_NODES },
+  parameters: { frameWidth: measure.wide },
 }
 
 /** A data-journey template (Salesforce Lead Sync) — same pills, data palette icons. */

@@ -15,10 +15,11 @@ import type { IntervalUnit, PlanInput, PlanStatus, RenewalRule, SubscriptionPlan
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -165,6 +166,10 @@ function variantOptions(rule: RenewalRule): { title: string; value: number }[] {
   return variants.length > 1 ? variants.map((v) => ({ title: v.title, value: v.id })) : []
 }
 
+const newPlanActions = computed<SplitButtonItem[]>(() => [
+  { key: 'options', icon: 'repeat', title: 'Plan with delivery options', subtitle: 'Shoppers pick how often. Each option has its own discount.', to: editorRoute() },
+  { key: 'fixed', icon: 'package', title: 'Fixed delivery plan', subtitle: 'One size and frequency, such as a 3-month supply.' },
+])
 function openCreate() {
   editingId.value = null
   formStore.value = planStores.value[0]?.id ?? ''
@@ -319,15 +324,15 @@ function doDelete() {
       subtitle="What shoppers can subscribe on: how often it is delivered, and the discount."
     >
       <template #actions>
-        <v-menu v-if="planStores.length" location="bottom end">
-          <template #activator="{ props: menu }">
-            <v-btn v-bind="menu" color="primary" variant="flat" prepend-icon="plus" append-icon="chevron-down" class="text-none">New plan</v-btn>
-          </template>
-          <v-list role="menu" aria-label="Kinds of plan">
-            <MpMenuItem icon="repeat" title="Plan with delivery options" subtitle="Shoppers pick how often. Each option has its own discount." :to="editorRoute()" />
-            <MpMenuItem icon="package" title="Fixed delivery plan" subtitle="One size and frequency, such as a 3-month supply." @click="openCreate" />
-          </v-list>
-        </v-menu>
+        <MpSplitButton
+          v-if="planStores.length"
+          label="New plan"
+          icon="plus"
+          emphasis="prominent"
+          menu-label="Kinds of plan"
+          :items="newPlanActions"
+          @select="(key) => { if (key === 'fixed') openCreate() }"
+        />
       </template>
     </MpPageHeader>
 
@@ -426,7 +431,7 @@ function doDelete() {
       </v-data-table>
     </v-card>
 
-    <MpFormDrawer
+    <MpDrawerWrapper
       v-model="drawer"
       :title="editingId ? 'Edit plan' : 'New fixed delivery plan'"
       subtitle="Shown as a purchase option on the product page"
@@ -549,7 +554,7 @@ function doDelete() {
           {{ editingId ? 'Save changes' : 'Create plan' }}
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDelete"

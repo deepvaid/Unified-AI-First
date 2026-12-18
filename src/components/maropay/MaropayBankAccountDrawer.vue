@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MaropayStepUpDialog from '@/components/maropay/MaropayStepUpDialog.vue'
 import { useMaropayStore } from '@/stores/useMaropay'
@@ -73,7 +73,7 @@ function onVerified(): void {
 </script>
 
 <template>
-  <MpFormDrawer
+  <MpDrawerWrapper
     :model-value="modelValue"
     :title="current ? 'Change payout bank account' : 'Add payout bank account'"
     :subtitle="current ? `Payouts go to ${current.bankName} •••• ${current.last4} now` : undefined"
@@ -98,7 +98,7 @@ function onVerified(): void {
       <v-btn variant="text" class="text-none" @click="close">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" prepend-icon="shield-check" @click="save">Confirm and save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 
   <MaropayStepUpDialog v-model="stepUpOpen" purpose="Changing where payouts go needs a fresh check." @verified="onVerified" />
 </template>

@@ -1,0 +1,5 @@
+[{ "slug": "settings-global-suppression-lists", "path": "/current/accounts/2002172/settings/global-suppression-lists",
+   "states": {
+     "row-menu": ["button[aria-label^='List actions']"],
+     "import-dialog": ["button[aria-label^='List actions']", "text=Import"]
+   } }]

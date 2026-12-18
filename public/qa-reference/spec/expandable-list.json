@@ -1,11 +1,188 @@
 {
   "key": "expandable-list",
   "liquidsky": [
-    "MpVExpansionPanels",
-    "MpVExpansionPanel"
+    "MpExpandableList"
   ],
-  "status": "no-reference",
-  "reference": "None",
-  "note": "Marobase has no expansion-panel component. Needs a design decision before it can be reviewed.",
-  "stories": []
+  "status": "matched",
+  "reference": "MpExpandableList",
+  "note": "The first value as a chip, then \"+N more\" that opens the rest in a panel, one value to a line, on hover, click or Enter. The panel is at most 320px wide and eight and a half rows tall, and scrolls past that.",
+  "stories": [
+    {
+      "id": "molecules-mpexpandablelist--default",
+      "label": "First value and \"+N more\"",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--default",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--default--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "first value",
+          "props": {
+            "height": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "padding-left": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "font-size": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "15px",
+              "dark": "15px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "+N more trigger",
+          "props": {
+            "height": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "font-size": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "15px",
+              "dark": "15px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpexpandablelist--states",
+      "label": "Ten, three, one and no values",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--states",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--states--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpexpandablelist--open",
+      "label": "The rest shown",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--open",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--open--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--open--dark.png"
+      },
+      "parts": [
+        {
+          "part": "panel",
+          "props": {
+            "max-width": {
+              "light": "320px",
+              "token": "component.expandableList.panelMaxWidth",
+              "dark": "320px"
+            },
+            "max-height": {
+              "light": "316px",
+              "token": "component.expandableList.panelMaxHeight",
+              "dark": "316px"
+            },
+            "padding": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "box-shadow": {
+              "light": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px",
+              "dark": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "border-radius": {
+              "light": "12px",
+              "token": "component.menu.radius",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "value",
+          "props": {
+            "min-height": {
+              "light": "36px",
+              "token": "component.menu.itemHeight",
+              "dark": "36px"
+            },
+            "padding": {
+              "light": "6px 12px",
+              "dark": "6px 12px"
+            }
+          }
+        },
+        {
+          "part": "value text",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.87)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpexpandablelist--many-values",
+      "label": "Thirty values: same panel, scrolls",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpexpandablelist--many-values",
+      "png": {
+        "light": "png/expandable-list/molecules-mpexpandablelist--many-values--light.png",
+        "dark": "png/expandable-list/molecules-mpexpandablelist--many-values--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "patterns-data-table--overflow-cell",
+      "label": "In a table cell",
+      "url": "https://future.maropost.com/storybook/?path=/story/patterns-data-table--overflow-cell",
+      "png": {
+        "light": "png/expandable-list/patterns-data-table--overflow-cell--light.png",
+        "dark": "png/expandable-list/patterns-data-table--overflow-cell--dark.png"
+      },
+      "parts": []
+    }
+  ]
 }

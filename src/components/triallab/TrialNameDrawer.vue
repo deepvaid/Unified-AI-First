@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 
 /**
@@ -23,13 +23,14 @@ const field = ref<{ focus?: () => void } | null>(null)
 
 // The drawer's focus trap moves focus to the panel itself on open; the field
 // takes it back one frame later so typing lands where the user expects.
+// Immediate, so a drawer that mounts already open starts on the current value too.
 watch(model, async (open) => {
   if (!open) return
   value.value = props.initial ?? ''
   await nextTick()
   await nextTick()
   field.value?.focus?.()
-})
+}, { immediate: true })
 
 const copy = computed(() => props.kind === 'person'
   ? {
@@ -52,7 +53,7 @@ function save() {
 </script>
 
 <template>
-  <MpFormDrawer v-model="model" :title="copy.title" :subtitle="copy.subtitle" size="sm">
+  <MpDrawerWrapper v-model="model" :title="copy.title" :subtitle="copy.subtitle" size="sm">
     <form novalidate @submit.prevent="save">
       <MpFormGrid :cols="1">
         <v-text-field
@@ -68,5 +69,5 @@ function save() {
       <v-btn variant="text" class="text-none" @click="model = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="save">Save</v-btn>
     </template>
-  </MpFormDrawer>
+  </MpDrawerWrapper>
 </template>

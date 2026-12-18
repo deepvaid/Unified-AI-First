@@ -181,8 +181,7 @@ export const ProfileMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     // Auto-open the profile dropdown for Storybook preview
     await new Promise(resolve => setTimeout(resolve, 500))
-    const trigger = canvasElement.querySelector('.user-menu-trigger') as HTMLElement
-    if (trigger) trigger.click()
+    canvasElement.querySelector<HTMLElement>('.user-pill')?.click()
   },
 }
 

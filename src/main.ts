@@ -78,4 +78,7 @@ router.afterEach(() => {
 registerPlugins(app)
 
 initAppTheme()
-app.mount('#app')
+// The replica of the current live app (/current) draws its own shell. Mounting before the first
+// route resolves would paint this app's sidebar and bar first, so wait for it there.
+if (window.location.pathname.startsWith('/current')) void router.isReady().then(() => app.mount('#app'))
+else app.mount('#app')

@@ -25,7 +25,7 @@ const meta = {
 ### Overview
 \`InviteUsersDrawer\` is the two-step "Invite users" flow: pick email addresses and roles (via
 \`RolePicker\`, grouped and filtered by the account's subscriptions), review a summary, then send.
-It composes \`MpFormDrawer\` and owns its email/role/step state entirely internally, resetting to
+It composes \`MpDrawerWrapper\` and owns its email/role/step state entirely internally, resetting to
 step 1 with everything empty every time it's reopened. Sending creates the users through
 \`useRbacStore.inviteUsers()\` and closes itself, emitting \`invited\` with the new emails.
 
@@ -57,7 +57,7 @@ roles outside an invite/edit flow (\`RolePicker\` on its own).
   selected, and the drawer already gates Continue on it being resolved.
 
 ### A11y
-- **Provides:** inherits \`MpFormDrawer\`'s dialog semantics (focus trap, Escape, focus restore on
+- **Provides:** inherits \`MpDrawerWrapper\`'s dialog semantics (focus trap, Escape, focus restore on
   close); the email field carries \`aria-label="Email addresses to invite"\`; invalid emails surface
   as a field \`error-messages\` string, not color alone; the role conflict warning is a \`v-alert\`
   with icon + text, matching \`RolePicker\`'s own conflict styling.
@@ -94,7 +94,7 @@ roles outside an invite/edit flow (\`RolePicker\` on its own).
 export default meta
 type Story = StoryObj<typeof meta>
 
-// MpFormDrawer teleports to <body>. Each story that opens it on mount gets its own frame on the
+// MpDrawerWrapper teleports to <body>. Each story that opens it on mount gets its own frame on the
 // docs page (`overlayDocs`), so one story's drawer and play function never reach another's.
 
 /** Closed — just the trigger button, the resting state on the Users & Roles page. */
@@ -114,7 +114,7 @@ export const PopulatedForm: Story = {
   parameters: overlayDocs('720px'),
   play: async () => {
     await wait(300)
-    const emailInput = document.querySelector<HTMLInputElement>('.mp-form-drawer__body input')
+    const emailInput = document.querySelector<HTMLInputElement>('.mp-drawer-wrapper__body input')
     if (emailInput) {
       commitEmail(emailInput, 'jordan@maropost.com')
       await wait(80)

@@ -1,0 +1,14 @@
+[
+  {
+    "slug": "davinci-dashboard",
+    "path": "/current/commerce/2002172/davinci/dashboard"
+  },
+  {
+    "slug": "davinci-dashboard--2000290",
+    "path": "/current/commerce/2000290/davinci/dashboard",
+    "states": {
+      "distributions": [".dv-analysis:has(.dashboard-pie-widget)"],
+      "unavailable": [".dv-analysis .mp-empty-state"]
+    }
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "slug": "theme-builder",
+    "path": "/current/commerce/2002172/stores/3/themes/vitaheal/builder",
+    "states": {
+      "section": [
+        "button:has-text('Image banner')"
+      ],
+      "theme-settings": [
+        "button:has-text('Theme Settings')"
+      ],
+      "add-section": [
+        "button:has-text('Add Section')"
+      ],
+      "mobile": [
+        "[aria-label='Mobile']"
+      ]
+    }
+  }
+]

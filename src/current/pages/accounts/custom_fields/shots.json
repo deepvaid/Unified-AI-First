@@ -1,0 +1,11 @@
+[
+  {
+    "slug": "contact-fields",
+    "path": "/current/accounts/2002172/custom_fields",
+    "states": {
+      "add-dialog": ["button:has-text('Add Field')"],
+      "default-tab": ["[role='tab']:has-text('Default fields')"],
+      "edit-default-dialog": ["[role='tab']:has-text('Default fields')", "button:has-text('Edit Default Field')"]
+    }
+  }
+]

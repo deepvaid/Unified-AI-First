@@ -150,7 +150,7 @@ export const AllTypes: Story = {
         <h4 class="text-subtitle-2 mb-2">Fulfillment</h4>
         <div class="d-flex flex-wrap gap-2 mb-4">
           <MpStatusChip status="Shipped" type="fulfillment" showIcon />
-          <MpStatusChip status="Ready For Fulfillment" type="fulfillment" showIcon />
+          <MpStatusChip status="Ready for fulfillment" type="fulfillment" showIcon />
           <MpStatusChip status="Unapproved" type="fulfillment" showIcon />
         </div>
         <h4 class="text-subtitle-2 mb-2">Payment</h4>

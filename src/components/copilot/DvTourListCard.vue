@@ -19,11 +19,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <v-card variant="outlined" class="dv-tour-list">
+  <v-card flat border rounded="lg" class="dv-tour-list">
     <div v-for="tour in tours" :key="tour.id" class="dv-tour-list__tour">
       <MpListRow emphasis="prominent" :subtitle="tour.pitch" class="dv-tour-list__words">
         <template #lead>
-          <v-avatar size="32" :color="tour.locked ? 'surface-variant' : 'primary'" variant="tonal">
+          <v-avatar size="32" :color="tour.locked ? undefined : 'primary'" variant="tonal">
             <v-icon size="18">{{ tour.locked ? 'lock' : 'route' }}</v-icon>
           </v-avatar>
         </template>

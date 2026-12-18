@@ -31,25 +31,28 @@ watchEffect(() => {
 <template>
   <div class="mp-page-header" :class="density === 'compact' ? 'mb-1' : 'mb-2'">
     <div class="mp-page-header__top d-flex align-start ga-3">
-      <RouterLink
-        v-if="backTo"
-        v-slot="{ href, navigate }"
-        :to="backTo"
-        custom
-      >
-        <a
-          class="mp-page-header__back"
-          :href="href"
-          aria-label="Back"
-          @click="navigate"
-        >
-          <v-icon size="20">chevron-left</v-icon>
-        </a>
-      </RouterLink>
-
       <div class="mp-page-header__main min-width-0 flex-grow-1 d-flex align-start ga-3">
-        <div class="mp-page-header__heading min-width-0 flex-grow-1">
+        <div
+          class="mp-page-header__heading min-width-0 flex-grow-1"
+          :class="{ 'mp-page-header__heading--back': backTo }"
+        >
           <span v-if="eyebrow" class="mp-page-header__eyebrow mp-meta-label">{{ eyebrow }}</span>
+
+          <RouterLink
+            v-if="backTo"
+            v-slot="{ href, navigate }"
+            :to="backTo"
+            custom
+          >
+            <a
+              class="mp-page-header__back"
+              :href="href"
+              aria-label="Back"
+              @click="navigate"
+            >
+              <v-icon size="20">chevron-left</v-icon>
+            </a>
+          </RouterLink>
 
           <div v-if="emphasis === 'prominent'" class="mp-headline-duo">
             <component
@@ -115,6 +118,24 @@ watchEffect(() => {
   flex: 1 1 var(--mp-component-pageHeader-titleMinWidth);
 }
 
+/* With a back link the heading is two columns: the link in the first, on the title's row and
+   centred on it, and the eyebrow, title and subtitle in the second. So the link sits on the
+   title line at either level, with or without an eyebrow above. */
+.mp-page-header__heading--back {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mp-space-12);
+}
+
+.mp-page-header__heading--back > * {
+  grid-column: 2;
+}
+
+.mp-page-header__heading--back > .mp-page-header__back {
+  grid-column: 1;
+}
+
 /* Once wrapped under the title, a cluster wider than the header wraps itself
    rather than running past the edge and clipping its last action. */
 .mp-page-header__actions {
@@ -161,7 +182,6 @@ watchEffect(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: var(--mp-space-4);
   flex-shrink: 0;
   width: var(--mp-space-32);
   height: var(--mp-space-32);

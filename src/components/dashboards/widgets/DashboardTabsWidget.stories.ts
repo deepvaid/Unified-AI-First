@@ -39,7 +39,6 @@ const meta = {
       },
     },
   },
-  decorators: [surfaceFrame({ height: '420px' })],
   argTypes: {
     data: {
       control: 'object',
@@ -52,8 +51,11 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+// The frame stands in for the card (this widget draws no edges of its own); the
+// in-context story brings its own card, so the frame is not on the meta.
 export const Default: Story = {
   args: { data: DATA },
+  decorators: [surfaceFrame({ height: '420px' })],
 }
 
 // ── Composed example ────────────────────────────────────────────────────────

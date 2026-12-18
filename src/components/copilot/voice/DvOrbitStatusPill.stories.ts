@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import DvOrbitStatusPill from './DvOrbitStatusPill.vue'
+import { surfaceFrame } from '@/stories/decorators'
 // Global orbit keyframes (dv-orbit-pulse-dot, dv-orbit-bar) — imported by
 // src/main.ts in the app; pulled in here for the Storybook preview bundle.
 import '@/styles/dv-orbit.css'
@@ -8,6 +9,11 @@ const meta = {
   title: 'Product/Da Vinci/Voice/DvOrbitStatusPill',
   component: DvOrbitStatusPill,
   tags: ['autodocs'],
+  // The pill sits on the voice surface (the drawer's surface colour); its soft fills are drawn for that, not the canvas.
+  decorators: [
+    () => ({ template: '<div class="d-flex justify-center pa-6"><story /></div>' }),
+    surfaceFrame(),
+  ],
   args: {
     state: 'ready',
   },

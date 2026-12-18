@@ -870,7 +870,7 @@ table.mp-table input[type="checkbox"] { accent-color: var(--primary); width: 15p
 .mp-skel .sk-row.hdr .sk-cell { height: 9px; opacity: 0.7; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
-/* MpFormDrawer + MpConfirmDialog (live overlays) */
+/* MpDrawerWrapper + MpConfirmDialog (live overlays) */
 .overlay-scrim {
   position: fixed; inset: 0; z-index: 90;
   background: var(--scrim);
@@ -1840,7 +1840,7 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
               <div class="stub-card" style="height:60px"></div>
             </div>
             <div class="frame-drawer">
-              <span class="lbl">MpFormDrawer 480px</span>
+              <span class="lbl">MpDrawerWrapper 480px</span>
               <div class="fstub" style="width:70%"></div><div class="fstub"></div><div class="fstub"></div><div class="fstub" style="width:55%"></div>
             </div>
           </div>
@@ -2222,8 +2222,8 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
 
         <!-- ——— Forms & selection ——— -->
         <div id="c-forms">
-          <article class="comp" id="mp-form-drawer">
-            <div class="comp-head"><h3>MpFormDrawer</h3><span class="group-chip">Forms &amp; selection</span></div>
+          <article class="comp" id="mp-drawer-wrapper">
+            <div class="comp-head"><h3>MpDrawerWrapper</h3><span class="group-chip">Forms &amp; selection</span></div>
             <p class="comp-desc">Right-side 480px drawer for every create/edit form. <b>Never</b> <code>v-dialog</code> for forms. Footer slot holds Cancel + Save. This one actually opens:</p>
             <div class="canvas-wrap">
               <div class="canvas-bar"><span class="cb-name">live demo · slides from the right</span>
@@ -2232,13 +2232,13 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
               <div class="canvas" style="display:grid;place-items:center;padding:36px 24px">
                 <button class="mp-btn" type="button" id="openDrawer"><svg class="ic"><use href="#i-plus"/></svg> New coupon</button>
               </div>
-              <div class="code-panel" id="code-drawer"><pre>&lt;<span class="tag">MpFormDrawer</span> <span class="attr">v-model</span>=<span class="str">"drawer"</span> <span class="attr">title</span>=<span class="str">"New coupon"</span> <span class="attr">subtitle</span>=<span class="str">"Commerce · Discounts"</span>&gt;
+              <div class="code-panel" id="code-drawer"><pre>&lt;<span class="tag">MpDrawerWrapper</span> <span class="attr">v-model</span>=<span class="str">"drawer"</span> <span class="attr">title</span>=<span class="str">"New coupon"</span> <span class="attr">subtitle</span>=<span class="str">"Commerce · Discounts"</span>&gt;
   &lt;!-- fields in v-row / v-col --&gt;
   &lt;<span class="tag">template</span> <span class="attr">#footer</span>&gt;
     &lt;<span class="tag">v-btn</span> <span class="attr">variant</span>=<span class="str">"text"</span>&gt;Cancel&lt;/<span class="tag">v-btn</span>&gt;
     &lt;<span class="tag">v-btn</span> <span class="attr">color</span>=<span class="str">"primary"</span>&gt;Save coupon&lt;/<span class="tag">v-btn</span>&gt;
   &lt;/<span class="tag">template</span>&gt;
-&lt;/<span class="tag">MpFormDrawer</span>&gt;</pre></div>
+&lt;/<span class="tag">MpDrawerWrapper</span>&gt;</pre></div>
             </div>
             <div class="props-table-wrap"><table class="props">
               <thead><tr><th>Prop / slot</th><th>Type</th><th>Notes</th></tr></thead>
@@ -2311,7 +2311,7 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
 
           <article class="comp" id="mp-manage-folders">
             <div class="comp-head"><h3>MpManageFoldersDrawer</h3><span class="group-chip">Forms &amp; selection</span></div>
-            <p class="comp-desc">Folder CRUD drawer — composes MpFormDrawer, scoped per module (<code>scope="campaigns"</code>). Emits <code>deleted</code> so lists can refresh counts.</p>
+            <p class="comp-desc">Folder CRUD drawer — composes MpDrawerWrapper, scoped per module (<code>scope="campaigns"</code>). Emits <code>deleted</code> so lists can refresh counts.</p>
             <div class="props-table-wrap"><table class="props">
               <thead><tr><th>Prop / emit</th><th>Type</th><th>Notes</th></tr></thead>
               <tbody>
@@ -2590,7 +2590,7 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
           <div class="ak-row"><span class="anno">4</span><span><b>MpFloatingBulkBar</b> — appears on selection, floats on the ink panel, hides at zero.</span></div>
         </div>
 
-        <h3 class="sub-h" id="p-form" style="scroll-margin-top:76px">Forms &amp; wizards <span class="token-ref">MpFormDrawer · MpWizardSteps · MpOptionCard</span></h3>
+        <h3 class="sub-h" id="p-form" style="scroll-margin-top:76px">Forms &amp; wizards <span class="token-ref">MpDrawerWrapper · MpWizardSteps · MpOptionCard</span></h3>
         <p class="sub-note">
           Create/edit lives in the 480px right drawer — fields in a <code>v-row</code>/<code>v-col</code> grid, Cancel + Save in the footer slot.
           Multi-step flows run inside the app chrome via the builder shell, with MpWizardSteps showing progress and route-leave guards
@@ -2601,7 +2601,7 @@ kbd.k { background: var(--kbd-bg); border: 1px solid var(--border); border-botto
         <div class="dd-grid">
           <div class="dd-card do"><div class="dd-tag"><svg class="ic"><use href="#i-check"/></svg> Do</div><div class="dd-body"><b>Cards:</b> <code>flat border rounded="lg"</code>. Depth is a hairline + tint.</div></div>
           <div class="dd-card dont"><div class="dd-tag"><svg class="ic"><use href="#i-x"/></svg> Don't</div><div class="dd-body">Elevation shadows on resting cards — <code>md/lg</code> shadows are reserved for menus and overlays.</div></div>
-          <div class="dd-card do"><div class="dd-tag"><svg class="ic"><use href="#i-check"/></svg> Do</div><div class="dd-body"><b>Forms</b> open in <code>MpFormDrawer</code>; confirms go through <code>MpConfirmDialog</code> (destructive → <code>danger</code>).</div></div>
+          <div class="dd-card do"><div class="dd-tag"><svg class="ic"><use href="#i-check"/></svg> Do</div><div class="dd-body"><b>Forms</b> open in <code>MpDrawerWrapper</code>; confirms go through <code>MpConfirmDialog</code> (destructive → <code>danger</code>).</div></div>
           <div class="dd-card dont"><div class="dd-tag"><svg class="ic"><use href="#i-x"/></svg> Don't</div><div class="dd-body">Raw <code>v-dialog</code> for forms or confirms — the only form-in-dialog is MpMoveToFolderDialog.</div></div>
           <div class="dd-card do"><div class="dd-tag"><svg class="ic"><use href="#i-check"/></svg> Do</div><div class="dd-body"><b>Status columns</b> use <code>MpStatusChip</code> with the correct <code>type</code> — the color map is the component's job.</div></div>
           <div class="dd-card dont"><div class="dd-tag"><svg class="ic"><use href="#i-x"/></svg> Don't</div><div class="dd-body">Hand-pick chip colors per page, or use <code>mdi-*</code> icons in new code.</div></div>

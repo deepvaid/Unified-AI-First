@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
-import MpFormDrawer from '@/components/MpFormDrawer.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -18,7 +19,7 @@ import {
   type SmartCollection,
 } from '@/stores/useMerchandising'
 
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -26,7 +27,7 @@ const search = ref('')
 
 /** Route to the collection configuration editor (Shopify Filters / Activation / Sorting). */
 function collectionRoute(collection: SmartCollection) {
-  return { name: 'MerchandisingChannelCollectionEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, collectionId: collection.id } }
+  return links.to('MerchandisingChannelCollectionEdit', { collectionId: collection.id })
 }
 
 function editCollection(collection: SmartCollection) {
@@ -36,11 +37,7 @@ function editCollection(collection: SmartCollection) {
 /** Open the channel-scoped pinning editor for this collection. */
 function editPins(collection: SmartCollection) {
   const existing = store.pinningRuleList.find((r) => r.collectionId === collection.id)
-  router.push({
-    name: 'MerchandisingChannelPinning',
-    params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId: existing?.id ?? 'new' },
-    query: existing ? undefined : { collection: collection.id },
-  })
+  router.push(links.to('MerchandisingChannelPinning', { ruleId: existing?.id ?? 'new' }, existing ? undefined : { collection: collection.id }))
 }
 // Type is the promoted filter: a multi-select pill in the toolbar rather
 // than a single-value select, so several values can be compared at once.
@@ -199,7 +196,7 @@ function submitCreate() {
     </v-card>
 
     <!-- Create collection drawer -->
-    <MpFormDrawer v-model="createDrawer" title="Create collection" subtitle="Add a smart collection to this store">
+    <MpDrawerWrapper v-model="createDrawer" title="Create collection" subtitle="Add a smart collection to this store">
       <MpFormGrid>
         <v-text-field
           v-model="newCollection.name"
@@ -231,7 +228,7 @@ function submitCreate() {
           Create collection
         </v-btn>
       </template>
-    </MpFormDrawer>
+    </MpDrawerWrapper>
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

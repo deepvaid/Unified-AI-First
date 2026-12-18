@@ -1,0 +1,17 @@
+[
+  {
+    "slug": "contact-detail",
+    "path": "/current/accounts/2002172/contacts/100037",
+    "states": {
+      "2": ["text=Most Engaging Keywords (0)"],
+      "kebab": ["button[aria-label^='Contact actions']"],
+      "engagement-filters": ["button:has-text('Filters')"],
+      "tab-campaigns": ["[role='tab']:has-text('Campaigns')"],
+      "tab-tickets": ["[role='tab']:has-text('Tickets')"],
+      "tab-orders": ["[role='tab']:has-text('Orders')"],
+      "tab-abandoned-carts": ["[role='tab']:has-text('Abandoned Cart List')"],
+      "manage-tags": ["button:has-text('Add Contact Tags')"],
+      "manage-lists": ["button:has-text('Add to Lists')"]
+    }
+  }
+]

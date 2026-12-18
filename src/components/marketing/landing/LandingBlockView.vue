@@ -367,7 +367,7 @@ function onGripDragStart(e: DragEvent) {
 /* html */
 .lbv-html {
   position: relative;
-  font-family: monospace;
+  font-family: var(--mp-fontFamily-mono);
   font-size: 0.8rem;
   background: rgba(var(--v-theme-on-surface), 0.05);
   padding: 12px 10px 10px;
