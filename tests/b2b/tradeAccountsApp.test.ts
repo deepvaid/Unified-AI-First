@@ -288,8 +288,8 @@ test('contacts follow the saved applications: the seeded buyer has one on load, 
   await settle()
   assert.deepEqual(facts(later, 'marcus.reed@example.com'), ['Marcus', 'Reed', 'Riverbend Strength', ['Wholesale']])
   assert.deepEqual(facts(later, VITAHEAL_TRADE_BUYER_EMAIL)?.[3], ['Wholesale'])
-  // With Hallonvik's seeded buyer and Torqline's.
-  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 4)
+  // Two at Vitaheal, two at Hallonvik and four across Northside.
+  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 8)
 
   // Another tab revokes one: this tab hears of it and the tag comes off; the contact stays.
   const other = startApp(saved)
@@ -481,7 +481,7 @@ test('a store that cannot take a theme is left alone', async () => {
 test('an approval starts a company; the second clinic is matched to the seeded one and joins it as a buyer, and both survive a reload', async () => {
   const admin = startApp()
   // One company per seeded approval: Vitaheal's clinic, Torqline's tire shop and Hallonvik's candy shop.
-  assert.deepEqual(admin.trade.companies.map((c) => c.channelId).sort(), ['hallonvik-demo', 'torqline-demo', VH])
+  assert.deepEqual(admin.trade.companies.filter(c => !c.parentId).map((c) => c.channelId).sort(), ['hallonvik-demo', 'torqline-demo', VH])
   const clinic = admin.trade.companies.find((c) => c.channelId === VH)!
   assert.deepEqual([clinic.id, clinic.name, clinic.customerGroup], ['co-ta-1004', 'Front Range Sports Medicine', 'Wholesale'])
 
@@ -490,7 +490,7 @@ test('an approval starts a company; the second clinic is matched to the seeded o
   assert.equal(admin.trade.companyMatching(gym), undefined)
   assert.equal(admin.trade.approve('ta-1001', { group: 'VIP' }), true)
   assert.deepEqual(admin.trade.companyOf(admin.trade.applicationById('ta-1001')!)?.name, 'Riverbend Strength')
-  assert.equal(admin.trade.companies.length, 4)
+  assert.equal(admin.trade.companies.filter(c => !c.parentId).length, 4)
 
   // The second clinic has the seeded company's tax ID.
   const second = admin.trade.applicationById('ta-1006')!
@@ -501,7 +501,7 @@ test('an approval starts a company; the second clinic is matched to the seeded o
   const joined = admin.trade.applicationById('ta-1006')!
   assert.deepEqual([joined.status, joined.companyId, joined.customerGroup], ['Approved', 'co-ta-1004', 'Wholesale'])
   assert.equal(joined.timeline[0]?.text, 'Approved as a buyer of Front Range Sports Medicine. Customer group: Wholesale')
-  assert.equal(admin.trade.companies.length, 4, 'no second company for the clinic')
+  assert.equal(admin.trade.companies.filter(c => !c.parentId).length, 4, 'no second company for the clinic')
   assert.equal(admin.trade.buyerFor(VH, second.applicant.email)?.id, 'ta-1006')
   // The new buyer's contact is made on approval, under the company's name.
   await settle()
@@ -509,7 +509,7 @@ test('an approval starts a company; the second clinic is matched to the seeded o
   assert.deepEqual([contact?.company, contact?.tags], ['Front Range Sports Medicine', ['Wholesale']])
 
   const later = startApp({ [APPLICATIONS_KEY]: memory.get(APPLICATIONS_KEY)! })
-  assert.equal(later.trade.companies.length, 4)
+  assert.equal(later.trade.companies.filter(c => !c.parentId).length, 4)
   assert.equal(later.trade.companyOf(later.trade.applicationById('ta-1006')!)?.id, 'co-ta-1004')
 })
 
@@ -533,4 +533,25 @@ test('an application sent on the storefront gets the store\'s next number and ke
   // A seeded document opens the app's sample file; one sent from another tab has no file to open.
   assert.equal(shop.trade.documentUrl(shop.trade.applicationById('ta-1004')!.documents![0]!), '/storefront/trade-docs/sample-resale-certificate.pdf')
   assert.equal(shop.trade.documentUrl(newer), undefined)
+})
+
+test('Northside keeps a single admin after handoff, vacancy and reload', async () => {
+  const { trade } = startApp()
+  const id = 'torqline-demo'
+  const [parent, shop] = trade.companiesOn(id)
+  assert.equal(trade.members(parent!, true).length, 4)
+  assert.equal(trade.creditFor(parent!).available.amount, 904000)
+  assert.equal(trade.creditFor(shop!).available.amount, 500000)
+  assert.equal(trade.addUser(shop!, 'Sam Gray', ' Sam@example.com '), undefined)
+  const sam = trade.buyerFor(id, 'sam@example.com')!
+  assert.match(trade.addUser(parent!, 'Sam', 'SAM@example.com')!, /already/)
+  assert.ok(trade.removeUser(trade.adminFor(parent!)!, sam.id))
+  await settle()
+  const other = startApp(savedBrowser()).trade
+  assert.equal(other.adminFor(parent!)?.id, sam.id)
+  assert.ok(!other.removeUser(sam, null, sam))
+  assert.ok(other.removeUser(sam))
+  assert.equal(other.adminFor(shop!), undefined)
+  assert.ok(other.appoint(parent!, other.members(shop!)[0]!.id))
+  assert.equal(other.adminFor(parent!)?.companyId, shop!.id)
 })

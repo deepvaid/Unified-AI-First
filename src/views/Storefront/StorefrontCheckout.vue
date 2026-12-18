@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
-import type { TradeApplication } from '@/b2b/applications'
+import type { TradeBuyer } from '@/b2b/accounts'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import { sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
@@ -241,9 +241,9 @@ const address = reactive({ ...sampleAddress })
 
 const buyer = computed(() => storefront.trade.buyer.value)
 const poNumber = ref('')
-function fillFromApplication(app: TradeApplication | undefined): void {
+function fillFromBuyer(app: TradeBuyer | undefined): void {
   if (!app) return
-  const to = app.shippingAddress ?? app.address
+  const to = app.application?.shippingAddress ?? app.application?.address ?? app.company.address
   contact.email = app.applicant.email
   Object.assign(address, {
     firstName: app.applicant.firstName, lastName: app.applicant.lastName,
@@ -251,7 +251,7 @@ function fillFromApplication(app: TradeApplication | undefined): void {
   })
 }
 // By the application's id: a change another tab saves must not write over an address the buyer is typing.
-watch(() => buyer.value?.id, () => fillFromApplication(buyer.value), { immediate: true })
+watch(() => buyer.value?.id, () => fillFromBuyer(buyer.value), { immediate: true })
 
 // The store's sample account, signed in, picks the delivery address from its saved ones
 // and has a billing address of its own; everyone else types the address as before.
@@ -263,8 +263,8 @@ const bookOwner = computed<AddressBookOwner | null>(() => {
   const app = buyer.value
   if (app) {
     return {
-      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: businessName(app),
-      home: app.shippingAddress ?? app.address, ...(app.billingAddress ? { billing: app.billingAddress } : {}),
+      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: app.company.name,
+      home: app.application?.shippingAddress ?? app.application?.address ?? app.company.address, ...(app.application?.billingAddress ? { billing: app.application.billingAddress } : {}),
     }
   }
   if (signedInEmail.value !== profile.shopper.email.toLowerCase()) return null
@@ -643,7 +643,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             </p>
             <p v-if="buyer" class="sf-co__trade">
               <v-icon size="18" aria-hidden="true">building-2</v-icon>
-              <span>Trade order for <strong>{{ businessName(buyer) }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
+              <span>Trade order for <strong>{{ buyer.company.name }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
             </p>
             <div class="sf-field">
               <label for="sf-co-email">Email</label>

@@ -87,7 +87,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     const trade = useTradeAccountsStore()
     const mine = trade.buyerFor(channelId(), shopper.emailFor(channelId()))
     if (mine) {
-      if (say) note.value = `You are signed in as ${businessName(mine)}, an approved trade account.`
+      if (say) note.value = `You are signed in as ${mine.company.name}, an approved trade account.`
       return
     }
     const seeded = trade.applicationsFor(channelId()).find((app) => trade.buyerFor(channelId(), app.applicant.email))

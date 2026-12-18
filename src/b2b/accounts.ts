@@ -109,7 +109,7 @@ export function manages(buyer: TradeBuyer | undefined, company: Company): boolea
     && (buyer.company.parentId ?? buyer.companyId) === (company.parentId ?? company.id)
 }
 
-export function companyOrders<T extends { channelId?: string; companyId?: string; date: string; id: number }>(
+export function companyOrders<T extends { channelId?: string | null; companyId?: string; date: string; id: number }>(
   orders: readonly T[], buyer: TradeBuyer | undefined, companies: readonly Company[],
 ): T[] {
   if (!buyer?.isCompanyAdmin) return []
@@ -133,7 +133,7 @@ export function isCompanyRecords(value: unknown): value is CompanyRecords {
       && strings(c.id, c.name, c.channelId, c.customerGroup, c.taxId, c.legalName, c.tradingName, c.industry, c.website, c.createdAt,
         c.address.line1, c.address.city, c.address.country, c.address.region, c.address.postalCode)
       && (c.parentId === undefined || (typeof c.parentId === 'string' && c.parentId !== c.id)))
-    && Object.values(r.terms).every(t => t && Object.hasOwn(termsLabels, t.paymentTerms)
+    && Object.values(r.terms).every(t => t && Object.prototype.hasOwnProperty.call(termsLabels, t.paymentTerms)
       && (t.creditLimit === null || (Number.isSafeInteger(t.creditLimit) && t.creditLimit >= 0)))
     && Object.values(r.admins).every(id => id === null || typeof id === 'string')
     && Array.isArray(r.users) && r.users.every(u => u && strings(u.id, u.companyId, u.name, u.email, u.addedBy)

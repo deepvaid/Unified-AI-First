@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import type { TradeApplication } from '@/b2b/applications'
+import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
@@ -17,7 +17,7 @@ import type { StorefrontTrade } from './storefrontContext'
 // email signed in on this tab (useStorefrontShopper) and nothing else.
 
 /** The approved trade buyer signed in on a store, while their access stands; undefined for everyone else. */
-export function tradeBuyerOn(channelId: string): TradeApplication | undefined {
+export function tradeBuyerOn(channelId: string): TradeBuyer | undefined {
   const email = useStorefrontShopperStore().emailFor(channelId)
   return email ? useTradeAccountsStore().buyerFor(channelId, email) : undefined
 }

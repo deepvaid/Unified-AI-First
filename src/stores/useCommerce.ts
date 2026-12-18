@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -13,7 +13,7 @@ import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel }
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
@@ -568,6 +568,7 @@ export interface Order {
   tenders?: OrderTender[]
   /** The buyer's own purchase order number, on an order an approved trade buyer placed (tagged Wholesale). */
   poNumber?: string
+  companyId?: string
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -1351,6 +1352,25 @@ export const useCommerceStore = defineStore('commerce', () => {
       ...channelIdentity(webChannelFor(i)),
     }
   }).concat(buildPosOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
+
+  const trade = useTradeAccountsStore()
+  function seedTradeOrders(channelId: string): void {
+    const samples = historyFor(channelId, localDateKey(new Date()))?.tradeOrders ?? []
+    if (!samples.length) return
+    const ids = new Set(samples.map(order => order.id))
+    orders.value = orders.value.filter(order => !ids.has(order.id)).concat(samples)
+  }
+  for (const blueprint of DEMO_STORES) seedTradeOrders(blueprint.homeChannel.id)
+
+  watch(() => trade.invoices, invoices => {
+    for (const invoice of invoices) {
+      const order = orders.value.find(o => o.id === invoice.orderId && o.channelId === invoice.channelId)
+      if (!order || order.paymentId) continue
+      order.paymentStatus = invoice.receipt ? 'Paid' : 'Pending'
+      order.paymentCapturedAt = invoice.receipt?.date ?? null
+      order.date = invoice.issued
+    }
+  }, { immediate: true, deep: true })
 
   // Service desk customers (useTickets seed) own a few of the generated web
   // orders, so a ticket's Customer orders panel opens real orders. Only the
