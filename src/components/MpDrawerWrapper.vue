@@ -160,19 +160,16 @@ const { atTop, atBottom } = useScrollEdges(body)
    (`component.dialog.*`), so a drawer and a modal read as the same object. These
    used to be pa-5 / pa-5 / px-5 py-4 utilities — a 16px footer against 20px
    bands, and utilities mixed with token CSS on the same element (P1-13). */
-/* Same header contract as MpDialog (P6-1): one floor so the band does not jump
-   when the subtitle is absent, and a grid so the close button sits on the title's
-   optical centre rather than on the heading block's. See MpDialog.vue for the
+/* Same header contract as MpDialog (P6-1): the band is its lines plus the
+   padding, and a grid so the close button sits on the title's optical centre
+   rather than on the heading block's. See MpDialog.vue for the
    full reasoning — the two shells are deliberately the same object here. */
 .mp-drawer-wrapper__header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  /* Rows centred as one block, as in MpDialog: stretched rows opened the gap under the title. */
-  align-content: center;
   column-gap: var(--mp-component-dialog-headerGap);
   flex-shrink: 0;
-  min-height: var(--mp-component-dialog-headerMinHeight);
   padding: var(--mp-component-dialog-padding);
   position: relative;
   z-index: 1;

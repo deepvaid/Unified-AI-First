@@ -172,7 +172,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 
 ### Overlays
 
-- **MpDialog** — `title`, `subtitle?`, `eyebrow?`, `icon?`, `tone?` ('neutral'|'error'), `size?` ('sm'|'md'|'lg'), `fullscreen?`, `persistent?`, `flush?`, `guarded?` · model `v-model` · emits `close` · slots default, `#lead`, `#headerActions`, `#footer`, `#footerStart`. **The one modal shell.** Header / body / footer all on `component.dialog.padding`; the body is a flex column on `component.dialog.gap`, so form fields are spaced by the shell. This is what "never raw `v-dialog`" means — compose this. The header has a `headerMinHeight` floor so the band does not jump when the subtitle is absent, and it is a grid so the close button sits on the *title's* optical centre. `flush` is the supported way to drop the body inset — never `:deep(.mp-dialog__body)`.
+- **MpDialog** — `title`, `subtitle?`, `eyebrow?`, `icon?`, `tone?` ('neutral'|'error'), `size?` ('sm'|'md'|'lg'), `fullscreen?`, `persistent?`, `flush?`, `guarded?` · model `v-model` · emits `close` · slots default, `#lead`, `#headerActions`, `#footer`, `#footerStart`. **The one modal shell.** Header / body / footer all on `component.dialog.padding`; the body is a flex column on `component.dialog.gap`, so form fields are spaced by the shell. This is what "never raw `v-dialog`" means — compose this. The header is as tall as its lines plus the padding (61 with a title, 81 with a subtitle; the 88 floor was removed 2026-12-15 to match LiquidSky's build), and it is a grid so the close button sits on the *title's* optical centre. `flush` is the supported way to drop the body inset — never `:deep(.mp-dialog__body)`.
 - **MpConfirmDialog** — model `v-model`, `title`, `message`, `confirmLabel?`, `cancelLabel?` ('Cancel'), `danger?`, `consequences?` · emits `confirm`. Composes `MpDialog` at `size="sm"`. All confirm prompts (destructive → `danger`). When the action is itself a cancel ("Cancel order"), rename the dismiss ("Keep order").
 - **MpRowActionsMenu** — `ariaLabel` (required), `itemLabel?` · default slot (`MpMenuItem`s). Kebab row-actions menu for list views: `role="menu"` panel opening `bottom end`, 40px trigger hit-area, click-swallowing trigger.
 - **MpMenuItem** — `title`, `icon?`, `danger?`. The one action-menu item (`v-list-item` with `role="menuitem"` baked in; attrs/slots pass through; a `disabled` item also gets `aria-disabled`, which v-list-item omits). Destructive = `danger`, last, behind `<v-divider class="my-1" />`. Never a raw `v-list-item` in an action menu.
@@ -396,9 +396,9 @@ Reach for a role token when the system has already made the decision, a primitiv
   grows past them
 - **Dialogs** `component.dialog.*` → `radius` 16 · `padding` 20 (all three bands) ·
   `paddingCompact` 16 (below `layout.breakpointCompact`) · `gap` 16 (body field rhythm) ·
-  `headerGap` 8 · `footerGap` 8 · `headerMinHeight` 88 · `width.{sm,md,lg}` 440 / 640 / 880.
-  Shared by `MpDialog` **and** `MpDrawerWrapper`; `headerMinHeight` is a **floor, not a cap** — an
-  eyebrow header grows past it
+  `headerGap` 8 · `footerGap` 8 · `width.{sm,md,lg}` 440 / 640 / 880.
+  Shared by `MpDialog` **and** `MpDrawerWrapper`. The header has **no height of its own**: it is
+  its lines plus `padding`, so a title sits 20 from the top, the bottom and the side
 - **Drawers** `component.drawer.width.{sm,md,lg}` → 440 / 480 / 640, default md. Everything else
   about a drawer is `component.dialog.*`; only the width ramp differs. `layout.drawerWidth` is a
   legacy alias for the md stop

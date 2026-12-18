@@ -211,14 +211,11 @@ function restoreFocus() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  /* The rows are centred as one block inside the floor. Left to stretch, the spare
-     height is shared between the rows, the empty eyebrow row included, which put a
-     lone title about 7px below the band's centre and opened the 2px title-to-subtitle
-     gap to 4px. */
-  align-content: center;
   column-gap: var(--mp-component-dialog-headerGap);
   flex-shrink: 0;
-  min-height: var(--mp-component-dialog-headerMinHeight);
+  /* The band is as tall as its lines plus the padding, so the title has the same
+     20px above it as beside it. (It had an 88px floor, which left 34px above and
+     below a lone title.) */
   padding: var(--mp-component-dialog-padding);
   /* Lift the band so its scroll shadow lands on top of the body beneath it. */
   position: relative;
@@ -233,10 +230,10 @@ function restoreFocus() {
 
 /* Both the lead and the trailing controls are taller than the title's line box (a
    32px icon button against a 20.8px line). Left to size their own row they would
-   inflate it, and the header would be 88px with a title but 100px with a subtitle
-   — the very jump this is meant to remove. Pinning each cell to the title's line
-   box and letting the control overflow it symmetrically keeps the row at the
-   title's height while the control stays centred on it. The overflow lands inside
+   inflate it, and the title would no longer sit 20px from the band's top edge.
+   Pinning each cell to the title's line box and letting the control overflow it
+   symmetrically keeps the row at the title's height while the control stays
+   centred on it. The overflow lands inside
    the header's own 20px padding, so nothing is clipped and the hit area is
    unchanged. */
 .mp-dialog__lead,

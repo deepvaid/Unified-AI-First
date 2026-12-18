@@ -1067,7 +1067,6 @@ export const mp_component_dialog_paddingCompact = `16px`
 export const mp_component_dialog_gap = `16px`
 export const mp_component_dialog_headerGap = `8px`
 export const mp_component_dialog_footerGap = `8px`
-export const mp_component_dialog_headerMinHeight = `88px`
 export const mp_component_dialog_width_sm = `440px`
 export const mp_component_dialog_width_md = `640px`
 export const mp_component_dialog_width_lg = `880px`

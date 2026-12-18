@@ -1912,7 +1912,6 @@
   --mp-component-dialog-gap: var(--mp-space-16);
   --mp-component-dialog-headerGap: var(--mp-space-8);
   --mp-component-dialog-footerGap: var(--mp-space-8);
-  --mp-component-dialog-headerMinHeight: 88px;
   --mp-component-dialog-width-sm: 440px;
   --mp-component-dialog-width-md: 640px;
   --mp-component-dialog-width-lg: 880px;

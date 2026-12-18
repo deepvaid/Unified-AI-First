@@ -24,8 +24,8 @@
           "part": "header cell",
           "props": {
             "padding-left": {
-              "light": "16px",
-              "dark": "16px"
+              "light": "12px",
+              "dark": "12px"
             },
             "background-color": {
               "light": "rgba(0, 0, 0, 0)",
