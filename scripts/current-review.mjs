@@ -299,6 +299,31 @@ async function commerceChat() {
   console.log('Commerce: separate history, six presets, follow-up, charts and no-data state passed')
 }
 
+async function createChatbot(capture) {
+  const drawer = page.locator('.mp-drawer-wrapper:not([inert])')
+  const name = drawer.getByPlaceholder('e.g. Johny Style Store')
+  const create = button('Create & customize', drawer)
+  await button('Create New Chatbot').click()
+  await name.fill('   ')
+  assert.ok(await create.isDisabled())
+  await name.fill('Harbour Goods')
+  assert.ok(await create.isEnabled())
+  await button('Cancel', drawer).click()
+  await drawer.waitFor({ state: 'hidden' })
+  assert.equal(await page.getByText('Harbour Goods', { exact: true }).count(), 0)
+
+  await button('Create New Chatbot').click()
+  assert.equal(await name.inputValue(), '')
+  await name.fill('Harbour Goods')
+  await drawer.getByPlaceholder('https://mystore.com').fill('https://harbour.example.com')
+  if (capture) await capture('chatbot-create', '.mp-drawer-wrapper:not([inert])')
+  await create.click()
+  await page.waitForURL(/\/current\/accounts\/2000290\/chatbot\/\d+$/)
+  await page.locator('.cb__nav-item[aria-current=true]').getByText('Appearance').waitFor()
+  await page.locator('#cb-preview').waitFor()
+  if (capture) await capture('chatbot-builder', '#cb-preview')
+}
+
 async function adjacentAI() {
   await go('/accounts/2000290/segments/next-gen')
   const drawer = page.locator('.mp-drawer-wrapper')
@@ -323,12 +348,27 @@ async function adjacentAI() {
   await button('Ask DaVinci', menu).waitFor()
   await button('Chatbots', menu).click()
   await page.waitForURL('**/current/davinci/chatbots')
-  await page.locator('.cur-bot-filter').getByText('All', { exact: true }).waitFor()
-  assert.deepEqual((await page.locator('thead th').allTextContents()).map(t => t.trim()), ['Store', 'Store URL', 'Status', 'Created On', 'Last Modified', 'Actions'])
-  await button('Chatbot actions for Vitaheal').click()
-  await page.locator('a[href="/current/accounts/2000290/chatbot/101/conversations"]').click()
-  await page.waitForURL('**/current/accounts/2000290/chatbot/101/conversations')
-  await page.locator('a[href="/current/davinci/chatbots"]').first().waitFor({ state: 'attached' })
+  await page.locator('#chatbots-table tbody tr').first().waitFor()
+  await createChatbot()
+  const builder = page.url()
+  await button('Back to Chatbots').click()
+  await page.waitForURL('**/current/davinci/chatbots')
+  const bot = page.locator('#chatbots-table tbody tr').filter({ hasText: 'Harbour Goods' })
+  await bot.getByText('Inactive', { exact: true }).waitFor()
+  await bot.getByText('https://harbour.example.com').click()
+  await page.waitForURL(`${builder}?section=knowledge`)
+  await page.locator('.cb__nav-item[aria-current=true]').getByText('Knowledge base').waitFor()
+  await button('Back to Chatbots').click()
+  await link('View 0 conversations for Harbour Goods').click()
+  await page.waitForURL(`${builder}/conversations`)
+  await page.getByRole('heading', { name: 'No conversations yet' }).waitFor()
+  await link('Back').click()
+  await page.locator('a[href="/current/accounts/2000290/chatbot/archived"]').click()
+  await page.getByRole('heading', { name: 'Archived Chatbots' }).waitFor()
+  await link('Back').click()
+  await page.waitForURL('**/current/davinci/chatbots')
+  await bot.getByText('Harbour Goods', { exact: true }).waitFor()
+  console.log('Chatbots: cancel, validation, create, preview, reopen, conversations and archive navigation passed')
   await go('/commerce/2000290/stores/3/themes/vitaheal/builder')
   await page.locator('button:has-text("Image banner")').first().click()
   await button('Edit with Da Vinci').waitFor()
@@ -351,7 +391,9 @@ async function handout(images) {
     ['analytics', 'Review Saved Analytics', 'Open the Dashboard under DaVinci AI independently. The line and bar charts use sample data. New Analysis is unverified.'],
     ['distributions', 'Compare shares by channel and category', 'Doughnut and pie charts use the dashboard widgets. An analysis without a chart shows “No chart data available”.'],
     ['prompts', 'Start a segment from a prompt', 'The drawer offers nine examples. Select one to fill the rule. Preview and generation results have not been verified.'],
-    ['chatbots', 'Find a store’s chatbot', 'The observed list and account navigation are reproduced with fictional stores. The creation flow was not tested in UAT.'],
+    ['chatbots', 'Find a store’s chatbot', 'DaVinci AI opens the future prototype’s Chatbots list. Search by store or URL, filter by status or open a store’s conversations.'],
+    ['chatbot-create', 'Create a chatbot', 'Enter a store name and optional URL, then choose Create & customize. This is the target prototype flow, not a verified UAT action.'],
+    ['chatbot-builder', 'Customize the widget', 'New chatbots open in Appearance with a live preview. Back to Chatbots returns to the list. Editing an existing chatbot opens Knowledge base.'],
     ['theme', 'Review the theme editing entry point', 'Edit with Da Vinci was visible in section settings. Its result is unverified. Review the visual treatment separately from workflow sign-off.'],
   ]
   const print = await page.context().newPage()
@@ -438,7 +480,8 @@ async function screens() {
         await capture('selection', '[data-template=welcome]')
         await page.getByText('DaVinci AI', { exact: true }).click()
         await button('Chatbots', page.getByRole('menu', { name: 'DaVinci AI menu' })).click()
-        await capture('chatbots', '.cur-bot-filter')
+        await capture('chatbots', '#chatbots-table tbody tr')
+        await createChatbot(capture)
         await go('/commerce/2000290/stores/3/themes/vitaheal/builder')
         await page.locator('button:has-text("Image banner")').first().click()
         await capture('theme', 'button:has-text("Edit with Da Vinci")')

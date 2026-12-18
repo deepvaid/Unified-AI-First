@@ -161,8 +161,9 @@ For LiquidSky, the "Missing components" list is the one to read.
   view from `src/views/Service/Chatbot*.vue`; their links stay in the replica through
   `src/composables/useChatbotLinks.ts` (`kit/chatbotLinks.ts`). "View plans" opens Settings: the
   replica has no plans page. The chatbots are the target account's, as the screens read them.
-  `2000290` instead opens the [observed list](specs/chatbots.md) at `/davinci/chatbots`.
-  The old account-specific addresses remain valid. Chatbot creation was not inspected.
+  `2000290` opens the same [list and creation drawer](specs/chatbots.md) at `/davinci/chatbots`
+  by owner request on 18 Dec. The account-specific addresses remain valid. The menu address
+  was observed in UAT; the creation and customization steps come from the target prototype.
 
 - **December review limits.** `2000290` Journeys returned No Product Access on 18 Dec. The
   manual editor follows the Dec 16 reference with local saves. Build with AI stops at settings;
