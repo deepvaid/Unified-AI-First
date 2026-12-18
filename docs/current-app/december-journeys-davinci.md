@@ -15,7 +15,8 @@ The prototype uses fictional data. Nothing runs against UAT.
 **Owner decisions:** Work in `/current`. Cover Journey Builder, DaVinci and verified AI entry
 points across the app, not a wholesale rebuild. Make existing workflows clickable end to end
 with local simulations. UAT determines features, wording and sequence; the future prototype
-determines visual treatment. Do not add features.
+determines visual treatment. For Chatbots the owner specifically requested the target
+prototype’s entire flow, including creation. Do not present that flow as verified in UAT.
 
 **Main risk:** On 18 Dec, Marketing → Automation → Journeys for `2000290` linked to
 `/accounts/2000290/journeys` but landed on No Product Access (`/preview/Marketing`). The
@@ -45,10 +46,11 @@ or Journeys to keep `2000290`. The app is not connected to a live account.
    to show saved examples and the missing-chart state. No claim that this query saved a chart.
 4. **6:00–7:00 — adjacent entries.** Open [Next Gen Segment](http://localhost:5180/current/accounts/2000290/segments/next-gen)
    → Segment Prompts → “New subscribers within the last 30 days”. Close the drawer.
-   DaVinci AI → Chatbots → point out the store columns. On the
+   DaVinci AI → Chatbots → **Create New Chatbot**. Enter “Harbour Goods”, leave Store URL
+   blank and choose **Create & customize**. Point out the Appearance preview. Use **Back to
+   Chatbots** to show the new Inactive row. On the
    [local theme](http://localhost:5180/current/commerce/2000290/stores/3/themes/vitaheal/builder)
-   select Image banner and point to Edit with Da Vinci. Do not press Create, Generate, Publish
-   or other actions outside this walkthrough.
+   select Image banner and point to Edit with Da Vinci. Do not press Generate or Publish.
 5. **7:00–8:00 — record three decisions.** Does the visual treatment suit the existing
    workflow? Which steps need a side-by-side check with an authorized owner? Is this ready
    for another prototype review or should engineering wait for evidence? Record each answer,
@@ -89,8 +91,9 @@ behavior implemented locally. Tested locally does not upgrade a simulation to li
 - **A2 — Chatbots and themes, medium impact, medium.** Expanding DaVinci AI exposed Ask
   DaVinci and Chatbots, alongside Dashboard and Conversations. `/davinci/chatbots` had Filter
   = All, Create New Chatbot and Store / Store URL / Status / Created On / Last Modified /
-  Actions. This supersedes the absence note for this account only. The [existing chatbot
-  flow](../../src/current/pages/accounts/chatbot/) is a previously approved target mount.
+  Actions. This supersedes the absence note for this account only. Both addresses now use
+  the [target chatbot flow](specs/chatbots.md) by owner request. Only the list entry,
+  not the creation sequence, was inspected in UAT.
   [Theme builder](specs/theme-builder.md) records Edit with Da Vinci on `2000290`; Generate
   with AI in Add Section was not independently confirmed. Neither outcome is verified.
 
@@ -162,8 +165,8 @@ new simulations. No stories under `src/current/`; shared components require thei
    six examples to sample exchanges and existing detail routes. Use [widgets](../../src/components/dashboards/widgets/)
    for four chart types plus the unavailable state. No invented saving, pinning or navigation.
 3. [Segments](../../src/current/pages/accounts/segments/next-gen/): nine prompts, open/close,
-   counter and disabled states. Do not invent preview output or an Apply step. Match the
-   Chatbots list and menu while preserving deep links and approved mounts. Verify theme entry
+   counter and disabled states. Do not invent preview output or an Apply step. Keep the
+   target’s Chatbots list, drawer and builder with account-aware `/current` links. Verify theme entry
    points before replacing the placeholder. Check other candidates one module at a time.
 
 ## 29–31 Dec — validation and eight-minute walkthrough
@@ -223,15 +226,15 @@ DaVinci AI → `/davinci/chatbots` and store theme section | [Chatbots](specs/ch
 [theme](specs/theme-builder.md) | [menu](../../src/current/nav/currentMenu.ts),
 [list](../../src/current/pages/davinci/chatbots/), [links](../../src/current/kit/chatbotLinks.ts) |
 Chrome verified the six headers, All, a store's conversation route and return address, and both
-local theme controls | chatbot creation and theme AI results blocked | preserve the existing
-mounts and placeholders pending evidence. Other candidates are inventoried above.
+local theme controls | initial list-only walkthrough, superseded for Chatbots below |
+theme AI results remain unverified. Other candidates are inventoried above.
 
 18 Dec | Review | tested locally, not signed off in UAT | both account contexts |
 [browser checks and PDF generator](../../scripts/current-review.mjs) | repeated clean Chrome
 walkthroughs passed. The screenshot suite covered 17 screens plus interaction states. Checked
 1440, 768 and 375 widths in both themes, keyboard editing and focus return. Fixed a reduced-motion
 menu positioning issue, narrow Drag label, obscured Save/Exit actions and truncated prompt rows.
-The 12-page handout contains only local prototype images. `current:check`, `transitional:check`,
+The initial 12-page handout contains only local prototype images. `current:check`, `transitional:check`,
 `canvas:check`, application type checking, all 344 enforced contrast pairs, the marketing,
 DaVinci, segment and chatbot test suites and `npm run build` passed. Vite still reports a
 large-chunk warning. No UAT writes or deployment. Next: check for new owner evidence before
@@ -243,6 +246,14 @@ the Dec 21 script freeze, then repeat validation on the review machine before De
 The target's right sidebar replaces the UAT corner popup. Desktop makes room for the chat;
 below 960px it overlays the page. Checked prompt selection, draft continuity, Escape and
 canvas access in Chrome. This changes presentation only. Use the same presenter script.
+
+18 Dec | A2 | owner-requested target flow, tested locally | `2000290` DaVinci AI →
+`/current/davinci/chatbots` and both account-specific lists | [Chatbots](specs/chatbots.md) |
+[shared list](../../src/views/Service/ChatbotList.vue) and [replica links](../../src/current/kit/chatbotLinks.ts) |
+Chrome confirmed Cancel, validation, creation, Appearance preview, simulated publish, reopening
+at Knowledge base, conversations, archive and restore. The [walkthrough](../../scripts/current-review.mjs)
+adds the creation drawer and builder to the handout (14 pages). This is target prototype
+behavior, not evidence of UAT creation. Use a fictional store and stop before publishing.
 
 **Resume in any coding service:** Read this document, the recipe and the relevant spec. Confirm
 the working tree and preserve unrelated work. Take the first approved unblocked slice, then

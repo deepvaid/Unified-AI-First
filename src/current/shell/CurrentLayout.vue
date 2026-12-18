@@ -14,7 +14,7 @@ import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
 import { provideChatbotLinks } from '@/composables/useChatbotLinks'
 import { provideServiceLinks } from '@/composables/useServiceLinks'
-import { CURRENT_CHATBOT_LINKS } from '../kit/chatbotLinks'
+import { currentChatbotLinks } from '../kit/chatbotLinks'
 import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
 import { CURRENT_ACCOUNT_ID } from '../paths'
 import { CURRENT_ACCOUNT } from './currentAccount'
@@ -22,12 +22,12 @@ import { CURRENT_ACCOUNT } from './currentAccount'
 const route = useRoute()
 // The target's Service screens are shown here as they are: their links stay inside the replica.
 provideServiceLinks(CURRENT_SERVICE_LINKS)
-provideChatbotLinks(CURRENT_CHATBOT_LINKS)
 const accountId = ref(CURRENT_ACCOUNT_ID)
 watch(() => route.params.accountId, (id) => {
   if (id) accountId.value = String(id)
 }, { immediate: true })
 provide(CURRENT_ACCOUNT, readonly(accountId))
+provideChatbotLinks(currentChatbotLinks(accountId))
 const menu = computed(() => buildCurrentMenu(accountId.value))
 
 // The live sidebar opens expanded. Narrow windows rail it and phones overlay it, as in App.vue;
