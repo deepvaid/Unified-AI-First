@@ -60,6 +60,11 @@ Sources:
 7. To run it again: open Walmart US › **Disconnect Walmart US**. To put eBay's problems back, clear
    `mp.marketplace.v1` in the browser's storage.
 
+The same walkthrough as a film (1:51, captions, no voice): `npm run build`, then
+`npm run demo:film -- --film=marketplace` writes `output/demo-video/marketplace.mp4`. Its scenes are in
+`scripts/demo-video/films/marketplace.mjs`; the film and the steps to do it live are on the team's
+change-notes page in Confluence, under Demo walkthroughs.
+
 ## Not built
 
 - QuickBooks Online (MEI-77).
