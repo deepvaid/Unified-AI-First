@@ -746,8 +746,14 @@ export interface CheckoutSession {
   renewalOf?: string
   /** An approved trade buyer placed it. Kept here because the order is rebuilt from the session after a reload. */
   trade?: true
-  /** The trade buyer's own purchase order number. */
+  /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What delivery cost, inside `amount`. Absent: free. */
+  shipping?: Money
+  /** The delivery method chosen ("Express delivery"). */
+  shippingMethod?: string
+  /** The signature choice and delivery instructions, for the order's notes. */
+  deliveryNote?: string
   createdAt: string
 }
 

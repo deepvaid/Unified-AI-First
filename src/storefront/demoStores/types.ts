@@ -106,6 +106,11 @@ export interface SizeChart {
 export interface SnapshotCheckout extends CheckoutProfile {
   /** Whether the checkout offers Click & collect. Absent: it does (every store has until now). */
   pickup?: boolean
+  /**
+   * Whether the checkout offers paid express delivery beside free standard delivery. Absent: it
+   * does. A demo store's pages and chatbot say delivery is free on every order, so it doesn't.
+   */
+  expressDelivery?: boolean
 }
 
 /** Everything Apply clones into a store. Plain data: snapshotFor() hands each caller its own copy. */

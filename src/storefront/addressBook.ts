@@ -30,10 +30,13 @@ export const PAGE_SIZE = 30
 /** How many recently used addresses the picker lists before the rest. */
 export const RECENT_COUNT = 5
 
-/** No saved address: the form. A few: each one as a choice. Many: the chosen one and a search. */
-export function pickerMode(count: number): 'form' | 'cards' | 'search' {
+/**
+ * No saved address: the form. A few: each one as a choice. Many: the chosen one and a search.
+ * `searchFrom` is the store's own threshold (its checkout builder's Addresses block), else SEARCH_FROM.
+ */
+export function pickerMode(count: number, searchFrom = SEARCH_FROM): 'form' | 'cards' | 'search' {
   if (count <= 0) return 'form'
-  return count < SEARCH_FROM ? 'cards' : 'search'
+  return count < searchFrom ? 'cards' : 'search'
 }
 
 /** Who it goes to, as a heading: the company, else the name. */
@@ -73,15 +76,19 @@ function byTitle(a: SavedAddress, b: SavedAddress): number {
 
 /**
  * The picker's list. Before a search: the default address, then the last `RECENT_COUNT`
- * used, then the rest A–Z by company or name. With a search: one group of matches in
+ * used (unless `recentFirst` is off, when they go A–Z with the rest), then the rest A–Z by
+ * company or name. With a search: one group of matches in
  * that same order. Empty groups are left out.
  */
-export function addressGroups(book: readonly SavedAddress[], query = ''): AddressGroup[] {
+export function addressGroups(book: readonly SavedAddress[], query = '', recentFirst = true): AddressGroup[] {
   const defaults = book.filter((a) => a.isDefault)
-  const recent = book
-    .filter((a) => !a.isDefault && a.lastUsedAt)
-    .sort((a, b) => b.lastUsedAt!.localeCompare(a.lastUsedAt!))
-    .slice(0, RECENT_COUNT)
+  // A store can list the rest A–Z straight after the default (its checkout builder's Addresses block).
+  const recent = recentFirst
+    ? book
+      .filter((a) => !a.isDefault && a.lastUsedAt)
+      .sort((a, b) => b.lastUsedAt!.localeCompare(a.lastUsedAt!))
+      .slice(0, RECENT_COUNT)
+    : []
   const rest = book.filter((a) => !defaults.includes(a) && !recent.includes(a)).sort(byTitle)
   const groups: AddressGroup[] = queryWords(query).length
     ? [{ title: 'Matches', addresses: [...defaults, ...recent, ...rest].filter((a) => matchesQuery(a, query)) }]

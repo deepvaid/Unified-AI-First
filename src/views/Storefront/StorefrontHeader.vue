@@ -6,10 +6,12 @@ import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { vehicleLabel } from '@/storefront/fitment'
 import { wishlistLinkLabel } from '@/storefront/wishlist'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontCheckoutLogo from './StorefrontCheckoutLogo.vue'
 import StorefrontDrawer from './StorefrontDrawer.vue'
 import StorefrontMegaPanel from './StorefrontMegaPanel.vue'
 import { STOREFRONT } from './storefrontContext'
 import { chromeSettings, flag, templateForRoute, text } from './sections/sectionSettings'
+import { useCheckoutSettings } from './storefrontCheckoutSettings'
 
 // The storefront's announcement bar and header. Two drawings:
 // - classic (every theme but the sections drawing's): the markup StorefrontLayout has
@@ -31,7 +33,10 @@ import { chromeSettings, flag, templateForRoute, text } from './sections/section
 // "Shop" and "Learn") is a button that opens a panel of links under the header, a mega menu
 // (StorefrontMegaPanel); in the phone menu, and the sections drawing's drawer, it is a row
 // that opens in place. The Stacked header's menu row draws plain links.
-// The checkout's header (route meta minimalChrome) is the logo and "Secure checkout".
+// The checkout's header (route meta minimalChrome) is the logo and "Secure checkout", as the
+// store's checkout builder sets it (its Header layer): hidden, or with the logo at the start,
+// centre or end, the merchant's own logo picture, or no logo there (it may be in the order
+// summary or the form instead).
 
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
@@ -42,6 +47,8 @@ const chrome = computed(() => storefront.chrome.value)
 const searchable = computed(() => storefront.searchable.value)
 const sectionsDrawing = computed(() => storefront.sectionsDrawing.value)
 const minimal = computed(() => route.meta.minimalChrome === true)
+const { settings: checkoutSettings } = useCheckoutSettings(computed(() => storefront.channel.value.id))
+const checkoutHeader = computed(() => checkoutSettings.value.header)
 const cartCount = computed(() => cart.count(storefront.channel.value.id))
 const cartLabel = computed(() => (cartCount.value ? `Cart, ${cartCount.value} ${cartCount.value === 1 ? 'item' : 'items'}` : 'Cart'))
 
@@ -469,11 +476,14 @@ function onMenuClosed(): void {
   <!-- ── Classic (moved unchanged from StorefrontLayout) ───────────────── -->
   <template v-else>
     <p v-if="announcement && !minimal" class="sf-announce">{{ announcement }}</p>
-    <header v-if="minimal" class="sf-top sf-top--minimal" :class="{ 'sf-top--sections': sectionsDrawing }">
-      <StorefrontAnchor href="/" class="sf-logo" :aria-label="sectionsDrawing ? undefined : 'Logo'">
-        <v-icon v-if="chrome.wordmarkIcon" size="28">{{ chrome.wordmarkIcon }}</v-icon>
-        <span>{{ chrome.wordmark }}</span>
-      </StorefrontAnchor>
+    <header v-if="minimal" v-show="checkoutHeader.visible" class="sf-top sf-top--minimal" :class="{ 'sf-top--sections': sectionsDrawing }" data-co-part="header">
+      <StorefrontCheckoutLogo
+        v-if="checkoutHeader.logo && checkoutHeader.logoPosition === 'banner'"
+        :image="checkoutHeader.logoImage"
+        :alignment="checkoutHeader.logoAlignment"
+        class="sf-top__logo"
+      />
+      <span v-else class="sf-top__logo" aria-hidden="true"></span>
       <span class="sf-top__secure"><v-icon size="16">lock</v-icon> Secure checkout</span>
     </header>
 
@@ -626,8 +636,13 @@ function onMenuClosed(): void {
   border-bottom: 0;
 }
 
+.sf-top__logo {
+  flex: 1 1 auto;
+}
+
 .sf-top__secure {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   font-size: 14px;

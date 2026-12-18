@@ -980,6 +980,12 @@ export interface CheckoutInput {
   trade?: true
   /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What delivery costs, already in `amount`; the order shows it as shipping. Absent: free. */
+  shipping?: Money
+  /** The delivery method the shopper chose ("Express delivery"). */
+  shippingMethod?: string
+  /** The signature choice and delivery instructions, for the order's notes (src/storefront/checkoutSettings.ts). */
+  deliveryNote?: string
 }
 
 export interface CheckoutStep {
@@ -1029,6 +1035,9 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     ...(input.renewalOf ? { renewalOf: input.renewalOf } : {}),
     ...(input.trade ? { trade: true as const } : {}),
     ...(input.poNumber?.trim() ? { poNumber: input.poNumber.trim() } : {}),
+    ...(input.shipping && isPositive(input.shipping) ? { shipping: input.shipping } : {}),
+    ...(input.shippingMethod ? { shippingMethod: input.shippingMethod } : {}),
+    ...(input.deliveryNote?.trim() ? { deliveryNote: input.deliveryNote.trim() } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)
@@ -1129,7 +1138,7 @@ function orderFor(state: MaropayAccountState, session: CheckoutSession, payment:
     date: localDateKey(env.now),
     customer: { ...session.customer },
     lineItems: session.lineItems.map((l) => ({ ...l })),
-    shipping: '0.00',
+    shipping: session.shipping ? toDecimal(session.shipping) : '0.00',
     total: toDecimal(session.amount),
   }
   session.order = order

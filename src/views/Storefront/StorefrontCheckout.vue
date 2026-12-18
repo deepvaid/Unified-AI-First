@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
-import { sum } from '@/maropay/money'
+import { add, sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
 import { isEmail } from '@/maropay/onboarding'
 import { MAROPAY_STORE_ROUTE } from '@/maropay/readiness'
@@ -13,6 +13,8 @@ import type { CardInput, ShopperMethod } from '@/maropay/storefront'
 import type { SavedAddress } from '@/storefront/addressBook'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { lineProduct } from '@/storefront/cart'
+import { CHECKOUT_STEPS, deliveryMethods, deliveryNote, deliveryPriceText, nextStep, shownMethods, stepOfError, stepOfPart } from '@/storefront/checkoutSettings'
+import type { CheckoutStep, DeliveryMethod, DeliveryMethodId, DeliveryOption } from '@/storefront/checkoutSettings'
 import type { SnapshotCheckout } from '@/storefront/demoStores'
 import { lineVehicle } from '@/storefront/fitment'
 import { lineDetailText, lineImage, lineProductQuery, orderParam, withQuery } from '@/storefront/shopperOrders'
@@ -23,11 +25,13 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useAddressBookStore } from '@/stores/useAddressBook'
+import { useStoreContentStore } from '@/stores/useStoreContent'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
+import StorefrontCheckoutLogo from './StorefrontCheckoutLogo.vue'
 import StorefrontCheckoutSheet from './StorefrontCheckoutSheet.vue'
 import StorefrontDiscountCode from './StorefrontDiscountCode.vue'
 import { useStorefrontDiscount } from './storefrontDiscount'
@@ -40,6 +44,7 @@ import StorefrontReceipt from './StorefrontReceipt.vue'
 import StorefrontAddressBook from './StorefrontAddressBook.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
+import { useCheckoutSettings } from './storefrontCheckoutSettings'
 
 // The store's checkout (/checkout). One page in the real checkout's order —
 // express buttons, then Contact, Delivery and Payment — beside the order summary.
@@ -60,6 +65,17 @@ import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontC
 // On a store that shows prices to approved trade buyers only, everyone else gets a short
 // note in place of the checkout, asking them to sign in or apply (StorefrontPricesHidden),
 // and an express link (`?express=`) starts nothing.
+// The store's checkout builder (Store › Payments › Checkout builder) shapes the page:
+// one page, or three steps (Customer details, Delivery, Payment) with a progress bar and
+// Continue buttons; a confirm email field, the newsletter box, a company field and how
+// saved addresses show; the delivery methods' order and free label (standard and Click &
+// collect are free; express, on a store that charges for it, is added to the total); a signature box, a PO number and
+// delivery instructions, which go on the order; which express and payment methods show
+// and in what order; terms to agree to; the order summary's list and discount code; the
+// logo and the checkout's own look (src/storefront/checkoutSettings.ts).
+// `?preview=builder` is the builder's own preview: the merchant's draft on a sample order,
+// nobody really signed in (`&as=account` shows the store's sample account and its saved
+// addresses), nothing charged, and the layer the merchant picks outlined on the page.
 
 const route = useRoute()
 const router = useRouter()
@@ -86,6 +102,16 @@ const storeName = computed(() => storefront.chrome.value.wordmark)
 // What the store's theme says about its subscriptions (the product page's purchase options
 // block): its promise and its terms are one press away from the consent they belong to.
 const subscriptionPolicy = computed(() => purchaseOptionsSettings(storefront.theme.value))
+
+// ── The store's checkout builder ─────────────────────────────────────
+const { preview, settings } = useCheckoutSettings(channelId)
+const threeSteps = computed(() => settings.value.layout === 'three-step')
+/** The builder previews the checkout as the store's sample account would see it. */
+const previewAccount = computed(() => preview.value && query('as') === 'account')
+/** The logo goes where the merchant put it: the header (StorefrontHeader), the order summary or the top of the form. */
+function logoAt(place: 'summary' | 'form'): boolean {
+  return settings.value.header.logo && settings.value.header.logoPosition === place
+}
 
 function query(key: string): string | null {
   const value = route.query[key]
@@ -122,7 +148,19 @@ const unbuyable = computed(() => {
 /** The vehicle a buy-now part names, as a cart line does: the shopper's, when the choice bought fits it. */
 const buyNowVehicle = computed(() => (buyNow.value ? lineVehicle(buyNow.value.product, buyNow.value.variant, storefront.vehicle.value) : undefined))
 
-const lineItems = computed<CheckoutLineItem[]>(() => (unbuyable.value ? [] : buyNow.value
+/**
+ * The builder's preview: the store's first three things in stock, one of each. The cart is left
+ * alone. A guest is shown the usual prices, whoever is signed in to the store in this browser.
+ */
+const previewLines = computed<CheckoutLineItem[]>(() => quickOrderRows(storefrontProducts(commerce.products, channelId.value))
+  .filter((row) => row.inStock)
+  .slice(0, 3)
+  .map((row) => ({
+    product: row.name, sku: row.sku, qty: 1, price: previewAccount.value ? row.price : row.retailPrice ?? row.price, productId: row.product.id,
+    ...(row.variant ? { variantId: row.variant.id, variantTitle: row.variantTitle } : {}),
+  })))
+
+const lineItems = computed<CheckoutLineItem[]>(() => (preview.value ? previewLines.value : unbuyable.value ? [] : buyNow.value
   ? [{
       product: buyNow.value.product.name,
       sku: buyNow.value.variant?.sku || buyNow.value.product.sku,
@@ -161,7 +199,10 @@ const subtotal = computed(() => sum(shownLines.value.map((l) => lineTotal(l, cur
 // A campaign's code lowers this order: the total, the pay button and what is
 // charged. Each covered line carries the code, so the order in the admin shows it.
 const code = useStorefrontDiscount(() => lineItems.value, () => subtotal.value)
-const total = computed(() => code.payable.value)
+/** What the goods come to after the code: what a trade minimum is measured against. */
+const goods = computed(() => code.payable.value)
+/** What is charged: the goods and the delivery chosen. */
+const total = computed(() => add(goods.value, shippingCost.value))
 /** The lines as they are paid for: covered ones say which code took what off. */
 const paidLines = computed<CheckoutLineItem[]>(() => {
   const discount = code.discount.value
@@ -190,7 +231,10 @@ function renewalCharge(line: CheckoutLineItem) {
   return recurringCharges([line], (l) => lineTotal(l, currency.value))[0]!.amount
 }
 const consent = ref(false)
-const expressMethods = computed(() => (recurring.value.length || shortfall.value ? [] : offer.value.express))
+/** The express buttons the merchant shows, in their order; none on a subscription or a trade order short of its minimum. */
+const expressMethods = computed(() => (recurring.value.length || shortfall.value || !settings.value.express.visible
+  ? []
+  : shownMethods(offer.value.express, settings.value.express)))
 /** The next charge of the soonest plan, for the confirmation. */
 const nextCharge = computed(() => {
   const s = session.value
@@ -229,9 +273,36 @@ const editHref = computed(() => {
 // where the store delivers follow the store (src/storefront/checkoutProfile.ts).
 
 const { email: sampleEmail, ...sampleAddress } = profile.shopper
-const contact = reactive({ email: sampleEmail, news: false })
-const delivery = ref<'ship' | 'pickup'>('ship')
-const address = reactive({ ...sampleAddress })
+const contact = reactive({ email: sampleEmail, confirm: sampleEmail, news: false })
+// The newsletter box starts as the merchant chose; the shopper's own tick decides after that.
+watch(() => settings.value.customer.newsletter.preselect, (on) => { contact.news = on }, { immediate: true })
+const newsletterLabel = computed(() => settings.value.customer.newsletter.label.trim() || 'Email me news and offers')
+const address = reactive({ ...sampleAddress, company: '' })
+
+// ── Delivery ─────────────────────────────────────────────────────────
+// The store's delivery methods in the merchant's order. Standard delivery is chosen to start
+// with, wherever it is listed: the cheapest, so nobody pays for speed they didn't pick.
+const DELIVERY_ICONS: Record<DeliveryMethodId, string> = { standard: 'truck', express: 'zap', pickup: 'store' }
+/** Paid express delivery, unless the store's pages promise free delivery on every order (the demo stores). */
+const expressOffered = profile.expressDelivery !== false
+const deliveryChoices = computed(() => deliveryMethods(currency.value, { express: expressOffered, pickup: pickupOffered }, settings.value.delivery.sort))
+const deliveryId = ref<DeliveryMethodId>('standard')
+const chosenDelivery = computed(() => deliveryChoices.value.find((m) => m.id === deliveryId.value) ?? deliveryChoices.value[0]!)
+const delivery = computed<'ship' | 'pickup'>(() => (deliveryId.value === 'pickup' ? 'pickup' : 'ship'))
+const shippingCost = computed(() => chosenDelivery.value.price)
+function priceText(method: DeliveryMethod): string {
+  return deliveryPriceText(method.price, settings.value.delivery.freeLabel, formatMoney)
+}
+/** A signature on delivery: ticked to start with when the merchant asks for one by default. */
+const signature = ref(false)
+watch(() => settings.value.options.signature.required, (on) => { signature.value = on }, { immediate: true })
+const deliveryInstructions = ref('')
+/** The delivery options the merchant shows, in their order. A signature and instructions are for a delivery, not a collection. */
+const optionsShown = computed<DeliveryOption[]>(() => settings.value.options.order.filter((id) => {
+  if (id === 'purchase-order') return poShown.value
+  if (id === 'signature') return settings.value.options.signature.visible && delivery.value === 'ship'
+  return settings.value.options.instructions.visible && delivery.value === 'ship'
+}))
 
 // ── Trade ────────────────────────────────────────────────────────────
 // An approved trade buyer never checks out as the sample shopper: the order is
@@ -239,12 +310,28 @@ const address = reactive({ ...sampleAddress })
 // here) and the address comes from their application: where they asked for
 // deliveries, else the business address.
 
-const buyer = computed(() => storefront.trade.buyer.value)
+// The store's sample account: its approved trade buyer where it takes trade accounts, else its sample shopper.
+const addressBooks = useAddressBookStore()
+const tradeAccounts = useTradeAccountsStore()
+const sampleTradeApp = computed(() => tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email)))
+/** Who "Sign in" signs in: the store's approved trade buyer, else its sample shopper. */
+const sampleAccount = computed(() => {
+  const app = sampleTradeApp.value
+  return app
+    ? { email: app.applicant.email, label: businessName(app) }
+    : { email: profile.shopper.email, label: `${profile.shopper.firstName} ${profile.shopper.lastName}` }
+})
+
+/** The approved trade buyer checking out; in the builder's preview, the sample account when it is one. */
+const buyer = computed(() => (preview.value ? (previewAccount.value ? sampleTradeApp.value : undefined) : storefront.trade.buyer.value))
 const poNumber = ref('')
+/** The PO number field: always for an approved trade buyer, and for everyone where the merchant asks for one. */
+const poShown = computed(() => !!buyer.value || settings.value.options.purchaseOrder.visible)
 function fillFromApplication(app: TradeApplication | undefined): void {
   if (!app) return
   const to = app.shippingAddress ?? app.address
   contact.email = app.applicant.email
+  contact.confirm = app.applicant.email
   Object.assign(address, {
     firstName: app.applicant.firstName, lastName: app.applicant.lastName,
     address1: to.line1, city: to.city, region: to.region, postcode: to.postalCode, country: to.country,
@@ -255,9 +342,9 @@ watch(() => buyer.value?.id, () => fillFromApplication(buyer.value), { immediate
 
 // The store's sample account, signed in, picks the delivery address from its saved ones
 // and has a billing address of its own; everyone else types the address as before.
-const addressBooks = useAddressBookStore()
-const tradeAccounts = useTradeAccountsStore()
-const signedInEmail = computed(() => shopper.emailFor(channelId.value)?.toLowerCase() ?? null)
+const signedInEmail = computed(() => (preview.value
+  ? (previewAccount.value ? sampleAccount.value.email.toLowerCase() : null)
+  : shopper.emailFor(channelId.value)?.toLowerCase() ?? null))
 /** Whose saved addresses the checkout shows: an approved trade buyer, or the store's sample shopper; else nobody's. */
 const bookOwner = computed<AddressBookOwner | null>(() => {
   const app = buyer.value
@@ -279,16 +366,16 @@ const usesBook = computed(() => !!bookOwner.value)
 watch(() => (bookOwner.value?.kind === 'shopper' ? bookOwner.value.email : null), (email) => {
   if (!email) return
   contact.email = email
+  contact.confirm = email
   Object.assign(address, { firstName: profile.shopper.firstName, lastName: profile.shopper.lastName })
 }, { immediate: true })
-/** Who "Sign in" signs in: the store's approved trade buyer, else its sample shopper. */
-const sampleAccount = computed(() => {
-  const app = tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email))
-  return app
-    ? { email: app.applicant.email, label: businessName(app) }
-    : { email: profile.shopper.email, label: `${profile.shopper.firstName} ${profile.shopper.lastName}` }
-})
 function signInSample(): void {
+  // The builder's preview signs nobody in: it shows the sample account, and the builder's own switch follows.
+  if (preview.value) {
+    void router.replace({ query: { ...route.query, as: 'account' } })
+    window.parent.postMessage({ type: 'checkout-builder:as', as: 'account' }, window.location.origin)
+    return
+  }
   shopper.signIn(channelId.value, sampleAccount.value.email)
 }
 /** An empty cart gets a sample order: one of the first part, or for a trade buyer enough to pass the store's minimum. */
@@ -315,18 +402,24 @@ const fromBook = (a: SavedAddress): CheckoutAddress => ({
 /** The countries the store delivers to, and the buyer's own when their application names another. */
 const countries = computed(() => (profile.countries.includes(address.country) ? profile.countries : [...profile.countries, address.country]))
 /** How much more a trade order needs before it reaches the store's minimum; null when it is there, or for any other shopper. */
-const shortfall = computed(() => (buyer.value && lineItems.value.length ? minOrderShortfall(total.value, storefront.trade.settings.value.minOrder) : null))
+const shortfall = computed(() => (buyer.value && lineItems.value.length ? minOrderShortfall(goods.value, storefront.trade.settings.value.minOrder) : null))
 const shortText = computed(() => (shortfall.value
   ? `Trade orders start at ${formatMoney(minOrderAmount(storefront.trade.settings.value.minOrder, currency.value)!)}. Add ${formatMoney(shortfall.value)} more to check out.`
   : ''))
 const card = ref<CardInput>({ number: '4242 4242 4242 4242', expiry: '12 / 30', cvc: '123' })
 
-/** Every provider's methods, in the store's lineup order — Maropay's beside the merchant's own and the manual ones. */
-const options = computed<ShopperMethod[]>(() => offer.value.methods)
+/**
+ * Every provider's methods — Maropay's beside the merchant's own and the manual ones — in the
+ * store's lineup order, or the order the checkout builder sets, without the ones it switches off.
+ */
+const options = computed<ShopperMethod[]>(() => shownMethods(offer.value.methods, settings.value.payment))
+/** The store takes payments, but the checkout builder switches every way to pay off. */
+const allSwitchedOff = computed(() => !options.value.length && offer.value.methods.length > 0)
 
 const methodId = ref<string | null>(null)
 watch(() => options.value.map((m) => m.id).join(), () => {
-  if (!options.value.some((m) => m.id === methodId.value)) methodId.value = offer.value.defaultMethodId ?? options.value[0]?.id ?? null
+  if (options.value.some((m) => m.id === methodId.value)) return
+  methodId.value = options.value.find((m) => m.id === offer.value.defaultMethodId)?.id ?? options.value[0]?.id ?? null
 }, { immediate: true })
 const method = computed<ShopperMethod | null>(() => options.value.find((m) => m.id === methodId.value) ?? null)
 const isCard = computed(() => method.value?.category === 'cards')
@@ -335,8 +428,14 @@ const attempted = ref(false)
 const errors = computed<Record<string, string>>(() => {
   const e: Record<string, string> = {}
   if (!isEmail(contact.email)) e.email = 'Enter an email address like name@example.com.'
+  else if (settings.value.customer.confirmEmail && !buyer.value && contact.confirm.trim().toLowerCase() !== contact.email.trim().toLowerCase()) {
+    e.confirmEmail = 'Enter the same email address again.'
+  }
   if (!address.firstName.trim()) e.firstName = 'Enter a first name.'
   if (!address.lastName.trim()) e.lastName = 'Enter a last name.'
+  if (!usesBook.value && settings.value.customer.company.visible && settings.value.customer.company.required && !address.company.trim()) {
+    e.company = 'Enter a company name.'
+  }
   if (usesBook.value) {
     if (delivery.value === 'ship' && addressOpen.value) e.shipTo = 'Use the new address, or cancel it.'
     else if (delivery.value === 'ship' && !shipToSaved.value) e.shipTo = 'Choose where to send this order.'
@@ -348,11 +447,55 @@ const errors = computed<Record<string, string>>(() => {
   if (isCard.value) {
     for (const [key, message] of Object.entries(cardErrors(card.value, Date.now()))) e[`card.${key}`] = message
   }
+  if (optionsShown.value.includes('instructions') && settings.value.options.instructions.required && !deliveryInstructions.value.trim()) {
+    e.instructions = 'Tell us how to deliver your order.'
+  }
+  if (settings.value.payment.terms === 'required' && !termsAgreed.value) e.terms = 'Tick the box to agree to the terms and conditions.'
   if (recurring.value.length && !consent.value) e.consent = 'Tick the box to agree to the repeat charges.'
   return e
 })
+/** Shown after a press of Pay, or of the Continue that leaves the field's step. */
 function errorFor(key: string): string | null {
-  return attempted.value ? errors.value[key] ?? null : null
+  return attempted.value || triedSteps.value.includes(stepOfError(key)) ? errors.value[key] ?? null : null
+}
+
+// ── Terms ────────────────────────────────────────────────────────────
+// Where the merchant asks for them, the shopper agrees to the store's terms before paying:
+// its own terms page or policy, opened in a new tab so what is typed here stays.
+const termsAgreed = ref(false)
+const storeContent = useStoreContentStore()
+const termsHref = computed(() => {
+  const entry = (['policy', 'page'] as const)
+    .flatMap((kind) => storeContent.entriesForChannel(channelId.value, kind))
+    .find((e) => e.status === 'Active' && e.handle && /terms/i.test(e.title))
+  if (!entry) return null
+  return router.resolve(storefront.link(`/${entry.kind === 'policy' ? 'policies' : 'page'}/${entry.handle}`)).href
+})
+
+// ── Three steps ──────────────────────────────────────────────────────
+// Customer details, then Delivery, then Payment: Continue checks the step's own fields first.
+// A step done can be opened again from the progress bar or the summary of what was given.
+const step = ref<CheckoutStep>('customer')
+const stepIndex = computed(() => CHECKOUT_STEPS.findIndex((s) => s.id === step.value))
+/** The steps whose Continue was pressed: their fields' errors show. */
+const triedSteps = ref<CheckoutStep[]>([])
+const STEP_HEADINGS: Record<CheckoutStep, string> = { customer: 'sf-co-contact', delivery: 'sf-co-delivery', payment: 'sf-co-payment' }
+/** The part shows now: on one page every part; in three steps, the open step's. */
+function onStep(id: CheckoutStep): boolean {
+  return !threeSteps.value || step.value === id
+}
+async function goTo(id: CheckoutStep): Promise<void> {
+  step.value = id
+  await nextTick()
+  window.scrollTo({ top: 0 })
+  document.getElementById(STEP_HEADINGS[id])?.focus({ preventScroll: true })
+}
+async function advance(): Promise<void> {
+  const now = step.value
+  if (!triedSteps.value.includes(now)) triedSteps.value = [...triedSteps.value, now]
+  if (Object.keys(errors.value).some((key) => stepOfError(key) === now)) return void focusFirstError()
+  const next = nextStep(now)
+  if (next) await goTo(next)
 }
 
 /** A US address has a ZIP code. Said so on the sections drawing; every other theme keeps "Postcode". */
@@ -381,7 +524,13 @@ const customer = computed<CheckoutCustomer>(() => ({
     ? {
         address: delivery.value === 'pickup'
           ? { line1: 'Collect in store', city: '', region: '', postalCode: '', country: address.country }
-          : { line1: address.address1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postcode.trim(), country: address.country },
+          : {
+              line1: address.address1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postcode.trim(), country: address.country,
+              // The company typed, where the store asks for one, goes with who receives it, as a saved address's does.
+              ...(settings.value.customer.company.visible && address.company.trim()
+                ? { name: `${address.firstName} ${address.lastName}`.trim() + `, ${address.company.trim()}` }
+                : {}),
+            },
       }
     : {}),
 }))
@@ -390,6 +539,15 @@ const customer = computed<CheckoutCustomer>(() => ({
 
 const busy = ref(false)
 const problem = ref<string | null>(null)
+/** The builder's preview was asked to pay. */
+const previewNote = ref(false)
+async function showPreviewNote(): Promise<void> {
+  previewNote.value = true
+  await nextTick()
+  const note = document.getElementById('sf-co-preview-note')
+  note?.scrollIntoView({ block: 'center' })
+  note?.focus({ preventScroll: true })
+}
 /** Apple Pay / Google Pay sheet, before the payment starts. */
 const walletId = ref<string | null>(null)
 
@@ -423,20 +581,34 @@ const sheetMethod = computed(() => {
 })
 const sheetInstalment = computed(() => (sheetMethod.value.id === 'affirm' ? offer.value.monthly.amount : offer.value.payIn4.amount))
 
+/** The first field to fix that is on the page now (in three steps the others are in a closed step). */
 async function focusFirstError(): Promise<void> {
   await nextTick()
-  document.querySelector<HTMLElement>('.sf-co [aria-invalid="true"], .sf-co #sf-ab-err')?.focus()
+  const fields = [...document.querySelectorAll<HTMLElement>('.sf-co [aria-invalid="true"], .sf-co #sf-ab-err')]
+  fields.find((el) => el.offsetParent !== null)?.focus()
 }
 
 async function submit(): Promise<void> {
   if (busy.value) return
+  // In three steps, Enter in a field before the last step is its Continue.
+  if (threeSteps.value && step.value !== 'payment') return void advance()
   attempted.value = true
   problem.value = null
+  previewNote.value = false
   // Below the store's minimum a trade order cannot be placed; the note above the button says how much is missing.
   if (shortfall.value) return void document.getElementById('sf-co-min')?.focus()
-  if (Object.keys(errors.value).length) return void focusFirstError()
+  // The earliest step's first: what the shopper would meet first going through the steps.
+  const rank = (key: string) => CHECKOUT_STEPS.findIndex((s) => s.id === stepOfError(key))
+  const firstError = Object.keys(errors.value).sort((a, b) => rank(a) - rank(b))[0]
+  if (firstError) {
+    // A field of an earlier step that needs fixing opens that step.
+    if (threeSteps.value && stepOfError(firstError) !== step.value) step.value = stepOfError(firstError)
+    return void focusFirstError()
+  }
   const chosen = method.value
   if (!chosen) return
+  // The builder's preview charges nothing: it says so.
+  if (preview.value) return void showPreviewNote()
   if (chosen.category === 'wallets' && !chosen.redirects) walletId.value = chosen.id
   else await pay(chosen)
 }
@@ -444,6 +616,7 @@ async function submit(): Promise<void> {
 /** Express buttons skip the form: the wallet or PayPal supplies the shopper's details. */
 async function express(id: string): Promise<void> {
   if (busy.value) return
+  if (preview.value) return void showPreviewNote()
   const chosen = expressMethods.value.find((m) => m.id === id)
   if (!chosen) return
   problem.value = null
@@ -465,7 +638,11 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     cardLabel: chosen.category === 'cards' ? cardLabel(card.value.number) : null,
     // The same flag the offer was made with, so the page and the adapter agree on bank transfer.
     tradeBankTransfer: storefront.trade.bankTransfer.value,
-    ...(buyer.value ? { trade: true as const, poNumber: poNumber.value } : {}),
+    ...(buyer.value ? { trade: true as const } : {}),
+    ...(poShown.value && poNumber.value.trim() ? { poNumber: poNumber.value } : {}),
+    shipping: shippingCost.value,
+    shippingMethod: chosenDelivery.value.name,
+    ...(delivery.value === 'ship' ? { deliveryNote: deliveryNote(settings.value, signature.value, deliveryInstructions.value) } : {}),
   })
   if (!started.ok) {
     busy.value = false
@@ -534,7 +711,7 @@ watch(done, async (isDone, wasDone) => {
 // A link with `?account=sample` opens the checkout signed in, with something in the cart;
 // watched, not read once, so it works from another storefront page too.
 watch(() => [route.query.account, channelId.value], () => {
-  if (query('account') !== 'sample' || session.value) return
+  if (query('account') !== 'sample' || session.value || preview.value) return
   signInSample()
   fillSampleCart()
   const { account: _account, ...rest } = route.query
@@ -543,7 +720,67 @@ watch(() => [route.query.account, channelId.value], () => {
 
 onMounted(() => {
   const id = query('express')
-  if (id && !session.value && storefront.trade.pricesShown.value) void express(id)
+  if (id && !session.value && storefront.trade.pricesShown.value && !preview.value) void express(id)
+})
+
+// ── The tab's icon ───────────────────────────────────────────────────
+// The checkout's own icon when the merchant gives it one (the Header layer); the usual one back after.
+let iconBefore: string | null = null
+function tabIcon(): HTMLLinkElement | null {
+  return document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+}
+watch(() => (settings.value.header.favicon ? settings.value.header.faviconImage : ''), (src) => {
+  const link = tabIcon()
+  if (!link) return
+  if (iconBefore === null) iconBefore = link.getAttribute('href')
+  link.setAttribute('href', src || iconBefore || '')
+}, { immediate: true })
+onBeforeUnmount(() => {
+  if (iconBefore !== null) tabIcon()?.setAttribute('href', iconBefore)
+})
+
+// ── The builder's preview ────────────────────────────────────────────
+// The builder says which layer the merchant picked: its part of the page is outlined and
+// named, scrolled to, and in three steps its step opened. A click on a part picks its layer
+// in the builder. Only messages from the builder itself (this app, the parent page) count.
+let lit: HTMLElement | null = null
+function partElement(part: string): HTMLElement | null {
+  const find = (id: string) => document.querySelector<HTMLElement>(`[data-co-part="${CSS.escape(id)}"]`)
+  return find(part) ?? (part.includes(':') ? find(part.split(':')[0]!) : null)
+}
+async function pickOut(part: string | null, label: string): Promise<void> {
+  lit?.classList.remove('sf-co-lit')
+  lit?.removeAttribute('data-co-label')
+  lit = null
+  if (!part) return
+  const at = stepOfPart(part)
+  if (threeSteps.value && at) step.value = at
+  await nextTick()
+  const el = partElement(part)
+  if (!el || el.offsetParent === null) return
+  el.classList.add('sf-co-lit')
+  el.setAttribute('data-co-label', label)
+  lit = el
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+function onBuilderMessage(event: MessageEvent): void {
+  if (event.origin !== window.location.origin || event.source !== window.parent) return
+  const data = event.data as { type?: string; part?: string | null; label?: string } | null
+  if (data?.type === 'checkout-builder:select') void pickOut(data.part ?? null, data.label ?? '')
+}
+function onPreviewClick(event: MouseEvent): void {
+  const el = (event.target as Element | null)?.closest<HTMLElement>('[data-co-part]')
+  if (el?.dataset.coPart) window.parent.postMessage({ type: 'checkout-builder:pick', part: el.dataset.coPart }, window.location.origin)
+}
+onMounted(() => {
+  if (!preview.value || window.parent === window) return
+  window.addEventListener('message', onBuilderMessage)
+  document.addEventListener('click', onPreviewClick, true)
+  window.parent.postMessage({ type: 'checkout-builder:ready' }, window.location.origin)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('message', onBuilderMessage)
+  document.removeEventListener('click', onPreviewClick, true)
 })
 
 // ── After the order ──────────────────────────────────────────────────
@@ -602,7 +839,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
     </section>
 
     <!-- ── Prices for approved trade buyers only ───────────────────── -->
-    <section v-else-if="!storefront.trade.pricesShown.value" class="sf-co__empty">
+    <section v-else-if="!storefront.trade.pricesShown.value && !preview" class="sf-co__empty">
       <h1 class="sf-page-title">Checkout</h1>
       <StorefrontPricesHidden centered />
     </section>
@@ -628,16 +865,57 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
       <h1 class="sr-only">Checkout</h1>
       <div class="sf-co__layout">
         <form class="sf-co__form" novalidate @submit.prevent="submit">
-          <section v-if="expressMethods.length" class="sf-co__express" aria-labelledby="sf-co-express">
+          <StorefrontCheckoutLogo v-if="logoAt('form')" :image="settings.header.logoImage" :alignment="settings.header.logoAlignment" />
+
+          <!-- The builder's preview takes no payment: said at the top, whichever button was pressed. -->
+          <p v-if="previewNote" id="sf-co-preview-note" class="sf-co__alert sf-co__alert--info" role="status" tabindex="-1">
+            <v-icon size="18" aria-hidden="true">info</v-icon>
+            <span>This is the checkout builder’s preview, so nothing is charged.</span>
+          </p>
+
+          <!-- Three steps: where the shopper is, and a way back to a step done. -->
+          <nav v-if="threeSteps && settings.progress.visible" class="sf-co__progress" aria-label="Checkout steps" data-co-part="progress">
+            <ol>
+              <li v-for="(s, i) in CHECKOUT_STEPS" :key="s.id" :class="{ 'is-done': i < stepIndex, 'is-current': i === stepIndex }">
+                <button v-if="i < stepIndex" type="button" class="sf-co__progress-step" @click="goTo(s.id)">
+                  <v-icon size="18" aria-hidden="true">circle-check</v-icon>{{ s.label }}<span class="sr-only">, done</span>
+                </button>
+                <span v-else class="sf-co__progress-step" :aria-current="i === stepIndex ? 'step' : undefined">
+                  <span class="sf-co__progress-num" aria-hidden="true">{{ i + 1 }}</span>{{ s.label }}
+                </span>
+              </li>
+            </ol>
+          </nav>
+
+          <section v-if="expressMethods.length && onStep('customer')" class="sf-co__express" aria-labelledby="sf-co-express" data-co-part="express">
             <h2 id="sf-co-express" class="sf-co__express-title">Express checkout</h2>
             <StorefrontExpressButtons :methods="expressMethods" :disabled="busy" @pick="express" />
             <p class="sf-or">OR</p>
           </section>
 
-          <section class="sf-co__step" aria-labelledby="sf-co-contact">
-            <h2 id="sf-co-contact" class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">1</span> Contact</h2>
+          <!-- Three steps, past the first: what was given so far, each with a way to change it. -->
+          <dl v-if="threeSteps && step !== 'customer'" class="sf-co__review">
+            <div>
+              <dt>Contact</dt>
+              <dd>{{ contact.email }}</dd>
+              <dd><button type="button" class="sf-co__review-change" @click="goTo('customer')">Change<span class="sr-only"> contact</span></button></dd>
+            </div>
+            <div v-if="delivery === 'ship'">
+              <dt>Ship to</dt>
+              <dd>{{ shipTo || 'Not chosen yet' }}</dd>
+              <dd><button type="button" class="sf-co__review-change" @click="goTo('customer')">Change<span class="sr-only"> address</span></button></dd>
+            </div>
+            <div v-if="step === 'payment'">
+              <dt>Delivery</dt>
+              <dd>{{ chosenDelivery.name }} · {{ priceText(chosenDelivery) }}</dd>
+              <dd><button type="button" class="sf-co__review-change" @click="goTo('delivery')">Change<span class="sr-only"> delivery</span></button></dd>
+            </div>
+          </dl>
+
+          <section v-show="onStep('customer')" class="sf-co__step" aria-labelledby="sf-co-contact" data-co-part="customer">
+            <h2 id="sf-co-contact" class="sf-co__step-title" tabindex="-1"><span class="sf-co__num" aria-hidden="true">1</span> Contact</h2>
             <!-- Nobody signed in: the store's sample account is one press away, with its saved addresses. -->
-            <p v-if="!signedInEmail" class="sf-co__signin">
+            <p v-if="!signedInEmail" class="sf-co__signin" data-co-part="sign-in">
               Have an account?
               <button type="button" class="sf-co__signin-btn" @click="signInSample">Sign in as {{ sampleAccount.label }}</button>
             </p>
@@ -645,106 +923,150 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <v-icon size="18" aria-hidden="true">building-2</v-icon>
               <span>Trade order for <strong>{{ businessName(buyer) }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
             </p>
-            <div class="sf-field">
-              <label for="sf-co-email">Email</label>
-              <input
-                id="sf-co-email"
-                v-model="contact.email"
-                class="sf-input"
-                type="email"
-                autocomplete="email"
-                :readonly="!!buyer"
-                :aria-invalid="!!errorFor('email')"
-                :aria-describedby="errorFor('email') ? 'sf-co-email-err' : buyer ? 'sf-co-email-note' : undefined"
-              >
-              <span v-if="errorFor('email')" id="sf-co-email-err" class="sf-field__error">{{ errorFor('email') }}</span>
-              <span v-else-if="buyer" id="sf-co-email-note" class="sf-co__hint sf-muted">The email your trade account is in. Sign out to order with another.</span>
+            <div class="sf-co__fields" data-co-part="email">
+              <div class="sf-field">
+                <label for="sf-co-email">Email</label>
+                <input
+                  id="sf-co-email"
+                  v-model="contact.email"
+                  class="sf-input"
+                  type="email"
+                  autocomplete="email"
+                  :readonly="!!buyer"
+                  :aria-invalid="!!errorFor('email')"
+                  :aria-describedby="errorFor('email') ? 'sf-co-email-err' : buyer ? 'sf-co-email-note' : undefined"
+                >
+                <span v-if="errorFor('email')" id="sf-co-email-err" class="sf-field__error">{{ errorFor('email') }}</span>
+                <span v-else-if="buyer" id="sf-co-email-note" class="sf-co__hint sf-muted">The email your trade account is in. Sign out to order with another.</span>
+              </div>
+              <div v-if="settings.customer.confirmEmail && !buyer" class="sf-field">
+                <label for="sf-co-email2">Confirm email</label>
+                <input
+                  id="sf-co-email2"
+                  v-model="contact.confirm"
+                  class="sf-input"
+                  type="email"
+                  autocomplete="email"
+                  :aria-invalid="!!errorFor('confirmEmail')"
+                  :aria-describedby="errorFor('confirmEmail') ? 'sf-co-email2-err' : undefined"
+                >
+                <span v-if="errorFor('confirmEmail')" id="sf-co-email2-err" class="sf-field__error">{{ errorFor('confirmEmail') }}</span>
+              </div>
             </div>
-            <div v-if="buyer" class="sf-field">
-              <label for="sf-co-po">PO number (optional)</label>
-              <input id="sf-co-po" v-model="poNumber" class="sf-input" maxlength="40" autocomplete="off" aria-describedby="sf-co-po-note">
-              <span id="sf-co-po-note" class="sf-co__hint sf-muted">Your own purchase order number. It goes on the order.</span>
-            </div>
-            <label class="sf-co__check">
+            <label v-if="settings.customer.newsletter.visible" class="sf-co__check" data-co-part="newsletter">
               <input v-model="contact.news" type="checkbox">
-              Email me news and offers
+              {{ newsletterLabel }}
             </label>
-          </section>
 
-          <section class="sf-co__step" aria-labelledby="sf-co-delivery">
-            <h2 id="sf-co-delivery" class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">2</span> Delivery</h2>
-            <div v-if="pickupOffered" class="sf-co__choices" role="radiogroup" aria-label="Delivery">
-              <label class="sf-co__choice" :class="{ 'is-selected': delivery === 'ship' }">
-                <input v-model="delivery" type="radio" name="sf-co-delivery" value="ship">
-                <v-icon size="20">truck</v-icon>
-                <span><strong>Home delivery</strong><span class="sf-muted">3–5 business days · Free</span></span>
-              </label>
-              <label class="sf-co__choice" :class="{ 'is-selected': delivery === 'pickup' }">
-                <input v-model="delivery" type="radio" name="sf-co-delivery" value="pickup">
-                <v-icon size="20">store</v-icon>
-                <span><strong>Click &amp; collect</strong><span class="sf-muted">Collect from the store · Free</span></span>
-              </label>
-            </div>
-            <!-- A store without a counter ships every order: one way, nothing to choose. -->
-            <p v-else class="sf-co__choice sf-co__choice--only">
-              <v-icon size="20" aria-hidden="true">truck</v-icon>
-              <span><strong>Home delivery</strong><span class="sf-muted">3–5 business days · Free</span></span>
-            </p>
-            <StorefrontAddressBook
-              v-if="bookOwner"
-              v-model:ship-to="shipToSaved"
-              v-model:bill-to="billToSaved"
-              v-model:editing="addressOpen"
-              :channel-id="channelId"
-              :owner="bookOwner"
-              :countries="profile.countries"
-              :pickup="delivery === 'pickup'"
-              :error="errorFor('shipTo')"
-            />
-            <div v-else class="sf-co__grid">
-              <div class="sf-field">
-                <label for="sf-co-first">First name</label>
-                <input id="sf-co-first" v-model="address.firstName" class="sf-input" autocomplete="given-name" :aria-invalid="!!errorFor('firstName')" :aria-describedby="errorFor('firstName') ? 'sf-co-first-err' : undefined">
-                <span v-if="errorFor('firstName')" id="sf-co-first-err" class="sf-field__error">{{ errorFor('firstName') }}</span>
-              </div>
-              <div class="sf-field">
-                <label for="sf-co-last">Last name</label>
-                <input id="sf-co-last" v-model="address.lastName" class="sf-input" autocomplete="family-name" :aria-invalid="!!errorFor('lastName')" :aria-describedby="errorFor('lastName') ? 'sf-co-last-err' : undefined">
-                <span v-if="errorFor('lastName')" id="sf-co-last-err" class="sf-field__error">{{ errorFor('lastName') }}</span>
-              </div>
-              <template v-if="delivery === 'ship'">
-                <label class="sf-field sf-co__full">
-                  Country
-                  <select v-model="address.country" class="sf-input" autocomplete="country-name">
-                    <option v-for="country in countries" :key="country">{{ country }}</option>
-                  </select>
-                </label>
-                <div class="sf-field sf-co__full">
-                  <label for="sf-co-addr">Address</label>
-                  <input id="sf-co-addr" v-model="address.address1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!errorFor('address1')" :aria-describedby="errorFor('address1') ? 'sf-co-addr-err' : undefined">
-                  <span v-if="errorFor('address1')" id="sf-co-addr-err" class="sf-field__error">{{ errorFor('address1') }}</span>
-                </div>
-                <div class="sf-field">
-                  <label for="sf-co-city">City</label>
-                  <input id="sf-co-city" v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!errorFor('city')" :aria-describedby="errorFor('city') ? 'sf-co-city-err' : undefined">
-                  <span v-if="errorFor('city')" id="sf-co-city-err" class="sf-field__error">{{ errorFor('city') }}</span>
-                </div>
-                <div :class="{ 'sf-co__pair': profile.regionLabel }">
-                  <label v-if="profile.regionLabel" class="sf-field">
-                    {{ profile.regionLabel }}
-                    <input v-model="address.region" class="sf-input" autocomplete="address-level1">
-                  </label>
+            <div class="sf-co__addresses" data-co-part="addresses">
+              <StorefrontAddressBook
+                v-if="bookOwner"
+                v-model:ship-to="shipToSaved"
+                v-model:bill-to="billToSaved"
+                v-model:editing="addressOpen"
+                :channel-id="channelId"
+                :owner="bookOwner"
+                :countries="profile.countries"
+                :pickup="delivery === 'pickup'"
+                :error="errorFor('shipTo')"
+                :search-from="settings.customer.savedAddresses.searchFrom"
+                :recent-first="settings.customer.savedAddresses.recentFirst"
+                :save-new="settings.customer.savedAddresses.saveNew"
+              />
+              <template v-else>
+                <h3 class="sf-co__sub">{{ delivery === 'pickup' ? 'Your details' : 'Delivery address' }}</h3>
+                <div class="sf-co__grid">
                   <div class="sf-field">
-                    <label for="sf-co-post">{{ postcodeLabel }}</label>
-                    <input id="sf-co-post" v-model="address.postcode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!errorFor('postcode')" :aria-describedby="errorFor('postcode') ? 'sf-co-post-err' : undefined">
-                    <span v-if="errorFor('postcode')" id="sf-co-post-err" class="sf-field__error">{{ errorFor('postcode') }}</span>
+                    <label for="sf-co-first">First name</label>
+                    <input id="sf-co-first" v-model="address.firstName" class="sf-input" autocomplete="given-name" :aria-invalid="!!errorFor('firstName')" :aria-describedby="errorFor('firstName') ? 'sf-co-first-err' : undefined">
+                    <span v-if="errorFor('firstName')" id="sf-co-first-err" class="sf-field__error">{{ errorFor('firstName') }}</span>
                   </div>
+                  <div class="sf-field">
+                    <label for="sf-co-last">Last name</label>
+                    <input id="sf-co-last" v-model="address.lastName" class="sf-input" autocomplete="family-name" :aria-invalid="!!errorFor('lastName')" :aria-describedby="errorFor('lastName') ? 'sf-co-last-err' : undefined">
+                    <span v-if="errorFor('lastName')" id="sf-co-last-err" class="sf-field__error">{{ errorFor('lastName') }}</span>
+                  </div>
+                  <div v-if="settings.customer.company.visible" class="sf-field sf-co__full">
+                    <label for="sf-co-company">Company{{ settings.customer.company.required ? '' : ' (optional)' }}</label>
+                    <input id="sf-co-company" v-model="address.company" class="sf-input" autocomplete="organization" :aria-invalid="!!errorFor('company')" :aria-describedby="errorFor('company') ? 'sf-co-company-err' : undefined">
+                    <span v-if="errorFor('company')" id="sf-co-company-err" class="sf-field__error">{{ errorFor('company') }}</span>
+                  </div>
+                  <template v-if="delivery === 'ship'">
+                    <label class="sf-field sf-co__full">
+                      Country
+                      <select v-model="address.country" class="sf-input" autocomplete="country-name">
+                        <option v-for="country in countries" :key="country">{{ country }}</option>
+                      </select>
+                    </label>
+                    <div class="sf-field sf-co__full">
+                      <label for="sf-co-addr">Address</label>
+                      <input id="sf-co-addr" v-model="address.address1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!errorFor('address1')" :aria-describedby="errorFor('address1') ? 'sf-co-addr-err' : undefined">
+                      <span v-if="errorFor('address1')" id="sf-co-addr-err" class="sf-field__error">{{ errorFor('address1') }}</span>
+                    </div>
+                    <div class="sf-field">
+                      <label for="sf-co-city">City</label>
+                      <input id="sf-co-city" v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!errorFor('city')" :aria-describedby="errorFor('city') ? 'sf-co-city-err' : undefined">
+                      <span v-if="errorFor('city')" id="sf-co-city-err" class="sf-field__error">{{ errorFor('city') }}</span>
+                    </div>
+                    <div :class="{ 'sf-co__pair': profile.regionLabel }">
+                      <label v-if="profile.regionLabel" class="sf-field">
+                        {{ profile.regionLabel }}
+                        <input v-model="address.region" class="sf-input" autocomplete="address-level1">
+                      </label>
+                      <div class="sf-field">
+                        <label for="sf-co-post">{{ postcodeLabel }}</label>
+                        <input id="sf-co-post" v-model="address.postcode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!errorFor('postcode')" :aria-describedby="errorFor('postcode') ? 'sf-co-post-err' : undefined">
+                        <span v-if="errorFor('postcode')" id="sf-co-post-err" class="sf-field__error">{{ errorFor('postcode') }}</span>
+                      </div>
+                    </div>
+                  </template>
                 </div>
               </template>
             </div>
+            <button v-if="threeSteps" type="button" class="sf-button sf-button--block" data-co-part="customer-continue" @click="advance">Continue to delivery</button>
           </section>
 
-          <fieldset class="sf-co__step sf-co__payment">
+          <section v-show="onStep('delivery')" class="sf-co__step" aria-labelledby="sf-co-delivery" data-co-part="delivery">
+            <h2 id="sf-co-delivery" class="sf-co__step-title" tabindex="-1"><span class="sf-co__num" aria-hidden="true">2</span> Delivery</h2>
+            <div class="sf-co__methods" role="radiogroup" aria-label="Delivery method" data-co-part="delivery-list">
+              <label v-for="m in deliveryChoices" :key="m.id" class="sf-co__choice" :class="{ 'is-selected': deliveryId === m.id }">
+                <input v-model="deliveryId" type="radio" name="sf-co-delivery" :value="m.id">
+                <v-icon size="20" aria-hidden="true">{{ DELIVERY_ICONS[m.id] }}</v-icon>
+                <span><strong>{{ m.name }}</strong><span class="sf-muted">{{ m.time }}</span></span>
+                <span class="sf-co__choice-price">{{ priceText(m) }}</span>
+              </label>
+            </div>
+            <div v-if="optionsShown.length" class="sf-co__options" data-co-part="options">
+              <template v-for="id in optionsShown" :key="id">
+                <label v-if="id === 'signature'" class="sf-co__check" data-co-part="signature">
+                  <input v-model="signature" type="checkbox">
+                  Ask for a signature on delivery
+                </label>
+                <div v-else-if="id === 'purchase-order'" class="sf-field" data-co-part="purchase-order">
+                  <label for="sf-co-po">PO number (optional)</label>
+                  <input id="sf-co-po" v-model="poNumber" class="sf-input" maxlength="40" autocomplete="off" aria-describedby="sf-co-po-note">
+                  <span id="sf-co-po-note" class="sf-co__hint sf-muted">Your own purchase order number. It goes on the order.</span>
+                </div>
+                <div v-else class="sf-field" data-co-part="instructions">
+                  <label for="sf-co-notes">Delivery instructions{{ settings.options.instructions.required ? '' : ' (optional)' }}</label>
+                  <textarea
+                    id="sf-co-notes"
+                    v-model="deliveryInstructions"
+                    class="sf-input sf-co__notes"
+                    rows="3"
+                    maxlength="300"
+                    :aria-invalid="!!errorFor('instructions')"
+                    :aria-describedby="[errorFor('instructions') ? 'sf-co-notes-err' : '', settings.options.instructions.help.trim() ? 'sf-co-notes-help' : ''].filter(Boolean).join(' ') || undefined"
+                  ></textarea>
+                  <span v-if="settings.options.instructions.help.trim()" id="sf-co-notes-help" class="sf-co__hint sf-muted">{{ settings.options.instructions.help }}</span>
+                  <span v-if="errorFor('instructions')" id="sf-co-notes-err" class="sf-field__error">{{ errorFor('instructions') }}</span>
+                </div>
+              </template>
+            </div>
+            <button v-if="threeSteps" type="button" class="sf-button sf-button--block" data-co-part="delivery-continue" @click="advance">Continue to payment</button>
+          </section>
+
+          <fieldset id="sf-co-payment" v-show="onStep('payment')" class="sf-co__step sf-co__payment" tabindex="-1" data-co-part="payment">
             <legend class="sf-co__step-title"><span class="sf-co__num" aria-hidden="true">3</span> Payment</legend>
             <p class="sf-co__note sf-muted"><v-icon size="14">lock</v-icon> All payments are secure and encrypted.</p>
 
@@ -758,6 +1080,11 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                 />
               </template>
             </StorefrontPaymentOptions>
+            <!-- The store takes payments, but its checkout shows no way to pay: the shopper is told to get in touch. -->
+            <div v-else-if="allSwitchedOff" class="sf-co__none">
+              <p><strong>No way to pay is available right now.</strong></p>
+              <p class="sf-muted sf-co__none-note">Contact {{ storeName }} to place your order.</p>
+            </div>
             <!-- No provider at all: nothing to choose, nothing to press. -->
             <div v-else class="sf-co__none">
               <p><strong>{{ storeName }} isn’t taking online payments yet.</strong></p>
@@ -768,60 +1095,82 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             </div>
           </fieldset>
 
-          <div v-if="recurring.length" class="sf-co__consent">
-            <label class="sf-co__check sf-co__check--top">
-              <input
-                id="sf-co-consent"
-                v-model="consent"
-                type="checkbox"
-                :aria-invalid="!!errorFor('consent')"
-                :aria-describedby="errorFor('consent') ? 'sf-co-consent-err' : undefined"
-              >
-              <span>
-                I agree that {{ storeName }} charges my payment method {{ recurringText }} until I cancel.
-                <template v-for="plan in commitments" :key="plan.id">I can cancel the {{ plan.name }} after my {{ ordinal(plan.minOrders!) }} delivery. </template>
-                My payment method is saved for these charges.
-              </span>
-            </label>
-            <span v-if="errorFor('consent')" id="sf-co-consent-err" class="sf-field__error">{{ errorFor('consent') }}</span>
-            <!-- A new tab, so what is typed here stays. -->
-            <p v-if="subscriptionPolicy?.policyText || subscriptionPolicy?.termsLink" class="sf-co__terms">
-              {{ subscriptionPolicy.policyText }}
-              <a v-if="subscriptionPolicy.termsLink" :href="router.resolve(storefront.link(subscriptionPolicy.termsLink)).href" target="_blank" rel="noopener">
-                Subscription terms<span class="sf-co__hidden"> (opens in a new tab)</span>
-              </a>
-            </p>
-          </div>
+          <template v-if="onStep('payment')">
+            <div v-if="settings.payment.terms === 'required'" class="sf-co__consent" data-co-part="payment:terms">
+              <label class="sf-co__check sf-co__check--top">
+                <input
+                  id="sf-co-terms"
+                  v-model="termsAgreed"
+                  type="checkbox"
+                  :aria-invalid="!!errorFor('terms')"
+                  :aria-describedby="errorFor('terms') ? 'sf-co-terms-err' : undefined"
+                >
+                <span>
+                  I agree to the
+                  <a v-if="termsHref" :href="termsHref" target="_blank" rel="noopener">terms and conditions<span class="sf-co__hidden"> (opens in a new tab)</span></a>
+                  <template v-else>terms and conditions</template>
+                  of {{ storeName }}.
+                </span>
+              </label>
+              <span v-if="errorFor('terms')" id="sf-co-terms-err" class="sf-field__error">{{ errorFor('terms') }}</span>
+            </div>
 
-          <div v-if="message" class="sf-co__alert" role="alert">
-            <v-icon size="18">circle-alert</v-icon>
-            <span>{{ message }}</span>
-          </div>
+            <div v-if="recurring.length" class="sf-co__consent">
+              <label class="sf-co__check sf-co__check--top">
+                <input
+                  id="sf-co-consent"
+                  v-model="consent"
+                  type="checkbox"
+                  :aria-invalid="!!errorFor('consent')"
+                  :aria-describedby="errorFor('consent') ? 'sf-co-consent-err' : undefined"
+                >
+                <span>
+                  I agree that {{ storeName }} charges my payment method {{ recurringText }} until I cancel.
+                  <template v-for="plan in commitments" :key="plan.id">I can cancel the {{ plan.name }} after my {{ ordinal(plan.minOrders!) }} delivery. </template>
+                  My payment method is saved for these charges.
+                </span>
+              </label>
+              <span v-if="errorFor('consent')" id="sf-co-consent-err" class="sf-field__error">{{ errorFor('consent') }}</span>
+              <!-- A new tab, so what is typed here stays. -->
+              <p v-if="subscriptionPolicy?.policyText || subscriptionPolicy?.termsLink" class="sf-co__terms">
+                {{ subscriptionPolicy.policyText }}
+                <a v-if="subscriptionPolicy.termsLink" :href="router.resolve(storefront.link(subscriptionPolicy.termsLink)).href" target="_blank" rel="noopener">
+                  Subscription terms<span class="sf-co__hidden"> (opens in a new tab)</span>
+                </a>
+              </p>
+            </div>
 
-          <!-- A trade order below the store's minimum: said here, and the button places nothing. -->
-          <div v-if="shortfall" id="sf-co-min" class="sf-co__alert" role="alert" tabindex="-1">
-            <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
-            <span>{{ shortText }} <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor></span>
-          </div>
+            <div v-if="message" class="sf-co__alert" role="alert">
+              <v-icon size="18">circle-alert</v-icon>
+              <span>{{ message }}</span>
+            </div>
 
-          <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover the pay button (StorefrontChat). -->
-          <StorefrontPayButton
-            v-if="options.length"
-            ref="payButton"
-            data-sf-clear
-            :label="busy ? 'Processing…' : payButtonText(method, offer.payButton, total, formatMoney)"
-            :busy="busy"
-            :secured="method?.providerId === 'maropay'"
-          />
+            <!-- A trade order below the store's minimum: said here, and the button places nothing. -->
+            <div v-if="shortfall" id="sf-co-min" class="sf-co__alert" role="alert" tabindex="-1">
+              <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
+              <span>{{ shortText }} <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor></span>
+            </div>
+
+            <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover the pay button (StorefrontChat). -->
+            <StorefrontPayButton
+              v-if="options.length"
+              ref="payButton"
+              data-sf-clear
+              :label="busy ? 'Processing…' : payButtonText(method, offer.payButton, total, formatMoney)"
+              :busy="busy"
+              :secured="method?.providerId === 'maropay'"
+            />
+          </template>
           <p class="sr-only" role="status">{{ busy ? 'Processing your payment' : '' }}</p>
         </form>
 
-        <aside class="sf-co__summary" aria-labelledby="sf-co-summary">
+        <aside class="sf-co__summary" aria-labelledby="sf-co-summary" data-co-part="summary">
+          <StorefrontCheckoutLogo v-if="logoAt('summary')" :image="settings.header.logoImage" :alignment="settings.header.logoAlignment" />
           <div class="sf-co__summary-head">
             <h2 id="sf-co-summary" class="sf-co__summary-title">Order summary</h2>
             <StorefrontAnchor :href="editHref" class="sf-co__edit">{{ buyNow ? 'Edit' : 'Edit cart' }}</StorefrontAnchor>
           </div>
-          <ul class="sf-co__lines">
+          <ul v-if="settings.summary.lines" class="sf-co__lines">
             <li v-for="line in shownLines" :key="line.sku + (line.plan?.id ?? '')">
               <span class="sf-co__thumb" aria-hidden="true">
                 <img v-if="imageFor(line)" :src="imageFor(line)" alt="" class="sf-co__thumb-image">
@@ -839,7 +1188,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
           </ul>
           <dl class="sf-co__sums">
             <div><dt>Subtotal · {{ itemCount }} {{ itemCount === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(subtotal) }}</dd></div>
-            <div><dt>Shipping</dt><dd>Free</dd></div>
+            <div><dt>Shipping</dt><dd>{{ priceText(chosenDelivery) }}</dd></div>
             <div v-if="code.discount.value" class="sf-co__discount">
               <dt>Discount · {{ code.discount.value.code }}, {{ code.label.value }}</dt><dd>−{{ formatMoney(code.discount.value.amount) }}</dd>
             </div>
@@ -849,7 +1198,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             </div>
           </dl>
           <StorefrontDiscountCode
-            v-if="code.offered.value || code.applied.value"
+            v-if="settings.summary.discountCode && (code.offered.value || code.applied.value)"
             v-model:typed="code.typed.value"
             id-prefix="sf-co"
             class="sf-co__code"
@@ -994,10 +1343,10 @@ legend.sf-co__step-title {
   outline-offset: 2px;
 }
 
-.sf-co__choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.sf-co__methods {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .sf-co__choice {
@@ -1017,10 +1366,12 @@ legend.sf-co__step-title {
   font-size: 14px;
 }
 
-/* The one way a store without a counter delivers: said, not chosen. */
-.sf-co__choice--only {
-  margin: 0;
-  cursor: default;
+/* A method's price (or the store's free label), at the end of its row. */
+.sf-co__choice-price {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .sf-co__choice.is-selected {
@@ -1123,7 +1474,11 @@ legend.sf-co__step-title {
   gap: 16px;
   padding: 24px;
   border-radius: var(--sf-corner, 8px);
-  background: var(--sf-surface, #f7f7f5);
+  /* The checkout builder's summary colour and picture, when the merchant sets them. */
+  background-color: var(--sf-co-summary-bg, var(--sf-surface, #f7f7f5));
+  background-image: var(--sf-co-summary-image, none);
+  background-position: center;
+  background-size: cover;
 }
 
 /* A theme on the sections drawing sets its headings' weight and case (a serif at its
@@ -1365,6 +1720,202 @@ legend.sf-co__step-title {
   text-decoration: underline;
 }
 
+/* ── What the checkout builder adds ───────────────────────────────── */
+.sf-co__fields,
+.sf-co__addresses,
+.sf-co__options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sf-co__sub {
+  margin: 8px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sf-co__notes {
+  height: auto;
+  min-height: 88px;
+  padding-block: 12px;
+  resize: vertical;
+}
+
+/* A step's heading takes focus when the step opens; the ring is for the keyboard's own focus. */
+.sf-co__step-title:focus:not(:focus-visible),
+.sf-co__payment:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.sf-co__progress ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-co__progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.sf-co__progress li + li::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: var(--sf-input-border, #c9c9c9);
+}
+
+.sf-co__progress-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.sf-co__progress li:not(.is-done, .is-current) .sf-co__progress-step {
+  color: var(--sf-muted, #6b6b6b);
+}
+
+.sf-co__progress .is-current .sf-co__progress-step {
+  font-weight: 700;
+}
+
+button.sf-co__progress-step {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-co__progress-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sf-co__progress .is-current .sf-co__progress-num {
+  border-color: var(--sf-brand, #121011);
+  background: var(--sf-brand, #121011);
+  color: var(--sf-bg, #ffffff);
+}
+
+.sf-co__review {
+  margin: 0;
+  border: 1px solid var(--sf-input-border, #c9c9c9);
+  border-radius: var(--sf-corner, 8px);
+}
+
+.sf-co__review > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.sf-co__review > div + div {
+  border-top: 1px solid var(--sf-input-border, #c9c9c9);
+}
+
+.sf-co__review dt {
+  color: var(--sf-muted, #6b6b6b);
+}
+
+.sf-co__review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sf-co__review-change {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-co__review-change:focus-visible,
+button.sf-co__progress-step:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
+}
+
+/* The checkout's own look from its builder (checkoutLookVars): headings, secondary buttons and links. */
+.sf-co__step-title,
+.sf-co__summary-title,
+.sf-co__express-title,
+.sf-co__sub {
+  color: var(--sf-co-heading-color, inherit);
+}
+
+.sf-co :deep(.sf-button--secondary) {
+  border-color: var(--sf-co-secondary-border, currentColor);
+  background: var(--sf-co-secondary-bg, transparent);
+  color: var(--sf-co-secondary-ink, var(--sf-text, #121011)) !important;
+}
+
+/* The terms link reads as a link, as the subscription terms' does. */
+.sf-co__consent a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+.sf-co__edit,
+.sf-co__signin-btn,
+.sf-co__review-change,
+button.sf-co__progress-step,
+.sf-co__consent a,
+.sf-co__none-note a {
+  color: var(--sf-co-link, inherit);
+}
+
+/* The checkout builder's preview: the layer the merchant picked, outlined and named. */
+:global(.sf-co-lit) {
+  position: relative;
+  outline: 2px solid var(--accent-default, #0071a8) !important;
+  outline-offset: 4px;
+}
+
+:global(.sf-co-lit::before) {
+  content: attr(data-co-label);
+  position: absolute;
+  top: -30px;
+  left: -6px;
+  z-index: 5;
+  padding: 2px 8px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent-default, #0071a8);
+  color: var(--accent-on, #ffffff);
+  font: 600 12px/18px Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* ── The sections drawing ─────────────────────────────────────────
    The store's own measure, so the form lines up with the logo and every other page;
    headings in the theme's heading type; the payment options, the card form and the
@@ -1451,9 +2002,16 @@ legend.sf-co__step-title {
     order: -1;
   }
 
-  .sf-co__choices,
   .sf-co__grid {
     grid-template-columns: 1fr;
+  }
+
+  .sf-co__review > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sf-co__review dt {
+    grid-column: 1 / -1;
   }
 }
 </style>

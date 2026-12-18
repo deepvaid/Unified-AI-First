@@ -13,6 +13,7 @@ import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { useStoreContentStore } from '@/stores/useStoreContent'
 import { useStoreLaunchStore } from '@/stores/useStoreLaunch'
+import { useCheckoutSettingsStore } from './useCheckoutSettings'
 import { useStoreNavigationStore } from '@/stores/useStoreNavigation'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { useStorefrontStore } from '@/stores/useStorefront'
@@ -116,7 +117,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     return true
   }
 
-  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, its theme without drafts, and its launch checklist with nothing marked done. */
+  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, its theme without drafts, its launch checklist with nothing marked done, and its checkout as it was before the checkout builder. */
   function restoreHistory(channelId: string): void {
     useSalesChannelsStore().restoreDemoHistory(channelId)
     useStoreThemesStore().restoreDemoHistory(channelId)
@@ -126,6 +127,8 @@ export const useDemoStores = defineStore('demoStores', () => {
     useCampaignsStore().restoreDemoHistory(channelId)
     // The launch checklist starts again: nothing is marked done by hand.
     useStoreLaunchStore().forget(channelId)
+    // The checkout is the usual one again: nothing the checkout builder set, published or not.
+    useCheckoutSettingsStore().forget(channelId)
   }
 
   /**

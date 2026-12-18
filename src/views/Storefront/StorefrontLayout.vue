@@ -24,6 +24,7 @@ import { storefrontProducts } from './storefrontCatalog'
 import type { SizedProduct } from '@/storefront/sizeCharts'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
+import { checkoutLookVars } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
@@ -31,6 +32,7 @@ import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
 import StorefrontHeader from './StorefrontHeader.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
+import { useCheckoutSettings } from './storefrontCheckoutSettings'
 import { storefrontTrade } from './storefrontTrade'
 import { announce } from './storefrontAnnouncer'
 
@@ -163,7 +165,14 @@ const chatbot = computed(() => {
   return linked?.status === 'Active' ? linked : undefined
 })
 // The theme's variables, and its form controls' when it draws its own (storefrontControlVars).
-const themeVars = computed(() => ({ ...storefrontThemeVars(theme.value?.styles), ...storefrontControlVars(theme.value?.styles) }))
+// On the checkout, the look the store's checkout builder gives it (its Background layer) goes
+// over the theme's: only what the merchant set there, so the rest stays the theme's.
+const { settings: checkoutSettings } = useCheckoutSettings(channelId)
+const themeVars = computed(() => ({
+  ...storefrontThemeVars(theme.value?.styles),
+  ...storefrontControlVars(theme.value?.styles),
+  ...(minimal.value ? checkoutLookVars(checkoutSettings.value.look) : {}),
+}))
 </script>
 
 <template>
@@ -213,6 +222,10 @@ const themeVars = computed(() => ({ ...storefrontThemeVars(theme.value?.styles),
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* The checkout's background picture, when its builder sets one. */
+  background-image: var(--sf-co-page-image, none);
+  background-position: center;
+  background-size: cover;
 }
 
 .storefront a {
