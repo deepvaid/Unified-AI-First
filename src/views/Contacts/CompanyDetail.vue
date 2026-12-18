@@ -249,7 +249,7 @@ const history = computed(() => {
             <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
-            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="'#' + bill.orderId + ' · Due ' + bill.due">
+            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + ' · Due ' + bill.due">
             <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
             <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : 'Record payment' }}</v-btn></template>
           </MpListRow>

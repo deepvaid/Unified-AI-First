@@ -325,8 +325,9 @@ const card = ref<CardInput>({ number: '4242 4242 4242 4242', expiry: '12 / 30', 
 const options = computed<ShopperMethod[]>(() => offer.value.methods)
 
 const methodId = ref<string | null>(null)
-watch(() => options.value.map((m) => m.id).join(), () => {
-  if (!options.value.some((m) => m.id === methodId.value)) methodId.value = offer.value.defaultMethodId ?? options.value[0]?.id ?? null
+watch(() => options.value.map((m) => m.id + m.disabled).join(), () => {
+  const eligible = options.value.filter(m => !m.disabled)
+  if (!eligible.some(m => m.id === methodId.value)) methodId.value = eligible.find(m => m.id === offer.value.defaultMethodId)?.id ?? eligible[0]?.id ?? null
 }, { immediate: true })
 const method = computed<ShopperMethod | null>(() => options.value.find((m) => m.id === methodId.value) ?? null)
 const isCard = computed(() => method.value?.category === 'cards')
@@ -455,7 +456,12 @@ async function pay(chosen: ShopperMethod): Promise<void> {
   if (shortfall.value) return
   busy.value = true
   await delay(700)
-  const started = maropay.startCheckout({
+  if (chosen.disabled || !options.value.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
+    busy.value = false
+    problem.value = 'Review your payment options and try again.'
+    return refocusPay()
+  }
+  const input = {
     channelId: channelId.value,
     methodId: chosen.id,
     flow: flowForMethod(chosen, card.value.number),
@@ -465,8 +471,16 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     cardLabel: chosen.category === 'cards' ? cardLabel(card.value.number) : null,
     // The same flag the offer was made with, so the page and the adapter agree on bank transfer.
     tradeBankTransfer: storefront.trade.bankTransfer.value,
-    ...(buyer.value ? { trade: true as const, poNumber: poNumber.value } : {}),
-  })
+    ...(buyer.value ? { trade: true as const, companyId: buyer.value.companyId, poNumber: poNumber.value } : {}),
+  }
+  if (chosen.id === 'on_account') {
+    const result = await maropay.placeOnAccount(input)
+    if (result.ok) await router.replace({ query: { ...route.query, session: result.value.session.id } })
+    else problem.value = result.error.message
+    busy.value = false
+    return refocusPay()
+  }
+  const started = maropay.startCheckout(input)
   if (!started.ok) {
     busy.value = false
     problem.value = started.error.message

@@ -184,7 +184,9 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const current = invoiceFor(invoice.channelId, invoice.orderId)
     if (!current || current.receipt || !validReceipt(current, receipt, today())) return false
     current.receipt = { ...receipt }
-    return true
+    if (keptCompanies.save(invoice.channelId)) return true
+    delete current.receipt
+    return false
   }
 
   const seededCompanies = (channelId: string) => historyFor(channelId, today())?.tradeCompanies ?? emptyRecords()
@@ -439,6 +441,17 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, pendingCount,
     records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor,
     addUser, removeUser, appoint, addShop, setTerms, recordPayment,
+    refreshTrade(id: string) {
+      keptApplications.refresh(id)
+      keptCompanies.refresh(id)
+    },
+    reconcileInvoice(bill: Invoice) {
+      const data = records.value[bill.channelId]
+      if (!data) return
+      const current = invoiceFor(bill.channelId, bill.orderId)
+      if (!current) data.invoices.push({ ...bill })
+      else if (!current.receipt && bill.receipt) current.receipt = { ...bill.receipt }
+    },
     companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,
     submit, reply, withdraw, approve, reject, requestInfo, reopen, revoke, assign, addNote,
     attachDemo, reseedDemo, restoreDemoHistory,

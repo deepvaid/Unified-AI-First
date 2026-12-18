@@ -594,6 +594,7 @@ export interface CheckoutOrderInput {
   renewalOf?: string
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
   trade?: true
+  companyId?: string
   /** The trade buyer's own purchase order number. */
   poNumber?: string
   customer: CheckoutCustomer
@@ -1649,6 +1650,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
       notes: null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
+      ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
       // An approved trade buyer's order is findable by its tag too.
       tags: [...(subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : []), ...(input.trade ? [TRADE_ORDER_TAG] : [])],
       salesChannel: input.salesChannel ?? 'Online Store',
@@ -2043,6 +2045,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
     // order, tagged Wholesale when it is for one of the store's approved trade buyers.
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
+    const buyer = store && trade.buyerFor(store.id, draft.email)
     const order: Order = {
       id: orderId,
       orderNumber: `#${orderNumber}`,
@@ -2071,7 +2074,8 @@ export const useCommerceStore = defineStore('commerce', () => {
         discountPct: 0,
       })),
       notes: draft.notes || null,
-      tags: store && useTradeAccountsStore().buyerFor(store.id, draft.email) ? [TRADE_ORDER_TAG] : [],
+      ...(buyer ? { companyId: buyer.companyId } : {}),
+      tags: buyer ? [TRADE_ORDER_TAG] : [],
       salesChannel: draft.salesChannel,
       currency: 'USD',
       region: address.region || '—',

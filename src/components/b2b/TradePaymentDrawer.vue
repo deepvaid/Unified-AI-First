@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
 import { formatMoney } from '@/maropay/money'
@@ -10,6 +11,7 @@ import MpAlert from '@/components/MpAlert.vue'
 
 const selected = defineModel<Invoice | undefined>()
 const trade = useTradeAccountsStore()
+const maropay = useMaropayStore()
 const invoice = computed(() => selected.value && trade.invoiceFor(selected.value.channelId, selected.value.orderId))
 const today = () => localDateKey(Date.now())
 const receipt = ref<Receipt>({ date: today(), method: 'Bank transfer' })
@@ -24,7 +26,7 @@ async function save() {
     error.value = 'Choose a payment date between the issue date and today.'
     return
   }
-  if (!trade.recordPayment(bill, receipt.value)) error.value = 'The payment could not be saved. Check the invoice and try again.'
+  if (!await maropay.recordInvoicePayment(bill, { ...receipt.value })) error.value = 'The payment could not be saved. Check the invoice and try again.'
 }
 </script>
 
@@ -34,7 +36,7 @@ async function save() {
     <MpFormGrid v-if="invoice">
       <dl class="mp-label-value mp-label-value--inline">
         <div><dt>Company</dt><dd>{{ trade.companyById(invoice.companyId)?.name }}</dd></div>
-        <div><dt>Order</dt><dd>#{{ invoice.orderId }}</dd></div>
+        <div><dt>Order</dt><dd>{{ invoice.orderNumber ?? '#' + invoice.orderId }}</dd></div>
         <div><dt>Amount</dt><dd>{{ formatMoney(invoice.amount) }}</dd></div>
         <div><dt>Due</dt><dd>{{ invoice.due }} · {{ termsLabels[invoice.terms] }}</dd></div>
       </dl>

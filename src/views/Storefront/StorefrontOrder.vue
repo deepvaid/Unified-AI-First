@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { invoiceStatus } from '@/b2b/invoices'
+import { localDateKey as invoiceDay } from '@/maropay/model'
+
 import { computed, inject, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { reorderLines } from '@/b2b/ordering'
@@ -40,6 +44,8 @@ const chatbots = useChatbotStore()
 const channelId = computed(() => storefront.channel.value.id)
 const email = computed(() => shopper.emailFor(channelId.value))
 const number = computed(() => orderParam(String(route.params.number ?? '')))
+const tradeAccounts = useTradeAccountsStore()
+const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
 const order = computed(() => orderOfShopper(commerce.orders, channelId.value, email.value, number.value))
 const status = computed(() => (order.value ? shopperOrderStatus(order.value) : null))
 const sums = computed(() => (order.value ? orderSums(order.value) : null))
@@ -166,6 +172,7 @@ async function signedIn(): Promise<void> {
       <header class="sf-ord__head">
         <div>
           <h1 id="sf-ord-title" class="sf-ord__title" tabindex="-1">Order {{ order.orderNumber }}</h1>
+          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoice.due }}</p>
           <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}<template v-if="order.poNumber"> · PO number {{ order.poNumber }}</template></p>
         </div>
         <div class="sf-ord__head-side">

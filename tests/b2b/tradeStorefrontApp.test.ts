@@ -258,6 +258,8 @@ test('an approved buyer’s order: paid by bank transfer, tagged Wholesale with 
   assert.equal(order.poNumber, 'PO-48213')
   assert.equal(order.customer.email, VITAHEAL_TRADE_BUYER_EMAIL, 'the buyer’s own order, not the sample shopper’s')
   assert.equal(order.channelId, VH)
+  assert.equal(order.companyId, buyer.companyId)
+  assert.equal(app.trade.invoiceFor(VH, orderId), undefined)
   assert.equal(order.paymentMethod, 'Bank transfer')
   assert.equal(order.paymentStatus, 'Pending')
 
@@ -425,4 +427,45 @@ test('Hallonvik’s approved buyer orders by the case: every tub and case in qui
   assert.deepEqual([trade.pricesShown.value, trade.bankTransfer.value], [false, false])
   assert.equal(storefrontOffer(app.maropay.state, HV, mixed, { tradeBankTransfer: trade.bankTransfer.value }).methods.some((m) => m.id === 'bank_deposit'), false)
   await settle()
+})
+
+test('two tabs compete for shop credit, one bill survives reload and one payment restores the credit', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const buyer = app.trade.buyerFor(channelId, 'luis.salgado@example.com')!
+  const input = {
+    channelId, methodId: 'on_account', flow: 'manual' as const, amount: money(500000, 'USD'), trade: true as const,
+    customer: { name: buyer.name, email: buyer.email }, companyId: buyer.companyId, poNumber: 'DUB-500',
+    lineItems: [{ product: 'Brake pads', sku: 'BP', qty: 100, price: '50.00', productId: 101 }],
+  }
+  assert.equal(app.maropay.startCheckout({ ...input, amount: money(500001, 'USD') }).ok, false)
+  const first = app.maropay.startCheckout(input)
+  assert.ok(first.ok)
+  app.trade.setTerms(buyer.company, { creditLimit: 5000, paymentTerms: 'net15' })
+  assert.equal(app.maropay.confirmCheckout(first.value.id).ok, false)
+  await settle()
+  const second = openTab()
+  const [one, two] = await Promise.all([app.maropay.placeOnAccount(input), second.maropay.placeOnAccount(input)])
+  assert.ok(one.ok)
+  assert.equal(two.ok, false)
+  const { session, payment } = one.value
+  const bill = session.invoice!
+  assert.equal(bill.number, 'INV-1004')
+  assert.equal(bill.terms, 'net15')
+  assert.equal(payment!.expectedResolutionAt, null)
+  assert.equal(app.commerce.getOrderById(bill.orderId)?.companyId, buyer.companyId)
+  assert.equal(app.maropay.confirmCheckout(session.id).ok, true)
+  assert.equal(app.trade.creditFor(buyer.company).available.amount, 0)
+  await settle()
+  const merchant = openTab()
+  const receipt = { method: 'Cheque' as const, date: bill.issued }
+  assert.equal(await merchant.maropay.recordInvoicePayment(bill, receipt), true)
+  assert.equal(await second.maropay.recordInvoicePayment(bill, receipt), false)
+  await settle()
+  const fresh = openTab()
+  assert.equal(fresh.trade.invoicesFor(buyer.company).length, 2)
+  assert.deepEqual(fresh.trade.invoiceFor(channelId, bill.orderId)?.receipt, receipt)
+  assert.equal(fresh.trade.creditFor(buyer.company).available.amount, 500000)
+  assert.equal(fresh.commerce.getOrderById(bill.orderId)?.paymentStatus, 'Paid')
 })

@@ -746,6 +746,9 @@ export interface CheckoutSession {
   renewalOf?: string
   /** An approved trade buyer placed it. Kept here because the order is rebuilt from the session after a reload. */
   trade?: true
+  companyId?: string
+  accountTerms?: import('../b2b/invoices.ts').NetTerms
+  invoice?: import('../b2b/invoices.ts').Invoice
   /** The trade buyer's own purchase order number. */
   poNumber?: string
   createdAt: string

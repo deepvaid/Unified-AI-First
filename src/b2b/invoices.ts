@@ -18,6 +18,7 @@ export interface Invoice {
   channelId: string
   companyId: string
   orderId: number
+  orderNumber?: string
   number: string
   amount: Money
   issued: string

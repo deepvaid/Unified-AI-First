@@ -36,7 +36,7 @@ const tabs = computed(() => ['All', 'Open', 'Overdue', 'Paid'].map(key => ({
   key, label: key, count: rows.value.filter(i => key === 'All' || i.status === key).length,
 })))
 const filtered = computed(() => rows.value.filter(i => (active.value === 'All' || i.status === active.value)
-  && [i.number, i.company, i.store, '#' + i.orderId, i.po].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())))
+  && [i.number, i.company, i.store, i.orderNumber ?? '#' + i.orderId, i.po].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())))
 </script>
 
 <template>
@@ -54,7 +54,7 @@ const filtered = computed(() => rows.value.filter(i => (active.value === 'All' |
           <span class="d-block text-caption">{{ item.store }}</span>
         </template>
         <template #item.orderId="{ item }">
-          <RouterLink class="mp-link" :to="{ name: 'OrderDetail', params: { accountId, orderId: item.orderId } }">#{{ item.orderId }}</RouterLink>
+          <RouterLink class="mp-link" :to="{ name: 'OrderDetail', params: { accountId, orderId: item.orderId } }">{{ item.orderNumber ?? '#' + item.orderId }}</RouterLink>
         </template>
         <template #item.po="{ item }">{{ item.po || '—' }}</template>
         <template #item.amount.amount="{ item }">{{ formatMoney(item.amount) }}</template>

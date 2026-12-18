@@ -1,3 +1,5 @@
+import { termsLabels, canCharge, type companyCredit } from '../b2b/invoices.ts'
+import { subtract } from './money.ts'
 /**
  * What a shopper sees of a store's payment setup — the one derivation behind the
  * storefront's product page, cart, footer and checkout. A store offers every
@@ -53,6 +55,7 @@ export interface ShopperMethod {
   instructions: string | null
   /** Offered to an approved trade buyer alone (`tradeBankTransfer`), by none of the store's own providers. */
   tradeOnly?: true
+  disabled?: boolean
 }
 
 export type ShopperMethodBase = Omit<ShopperMethod, 'caption'>
@@ -94,6 +97,8 @@ export interface StorefrontOfferOptions {
    * connects nothing for it, and no other shopper is offered it.
    */
   tradeBankTransfer?: boolean
+  tradeCredit?: ReturnType<typeof companyCredit>
+  companyName?: string
 }
 
 function fraction(amount: Money, parts: number): Money {
@@ -180,6 +185,14 @@ export function resolveShopperMethods(state: MaropayAccountState, channelId: str
       tradeOnly: true,
     })
   }
+  const credit = options.tradeCredit
+  if (credit && credit.paymentTerms !== 'none') {
+    candidates.push({
+      id: 'on_account', providerId: 'bank_deposit', providerLabel: 'Company credit', category: 'manual',
+      label: 'Pay on account (' + termsLabels[credit.paymentTerms] + ')', redirects: false, delayed: false,
+      description: 'The invoice will appear on your order.', instructions: null, tradeOnly: true,
+    })
+  }
   // The lineup orders providers; inside a provider's slot the binding's method order applies
   // (Maropay's "Order at checkout"), then the ladder, then the catalogue.
   const lineup = lineupFor(setup, { maropay: maropayOn, processor })
@@ -219,7 +232,18 @@ export function orderedCheckoutMethods(state: MaropayAccountState, binding: Stor
 /** `amount` drives the instalment figures: the product price on a product page, the cart total at checkout. */
 export function storefrontOffer(state: MaropayAccountState, channelId: string, amount: Money, options: StorefrontOfferOptions = {}): StorefrontOffer {
   const binding = bindingOf(state, channelId)
-  const methods = resolveShopperMethods(state, channelId, options).map((m) => ({ ...m, caption: caption(m, amount, options.format ?? formatMoney) }))
+  const methods = resolveShopperMethods(state, channelId, options).map((m) => {
+    const format = options.format ?? formatMoney
+    const credit = options.tradeCredit
+    if (m.id !== 'on_account' || !credit) return { ...m, caption: caption(m, amount, format) }
+    const disabled = !canCharge(credit, amount)
+    const company = options.companyName ?? 'Company'
+    const available = format(credit.available)
+    const note = amount.currency !== credit.available.currency ? 'Use another method for this currency.'
+      : disabled ? 'This order is ' + format(subtract(amount, credit.available)) + ' over your available credit of ' + available
+        + '. Use another payment method or ask the store to raise your limit.' : available + ' available credit'
+    return { ...m, disabled, caption: company + ' · ' + note }
+  })
   const cardsVia = methods.find((m) => m.id === 'card')?.providerId ?? null
   const checkout = binding?.checkout ?? defaultCheckoutSettings()
   const preferred = binding?.defaultMethodId ?? null
