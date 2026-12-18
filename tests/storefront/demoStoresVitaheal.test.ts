@@ -154,6 +154,8 @@ test('the home channel is the seeded one plus where it came from, and its market
   // The US checkout, and the order keeps the address typed there.
   assert.equal(home.checkout.shopper.country, 'United States')
   assert.equal(home.checkout.keepsAddress, true)
+  // Its pages say shipping is free on every order, so its checkout has no paid express delivery.
+  assert.equal(home.checkout.expressDelivery, false)
   assert.equal(blueprint.photoDir, fixture.photoDir)
   const { revenue, themeName, business } = blueprint.admin
   assert.deepEqual(json({ revenue, themeName, business }), fixture.admin)

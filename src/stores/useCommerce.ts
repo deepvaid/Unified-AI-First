@@ -566,7 +566,7 @@ export interface Order {
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta
   tenders?: OrderTender[]
-  /** The buyer's own purchase order number, on an order an approved trade buyer placed (tagged Wholesale). */
+  /** The buyer's own purchase order number: an approved trade buyer's (the order is tagged Wholesale), or any shopper's where the store's checkout asks for one. */
   poNumber?: string
   companyId?: string
 }
@@ -595,8 +595,10 @@ export interface CheckoutOrderInput {
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
   trade?: true
   companyId?: string
-  /** The trade buyer's own purchase order number. */
+  /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What the shopper asked of the delivery at checkout (signature, instructions): the order's notes. */
+  notes?: string
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -1648,7 +1650,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       date: input.date,
       // A line bought with a campaign's code keeps the code and what it took off.
       lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
-      notes: null,
+      notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
       ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
       // An approved trade buyer's order is findable by its tag too.

@@ -69,7 +69,7 @@ export const HALLONVIK_BLUEPRINT: DemoStoreBlueprint = {
       sizeCharts: [],
       // Delivery only, to the US and Canada from the US warehouse: every other country buys from
       // the export team. The order keeps the address typed at checkout.
-      checkout: { ...checkoutProfile(currency), countries: ['United States', 'Canada'], keepsAddress: true, pickup: false },
+      checkout: { ...checkoutProfile(currency), countries: ['United States', 'Canada'], keepsAddress: true, pickup: false, expressDelivery: false },
       // The catalogue prices are the trade prices, so no price list takes anything off them.
       trade: { settings: copySettings(HALLONVIK_TRADE_SETTINGS), priceLists: [] },
     }

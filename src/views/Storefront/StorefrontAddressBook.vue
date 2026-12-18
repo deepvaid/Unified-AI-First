@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import {
-  PAGE_SIZE, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
+  PAGE_SIZE, SEARCH_FROM, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
   countText, firstChoice, highlightParts, pickerMode,
 } from '@/storefront/addressBook'
 import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
@@ -12,12 +12,14 @@ import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 // trade buyer's, or a shopper's.
 // Billing belongs to the account: it is prefilled and never copied from the delivery
 // address. Delivery belongs to the order: the billing address, or another one from
-// the buyer's address book. With SEARCH_FROM or more saved addresses only the chosen
-// one shows, and Change opens a search (a full-screen sheet on a phone). Addresses in
-// a country the store doesn't deliver to or bill say why and can't be chosen.
+// the buyer's address book. With SEARCH_FROM or more saved addresses (or the number the
+// store's checkout builder sets) only the chosen one shows, and Change opens a search (a
+// full-screen sheet on a phone). Addresses in a country the store doesn't deliver to or
+// bill say why and can't be chosen. The builder also says whether recently used addresses
+// come after the default, and whether a new address is saved unless unticked.
 // P4-8 — out of system on purpose: see StorefrontLayout.vue.
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   channelId: string
   /** Whose address book it is. */
   owner: AddressBookOwner
@@ -27,7 +29,13 @@ const props = defineProps<{
   pickup?: boolean
   /** Checkout's message for the delivery choice, after a press of Pay. */
   error?: string | null
-}>()
+  /** The store's checkout builder (Addresses block): from how many saved addresses a search shows. */
+  searchFrom?: number
+  /** Recently used addresses after the default, before the rest A–Z. */
+  recentFirst?: boolean
+  /** "Save to my address book" starts ticked on a new address. */
+  saveNew?: boolean
+}>(), { error: null, searchFrom: SEARCH_FROM, recentFirst: true, saveNew: true })
 
 /** Where the order goes; null while none is chosen. */
 const shipTo = defineModel<SavedAddress | null>('shipTo', { default: null })
@@ -39,7 +47,7 @@ const editing = defineModel<boolean>('editing', { default: false })
 const books = useAddressBookStore()
 const book = computed(() => books.deliveryBook(props.channelId, props.owner, props.countries))
 const billing = computed(() => books.billingAddresses(props.channelId, props.owner, props.countries))
-const mode = computed(() => pickerMode(book.value.length))
+const mode = computed(() => pickerMode(book.value.length, props.searchFrom))
 const deliverable = (a: SavedAddress): boolean => !cannotDeliver(a, props.countries)
 /** The store's countries, and any other a saved address is in, so a new address can be put there and be told why not. */
 const formCountries = computed(() => [...new Set([...props.countries, ...book.value.map((a) => a.country)])])
@@ -68,7 +76,7 @@ const open = ref(false)
 const query = ref('')
 const shown = ref(PAGE_SIZE)
 const active = ref(-1)
-const groups = computed(() => addressGroups(book.value, query.value))
+const groups = computed(() => addressGroups(book.value, query.value, props.recentFirst))
 const matches = computed(() => groups.value.reduce((n, g) => n + g.addresses.length, 0))
 /** The groups as drawn: at most `shown` addresses in all. */
 const visible = computed(() => {
@@ -141,7 +149,7 @@ interface Draft extends AddressInput {
   editId?: string
   save: boolean
 }
-const blank = (): Draft => ({ name: '', company: '', line1: '', city: '', region: '', postalCode: '', country: props.countries[0] ?? 'United States', save: true })
+const blank = (): Draft => ({ name: '', company: '', line1: '', city: '', region: '', postalCode: '', country: props.countries[0] ?? 'United States', save: props.saveNew })
 const draft = ref<Draft | null>(null)
 const draftTried = ref(false)
 const draftErrors = computed(() => (draft.value && draftTried.value ? addressErrors(draft.value, props.countries) : {}))

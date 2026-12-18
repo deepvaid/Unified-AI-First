@@ -142,8 +142,17 @@ function confirmRemove(): void {
     <MaropayActingRoleBanner :role="maropay.actingRole" :store-names="assignedStoreNames" @reset="maropay.setActingRole('owner')" />
 
     <MpPageHeader title="Payments" :subtitle="`How ${storeName} takes payments at checkout`">
-      <template v-if="binding" #actions>
-        <v-btn variant="text" class="text-none" prepend-icon="wallet" :to="routeFor(storePaymentsTarget(channelId))">Open in Maropay</v-btn>
+      <template v-if="binding || channel?.type === 'web_store'" #actions>
+        <v-btn v-if="binding" variant="text" class="text-none" prepend-icon="wallet" :to="routeFor(storePaymentsTarget(channelId))">Open in Maropay</v-btn>
+        <!-- UAT keeps its checkout builder on the store's Payments page too. -->
+        <v-btn
+          v-if="channel?.type === 'web_store'"
+          variant="outlined"
+          prepend-icon="layout-template"
+          :to="{ name: 'StoreCheckoutBuilder', params: { accountId, channelId } }"
+        >
+          Checkout builder
+        </v-btn>
       </template>
     </MpPageHeader>
 

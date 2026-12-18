@@ -27,6 +27,13 @@ test('the picker follows the size of the book: a form, a few choices, then a sea
   assert.equal(pickerMode(240), 'search')
 })
 
+test('a store can start the search sooner or later (its checkout builder’s Addresses block)', () => {
+  assert.equal(pickerMode(3, 3), 'search')
+  assert.equal(pickerMode(2, 3), 'cards')
+  assert.equal(pickerMode(19, 20), 'cards')
+  assert.equal(pickerMode(0, 3), 'form')
+})
+
 test('an address reads as company or name, then one line without the home country', () => {
   const a = at('1', { company: 'Buckeye Plumbing', name: 'Yard' })
   assert.equal(addressTitle(a), 'Buckeye Plumbing')
@@ -56,6 +63,9 @@ test('before a search: default, then the most recent, then the rest A–Z', () =
   const groups = addressGroups(book)
   assert.deepEqual(groups.map((g) => g.title), ['Default', 'Recent', 'All addresses A–Z'])
   assert.deepEqual(groups.map((g) => g.addresses.map((a) => a.id)), [['d'], ['new', 'old'], ['a', 'z']])
+  const plain = addressGroups(book, '', false)
+  assert.deepEqual(plain.map((g) => g.title), ['Default', 'All addresses A–Z'], 'a store that lists them A–Z has no Recent group')
+  assert.deepEqual(plain.map((g) => g.addresses.map((a) => a.id)), [['d'], ['a', 'new', 'old', 'z']])
 })
 
 test('Recent holds at most five; the rest go to A–Z', () => {

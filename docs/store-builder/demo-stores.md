@@ -514,6 +514,7 @@ writes nothing and keeps following its seed.
 | `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, who can see prices and order (`access`; settings saved without it read as everyone), default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
 | `trade-applications.v2` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them, the name, type and size of each document sent (never the file), and the company an approval put the buyer in. Companies are read from these, so they have no slot of their own. Applications saved as `v1` are not read again. | Kept | Back as seeded |
 | `launch.v1` | [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts) | A created store's launch steps marked done by hand: `["shipping", "taxes"]`. | Kept | Removed |
+| `checkout.v1` | [useCheckoutSettings.ts](../../src/stores/useCheckoutSettings.ts) | The checkout builder's settings: what shoppers get (`published`), the merchant's unpublished `draft`, and `publishedAt`. Absent: the usual checkout. | Kept | Removed |
 
 Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
 blog settings ([useStoreContent.ts](../../src/stores/useStoreContent.ts)), menus
