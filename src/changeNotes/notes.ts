@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trade-company-tour',
+    date: '2026-12-18',
+    title: 'Follow a company order from approval to payment',
+    body: 'Try the Torqline tour as the merchant, Northside’s company admin and a shop buyer. See what happens when a purchase exceeds a shop’s limit, then find the PO and settle the invoice.',
+    area: 'Storefront',
+    to: { name: 'CompanyDetail', params: { id: 'co-ta-4004' }, query: { tour: 'company' } },
+  },
+  {
     id: 'trade-company-admin-credit',
     date: '2026-12-18',
     title: 'Manage buyers and credit by location',

@@ -112,7 +112,34 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }
 
+  function companyPersona(admin: boolean, checkout = false) {
+    const trade = useTradeAccountsStore()
+    const id = channelId()
+    const parent = trade.companyById('co-ta-4004')
+    const dublin = trade.companyById('co-ta-4004-43017')
+    const buyers = dublin ? trade.members(dublin).filter(b => !b.isCompanyAdmin) : []
+    const person = admin ? parent && trade.adminFor(parent)
+      : buyers.find(b => b.email === 'sam.patel@example.com') ?? buyers.find(b => b.email === 'luis.salgado@example.com') ?? buyers[0]
+    const shopper = useStorefrontShopperStore()
+    if (!person) {
+      shopper.signOut(id)
+      note.value = admin ? 'Appoint an admin on Northside’s company page first.' : 'Add a buyer at Northside Dublin first.'
+      return
+    }
+    if (shopper.emailFor(id) !== person.email) shopper.signIn(id, person.email)
+    note.value = person.name + ' · ' + person.company.name
+    if (!checkout || useStorefrontCartStore().linesFor(id).length) return
+    const row = quickOrderRows(storefrontProducts(useCommerceStore().products, id)).find(r => r.inStock)
+    if (row) {
+      useStorefrontCartStore().add(id, row.product, 10, row.variant ? { variant: row.variant } : undefined)
+      note.value += ' · Added 10 items to an empty cart.'
+    }
+  }
+
   const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
+    companyAdmin: () => companyPersona(true),
+    shopBuyer: () => companyPersona(false),
+    shopCheckout: () => companyPersona(false, true),
     // Back from a later step: the account the tour signed in has no form to fill, so it is signed out again.
     signOutTourBuyer() {
       const shopper = useStorefrontShopperStore()
@@ -153,6 +180,16 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   // ── Resolvers: a step whose page is a record picked now ────────────
 
   const RESOLVERS: Record<TourResolver, () => RouteLocationRaw | null> = {
+    companyInvoice() {
+      const trade = useTradeAccountsStore()
+      const placed = useCommerceStore().orders.filter(o => o.channelId === channelId() && o.companyId === 'co-ta-4004-43017'
+        && o.paymentId && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
+      const order = placed.find(o => o.poNumber === 'DUB-1048') ?? placed[0]
+      const invoice = trade.invoiceFor(channelId(), order?.id ?? 64003)
+      if (!invoice) return null
+      note.value = (order ? 'Dublin' : 'Westerville sample') + ' · ' + invoice.number + (invoice.receipt ? ' · Already paid' : '')
+      return { name: 'OrderDetail', params: { accountId: accountId(), orderId: invoice.orderId } }
+    },
     tradeApplication() {
       const apps = useTradeAccountsStore().applicationsFor(channelId())
       const mine = ownApplication()

@@ -9,7 +9,7 @@
 /** What the tab keeps (sessionStorage): the tour it was offered, and where it is in it. */
 export const TOUR_KEY = 'mp_demo_tour'
 
-export type TourId = 'b2b' | 'profit' | 'marketplaces' | 'subscriptions'
+export type TourId = 'company' | 'b2b' | 'profit' | 'marketplaces' | 'subscriptions'
 
 /** The page a step opens: a route by its name. The app adds the account, and the tour's store on a Storefront step. */
 export interface TourPlace {
@@ -23,6 +23,7 @@ export interface TourPlace {
  * (src/stores/useDemoTour.ts has each one). The card says what was done.
  */
 export type TourSetup =
+  | 'companyAdmin' | 'shopBuyer' | 'shopCheckout'
   /** The buyer the tour signed in is signed out again, so the application form shows. */
   | 'signOutTourBuyer'
   /** The visitor is an approved trade buyer on the store; the card says who only when the tour signed them in. */
@@ -42,6 +43,7 @@ export type TourSetup =
 
 /** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
 export type TourResolver =
+  | 'companyInvoice'
   /** The application the visitor sent from this tab, else the first one still waiting. */
   | 'tradeApplication'
   /** The first product the store sells. */
@@ -299,7 +301,99 @@ export const SUBSCRIPTIONS_TOUR: Tour = {
   },
 }
 
-const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR, profit: PROFIT_TOUR, marketplaces: MARKETPLACES_TOUR, subscriptions: SUBSCRIPTIONS_TOUR }
+// Keep the original registration tour available. This walk-through follows
+// Northside after approval, using real membership, balances and checkout.
+const parent = { name: 'CompanyDetail', params: { id: 'co-ta-4004' } }
+const dublin = { name: 'CompanyDetail', params: { id: 'co-ta-4004-43017' } }
+export const COMPANY_TOUR: Tour = {
+  id: 'company',
+  name: 'B2B company tour',
+  pitch: 'Run Northside as the merchant, company admin and shop buyer. Try a PO, use credit and record payment in Torqline.',
+  channelId: 'torqline-demo',
+  steps: [
+    {
+      id: 'approval', side: 'Admin', title: 'Merchant · Review a trade account',
+      body: 'Nina applied for Northside. Review her documents, Wholesale group and approval history. A new applicant can join an existing shop or start a company.',
+      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'people', side: 'Admin', title: 'Merchant · Manage Northside',
+      body: 'Users shows the company admin and buyers. Add user grants immediate access. Only the merchant can appoint a replacement or revoke access and appoint later.',
+      to: parent,
+    },
+    {
+      id: 'shops', side: 'Admin', title: 'Merchant · Add a location',
+      body: 'Try Add sub-company. Enter a shop name and address. The tax ID is editable. Each shop starts with the parent’s group and terms, and needs its own credit limit.',
+      to: parent,
+    },
+    {
+      id: 'terms', side: 'Admin', title: 'Merchant · Set Dublin’s credit',
+      body: 'Under Credit and payment terms, choose Edit. Try a $400 limit and Net 30 to show a shortfall later. Choose $5,000 for an uninterrupted checkout.',
+      to: dublin,
+    },
+    {
+      id: 'admin', side: 'Storefront', title: 'Buyer admin · Your account',
+      body: 'The company admin can switch between My orders and Company orders. Company opens users and balances for every Northside location.',
+      to: { name: 'StorefrontAccount' }, setup: 'companyAdmin',
+    },
+    {
+      id: 'invite', side: 'Storefront', title: 'Buyer admin · Add Sam to Dublin',
+      body: 'Choose Add user. Enter Sam Patel, sam.patel@example.com and Northside Dublin. Save to give Sam trade access now. If you skip this, Luis is the sample buyer.',
+      to: { name: 'StorefrontCompany' }, setup: 'companyAdmin',
+    },
+    {
+      id: 'buyer', side: 'Storefront', title: 'Buyer · Order at trade prices',
+      body: 'Enter 10 beside the first front brake pads and add them to the cart. At $48.74 each, this clears the $300 minimum. An empty cart gets a sample on the next step.',
+      to: { name: 'StorefrontQuickOrder' }, setup: 'shopBuyer',
+    },
+    {
+      id: 'limit', side: 'Storefront', title: 'Buyer · Check available credit',
+      body: 'Scroll to Payment. A $487.40 cart exceeds $400 by $87.40. Pay on account is disabled when short. Card and bank transfer remain available. Wait to place the order.',
+      to: { name: 'StorefrontCheckout' }, setup: 'shopCheckout',
+    },
+    {
+      id: 'increase', side: 'Admin', title: 'Merchant · Confirm Dublin’s limit',
+      body: 'Edit Credit and payment terms. Set Dublin to $5,000 and Net 30, then save. The other locations keep their own balances.',
+      to: dublin,
+    },
+    {
+      id: 'checkout', side: 'Storefront', title: 'Buyer · Place the order',
+      body: 'Enter PO number DUB-1048, choose Pay on account (Net 30) and select Place order. Wait for the receipt. Remember the invoice number and due date.',
+      to: { name: 'StorefrontCheckout' }, setup: 'shopCheckout',
+    },
+    {
+      id: 'orders', side: 'Storefront', title: 'Buyer admin · Find a colleague’s PO',
+      body: 'Search for DUB-1048 or filter by Dublin. Open the order to see who bought the parts and when payment is due. If you skipped checkout, try PO-64003.',
+      to: { name: 'StorefrontAccount', query: { orders: 'company' } }, setup: 'companyAdmin',
+    },
+    {
+      id: 'invoices', side: 'Admin', title: 'Merchant · Reconcile invoices',
+      body: 'Find DUB-1048 under Open or search by PO. Invoice numbers repeat across stores, so check the company and store. Overdue shows bills past their due date.',
+      to: { name: 'TradeInvoices' },
+    },
+    {
+      id: 'payment', side: 'Admin', title: 'Merchant · Record payment',
+      body: 'In Payment, choose Record payment. Confirm the full amount, method and date, then save. The invoice turns Paid and the location regains the credit once.',
+      to: { name: 'TradeInvoices' }, resolve: 'companyInvoice',
+    },
+    {
+      id: 'credit', side: 'Storefront', title: 'Buyer admin · Check the balance',
+      body: 'Check the location’s available credit. You can remove Sam from Users. His trade access ends immediately and the order stays under Company orders.',
+      to: { name: 'StorefrontCompany' }, setup: 'companyAdmin',
+    },
+    {
+      id: 'retention', side: 'Storefront', title: 'Buyer admin · Keep purchase history',
+      body: 'Find the same PO again. Confirm the buyer, shop, status and original due date. Ordinary buyers see their own purchases only.',
+      to: { name: 'StorefrontAccount', query: { orders: 'company' } }, setup: 'companyAdmin',
+    },
+  ],
+  closing: {
+    title: 'Northside’s order is traceable',
+    body: 'To replay from the starting data, open Torqline → Settings → Restore original store. This resets Torqline’s B2B activity and keeps retail orders.',
+  },
+}
+
+const TOURS: Record<TourId, Tour> = { b2b: B2B_TOUR, company: COMPANY_TOUR, profit: PROFIT_TOUR, marketplaces: MARKETPLACES_TOUR, subscriptions: SUBSCRIPTIONS_TOUR }
 
 /** Every tour there is, in the order they are offered. */
 export function allTours(): Tour[] {
