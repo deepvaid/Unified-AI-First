@@ -38,6 +38,13 @@ export const CHANGE_NOTES: ChangeNote[] = [
     area: 'Storefront',
   },
   {
+    id: 'current-davinci-chatbot-creation',
+    date: '2026-12-18',
+    title: 'Create a chatbot from DaVinci AI',
+    body: 'In /current, open Chatbots, choose Create New Chatbot and enter a store name. Create & customize opens Appearance with a live preview. Reopen the chatbot from the list to edit its knowledge base.',
+    area: 'Platform',
+  },
+  {
     id: 'trade-company-tour',
     date: '2026-12-18',
     title: 'Follow a company order from approval to payment',
