@@ -2,6 +2,7 @@
 import { computed, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -93,8 +94,11 @@ const demo = computed(() => found.value?.webStore?.demo === true)
 const trade = storefrontTrade(() => channelId.value)
 
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
+const tradeAccounts = useTradeAccountsStore()
 function offerFor(amount: Money) {
-  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value })
+  const company = trade.buyer.value?.company
+  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
+    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name })
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.

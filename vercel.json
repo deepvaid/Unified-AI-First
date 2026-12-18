@@ -10,7 +10,7 @@
   ],
   "rewrites": [
     { "source": "/storybook/:path*", "destination": "/storybook/:path*" },
-    { "source": "/((?!storybook|assets|main-landing|api).*)", "destination": "/index.html" }
+    { "source": "/((?!storybook|assets|main-landing|b2b-demo|api).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

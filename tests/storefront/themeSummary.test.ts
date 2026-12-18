@@ -122,7 +122,7 @@ test('a restore names the theme it goes back to, and what it removes', () => {
   assert.equal(restoreMessage('Vitaheal (demo)', facts), 'Vitaheal (demo) goes back to how it started: the Vitaheal theme, its products, plans and campaigns.')
   assert.ok(lines.includes('Subscription plans go back to the original three, and subscribers to the original eight.'))
   assert.ok(lines.includes('Campaigns go back to the original two, and their announcement emails are removed.'))
-  assert.equal(lines.at(-1), 'Orders already placed stay.')
+  assert.equal(lines.at(-1), 'B2B users, credit, orders and invoices reset for this store. Retail orders stay.')
   assert.equal(restoreSummary({ ...facts, applied: 'Torqline' })[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
   assert.deepEqual(restoreSummary({ ...facts, applied: 'Torqline', pricesBackTo: 'SEK' }).slice(0, 2), ['The theme goes back to Vitaheal, with its collections, pages and menus.', 'Prices go back to Swedish kronor.'])
   assert.deepEqual(restoreParts(facts), { card: 'Products, subscription plans and subscribers' })

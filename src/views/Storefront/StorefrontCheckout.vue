@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { businessName } from '@/b2b/applications'
-import type { TradeApplication } from '@/b2b/applications'
+import type { TradeBuyer } from '@/b2b/accounts'
 import { minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import { add, sum } from '@/maropay/money'
 import type { CheckoutAddress, CheckoutCustomer, CheckoutLineItem } from '@/maropay/model'
@@ -323,13 +323,15 @@ const sampleAccount = computed(() => {
 })
 
 /** The approved trade buyer checking out; in the builder's preview, the sample account when it is one. */
-const buyer = computed(() => (preview.value ? (previewAccount.value ? sampleTradeApp.value : undefined) : storefront.trade.buyer.value))
+const buyer = computed<TradeBuyer | undefined>(() => (preview.value
+  ? (previewAccount.value && sampleTradeApp.value ? tradeAccounts.buyerFor(channelId.value, sampleTradeApp.value.applicant.email) : undefined)
+  : storefront.trade.buyer.value))
 const poNumber = ref('')
 /** The PO number field: always for an approved trade buyer, and for everyone where the merchant asks for one. */
 const poShown = computed(() => !!buyer.value || settings.value.options.purchaseOrder.visible)
-function fillFromApplication(app: TradeApplication | undefined): void {
+function fillFromBuyer(app: TradeBuyer | undefined): void {
   if (!app) return
-  const to = app.shippingAddress ?? app.address
+  const to = app.application?.shippingAddress ?? app.application?.address ?? app.company.address
   contact.email = app.applicant.email
   contact.confirm = app.applicant.email
   Object.assign(address, {
@@ -338,7 +340,7 @@ function fillFromApplication(app: TradeApplication | undefined): void {
   })
 }
 // By the application's id: a change another tab saves must not write over an address the buyer is typing.
-watch(() => buyer.value?.id, () => fillFromApplication(buyer.value), { immediate: true })
+watch(() => buyer.value?.id, () => fillFromBuyer(buyer.value), { immediate: true })
 
 // The store's sample account, signed in, picks the delivery address from its saved ones
 // and has a billing address of its own; everyone else types the address as before.
@@ -350,8 +352,8 @@ const bookOwner = computed<AddressBookOwner | null>(() => {
   const app = buyer.value
   if (app) {
     return {
-      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: businessName(app),
-      home: app.shippingAddress ?? app.address, ...(app.billingAddress ? { billing: app.billingAddress } : {}),
+      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: app.company.name,
+      home: app.application?.shippingAddress ?? app.application?.address ?? app.company.address, ...(app.application?.billingAddress ? { billing: app.application.billingAddress } : {}),
     }
   }
   if (signedInEmail.value !== profile.shopper.email.toLowerCase()) return null
@@ -417,9 +419,9 @@ const options = computed<ShopperMethod[]>(() => shownMethods(offer.value.methods
 const allSwitchedOff = computed(() => !options.value.length && offer.value.methods.length > 0)
 
 const methodId = ref<string | null>(null)
-watch(() => options.value.map((m) => m.id).join(), () => {
-  if (options.value.some((m) => m.id === methodId.value)) return
-  methodId.value = options.value.find((m) => m.id === offer.value.defaultMethodId)?.id ?? options.value[0]?.id ?? null
+watch(() => options.value.map((m) => m.id + m.disabled).join(), () => {
+  const eligible = options.value.filter(m => !m.disabled)
+  if (!eligible.some(m => m.id === methodId.value)) methodId.value = eligible.find(m => m.id === offer.value.defaultMethodId)?.id ?? eligible[0]?.id ?? null
 }, { immediate: true })
 const method = computed<ShopperMethod | null>(() => options.value.find((m) => m.id === methodId.value) ?? null)
 const isCard = computed(() => method.value?.category === 'cards')
@@ -628,7 +630,12 @@ async function pay(chosen: ShopperMethod): Promise<void> {
   if (shortfall.value) return
   busy.value = true
   await delay(700)
-  const started = maropay.startCheckout({
+  if (chosen.disabled || !options.value.some(m => m.id === chosen.id && !m.disabled && m.label === chosen.label)) {
+    busy.value = false
+    problem.value = 'Review your payment options and try again.'
+    return refocusPay()
+  }
+  const input = {
     channelId: channelId.value,
     methodId: chosen.id,
     flow: flowForMethod(chosen, card.value.number),
@@ -638,12 +645,20 @@ async function pay(chosen: ShopperMethod): Promise<void> {
     cardLabel: chosen.category === 'cards' ? cardLabel(card.value.number) : null,
     // The same flag the offer was made with, so the page and the adapter agree on bank transfer.
     tradeBankTransfer: storefront.trade.bankTransfer.value,
-    ...(buyer.value ? { trade: true as const } : {}),
+    ...(buyer.value ? { trade: true as const, companyId: buyer.value.companyId } : {}),
     ...(poShown.value && poNumber.value.trim() ? { poNumber: poNumber.value } : {}),
     shipping: shippingCost.value,
     shippingMethod: chosenDelivery.value.name,
     ...(delivery.value === 'ship' ? { deliveryNote: deliveryNote(settings.value, signature.value, deliveryInstructions.value) } : {}),
-  })
+  }
+  if (chosen.id === 'on_account') {
+    const result = await maropay.placeOnAccount(input)
+    if (result.ok) await router.replace({ query: { ...route.query, session: result.value.session.id } })
+    else problem.value = result.error.message
+    busy.value = false
+    return refocusPay()
+  }
+  const started = maropay.startCheckout(input)
   if (!started.ok) {
     busy.value = false
     problem.value = started.error.message
@@ -921,7 +936,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             </p>
             <p v-if="buyer" class="sf-co__trade">
               <v-icon size="18" aria-hidden="true">building-2</v-icon>
-              <span>Trade order for <strong>{{ businessName(buyer) }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
+              <span>Trade order for <strong>{{ buyer.company.name }}</strong><template v-if="storefront.trade.discount.value">, at your trade prices</template>.</span>
             </p>
             <div class="sf-co__fields" data-co-part="email">
               <div class="sf-field">

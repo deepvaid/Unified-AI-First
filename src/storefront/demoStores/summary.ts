@@ -210,7 +210,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
       ...(facts.connectionBack ? [`Merchandise Cloud is ${facts.connectionBack} again, as it was when the store was made.`] : []),
       'Duplicated and draft themes are removed.',
       facts.wishlist ? 'The cart and saved wishlist are emptied.' : 'The cart is emptied.',
-      'Orders already placed stay.',
+      'B2B users, credit, orders and invoices reset for this store. Retail orders stay.',
     ]
   }
   return [
@@ -233,7 +233,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
     ...(facts.connectionBack ? [`Merchandise Cloud is ${facts.connectionBack} again, as it was when the store started.`] : []),
     'The chatbot’s settings go back, and its chats from this store are removed.',
     facts.wishlist ? 'The cart and saved wishlist are emptied.' : 'The cart is emptied.',
-    'Orders already placed stay.',
+    'B2B users, credit, orders and invoices reset for this store. Retail orders stay.',
   ]
 }
 

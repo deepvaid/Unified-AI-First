@@ -33,7 +33,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
-import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import { approve, reject, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -708,6 +708,8 @@ export const HALLONVIK_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'after-days', days: 30 },
   minOrder: 500,
   bankTransfer: true,
+  documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
+  reviewDays: 2,
 }
 
 /** The approved trade buyer: a pick and mix shop. Never the checkout's sample shopper. */
@@ -769,6 +771,12 @@ function daysBefore(today: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10)
 }
 
+/** The resale certificate some applicants sent (the store asks for one but does not insist): the file's name and its size in bytes. */
+const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: string, size: number]>> = {
+  grocer: ['resale-certificate.pdf', 341800],
+  shop: ['sellers-permit.pdf', 502600],
+}
+
 /**
  * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
  * first: two waiting, one waiting on the applicant, one approved, and one turned down
@@ -777,8 +785,12 @@ function daysBefore(today: string, days: number): string {
  */
 export function hallonvikTradeApplications(today: string): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
-  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
-    submit(TRADE_APPLICANTS[who], { id: `ta-${8000 + n}`, channelId: HALLONVIK_CHANNEL_ID, termsVersion: HALLONVIK_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication => {
+    const id = `ta-${8000 + n}`
+    const certificate = TRADE_CERTIFICATES[who]
+    const documents = certificate ? [sampleDocument(id, 'resale-certificate', ...certificate, at(daysAgo, time))] : []
+    return submit({ ...TRADE_APPLICANTS[who], documents }, { id, number: 8000 + n, channelId: HALLONVIK_CHANNEL_ID, termsVersion: HALLONVIK_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  }
   return [
     applied(1, 'grocer', 1, '14:20'),
     applied(2, 'convenience', 2, '09:45'),

@@ -160,6 +160,8 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await show(page.locator('.sf-ta__terms'), 300)
       await pointAt(page.getByRole('heading', { name: 'Trade terms' }))
       await pause(1500)
+      // Vitaheal asks every applicant for a resale certificate: the film attaches the app's own sample file.
+      await page.locator('#sf-ta-doc-resale-certificate').setInputFiles('public/storefront/trade-docs/sample-resale-certificate.pdf')
       await click(field('terms'), 700)
       await click(page.getByRole('button', { name: 'Send application' }), 300)
       await page.getByRole('heading', { name: 'Application sent' }).waitFor()

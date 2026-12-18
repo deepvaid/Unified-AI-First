@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { businessName } from '@/b2b/applications'
 import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { parseDecimal, sum, zero } from '@/maropay/money'
@@ -114,7 +113,7 @@ async function addAll(): Promise<void> {
       <div class="sf-qo__head">
         <h1 class="sf-page-title">Quick order</h1>
         <p class="sf-muted">
-          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ businessName(buyer) }}.</template>
+          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ buyer.company.name }}.</template>
           <template v-if="minimum"> Trade orders start at {{ formatMoney(minimum) }}.</template>
         </p>
       </div>

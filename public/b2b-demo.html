@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B2B company accounts · Maropost</title>
+<style>
+/* Standalone excerpt from src/design-tokens/generated/variables.css for offline playback. */
+:root {
+  --mp-space-2: 2px;
+  --mp-space-4: 4px;
+  --mp-space-6: 6px;
+  --mp-space-8: 8px;
+  --mp-space-10: 10px;
+  --mp-space-12: 12px;
+  --mp-space-14: 14px;
+  --mp-space-16: 16px;
+  --mp-space-20: 20px;
+  --mp-space-24: 24px;
+  --mp-space-28: 28px;
+  --mp-space-32: 32px;
+  --mp-space-40: 40px;
+  --mp-space-48: 48px;
+  --mp-space-64: 64px;
+  --mp-space-80: 80px;
+  --mp-radius-8: 8px;
+  --mp-radius-12: 12px;
+  --mp-radius-16: 16px;
+  --mp-radius-full: 9999px;
+  --mp-color-light-background: #f4f6fa;
+  --mp-color-light-surface: #ffffff;
+  --mp-color-light-primary: #0071A8;
+  --mp-color-light-primaryDarken: #005E8A;
+  --mp-color-light-secondary: #1a1814;
+  --mp-color-light-successDarken: #145A38;
+  --mp-color-light-primaryContainer: #DEF3FF;
+  --mp-color-light-successContainer: #d6f0e2;
+  --mp-color-light-borderSubtle: #e2e8f0;
+  --mp-color-light-textPrimary: #1a1814;
+  --mp-color-light-textMuted: #5a6573;
+  --ink:var(--mp-color-light-textPrimary);
+  --muted:var(--mp-color-light-textMuted);
+  --paper:var(--mp-color-light-surface);
+  --line:var(--mp-color-light-borderSubtle);
+  --blue:var(--mp-color-light-primaryDarken);
+  --gap:var(--mp-space-24);
+}
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:1740px;background:var(--mp-color-light-background);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:0 var(--mp-space-40)}
+button,a {font:inherit;text-decoration:none;color:inherit;font-size:.9rem;font-weight:600;border-radius:var(--mp-radius-8);padding:var(--mp-space-10) var(--mp-space-16);border:1px solid var(--line);background:var(--paper);cursor:pointer}
+button:disabled {opacity:.45;cursor:default}
+button:hover:enabled,a:hover {border-color:var(--blue);color:var(--blue)}
+.primary,.primary:hover:enabled {background:var(--blue);color:var(--paper)}
+header,nav,footer,.row,.brand {display:flex;align-items:center;gap:var(--mp-space-12)}
+header,footer {justify-content:space-between;padding:var(--mp-space-20) 0}
+.brand {font-weight:650;letter-spacing:-.025em;font-size:1.13rem}
+.mark {background:var(--mp-color-light-secondary);color:var(--paper);display:grid;place-items:center;width:36px;height:36px;border-radius:var(--mp-radius-8);font-weight:800}
+nav {gap:0;overflow:auto;border-bottom:1px solid var(--line)}
+nav button {flex:auto;white-space:nowrap;color:var(--muted);background:none;border:0;border-radius:0;border-bottom:3px solid transparent}
+nav button[aria-current] {border-color:var(--blue);color:var(--blue)}
+main {display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,29%);gap:var(--mp-space-40);align-items:center;margin-top:var(--gap)}
+#frame {position:relative;display:block;padding:0;overflow:hidden;border-radius:var(--mp-radius-16);cursor:zoom-in}
+img {display:block;width:100%;height:auto}
+#frame img {max-height:calc(100dvh - 265px);min-height:340px;object-fit:contain}
+#frame span {position:absolute;bottom:var(--mp-space-12);right:var(--mp-space-12);background:var(--ink);color:var(--paper);padding:var(--mp-space-6) var(--mp-space-12);border-radius:var(--mp-radius-full);font-size:.78rem}
+#role {color:var(--blue);text-transform:uppercase;font-size:.78rem;font-weight:750;letter-spacing:.1em}
+#role[data-role="1"] {color:var(--mp-color-light-successDarken)}
+h1 {font-size:clamp(1.8rem,2.5vw,2.9rem);line-height:1.1;letter-spacing:-.04em;margin:var(--mp-space-12) 0 var(--gap);text-wrap:balance}
+p {margin:var(--mp-space-16) 0;overflow-wrap:anywhere;font-size:clamp(1rem,1.17vw,1.28rem)}
+#why,small {color:var(--muted)}
+#metric {display:block;border-left:4px solid var(--blue);padding:var(--mp-space-12) var(--mp-space-16);background:var(--mp-color-light-primaryContainer);margin-top:var(--gap);font-size:1.05rem}
+#count {font-variant-numeric:tabular-nums;font-size:.94rem;white-space:nowrap}
+progress {accent-color:var(--blue);width:100%;height:var(--mp-space-8);display:block;margin-top:var(--gap);border:0}
+dialog {border:0;padding:0;width:min(1500px,98vw);max-width:none;max-height:98dvh}
+dialog::backdrop {background:var(--ink);opacity:.8}
+dialog button {position:sticky;top:0;float:right;z-index:1}
+dialog img {min-width:1050px;clear:both}
+@media(max-width:900px){
+ body {padding:0 var(--mp-space-16);--gap:var(--mp-space-16)}
+ header,footer {padding:var(--mp-space-12) 0;gap:var(--mp-space-8)}
+ .brand {font-size:.94rem}
+ main {grid-template-columns:1fr;gap:var(--gap)}
+ #frame img {min-height:0;max-height:42vh}
+ small {display:none}
+ button,a {padding:var(--mp-space-8) var(--mp-space-10);white-space:nowrap;font-size:.82rem}
+ .row {gap:var(--mp-space-6)}
+ footer {position:sticky;bottom:0;background:var(--mp-color-light-background);flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">M</span><span id="brand">B2B company accounts</span></div>
+<a id="live" href="/accounts/2000290/companies/co-ta-4004?tour=company" target="_blank" rel="noopener">Try live tour ↗</a></header>
+<nav aria-label="Chapters"></nav>
+<main>
+<button id="frame" aria-label="Enlarge screen"><img id="screen" width="1500" height="1000" alt=""><span>Enlarge ↗</span></button>
+<section aria-live="polite" aria-atomic="true">
+<div id="role"></div><h1></h1><p id="action"></p><p id="why"></p><strong id="metric"></strong>
+</section>
+</main>
+<progress aria-label="Walkthrough progress"></progress>
+<footer>
+<div class="row"><button id="play">▶ Play</button><small>Torqline Auto Parts · Simulated orders and payments</small></div>
+<div class="row"><span id="count"></span><button id="back">← Back</button><button id="next" class="primary">Next →</button></div>
+</footer>
+<dialog aria-label="Enlarged screenshot"><button id="close">Close ×</button><img alt=""></dialog>
+<script>
+const slides = [
+  ["approval",0,"Approve a trade account","Start with Torqline’s approved application TA-4004. Nina Kowalski applied on behalf of Northside Tire & Brake.","Review the resale certificate, approval history and Wholesale pricing group before opening the company.","TA-4004 · Wholesale"],
+  ["company",0,"Open the company","In Commerce → B2B → Companies, open Northside Tire & Brake. Nina manages buyers across Dublin and Westerville.","One overdue invoice uses $960 of the parent’s $10,000 limit. Each shop has its own balance.","$9,040 available"],
+  ["merchant",0,"Add a buyer directly","Choose Add user under Users. Enter a name and email on the company or shop where the buyer should order.","Saving grants immediate trade access. The demo sends no email. Cancel this example to keep the roster unchanged.","Access starts on save"],
+  ["shop",0,"Add a sub-company","Choose Add sub-company. Enter Northside Dayton, its address and tax ID, then save.","Dayton inherits the parent’s pricing group and terms. The merchant sets its credit limit separately.","One admin across all shops"],
+  ["terms",0,"Set the parent’s terms","Open Edit under Credit and payment terms. Keep the $10,000 limit and Net 30.","The limit controls how much can remain unpaid. Net 30 sets the due date 30 days from the invoice date.","$10,000 · Net 30"],
+  ["overdue",0,"Clear an overdue invoice","Open INV-1002 on Northside’s company page. Choose Record payment and confirm the full $960 by bank transfer.","This payment applies to the parent account. Dublin’s available credit stays separate.","$960 received"],
+  ["paid",0,"Check the parent balance","Open the payment details. The merchant can now see the method and payment date beside the paid invoice.","The outstanding balance is zero. Northside can use its full credit limit again.","$10,000 available"],
+  ["low",0,"Set Dublin’s credit limit","Open Northside Dublin and edit its credit limit to $400. Keep Net 30 and save.","The next order will exceed the shop’s limit even though the parent has $10,000 available.","Dublin · $400 available"],
+  ["nina",1,"Switch to Nina’s account","On Torqline, Nina opens Your account. My orders and Company orders appear side by side.","My orders shows Nina’s purchases. Company orders includes her colleagues’ purchases across the business.","Nina Kowalski · Company admin"],
+  ["team",1,"Review all locations","Open Company. Nina can check the terms, available credit and users at each shop.","Nina manages people. She contacts the merchant to change credit limits or payment terms.","Three shops plus the parent"],
+  ["add",1,"Give Sam access to Dublin","Select Add user and enter Sam Patel and sam.patel@example.com. Choose Northside Dublin and save.","Sam can order using Dublin’s prices and credit. Nina remains the only company admin.","Sam Patel · Northside Dublin"],
+  ["sam",2,"See Sam’s account","Sign in to Torqline as Sam. His trade account names Dublin and lists Nina as the company admin.","Sam sees only his own orders. His order history starts empty.","Buyer access · Dublin"],
+  ["quick",2,"Build a trade order","Open Quick order and enter 10 beside the first front ceramic brake pads. Add them to the cart.","The discounted unit price is $48.74. This order clears Torqline’s $300 trade minimum.","10 × $48.74 = $487.40"],
+  ["purchase",2,"Attach a purchase order","At checkout, enter DUB-1048 in PO number. Check Dublin’s delivery address and the order total.","The same PO will let Nina find Sam’s order and the merchant find the invoice.","PO DUB-1048"],
+  ["blocked",2,"Catch a credit shortfall","Scroll to Payment. Pay on account is disabled. Sam can pay another way or ask the merchant to raise the limit.","The order exceeds Dublin’s available credit. Leave it in the cart while the merchant reviews the request.","$487.40 − $400 = $87.40 over"],
+  ["raise",0,"Raise only Dublin’s limit","Return to Northside Dublin. Set the credit limit to $5,000, keep Net 30 and save.","The change applies to Dublin. Northside’s other shops keep their existing limits.","Dublin · $5,000 available"],
+  ["ready",2,"Place the order on account","Return to checkout. Confirm the PO, choose Pay on account (Net 30) and select Place order.","Dublin uses $487.40 of its credit. No card payment is due at checkout.","$4,512.60 remaining"],
+  ["receipt",2,"Match the order to its invoice","The receipt connects order #20001 to invoice INV-1004. The payment is due on 17 January 2027 in this example.","In a fresh demo the order number, invoice number and dates can differ. Use the PO to follow your order.","#20001 · INV-1004"],
+  ["orders",1,"Find Sam’s order","As Nina, choose Company orders beside My orders. Search for DUB-1048 or filter by Northside Dublin.","Nina can locate the purchase even though Sam placed it from his own account.","DUB-1048 · Sam Patel"],
+  ["order",1,"Check what Sam bought","Select View order. Confirm the buyer, location, parts, delivery address and invoice due date.","The order records who bought the goods and which shop owes the balance.","INV-1004 · Open"],
+  ["ledger",0,"Reconcile the invoice","In Commerce → B2B → Invoices, search for DUB-1048. Check the store, company, order number and amount.","The merchant can also filter by Open, Overdue or Paid to follow up on balances.","Dublin owes $487.40"],
+  ["payment",0,"Record the bank transfer","Once the money arrives, select Record payment. Confirm the full amount, method and payment date, then save.","This records a simulated receipt against the invoice. No money moves in the demo.","$487.40 received"],
+  ["replenished",1,"Confirm the credit is back","As Nina, open Company and check Northside Dublin’s available credit.","The paid invoice frees $487.40. The shop can use its full limit again.","Dublin · $5,000 available"],
+  ["remove",1,"Remove a departing buyer","Choose Remove beside Sam Patel and confirm. Sam immediately loses trade access.","Removing the user preserves the company’s purchase history. Nina can still look up the order.","Access revoked"],
+  ["history",1,"Verify the audit trail","Search Company orders for DUB-1048 again. Sam is still named on the purchase and the invoice now shows Paid.","The team can trace the PO from the original buyer to the settled invoice, even after Sam leaves.","INV-1004 · Paid"],
+  ["succession",0,"Hand over admin access","Only the merchant can replace Nina. Choose another eligible buyer or select Appoint later and revoke access immediately.","Other buyers can keep ordering. To replay the live demo, use a fresh private window. All purchases and payments are simulated.","One admin across all locations"]
+]
+const chapters = [[0,"Company setup"],[8,"Buyer admin"],[11,"Checkout"],[18,"Company orders"],[20,"Payment & access"]]
+const roles = ['Merchant', 'Buyer admin · Nina', 'Buyer · Sam']
+const images = {}
+const el = key => document.querySelector(key)
+const live = el('#live')
+const name = new URLSearchParams(location.search).get('name')?.trim().slice(0,40)
+if (name) {
+  el('#brand').textContent = 'B2B demo for ' + name
+  live.href += '&name=' + encodeURIComponent(name)
+}
+let index = 0
+let timer
+const tabs = chapters.map(([first, label], i) => {
+  const button = document.createElement('button')
+  button.textContent = (i + 1) + '  ' + label
+  button.onclick = () => move(first)
+  el('nav').append(button)
+  return button
+})
+function stop() {
+  clearInterval(timer)
+  timer = null
+  el('#play').textContent = '▶ Play'
+}
+function show(i) {
+  index = Math.max(0,Math.min(slides.length-1,i))
+  const [key,role,title,action,why,metric] = slides[index]
+  el('#role').dataset.role = role
+  el('#role').textContent = roles[role]
+  el('h1').textContent = title
+  el('#action').textContent = action
+  el('#why').textContent = why
+  el('#metric').textContent = metric
+  el('#screen').src = images[key] || 'b2b-demo/' + key + '.jpg'
+  el('#screen').alt = roles[role] + ' — ' + title
+  el('progress').max = slides.length
+  el('progress').value = index + 1
+  el('#count').textContent = (index + 1) + ' / ' + slides.length
+  el('#back').disabled = !index
+  const last = index === slides.length - 1
+  el('#next').textContent = last ? 'Restart' : 'Next →'
+  if (last) stop()
+  const chapter = chapters.findLastIndex(([first]) => first <= index)
+  tabs.forEach((tab,j) => {
+    if (j === chapter) tab.setAttribute('aria-current','step')
+    else tab.removeAttribute('aria-current')
+  })
+  const nav = el('nav')
+  nav.scrollLeft = tabs[chapter].offsetLeft - nav.offsetLeft - (nav.clientWidth - tabs[chapter].offsetWidth)/2
+  if (location.protocol !== 'file:') history.replaceState(null,'','#'+key)
+}
+function move(i) {stop();show(i)}
+el('#play').onclick = () => {
+  if (timer) return stop()
+  if (index === slides.length - 1) show(0)
+  el('#play').textContent = 'Ⅱ Pause'
+  timer = setInterval(() => show(index+1), 12000)
+}
+el('#next').onclick = () => move((index+1)%slides.length)
+el('#back').onclick = () => move(index-1)
+const dialog = el('dialog')
+el('#frame').onclick = () => {
+  stop()
+  el('dialog img').src = el('#screen').src
+  el('dialog img').alt = el('#screen').alt
+  dialog.showModal()
+  dialog.scrollTo(0,0)
+}
+el('#close').onclick = () => dialog.close()
+document.addEventListener('keydown',event => {
+  if (dialog.open || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'ArrowRight') move(index+1)
+  if (event.key === 'ArrowLeft') move(index-1)
+})
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+show(slides.findIndex(([key]) => key === location.hash.slice(1)))
+</script>
+</body>
+</html>

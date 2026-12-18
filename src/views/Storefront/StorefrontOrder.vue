@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { companyOrders } from '@/b2b/accounts'
+import { invoiceStatus } from '@/b2b/invoices'
+import { localDateKey as invoiceDay } from '@/maropay/model'
+
 import { computed, inject, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { reorderLines } from '@/b2b/ordering'
@@ -40,7 +45,15 @@ const chatbots = useChatbotStore()
 const channelId = computed(() => storefront.channel.value.id)
 const email = computed(() => shopper.emailFor(channelId.value))
 const number = computed(() => orderParam(String(route.params.number ?? '')))
-const order = computed(() => orderOfShopper(commerce.orders, channelId.value, email.value, number.value))
+const tradeAccounts = useTradeAccountsStore()
+const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
+const personal = computed(() => orderOfShopper(commerce.orders, channelId.value, email.value, number.value))
+const order = computed(() => personal.value ?? companyOrders(commerce.orders, storefront.trade.buyer.value, tradeAccounts.companies)
+  .find(o => orderParam(o.orderNumber) === number.value))
+const accountHref = computed(() => {
+  if (!storefront.trade.buyer.value?.isCompanyAdmin || route.query.orders !== 'company') return '/account'
+  return '/account?' + new URLSearchParams({ orders: 'company', po: String(route.query.po ?? ''), shop: String(route.query.shop ?? '') })
+})
 const status = computed(() => (order.value ? shopperOrderStatus(order.value) : null))
 const sums = computed(() => (order.value ? orderSums(order.value) : null))
 const formatMoney = storefront.formatExact
@@ -85,7 +98,7 @@ function unitPrice(line: OrderLineItem) {
 // once, at the price this shopper is shown today (src/b2b/ordering.ts). The cart
 // page names the lines that could not be put back.
 async function orderAgain(): Promise<void> {
-  if (!order.value) return
+  if (!order.value || !personal.value) return
   const { lines, unavailable } = reorderLines(order.value, storefrontProducts(commerce.products, channelId.value))
   for (const line of lines) cart.add(channelId.value, line.product, line.qty, line.variant ? { variant: line.variant } : undefined)
   cart.noteUnavailable(channelId.value, unavailable)
@@ -134,7 +147,7 @@ async function signedIn(): Promise<void> {
     <nav class="sf-crumbs sf-ord__crumbs" aria-label="Breadcrumb">
       <StorefrontAnchor href="/">Home</StorefrontAnchor>
       <span aria-hidden="true">{{ crumbSeparator }}</span>
-      <StorefrontAnchor href="/account">Your account</StorefrontAnchor>
+      <StorefrontAnchor :href="accountHref">Your account</StorefrontAnchor>
       <span aria-hidden="true">{{ crumbSeparator }}</span>
       <span aria-current="page">Order #{{ number }}</span>
     </nav>
@@ -156,7 +169,7 @@ async function signedIn(): Promise<void> {
         It may have been placed with another email address.
       </p>
       <div class="sf-ord__missing-actions">
-        <StorefrontAnchor href="/account" class="sf-button">See your orders</StorefrontAnchor>
+        <StorefrontAnchor :href="accountHref" class="sf-button">See your orders</StorefrontAnchor>
         <button type="button" class="sf-button sf-button--secondary" @click="signOut">Sign in with another email</button>
       </div>
     </section>
@@ -166,11 +179,13 @@ async function signedIn(): Promise<void> {
       <header class="sf-ord__head">
         <div>
           <h1 id="sf-ord-title" class="sf-ord__title" tabindex="-1">Order {{ order.orderNumber }}</h1>
+          <p v-if="!personal && order.companyId">Placed by {{ order.customer.name }} · {{ tradeAccounts.companyById(order.companyId)?.name }}</p>
+          <p v-if="invoice">{{ invoice.number }} · {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoice.due }}</p>
           <p class="sf-muted sf-ord__placed">Placed {{ placed }} · {{ sums.count }} {{ sums.count === 1 ? 'item' : 'items' }}<template v-if="order.poNumber"> · PO number {{ order.poNumber }}</template></p>
         </div>
         <div class="sf-ord__head-side">
           <StorefrontOrderStatus :status="status" />
-          <button v-if="storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
+          <button v-if="personal && storefront.trade.buyer.value" type="button" class="sf-button sf-button--secondary sf-ord__again" @click="orderAgain">Order again</button>
         </div>
       </header>
 
@@ -236,7 +251,7 @@ async function signedIn(): Promise<void> {
         </p>
         <div class="sf-ord__help-actions">
           <StorefrontAnchor v-if="contactHref" :href="contactHref" class="sf-button sf-button--secondary">Contact us</StorefrontAnchor>
-          <StorefrontAnchor href="/account" class="sf-ord__back">
+          <StorefrontAnchor :href="accountHref" class="sf-ord__back">
             <v-icon size="16" aria-hidden="true">arrow-left</v-icon> All your orders
           </StorefrontAnchor>
         </div>

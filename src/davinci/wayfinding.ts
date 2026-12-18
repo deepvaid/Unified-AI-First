@@ -41,6 +41,7 @@ const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|
 const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i
 
 const TOUR_SUBJECT: Record<TourId, RegExp> = {
+  company: /\b(?:company admin|company orders|b2b compan(?:y|ies)|buyer admin|trade credit)\b/i,
   b2b: /\b(?:b2b|trade accounts?|trade ordering|wholesale)\b/i,
   profit: /\bprofit\b/i,
   marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,

@@ -1,0 +1,75 @@
+import { emptyRecords, subCompany } from '../../b2b/accounts.ts'
+import { companiesOf } from '../../b2b/companies.ts'
+import type { Company } from '../../b2b/companies.ts'
+import type { TradeApplication } from '../../b2b/applications.ts'
+import { issueInvoice, shiftDay, termsLabels } from '../../b2b/invoices.ts'
+import { TRADE_ORDER_TAG } from '../../b2b/settings.ts'
+import { money, toDecimal } from '../../maropay/money.ts'
+import type { Order } from '../../stores/useCommerce.ts'
+
+/** Build the sample orders and invoices together so links and totals always agree. */
+export function tradeHistory(tradeApplications: TradeApplication[], today: string) {
+  const parent = companiesOf(tradeApplications)[0]!
+  const channelId = parent.channelId
+  const parts = channelId === 'torqline-demo'
+  const tradeCompanies = emptyRecords()
+  const tradeOrders: Order[] = []
+  const founder = tradeApplications.find(app => app.id === parent.applicationId)!.applicant
+  const admin = founder.firstName + ' ' + founder.lastName
+  tradeCompanies.terms[parent.id] = { paymentTerms: 'net30', creditLimit: parts ? 10000 : 3000 }
+
+  function addUser(company: Company, name: string, email: string) {
+    const user = { id: 'user-' + company.id, companyId: company.id, name, email, addedBy: admin, source: 'storefront' as const }
+    tradeCompanies.users.push(user)
+    return user
+  }
+
+  function shop(city: string, line1: string, postalCode: string, creditLimit: number): Company {
+    const address = { ...parent.address, city, line1, postalCode }
+    const location = subCompany(parent, parent.id + '-' + postalCode, 'Northside ' + city, address, parent.taxId, parent.createdAt)!
+    tradeCompanies.locations.push(location)
+    tradeCompanies.terms[location.id] = { creditLimit, paymentTerms: 'net30' }
+    return location
+  }
+
+  function purchase(company: Company, buyer: { name: string; email: string }, id: number, daysAgo: number, qty: number, paid = false) {
+    const issued = shiftDay(today, -daysAgo)
+    const price = money(parts ? 6400 : 3000, 'USD')
+    const amount = money(price.amount * qty, 'USD')
+    const invoice = issueInvoice(tradeCompanies.invoices, {
+      channelId, companyId: company.id, orderId: id, amount, issued, terms: daysAgo > 15 ? 'net15' : 'net30',
+    })
+    if (paid) invoice.receipt = { date: shiftDay(issued, 7), method: 'Bank transfer' }
+    tradeCompanies.invoices.push(invoice)
+    const address = { ...company.address, name: buyer.name }
+    const product = parts ? 'Ceramic brake pads' : 'Sour raspberry hearts'
+    const sku = parts ? 'TQ-BRK-4471' : 'HV-31101'
+    tradeOrders.push({
+      id, orderNumber: '#' + id, companyId: company.id, channelId, channelType: 'web_store',
+      salesChannel: parts ? 'Torqline Auto Parts' : 'Hallonvik Candy',
+      customer: { name: buyer.name, email: buyer.email, avatar: buyer.name.split(' ').map(part => part[0]).join('') },
+      city: address.city, region: address.region, country: address.country, phone: '—',
+      shippingAddress: address, billingAddress: { ...address }, itemCount: qty,
+      subtotal: toDecimal(amount), shipping: '0.00', total: toDecimal(amount), currency: amount.currency,
+      status: 'Completed', fulfillmentStatus: 'Fulfilled', fulfillmentStage: 'Shipped', fulfilledFromLocation: 'Main Warehouse - FL',
+      paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')',
+      paymentReference: invoice.number, paymentCapturedAt: invoice.receipt?.date ?? null,
+      trackingNumber: null, courier: null, date: issued, notes: null, poNumber: 'PO-' + id, tags: [TRADE_ORDER_TAG],
+      lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Fulfilled', coupon: null, discountPct: 0 }],
+      timeline: [{ id: 1, kind: 'event', text: 'Order placed on account', date: issued }],
+    })
+  }
+
+  if (parts) {
+    addUser(parent, 'Avery Keene', 'avery.keene@example.com')
+    const dublin = shop('Dublin', '6200 Sawmill Road', '43017', 5000)
+    const westerville = shop('Westerville', '385 North State Street', '43082', 4000)
+    purchase(dublin, addUser(dublin, 'Luis Salgado', 'luis.salgado@example.com'), 64001, 22, 8, true)
+    purchase(parent, { name: admin, email: founder.email }, 64002, 19, 15)
+    purchase(westerville, addUser(westerville, 'Eden Rowe', 'eden.rowe@example.com'), 64003, 4, 10)
+  } else {
+    addUser(parent, 'Elsa Norberg', 'elsa.norberg@example.com')
+    purchase(parent, { name: admin, email: founder.email }, 68001, 6, 20)
+  }
+  return { tradeApplications, tradeCompanies, tradeOrders }
+}

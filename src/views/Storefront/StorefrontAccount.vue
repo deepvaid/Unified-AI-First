@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { companyOrders, manages } from '@/b2b/accounts'
+import { invoiceStatus } from '@/b2b/invoices'
 import { localDateKey } from '@/maropay/model'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Order, OrderLineItem } from '@/stores/useCommerce'
@@ -17,6 +20,7 @@ import StorefrontSignIn from './StorefrontSignIn.vue'
 import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
 import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
+import type { ReplyFile } from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 
@@ -99,8 +103,9 @@ async function done(text: string): Promise<void> {
 const application = computed(() => tradeAccounts.applicationsOf(channelId.value, email.value)[0])
 const today = (): string => localDateKey(Date.now())
 
-function replyToStore(text: string): void {
-  if (application.value && tradeAccounts.reply(application.value.id, text)) void done('Thank you. We have your reply and will pick your application up again.')
+function replyToStore(text: string, files: ReplyFile[]): void {
+  const documents = files.map(({ kind, file }) => tradeAccounts.documentFromFile(kind, file))
+  if (application.value && tradeAccounts.reply(application.value.id, text, documents)) void done('Thank you. We have your reply and will pick your application up again.')
 }
 
 function withdrawApplication(): void {
@@ -110,7 +115,26 @@ function withdrawApplication(): void {
 // ── Orders ───────────────────────────────────────────────────────────
 // Every order the signed-in shopper placed on this store, newest first.
 
-const orders = computed(() => ordersOfShopper(commerce.orders, channelId.value, email.value))
+const route = useRoute()
+const router = useRouter()
+const buyer = storefront.trade.buyer
+const admin = computed(() => buyer.value && tradeAccounts.adminFor(buyer.value.company))
+const locations = computed(() => tradeAccounts.companies.filter(c => manages(buyer.value, c)))
+const companyView = computed(() => buyer.value?.isCompanyAdmin && route.query.orders === 'company')
+const po = ref(String(route.query.po ?? ''))
+const shop = ref(String(route.query.shop ?? ''))
+const filters = computed(() => new URLSearchParams({ orders: 'company', po: po.value, shop: shop.value }).toString())
+watch(filters, () => {
+  if (companyView.value) void router.replace({ query: { ...route.query, po: po.value || undefined, shop: shop.value || undefined } })
+})
+const orders = computed(() => companyView.value
+  ? companyOrders(commerce.orders, buyer.value, locations.value).filter(o => (!shop.value || shop.value === o.companyId)
+    && (o.poNumber ?? '').toLowerCase().includes(po.value.trim().toLowerCase()))
+  : ordersOfShopper(commerce.orders, channelId.value, email.value))
+function invoiceText(order: Order) {
+  const invoice = tradeAccounts.invoiceFor(channelId.value, order.id)
+  return invoice ? invoice.number + ' · ' + invoiceStatus(invoice, today()) + ' · Due ' + invoice.due : ''
+}
 /** Lines a card shows before it says how many more there are. */
 const SHOWN_LINES = 3
 
@@ -129,7 +153,7 @@ function iconOfLine(line: OrderLineItem): string {
 }
 
 function orderHref(order: Order): string {
-  return `/account/orders/${orderParam(order.orderNumber)}`
+  return `/account/orders/${orderParam(order.orderNumber)}` + (companyView.value ? '?' + filters.value : '')
 }
 
 function placed(order: Order): string {
@@ -173,13 +197,20 @@ watch(mine, (list) => {
         <span>{{ message }}</span>
       </p>
 
-      <section v-if="application" class="sf-acct__section" aria-labelledby="sf-acct-trade">
+      <section v-if="application || buyer" class="sf-acct__section" aria-labelledby="sf-acct-trade">
         <h2 id="sf-acct-trade" class="sf-acct__section-title">Trade account</h2>
-        <StorefrontTradeStatus
+        <div v-if="buyer" class="d-flex flex-column align-start ga-2">
+          <strong v-if="!buyer.application || buyer.company.parentId">{{ buyer.company.name }}</strong>
+          <StorefrontAnchor v-if="buyer.isCompanyAdmin" href="/account/company" class="sf-button sf-button--secondary">Company</StorefrontAnchor>
+          <p v-else>{{ admin ? 'Company admin · ' + admin.name : 'Contact the store for help until a company admin is appointed.' }}</p>
+          <StorefrontAnchor v-if="!buyer.application" href="/quick-order">Quick order</StorefrontAnchor>
+        </div>
+        <StorefrontTradeStatus v-if="application && (!buyer || buyer.application)"
           :application="application"
           :settings="storefront.trade.settings.value"
           :today="today()"
           :discount-pct="storefront.trade.discount.value"
+          linked
           @reply="replyToStore"
           @withdraw="withdrawApplication"
         />
@@ -209,7 +240,18 @@ watch(mine, (list) => {
       <section v-if="withOrders" class="sf-acct__section" aria-labelledby="sf-acct-orders">
         <h2 id="sf-acct-orders" class="sf-acct__section-title">Orders</h2>
 
-        <div v-if="!orders.length" class="sf-acct__empty">
+        <div v-if="buyer?.isCompanyAdmin" class="d-flex flex-wrap ga-2" role="group" aria-label="Orders">
+          <button type="button" class="sf-button" :class="{ 'sf-button--secondary': companyView }" :aria-pressed="!companyView"
+            @click="router.replace({ query: {} })">My orders</button>
+          <button type="button" class="sf-button" :class="{ 'sf-button--secondary': !companyView }" :aria-pressed="!!companyView"
+            @click="router.replace({ query: { orders: 'company', po, shop } })">Company orders</button>
+        </div>
+        <div v-if="companyView" class="d-flex flex-wrap ga-4">
+          <v-text-field v-model="po" label="Search by PO number" prepend-inner-icon="search" hide-details />
+          <v-select v-model="shop" label="Location" :items="[{ title: 'All locations', value: '' }, ...locations.map(c => ({ title: c.name, value: c.id }))]" hide-details />
+        </div>
+        <p v-if="!orders.length && companyView" class="sf-acct__empty">No company orders match these filters.</p>
+        <div v-else-if="!orders.length" class="sf-acct__empty">
           <p class="sf-acct__empty-title">No orders yet</p>
           <p class="sf-muted">When you order with {{ email }}, your orders show up here, with where each one is.</p>
           <StorefrontAnchor href="/collections/all" class="sf-button">Start shopping</StorefrontAnchor>
@@ -220,6 +262,9 @@ watch(mine, (list) => {
             <div class="sf-order__head">
               <div class="sf-order__what">
                 <h3 class="sf-order__number">Order {{ order.orderNumber }}</h3>
+                <p v-if="companyView">Placed by {{ order.customer.name }} · {{ locations.find(c => c.id === order.companyId)?.name }}</p>
+                <p v-if="order.poNumber">PO number {{ order.poNumber }}</p>
+                <p v-if="invoiceText(order)">{{ invoiceText(order) }}</p>
                 <p class="sf-muted">Placed {{ placed(order) }} · {{ itemsText(order) }}</p>
               </div>
               <StorefrontOrderStatus :status="shopperOrderStatus(order)" />

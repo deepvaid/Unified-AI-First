@@ -2,7 +2,7 @@ import { inject } from 'vue'
 import type { ComputedRef, InjectionKey } from 'vue'
 import { formatMoney } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import type { TradeApplication } from '@/b2b/applications'
+import type { TradeBuyer } from '@/b2b/accounts'
 import type { TradeSettings } from '@/b2b/settings'
 import type { CheckoutProfile } from '@/storefront/checkoutProfile'
 import type { FitState, FitmentProduct, Vehicle } from '@/storefront/fitment'
@@ -23,7 +23,7 @@ export interface StorefrontTrade {
   /** The store's trade account settings; off for a store that has none. */
   settings: ComputedRef<TradeSettings>
   /** The signed-in shopper's approved application, while their trade access stands; undefined for everyone else. */
-  buyer: ComputedRef<TradeApplication | undefined>
+  buyer: ComputedRef<TradeBuyer | undefined>
   /** The percentage the buyer gets off the store's prices today (their customer group's price list); 0 for everyone else. */
   discount: ComputedRef<number>
   /** The buyer may pay by bank transfer: the store's setting is on. False for everyone else. */

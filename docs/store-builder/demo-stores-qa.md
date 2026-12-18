@@ -272,6 +272,11 @@ digits sign in on a demo store).
 
 | # | Check | Expected |
 |---|---|---|
+| 7.13a | Vitaheal storefront, signed out: **Trade accounts** in the footer. Fill the form without a file and send it. | "Attach your resale or tax-exemption certificate." under **Documents**. Choose a `.zip`: "Choose a PDF, JPG or PNG file." straight away. Choose a PDF: its name and size with Remove. Send: "Application sent", its number (TA-1007 on a fresh store), "within 2 working days" and a link to the application's page. |
+| 7.13b | Open the application's page link, then open it again in a private window. | Signed in: the status card with Withdraw. Private window: the number, "In review" and the dates only, with a line asking to sign in. A made-up id: "We can’t find that application". |
+| 7.13c | Admin › Commerce › B2B › Wholesale Applications › TA-1006 (Graham Ellery). | The row says "Matches Front Range Sports Medicine" and its menu has no quick Approve. The page has an info alert naming the company, and **Documents** with the certificate and a View link. **Approve**: "Add Graham as a buyer of Front Range Sports Medicine" is chosen and the customer group is fixed to Wholesale. Approve. |
+| 7.13d | Commerce › B2B › Companies › Front Range Sports Medicine. | Active, 2 buyers (Hannah Whitfield, Graham Ellery), each with their application and contact; both certificates under Documents; History has both applications. The Companies list shows 3 companies, one per store. Graham's contact shows the company as a link. |
+| 7.13e | TA-1003 (Green Pantry): sign in on the storefront as `daniel.okafor@example.com`, attach a new certificate under the store's question and send. | The card goes back to "In review". In the admin the application's Documents show the new file ("Only the file’s name and size are kept" in a tab that did not choose it) and the timeline says "Sent a new resale or tax-exemption certificate: …". Restore the store afterwards. |
 | 7.14 | Restore Vitaheal. Its **Trade accounts** page (store editor, under Selling): **Who can see prices and order**. | **Everyone** is chosen, with the hint "Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices." |
 | 7.15 | Choose **Approved trade buyers only** (the hint changes to say what shoppers see) and press **Save changes**, then open the Vitaheal storefront signed out. | No price, sale mark, kit saving or Add to cart on any card or product page; no express buttons, payment marks or instalment line; the Subscription collection has no subscribe-and-save explainer. The cart and checkout show "Prices and ordering are for approved trade buyers." |
 | 7.16 | Sign in as `ava.brown@example.com`, then as `hannah.whitfield@example.com`. | Ava: still no prices, and "no approved trade account with this store". Hannah: her trade prices, as before. |
@@ -424,3 +429,16 @@ or restored elsewhere.
 | B.7 | Apply a theme, then look at the store's keys. | `<prefix>installed.v1` holds `{ blueprintId, seedVersion, appliedAt }`. Restore removes it. On Vitaheal, Restore writes it again at once, naming Vitaheal and seed 4. |
 | B.8 | Choose a vehicle and fill a cart, then paste the store's address into a new tab. | The new tab has an empty cart and no vehicle (they live in sessionStorage, per tab). |
 | B.9 | Fill the browser's storage, then change a product. | One warning toast, "Changes not kept". The app keeps working. |
+
+## B2B company administration
+
+| Check | Expected result |
+| --- | --- |
+| Open Northside, add a user and repeat the email in mixed case in another shop. | The duplicate names the original company. A buyer can have one active membership per store. |
+| Add a shop. Approve a same-tax-ID application. | Choose a location explicitly. Shops inherit group and terms and have independent credit. No nested shops. |
+| Revoke Nina on the application or company page. Choose Appoint later. | Admin required. Appoint a buyer from any Northside location. Reopen and approve Nina again. The replacement remains admin. |
+| Follow the [Torqline walkthrough](torqline-demo-script.md#company-accounts-and-invoices) in three tabs. | The PO, date, location, order total, due date and payment agree. Search by PO, open an order and go back. Filters remain. |
+| Try a colleague’s URL as a buyer, a former admin or signed out. | No other buyer’s order details appear. The current admin can still see a removed buyer’s trade order. |
+| Pay once, reload and check both invoices and orders. | The same location regains the full invoice amount once. Changing terms leaves previous due dates intact. |
+| Follow the [Hallonvik walkthrough](hallonvik-demo-script.md#company-credit-at-saltwater-sweets). | Trade-only prices and separate credit. Check keyboard operation and both storefront drawings. |
+| Apply a different theme, then restore twice in Settings. | Apply preserves purchases. Restore resets this store’s B2B activity, including orders in a second open tab. Retail purchases by the same email and other stores stay. |

@@ -1,0 +1,216 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { companyStatus, companyWaiting } from '@/b2b/companies'
+import type { Company } from '@/b2b/companies'
+import { placedOn } from '@/storefront/shopperOrders'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpFilterTabs from '@/components/MpFilterTabs.vue'
+import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpAlert from '@/components/MpAlert.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
+
+/**
+ * Commerce › B2B › Companies: the businesses a store approved for a trade account,
+ * one row each, with how many buyers each has. A company is made by approving an
+ * application (Wholesale Applications), never here, so the page has no Create
+ * button; a rejected application makes none. The rules are in src/b2b/companies.ts.
+ */
+const route = useRoute()
+const router = useRouter()
+const trade = useTradeAccountsStore()
+const salesChannels = useSalesChannelsStore()
+
+const accountId = computed(() => {
+  const value = route.params.accountId
+  return (Array.isArray(value) ? value[0] : value) ?? '2000290'
+})
+const applicationsRoute = computed(() => ({ name: 'WholesaleApplications', params: { accountId: accountId.value } }))
+
+const storeName = (channelId: string): string => salesChannels.channels.find((channel) => channel.id === channelId)?.name ?? 'A store that was deleted'
+
+interface Row {
+  id: string
+  company: Company
+  name: string
+  taxId: string
+  store: string
+  group: string
+  /** Buyers who still have trade access. */
+  buyers: number
+  /** The admin who manages all locations. */
+  adminName: string
+  /** Open applications that look to be from this company. */
+  waiting: number
+  createdAt: string
+  status: string
+}
+
+const allRows = computed<Row[]>(() => trade.companies.map((company) => {
+  const buyers = trade.members(company)
+  return {
+    id: company.id,
+    company,
+    name: company.name,
+    taxId: company.taxId,
+    store: storeName(company.channelId),
+    group: company.customerGroup,
+    buyers: buyers.length,
+    adminName: trade.adminFor(company)?.name ?? 'Admin required',
+    waiting: companyWaiting(company, trade.applications).length,
+    createdAt: company.createdAt,
+    status: companyStatus(company, trade.applications, trade.buyers),
+  }
+}))
+
+const waitingCount = computed(() => trade.pendingCount)
+
+// ── Tabs ─────────────────────────────────────────────────────────────
+const activeTab = ref<string>('all')
+const tabs = computed(() => [
+  { label: 'All', key: 'all', count: allRows.value.length },
+  ...(['Active', 'Inactive'] as const).map((status) => ({ label: status, key: status, count: allRows.value.filter((row) => row.status === status).length })),
+])
+
+// ── Search and the store filter ──────────────────────────────────────
+const search = ref('')
+const storeFilter = ref<string[]>([])
+const storeOptions = computed(() => [...new Set(trade.companies.map((company) => company.channelId))].map((id) => ({ label: storeName(id), value: id })))
+// Worth a filter only when more than one store has companies.
+const storeQuickFilter = computed(() =>
+  storeOptions.value.length > 1 ? { key: 'store', label: 'Store', icon: 'store', options: storeOptions.value } : undefined)
+const activeFilters = computed(() =>
+  storeFilter.value.length ? [{ key: 'store', label: `Store: ${storeFilter.value.map(storeName).join(', ')}` }] : [])
+
+const rows = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return allRows.value.filter((row) =>
+    (activeTab.value === 'all' || row.status === activeTab.value)
+    && (!storeFilter.value.length || storeFilter.value.includes(row.company.channelId))
+    && (!q || [row.name, row.company.legalName, row.taxId, row.adminName, ...trade.members(row.company).map(b => b.name + ' ' + b.email)].some((text) => text.toLowerCase().includes(q))))
+})
+const searching = computed(() => !!search.value.trim() || storeFilter.value.length > 0)
+
+// ── Table ────────────────────────────────────────────────────────────
+const headers = [
+  { title: 'Company', key: 'name', sortable: true },
+  { title: 'Tax ID', key: 'taxId', sortable: false, hideBelow: 'lg' as const },
+  { title: 'Store', key: 'store', sortable: true, hideBelow: 'md' as const },
+  { title: 'Customer group', key: 'group', sortable: true, hideBelow: 'md' as const },
+  { title: 'Buyers', key: 'buyers', sortable: true, align: 'end' as const },
+  { title: 'Approved', key: 'createdAt', sortable: true, hideBelow: 'lg' as const },
+  { title: 'Status', key: 'status', sortable: true },
+]
+const hiddenColumns = ref<string[]>([])
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+
+function detailRoute(row: Row) {
+  return { name: 'CompanyDetail', params: { accountId: accountId.value, id: row.id } }
+}
+</script>
+
+<template>
+  <div class="h-100 d-flex flex-column ga-5">
+    <MpPageHeader
+      title="Companies"
+      subtitle="The businesses you approved for a trade account, each with its buyers. Approving an application adds one."
+    >
+      <template #tabs>
+        <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Filter companies by status" />
+      </template>
+    </MpPageHeader>
+
+    <MpAlert v-if="waitingCount" tone="info" live="off">
+      {{ waitingCount }} {{ waitingCount === 1 ? 'application is' : 'applications are' }} waiting for a decision.
+      <template #actions>
+        <v-btn variant="text" class="text-none" :to="applicationsRoute">Review applications</v-btn>
+      </template>
+    </MpAlert>
+
+    <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
+      <MpDataTableToolbar
+        v-model:search="search"
+        v-model:hidden-columns="hiddenColumns"
+        v-model:quick-filter-value="storeFilter"
+        :quick-filter="storeQuickFilter"
+        :headers="headers"
+        :active-filters="activeFilters"
+        :total-count="rows.length"
+        title="Companies"
+        search-placeholder="Search by company, tax ID or buyer"
+        @remove-filter="storeFilter = []"
+        @clear-filters="storeFilter = []"
+      />
+
+      <v-data-table
+        :headers="visibleHeaders"
+        :items="rows"
+        item-value="id"
+        hover
+        density="comfortable"
+        :items-per-page="15"
+        fixed-header
+        class="flex-grow-1"
+        @click:row="(_: Event, row: { item: Row }) => router.push(detailRoute(row.item))"
+      >
+        <template #item.name="{ item }">
+          <div class="py-2">
+            <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.name }}</RouterLink>
+            <div class="text-caption text-medium-emphasis">
+              <span v-if="item.company.parentId" class="d-block">Part of {{ trade.companyById(item.company.parentId)?.name }}</span>{{ item.adminName }}<template v-if="item.waiting">. {{ item.waiting }} waiting to join</template>
+            </div>
+            <!-- Dropped columns fold in here rather than disappearing. -->
+            <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ item.store }} · {{ item.group }}</div>
+          </div>
+        </template>
+        <template #item.taxId="{ item }">
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ item.taxId || '—' }}</span>
+        </template>
+        <template #item.store="{ item }">
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ item.store }}</span>
+        </template>
+        <template #item.group="{ item }">
+          <span class="text-body-2 text-no-wrap">{{ item.group }}</span>
+        </template>
+        <template #item.buyers="{ item }">
+          <span class="text-body-2">{{ item.buyers }}</span>
+        </template>
+        <template #item.createdAt="{ item }">
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ placedOn(item.createdAt) }}</span>
+        </template>
+        <template #item.status="{ item }">
+          <MpStatusChip :status="item.status" size="sm" />
+        </template>
+
+        <template #no-data>
+          <MpEmptyState
+            v-if="!allRows.length"
+            emphasis="prominent"
+            icon="building-2"
+            title="No companies yet"
+            description="A business becomes a company here when you approve its trade account application."
+            action-label="Review applications"
+            action-icon="arrow-right"
+            @action="router.push(applicationsRoute)"
+          />
+          <MpEmptyState
+            v-else-if="searching"
+            icon="search-x"
+            title="No companies match"
+            description="Try a different search term, another store or another status."
+          />
+          <MpEmptyState
+            v-else
+            icon="building-2"
+            :title="`No ${activeTab.toLowerCase()} companies`"
+            :description="activeTab === 'Inactive' ? 'A company is inactive once none of its buyers has trade access.' : 'Companies with a buyer who has trade access appear here.'"
+          />
+        </template>
+      </v-data-table>
+    </v-card>
+  </div>
+</template>

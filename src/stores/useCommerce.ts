@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -13,7 +13,7 @@ import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel }
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
@@ -568,6 +568,7 @@ export interface Order {
   tenders?: OrderTender[]
   /** The buyer's own purchase order number: an approved trade buyer's (the order is tagged Wholesale), or any shopper's where the store's checkout asks for one. */
   poNumber?: string
+  companyId?: string
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -593,6 +594,7 @@ export interface CheckoutOrderInput {
   renewalOf?: string
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
   trade?: true
+  companyId?: string
   /** The buyer's own purchase order number. */
   poNumber?: string
   /** What the shopper asked of the delivery at checkout (signature, instructions): the order's notes. */
@@ -1354,6 +1356,25 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
   }).concat(buildPosOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
+  const trade = useTradeAccountsStore()
+  function seedTradeOrders(channelId: string): void {
+    const samples = historyFor(channelId, localDateKey(new Date()))?.tradeOrders ?? []
+    if (!samples.length) return
+    const ids = new Set(samples.map(order => order.id))
+    orders.value = orders.value.filter(order => !ids.has(order.id)).concat(samples)
+  }
+  for (const blueprint of DEMO_STORES) seedTradeOrders(blueprint.homeChannel.id)
+
+  watch(() => trade.invoices, invoices => {
+    for (const invoice of invoices) {
+      const order = orders.value.find(o => o.id === invoice.orderId && o.channelId === invoice.channelId)
+      if (!order || order.paymentId) continue
+      order.paymentStatus = invoice.receipt ? 'Paid' : 'Pending'
+      order.paymentCapturedAt = invoice.receipt?.date ?? null
+      order.date = invoice.issued
+    }
+  }, { immediate: true, deep: true })
+
   // Service desk customers (useTickets seed) own a few of the generated web
   // orders, so a ticket's Customer orders panel opens real orders. Only the
   // customer changes — totals, dates and statuses stay, so Sales and the
@@ -1631,6 +1652,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
       notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
+      ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
       // An approved trade buyer's order is findable by its tag too.
       tags: [...(subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : []), ...(input.trade ? [TRADE_ORDER_TAG] : [])],
       salesChannel: input.salesChannel ?? 'Online Store',
@@ -1903,6 +1925,20 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   /** The store's orders of an account are gone (a payments reset): so is what was done to their fulfillments. */
+  function resetTradeOrders(channelId: string, accountId: string, ids: number[]): boolean {
+    const removed = new Set([...ids, ...orders.value.filter(o => o.channelId === channelId && o.companyId).map(o => o.id)])
+    const progress = progressSlot.load() ?? progressByOrder.value
+    const kept = { ...progress }
+    for (const id of removed) delete kept[accountId + ':' + id]
+    if (Object.keys(kept).length !== Object.keys(progress).length && !progressSlot.save(kept)) return false
+    progressByOrder.value = kept
+    for (const id of removed) clearPaymentSummary(id)
+    orders.value = orders.value.filter(o => !removed.has(o.id))
+    fulfillments.value = fulfillments.value.filter(f => !removed.has(f.orderId))
+    seedTradeOrders(channelId)
+    return true
+  }
+
   function forgetCheckoutFulfillments(accountId: string): void {
     progressByOrder.value = Object.fromEntries(Object.entries(progressByOrder.value).filter(([key]) => !key.startsWith(`${accountId}:`)))
   }
@@ -2025,6 +2061,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
     // order, tagged Wholesale when it is for one of the store's approved trade buyers.
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
+    const buyer = store && trade.buyerFor(store.id, draft.email)
     const order: Order = {
       id: orderId,
       orderNumber: `#${orderNumber}`,
@@ -2053,7 +2090,8 @@ export const useCommerceStore = defineStore('commerce', () => {
         discountPct: 0,
       })),
       notes: draft.notes || null,
-      tags: store && useTradeAccountsStore().buyerFor(store.id, draft.email) ? [TRADE_ORDER_TAG] : [],
+      ...(buyer ? { companyId: buyer.companyId } : {}),
+      tags: buyer ? [TRADE_ORDER_TAG] : [],
       salesChannel: draft.salesChannel,
       currency: 'USD',
       region: address.region || '—',
@@ -2223,7 +2261,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     adjustStock, transferStock, inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
-    applyPaymentSummary, clearPaymentSummary, createCheckoutOrder,
+    applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,
