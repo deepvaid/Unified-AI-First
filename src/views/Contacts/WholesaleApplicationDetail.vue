@@ -22,9 +22,11 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpDialog from '@/components/MpDialog.vue'
-import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
+import type { TradeBuyer } from '@/b2b/accounts'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpFormField from '@/components/MpFormField.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradeDocumentList from '@/components/b2b/TradeDocumentList.vue'
 
 /**
@@ -108,9 +110,14 @@ function done(changed: boolean, message: string): void {
 
 // ── Approve ──────────────────────────────────────────────────────────
 const approveDialog = ref(false)
-const approveForm = ref({ group: '', note: '', message: '', company: 'new' as 'join' | 'new' })
+const approveForm = ref({ group: '', note: '', message: '', company: 'new' })
 /** The company the applicant would join, when the reviewer chose to add them to it. */
-const joining = computed(() => (approveForm.value.company === 'join' ? match.value?.company : undefined))
+const locations = computed(() => application.value ? trade.companiesOn(application.value.channelId) : [])
+const choices = computed(() => [
+  ...locations.value.map(c => ({ title: c.name + ' · ' + addressLines(c.address).join(', '), value: c.id })),
+  { title: 'Create a new company, ' + business.value, value: 'new' },
+])
+const joining = computed(() => locations.value.find(c => c.id === approveForm.value.company))
 const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, settings.value.defaultGroup])])
 /** What the chosen group gets on this store today: the reviewer sees whether approving changes any price. */
 const groupHint = computed(() => {
@@ -120,19 +127,19 @@ const groupHint = computed(() => {
     : `No active price list gives this group a discount on ${storeName.value}, so this buyer would pay the usual prices.`
 })
 function openApprove(): void {
-  approveForm.value = { group: match.value?.company.customerGroup || settings.value.defaultGroup, note: '', message: '', company: match.value ? 'join' : 'new' }
+  approveForm.value = { group: match.value?.company.customerGroup || settings.value.defaultGroup, note: '', message: '', company: match.value ? '' : 'new' }
   approveDialog.value = true
 }
 // Buyers of one company share its customer group.
-function chooseCompany(choice: 'join' | 'new' | null): void {
+function chooseCompany(choice: string | null): void {
   if (!choice) return
   approveForm.value.company = choice
-  approveForm.value.group = (choice === 'join' && match.value?.company.customerGroup) || settings.value.defaultGroup
+  approveForm.value.group = joining.value?.customerGroup || settings.value.defaultGroup
 }
 function approve(): void {
   const app = application.value
   const { group, note, message } = approveForm.value
-  if (!app || !group) return
+  if (!app || !group || (!joining.value && approveForm.value.company !== 'new')) return
   const into = joining.value
   done(
     trade.approve(app.id, { group, note, message, ...(into ? { joinCompanyId: into.id } : {}) }),
@@ -197,10 +204,7 @@ function reopen(): void {
   if (application.value) done(trade.reopen(application.value.id), `${business.value} is back in the queue.`)
 }
 
-const revokeDialog = ref(false)
-function revoke(): void {
-  if (application.value) done(trade.revoke(application.value.id), `${business.value} no longer has trade access.`)
-}
+const removing = ref<TradeBuyer>()
 
 // ── Internal notes ───────────────────────────────────────────────────
 const note = ref('')
@@ -228,7 +232,7 @@ function addNote(): void {
         <MpRowActionsMenu ariaLabel="More actions" :item-label="business">
           <MpMenuItem v-if="can('assign')" icon="user-check" title="Assign reviewer" @click="openAssign" />
           <MpMenuItem v-if="canReopen" icon="rotate-ccw" title="Reopen" @click="reopen" />
-          <MpMenuItem v-if="can('revoke')" icon="ban" title="Revoke trade access" danger @click="revokeDialog = true" />
+          <MpMenuItem v-if="can('revoke')" icon="ban" title="Revoke trade access" danger @click="removing = trade.buyers.find(b => b.id === application?.id)" />
         </MpRowActionsMenu>
       </template>
     </MpPageHeader>
@@ -391,19 +395,11 @@ function addNote(): void {
       </div>
     </div>
 
-    <MpDialog v-model="approveDialog" size="sm" title="Approve this application?" :subtitle="business">
-      <MpFormField v-if="match" label="Company">
-        <template #default="{ labelId }">
-          <v-radio-group :model-value="approveForm.company" :aria-labelledby="labelId" @update:model-value="chooseCompany">
-            <v-radio value="join" :label="`Add ${application.applicant.firstName} as a buyer of ${match.company.name}`" />
-            <v-radio value="new" :label="`Create a new company, ${business}`" />
-          </v-radio-group>
-        </template>
-      </MpFormField>
-      <p v-else class="text-body-2 text-medium-emphasis mb-0">
-        Approving creates the company {{ business }}, with {{ applicant }} as its first buyer.
-      </p>
-      <v-select
+    <MpDrawerWrapper v-model="approveDialog" title="Approve this application?" :subtitle="business">
+      <MpFormGrid>
+        <v-select :model-value="approveForm.company" :items="choices" label="Company *" placeholder="Choose a location"
+          @update:model-value="chooseCompany" />
+        <v-select
         v-model="approveForm.group"
         :items="groupOptions"
         label="Customer group *"
@@ -413,11 +409,12 @@ function addNote(): void {
       />
       <v-textarea v-model="approveForm.note" label="Internal note" rows="3" hint="Optional. Only your team sees it." persistent-hint />
       <v-textarea v-model="approveForm.message" label="Message to the buyer" rows="3" hint="Optional. They read it on the store’s account page." persistent-hint />
+      </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="approveDialog = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" :disabled="!approveForm.group" @click="approve">Approve</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :disabled="!approveForm.group || !approveForm.company" @click="approve">Approve</v-btn>
       </template>
-    </MpDialog>
+    </MpDrawerWrapper>
 
     <MpDialog v-model="rejectDialog" size="sm" title="Reject this application?" :subtitle="business">
       <v-select v-model="rejectForm.reason" :items="rejectReasons" label="Reason *" placeholder="Choose a reason" />
@@ -457,21 +454,7 @@ function addNote(): void {
       </template>
     </MpDialog>
 
-    <MpConfirmDialog
-      v-model="revokeDialog"
-      title="Revoke trade access?"
-      :message="`${applicant} at ${business} will stop being a trade buyer on ${storeName}.`"
-      :consequences="[
-        'They pay the usual prices from their next visit',
-        'Quick order, PO numbers and bank transfer are no longer offered to them',
-        'Their contact loses the Wholesale tag',
-        'Orders they already placed are kept, and you can reopen the application later',
-      ]"
-      confirm-label="Revoke access"
-      cancel-label="Keep access"
-      danger
-      @confirm="revoke"
-    />
+    <TradeUserRemoval v-model="removing" @removed="toast.success('Trade access revoked.')" />
   </div>
 
   <!-- A link to an application that is not there: a bad id, or a store that was restored. -->

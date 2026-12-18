@@ -135,6 +135,7 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
           isSubGroup: true,
           items: [
             { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
+            { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
             { title: 'Companies', route: `/accounts/${accountId}/companies`, requires: 'commerce' },
             { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
           ],

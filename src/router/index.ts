@@ -107,6 +107,7 @@ const routes: RouteRecordRaw[] = [
   // Trade account applications businesses send from a store's storefront: the queue, and one application.
   { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/invoices', name: 'TradeInvoices', component: () => import('@/views/Commerce/TradeInvoices.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/companies', name: 'Companies', component: () => import('@/views/Contacts/Companies.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/companies/:id', name: 'CompanyDetail', component: () => import('@/views/Contacts/CompanyDetail.vue'), meta: commerceGate },
 

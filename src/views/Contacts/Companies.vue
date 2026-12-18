@@ -4,8 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { applicantName } from '@/b2b/applications'
-import { companyBuyers, companyStatus, companyWaiting } from '@/b2b/companies'
+import { companyStatus, companyWaiting } from '@/b2b/companies'
 import type { Company } from '@/b2b/companies'
 import { placedOn } from '@/storefront/shopperOrders'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -52,7 +51,7 @@ interface Row {
 }
 
 const allRows = computed<Row[]>(() => trade.companies.map((company) => {
-  const buyers = companyBuyers(company, trade.applications)
+  const buyers = trade.members(company)
   return {
     id: company.id,
     company,
@@ -60,11 +59,11 @@ const allRows = computed<Row[]>(() => trade.companies.map((company) => {
     taxId: company.taxId,
     store: storeName(company.channelId),
     group: company.customerGroup,
-    buyers: buyers.filter((buyer) => !buyer.revoked).length,
-    firstBuyer: buyers[0] ? applicantName(buyers[0]) : '',
+    buyers: buyers.length,
+    firstBuyer: trade.adminFor(company)?.name ?? 'Admin required',
     waiting: companyWaiting(company, trade.applications).length,
     createdAt: company.createdAt,
-    status: companyStatus(company, trade.applications),
+    status: companyStatus(company, trade.applications, trade.buyers),
   }
 }))
 
@@ -92,7 +91,7 @@ const rows = computed(() => {
   return allRows.value.filter((row) =>
     (activeTab.value === 'all' || row.status === activeTab.value)
     && (!storeFilter.value.length || storeFilter.value.includes(row.company.channelId))
-    && (!q || [row.name, row.company.legalName, row.taxId, row.firstBuyer].some((text) => text.toLowerCase().includes(q))))
+    && (!q || [row.name, row.company.legalName, row.taxId, row.firstBuyer, ...trade.members(row.company).map(b => b.name + ' ' + b.email)].some((text) => text.toLowerCase().includes(q))))
 })
 const searching = computed(() => !!search.value.trim() || storeFilter.value.length > 0)
 
@@ -162,7 +161,7 @@ function detailRoute(row: Row) {
           <div class="py-2">
             <RouterLink :to="detailRoute(item)" class="mp-link text-body-2 font-weight-medium" @click.stop>{{ item.name }}</RouterLink>
             <div class="text-caption text-medium-emphasis">
-              {{ item.firstBuyer }}<template v-if="item.waiting">. {{ item.waiting }} waiting to join</template>
+              <span v-if="item.company.parentId" class="d-block">Part of {{ trade.companyById(item.company.parentId)?.name }}</span>{{ item.firstBuyer }}<template v-if="item.waiting">. {{ item.waiting }} waiting to join</template>
             </div>
             <!-- Dropped columns fold in here rather than disappearing. -->
             <div v-if="!isVisible('store')" class="text-caption text-medium-emphasis">{{ item.store }} · {{ item.group }}</div>
