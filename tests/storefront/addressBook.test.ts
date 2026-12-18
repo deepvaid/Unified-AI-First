@@ -1,18 +1,19 @@
 // A trade buyer's saved addresses at checkout (src/storefront/addressBook.ts, MCB-12397):
-// which picker an address book gets, the search, the groups and their order, what can't
-// be delivered to or billed, new and edited addresses, what a browser kept, Torqline's
-// seeded book for Northside Tire & Brake, and every other store's sample account.
+// which picker an address book gets, the search, the groups and their order and how a
+// list is paged, what can't be delivered to or billed, new and edited addresses, the one
+// billing address, what a browser kept, Torqline's seeded book for Northside Tire &
+// Brake, and every other store's sample account.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PAGE_SIZE, RECENT_COUNT, SEARCH_FROM, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
-  countText, firstChoice, highlightParts, isAddressList, matchesQuery, pickerMode, withAdded, withUpdated, withUsed,
+  PAGE_SIZE, RECENT_COUNT, SEARCH_FROM, addressErrors, addressGroups, addressLine, addressTitle, asBilling, cannotBill, cannotDeliver,
+  countText, firstChoice, firstOfGroups, highlightParts, isAddress, isAddressList, matchesQuery, pickerMode, shownToReach, withAdded, withUpdated, withUsed,
 } from '../../src/storefront/addressBook.ts'
 import type { SavedAddress } from '../../src/storefront/addressBook.ts'
-import { SHOPPER_BOOK_SIZE, TRADE_BOOK_SIZE, sampleAddressBook, sampleBillingAddresses } from '../../src/storefront/sampleAddressBooks.ts'
+import { SHOPPER_BOOK_SIZE, TRADE_BOOK_SIZE, sampleAddressBook, sampleBillingAddress } from '../../src/storefront/sampleAddressBooks.ts'
 import type { AddressBookOwner } from '../../src/storefront/sampleAddressBooks.ts'
-import { TORQLINE_TRADE_BOOK_SIZE, torqlineTradeAddressBook, torqlineTradeBillingAddresses } from '../../src/storefront/torqlineDemo.ts'
+import { TORQLINE_TRADE_BOOK_SIZE, torqlineTradeAddressBook, torqlineTradeBillingAddress } from '../../src/storefront/torqlineDemo.ts'
 
 const US = ['United States', 'Canada']
 const at = (id: string, extra: Partial<SavedAddress> = {}): SavedAddress => ({
@@ -88,13 +89,42 @@ test('an address outside the store\'s countries says why it cannot be delivered 
   assert.equal(cannotDeliver({ country: 'Canada' }, US), null)
   assert.equal(cannotDeliver({ country: 'Mexico' }, US), 'We don’t deliver to Mexico')
   assert.equal(cannotBill({ country: 'United States' }, US), null)
-  assert.match(cannotBill({ country: 'Mexico' }, US)!, /isn’t available for billing/)
+  assert.equal(cannotBill({ country: 'Mexico' }, US), 'We can’t bill an address in Mexico')
 })
 
 test('a new address needs who, street, city and ZIP, in a country the store delivers to', () => {
   const blank = { name: ' ', line1: '', city: '', region: '', postalCode: '', country: 'Mexico' }
   assert.deepEqual(Object.keys(addressErrors(blank, US)).sort(), ['city', 'country', 'line1', 'name', 'postalCode'])
   assert.deepEqual(addressErrors({ name: 'Ana', line1: '1 A St', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States' }, US), {})
+})
+
+test('a billing address needs who the invoice is for, in a country the store bills', () => {
+  const blank = { name: '', line1: '', city: '', region: '', postalCode: '', country: 'Mexico' }
+  const e = addressErrors(blank, US, 'billing')
+  assert.equal(e.name, 'Enter who the invoice is for.')
+  assert.equal(e.country, 'We can’t bill an address in Mexico. Choose another country.')
+  assert.equal(addressErrors(blank, US).name, 'Enter who receives it.')
+})
+
+test('the account\'s one billing address keeps its id and is cleaned like any other', () => {
+  const bill = asBilling({ name: ' Accounts payable ', company: ' ', line1: ' 1 A St ', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States' }, 'bill')
+  assert.deepEqual(bill, { id: 'bill', name: 'Accounts payable', line1: '1 A St', city: 'Akron', region: 'OH', postalCode: '44308', country: 'United States' })
+  assert.ok(isAddress(bill))
+  assert.ok(!isAddress([bill]))
+  assert.ok(!isAddress({ ...bill, postalCode: 44308 }))
+})
+
+test('a long list is drawn a page at a time, and can be drawn as far as one address', () => {
+  const book = Array.from({ length: 100 }, (_, i) => at(String(i).padStart(3, '0'), i === 0 ? { isDefault: true } : {}))
+  const groups = addressGroups(book)
+  const first = firstOfGroups(groups, PAGE_SIZE)
+  assert.deepEqual(first.map((g) => g.title), ['Default', 'All addresses A–Z'])
+  assert.equal(first.reduce((n, g) => n + g.addresses.length, 0), PAGE_SIZE)
+  assert.equal(firstOfGroups(groups, 1).length, 1)
+  assert.equal(shownToReach(groups, '000'), PAGE_SIZE)
+  assert.equal(shownToReach(groups, '070'), PAGE_SIZE * 3)
+  assert.equal(shownToReach(groups, 'nowhere'), PAGE_SIZE)
+  assert.ok(firstOfGroups(groups, shownToReach(groups, '070')).some((g) => g.addresses.some((a) => a.id === '070')))
 })
 
 test('adding puts the address first and used now; updating keeps default and last use; using moves it to Recent', () => {
@@ -141,11 +171,12 @@ test('Torqline: Northside keeps 240 delivery addresses, its own shop the default
   assert.ok(addressGroups(book, 'gahanna towing').flatMap((g) => g.addresses).length > 3)
 })
 
-test('Torqline: Northside bills its accounts team by default, and its Mexican arm can\'t be billed', () => {
-  const billing = torqlineTradeBillingAddresses()
+test('Torqline: Northside has one billing address, its accounts team, which the store can bill', () => {
+  const bill = torqlineTradeBillingAddress()
   const store = ['United States', 'Canada', 'Australia', 'New Zealand', 'United Kingdom']
-  assert.equal(firstChoice(billing, (a) => !cannotBill(a, store))!.name, 'Accounts payable')
-  assert.deepEqual(billing.filter((a) => cannotBill(a, store)).map((a) => a.company), ['Northside Tire & Brake de México'])
+  assert.equal(bill.name, 'Accounts payable')
+  assert.equal(bill.company, 'Northside Tire & Brake Inc.')
+  assert.equal(cannotBill(bill, store), null)
 })
 
 // ── Every other store's sample account (src/storefront/sampleAddressBooks.ts) ──
@@ -195,12 +226,10 @@ test('a store outside the US keeps the account\'s addresses in its own town', ()
   assert.ok(book.slice(0, -1).every((a) => a.city === 'Stockholm' && a.country === 'Sweden'))
 })
 
-test('billing: a trade buyer\'s accounts team first, a PO box, an office abroad it can\'t bill; a shopper\'s home and work', () => {
-  const trade = sampleBillingAddresses(tradeOwner, STORE_COUNTRIES)
-  assert.deepEqual(trade.map((a) => a.name), ['Accounts payable', 'Hannah Whitfield', 'Accounts'])
-  assert.equal(firstChoice(trade, (a) => !cannotBill(a, STORE_COUNTRIES))!.id, 'bill-1')
-  assert.equal(trade.filter((a) => cannotBill(a, STORE_COUNTRIES)).length, 1)
-  const shopper = sampleBillingAddresses(shopperOwner, STORE_COUNTRIES)
-  assert.deepEqual(shopper.map((a) => a.company ?? 'Home'), ['Home', 'Work'])
-  assert.ok(shopper.every((a) => !cannotBill(a, STORE_COUNTRIES)))
+test('billing: one address, a trade buyer\'s accounts team at its billing address, else its own; a shopper\'s home', () => {
+  assert.deepEqual(sampleBillingAddress(tradeOwner), { id: 'bill', name: 'Accounts payable', company: 'Whitfield Wellness', ...tradeOwner.home })
+  const billing = { line1: 'PO Box 77', city: 'Portland', region: 'OR', postalCode: '97207', country: 'United States' }
+  assert.equal(sampleBillingAddress({ ...tradeOwner, billing }).line1, 'PO Box 77')
+  assert.deepEqual(sampleBillingAddress(shopperOwner), { id: 'bill', name: 'Alex Morgan', ...shopperOwner.home })
+  assert.ok(!cannotBill(sampleBillingAddress(tradeOwner), STORE_COUNTRIES))
 })

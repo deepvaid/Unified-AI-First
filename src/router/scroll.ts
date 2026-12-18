@@ -39,8 +39,8 @@ function land(): { entry: string; returned: boolean } | undefined {
 /**
  * Where the window scrolls after a navigation. Back and forward return to where the page was.
  * On a store's storefront a new page opens at its top, as on any web shop, and so does a new search;
- * a new filter, sort or variant on the same page keeps the shopper's place. Admin pages keep their
- * place, as before.
+ * a new filter, sort or variant on the same page keeps the shopper's place, and a page opened on one
+ * of its items (`?edit=`) scrolls to it itself. Admin pages keep their place, as before.
  */
 export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
   const landed = land()
@@ -50,6 +50,8 @@ export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) =>
     if (place) return place
   } else if (savedPosition) return savedPosition
   if (!String(to.name ?? '').startsWith('Storefront')) return false
+  // A page opened on one of its items (the account's Addresses, from checkout's Edit) scrolls to that item itself.
+  if (to.query.edit) return false
   // The sticky header can search again from far down the last results: new results start at the top.
   const newSearch = to.name === 'StorefrontSearch' && String(to.query.q ?? '') !== String(from.query.q ?? '')
   return to.path !== from.path || newSearch ? { top: 0 } : false

@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'checkout-one-billing-address',
+    date: '2026-12-18',
+    title: 'Checkout: one billing address, edited in place; saved addresses edited in the account',
+    body: 'A signed-in buyer now has one billing address, as Neto keeps one. It is edited on its own card at checkout, whatever the order is sent to, and the change is kept for later orders. A saved delivery address is chosen or added at checkout, and its Edit opens the account’s new Addresses page in a new tab, as Neto can’t change an address-book entry at checkout; the checkout shows the change. Try it on Torqline signed in as Northside Tire & Brake.',
+    area: 'Storefront',
+    to: { name: 'StorefrontCheckout', params: { channelId: 'torqline-demo' }, query: { account: 'sample' } },
+  },
+  {
     id: 'current-app-chatbots',
     date: '2026-12-17',
     title: 'Chatbots in the current app’s menu',

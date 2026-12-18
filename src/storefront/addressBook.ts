@@ -1,7 +1,10 @@
 // A signed-in trade buyer's saved addresses at checkout (MCB-12397). A buyer may keep
 // hundreds: a shop's own sites, and the customers it ships to straight from the
 // store's warehouse. Billing belongs to the account and delivery to the order, so
-// checkout never copies one from the other. Pure: `npm run test:storefront` runs it.
+// checkout never copies one from the other. An account has one billing address, as
+// Neto keeps one, and checkout edits it in place. A saved delivery address is chosen
+// or added at checkout and edited in the account (Neto's API can't update one at
+// checkout). Pure: `npm run test:storefront` runs it.
 
 export interface SavedAddress {
   id: string
@@ -14,9 +17,9 @@ export interface SavedAddress {
   region: string
   postalCode: string
   country: string
-  /** The account's default delivery (or billing) address. */
+  /** The account's default delivery address. */
   isDefault?: boolean
-  /** ISO date-time of the last order sent here (or billed here). */
+  /** ISO date-time of the last order sent here. */
   lastUsedAt?: string
 }
 
@@ -89,6 +92,24 @@ export function addressGroups(book: readonly SavedAddress[], query = ''): Addres
   return groups.filter((g) => g.addresses.length)
 }
 
+/** The groups as drawn when only the first `shown` addresses are: later groups cut, empty ones left out. */
+export function firstOfGroups(groups: readonly AddressGroup[], shown: number): AddressGroup[] {
+  let left = shown
+  return groups
+    .map((g) => {
+      const addresses = g.addresses.slice(0, Math.max(0, left))
+      left -= addresses.length
+      return { ...g, addresses }
+    })
+    .filter((g) => g.addresses.length)
+}
+
+/** How many addresses must be drawn, in pages of `PAGE_SIZE`, for the one with `id` to be among them; one page when it isn't there. */
+export function shownToReach(groups: readonly AddressGroup[], id: string): number {
+  const at = groups.flatMap((g) => g.addresses).findIndex((a) => a.id === id)
+  return Math.max(1, Math.ceil((at + 1) / PAGE_SIZE)) * PAGE_SIZE
+}
+
 /** What the picker says above its list: all of them, or how many match. */
 export function countText(matches: number, total: number, query: string): string {
   if (!queryWords(query).length) return `${total} saved ${total === 1 ? 'address' : 'addresses'}`
@@ -120,19 +141,28 @@ export function cannotDeliver(a: Pick<SavedAddress, 'country'>, deliversTo: read
 
 /** Why the address can't be billed, or null when it can. */
 export function cannotBill(a: Pick<SavedAddress, 'country'>, billsTo: readonly string[]): string | null {
-  return billsTo.includes(a.country) ? null : 'This country isn’t available for billing. Choose another address.'
+  return billsTo.includes(a.country) ? null : `We can’t bill an address in ${a.country}`
 }
 
-/** What is wrong with a new or edited address, by field; empty when it can be used. */
-export function addressErrors(input: AddressInput, deliversTo: readonly string[]): Partial<Record<keyof AddressInput, string>> {
+/**
+ * What is wrong with a new or edited address, by field; empty when it can be used.
+ * A delivery address must be somewhere the store delivers to, a billing address
+ * somewhere it bills (`countries` is the store's).
+ */
+export function addressErrors(input: AddressInput, countries: readonly string[], purpose: 'delivery' | 'billing' = 'delivery'): Partial<Record<keyof AddressInput, string>> {
   const e: Partial<Record<keyof AddressInput, string>> = {}
-  if (!input.name.trim()) e.name = 'Enter who receives it.'
+  if (!input.name.trim()) e.name = purpose === 'billing' ? 'Enter who the invoice is for.' : 'Enter who receives it.'
   if (!input.line1.trim()) e.line1 = 'Enter a street address.'
   if (!input.city.trim()) e.city = 'Enter a city.'
   if (!input.postalCode.trim()) e.postalCode = 'Enter a ZIP or postcode.'
-  const why = cannotDeliver(input, deliversTo)
+  const why = purpose === 'billing' ? cannotBill(input, countries) : cannotDeliver(input, countries)
   if (why) e.country = `${why}. Choose another country.`
   return e
+}
+
+/** An address with its fields cleaned, for the account's one billing address. */
+export function asBilling(input: AddressInput, id: string): SavedAddress {
+  return { ...clean(input), id }
 }
 
 function clean(input: AddressInput): AddressInput {
@@ -172,14 +202,17 @@ export function firstChoice(book: readonly SavedAddress[], canUse: (a: SavedAddr
     ?? null
 }
 
-/** What a browser kept is a list of addresses, checked again in case it was edited by hand. */
+/** What a browser kept is an address, checked again in case it was edited by hand. */
+export function isAddress(value: unknown): value is SavedAddress {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const r = value as Record<string, unknown>
+  return ['id', 'name', 'line1', 'city', 'region', 'postalCode', 'country'].every((k) => typeof r[k] === 'string')
+    && (r.company === undefined || typeof r.company === 'string')
+    && (r.lastUsedAt === undefined || typeof r.lastUsedAt === 'string')
+    && (r.isDefault === undefined || typeof r.isDefault === 'boolean')
+}
+
+/** What a browser kept is a list of addresses, each checked again. */
 export function isAddressList(value: unknown): value is SavedAddress[] {
-  return Array.isArray(value) && value.every((a) => {
-    if (!a || typeof a !== 'object') return false
-    const r = a as Record<string, unknown>
-    return ['id', 'name', 'line1', 'city', 'region', 'postalCode', 'country'].every((k) => typeof r[k] === 'string')
-      && (r.company === undefined || typeof r.company === 'string')
-      && (r.lastUsedAt === undefined || typeof r.lastUsedAt === 'string')
-      && (r.isDefault === undefined || typeof r.isDefault === 'boolean')
-  })
+  return Array.isArray(value) && value.every(isAddress)
 }

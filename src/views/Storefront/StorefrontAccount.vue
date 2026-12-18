@@ -6,7 +6,9 @@ import type { Order, OrderLineItem } from '@/stores/useCommerce'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { addressLine, addressTitle } from '@/storefront/addressBook'
 import { lineProduct } from '@/storefront/cart'
+import { useAddressBookStore } from '@/stores/useAddressBook'
 import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { lineDetailText, lineImage, orderParam, orderSums, ordersOfShopper, placedOn } from '@/storefront/shopperOrders'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
@@ -17,6 +19,7 @@ import StorefrontSignIn from './StorefrontSignIn.vue'
 import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
 import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
+import { useAddressBookOwner } from './storefrontAddressOwner'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 
@@ -33,6 +36,9 @@ import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 // Sign-in is mocked (StorefrontSignIn): an email, then a code, and any six digits
 // are accepted. A checkout signs its shopper in, so the confirmation's links come
 // straight here.
+//
+// The store's sample account (its trade buyer, or its sample shopper) also sees its
+// addresses, which open on their own page (account/addresses, StorefrontAddresses.vue).
 //
 // On a store that takes trade accounts the sign-in offers "Apply for a trade account",
 // and a signed-in shopper who applied sees where their application stands
@@ -140,6 +146,14 @@ function itemsText(order: Order): string {
   const count = orderSums(order).count
   return `${count} ${count === 1 ? 'item' : 'items'}`
 }
+
+// ── Addresses ────────────────────────────────────────────────────────
+// The sample account's billing address and how many delivery addresses it keeps.
+
+const addressBooks = useAddressBookStore()
+const { owner: addressOwner, countries } = useAddressBookOwner()
+const billing = computed(() => (addressOwner.value ? addressBooks.billingAddress(channelId.value, addressOwner.value, countries) : null))
+const deliveryCount = computed(() => (addressOwner.value ? addressBooks.deliveryBook(channelId.value, addressOwner.value, countries).length : 0))
 
 // A subscription that leaves the list (another tab cancelled it) takes its open question with it.
 watch(mine, (list) => {
@@ -252,6 +266,24 @@ watch(mine, (list) => {
             </div>
           </li>
         </ul>
+      </section>
+
+      <!-- ── Addresses ────────────────────────────────────────── -->
+      <section v-if="withOrders && billing" class="sf-acct__section" aria-labelledby="sf-acct-addresses">
+        <h2 id="sf-acct-addresses" class="sf-acct__section-title">Addresses</h2>
+        <div class="sf-acct__addresses">
+          <dl class="sf-acct__address-list">
+            <div>
+              <dt>Billing</dt>
+              <dd>{{ addressTitle(billing) }}<span class="sf-muted"> · {{ addressLine(billing) }}</span></dd>
+            </div>
+            <div>
+              <dt>Delivery</dt>
+              <dd>{{ deliveryCount }} saved {{ deliveryCount === 1 ? 'address' : 'addresses' }}</dd>
+            </div>
+          </dl>
+          <StorefrontAnchor href="/account/addresses" class="sf-button sf-button--secondary sf-acct__addresses-go">Manage addresses</StorefrontAnchor>
+        </div>
       </section>
     </section>
   </div>
@@ -387,6 +419,47 @@ watch(mine, (list) => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* ── Addresses ────────────────────────────────────────────────── */
+.sf-acct__addresses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 24px;
+  border: 1px solid var(--sf-input-border, #c9c9c9);
+  border-radius: var(--sf-radius, 8px);
+}
+
+.sf-acct__address-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+}
+
+.sf-acct__address-list > div {
+  display: flex;
+  gap: 12px;
+}
+
+.sf-acct__address-list dt {
+  flex: none;
+  width: 64px;
+  font-weight: 600;
+}
+
+.sf-acct__address-list dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.sf-acct__addresses-go {
+  flex: none;
 }
 
 /* ── An order ─────────────────────────────────────────────────── */

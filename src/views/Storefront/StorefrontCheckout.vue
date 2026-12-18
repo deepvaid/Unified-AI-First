@@ -10,8 +10,8 @@ import { isEmail } from '@/maropay/onboarding'
 import { MAROPAY_STORE_ROUTE } from '@/maropay/readiness'
 import { cardErrors, cardLabel, flowForMethod, payButtonText } from '@/maropay/storefront'
 import type { CardInput, ShopperMethod } from '@/maropay/storefront'
+import { cannotBill } from '@/storefront/addressBook'
 import type { SavedAddress } from '@/storefront/addressBook'
-import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { lineProduct } from '@/storefront/cart'
 import type { SnapshotCheckout } from '@/storefront/demoStores'
 import { lineVehicle } from '@/storefront/fitment'
@@ -38,6 +38,7 @@ import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import StorefrontReceipt from './StorefrontReceipt.vue'
 import StorefrontAddressBook from './StorefrontAddressBook.vue'
+import { useAddressBookOwner } from './storefrontAddressOwner'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontCatalog'
 
@@ -54,7 +55,9 @@ import { CATEGORY_ICONS, productHandle, storefrontProducts } from './storefrontC
 // order carries the PO number and is tagged Wholesale.
 // The store's sample account (its approved trade buyer where it takes trade accounts,
 // else its sample shopper) has saved addresses: signed in, it chooses where the order
-// goes from them and keeps its own billing address (StorefrontAddressBook, MCB-12397).
+// goes from them, or adds one, and edits its one billing address in place
+// (StorefrontAddressBook, MCB-12397). A saved delivery address is edited on the
+// account's Addresses page, which Edit opens in a new tab.
 // "Have an account? Sign in" signs it in, and `?account=sample` does too and puts a
 // sample order in an empty cart, so a link opens a checkout ready to try.
 // On a store that shows prices to approved trade buyers only, everyone else gets a short
@@ -259,21 +262,7 @@ const addressBooks = useAddressBookStore()
 const tradeAccounts = useTradeAccountsStore()
 const signedInEmail = computed(() => shopper.emailFor(channelId.value)?.toLowerCase() ?? null)
 /** Whose saved addresses the checkout shows: an approved trade buyer, or the store's sample shopper; else nobody's. */
-const bookOwner = computed<AddressBookOwner | null>(() => {
-  const app = buyer.value
-  if (app) {
-    return {
-      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: businessName(app),
-      home: app.shippingAddress ?? app.address, ...(app.billingAddress ? { billing: app.billingAddress } : {}),
-    }
-  }
-  if (signedInEmail.value !== profile.shopper.email.toLowerCase()) return null
-  const s = profile.shopper
-  return {
-    email: s.email, kind: 'shopper', name: `${s.firstName} ${s.lastName}`,
-    home: { line1: s.address1, city: s.city, region: s.region, postalCode: s.postcode, country: s.country },
-  }
-})
+const { owner: bookOwner } = useAddressBookOwner()
 const usesBook = computed(() => !!bookOwner.value)
 // The sample shopper, signed in, checks out as themselves, whoever the form held before.
 watch(() => (bookOwner.value?.kind === 'shopper' ? bookOwner.value.email : null), (email) => {
@@ -306,8 +295,10 @@ function fillSampleCart(): void {
 }
 const shipToSaved = ref<SavedAddress | null>(null)
 const billToSaved = ref<SavedAddress | null>(null)
-/** A new or edited address is open and not used yet. */
+/** A new delivery address is open and not used yet. */
 const addressOpen = ref(false)
+/** The billing address is being edited and not saved yet. */
+const billingOpen = ref(false)
 const fromBook = (a: SavedAddress): CheckoutAddress => ({
   name: a.company ? `${a.name}, ${a.company}` : a.name,
   line1: a.line1, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country,
@@ -340,6 +331,9 @@ const errors = computed<Record<string, string>>(() => {
   if (usesBook.value) {
     if (delivery.value === 'ship' && addressOpen.value) e.shipTo = 'Use the new address, or cancel it.'
     else if (delivery.value === 'ship' && !shipToSaved.value) e.shipTo = 'Choose where to send this order.'
+    const cantBill = billToSaved.value ? cannotBill(billToSaved.value, profile.countries) : null
+    if (billingOpen.value) e.billTo = 'Save the billing address, or cancel the change.'
+    else if (cantBill) e.billTo = `${cantBill}. Edit the billing address to place this order.`
   } else if (delivery.value === 'ship') {
     if (!address.address1.trim()) e.address1 = 'Enter a street address.'
     if (!address.city.trim()) e.city = 'Enter a city.'
@@ -425,7 +419,7 @@ const sheetInstalment = computed(() => (sheetMethod.value.id === 'affirm' ? offe
 
 async function focusFirstError(): Promise<void> {
   await nextTick()
-  document.querySelector<HTMLElement>('.sf-co [aria-invalid="true"], .sf-co #sf-ab-err')?.focus()
+  document.querySelector<HTMLElement>('.sf-co [aria-invalid="true"], .sf-co #sf-ab-err, .sf-co #sf-ab-bill-err')?.focus()
 }
 
 async function submit(): Promise<void> {
@@ -695,11 +689,13 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               v-model:ship-to="shipToSaved"
               v-model:bill-to="billToSaved"
               v-model:editing="addressOpen"
+              v-model:editing-billing="billingOpen"
               :channel-id="channelId"
               :owner="bookOwner"
               :countries="profile.countries"
               :pickup="delivery === 'pickup'"
               :error="errorFor('shipTo')"
+              :billing-error="errorFor('billTo')"
             />
             <div v-else class="sf-co__grid">
               <div class="sf-field">
