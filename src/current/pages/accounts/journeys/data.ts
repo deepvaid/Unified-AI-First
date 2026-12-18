@@ -5,6 +5,7 @@ export interface JourneyRow {
   id: number
   name: string
   enabled: boolean
+  draft: boolean
   contacts: number
   activeContacts: number
   items: number
@@ -18,6 +19,7 @@ const make = (id: number, name: string, enabled: boolean, contacts: number, item
   id,
   name,
   enabled,
+  draft: items === 0,
   contacts,
   activeContacts: 0,
   items,
@@ -41,7 +43,7 @@ export function matches(row: JourneyRow, option: StatusOption): boolean {
   switch (option) {
     case 'All': return true
     case 'Recently Modified': return row.age <= 60
-    case 'Draft': return row.items === 0
+    case 'Draft': return row.draft
     case 'Enabled': return row.enabled
     case 'Disabled': return !row.enabled
   }

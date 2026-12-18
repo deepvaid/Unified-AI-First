@@ -3,6 +3,7 @@
 - **Live path:** `/commerce/2002172/davinci` (a conversation: `/commerce/2002172/davinci/conversations/<id>`)
 - **Reached from:** left menu › DaVinci AI › Conversations
 - **Captured:** 2026-12-16 · window 1728×831 (screenshots scaled to 1568×754) · screenshots: davinci-conversations.jpg, davinci-conversations--detail.jpg
+- **Additional evidence:** 2026-12-18 · [D2, read-only](../december-journeys-davinci.md) · `/commerce/2000290/davinci` confirmed Recent, search, New Conversation, six presets and the Enter/Shift+Enter composer. No prompt was sent.
 - **Older record:** none
 - **Generation:** other: a full-bleed chat layout with no page header and no eyebrow
 
@@ -36,13 +37,19 @@ none
 Right pane empty state is the "What would you like to explore?" screen.
 
 ## What opens on this page
-Preset cards and New Conversation were not pressed (they would send a prompt / start a chat).
+Preset cards and New Conversation were not pressed. Their outcomes below are local simulations.
 
 ## Odd things
 - No page title or eyebrow; the chat fills the frame.
 - "DA VINCI" is spelled with a space here, "DaVinci" in the menu.
 - Dates in the list are DD/MM/YYYY.
 - An opened conversation showed an empty reply.
+
+## Local review (D2)
+
+Open `/current/commerce/2000290/davinci`. Choose a preset or submit a nonblank question. The first message creates a Recent entry and opens `/current/commerce/2000290/davinci/conversations/<id>`. Enter or Send adds a turn; Shift+Enter inserts a line break. New Conversation returns to the presets and clears the search. Search filters first prompts, and opening a row restores its thread and unsent draft.
+
+The six presets, the placeholder example and the seeded questions have fixed local answers. Product ranks and month-to-date comparisons use the demo shop’s orders; the other results are fictional samples. Unrecognized questions get a local suggestion, not a generated answer. Threads, search and drafts are held separately by account for this visit only. Refresh resets them; an unknown ID shows the start screen. Ask DaVinci and Saved Analytics do not share this history.
 
 ## Deviations
 
@@ -51,7 +58,7 @@ Preset cards and New Conversation were not pressed (they would send a prompt / s
 - The chat sits in a bordered card inside the content frame (the Tickets inbox's shape), not edge to edge.
 - Group pills (Commerce / Customers / Trends): tonal chips in secondary / warning / primary, not solid black / brown / blue.
 - Preset cards: left-aligned `MpOptionCard` text, not centred.
-- Message times sit above each bubble (`MpChatBubble`'s meta row), not inside it; the empty reply is an empty bubble under its time.
-- Not captured, so they keep their look and do nothing: New Conversation, the preset cards, sending (Enter or the send button).
+- Message times sit above each bubble (`MpChatBubble`'s meta row). Local answers replace the empty reply seen in the earlier capture.
+- At phone widths the scrollable history sits above the chat. The groups stack when the chat pane is narrow; the composer stays at the foot of the pane.
 - Search filters the Recent list by title (live's search was not tried); no empty message when nothing matches, as none was seen.
 - Conversation titles, dates and times are fictional (some titles are the preset queries' own wording).

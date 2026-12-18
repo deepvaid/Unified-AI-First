@@ -19,6 +19,6 @@
 - **The target look** (product owner's ask, 17 Dec 2026): `MpBuilderShell` inside the app's frame, as the target's builder is; live's is a page of its own.
 - The canvas is the target's `StorefrontPreview` of the demo store, and the sections and their fields are that store's (`AddSectionDialog`, the store theme's schema), not Aurora's live list.
 - Four page types (Home, Product, Collection, Cart), the ones the preview draws; no template picker.
-- Edit with Da Vinci and Add Section's "Generate with AI" say they are not available here yet. Edit Code is "Not rebuilt yet".
+- Edit with Da Vinci and Add Section's "Generate with AI" say they are not available here yet. Edit Code is "Not rebuilt yet". Evidence review, 18 Dec: only the Edit entry was captured on `2000290`. Generate comes from the shared `AddSectionDialog`, not a second live observation. Neither result is verified; leave both placeholders and show only the Edit entry during review.
 - Save and Publish keep the draft for the visit. Publish stays on after Save until the saved change is published; publishing an installed theme makes it the store's current one.
 - Leaving with unsaved changes asks first (live's own warning was not seen). On a phone the panels are hidden and the preview sizes go.

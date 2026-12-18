@@ -66,7 +66,7 @@ const retriggerId = useId()
   </v-form>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .cur-journey-settings {
   display: flex;
   flex-direction: column;
@@ -79,5 +79,12 @@ const retriggerId = useId()
   grid-template-columns: calc(var(--mp-space-80) * 2.5) minmax(0, 1fr);
   align-items: center;
   gap: var(--mp-space-16);
+}
+
+@media (max-width: $mp-layout-breakpointCompact) {
+  .cur-journey-settings__option {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mp-space-4);
+  }
 }
 </style>

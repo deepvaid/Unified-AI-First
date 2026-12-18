@@ -3,7 +3,7 @@
 // and the same content frame this app draws (App.vue). Its route is `fullPage`, so App.vue draws
 // none of its own chrome here; the drawer and the bar register with App's v-app layout from inside
 // its v-main, as MpDrawerWrapper's drawer does.
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, readonly, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
@@ -17,12 +17,17 @@ import { provideServiceLinks } from '@/composables/useServiceLinks'
 import { CURRENT_CHATBOT_LINKS } from '../kit/chatbotLinks'
 import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
 import { CURRENT_ACCOUNT_ID } from '../paths'
+import { CURRENT_ACCOUNT } from './currentAccount'
 
 const route = useRoute()
 // The target's Service screens are shown here as they are: their links stay inside the replica.
 provideServiceLinks(CURRENT_SERVICE_LINKS)
 provideChatbotLinks(CURRENT_CHATBOT_LINKS)
-const accountId = computed(() => String(route.params.accountId ?? CURRENT_ACCOUNT_ID))
+const accountId = ref(CURRENT_ACCOUNT_ID)
+watch(() => route.params.accountId, (id) => {
+  if (id) accountId.value = String(id)
+}, { immediate: true })
+provide(CURRENT_ACCOUNT, readonly(accountId))
 const menu = computed(() => buildCurrentMenu(accountId.value))
 
 // The live sidebar opens expanded. Narrow windows rail it and phones overlay it, as in App.vue;
@@ -37,11 +42,12 @@ watch(width, (w, prevW) => {
   if (w >= 768 && prevW < 768) drawer.value = true
 })
 
-// Beside a second rail (Settings, a web store) or around a builder the sidebar steps back to its
-// icons, as the target's does. Only on the way in and out, so opening it again is respected.
+// Let a section rail or docked Co-pilot use the space beside the page. Switch on entry
+// and exit only, so a manual re-expand while the panel is open still works.
 const shell = computed(() => route.meta.currentShell)
+const dockOpen = ref(false)
 let railBefore: boolean | null = null
-watch(shell, (now, was) => {
+watch(() => !!shell.value || (dockOpen.value && !smAndDown.value), (now, was) => {
   if (now && !was) {
     railBefore = rail.value
     rail.value = true
@@ -78,13 +84,20 @@ onUnmounted(() => {
     :menu="menu"
     @update:rail="rail = $event"
   />
-  <CurrentAppBar :account-id="accountId" />
-  <div class="mp-content-frame">
+  <CurrentAppBar v-model:dock-open="dockOpen" :account-id="accountId" />
+  <div class="mp-content-frame" :class="{ 'cur-docked': dockOpen && !smAndDown }">
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>
       <StoreShell v-else-if="shell === 'store'"><router-view /></StoreShell>
       <MerchShell v-else-if="shell === 'merch'"><router-view /></MerchShell>
-      <router-view v-else />
+      <!-- A Journey editor owns one working copy, even on a history change of just the id. -->
+      <router-view v-else :key="route.path.includes('/journeys') ? route.fullPath : undefined" />
     </v-container>
   </div>
 </template>
+
+<style scoped>
+.cur-docked {
+  container: docked-page / inline-size;
+}
+</style>

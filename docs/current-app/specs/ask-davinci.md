@@ -1,8 +1,9 @@
 # Ask DaVinci (full-screen chat)
 
 - **Live path:** `/davinci/chat` (no account id)
-- **Reached from:** the DaVinci pill in the top bar › "Ask DaVinci" (the replica's `CurrentAppBar` already links it)
+- **Reached from:** the DaVinci pill in the top bar › "Ask DaVinci", or "Expand to full screen" in [Co-pilot](davinci-pill.md)
 - **Captured:** 2026-12-16 · window 1528×784 · screenshots: ask-davinci.jpg, ask-davinci--row-hover.png, ask-davinci--message-hover.png. The account had one earlier conversation; nothing was typed, sent, renamed or deleted.
+- **Verified 2026-12-18:** `2000290`, read only. Expanding the popup retained the exchange at `/davinci/chat`. History, search, copy, new conversation and the composer were present. No prompt or write was tested live.
 - **Generation:** new (inside the shell; the left menu highlights "DaVinci AI")
 
 ## Top of page
@@ -25,13 +26,15 @@ No title bar. The page is one card split in two: a history panel (about 265px) o
 ## Odd things
 - The person's own name shows only to screen readers ("<name>, 17:40:").
 
+## Local simulation (D1)
+- Direct entry starts with one fictional email-delivery conversation. The [Co-pilot sidebar](davinci-pill.md) and full screen share the active conversation, drafts, history and title search per account. The shell keeps the last route account on ID-less pages; a fresh direct visit uses `2002172`. Reload resets all changes.
+- Send or Enter appends a local reply. New Conversation uses the two captured choices when a thread is open. A new thread joins history on its first message. Selecting a row restores its own draft.
+- Rename saves a nonblank title with Enter or the check mark; Escape cancels. Delete removes only that local row and, if active, selects the newest remaining conversation or the empty state. Copy writes just the message text to the clipboard. These outcomes are simulations, not verified live behavior.
+
 ## Deviations
-- The conversation is fictional sample text (the live one is the account's own).
 - Bubbles and the reply → `MpChatBubble` (end / accent for the person, start / neutral for DaVinci, with its avatar slot).
-- History rows → `MpListRow`; the rename and delete icons show on hover and focus.
-- Nothing is sent or kept: Send and Dictate do nothing, NEW CONVERSATION, Rename and Delete do nothing; copy copies the message text; search filters the history list.
-- The sample conversation's title and messages are my own words; its time is the replica's sample "now".
+- History rows → `MpListRow`; the action icons show on hover, keyboard focus or touch. The inline rename field, no-results wording and new-conversation prompt layout are local approximations.
+- The time is the replica's sample "now". Dictate is disabled; no microphone or service is used. The hidden Attach files button is omitted.
 - The reply keeps `MpChatBubble`'s bubble (live's has none); the person's time sits in the meta row above the bubble (live: inside, under the text); the copy icon sits in the meta row for both, not beside the bubble.
-- The history panel is `--mp-layout-inboxRailPanelWidth` wide (300px, live 265px), the width of the Service inbox's panel beside its thread; the thread's column is 720px (live about 725px).
-- The hidden "Start new" / "Keep this one" confirm and the unshown Attach files button are not built.
+- The history panel uses `--mp-layout-sectionRailWidth` (260px); the thread's column is 720px. On small screens Conversations switches between history and chat. The empty state reuses Co-pilot's four suggestions.
 - Live's hover screenshots are not paired in the shots script.

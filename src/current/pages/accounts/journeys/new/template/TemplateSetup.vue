@@ -3,7 +3,7 @@
 // docs/rebuild/new-journey/AUDIT.md §2): Pre-Requisites, From Name and From Email Address, the
 // template's trigger, Set Up Filter (Lapsed Buyer), Set Up Content with one content per email, and
 // Set Up Do Not Mail List (Email Re-Engagement); Back and Finish. Finish waits for every required
-// field, then does nothing: live's creates a journey.
+// field, then hands the configured template to the visit's editor.
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -11,6 +11,8 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import { cur } from '../../../../../paths'
+import { defaultValues, TILE, type JourneyGraph } from '../../[journeyId]/builder/data'
+import { FLOWS, typeOf } from '../flows'
 import {
   BRANDS, CATEGORIES, CONTENTS, CONTENT_MESSAGE, DNM_BRANDS, FROM_EMAIL_HINT, FROM_NAME_HINT, LISTS, ORDER_STATUS_TIP,
   PREREQUISITES, PRODUCTS, RULES, SEGMENTS, SOURCES, STORES, TEMPLATE_SETUP, contentIntro,
@@ -21,7 +23,7 @@ const props = defineProps<{
   slug: string
 }>()
 
-const emit = defineEmits<{ back: [] }>()
+const emit = defineEmits<{ back: []; finish: [graph: JourneyGraph] }>()
 
 const route = useRoute()
 const accountId = String(route.params.accountId)
@@ -50,6 +52,48 @@ const form = reactive({
   dnm: 'general',
   dnmBrand: 'All Brands' as string | null,
 })
+
+// Reuse the preview topology, including repeated Email 5 nodes and labelled split branches.
+function finish() {
+  if (!valid.value) return
+  const flow = FLOWS[props.slug]!
+  const ids = new Map(flow.steps.map((s, i) => [s.id, i + 1]))
+  const steps = flow.steps.map(({ id, name, col, row }) => {
+    const type = typeOf(name)
+    const values = defaultValues(type)
+    switch (type) {
+      case 'Send Email':
+        values.name = name
+        values.fromName = form.fromName
+        values.fromEmail = form.fromEmail
+        values.content = form.contents[Number(name.split(' ')[1]) - 1] ?? ''
+        break
+      case 'New Subscription': values.list = form.lists[0] ?? ''; break
+      case 'Abandoned Cart': values.store = form.store ?? ''; break
+      case 'Segment Event': values.segments = form.segment ?? ''; break
+      case 'Product Purchased':
+        Object.assign(values, {
+          productMode: form.productMode, products: [...form.products], allProducts: form.allProducts,
+          orderStatus: form.orderStatusOn ? form.orderStatus : '', source: form.source ?? '',
+          categories: [...form.categories], brands: [...form.brands],
+        })
+        break
+      case 'Delay':
+        values.days = name.includes('day') ? parseInt(name) : 0
+        values.minutes = name.includes('min') ? parseInt(name) : 0
+        break
+      case 'Yes/No': values.segment = form.filterSegment ?? ''; break
+      case '% Split': values.split = parseInt(flow.links.find(l => l.from === id)!.label!); break
+      case 'Add to Do Not Mail':
+        values.generalDnm = form.dnm === 'general'
+        values.brand = form.dnmBrand ?? ''
+        break
+    }
+    return { id: ids.get(id)!, name, type, values, x: TILE * (1 + col * 2.5), y: TILE * (1 + row * 1.5) }
+  })
+  const connections = flow.links.map(({ from, to, label }) => ({ from: ids.get(from)!, to: ids.get(to)!, label }))
+  emit('finish', { steps, connections })
+}
 </script>
 
 <template>
@@ -182,7 +226,7 @@ const form = reactive({
 
     <div class="d-flex ga-2">
       <v-btn variant="outlined" @click="emit('back')">Back</v-btn>
-      <v-btn color="primary" variant="flat" :disabled="!valid">Finish</v-btn>
+      <v-btn color="primary" variant="flat" :disabled="!valid" @click="finish">Finish</v-btn>
     </div>
   </v-form>
 </template>

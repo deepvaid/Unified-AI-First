@@ -3,16 +3,20 @@
 // Find or Ask, Quick create, the notification centre, Settings, the DaVinci pill and the user menu.
 // Its parts wear the same classes as this app's AppBar (styles/_appbar-parts.scss), so the shell
 // skins dress both alike. Every link stays inside /current.
-import { computed, mergeProps, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, defineAsyncComponent, mergeProps, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import MpHeader from '@/components/layout/MpHeader.vue'
 import MpSearchBar from '@/components/MpSearchBar.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import { mp_layout_copilotWidth, mp_space_12 } from '@/design-tokens/generated/tokens'
 import CurrentNotifications from './CurrentNotifications.vue'
 import CurrentUserMenu from './CurrentUserMenu.vue'
 import { cur } from '../paths'
 
 const props = defineProps<{ accountId: string }>()
+const route = useRoute()
 const router = useRouter()
 
 // Live, the field only takes focus: with nothing typed no panel opens. What typing shows was not
@@ -40,16 +44,37 @@ function onCreateKeydown(event: KeyboardEvent) {
   create(item.to)
 }
 
+const ChatPanel = defineAsyncComponent(() => import('../pages/davinci/chat/ChatPanel.vue'))
+const chatPath = cur('/davinci/chat')
 const assistantOpen = ref(false)
 const assistantHover = ref(false)
+const dockOpen = defineModel<boolean>('dockOpen', { required: true })
+const { smAndDown } = useDisplay()
+// Vuetify reserves the visible panel plus the right gutter on desktop only.
+const dockWidth = Number.parseInt(mp_layout_copilotWidth, 10) + Number.parseInt(mp_space_12, 10)
+const dockPanel = ref<HTMLElement | null>(null)
+const { onKeydown } = useFocusTrap(dockPanel, () => dockOpen.value, {
+  enabled: () => smAndDown.value,
+  onEscape: closeDock,
+})
+watch(() => props.accountId, () => { dockOpen.value = false })
+watch(() => route.path, (path) => {
+  if (path === chatPath) dockOpen.value = false
+})
+function closeDock() {
+  dockOpen.value = false
+  document.getElementById('current-davinci')?.focus()
+}
 function askDaVinci() {
   assistantOpen.value = false
-  void router.push(cur('/davinci/chat'))
+  dockOpen.value = false
+  if (route.path === chatPath) document.getElementById('current-chat-message')?.focus()
+  else void router.push(chatPath)
 }
 </script>
 
 <template>
-  <MpHeader>
+  <MpHeader class="current-bar">
     <template #start>
       <div class="appbar-search-group">
         <MpSearchBar
@@ -109,9 +134,10 @@ function askDaVinci() {
         </v-tooltip>
       </div>
 
-      <v-menu v-model="assistantOpen" location="bottom end" offset="8" :close-on-content-click="false">
+      <v-menu v-model="assistantOpen" class="assistant-menu" location="bottom end" offset="8">
         <template #activator="{ props: menuProps }">
           <button
+            id="current-davinci"
             v-bind="menuProps"
             type="button"
             class="assistant-pill"
@@ -119,17 +145,17 @@ function askDaVinci() {
             @mouseenter="assistantHover = true"
             @mouseleave="assistantHover = false"
           >
-            <DvOrbitOrb :size="20" :speed="3" :inverse="assistantHover" />
+            <DvOrbitOrb :size="20" :speed="3" :inverse="assistantHover || assistantOpen" />
             <span class="assistant-pill__label">DaVinci</span>
           </button>
         </template>
         <div class="assistant-menu-card">
           <div class="um-section um-section--last">
-            <button type="button" class="um-item" @click="assistantOpen = false">
+            <button type="button" class="um-item" @click="dockOpen = true">
               <v-icon class="um-item__icon" size="20">bot-message-square</v-icon>
               <div class="um-item__body">
                 <div class="um-item__title">Co-pilot</div>
-                <div class="um-item__sub">Chat with DaVinci in a popup</div>
+                <div class="um-item__sub">Chat with DaVinci in a side drawer</div>
               </div>
             </button>
             <button type="button" class="um-item" @click="askDaVinci">
@@ -148,6 +174,30 @@ function askDaVinci() {
       <CurrentUserMenu :account-id="accountId" />
     </template>
   </MpHeader>
+
+  <!-- Order after the app's inactive drawer so it isn't pushed back on screen. -->
+  <v-navigation-drawer
+    :model-value="dockOpen"
+    location="right"
+    :order="1"
+    mobile-breakpoint="md"
+    disable-route-watcher
+    disable-resize-watcher
+    touchless
+    :width="dockWidth"
+    class="assistant-dock copilot-drawer mp-float-drawer"
+    :role="smAndDown ? 'dialog' : 'complementary'"
+    aria-label="DaVinci"
+    :aria-modal="smAndDown && dockOpen ? true : undefined"
+    :aria-hidden="!dockOpen"
+    :inert="!dockOpen"
+    @update:model-value="closeDock"
+    @keydown="onKeydown"
+  >
+    <div v-if="dockOpen" ref="dockPanel" class="h-100" tabindex="-1">
+      <ChatPanel docked :account-id="accountId" @close="closeDock" @expand="askDaVinci" />
+    </div>
+  </v-navigation-drawer>
 </template>
 
 <style scoped lang="scss">
@@ -156,5 +206,57 @@ function askDaVinci() {
 
 .min-width-0 {
   min-width: 0;
+}
+
+.assistant-pill[aria-expanded="true"] {
+  background: var(--dv-action-gradient);
+  color: var(--dv-action-on-gradient);
+  border-color: transparent;
+}
+
+/* The global reduced-motion duration otherwise transitions left/top during Vuetify's measurement. */
+@media (prefers-reduced-motion: reduce) {
+  .assistant-menu :deep(.v-overlay__content) { transition-property: none; }
+}
+
+.assistant-dock {
+  --copilot-top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-4));
+  --copilot-w: min(var(--mp-layout-copilotWidth), 100vw - 2 * var(--mp-space-12));
+  transition: transform var(--mp-motion-duration-slow) var(--mp-motion-easing-standard);
+}
+
+/* The shared bar hides this entry point on small screens. Keep just the orb here. */
+@media (max-width: $mp-layout-tableColumnsLg) {
+  .assistant-pill {
+    display: inline-flex;
+    justify-content: center;
+    width: var(--mp-component-control-height);
+    padding: 0;
+  }
+
+  .assistant-pill__label,
+  .appbar-search-group :deep(.appbar-search-cmd) {
+    display: none;
+  }
+
+  .appbar-search-group,
+  .appbar-search-group :deep(.appbar-search) {
+    min-width: 0;
+  }
+}
+
+@media (max-width: $mp-layout-tableColumnsSm) {
+  .appbar-search-group :deep(.v-field__prepend-inner),
+  .current-bar :deep(.appbar-divider) {
+    display: none;
+  }
+
+  .appbar-search-group :deep(.v-field) {
+    padding-inline: var(--mp-space-4);
+  }
+
+  .current-bar :deep(.cur-avatar) {
+    flex-shrink: 0;
+  }
 }
 </style>

@@ -5,6 +5,8 @@
     "states": {
       "welcome": ["[data-template='welcome']"],
       "abandoned-cart": ["[data-template='abandoned-cart']"],
+      "nurture": ["[data-template='nurture']"],
+      "advocacy": ["[data-template='advocacy']"],
       "re-engagement": ["[data-template='re-engagement']"],
       "lapsed-buyer": ["[data-template='lapsed-buyer']"],
       "template-step-1": [
@@ -18,7 +20,8 @@
         "fill:.v-text-field:has(label:has-text('Journey Name')) input::Spring welcome series",
         "button:has-text('Next')"
       ],
-      "scratch": ["[data-template='scratch']"]
+      "scratch": ["[data-template='scratch']"],
+      "ai-settings": ["button:has-text('Build with AI')"]
     }
   }
 ]

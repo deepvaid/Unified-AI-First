@@ -2,11 +2,10 @@
 // Build Segments with AI, as live (docs/current-app/specs/segment-builder.md › "Build with AI"): the
 // intro and Learn More, the open "Describe Segment Rule or Select Prompt*" panel (Segment Prompts, the
 // rule field with its 0/1000 count, Preview Rule and Generate) and the closed "Preview Segment Rule"
-// panel. Segment Prompts drops its list under the field; a prompt fills the field. Nothing runs:
-// Preview Rule and Generate wake up when there is a rule and do nothing, and the preview panel, never
-// opened live, does not open.
+// panel. Segment Prompts fills the field; the unverified preview and generation actions stay disabled.
 import { ref, watch } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import { mp_component_menu_panelMaxHeight } from '@/design-tokens/generated/tokens'
 import { SEGMENT_PROMPTS } from './data'
 
 const open = defineModel<boolean>({ required: true })
@@ -14,6 +13,7 @@ const MAX_RULE = 1000
 const panel = ref<string | undefined>('describe')
 const rule = ref<string | null>(null)
 const promptsOpen = ref(false)
+const input = ref<{ focus(): void }>()
 const withinMax = (value: string | null) => (value ?? '').length <= MAX_RULE || `At most ${MAX_RULE} characters`
 
 watch(open, (isOpen) => {
@@ -37,23 +37,33 @@ watch(open, (isOpen) => {
         <v-expansion-panel-title class="font-weight-bold">Describe Segment Rule or Select Prompt*</v-expansion-panel-title>
         <v-expansion-panel-text>
           <div class="cur-ai__describe">
-            <v-btn variant="outlined" prepend-icon="refresh-cw" class="align-self-end" @click="promptsOpen = !promptsOpen">
+            <v-btn variant="outlined" prepend-icon="refresh-cw" class="align-self-end" :aria-expanded="promptsOpen" @click="input?.focus(); promptsOpen = true">
               Segment Prompts
             </v-btn>
             <v-combobox
+              ref="input"
               v-model="rule"
               v-model:menu="promptsOpen"
+              :menu-props="{ maxHeight: mp_component_menu_panelMaxHeight }"
               :items="SEGMENT_PROMPTS"
+              no-filter
               label="Segment Rule*"
               menu-icon=""
               append-inner-icon="search"
               counter="1000"
               maxlength="1000"
+              persistent-counter
               :rules="[withinMax]"
-            />
-            <div class="d-flex ga-3">
-              <v-btn variant="outlined" :disabled="!rule">Preview Rule</v-btn>
-              <v-btn variant="outlined" :disabled="!rule">Generate</v-btn>
+            >
+              <template #item="{ props, item }">
+                <v-list-item v-bind="props">
+                  <template #title><span class="text-wrap">{{ item.title }}</span></template>
+                </v-list-item>
+              </template>
+            </v-combobox>
+            <div class="d-flex flex-wrap ga-3">
+              <v-btn variant="outlined" disabled>Preview Rule</v-btn>
+              <v-btn variant="outlined" disabled>Generate</v-btn>
             </div>
           </div>
         </v-expansion-panel-text>
