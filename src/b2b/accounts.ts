@@ -1,0 +1,143 @@
+import { applicantName, ownCompanyId } from './applications.ts'
+import type { TradeAddress, TradeApplication } from './applications.ts'
+import { companiesOf, companyBuyers } from './companies.ts'
+import type { Company } from './companies.ts'
+import { termsLabels, validInvoice } from './invoices.ts'
+import type { Invoice, TradeTerms } from './invoices.ts'
+
+export interface AddedUser {
+  id: string
+  companyId: string
+  name: string
+  email: string
+  addedBy: string
+  source: 'storefront' | 'merchant'
+}
+
+export interface TradeBuyer {
+  id: string
+  name: string
+  email: string
+  companyId: string
+  company: Company
+  customerGroup: string
+  isCompanyAdmin: boolean
+  applicant: TradeApplication['applicant']
+  application?: TradeApplication
+  added?: AddedUser
+}
+
+export interface CompanyActivity {
+  companyId: string
+  by: string
+  at: string
+  text: string
+}
+
+export interface CompanyRecords {
+  // Sub-companies and a copy of a parent if its original approval can be reopened.
+  locations: Company[]
+  terms: Record<string, TradeTerms>
+  // Missing means founding applicant. Null is an explicit vacancy.
+  admins: Record<string, string | null>
+  users: AddedUser[]
+  invoices: Invoice[]
+  history: CompanyActivity[]
+}
+
+export function emptyRecords(): CompanyRecords {
+  return { locations: [], terms: {}, admins: {}, users: [], invoices: [], history: [] }
+}
+
+export function companiesOn(channelId: string, apps: readonly TradeApplication[], records: CompanyRecords): Company[] {
+  const derived = companiesOf(apps.filter(a => a.channelId === channelId))
+  const saved = records.locations.filter(c => c.channelId === channelId)
+  const byId = new Map(derived.map(c => [c.id, c]))
+  for (const location of saved) byId.set(location.id, location)
+  const all = [...byId.values()]
+  return all.filter(c => !c.parentId).flatMap(parent => [parent, ...all.filter(c => c.parentId === parent.id)])
+}
+
+export function subCompany(parent: Company, id: string, name: string, address: TradeAddress, taxId: string, createdAt: string): Company | undefined {
+  if (parent.parentId || id === parent.id || !name.trim() || !address.line1.trim() || !address.city.trim() || !address.country.trim()) return
+  return {
+    id, parentId: parent.id, channelId: parent.channelId, name: name.trim(), legalName: name.trim(), tradingName: '',
+    type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(), address: { ...address },
+    customerGroup: parent.customerGroup, createdAt,
+  }
+}
+
+export const emailKey = (email: string): string => email.trim().toLowerCase()
+export const validEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
+export function userProblem(buyers: readonly TradeBuyer[], name: string, email: string): string | undefined {
+  if (!name.trim()) return 'Enter a name.'
+  if (!validEmail(email)) return 'Enter an email address like name@example.com.'
+  const existing = buyers.find(user => emailKey(user.email) === emailKey(email))
+  if (existing) return 'This email already belongs to ' + existing.company.name + '.'
+}
+
+export function buyersOn(companies: readonly Company[], apps: readonly TradeApplication[], records: CompanyRecords): TradeBuyer[] {
+  const buyers: TradeBuyer[] = []
+  const emails = new Set<string>()
+  for (const company of companies) {
+    const root = company.parentId ?? company.id
+    const adminId = records.admins[root]
+    const add = (id: string, applicant: TradeBuyer['applicant'], application?: TradeApplication, added?: AddedUser) => {
+      const email = emailKey(applicant.email)
+      if (emails.has(email)) return
+      emails.add(email)
+      const founder = application && !company.parentId && ownCompanyId(application) === root
+      buyers.push({
+        id, companyId: company.id, company, applicant, application, added, name: applicantName({ applicant }), email,
+        customerGroup: company.customerGroup, isCompanyAdmin: adminId === undefined ? !!founder : adminId === id,
+      })
+    }
+    for (const app of companyBuyers(company, apps)) {
+      if (!app.revoked && app.channelId === company.channelId) add(app.id, app.applicant, app)
+    }
+    for (const user of records.users.filter(u => u.companyId === company.id)) {
+      const [firstName = '', ...rest] = user.name.trim().split(/\s+/)
+      add(user.id, { email: user.email, firstName, lastName: rest.join(' '), phone: '' }, undefined, user)
+    }
+  }
+  return buyers
+}
+
+export function manages(buyer: TradeBuyer | undefined, company: Company): boolean {
+  return !!buyer?.isCompanyAdmin && buyer.company.channelId === company.channelId
+    && (buyer.company.parentId ?? buyer.companyId) === (company.parentId ?? company.id)
+}
+
+export function companyOrders<T extends { channelId?: string; companyId?: string; date: string; id: number }>(
+  orders: readonly T[], buyer: TradeBuyer | undefined, companies: readonly Company[],
+): T[] {
+  if (!buyer?.isCompanyAdmin) return []
+  const ids = new Set(companies.filter(company => manages(buyer, company)).map(company => company.id))
+  return orders.filter(order => order.channelId === buyer.company.channelId && order.companyId && ids.has(order.companyId))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function strings(...values: unknown[]): boolean {
+  return values.every(value => typeof value === 'string')
+}
+
+export function isCompanyRecords(value: unknown): value is CompanyRecords {
+  if (!record(value) || !record(value.terms) || !record(value.admins)) return false
+  const r = value as unknown as CompanyRecords
+  return Array.isArray(r.locations) && r.locations.every(c => c && c.address
+      && strings(c.id, c.name, c.channelId, c.customerGroup, c.taxId, c.legalName, c.tradingName, c.industry, c.website, c.createdAt,
+        c.address.line1, c.address.city, c.address.country, c.address.region, c.address.postalCode)
+      && (c.parentId === undefined || (typeof c.parentId === 'string' && c.parentId !== c.id)))
+    && Object.values(r.terms).every(t => t && Object.hasOwn(termsLabels, t.paymentTerms)
+      && (t.creditLimit === null || (Number.isSafeInteger(t.creditLimit) && t.creditLimit >= 0)))
+    && Object.values(r.admins).every(id => id === null || typeof id === 'string')
+    && Array.isArray(r.users) && r.users.every(u => u && strings(u.id, u.companyId, u.name, u.email, u.addedBy)
+      && validEmail(u.email) && ['merchant', 'storefront'].includes(u.source))
+    && Array.isArray(r.invoices) && r.invoices.every(validInvoice)
+    && Array.isArray(r.history) && r.history.every(e => e && strings(e.companyId, e.at, e.by, e.text))
+}

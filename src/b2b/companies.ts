@@ -2,13 +2,8 @@
 // one has. Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:b2b` runs
 // them in Node.
 //
-// A company is not kept on its own: it is read from the store's approved
-// applications. The first approval starts the company, with the business details
-// that application gave; a later applicant from the same business is approved as
-// another buyer of it (approve, with `company`). So a rejected application makes no
-// company and no buyer, and an approval put back in the queue takes its buyer out
-// again. Nothing here can be edited: buyer roles, invitations, credit and payment
-// terms are not built.
+// Applications supply the original business details. The store overlays saved
+// locations, admin appointments and manually added buyers (accounts.ts).
 
 import { applicantName, businessName, isOpen, lettersAndDigits, namesOf, ownCompanyId } from './applications.ts'
 import type { ApplicationDocument, ApplicationEvent, BusinessType, TradeAddress, TradeApplication } from './applications.ts'
@@ -31,7 +26,8 @@ export interface Company {
   /** When its first buyer was approved (ISO date-time). */
   createdAt: string
   /** The application that started it. */
-  applicationId: string
+  applicationId?: string
+  parentId?: string
 }
 
 export type CompanyStatus = 'Active' | 'Inactive'
@@ -76,7 +72,8 @@ export function companiesOf(apps: readonly TradeApplication[]): Company[] {
 }
 
 /** Active while one of its buyers still has trade access. */
-export function companyStatus(company: Pick<Company, 'id'>, apps: readonly TradeApplication[]): CompanyStatus {
+export function companyStatus(company: Pick<Company, 'id'>, apps: readonly TradeApplication[], added: readonly { companyId: string }[] = []): CompanyStatus {
+  if (added.some(user => user.companyId === company.id)) return 'Active'
   return companyBuyers(company, apps).some((app) => !app.revoked) ? 'Active' : 'Inactive'
 }
 
