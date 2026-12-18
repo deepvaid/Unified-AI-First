@@ -1,0 +1,343 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useContactsStore } from '@/stores/useContacts'
+import { useProductExtrasStore } from '@/stores/useProductExtras'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { BUSINESS_TYPES, applicantName, applicationNumber, statusLabel } from '@/b2b/applications'
+import type { TradeApplication } from '@/b2b/applications'
+import { companyDocuments, companyHistory, companyStatus, companyWaiting } from '@/b2b/companies'
+import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
+import { placedOn } from '@/storefront/shopperOrders'
+import MpPageHeader from '@/components/MpPageHeader.vue'
+import MpSectionHeader from '@/components/MpSectionHeader.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpListRow from '@/components/MpListRow.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
+import TradeDocumentList from '@/components/b2b/TradeDocumentList.vue'
+
+import MpAlert from '@/components/MpAlert.vue'
+import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
+import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
+import type { TradeBuyer } from '@/b2b/accounts'
+import { termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
+import { formatMoney } from '@/maropay/money'
+import { localDateKey } from '@/maropay/model'
+
+const route = useRoute()
+const router = useRouter()
+const trade = useTradeAccountsStore()
+const salesChannels = useSalesChannelsStore()
+const contacts = useContactsStore()
+const extras = useProductExtrasStore()
+
+const param = (name: string): string => {
+  const value = route.params[name]
+  return (Array.isArray(value) ? value[0] : value) ?? ''
+}
+const accountId = computed(() => param('accountId') || '2000290')
+const listRoute = computed(() => ({ name: 'Companies', params: { accountId: accountId.value } }))
+const applicationRoute = (app: TradeApplication) => ({ name: 'WholesaleApplicationDetail', params: { accountId: accountId.value, id: app.id } })
+
+const company = computed(() => trade.companyById(param('id')))
+const store = computed(() => salesChannels.channels.find((channel) => channel.id === company.value?.channelId))
+const storeName = computed(() => store.value?.name ?? 'a store that was deleted')
+const status = computed(() => (company.value ? companyStatus(company.value, trade.applications, trade.buyers) : 'Inactive'))
+
+/** "Dec 5, 2026, 3:42 PM", in the reader's own time. */
+const when = (at: string): string => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+const businessType = computed(() => BUSINESS_TYPES.find((type) => type.value === company.value?.type)?.label ?? '—')
+const addressLines = computed(() => {
+  const address = company.value?.address
+  return address
+    ? [address.line1, [address.city, [address.region, address.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', '), address.country].filter(Boolean)
+    : []
+})
+/** What the company's group gets on its store today. */
+const discount = computed(() =>
+  (company.value && store.value ? tradeDiscountFor(extras.pricingConfigurations, store.value, company.value.customerGroup, localMinuteKey(Date.now())) : 0))
+
+const contactOf = (email: string) => contacts.contacts.find((contact) => contact.email.trim().toLowerCase() === email.trim().toLowerCase())
+const buyers = computed(() => (company.value ? trade.members(company.value) : []).map(b => ({
+  ...b, contact: contactOf(b.email),
+})))
+const activeBuyers = computed(() => buyers.value.length)
+const root = computed(() => company.value && trade.companyById(company.value.parentId ?? company.value.id))
+const admin = computed(() => root.value && trade.adminFor(root.value))
+const candidates = computed(() => root.value ? trade.members(root.value, true).map(b => ({
+  title: b.name + ' · ' + b.company.name, value: b.id,
+})) : [])
+const shops = computed(() => trade.companies.filter(c => c.parentId && c.parentId === company.value?.id))
+const credit = computed(() => company.value && trade.creditFor(company.value))
+const bills = computed(() => company.value ? trade.invoicesFor(company.value).slice().reverse() : [])
+const selected = ref<Invoice>()
+const removing = ref<TradeBuyer>()
+const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment terms' | 'Appoint admin' | ''>('')
+const form = ref({ name: '', email: '', taxId: '', adminId: '', limit: '', terms: 'none' as PaymentTerms })
+const blank = { line1: '', city: '', postalCode: '', region: '', country: '' }
+const address = ref({ ...blank })
+const problem = ref('')
+const detail = (id: string) => ({ name: 'CompanyDetail', params: { accountId: accountId.value, id } })
+watch(() => company.value?.id, () => {
+  editor.value = ''
+  selected.value = undefined
+  removing.value = undefined
+})
+function open(title: typeof editor.value) {
+  if (!company.value || !credit.value) return
+  editor.value = title
+  problem.value = ''
+  address.value = { ...blank, country: company.value.address.country }
+  form.value = { name: '', email: '', taxId: company.value.taxId, adminId: admin.value?.id ?? '',
+    limit: String(credit.value.creditLimit ?? ''), terms: credit.value.paymentTerms }
+}
+function save() {
+  const c = company.value
+  if (!c) return
+  const { name, email, adminId, limit, terms, taxId } = form.value
+  problem.value = ''
+  if (editor.value === 'Add user') problem.value = trade.addUser(c, name, email) ?? ''
+  if (editor.value === 'Appoint admin' && !trade.appoint(c, adminId)) problem.value = 'Select an active buyer.'
+  if (editor.value === 'Add sub-company' && !trade.addShop(c, name, address.value, taxId)) {
+    problem.value = 'Enter the shop name, street address, city and country.'
+  }
+  if (editor.value === 'Edit credit and payment terms') {
+    if (!/^\d*$/.test(limit) || !Number.isSafeInteger(Number(limit) * 100)) problem.value = 'Use a whole number of zero or more.'
+    else trade.setTerms(c, { creditLimit: limit === '' ? null : Number(limit), paymentTerms: terms })
+  }
+  if (!problem.value) editor.value = ''
+}
+const waiting = computed(() => (company.value ? companyWaiting(company.value, trade.applications) : []))
+const documents = computed(() => (company.value ? companyDocuments(company.value, trade.applications) : []).map((entry) => ({
+  document: entry.document,
+  sentBy: applicantName(entry.application),
+  url: trade.documentUrl(entry.document),
+})))
+const history = computed(() => {
+  const c = company.value
+  if (!c) return []
+  const events = companyHistory(c, trade.applications).map(e => ({
+    ...e, by: e.actor === 'applicant' ? e.by + ', the applicant' : e.by + ', on ' + e.buyer + '’s application',
+  }))
+  const changes = trade.records[c.channelId]?.history.filter(h => h.companyId === c.id) ?? []
+  return [...events, ...changes].sort((a,b) => b.at.localeCompare(a.at))
+})
+</script>
+
+<template>
+  <div v-if="company" class="h-100 d-flex flex-column ga-5">
+    <MpPageHeader
+      :title="company.name"
+      :subtitle="`Trade customer of ${storeName} since ${placedOn(company.createdAt)}. ${activeBuyers} ${activeBuyers === 1 ? 'buyer' : 'buyers'}.`"
+      :back-to="listRoute"
+    >
+      <template #title-append>
+        <MpStatusChip :status="status" />
+      </template>
+    </MpPageHeader>
+
+    <div class="d-flex ga-5 co-detail">
+      <div class="co-detail__side d-flex flex-column ga-4">
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Business" />
+          <RouterLink v-if="company.parentId && root" class="mp-link" :to="detail(root.id)">Part of {{ root.name }}</RouterLink>
+          <dl class="mp-label-value mp-label-value--inline">
+            <div><dt>Legal name</dt><dd>{{ company.legalName }}</dd></div>
+            <div><dt>Trading name</dt><dd>{{ company.tradingName || '—' }}</dd></div>
+            <div><dt>Type</dt><dd>{{ businessType }}</dd></div>
+            <div><dt>Industry</dt><dd>{{ company.industry || '—' }}</dd></div>
+            <div>
+              <dt>Website</dt>
+              <dd>
+                <a v-if="company.website" :href="company.website" target="_blank" rel="noopener" class="mp-link">{{ company.website }}</a>
+                <template v-else>—</template>
+              </dd>
+            </div>
+            <div><dt>Tax ID</dt><dd>{{ company.taxId || '—' }}</dd></div>
+            <div>
+              <dt>Address</dt>
+              <dd><div v-for="line in addressLines" :key="line">{{ line }}</div></dd>
+            </div>
+          </dl>
+        </v-card>
+
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Trade terms" />
+          <dl class="mp-label-value mp-label-value--inline">
+            <div>
+              <dt>Store</dt>
+              <dd>
+                <RouterLink v-if="store" :to="{ name: 'StoreTradeAccounts', params: { accountId, channelId: store.id } }" class="mp-link">{{ store.name }}</RouterLink>
+                <template v-else>{{ storeName }}</template>
+              </dd>
+            </div>
+            <div><dt>Customer group</dt><dd>{{ company.customerGroup }}</dd></div>
+            <div>
+              <dt>Prices</dt>
+              <dd>{{ discount ? `${discount}% off, from the group’s price list` : 'The usual prices: no active price list targets this group' }}</dd>
+            </div>
+          </dl>
+        </v-card>
+        <v-card v-if="credit" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Credit and payment terms">
+            <template #actions><v-btn variant="text" @click="open('Edit credit and payment terms')">Edit</v-btn></template>
+          </MpSectionHeader>
+          <dl class="mp-label-value mp-label-value--inline">
+            <div><dt>Credit limit</dt><dd>{{ credit.creditLimit === null ? 'No credit' : formatMoney(credit.limit) }}</dd></div>
+            <div><dt>Outstanding</dt><dd>{{ formatMoney(credit.balance) }}</dd></div>
+            <div><dt>Available credit</dt><dd>{{ formatMoney(credit.available) }}</dd></div>
+            <div><dt>Payment terms</dt><dd>{{ termsLabels[credit.paymentTerms] }}</dd></div>
+          </dl>
+        </v-card>
+      </div>
+
+      <div class="co-detail__body d-flex flex-column ga-4">
+        <v-card v-if="waiting.length" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Waiting to join" description="Applications that look to be from this business. Open one to approve the applicant as a buyer of this company, or to turn them down." />
+          <MpListRow
+            v-for="application in waiting"
+            :key="application.id"
+            variant="divided"
+            :to="applicationRoute(application)"
+            :title="applicantName(application)"
+            :subtitle="`${application.applicant.email} · Application ${applicationNumber(application)}, sent ${placedOn(application.submittedAt)}`"
+          >
+            <template #trailing><MpStatusChip :status="statusLabel(application)" type="application" size="sm" /></template>
+          </MpListRow>
+        </v-card>
+
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Users">
+            <template #actions><v-btn variant="tonal" prepend-icon="plus" @click="open('Add user')">Add user</v-btn></template>
+          </MpSectionHeader>
+          <MpAlert :tone="admin ? 'info' : 'warning'" :title="admin ? 'Company admin · ' + admin.name : 'Admin required'">
+            {{ admin ? 'Manages users and orders at all locations.' : 'Appoint an active buyer to manage the company.' }}
+            <template #actions><v-btn variant="text" :disabled="!candidates.length" @click="open('Appoint admin')">Appoint admin</v-btn></template>
+          </MpAlert>
+          <MpListRow v-for="buyer in buyers" :key="buyer.id" variant="divided" :title="buyer.name">
+            <template #subtitle>
+              {{ buyer.email }} · {{ buyer.company.name }} · {{ buyer.isCompanyAdmin ? 'Company admin' : 'Buyer' }}
+              <span class="d-block">
+                <template v-if="buyer.added">Added by {{ buyer.added.addedBy }} · {{ buyer.added.source }}</template>
+                <RouterLink v-if="buyer.application" :to="applicationRoute(buyer.application)" class="mp-link">Application {{ applicationNumber(buyer.application) }}</RouterLink>
+                <template v-if="buyer.contact">
+                  · <RouterLink :to="{ name: 'ContactDetail', params: { accountId, id: buyer.contact.id } }" class="mp-link">View contact</RouterLink>
+                </template>
+              </span>
+            </template>
+            <template #actions><v-btn variant="text" color="error" @click="removing = buyer">Remove</v-btn></template>
+          </MpListRow>
+          <MpEmptyState v-if="!buyers.length" title="No users at this location" icon="users" />
+        </v-card>
+
+        <v-card v-if="!company.parentId" flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Sub-companies">
+            <template #actions><v-btn variant="text" prepend-icon="plus" @click="open('Add sub-company')">Add sub-company</v-btn></template>
+          </MpSectionHeader>
+          <MpListRow v-for="shop in shops" :key="shop.id" variant="divided" :title="shop.name" :to="detail(shop.id)"
+            :subtitle="shop.address.line1 + ' · ' + trade.members(shop).length + (trade.members(shop).length === 1 ? ' user' : ' users')"
+            :meta="formatMoney(trade.creditFor(shop).balance) + ' of ' + formatMoney(trade.creditFor(shop).limit) + ' used'" />
+          <MpEmptyState v-if="!shops.length" title="No sub-companies" icon="building-2" />
+        </v-card>
+
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Invoices">
+            <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
+          </MpSectionHeader>
+          <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
+            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + ' · Due ' + bill.due">
+            <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
+            <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : 'Record payment' }}</v-btn></template>
+          </MpListRow>
+          <MpEmptyState v-if="!bills.length" title="No invoices for this location" icon="receipt" />
+        </v-card>
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="Documents" description="What the company’s buyers sent with their applications. Only your team sees these." />
+          <TradeDocumentList :items="documents" empty-text="No buyer of this company sent a document." />
+        </v-card>
+
+        <v-card flat border rounded="lg" class="mp-card-inset">
+          <MpSectionHeader title="History" description="Applications, access and credit changes." />
+          <MpListRow
+            v-for="(event, index) in history"
+            :key="index"
+            variant="divided"
+            :title="event.text"
+            :subtitle="event.by"
+            :meta="when(event.at)"
+          />
+          <MpEmptyState v-if="!history.length" title="No changes yet" icon="history" />
+        </v-card>
+      </div>
+    </div>
+    <TradePaymentDrawer v-model="selected" />
+    <TradeUserRemoval v-model="removing" />
+    <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">
+      <MpFormGrid>
+        <template v-if="editor === 'Add user'">
+          <v-text-field v-model="form.name" label="Name *" />
+          <v-text-field v-model="form.email" type="email" label="Email *" />
+          <p>They can sign in with this email straight away. No email will be sent.</p>
+        </template>
+        <template v-if="editor === 'Add sub-company'">
+          <v-text-field v-model="form.name" label="Shop name *" />
+          <v-text-field v-model="address.line1" label="Street address *" />
+          <v-text-field v-model="address.city" label="City *" />
+          <v-text-field v-model="address.region" label="State or province" />
+          <v-text-field v-model="address.postalCode" label="Postal code" />
+          <v-text-field v-model="address.country" label="Country *" />
+          <v-text-field v-model="form.taxId" label="Tax ID" />
+          <p>The shop starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
+        </template>
+        <template v-if="editor === 'Edit credit and payment terms'">
+          <v-text-field v-model="form.limit" :label="'Credit limit (' + credit?.limit.currency + ')'" inputmode="numeric"
+            hint="Leave blank for no credit. Existing invoices stay due." persistent-hint />
+          <v-select v-model="form.terms" label="Payment terms *" :items="Object.entries(termsLabels).map(([value, title]) => ({ value, title }))" />
+        </template>
+        <template v-if="editor === 'Appoint admin'">
+          <v-select v-model="form.adminId" :items="candidates" label="Company admin *" />
+          <p>The new admin manages all locations. The previous admin stays a buyer.</p>
+        </template>
+        <MpAlert v-if="problem" tone="error">{{ problem }}</MpAlert>
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" @click="editor = ''">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" @click="save">Save</v-btn>
+      </template>
+    </MpDrawerWrapper>
+  </div>
+
+  <!-- A link to a company that is not there: a bad id, or its only buyer's approval was reopened. -->
+  <div v-else class="pa-10">
+    <MpEmptyState
+      icon="building-2"
+      title="Company not found"
+      description="This company may no longer have a buyer, or the link is incorrect."
+      action-label="Back to companies"
+      action-icon="arrow-left"
+      @action="router.push(listRoute)"
+    />
+  </div>
+</template>
+
+<style scoped>
+/* The same split as an application's page: side by side while both fit. */
+.co-detail {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.co-detail__side {
+  flex: 1 1 var(--mp-layout-detailSidebarWidth);
+  min-width: 0;
+}
+
+.co-detail__body {
+  flex: 999 1 var(--mp-layout-formMaxWidth);
+  min-width: 0;
+}
+</style>

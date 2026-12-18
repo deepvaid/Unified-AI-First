@@ -11,6 +11,7 @@ import {
 } from '../hallonvikDemo.ts'
 import { copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
+import { tradeHistory } from './tradeHistory.ts'
 import type { DemoStoreBlueprint } from './types.ts'
 
 const SLOT = 8
@@ -74,6 +75,6 @@ export const HALLONVIK_BLUEPRINT: DemoStoreBlueprint = {
     }
   },
   history(ctx) {
-    return { subscriptions: [], conversations: HALLONVIK_CONVERSATIONS, tradeApplications: hallonvikTradeApplications(ctx.today) }
+    return { subscriptions: [], conversations: HALLONVIK_CONVERSATIONS, ...tradeHistory(hallonvikTradeApplications(ctx.today), ctx.today) }
   },
 }

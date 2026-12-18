@@ -55,7 +55,7 @@ type ApplicationInput = import('@/b2b/applications').ApplicationInput
 const VH = 'vitaheal-demo'
 const NF = 'northfold-demo'
 const SETTINGS_KEY = 'mp.vitaheal-demo.trade-settings.v1'
-const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v1'
+const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v2'
 const PRICE_LISTS_KEY = 'mp.vitaheal-demo.price-lists.v1'
 const today = () => localDateKey(Date.now())
 
@@ -89,6 +89,8 @@ function form(email = 'lena.fischer@example.com', legalName = 'Summit Yoga Studi
     applicant: { email, firstName: 'Lena', lastName: 'Fischer', phone: '+1 406 555 0190' },
     business: { legalName, tradingName: '', type: 'company', industry: 'Yoga studio', website: '', taxId: '81-5550190' },
     address: { line1: '14 Main Street', city: 'Bozeman', region: 'MT', postalCode: '59715', country: 'United States' },
+    // Vitaheal asks every applicant for a resale certificate.
+    documents: [{ id: 'doc-summit', kind: 'resale-certificate', name: 'summit-yoga-resale.pdf', size: 204_800, type: 'application/pdf', addedAt: '2026-12-01T10:00:00.000Z' }],
     termsAccepted: true,
     marketingConsent: false,
   }
@@ -107,13 +109,13 @@ function asInput(list: App['extras']['pricingConfigurations'][number]) {
 const discountOf = (app: App, channelId: string, group = 'Wholesale') =>
   tradeDiscountFor(app.extras.pricingConfigurations, app.channels.channels.find((c) => c.id === channelId)!, group, today())
 
-test('on load Vitaheal has trade accounts on, five applications and its price list; nothing is written and nothing is announced', async () => {
+test('on load Vitaheal has trade accounts on, six applications and its price list; nothing is written and nothing is announced', async () => {
   const app = startApp()
   await settle()
   assert.deepEqual(plain(app.trade.settingsFor(VH)), plain(VITAHEAL_TRADE_SETTINGS))
-  assert.deepEqual(app.trade.applicationsFor(VH).map((a) => a.status), ['Pending', 'Pending', 'Info requested', 'Approved', 'Rejected'])
-  // Vitaheal's two, the two the candy wholesaler Hallonvik is seeded with, and the parts store Torqline's two.
-  assert.equal(app.trade.pendingCount, 6)
+  assert.deepEqual(app.trade.applicationsFor(VH).map((a) => a.status), ['Pending', 'Pending', 'Pending', 'Info requested', 'Approved', 'Rejected'])
+  // Vitaheal's three, the two the candy wholesaler Hallonvik is seeded with, and the parts store Torqline's two.
+  assert.equal(app.trade.pendingCount, 7)
   assert.equal(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)?.customerGroup, 'Wholesale')
   assert.equal(app.trade.buyerFor(VH, 'ava.brown@example.com'), undefined)
   // The other stores: off, with no applications.
@@ -142,7 +144,7 @@ test('an application sent on the storefront is saved for the store; the same ema
   assert.equal(sent.application.termsVersion, '2026-12')
   assert.match(sent.application.id, /^ta-[a-z0-9]+-\d+$/)
   assert.equal(shop.trade.applicationsFor(VH)[0]?.id, sent.application.id)
-  assert.equal(shop.trade.pendingCount, 7)
+  assert.equal(shop.trade.pendingCount, 8)
   await settle()
   assert.deepEqual(keptKeys(), [APPLICATIONS_KEY])
   // The tab it was sent in is told too (an admin testing the form in its own tab).
@@ -153,7 +155,7 @@ test('an application sent on the storefront is saved for the store; the same ema
   // A store with trade accounts off takes none.
   const elsewhere = shop.trade.submit(NF, form())
   assert.equal(!elsewhere.ok && elsewhere.message, 'This store isn’t taking trade account applications.')
-  assert.equal(shop.trade.applicationsFor(VH).length, 6)
+  assert.equal(shop.trade.applicationsFor(VH).length, 7)
 
   // The applicant withdraws, then may apply again.
   assert.equal(shop.trade.withdraw(sent.application.id), true)
@@ -175,7 +177,7 @@ test('the admin tab hears of an application sent in the storefront tab, and its 
   fromAnotherTab(APPLICATIONS_KEY, saved)
   await settle()
   assert.equal(admin.trade.applicationById(sent.application.id)?.status, 'Pending')
-  assert.equal(admin.trade.pendingCount, 7)
+  assert.equal(admin.trade.pendingCount, 8)
   assert.deepEqual(plain(tradeNotes(admin).map(({ id, title, to, read }) => ({ id, title, to, read }))), [{
     id: `trade-app-${sent.application.id}`,
     title: 'New trade account application from Summit Yoga Studio LLC on Vitaheal (demo)',
@@ -207,7 +209,7 @@ test('a store that switched the notification off raises none', async () => {
 test('the merchant\'s actions carry the name of who is signed in, and reach the storefront tab', async () => {
   const admin = startApp()
   const name = useUserProfile().displayName
-  const [gym, pharmacy, shop] = admin.trade.applicationsFor(VH).map((a) => a.id) as [string, string, string]
+  const [gym, pharmacy, , shop] = admin.trade.applicationsFor(VH).map((a) => a.id) as [string, string, string, string]
 
   assert.equal(admin.trade.assign(gym, 'Maja Lindqvist'), true)
   assert.equal(admin.trade.addNote(gym, 'Called the front desk.'), true)
@@ -219,7 +221,7 @@ test('the merchant\'s actions carry the name of who is signed in, and reach the 
   const gymNow = admin.trade.applicationById(gym)!
   assert.deepEqual(gymNow.timeline.slice(0, 3).map((e) => [e.by, e.actor]), [[name, 'merchant'], [name, 'merchant'], [name, 'merchant']])
   assert.deepEqual([gymNow.status, gymNow.reviewer, gymNow.internalNotes[0]?.by], ['Info requested', 'Maja Lindqvist', name])
-  assert.equal(admin.trade.pendingCount, 5, 'the reopened pharmacy, Hallonvik\'s two and Torqline\'s two')
+  assert.equal(admin.trade.pendingCount, 6, 'the reopened pharmacy, the second clinic, Hallonvik\'s two and Torqline\'s two')
   await settle()
   const saved = memory.get(APPLICATIONS_KEY)!
 
@@ -286,8 +288,8 @@ test('contacts follow the saved applications: the seeded buyer has one on load, 
   await settle()
   assert.deepEqual(facts(later, 'marcus.reed@example.com'), ['Marcus', 'Reed', 'Riverbend Strength', ['Wholesale']])
   assert.deepEqual(facts(later, VITAHEAL_TRADE_BUYER_EMAIL)?.[3], ['Wholesale'])
-  // With Hallonvik's seeded buyer and Torqline's.
-  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 4)
+  // Two at Vitaheal, two at Hallonvik and four across Northside.
+  assert.equal(later.contacts.contacts.filter((c) => c.tags.includes('Wholesale')).length, 8)
 
   // Another tab revokes one: this tab hears of it and the tag comes off; the contact stays.
   const other = startApp(saved)
@@ -336,6 +338,11 @@ test('a draft order raised on a demo store becomes that store\'s order, tagged W
   // Once access is revoked, a new draft for them is an ordinary order.
   app.trade.revoke(app.trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!.id)
   assert.deepEqual(convert(VITAHEAL_TRADE_BUYER_EMAIL, 'Vitaheal (demo)'), ['Vitaheal (demo)', 'web_store', VH, []])
+  const ownOrders = () => commerce.orders.filter(o => o.channelId === VH && o.customer.email.toLowerCase() === VITAHEAL_TRADE_BUYER_EMAIL)
+  assert.equal(ownOrders().filter(o => o.companyId).length, 1)
+  assert.ok(app.demoStores.restore(VH))
+  assert.equal(ownOrders().filter(o => o.companyId).length, 0)
+  assert.ok(ownOrders().some(o => !o.companyId))
 })
 
 test('an approval in the admin tab makes the shopper a trade buyer in the storefront tab, at the price list\'s discount', async () => {
@@ -410,7 +417,7 @@ test('Restore original store puts the settings, applications and price lists bac
   const again = startApp(savedBrowser())
   await settle()
   assert.equal(again.trade.settingsFor(VH).minOrder, 500)
-  assert.equal(again.trade.applicationsFor(VH).length, 6)
+  assert.equal(again.trade.applicationsFor(VH).length, 7)
   assert.deepEqual(priceListsOf(again, VH), [])
 
   assert.equal(again.demoStores.restore(VH), true)
@@ -457,7 +464,7 @@ test('applying Vitaheal to another store switches its trade accounts on with a p
   assert.deepEqual(app.trade.applicationsFor(NF), [])
   assert.deepEqual(priceListsOf(app, NF), [])
   assert.ok(!keptKeys().some((key) => key.includes(`${NF}.`)), keptKeys().join())
-  assert.equal(app.trade.applicationsFor(VH).length, 5)
+  assert.equal(app.trade.applicationsFor(VH).length, 6)
 })
 
 test('a store that cannot take a theme is left alone', async () => {
@@ -472,4 +479,122 @@ test('a store that cannot take a theme is left alone', async () => {
   await settle()
   assert.equal(app.extras.pricingConfigurations.length, 5)
   assert.deepEqual(keptKeys(), [])
+})
+
+// ── Companies, documents and the application number ──────────────────────────
+
+test('an approval starts a company; the second clinic is matched to the seeded one and joins it as a buyer, and both survive a reload', async () => {
+  const admin = startApp()
+  // One company per seeded approval: Vitaheal's clinic, Torqline's tire shop and Hallonvik's candy shop.
+  assert.deepEqual(admin.trade.companies.filter(c => !c.parentId).map((c) => c.channelId).sort(), ['hallonvik-demo', 'torqline-demo', VH])
+  const clinic = admin.trade.companies.find((c) => c.channelId === VH)!
+  assert.deepEqual([clinic.id, clinic.name, clinic.customerGroup], ['co-ta-1004', 'Front Range Sports Medicine', 'Wholesale'])
+
+  // The gym has no company to match; approving it starts one.
+  const gym = admin.trade.applicationById('ta-1001')!
+  assert.equal(admin.trade.companyMatching(gym), undefined)
+  assert.equal(admin.trade.approve('ta-1001', { group: 'VIP' }), true)
+  assert.deepEqual(admin.trade.companyOf(admin.trade.applicationById('ta-1001')!)?.name, 'Riverbend Strength')
+  assert.equal(admin.trade.companies.filter(c => !c.parentId).length, 4)
+
+  // The second clinic has the seeded company's tax ID.
+  const second = admin.trade.applicationById('ta-1006')!
+  assert.deepEqual([admin.trade.companyMatching(second)?.company.id, admin.trade.companyMatching(second)?.on], ['co-ta-1004', 'taxId'])
+  assert.equal(admin.trade.approve('ta-1006', { group: 'VIP', joinCompanyId: 'co-nowhere' }), false, 'a company that is not there')
+  // Joining takes the company's customer group, whatever was asked for.
+  assert.equal(admin.trade.approve('ta-1006', { group: 'VIP', joinCompanyId: 'co-ta-1004' }), true)
+  const joined = admin.trade.applicationById('ta-1006')!
+  assert.deepEqual([joined.status, joined.companyId, joined.customerGroup], ['Approved', 'co-ta-1004', 'Wholesale'])
+  assert.equal(joined.timeline[0]?.text, 'Approved as a buyer of Front Range Sports Medicine. Customer group: Wholesale')
+  assert.equal(admin.trade.companies.filter(c => !c.parentId).length, 4, 'no second company for the clinic')
+  assert.equal(admin.trade.buyerFor(VH, second.applicant.email)?.id, 'ta-1006')
+  // The new buyer's contact is made on approval, under the company's name.
+  await settle()
+  const contact = admin.contacts.contacts.find((c) => c.email.toLowerCase() === second.applicant.email)
+  assert.deepEqual([contact?.company, contact?.tags], ['Front Range Sports Medicine', ['Wholesale']])
+
+  const later = startApp({ [APPLICATIONS_KEY]: memory.get(APPLICATIONS_KEY)! })
+  assert.equal(later.trade.companies.filter(c => !c.parentId).length, 4)
+  assert.equal(later.trade.companyOf(later.trade.applicationById('ta-1006')!)?.id, 'co-ta-1004')
+})
+
+test('an application sent on the storefront gets the store\'s next number and keeps what its documents were; a reply can send a new one', async () => {
+  const shop = startApp()
+  const sent = shop.trade.submit(VH, form())
+  assert.ok(sent.ok)
+  assert.equal(sent.application.number, 1007, 'after the six seeded ones')
+  assert.deepEqual(sent.application.documents?.map((d) => [d.kind, d.name, d.size]), [['resale-certificate', 'summit-yoga-resale.pdf', 204_800]])
+  // Without the certificate Vitaheal does not take it.
+  const bare = shop.trade.submit(VH, { ...form('noah.lee@example.com', 'Lee Wellness LLC'), documents: [] })
+  assert.deepEqual(!bare.ok && bare.errors, { 'resale-certificate': 'Attach your resale or tax-exemption certificate.' })
+  // Torqline asks for it but does not insist.
+  assert.ok(shop.trade.submit('torqline-demo', { ...form(), documents: [] }).ok)
+
+  assert.equal(shop.trade.requestInfo(sent.application.id, 'This certificate has expired. Please send the current one.'), true)
+  const newer = { id: 'doc-newer', kind: 'resale-certificate' as const, name: 'summit-yoga-resale-2027.pdf', size: 310_000, type: 'application/pdf', addedAt: '2026-12-02T10:00:00.000Z' }
+  assert.equal(shop.trade.reply(sent.application.id, '', [newer]), true)
+  const now = shop.trade.applicationById(sent.application.id)!
+  assert.deepEqual([now.status, now.documents?.map((d) => d.name)], ['Pending', ['summit-yoga-resale-2027.pdf']])
+  // A seeded document opens the app's sample file; one sent from another tab has no file to open.
+  assert.equal(shop.trade.documentUrl(shop.trade.applicationById('ta-1004')!.documents![0]!), '/storefront/trade-docs/sample-resale-certificate.pdf')
+  assert.equal(shop.trade.documentUrl(newer), undefined)
+})
+
+test('Northside keeps a single admin after handoff, vacancy and reload', async () => {
+  const { trade } = startApp()
+  const id = 'torqline-demo'
+  const [parent, shop] = trade.companiesOn(id)
+  assert.equal(trade.members(parent!, true).length, 4)
+  assert.equal(trade.creditFor(parent!).available.amount, 904000)
+  assert.equal(trade.creditFor(shop!).available.amount, 500000)
+  assert.equal(trade.addUser(shop!, 'Sam Gray', ' Sam@example.com '), undefined)
+  const sam = trade.buyerFor(id, 'sam@example.com')!
+  assert.match(trade.addUser(parent!, 'Sam', 'SAM@example.com')!, /already/)
+  assert.ok(trade.removeUser(trade.adminFor(parent!)!, sam.id))
+  await settle()
+  const other = startApp(savedBrowser()).trade
+  assert.equal(other.adminFor(parent!)?.id, sam.id)
+  assert.ok(!other.removeUser(sam, null, sam))
+  assert.ok(other.removeUser(sam))
+  assert.equal(other.adminFor(shop!), undefined)
+  assert.ok(other.appoint(parent!, other.members(shop!)[0]!.id))
+  assert.equal(other.adminFor(parent!)?.companyId, shop!.id)
+})
+
+test('merchant can revoke now and appoint later, then reapprove the original founder into a shop', async () => {
+  const { trade } = startApp()
+  const founder = trade.buyerFor(VH, VITAHEAL_TRADE_BUYER_EMAIL)!
+  const company = founder.company
+  assert.ok(trade.revoke(founder.id))
+  assert.ok(trade.reopen(founder.id))
+  assert.equal(trade.companyById(company.id)?.name, company.name)
+  assert.equal(trade.adminFor(company), undefined)
+  assert.equal(trade.addUser(company, 'Sam Webb', 'sam.webb@example.com'), undefined)
+  const sam = trade.buyerFor(VH, 'sam.webb@example.com')!
+  assert.equal(sam.isCompanyAdmin, false)
+  assert.ok(trade.appoint(company, sam.id))
+  const shop = trade.addShop(company, 'Downtown', company.address, company.taxId)!
+  assert.equal(trade.addShop(shop, 'Nested', company.address, company.taxId), undefined)
+  assert.ok(trade.approve(founder.id, { group: 'Wholesale', joinCompanyId: shop.id }))
+  assert.equal(trade.buyerFor(VH, founder.email)?.companyId, shop.id)
+  assert.equal(trade.adminFor(shop)?.id, sam.id)
+  const torqline = trade.companiesOn('torqline-demo')[0]!
+  assert.equal(trade.addUser(torqline, 'Sam Webb', sam.email), undefined)
+  assert.equal(trade.buyerFor('torqline-demo', sam.email)?.companyId, torqline.id)
+  assert.equal(trade.buyerFor(VH, sam.email)?.companyId, company.id)
+  await settle()
+  const loaded = startApp(savedBrowser()).trade
+  assert.equal(loaded.adminFor(company)?.id, sam.id)
+  assert.equal(loaded.buyerFor(VH, founder.email)?.companyId, shop.id)
+  assert.equal(loaded.companyById(company.id)?.applicationId, founder.id)
+})
+
+test('a pending application cannot duplicate a buyer added before approval', () => {
+  const { trade } = startApp()
+  const company = trade.companiesOn(VH)[0]!
+  const pending = trade.applicationsFor(VH).find(app => app.status === 'Pending')!
+  assert.equal(trade.addUser(company, 'New buyer', pending.applicant.email.toUpperCase()), undefined)
+  assert.equal(trade.approve(pending.id, { group: 'Wholesale' }), false)
+  assert.equal(trade.applicationById(pending.id)?.status, 'Pending')
+  assert.equal(trade.buyerFor(VH, pending.applicant.email)?.companyId, company.id)
 })

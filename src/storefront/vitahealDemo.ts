@@ -84,7 +84,7 @@ import { linePlan, nextChargeDate, planForProduct, pricePerDelivery, renewalStep
 import type { PurchaseOptionSetting, SubscriptionPlan } from '../subscriptions/plans.ts'
 import { recordFailure, renewalLine } from '../subscriptions/contracts.ts'
 import type { ContractEvent, ContractOrder, ContractStatus, FailureReason, SubscriptionContract } from '../subscriptions/contracts.ts'
-import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import { approve, reject, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -1591,8 +1591,10 @@ export function vitahealSubscriptionOrders(today: string): Order[] {
 // Vitaheal also sells to gyms, clinics, pharmacies and shops. A business applies on
 // the storefront; once approved it is in the Wholesale customer group and pays 30%
 // less (its price list is built in demoStores/vitaheal.ts, which knows the store it
-// is installed in). Five made-up applications: two waiting, one waiting on the
-// applicant, one approved and one rejected. The rules are in src/b2b/.
+// is installed in). Six made-up applications: three waiting (one from a second
+// clinic of the business already approved), one waiting on the applicant, one
+// approved and one rejected. Each sent its resale certificate, which the store
+// requires. The rules are in src/b2b/.
 
 export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
   enabled: true,
@@ -1608,6 +1610,8 @@ export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'after-days', days: 30 },
   minOrder: 250,
   bankTransfer: true,
+  documents: { 'resale-certificate': 'required', 'business-licence': 'off' },
+  reviewDays: 2,
 }
 
 /** What the Wholesale group gets off, as the store's trade price list has it. */
@@ -1619,7 +1623,7 @@ export const VITAHEAL_TRADE_BUYER_EMAIL = 'hannah.whitfield@example.com'
 /** Who at Vitaheal reviewed the seeded applications. */
 const TRADE_REVIEWER = 'Maja Lindqvist'
 
-const TRADE_APPLICANTS: Record<'gym' | 'pharmacy' | 'shop' | 'clinic' | 'spa', ApplicationInput> = {
+const TRADE_APPLICANTS: Record<'gym' | 'pharmacy' | 'shop' | 'clinic' | 'spa' | 'clinicBoulder', ApplicationInput> = {
   gym: {
     applicant: { email: 'marcus.reed@example.com', firstName: 'Marcus', lastName: 'Reed', phone: '+1 512 555 0142' },
     business: { legalName: 'Riverbend Strength & Conditioning LLC', tradingName: 'Riverbend Strength', type: 'company', industry: 'Gym or fitness studio', website: 'https://riverbendstrength.example', taxId: '74-5550142' },
@@ -1663,21 +1667,46 @@ const TRADE_APPLICANTS: Record<'gym' | 'pharmacy' | 'shop' | 'clinic' | 'spa', A
     termsAccepted: true,
     marketingConsent: false,
   },
+  // A second buyer at the clinic that is already approved: the same business and tax ID, another person and address.
+  clinicBoulder: {
+    applicant: { email: 'graham.ellery@example.com', firstName: 'Graham', lastName: 'Ellery', phone: '+1 720 555 0187' },
+    business: { legalName: 'Front Range Sports Medicine PLLC', tradingName: 'Front Range Sports Medicine', type: 'company', industry: 'Clinic', website: 'https://frontrangesportsmed.example', taxId: '84-5550164' },
+    address: { line1: '2030 Pearl Street', city: 'Boulder', region: 'CO', postalCode: '80302', country: 'United States' },
+    expectedMonthlySpend: 'About $900',
+    notes: 'I manage our Boulder clinic. Hannah Whitfield orders for Denver; I would order for Boulder.',
+    termsAccepted: true,
+    marketingConsent: false,
+  },
+}
+
+/** The resale certificate each applicant sent: the file's name and its size in bytes. */
+const TRADE_CERTIFICATES: Record<keyof typeof TRADE_APPLICANTS, [name: string, size: number]> = {
+  gym: ['riverbend-resale-certificate.pdf', 412_300],
+  pharmacy: ['Harlow Pharmacy MA resale cert.pdf', 688_100],
+  shop: ['green-pantry-resale.pdf', 254_900],
+  clinic: ['FRSM-Colorado-sales-tax-license.pdf', 531_700],
+  spa: ['alder-house-certificate.pdf', 377_400],
+  clinicBoulder: ['FRSM-Colorado-sales-tax-license.pdf', 531_700],
 }
 
 /**
  * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"),
- * newest first: two waiting, one waiting on the applicant, one approved, one
- * rejected without sharing why. Each is made with the rules themselves, so its
- * timeline reads as if it had happened.
+ * newest first: three waiting (the third is from another clinic of the approved
+ * business), one waiting on the applicant, one approved, one rejected without
+ * sharing why. Each is made with the rules themselves, so its timeline reads as if
+ * it had happened.
  */
 export function vitahealTradeApplications(today: string): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
-  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
-    submit(TRADE_APPLICANTS[who], { id: `ta-${1000 + n}`, channelId: VITAHEAL_CHANNEL_ID, termsVersion: VITAHEAL_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication => {
+    const id = `ta-${1000 + n}`
+    const documents = [sampleDocument(id, 'resale-certificate', ...TRADE_CERTIFICATES[who], at(daysAgo, time))]
+    return submit({ ...TRADE_APPLICANTS[who], documents }, { id, number: 1000 + n, channelId: VITAHEAL_CHANNEL_ID, termsVersion: VITAHEAL_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  }
   return [
     applied(1, 'gym', 1, '15:42'),
     applied(2, 'pharmacy', 3, '10:05'),
+    applied(6, 'clinicBoulder', 4, '09:20'),
     requestInfo(applied(3, 'shop', 6, '18:20'), 'Thanks for applying. Do you sell online as well as in the shop? If you do, please send us the web address.', TRADE_REVIEWER, at(5, '09:30')),
     approve(applied(4, 'clinic', 24, '11:15'), {
       group: WHOLESALE_GROUP,

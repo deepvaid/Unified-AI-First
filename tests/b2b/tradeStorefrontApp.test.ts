@@ -55,7 +55,7 @@ const { linePlan } = await import('@/subscriptions/plans')
 const VH = 'vitaheal-demo'
 const SAMPLE_SHOPPER = 'ava.brown@example.com'
 const SETTINGS_KEY = 'mp.vitaheal-demo.trade-settings.v1'
-const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v1'
+const APPLICATIONS_KEY = 'mp.vitaheal-demo.trade-applications.v2'
 /** An application still in review on Vitaheal. */
 const APPLICANT = 'marcus.reed@example.com'
 
@@ -258,6 +258,8 @@ test('an approved buyer’s order: paid by bank transfer, tagged Wholesale with 
   assert.equal(order.poNumber, 'PO-48213')
   assert.equal(order.customer.email, VITAHEAL_TRADE_BUYER_EMAIL, 'the buyer’s own order, not the sample shopper’s')
   assert.equal(order.channelId, VH)
+  assert.equal(order.companyId, buyer.companyId)
+  assert.equal(app.trade.invoiceFor(VH, orderId), undefined)
   assert.equal(order.paymentMethod, 'Bank transfer')
   assert.equal(order.paymentStatus, 'Pending')
 
@@ -425,4 +427,128 @@ test('Hallonvik’s approved buyer orders by the case: every tub and case in qui
   assert.deepEqual([trade.pricesShown.value, trade.bankTransfer.value], [false, false])
   assert.equal(storefrontOffer(app.maropay.state, HV, mixed, { tradeBankTransfer: trade.bankTransfer.value }).methods.some((m) => m.id === 'bank_deposit'), false)
   await settle()
+})
+
+test('two tabs compete for shop credit, one bill survives reload and one payment restores the credit', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const buyer = app.trade.buyerFor(channelId, 'luis.salgado@example.com')!
+  const input = {
+    channelId, methodId: 'on_account', flow: 'manual' as const, amount: money(500000, 'USD'), trade: true as const,
+    customer: { name: buyer.name, email: buyer.email }, companyId: buyer.companyId, poNumber: 'DUB-500',
+    lineItems: [{ product: 'Brake pads', sku: 'BP', qty: 100, price: '50.00', productId: 101 }],
+  }
+  assert.equal(app.maropay.startCheckout({ ...input, amount: money(500001, 'USD') }).ok, false)
+  const first = app.maropay.startCheckout(input)
+  assert.ok(first.ok)
+  app.trade.setTerms(buyer.company, { creditLimit: 5000, paymentTerms: 'net15' })
+  assert.equal(app.maropay.confirmCheckout(first.value.id).ok, false)
+  await settle()
+  const second = openTab()
+  const [one, two] = await Promise.all([app.maropay.placeOnAccount(input), second.maropay.placeOnAccount(input)])
+  assert.ok(one.ok)
+  assert.equal(two.ok, false)
+  const { session, payment } = one.value
+  const bill = session.invoice!
+  assert.equal(bill.number, 'INV-1004')
+  assert.equal(bill.terms, 'net15')
+  assert.equal(payment!.expectedResolutionAt, null)
+  assert.equal(app.commerce.getOrderById(bill.orderId)?.companyId, buyer.companyId)
+  assert.equal(app.maropay.confirmCheckout(session.id).ok, true)
+  assert.equal(app.trade.creditFor(buyer.company).available.amount, 0)
+  await settle()
+  const merchant = openTab()
+  const receipt = { method: 'Cheque' as const, date: bill.issued }
+  assert.equal(await merchant.maropay.recordInvoicePayment(bill, receipt), true)
+  assert.equal(await second.maropay.recordInvoicePayment(bill, receipt), false)
+  await settle()
+  const fresh = openTab()
+  assert.equal(fresh.trade.invoicesFor(buyer.company).length, 2)
+  assert.deepEqual(fresh.trade.invoiceFor(channelId, bill.orderId)?.receipt, receipt)
+  assert.equal(fresh.trade.creditFor(buyer.company).available.amount, 500000)
+  assert.equal(fresh.commerce.getOrderById(bill.orderId)?.paymentStatus, 'Paid')
+})
+
+test('restore twice drops only this store’s B2B checkouts, even after removal and in a stale tab', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const buyer = app.trade.buyerFor(channelId, 'luis.salgado@example.com')!
+  const input = {
+    channelId, methodId: 'card', flow: 'success' as const, amount: money(50000, 'USD'),
+    customer: { name: buyer.name, email: buyer.email },
+    lineItems: [{ product: 'Brake pads', sku: 'BP', qty: 10, price: '50.00', productId: 101 }],
+  }
+  function place(params: Parameters<typeof app.maropay.startCheckout>[0]) {
+    const started = app.maropay.startCheckout(params)
+    assert.ok(started.ok)
+    const confirmed = app.maropay.confirmCheckout(started.value.id)
+    assert.ok(confirmed.ok)
+    return confirmed.value.session
+  }
+  const retail = place(input)
+  const card = place({ ...input, trade: true })
+  const charged = place({ ...input, methodId: 'on_account', flow: 'manual', trade: true })
+  const elsewhere = place({ ...input, channelId: VH, customer: { name: 'Hannah', email: VITAHEAL_TRADE_BUYER_EMAIL }, trade: true })
+  const stale = app.maropay.startCheckout({ ...input, trade: true })
+  assert.ok(stale.ok)
+  assert.ok(app.trade.removeUser(buyer))
+  await settle()
+  const { useDemoStores } = await import('@/stores/useDemoStores')
+  const second = openTab()
+  const demos = useDemoStores()
+  await settle()
+  const sequence = second.maropay.state.counters.checkout_order
+  for (let n = 0; n < 2; ++n) {
+    assert.ok(demos.restore(channelId))
+    await settle()
+    assert.ok(second.commerce.getOrderById(retail.order!.id))
+    assert.ok(second.commerce.getOrderById(elsewhere.order!.id))
+    assert.equal(second.commerce.getOrderById(card.order!.id), undefined)
+    assert.equal(second.commerce.getOrderById(charged.order!.id), undefined)
+    assert.equal(second.trade.invoicesFor(buyer.company).length, 1)
+    assert.equal(second.trade.buyerFor(channelId, buyer.email)?.id, buyer.id)
+    assert.equal(second.maropay.state.counters.checkout_order, sequence)
+  }
+  assert.equal(app.maropay.confirmCheckout(stale.value.id).ok, false)
+  const reloaded = openTab()
+  assert.ok(reloaded.commerce.getOrderById(retail.order!.id))
+  assert.ok(reloaded.commerce.getOrderById(elsewhere.order!.id))
+  assert.equal(reloaded.commerce.getOrderById(charged.order!.id), undefined)
+  assert.equal(reloaded.maropay.state.payments.some(p => p.id === charged.paymentId), false)
+})
+
+test('a browser storage failure cannot leave an invoice without an order or release credit early', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const buyer = app.trade.buyerFor(channelId, 'luis.salgado@example.com')!
+  const input = {
+    channelId, methodId: 'on_account', flow: 'manual' as const, amount: money(50000, 'USD'), trade: true as const,
+    customer: { name: buyer.name, email: buyer.email }, companyId: buyer.companyId,
+    lineItems: [{ product: 'Brake pads', sku: 'BP', qty: 10, price: '50.00', productId: 101 }],
+  }
+  const save = localStorage.setItem
+  const failSave = (key: string, value: string) => {
+    if (key.startsWith('mp.maropay.')) throw new Error('Storage full')
+    save(key, value)
+  }
+  try {
+    localStorage.setItem = failSave
+    assert.equal((await app.maropay.placeOnAccount(input)).ok, false)
+    assert.equal(app.trade.creditFor(buyer.company).available.amount, 500000)
+    localStorage.setItem = save
+    const result = await app.maropay.placeOnAccount(input)
+    assert.ok(result.ok)
+    const bill = result.value.session.invoice!
+    await settle()
+    localStorage.setItem = failSave
+    assert.equal(await app.maropay.recordInvoicePayment(bill, { date: bill.issued, method: 'Card' }), false)
+    assert.equal(app.trade.creditFor(buyer.company).available.amount, 450000)
+    assert.equal(app.commerce.getOrderById(bill.orderId)?.paymentStatus, 'Pending')
+    assert.equal(app.trade.invoiceFor(channelId, bill.orderId)?.receipt, undefined)
+  } finally {
+    localStorage.setItem = save
+  }
 })

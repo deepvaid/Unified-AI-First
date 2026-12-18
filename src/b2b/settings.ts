@@ -32,6 +32,25 @@ export const REAPPLY_OPTIONS: readonly { value: ReapplyWhen; label: string }[] =
   { value: 'staff', label: 'Only when staff reopen the application' },
 ]
 
+/** The documents a store can ask a business to send with its application. */
+export const TRADE_DOCUMENT_KINDS = [
+  { value: 'resale-certificate', label: 'Resale or tax-exemption certificate' },
+  { value: 'business-licence', label: 'Business licence' },
+] as const
+export type TradeDocumentKind = (typeof TRADE_DOCUMENT_KINDS)[number]['value']
+
+/** Whether a store asks for a document: not at all, if the business has one, or always. */
+export type DocumentAsk = 'off' | 'optional' | 'required'
+export const DOCUMENT_ASK_OPTIONS: readonly { value: DocumentAsk; label: string }[] = [
+  { value: 'off', label: 'Don’t ask' },
+  { value: 'optional', label: 'Optional' },
+  { value: 'required', label: 'Required' },
+]
+
+export function documentKindLabel(kind: TradeDocumentKind): string {
+  return TRADE_DOCUMENT_KINDS.find((entry) => entry.value === kind)?.label ?? kind
+}
+
 /**
  * Who sees the store's prices and can order: every shopper, or only an approved trade
  * buyer who is signed in (a wholesale-only store). Everyone else still sees the catalogue.
@@ -61,6 +80,10 @@ export interface TradeSettings {
   minOrder: number
   /** An approved buyer may pay by bank transfer at checkout. */
   bankTransfer: boolean
+  /** The documents the apply form asks for. */
+  documents: Record<TradeDocumentKind, DocumentAsk>
+  /** The working days the store usually takes to review an application: what an applicant is told. */
+  reviewDays: number
 }
 
 /** A store until it switches trade accounts on. */
@@ -74,15 +97,27 @@ export const DEFAULT_TRADE_SETTINGS: Readonly<TradeSettings> = {
   reapply: { when: 'now', days: 30 },
   minOrder: 0,
   bankTransfer: false,
+  documents: { 'resale-certificate': 'off', 'business-licence': 'off' },
+  reviewDays: 2,
 }
 
 /** A copy that shares nothing with the settings it came from. */
 export function copySettings(settings: TradeSettings): TradeSettings {
-  return { ...settings, requiredFields: [...settings.requiredFields], terms: { ...settings.terms }, reapply: { ...settings.reapply } }
+  return { ...settings, requiredFields: [...settings.requiredFields], terms: { ...settings.terms }, reapply: { ...settings.reapply }, documents: { ...settings.documents } }
 }
 
-/** Settings as this browser may have saved them: from before `access` existed, they have none. */
-export type SavedTradeSettings = Omit<TradeSettings, 'access'> & { access?: TradeAccess }
+/** The document kinds a store asks for, in the order the form shows them. */
+export function documentsAsked(settings: Pick<TradeSettings, 'documents'>): { kind: TradeDocumentKind; label: string; required: boolean }[] {
+  return TRADE_DOCUMENT_KINDS
+    .filter((entry) => settings.documents[entry.value] !== 'off')
+    .map((entry) => ({ kind: entry.value, label: entry.label, required: settings.documents[entry.value] === 'required' }))
+}
+
+/** Settings as this browser may have saved them: from before `access`, `documents` or `reviewDays` existed, they have none. */
+export type SavedTradeSettings = Omit<TradeSettings, 'access' | 'documents' | 'reviewDays'>
+  & { access?: TradeAccess; documents?: Record<TradeDocumentKind, DocumentAsk>; reviewDays?: number }
+
+const isDocumentAsk = (value: unknown): boolean => DOCUMENT_ASK_OPTIONS.some((option) => option.value === value)
 
 /** Saved settings are only read back when they still look like settings (savedSettings then fills in what they lack). */
 export function isTradeSettings(value: unknown): value is SavedTradeSettings {
@@ -93,11 +128,22 @@ export function isTradeSettings(value: unknown): value is SavedTradeSettings {
     && typeof s.terms?.text === 'string' && typeof s.terms.version === 'string' && typeof s.notify === 'boolean'
     && REAPPLY_OPTIONS.some((option) => option.value === s.reapply?.when) && typeof s.reapply?.days === 'number'
     && typeof s.minOrder === 'number' && typeof s.bankTransfer === 'boolean'
+    && (s.documents === undefined || (!!s.documents && TRADE_DOCUMENT_KINDS.every((entry) => isDocumentAsk(s.documents?.[entry.value]))))
+    && (s.reviewDays === undefined || typeof s.reviewDays === 'number')
 }
 
-/** Saved settings as the store runs them: saved without `access`, prices are shown to everyone, as they were then. */
-export function savedSettings(saved: SavedTradeSettings): TradeSettings {
-  return copySettings({ ...saved, access: saved.access ?? 'everyone' })
+/**
+ * Saved settings as the store runs them: saved without `access`, prices are shown to
+ * everyone, as they were then. Saved before a store could ask for documents, they
+ * ask for what the store's seed (`seeded`) asks for.
+ */
+export function savedSettings(saved: SavedTradeSettings, seeded: Pick<TradeSettings, 'documents' | 'reviewDays'> = DEFAULT_TRADE_SETTINGS): TradeSettings {
+  return copySettings({
+    ...saved,
+    access: saved.access ?? 'everyone',
+    documents: saved.documents ?? seeded.documents,
+    reviewDays: saved.reviewDays ?? seeded.reviewDays,
+  })
 }
 
 /**

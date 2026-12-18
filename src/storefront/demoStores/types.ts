@@ -160,6 +160,8 @@ export interface StoreHistory {
   conversations: Omit<ChatbotConversation, 'id' | 'chatbotId'>[]
   /** The trade account applications the store had received. Absent: none. */
   tradeApplications?: TradeApplication[]
+  tradeCompanies?: import('../../b2b/accounts.ts').CompanyRecords
+  tradeOrders?: import('../../stores/useCommerce.ts').Order[]
 }
 
 /** What the store's own admin page says about it. Stays with the home channel; never cloned. */

@@ -69,6 +69,8 @@ export interface ChannelKeeper {
   adopt(channelId: string): void
   /** Removes the store's saved value; attached or not. */
   clear(channelId: string): void
+  refresh(channelId: string): void
+  save(channelId: string): boolean
 }
 
 /**
@@ -100,6 +102,18 @@ export function keepPerChannel<T>(
     },
     adopt(channelId) {
       kept.get(channelId)?.adopt()
+    },
+    refresh(channelId) {
+      const saved = slotOf(channelId).load()
+      if (saved !== null) {
+        part.take(channelId, saved)
+        kept.get(channelId)?.adopt()
+      }
+    },
+    save(channelId) {
+      const ok = slotOf(channelId).save(part.read(channelId))
+      if (ok) kept.get(channelId)?.adopt()
+      return ok
     },
     clear(channelId) {
       slotOf(channelId).clear()

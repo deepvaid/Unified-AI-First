@@ -32,7 +32,10 @@ const blank = computed(() => demoStores.restoreFacts(props.channelId)?.original 
 function restore() {
   const name = channel.value?.name ?? 'The store'
   const wasBlank = blank.value
-  if (!demoStores.restore(props.channelId)) return
+  if (!demoStores.restore(props.channelId)) {
+    toast.error('Could not finish restoring this store. Check browser storage and try Restore original store again.')
+    return
+  }
   toast.success(wasBlank ? `${name} is blank again` : `${name} is back to how it started`)
   emit('restored')
 }

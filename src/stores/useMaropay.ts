@@ -1,3 +1,6 @@
+import { resetTradeJournal } from '@/b2b/restore'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { canCharge, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
  *
@@ -102,6 +105,7 @@ export type { MaropayActingRole, MaropayScenarioKey }
 export const useMaropayStore = defineStore('maropay', () => {
   const accounts = useAccountsStore()
   const commerce = useCommerceStore()
+  const trade = useTradeAccountsStore()
   const salesChannels = useSalesChannelsStore()
 
   /** Clock for derived state; refreshed on every action and once a minute. */
@@ -114,7 +118,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   const lastError = ref<MaropayError | null>(null)
   const stepUp = ref<{ challenge: StepUpChallenge | null; token: StepUpToken | null }>({ challenge: null, token: null })
 
-  if (typeof window !== 'undefined') window.setInterval(() => { now.value = Date.now() }, 60_000)
+  if (typeof window !== 'undefined') window.setInterval?.(() => { now.value = Date.now() }, 60_000)
 
   // ── Persistence ─────────────────────────────────────────────────────
 
@@ -127,14 +131,25 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
-  function persist(): void {
+  // A tab may resume after a restore before it has received the storage event.
+  // Never write its old checkout graph back over a newer store reset.
+  function staleJournal(): boolean {
+    const stored = readStored(state.value.accountId)
+    if (!stored?.tradeResets || !Object.entries(stored.tradeResets).some(([id, stamp]) => state.value.tradeResets?.[id] !== stamp)) return false
+    adoptJournal(stored)
+    return true
+  }
+
+  function persist(): boolean {
+    if (staleJournal()) return false
     state.value.updatedAt = new Date(now.value).toISOString()
     hasExplicitState.value = true
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined') return true
     try {
       window.localStorage.setItem(storageKey(state.value.accountId), JSON.stringify(state.value))
+      return true
     } catch {
-      /* private mode or quota — the session keeps working in memory */
+      return false
     }
   }
 
@@ -187,6 +202,10 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function ensureCheckoutOrder(session: CheckoutSession, payment: Payment): void {
     if (!session.order) return
+    const bill = session.invoice
+    if (bill && validInvoice(bill) && bill.channelId === session.channelId && bill.companyId === session.companyId && bill.orderId === session.order.id) {
+      trade.reconcileInvoice(bill)
+    }
     commerce.createCheckoutOrder({
       ...session.order,
       channelId: session.channelId,
@@ -195,7 +214,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       currency: payment.amount.currency,
       payment: orderSummary(payment),
       ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
-      ...(session.trade ? { trade: true as const } : {}),
+      ...(session.trade ? { trade: true as const, companyId: session.companyId } : {}),
       ...(session.poNumber ? { poNumber: session.poNumber } : {}),
       timeline: [
         { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
@@ -239,6 +258,33 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   watch(() => accounts.activeId, (id) => activateAccount(id), { immediate: true, flush: 'sync' })
 
+  function adoptJournal(stored: MaropayAccountState) {
+    const surviving = new Set(stored.sessions.map(s => s.id))
+    for (const s of state.value.sessions) {
+      if (s.order && !surviving.has(s.id)) commerce.clearPaymentSummary(s.order.id)
+    }
+    state.value = stored
+    project()
+  }
+
+  function resetStoreTrade(channelId: string): boolean {
+    const accountId = state.value.accountId
+    const next = readStored(accountId) ?? JSON.parse(JSON.stringify(state.value)) as MaropayAccountState
+    const before = next.sessions.length
+    const ids = resetTradeJournal(next, channelId)
+    if (!commerce.resetTradeOrders(channelId, accountId, ids)) return false
+    if (before === next.sessions.length) return true
+    next.tradeResets = { ...next.tradeResets, [channelId]: crypto.randomUUID() }
+    try {
+      window.localStorage.setItem(storageKey(accountId), JSON.stringify(next))
+    } catch {
+      project()
+      return false
+    }
+    adoptJournal(next)
+    return true
+  }
+
   // Another tab took or changed a payment (the storefront, beside an open admin):
   // follow it, so its order is here without a reload. A removed record is a reset.
   if (typeof window !== 'undefined') {
@@ -249,8 +295,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       if (!stored) unproject()
       hasExplicitState.value = stored !== null
       now.value = Date.now()
-      state.value = stored ?? emptyState(accountId, now.value)
-      project()
+      adoptJournal(stored ?? emptyState(accountId, now.value))
     })
   }
 
@@ -269,6 +314,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   /** Runs an operation; on success applies side effects and saves, on failure keeps the error for the UI. */
   function run<T>(op: (e: AdapterEnv) => Result<T>, after?: (value: T) => void): Result<T> {
+    if (staleJournal()) return fail('stale_state', 'The demo store was restored. Try again.')
     const result = op(env())
     if (result.ok) {
       lastError.value = null
@@ -655,13 +701,94 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
-  function startCheckout(input: CheckoutInput) {
-    return run((e) => adapter.createCheckoutSession(state.value, input, e))
+  function startCheckout(input: CheckoutInput): Result<CheckoutSession> {
+    const buyer = input.trade && trade.buyerFor(input.channelId, input.customer.email)
+    if (input.trade && (!buyer || (input.companyId && input.companyId !== buyer.companyId))) {
+      return fail('stale_state', 'Trade access changed. Review your order before paying.')
+    }
+    return run((e) => adapter.createCheckoutSession(state.value, {
+      ...input, companyId: buyer?.companyId, tradeCredit: buyer && trade.creditFor(buyer.company),
+    }, e))
   }
 
-  function confirmCheckout(sessionId: string) {
+  function confirmCheckout(sessionId: string): Result<CheckoutStep> {
+    const session = state.value.sessions.find(s => s.id === sessionId)
+    if (session?.state === 'open' && session.companyId) {
+      const buyer = trade.buyerFor(session.channelId, session.customer.email)
+      if (!buyer || buyer.companyId !== session.companyId) return fail('stale_state', 'Your trade access has changed.')
+      const credit = trade.creditFor(buyer.company)
+      if (session.methodId === 'on_account' && (!canCharge(credit, session.amount) || session.accountTerms !== credit.paymentTerms)) {
+        return fail('stale_state', 'Your credit or terms have changed. Review the payment options.')
+      }
+    }
     const hadFirst = state.value.milestones.firstPaymentId !== null
-    return run((e) => adapter.confirmCheckoutSession(state.value, sessionId, e), (step) => applyCheckoutStep(step, hadFirst))
+    if (session?.methodId === 'on_account') {
+      if (staleJournal()) return fail('stale_state', 'The demo store was restored. Try again.')
+      const prior = JSON.stringify(state.value)
+      const result = adapter.confirmCheckoutSession(state.value, sessionId, env())
+      if (!result.ok) return result
+      const step = result.value
+      const s = step.session
+      if (step.createdOrder && s.companyId && s.accountTerms && s.methodId === 'on_account') {
+        s.invoice = issueInvoice(trade.invoices, {
+          companyId: s.companyId, channelId: s.channelId, amount: s.amount, terms: s.accountTerms,
+          issued: step.createdOrder.date, orderId: step.createdOrder.id, orderNumber: step.createdOrder.orderNumber,
+        })
+      }
+      // The session is the recovery record. Do not change credit or show an order
+      // until its invoice is durable, even if the browser is out of storage.
+      if (!persist()) {
+        state.value = readStored(state.value.accountId) ?? JSON.parse(prior)
+        return fail('stale_state', 'Could not save this order. Check browser storage and try again.')
+      }
+      applyCheckoutStep(step, hadFirst)
+      return result
+    }
+    return run(e => adapter.confirmCheckoutSession(state.value, sessionId, e), step => applyCheckoutStep(step, hadFirst))
+  }
+
+  // One account owns the payment journal and the shared order counter. Read it inside
+  // the lock and re-project any purchase saved before the other tab saved its invoice.
+  async function withJournal<T>(channelId: string, action: () => T): Promise<T> {
+    const perform = () => {
+      trade.refreshTrade(channelId)
+      const stored = readStored(state.value.accountId)
+      if (stored) {
+        adoptJournal(stored)
+      }
+      return action()
+    }
+    return typeof navigator !== 'undefined' && navigator.locks
+      ? navigator.locks.request(storageKey(state.value.accountId), perform) : perform()
+  }
+
+  function placeOnAccount(input: CheckoutInput) {
+    return withJournal(input.channelId, (): Result<CheckoutStep> => {
+      const started = startCheckout(input)
+      if (!started.ok) return started
+      return confirmCheckout(started.value.id)
+    })
+  }
+
+  function recordInvoicePayment(bill: Invoice, receipt: Receipt) {
+    return withJournal(bill.channelId, () => {
+      const current = trade.invoiceFor(bill.channelId, bill.orderId)
+      if (!current || current.number !== bill.number || current.receipt || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
+      const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
+      if (!session) return !commerce.getOrderById(bill.orderId)?.paymentId && trade.recordPayment(current, receipt)
+      if (!session.invoice || !session.paymentId) return false
+      const prior = JSON.stringify(state.value)
+      const result = adapter.markManualPayment(state.value, session.paymentId, 'received', 'invoice_' + session.paymentId, env())
+      if (!result.ok) return false
+      session.invoice.receipt = { ...receipt }
+      if (!persist()) {
+        state.value = JSON.parse(prior)
+        return false
+      }
+      trade.reconcileInvoice(session.invoice)
+      syncOrder(result.value, paymentLine(result.value))
+      return true
+    })
   }
 
   function completeCheckoutAction(sessionId: string, outcome: 'completed' | 'abandoned') {
@@ -677,6 +804,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   /** A manual payment arrived (or never did) — the merchant records it from the order. */
   function markManualPayment(paymentId: string, outcome: 'received' | 'not_received', key: string) {
+    if (paymentById(paymentId)?.methodId === 'on_account') return fail<Payment>('invalid_input', 'Record payment on the invoice.')
     return run((e) => adapter.markManualPayment(state.value, paymentId, outcome, key, e), (p) => syncOrder(p, paymentLine(p)))
   }
 
@@ -835,7 +963,8 @@ export const useMaropayStore = defineStore('maropay', () => {
     stepUp.value = { challenge: null, token: null }
     lastError.value = null
     Object.assign(failures, adapter.defaultFailures())
-    state.value = buildScenario(key, scenarioContext())
+    const tradeResets = state.value.tradeResets
+    state.value = { ...buildScenario(key, scenarioContext()), tradeResets }
     persist()
     project()
     for (const task of openTasks.value) notifyTask(task)
@@ -902,7 +1031,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     // account settings
     requestBusinessChange, simulateBusinessChangeOutcome, updatePublicDetails, closeAccount,
     // checkout and payments
-    startCheckout, confirmCheckout, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
+    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
     // payouts
     runPayout, markPayoutPaid, failPayout, retryPayout, requestStepUp, confirmStepUp, updateBankAccount,
     // disputes

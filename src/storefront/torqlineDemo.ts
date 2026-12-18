@@ -33,7 +33,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
-import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import { approve, reject, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -858,6 +858,8 @@ export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
   reapply: { when: 'after-days', days: 30 },
   minOrder: 300,
   bankTransfer: true,
+  documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
+  reviewDays: 2,
 }
 
 /** What the Wholesale group gets off, as the store's trade price list has it. */
@@ -918,6 +920,12 @@ const TRADE_APPLICANTS: Record<'repair' | 'fleet' | 'mobile' | 'tire' | 'reselle
   },
 }
 
+/** The resale certificate some applicants sent (the store asks for one but does not insist): the file's name and its size in bytes. */
+const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: string, size: number]>> = {
+  repair: ['resale-certificate-2026.pdf', 298400],
+  tire: ['tire-and-brake-resale-certificate.pdf', 455200],
+}
+
 /**
  * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
  * first: a repair shop and a fleet waiting, a mobile mechanic asked a question, a tire
@@ -926,8 +934,12 @@ const TRADE_APPLICANTS: Record<'repair' | 'fleet' | 'mobile' | 'tire' | 'reselle
  */
 export function torqlineTradeApplications(today: string): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
-  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
-    submit(TRADE_APPLICANTS[who], { id: `ta-${4000 + n}`, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication => {
+    const id = `ta-${4000 + n}`
+    const certificate = TRADE_CERTIFICATES[who]
+    const documents = certificate ? [sampleDocument(id, 'resale-certificate', ...certificate, at(daysAgo, time))] : []
+    return submit({ ...TRADE_APPLICANTS[who], documents }, { id, number: 4000 + n, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  }
   return [
     applied(1, 'repair', 1, '16:10'),
     applied(2, 'fleet', 2, '11:25'),

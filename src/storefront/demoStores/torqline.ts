@@ -13,6 +13,7 @@ import {
 } from '../torqlineDemo.ts'
 import { WHOLESALE_GROUP, copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
+import { tradeHistory } from './tradeHistory.ts'
 import type { DemoStoreBlueprint } from './types.ts'
 
 const SLOT = 4
@@ -96,6 +97,6 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
     }
   },
   history(ctx) {
-    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS, tradeApplications: torqlineTradeApplications(ctx.today) }
+    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS, ...tradeHistory(torqlineTradeApplications(ctx.today), ctx.today) }
   },
 }

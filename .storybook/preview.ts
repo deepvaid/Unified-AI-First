@@ -285,7 +285,7 @@ const preview: Preview = {
           'Molecules',
           'Patterns', ['Data Table', 'Form Fields', 'Layering', 'Module Landing Page', 'App Shell', 'Builder Shell', 'Wizard Shell', 'Settings'],
           'Transitional', ['Overview'],
-          'Product', ['Chatbot', 'Da Vinci', 'Dashboards', 'Maropay', 'Marketing', 'Merchandising', 'Onboarding', 'PLG', 'POS', ['Overview', 'Foundations', ['Colors', 'Type & Targets'], 'Components', 'Patterns'], 'Products', 'RBAC', 'Sales Channels', 'Service', 'Storefront', 'Tour', 'Trial Lab'],
+          'Product', ['B2B', 'Chatbot', 'Da Vinci', 'Dashboards', 'Maropay', 'Marketing', 'Merchandising', 'Onboarding', 'PLG', 'POS', ['Overview', 'Foundations', ['Colors', 'Type & Targets'], 'Components', 'Patterns'], 'Products', 'RBAC', 'Sales Channels', 'Service', 'Storefront', 'Tour', 'Trial Lab'],
           '*',
         ],
       },

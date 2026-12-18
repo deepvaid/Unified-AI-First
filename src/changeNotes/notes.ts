@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trade-company-tour',
+    date: '2026-12-18',
+    title: 'Follow a company order from approval to payment',
+    body: 'Try the Torqline tour as the merchant, Northside’s company admin and a shop buyer. See what happens when a purchase exceeds a shop’s limit, then find the PO and settle the invoice.',
+    area: 'Storefront',
+    to: { name: 'CompanyDetail', params: { id: 'co-ta-4004' }, query: { tour: 'company' } },
+  },
+  {
+    id: 'trade-company-admin-credit',
+    date: '2026-12-18',
+    title: 'Manage buyers and credit by location',
+    body: 'Set a credit limit and payment terms for each shop, then record invoice payments in B2B. One company admin can add buyers and look up orders by PO across every location.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'current-davinci-sidebar',
     date: '2026-12-18',
     title: 'Work beside DaVinci Co-pilot',
@@ -191,6 +207,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     body: 'A trade buyer who keeps many delivery addresses no longer gets a page of them at checkout. Northside Tire & Brake sees its default address with Change, which opens a search by company, name, street, city or ZIP, with recent addresses first and a way to add a new one. Its billing address is its own, prefilled and never copied from the delivery address, and an address in a country the store can’t deliver to or bill says why.',
     area: 'Storefront',
     to: { name: 'StorefrontCheckout', params: { channelId: 'torqline-demo' } },
+  },
+  {
+    id: 'b2b-companies-and-documents',
+    date: '2026-12-12',
+    title: 'B2B: documents with a trade application, an application number, and Companies',
+    body: 'A business applying for a trade account now attaches the documents the store asks for (Vitaheal requires a resale certificate), gets an application number, and keeps a link to a page that always shows where the application stands. Your team sees the documents on the application and can ask for a new one, which the applicant sends with their answer. Approving an application now creates a company under Commerce › B2B › Companies, with the applicant as its first buyer. When someone else from the same business applies, the application says which company it matches and you approve them as another buyer of it, so one business stays one company. Open application TA-1006 on Vitaheal to try it. Trade applications this browser saved before today are not read again, so every store starts from its seeded ones.',
+    area: 'Commerce',
+    to: { name: 'Companies' },
   },
   {
     id: 'vitaheal-rich-rows',
