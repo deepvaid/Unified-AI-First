@@ -54,8 +54,8 @@ Options in order: "Contact Attributes", "Purchase Activity", "Membership", "Rela
 ## Deviations
 - First render: the replica's plain screenshot shows the AI drawer open, as the page first renders; live's plain screenshot was taken after closing it (`--ai-drawer` is the same view).
 - AI drawer: about 800px → `MpDrawerWrapper` lg (640). Its two accordion cards → Vuetify `v-expansion-panels` (no design-system accordion; gaps.md).
-- Segment Rule field: a combobox whose list is the five prompts; Segment Prompts opens that list, a prompt fills the field.
-- Preview Rule and Generate: enabled once there is a rule, do nothing (live's preview never returned; Generate was not run). "Preview Segment Rule" does not open (never opened live). Learn More does nothing (its address was not captured).
+- On 18 Dec `2000290` showed the five prompts above followed by “Contacts who have received atleast 5 emails on the month of May”, “Subscribers who have made more than $1000 in purchases over the last 120 days”, “Subscribers whose Lifetime value is more than $1000”, “Subscribers who have clicked more than once in the last 30 days”. The replica offers all nine in this order. Selecting one fills the field and updates the counter; closing resets it.
+- Preview Rule and Generate start disabled on the live page. The replica leaves them disabled even after selection (the earlier preview never returned; Generate was not run). "Preview Segment Rule" does not open (never opened live). Learn More does nothing (its address was not captured).
 - Drag grips on the rule and each criteria row: drawn, do not drag (no design-system drag and drop).
 - Rule and criteria cards: bordered cards (live: white with a shadow). Trash: an outlined icon button. "Build with AI": a tonal green button (live: green filled chip). The chosen category shows in its DOM case, not painted uppercase.
 - Match switch: its label stays "AND (Match all)" when off, and the Include tooltip is the August record's full sentence (docs/rebuild/new-segment/AUDIT.md; cut off in this capture).

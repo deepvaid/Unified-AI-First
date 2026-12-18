@@ -23,6 +23,11 @@ Top to bottom. Item text is sentence case, not painted uppercase. Each item = ou
 10. Divider.
 11. "Apps" (puzzle icon) → `/accounts/2002172/integrations`.
 
+**18 Dec, `2000290`:** DaVinci AI opens a flyout with Ask DaVinci (`/davinci/chat`) and
+[Chatbots](chatbots.md) (`/davinci/chatbots`). Dashboard and Conversations remain separate
+Commerce links. The shell keeps the originating account on these ID-less pages for the visit.
+The earlier account retains the menu above plus the owner's 17 Dec Chatbots mount.
+
 Groups with a flyout show a small chevron (›) at the right on hover. No inline accordion exists in the expanded state: every group opens a flyout.
 
 ### How groups open (expanded)

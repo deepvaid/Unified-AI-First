@@ -4,11 +4,12 @@
 // or Enter opens its settings. The tile is dragged to move it; the out-point on its right edge is
 // dragged onto another step to connect them (the canvas does both).
 import { computed } from 'vue'
-import { hasOutPoint, stepType, type JourneyStep } from './data'
+import { hasOutPoint, stepType, TILE, type JourneyStep } from './data'
 
 const props = defineProps<{
   step: JourneyStep
   selected: boolean
+  connecting: boolean
 }>()
 
 const emit = defineEmits<{
@@ -18,9 +19,12 @@ const emit = defineEmits<{
   remove: []
   grab: [event: PointerEvent]
   connectStart: [event: PointerEvent]
+  toggleConnection: []
+  nudge: [dx: number, dy: number]
 }>()
 
 const type = computed(() => stepType(props.step.type))
+const offset = TILE / 4
 </script>
 
 <template>
@@ -36,6 +40,10 @@ const type = computed(() => stepType(props.step.type))
       @click="emit('select')"
       @dblclick="emit('open')"
       @keydown.enter.prevent="emit('open')"
+      @keydown.up.prevent="emit('nudge', 0, -offset)"
+      @keydown.down.prevent="emit('nudge', 0, offset)"
+      @keydown.left.prevent="emit('nudge', -offset, 0)"
+      @keydown.right.prevent="emit('nudge', offset, 0)"
       @pointerdown="emit('grab', $event)"
     >
       <v-icon :icon="type.icon" size="28" />
@@ -63,11 +71,14 @@ const type = computed(() => stepType(props.step.type))
       />
     </template>
 
-    <span
+    <button
       v-if="hasOutPoint(step)"
+      type="button"
       class="cur-step__out"
-      aria-hidden="true"
+      :aria-label="`Connect from ${step.name}`"
+      :aria-pressed="connecting"
       @pointerdown.stop.prevent="emit('connectStart', $event)"
+      @click="emit('toggleConnection')"
     />
   </div>
 </template>
@@ -144,18 +155,29 @@ const type = computed(() => stepType(props.step.type))
   position: absolute;
   top: 50%;
   right: 0;
-  width: var(--mp-space-12);
-  height: var(--mp-space-12);
-  border: 2px solid var(--on-surface-muted);
-  border-radius: var(--mp-radius-full);
-  background: var(--surface-overlay);
+  width: var(--mp-space-24);
+  height: var(--mp-space-24);
   transform: translate(50%, -50%);
   cursor: crosshair;
   touch-action: none;
   opacity: 0;
 }
 
-.cur-step:hover .cur-step__out {
+.cur-step__out::after {
+  content: '';
+  display: block;
+  margin: auto;
+  width: var(--mp-space-12);
+  height: var(--mp-space-12);
+  border: 2px solid var(--on-surface-muted);
+  border-radius: var(--mp-radius-full);
+  background: var(--surface-overlay);
+}
+
+.cur-step__out[aria-pressed="true"]::after { background: var(--accent-default); }
+.cur-step:hover .cur-step__out,
+.cur-step:focus-within .cur-step__out,
+.cur-step__out[aria-pressed="true"] {
   opacity: 1;
 }
 </style>

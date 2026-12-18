@@ -5,7 +5,7 @@ import type { ChatbotLinks } from '@/composables/useChatbotLinks'
 import { cur } from '../paths'
 
 export const CURRENT_CHATBOT_LINKS: ChatbotLinks = {
-  list: (accountId) => cur(`/accounts/${accountId}/chatbot`),
+  list: (accountId) => accountId === '2000290' ? cur('/davinci/chatbots') : cur(`/accounts/${accountId}/chatbot`),
   archived: (accountId) => cur(`/accounts/${accountId}/chatbot/archived`),
   conversations: (accountId, id) => cur(`/accounts/${accountId}/chatbot/${id}/conversations`),
   builder: (accountId, id, section) => ({ path: cur(`/accounts/${accountId}/chatbot/${id}`), query: section ? { section } : undefined }),

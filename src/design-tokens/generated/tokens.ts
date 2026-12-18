@@ -1146,6 +1146,7 @@ export const mp_layout_sidebarWidth = `248px`
 export const mp_layout_sidebarRailWidth = `72px`
 export const mp_layout_appbarHeight = `56px`
 export const mp_layout_drawerWidth = `480px`
+export const mp_layout_copilotWidth = `400px`
 export const mp_layout_searchMaxWidth = `560px`
 export const mp_layout_contentMaxWidth = `1280px`
 export const mp_layout_shellInsetBlock = `32px`

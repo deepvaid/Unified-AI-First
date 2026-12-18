@@ -25,10 +25,10 @@ For LiquidSky, the "Missing components" list is the one to read.
   underline, lists, link, quote, insert tag), so the replica's fields show only those.
 - **Docked chat popup.** The DaVinci pill's "Co-pilot" opens a chat panel docked at the bottom right
   (blue header with Conversations, Expand and Close; greeting, four suggestion buttons; a composer with
-  Dictate and Send; "Powered by Maropost"), with the page usable behind it. The design system has
-  `MpChatBubble` for its messages but no non-modal docked panel to hold them, and the sandbox's own
-  Da Vinci surfaces are future Maropost, so the replica's "Co-pilot" row only closes the menu
-  (`docs/current-app/specs/davinci-pill.md`).
+  Dictate and Send; "Powered by Maropost"), with the page usable behind it. At the owner's request
+  on 18 Dec, the replica uses the target's right sidebar instead, temporary on small screens.
+  The sidebar and full screen share one local chat, keeping history and drafts
+  within the originating account. No voice or live service (`specs/davinci-pill.md`).
 
 - **Flow canvas.** The Journey Builder draws a journey as step tiles joined by arrows on a grid, with
   a palette to drag steps from, handles to connect them and copy / remove badges on a selected step.
@@ -111,7 +111,8 @@ For LiquidSky, the "Missing components" list is the one to read.
   five of six integrations, and twenty of the builder's twenty-four page types.
 - **Contact Search lists the top seven contacts** under its field (live: the field alone), and the
   first seven rows of All Contacts are full records with order histories (product owner's ask).
-- "DaVinci AI" is a label row live; in the replica it highlights on hover but goes nowhere.
+- "DaVinci AI" was a label row on `2002172`. On `2000290` (18 Dec) it expands to Ask DaVinci
+  and Chatbots. The commerce links remain separate on both accounts.
 - Table footers keep the design system's first-page and last-page buttons beside live's ‹ ›.
 - Trails (eyebrows) and table headers wear the design system's uppercase label style on the older
   pages too (live: sentence case there, uppercase on the newer pages).
@@ -152,7 +153,7 @@ For LiquidSky, the "Missing components" list is the one to read.
   rail stays the first-wave menu, and `shell/MerchShell.vue` gives the screens the store's sales
   channel and the replica's addresses (`src/composables/useMerchLinks.ts`). Change a screen in the
   target, never here. `current:check` lets `src/current/` import these views as it does Service's.
-- **Chatbots is in the menu, though live has no such item** (17 Dec 2026, at the product owner's
+- **Chatbots is in the `2002172` menu, though that capture had no such item** (17 Dec 2026, at the product owner's
   ask: the same Chatbots flow as the target's). "Chatbots" sits under DaVinci AI, after
   Conversations, where the target's Da Vinci AI group has it, and opens the target app's own screens
   at `/accounts/:accountId/chatbot`: the list, the archive, a chatbot's conversations and its builder
@@ -160,6 +161,13 @@ For LiquidSky, the "Missing components" list is the one to read.
   view from `src/views/Service/Chatbot*.vue`; their links stay in the replica through
   `src/composables/useChatbotLinks.ts` (`kit/chatbotLinks.ts`). "View plans" opens Settings: the
   replica has no plans page. The chatbots are the target account's, as the screens read them.
+  `2000290` instead opens the [observed list](specs/chatbots.md) at `/davinci/chatbots`.
+  The old account-specific addresses remain valid. Chatbot creation was not inspected.
+
+- **December review limits.** `2000290` Journeys returned No Product Access on 18 Dec. The
+  manual editor follows the Dec 16 reference with local saves. Build with AI stops at settings;
+  segment generation, theme AI output and commerce New Analysis were not verified. See the
+  [evidence and walkthrough](december-journeys-davinci.md) before showing these controls.
 
 - **Product media drop area.** The product editor's Media block: image tiles with a "main" star and a
   number badge, a remove ✕, the file name under each, and a "+" tile to add. `ProductMediaField`

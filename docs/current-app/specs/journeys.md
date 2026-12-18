@@ -63,6 +63,7 @@ Below the grid: outlined button "CANCEL" (uppercase). Cards were not clicked.
 
 ## Deviations
 - Row "Edit Journey Builder" opens the journey builder (`/journeys/:id/builder`, live's path) and "Edit Journey Settings" the settings form (`/journeys/:id/edit`, round 7); "View Contacts", "Export Journey", "Reset Spam Count" and the refresh icon do nothing.
-- Loading bar / "Loading... Please wait" not drawn. Draft = a journey with no items (sample rule). Hover drag handle and checkbox in the gutter not drawn; no blank gutter column.
+- Loading bar / "Loading... Please wait" not drawn. Draft is a saved state, independent of the number of items. Hover drag handle and checkbox in the gutter not drawn; no blank gutter column.
+- 18 Dec: `2000290` led to No Product Access, not a builder. The name link follows the later `2002172` builder observation rather than the earlier list treatment; row actions remain available. Edits, duplication and deletion are local to the account until reload. The switch never activates a real journey.
 - Journey Selection (`/journeys/new`) is built; its cards and Build with AI open what live opens (round 7, `journey-selection.md`); the "New" badges are the design system's neutral chip (live: green); the cards' blue line icons are Lucide tonal avatars.
-- Journey Status toggle is `v-switch` (no matching design-system toggle chip); folder button opens a minimal Folders drawer (same as Email Campaigns).
+- Journey Status toggle is `v-switch` (no matching design-system toggle chip); folder menu and Move to folder use the shared replica controls.

@@ -91,6 +91,7 @@ export interface JourneyStep {
 export interface JourneyConnection {
   from: number
   to: number
+  label?: string
 }
 
 export interface JourneyGraph {
@@ -239,7 +240,7 @@ export function apiRequests(accountId: string, journeyId: string, stepId: number
   ]
 }
 
-function defaultValues(type: string): StepValues {
+export function defaultValues(type: string): StepValues {
   if (type === 'Abandoned Cart') return { store: '' }
   if (type === 'Send Email') return { ...BLANK_EMAIL }
   const values: StepValues = {}
@@ -297,8 +298,21 @@ export function removeStep(graph: JourneyGraph, id: number) {
 export const hasOutPoint = (step: JourneyStep) => stepType(step.type).group !== 'End'
 
 export function connect(graph: JourneyGraph, from: number, to: number) {
+  const source = graph.steps.find((s) => s.id === from)
   const target = graph.steps.find((s) => s.id === to)
-  if (from === to || !target || stepType(target.type).group === 'Triggers') return
+  if (!source || !hasOutPoint(source) || from === to || !target || stepType(target.type).group === 'Triggers') return
   if (graph.connections.some((c) => c.from === from && c.to === to)) return
   graph.connections.push({ from, to })
+}
+
+/** Local Save checks structure only. Drafts can contain disconnected work in progress. */
+export function hasCompletePath({ steps, connections }: JourneyGraph) {
+  function reachable(group: string, from: 'from' | 'to', to: 'from' | 'to') {
+    const seen = new Set(steps.filter(s => stepType(s.type).group === group).map(s => s.id))
+    for (const id of seen) {
+      for (const link of connections) if (link[from] === id) seen.add(link[to])
+    }
+    return seen.size === steps.length
+  }
+  return steps.length > 0 && reachable('Triggers', 'from', 'to') && reachable('End', 'to', 'from')
 }
