@@ -126,23 +126,10 @@ export function sampleAddressBook(owner: AddressBookOwner, countries: readonly s
 }
 
 /**
- * Where the account's invoices can go, the default first. A trade buyer: its accounts
- * team, a PO box, and an office abroad that the store can't bill. A shopper: home and work.
+ * Where the account's invoices go: one address, as Neto keeps one. A trade buyer's
+ * accounts team at its billing address (else its business address); a shopper's home.
  */
-export function sampleBillingAddresses(owner: AddressBookOwner, countries: readonly string[]): SavedAddress[] {
-  const main = owner.billing ?? owner.home
-  if (owner.kind === 'shopper') {
-    const work = sampleAddressBook(owner, countries, '2026-01-01')[1]!
-    return [
-      { id: 'bill-1', name: owner.name, ...owner.home, isDefault: true },
-      { id: 'bill-2', name: owner.name, company: 'Work', line1: work.line1, city: work.city, region: work.region, postalCode: work.postalCode, country: work.country },
-    ]
-  }
-  const abroad = abroadFor(countries)
-  const company = owner.company ?? owner.name
-  return [
-    { id: 'bill-1', name: 'Accounts payable', company, ...main, isDefault: true },
-    { id: 'bill-2', name: owner.name, company, line1: `PO Box ${1000 + (seedOf(owner.email) % 9000)}`, city: main.city, region: main.region, postalCode: main.postalCode, country: main.country },
-    { id: 'bill-3', name: 'Accounts', company: `${company} (${abroad.country})`, line1: `${abroad.street} 405`, city: abroad.city, region: abroad.region, postalCode: abroad.postalCode, country: abroad.country },
-  ]
+export function sampleBillingAddress(owner: AddressBookOwner): SavedAddress {
+  if (owner.kind === 'shopper') return { id: 'bill', name: owner.name, ...owner.home }
+  return { id: 'bill', name: 'Accounts payable', company: owner.company ?? owner.name, ...(owner.billing ?? owner.home) }
 }

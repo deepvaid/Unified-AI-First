@@ -29,6 +29,13 @@ test('a new search from the search page starts at the top of the new results', (
   assert.deepEqual(scrollFor(at('StorefrontSearch', `${STORE}/search`, { q: 'protein' }), results), { top: 0 })
 })
 
+test('a page opened on one of its items scrolls to it itself, even as the first page of a tab', () => {
+  const checkout = at('StorefrontCheckout', `${STORE}/checkout`)
+  assert.equal(scrollFor(at('StorefrontAddresses', `${STORE}/account/addresses`, { edit: 'addr-1' }), checkout), false)
+  assert.equal(scrollFor(at('StorefrontAddresses', `${STORE}/account/addresses`, { edit: 'addr-1' }), at('', '/')), false)
+  assert.deepEqual(scrollFor(at('StorefrontAddresses', `${STORE}/account/addresses`), at('StorefrontAccount', `${STORE}/account`)), { top: 0 })
+})
+
 test('back and forward return to where the page was', () => {
   const saved = { left: 0, top: 1840 }
   assert.deepEqual(scrollFor(at('StorefrontHome', STORE), at('StorefrontProduct', `${STORE}/products/unwind-2001`), saved), saved)

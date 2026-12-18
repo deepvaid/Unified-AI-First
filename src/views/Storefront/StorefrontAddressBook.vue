@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import {
   PAGE_SIZE, addressErrors, addressGroups, addressLine, addressTitle, cannotBill, cannotDeliver,
-  countText, firstChoice, highlightParts, pickerMode,
+  countText, firstChoice, firstOfGroups, highlightParts, pickerMode,
 } from '@/storefront/addressBook'
 import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
+import StorefrontAddressForm from './StorefrontAddressForm.vue'
+import { STOREFRONT } from './storefrontContext'
 
 // A signed-in account's delivery and billing addresses at checkout (MCB-12397): a
 // trade buyer's, or a shopper's.
-// Billing belongs to the account: it is prefilled and never copied from the delivery
-// address. Delivery belongs to the order: the billing address, or another one from
-// the buyer's address book. With SEARCH_FROM or more saved addresses only the chosen
-// one shows, and Change opens a search (a full-screen sheet on a phone). Addresses in
-// a country the store doesn't deliver to or bill say why and can't be chosen.
+// Billing belongs to the account: one address, as Neto keeps one. It is prefilled,
+// never copied from the delivery address, and edited here in place whatever the
+// order is sent to; the change is saved to the account. Delivery belongs to the
+// order: the billing address, or another one from the buyer's address book, or a new
+// one. A saved delivery address is not changed at checkout (Neto's API can't): Edit
+// opens it on the account's Addresses page in a new tab, and this tab follows the
+// change. With SEARCH_FROM or more saved addresses only the chosen one shows, and
+// Change opens a search (a full-screen sheet on a phone). Addresses in a country the
+// store doesn't deliver to or bill say why and can't be used.
 // P4-8 — out of system on purpose: see StorefrontLayout.vue.
 
 const props = defineProps<{
@@ -27,27 +34,64 @@ const props = defineProps<{
   pickup?: boolean
   /** Checkout's message for the delivery choice, after a press of Pay. */
   error?: string | null
+  /** Checkout's message for the billing address, after a press of Pay. */
+  billingError?: string | null
 }>()
 
 /** Where the order goes; null while none is chosen. */
 const shipTo = defineModel<SavedAddress | null>('shipTo', { default: null })
 /** Who the invoice is for. */
 const billTo = defineModel<SavedAddress | null>('billTo', { default: null })
-/** A new or edited address is open and not used yet. */
+/** A new delivery address is open and not used yet. */
 const editing = defineModel<boolean>('editing', { default: false })
+/** The billing address is open and not saved yet. */
+const editingBilling = defineModel<boolean>('editingBilling', { default: false })
 
+const storefront = inject(STOREFRONT)!
+const router = useRouter()
 const books = useAddressBookStore()
 const book = computed(() => books.deliveryBook(props.channelId, props.owner, props.countries))
-const billing = computed(() => books.billingAddresses(props.channelId, props.owner, props.countries))
 const mode = computed(() => pickerMode(book.value.length))
 const deliverable = (a: SavedAddress): boolean => !cannotDeliver(a, props.countries)
 /** The store's countries, and any other a saved address is in, so a new address can be put there and be told why not. */
 const formCountries = computed(() => [...new Set([...props.countries, ...book.value.map((a) => a.country)])])
 
 // ── Billing ──────────────────────────────────────────────────────────
-const billId = ref(firstChoice(billing.value, (a) => !cannotBill(a, props.countries))?.id ?? null)
-const billOpen = ref(false)
-const bill = computed(() => billing.value.find((a) => a.id === billId.value) ?? null)
+// One address, edited in place: no choosing, and nothing to do with where the order goes.
+const bill = computed(() => books.billingAddress(props.channelId, props.owner, props.countries))
+const billWhy = computed(() => cannotBill(bill.value, props.countries))
+const billDraft = ref<AddressInput | null>(null)
+const billTried = ref(false)
+const billErrors = computed(() => (billDraft.value && billTried.value ? addressErrors(billDraft.value, props.countries, 'billing') : {}))
+/** The store's countries, and the billing address's own when the store can't bill it, so the form can say why. */
+const billCountries = computed(() => [...new Set([...props.countries, bill.value.country])])
+const billEditButton = ref<HTMLButtonElement | null>(null)
+watch(billDraft, (d) => {
+  editingBilling.value = !!d
+})
+
+function editBilling(): void {
+  const a = bill.value
+  billDraft.value = { name: a.name, company: a.company ?? '', line1: a.line1, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country }
+  billTried.value = false
+  void nextTick(() => document.getElementById('sf-ab-bill-name')?.focus())
+}
+function cancelBilling(): void {
+  billDraft.value = null
+  void nextTick(() => billEditButton.value?.focus())
+}
+function saveBilling(): void {
+  const d = billDraft.value
+  if (!d) return
+  billTried.value = true
+  if (Object.keys(addressErrors(d, props.countries, 'billing')).length) {
+    void nextTick(() => document.querySelector<HTMLElement>('.sf-ab__bill-form [aria-invalid="true"]')?.focus())
+    return
+  }
+  books.updateBilling(props.channelId, props.owner, props.countries, d)
+  billDraft.value = null
+  void nextTick(() => billEditButton.value?.focus())
+}
 
 // ── Delivery ─────────────────────────────────────────────────────────
 // The account's default delivery address is chosen first; with none, the billing address.
@@ -63,6 +107,15 @@ watch([to, chosen, bill, () => props.pickup], () => {
   billTo.value = bill.value
 }, { immediate: true })
 
+/** The account's Addresses page, open on the saved address. */
+function accountHref(a: SavedAddress): string {
+  return router.resolve(storefront.link(`/account/addresses?edit=${encodeURIComponent(a.id)}`)).href
+}
+/** In a new tab, so this checkout stays as it is. Opened with this tab as its opener, the new tab keeps the sign-in. */
+function editInAccount(a: SavedAddress): void {
+  window.open(accountHref(a), '_blank')
+}
+
 // ── The search ───────────────────────────────────────────────────────
 const open = ref(false)
 const query = ref('')
@@ -71,16 +124,7 @@ const active = ref(-1)
 const groups = computed(() => addressGroups(book.value, query.value))
 const matches = computed(() => groups.value.reduce((n, g) => n + g.addresses.length, 0))
 /** The groups as drawn: at most `shown` addresses in all. */
-const visible = computed(() => {
-  let left = shown.value
-  return groups.value
-    .map((g) => {
-      const addresses = g.addresses.slice(0, Math.max(0, left))
-      left -= addresses.length
-      return { ...g, addresses }
-    })
-    .filter((g) => g.addresses.length)
-})
+const visible = computed(() => firstOfGroups(groups.value, shown.value))
 const choosable = computed(() => visible.value.flatMap((g) => g.addresses).filter(deliverable))
 const activeId = computed(() => (choosable.value[active.value] ? `sf-ab-o-${choosable.value[active.value]!.id}` : undefined))
 const searchInput = ref<HTMLInputElement | null>(null)
@@ -135,10 +179,8 @@ function onScroll(): void {
 }
 const parts = (text: string) => highlightParts(text, query.value)
 
-// ── A new or edited address ──────────────────────────────────────────
+// ── A new delivery address ───────────────────────────────────────────
 interface Draft extends AddressInput {
-  /** The saved address being edited, if any. */
-  editId?: string
   save: boolean
 }
 const blank = (): Draft => ({ name: '', company: '', line1: '', city: '', region: '', postalCode: '', country: props.countries[0] ?? 'United States', save: true })
@@ -157,10 +199,11 @@ function startNew(): void {
   draftTried.value = false
   void nextTick(() => document.getElementById('sf-ab-name')?.focus())
 }
-function startEdit(): void {
-  const a = chosen.value
+/** An address for this order only isn't saved anywhere, so it opens here again to be put right. */
+function editOnce(): void {
+  const a = once.value
   if (!a) return
-  draft.value = { name: a.name, company: a.company ?? '', line1: a.line1, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country, editId: once.value ? undefined : a.id, save: true }
+  draft.value = { name: a.name, company: a.company ?? '', line1: a.line1, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country, save: false }
   draftTried.value = false
   void nextTick(() => document.getElementById('sf-ab-name')?.focus())
 }
@@ -168,8 +211,8 @@ function cancelDraft(): void {
   draft.value = null
   void nextTick(() => changeButton.value?.focus())
 }
-/** `how`: save the new address, update the saved one, or use it for this order only. */
-function useDraft(how: 'save' | 'update' | 'once'): void {
+/** Saves the new address to the book, or uses it for this order only. */
+function useDraft(): void {
   const d = draft.value
   if (!d) return
   draftTried.value = true
@@ -177,12 +220,8 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
     void nextTick(() => document.querySelector<HTMLElement>('.sf-ab__form [aria-invalid="true"]')?.focus())
     return
   }
-  const { editId, save, ...input } = d
-  if (how === 'update' && editId) {
-    books.update(props.channelId, props.owner, props.countries, editId, input)
-    once.value = null
-    chosenId.value = editId
-  } else if (how === 'save' && save) {
+  const { save, ...input } = d
+  if (save) {
     once.value = null
     chosenId.value = books.add(props.channelId, props.owner, props.countries, input).id
   } else {
@@ -202,7 +241,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
       <div class="sf-ab__choices" role="radiogroup" aria-labelledby="sf-ab-to">
         <label class="sf-ab__choice" :class="{ 'is-selected': to === 'billing' }">
           <input v-model="to" type="radio" name="sf-ab-to" value="billing">
-          <span><strong>My billing address</strong><span class="sf-muted">{{ bill ? addressLine(bill) : 'Choose a billing address below' }}</span></span>
+          <span><strong>My billing address</strong><span class="sf-muted">{{ addressLine(bill) }}</span></span>
         </label>
         <label class="sf-ab__choice" :class="{ 'is-selected': to === 'other' }">
           <input v-model="to" type="radio" name="sf-ab-to" value="other">
@@ -211,59 +250,17 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
       </div>
 
       <template v-if="to === 'other'">
-        <!-- A new or edited address -->
+        <!-- A new delivery address -->
         <div v-if="draft || mode === 'form'" class="sf-ab__form">
-          <p class="sf-ab__label">{{ draft?.editId ? 'Edit delivery address' : 'New delivery address' }}</p>
+          <p class="sf-ab__label">New delivery address</p>
           <template v-if="draft">
-            <div class="sf-ab__grid">
-              <div class="sf-field">
-                <label for="sf-ab-name">Who receives it</label>
-                <input id="sf-ab-name" v-model="draft.name" class="sf-input" autocomplete="shipping name" :aria-invalid="!!draftErrors.name" :aria-describedby="draftErrors.name ? 'sf-ab-name-err' : undefined">
-                <span v-if="draftErrors.name" id="sf-ab-name-err" class="sf-field__error">{{ draftErrors.name }}</span>
-              </div>
-              <div class="sf-field">
-                <label for="sf-ab-company">Company (optional)</label>
-                <input id="sf-ab-company" v-model="draft.company" class="sf-input" autocomplete="shipping organization">
-              </div>
-              <div class="sf-field sf-ab__full">
-                <label for="sf-ab-line1">Street address</label>
-                <input id="sf-ab-line1" v-model="draft.line1" class="sf-input" autocomplete="shipping address-line1" :aria-invalid="!!draftErrors.line1" :aria-describedby="draftErrors.line1 ? 'sf-ab-line1-err' : undefined">
-                <span v-if="draftErrors.line1" id="sf-ab-line1-err" class="sf-field__error">{{ draftErrors.line1 }}</span>
-              </div>
-              <div class="sf-field">
-                <label for="sf-ab-city">City</label>
-                <input id="sf-ab-city" v-model="draft.city" class="sf-input" autocomplete="shipping address-level2" :aria-invalid="!!draftErrors.city" :aria-describedby="draftErrors.city ? 'sf-ab-city-err' : undefined">
-                <span v-if="draftErrors.city" id="sf-ab-city-err" class="sf-field__error">{{ draftErrors.city }}</span>
-              </div>
-              <div class="sf-ab__pair">
-                <div class="sf-field">
-                  <label for="sf-ab-region">State</label>
-                  <input id="sf-ab-region" v-model="draft.region" class="sf-input" autocomplete="shipping address-level1">
-                </div>
-                <div class="sf-field">
-                  <label for="sf-ab-zip">ZIP code</label>
-                  <input id="sf-ab-zip" v-model="draft.postalCode" class="sf-input" autocomplete="shipping postal-code" :aria-invalid="!!draftErrors.postalCode" :aria-describedby="draftErrors.postalCode ? 'sf-ab-zip-err' : undefined">
-                  <span v-if="draftErrors.postalCode" id="sf-ab-zip-err" class="sf-field__error">{{ draftErrors.postalCode }}</span>
-                </div>
-              </div>
-              <div class="sf-field sf-ab__full">
-                <label for="sf-ab-country">Country</label>
-                <select id="sf-ab-country" v-model="draft.country" class="sf-input" autocomplete="shipping country-name" :aria-invalid="!!draftErrors.country" :aria-describedby="draftErrors.country ? 'sf-ab-country-err' : undefined">
-                  <option v-for="country in formCountries" :key="country">{{ country }}</option>
-                </select>
-                <span v-if="draftErrors.country" id="sf-ab-country-err" class="sf-field__error">{{ draftErrors.country }}</span>
-              </div>
-            </div>
-            <label v-if="!draft.editId" class="sf-ab__check">
+            <StorefrontAddressForm v-model="draft" id-prefix="sf-ab" purpose="delivery" :countries="formCountries" :errors="draftErrors" />
+            <label class="sf-ab__check">
               <input v-model="draft.save" type="checkbox">
               Save to my address book
             </label>
             <div class="sf-ab__actions">
-              <template v-if="draft.editId">
-                <button type="button" class="sf-button" @click="useDraft('update')">Update saved address</button>
-                <button type="button" class="sf-button sf-button--secondary" @click="useDraft('once')">Use for this order only</button>
-              </template>
-              <button v-else type="button" class="sf-button" @click="useDraft(draft.save ? 'save' : 'once')">Use this address</button>
+              <button type="button" class="sf-button" @click="useDraft">Use this address</button>
               <button v-if="book.length || once" type="button" class="sf-ab__link" @click="cancelDraft">Cancel</button>
             </div>
           </template>
@@ -293,7 +290,14 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
             </span>
             <span v-else class="sf-muted">No address chosen yet</span>
             <span class="sf-ab__chosen-actions">
-              <button v-if="chosen" type="button" class="sf-ab__link" @click="startEdit">Edit</button>
+              <button v-if="once" type="button" class="sf-ab__link" @click="editOnce">Edit</button>
+              <a
+                v-else-if="chosen"
+                :href="accountHref(chosen)"
+                target="_blank"
+                class="sf-ab__link sf-ab__link--out"
+                @click.prevent="editInAccount(chosen)"
+              >Edit<v-icon size="14" aria-hidden="true">external-link</v-icon><span class="sf-ab__sr"> this address in your account (opens in a new tab)</span></a>
               <button ref="changeButton" type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="open" aria-controls="sf-ab-picker" @click="open ? closeSearch() : openSearch()">Change</button>
             </span>
           </div>
@@ -363,25 +367,25 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
     <!-- ── Billing ───────────────────────────────────────────── -->
     <div class="sf-ab__group">
       <p id="sf-ab-bill" class="sf-ab__label">Billing address <span class="sf-muted sf-ab__hint">Invoices go here</span></p>
-      <div class="sf-ab__chosen">
-        <span v-if="bill" class="sf-ab__address">
+      <div v-if="billDraft" class="sf-ab__form sf-ab__bill-form">
+        <StorefrontAddressForm v-model="billDraft" id-prefix="sf-ab-bill" purpose="billing" :countries="billCountries" :errors="billErrors" />
+        <p class="sf-ab__note sf-muted">Your account has one billing address. Saving changes it for this order and the next.</p>
+        <div class="sf-ab__actions">
+          <button type="button" class="sf-button" @click="saveBilling">Save billing address</button>
+          <button type="button" class="sf-ab__link" @click="cancelBilling">Cancel</button>
+        </div>
+      </div>
+      <div v-else class="sf-ab__chosen">
+        <span class="sf-ab__address">
           <strong>{{ addressTitle(bill) }}</strong>
           <span class="sf-muted">{{ bill.company ? `${bill.name} · ` : '' }}{{ addressLine(bill) }}</span>
+          <span v-if="billWhy" class="sf-ab__why">{{ billWhy }}</span>
         </span>
         <span class="sf-ab__chosen-actions">
-          <button type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="billOpen" aria-controls="sf-ab-bills" @click="billOpen = !billOpen">Change</button>
+          <button ref="billEditButton" type="button" class="sf-ab__link sf-ab__link--strong" aria-label="Edit billing address" @click="editBilling">Edit</button>
         </span>
       </div>
-      <div v-if="billOpen" id="sf-ab-bills" class="sf-ab__cards" role="radiogroup" aria-labelledby="sf-ab-bill">
-        <label v-for="a in billing" :key="a.id" class="sf-ab__choice" :class="{ 'is-selected': billId === a.id, 'is-off': !!cannotBill(a, countries) }">
-          <input v-model="billId" type="radio" name="sf-ab-bill" :value="a.id" :disabled="!!cannotBill(a, countries)" @change="billOpen = false">
-          <span>
-            <strong>{{ addressTitle(a) }}</strong>
-            <span class="sf-muted">{{ a.company ? `${a.name} · ` : '' }}{{ addressLine(a) }}</span>
-            <span v-if="cannotBill(a, countries)" class="sf-ab__why">{{ cannotBill(a, countries) }}</span>
-          </span>
-        </label>
-      </div>
+      <p v-if="billingError" id="sf-ab-bill-err" class="sf-field__error" role="alert" tabindex="-1">{{ billingError }}</p>
     </div>
   </div>
 </template>
@@ -506,6 +510,27 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
   font-weight: 600;
 }
 
+/* Edit leaves for the account, in a new tab: the mark says so. */
+.sf-ab__link--out {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sf-ab__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sf-ab__note {
+  margin: 0;
+  font-size: 13px;
+}
+
 .sf-ab__link:focus-visible,
 .sf-ab__choice:focus-within {
   outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
@@ -617,22 +642,6 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
   gap: 12px;
 }
 
-.sf-ab__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.sf-ab__full {
-  grid-column: 1 / -1;
-}
-
-.sf-ab__pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
 .sf-ab__check {
   display: flex;
   align-items: center;
@@ -648,8 +657,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
 }
 
 @media (max-width: 600px) {
-  .sf-ab__choices,
-  .sf-ab__grid {
+  .sf-ab__choices {
     grid-template-columns: 1fr;
   }
 

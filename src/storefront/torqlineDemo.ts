@@ -949,9 +949,9 @@ export function torqlineTradeApplications(today: string): TradeApplication[] {
 // Northside Tire & Brake (the approved buyer) orders for its two shops, and also ships
 // parts straight from Torqline's warehouse to the fleets it services: their yards,
 // depots and drivers. So it keeps 240 delivery addresses, the case MCB-12397 is about.
-// Three are at a fleet's depot in Mexico, where the store doesn't deliver, and one of its
-// three billing addresses is in Mexico, where the store doesn't bill. Made the same
-// way on every load: no randomness, only a fixed sequence.
+// Three are at a fleet's depot in Mexico, where the store doesn't deliver. Its one
+// billing address is its accounts team at the main shop. Made the same way on every
+// load: no randomness, only a fixed sequence.
 
 const BOOK_FLEETS = [
   'Buckeye Plumbing', 'Scioto Valley Landscaping', 'Olentangy Electric', 'Capital City Couriers', 'Hilltop Heating & Cooling',
@@ -1010,13 +1010,9 @@ export function torqlineTradeAddressBook(today: string): SavedAddress[] {
   return book
 }
 
-/** Where Northside's invoices can go: its accounts team (the default), a PO box, and its Mexican arm, which the store can't bill. */
-export function torqlineTradeBillingAddresses(): SavedAddress[] {
-  return [
-    { id: 'bill-1', name: 'Accounts payable', company: 'Northside Tire & Brake Inc.', line1: '4725 North High Street', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States', isDefault: true },
-    { id: 'bill-2', name: 'Nina Kowalski', company: 'Northside Tire & Brake Inc.', line1: 'PO Box 14420', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States' },
-    { id: 'bill-3', name: 'Cuentas por pagar', company: 'Northside Tire & Brake de México', line1: 'Avenida Constitución 405', city: 'Monterrey', region: 'NL', postalCode: '64000', country: 'Mexico' },
-  ]
+/** Where Northside's invoices go: its accounts team at the main shop. */
+export function torqlineTradeBillingAddress(): SavedAddress {
+  return { id: 'bill', name: 'Accounts payable', company: 'Northside Tire & Brake Inc.', line1: '4725 North High Street', city: 'Columbus', region: 'OH', postalCode: '43214', country: 'United States' }
 }
 
 // ── Campaigns ────────────────────────────────────────────────────────────────

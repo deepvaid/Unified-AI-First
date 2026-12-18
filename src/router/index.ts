@@ -325,6 +325,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'wishlist', name: 'StorefrontWishlist', component: () => import('@/views/Storefront/StorefrontWishlist.vue') },
       // The shopper's own page: sign in (mocked), then their subscriptions (on a store that sells them) and orders.
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
+      // The signed-in account's billing address and saved delivery addresses, edited here; checkout's Edit opens it (`?edit=<id>`).
+      { path: 'account/addresses', name: 'StorefrontAddresses', component: () => import('@/views/Storefront/StorefrontAddresses.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".
       { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },
       // A store's trade accounts: the application a business sends (only while the store takes them), and an approved

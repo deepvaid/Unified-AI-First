@@ -56,7 +56,7 @@ steps. By hand, the same story:
 | T2 | Admin, Commerce › B2B › Wholesale Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
 | T3 | Store, account | Sign in as `nina.kowalski@example.com` (any six digits as the code), an approved account. | "Every page now shows the trade price beside the usual one." |
 | T4 | Store, **Quick order** | Type `tq brk` in the field, then quantities. | "A whole order on one page, found by part number. Trade orders start at $300." |
-| T5 | Store, checkout | Under Delivery press **Change**, type `gahanna` and pick an address. Type a PO number, choose **Bank transfer**, place the order. | "Northside keeps 240 delivery addresses: its shops and the fleets it ships to. One card and a search, not a page of them. The invoice still goes to their own billing address." |
+| T5 | Store, checkout | Under Delivery press **Change**, type `gahanna` and pick an address. Type a PO number, choose **Bank transfer**, place the order. | "Northside keeps 240 delivery addresses: its shops and the fleets it ships to. One card and a search, not a page of them. The invoice still goes to their one billing address, which they can edit right here; a saved delivery address is edited in their account (Edit opens it in a new tab)." |
 | T6 | Admin, Commerce › Orders | Open the new order. | "It arrives tagged Wholesale with the PO number, beside every other channel's orders." |
 
 Seeded: two applications waiting (a repair shop, a fleet), one asked a question, one approved
