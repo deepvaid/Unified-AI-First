@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>B2B company accounts · Maropost</title>
+<title>Maropost Commerce Cloud B2B Demo</title>
 <style>
 /* Standalone excerpt from src/design-tokens/generated/variables.css for offline playback. */
 :root {
@@ -54,7 +54,7 @@ button:hover:enabled,a:hover {border-color:var(--blue);color:var(--blue)}
 header,nav,footer,.row,.brand {display:flex;align-items:center;gap:var(--mp-space-12)}
 header,footer {justify-content:space-between;padding:var(--mp-space-20) 0}
 .brand {font-weight:650;letter-spacing:-.025em;font-size:1.13rem}
-.mark {background:var(--mp-color-light-secondary);color:var(--paper);display:grid;place-items:center;width:36px;height:36px;border-radius:var(--mp-radius-8);font-weight:800}
+.mark {flex-shrink:0;background:var(--mp-color-light-secondary);color:var(--paper);display:grid;place-items:center;width:36px;height:36px;border-radius:var(--mp-radius-8);font-weight:800}
 nav {gap:0;overflow:auto;border-bottom:1px solid var(--line)}
 nav button {flex:auto;white-space:nowrap;color:var(--muted);background:none;border:0;border-radius:0;border-bottom:3px solid transparent}
 nav button[aria-current] {border-color:var(--blue);color:var(--blue)}
@@ -89,7 +89,7 @@ dialog img {min-width:1050px;clear:both}
 </style>
 </head>
 <body>
-<header><div class="brand"><span class="mark">M</span><span id="brand">B2B company accounts</span></div>
+<header><div class="brand"><span class="mark">M</span><span>Maropost Commerce Cloud B2B Demo</span></div>
 <a id="live" href="/accounts/2000290/companies/co-ta-4004?tour=company" target="_blank" rel="noopener">Try live tour ↗</a></header>
 <nav aria-label="Chapters"></nav>
 <main>
@@ -137,12 +137,9 @@ const chapters = [[0,"Company setup"],[8,"Buyer admin"],[11,"Checkout"],[18,"Com
 const roles = ['Merchant', 'Buyer admin · Nina', 'Buyer · Sam']
 const images = {}
 const el = key => document.querySelector(key)
-const live = el('#live')
-const name = new URLSearchParams(location.search).get('name')?.trim().slice(0,40)
-if (name) {
-  el('#brand').textContent = 'B2B demo for ' + name
-  live.href += '&name=' + encodeURIComponent(name)
-}
+// Keep old personal links shareable, including their selected step.
+const demoUrl = new URL(location.href)
+demoUrl.searchParams.delete('name')
 let index = 0
 let timer
 const tabs = chapters.map(([first, label], i) => {
@@ -182,7 +179,10 @@ function show(i) {
   })
   const nav = el('nav')
   nav.scrollLeft = tabs[chapter].offsetLeft - nav.offsetLeft - (nav.clientWidth - tabs[chapter].offsetWidth)/2
-  if (location.protocol !== 'file:') history.replaceState(null,'','#'+key)
+  if (location.protocol !== 'file:') {
+    demoUrl.hash = key
+    history.replaceState(null,'',demoUrl)
+  }
 }
 function move(i) {stop();show(i)}
 el('#play').onclick = () => {
