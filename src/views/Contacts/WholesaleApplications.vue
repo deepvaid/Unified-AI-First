@@ -20,7 +20,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 
 /**
- * Commerce › B2B › Wholesale Applications: the businesses that applied for a trade
+ * Commerce › B2B › Trade Applications: the businesses that applied for a trade
  * account on a store's storefront, one row each. Pending comes first because it is
  * what waits on the team. Approving gives the buyer a customer group, and a price
  * list that targets the group gives them their prices. It also starts a company;
@@ -194,7 +194,7 @@ function confirmReject(): void {
 <template>
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
-      title="Wholesale Applications"
+      title="Trade Applications"
       subtitle="Businesses that applied for a trade account on your stores. Approve one and its buyer sees trade prices."
     >
       <template #tabs>

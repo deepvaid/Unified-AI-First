@@ -68,7 +68,7 @@ test('the B2B tour runs on the parts store, in seven steps that cross between th
 
 test('there are five tours, each named, pitched and closed, with short steps of its own', () => {
   assert.deepEqual(allTours().map((tour) => [tour.id, tour.name, tour.steps.length]), [
-    ['b2b', 'B2B tour', 7], ['company', 'B2B company tour', 15], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
+    ['b2b', 'B2B tour', 7], ['company', 'B2B company tour', 24], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
   ])
   for (const tour of allTours()) {
     assert.equal(tourFor(tour.id), tour)
@@ -259,6 +259,8 @@ test('the company tour follows both sides of a Dublin purchase and ends back wit
   const tour = tourFor('company')
   assert.equal(tour.channelId, TORQLINE_CHANNEL_ID)
   assert.equal(tourFromQuery('company'), tour.id)
+  assert.deepEqual(tour.steps.slice(0, 10).map(step => step.review),
+    ['apply', 'pending', 'queue', 'ask', 'reply', 'returned', 'decision', 'approval', 'reject', 'rejected'])
   assert.deepEqual(tour.steps.filter(s => s.setup).map(s => s.setup),
     ['companyAdmin', 'companyAdmin', 'shopBuyer', 'shopCheckout', 'shopCheckout', 'companyAdmin', 'companyAdmin', 'companyAdmin'])
   assert.equal(tour.steps.find(s => s.id === 'payment')?.resolve, 'companyInvoice')

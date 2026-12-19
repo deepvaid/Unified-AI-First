@@ -17,7 +17,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 /**
  * Commerce › B2B › Companies: the businesses a store approved for a trade account,
  * one row each, with how many buyers each has. A company is made by approving an
- * application (Wholesale Applications), never here, so the page has no Create
+ * application (Trade Applications), never here, so the page has no Create
  * button; a rejected application makes none. The rules are in src/b2b/companies.ts.
  */
 const route = useRoute()

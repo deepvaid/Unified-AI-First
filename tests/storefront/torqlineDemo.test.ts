@@ -387,7 +387,7 @@ test('the templates are the ones the theme names, with the new vehicle finder, f
   assert.deepEqual(kinds('cart'), ['header', 'cart-summary', 'footer'])
   const section = (id: string) => [...t.home, ...t.product, ...t.collection, ...t.cart].find((s) => s.id === `torqline-${id}`)!
   const finder = section('home-vehicle-finder').settings
-  assert.equal(finder.image, '/storefront/torqline/hero.jpg')
+  assert.equal(finder.image, '/storefront/torqline/story-fitment.jpg')
   assert.equal(finder.partNumberSearch, true)
   assert.ok(finder.headline && finder.subheadline)
   assert.deepEqual(section('home-collections').blocks!.map((b) => [b.settings.label, b.settings.link]), TORQLINE_CATEGORIES.map((c) => [c, `/collections/${c === 'Oil & fluids' ? 'oil-fluids' : c.toLowerCase()}`]))

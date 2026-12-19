@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'trade-application-review-tour',
+    date: '2026-12-19',
+    title: 'Follow Nina from trade application to paid invoice',
+    body: 'Verify an application with any six digits, then open Trade Applications to request information and review the reply. See both approval and rejection before managing Northside’s buyers, orders and credit.',
+    area: 'Commerce',
+    to: { name: 'CompanyDetail', params: { id: 'co-ta-4004' }, query: { tour: 'company' } },
+  },
+  {
+    id: 'torqline-vehicle-and-order',
+    date: '2026-12-19',
+    title: 'Find parts by vehicle and keep Quick order totals in view',
+    body: 'Choose a vehicle on Torqline to check which parts fit. Across trade stores, enter a quantity in Quick order to keep the total and Add to cart visible while you scroll.',
+    area: 'Storefront',
+    to: { name: 'StorefrontHome', params: { channelId: 'torqline-demo' } },
+  },
+  {
     id: 'current-davinci-chatbot-creation',
     date: '2026-12-18',
     title: 'Create a chatbot from DaVinci AI',

@@ -300,7 +300,7 @@ const wayPrompts: Array<[string, string[]]> = [
   ['Go to the profit report', ['analytics/profit']],
   ['Where is the audit log?', ['settings/audit-log']],
   ['Open the price lists', ['commerce/b2b/price-lists']],
-  ['where are the trade applications', ['commerce/b2b/wholesale-applications']],
+  ['where are the trade applications', ['commerce/b2b/trade-applications']],
   ['How do I get to billing?', ['settings/account-billing']],
   ['take me to the dashboard', ['dashboards/home']],
   ['where is Amazon', ['commerce/sales-channels/marketplaces']],

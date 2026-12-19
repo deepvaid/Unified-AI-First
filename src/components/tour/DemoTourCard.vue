@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   /** "3 of 7", on a step. */
   count?: string
   /** Whose screen the step is on: "Storefront" or "Admin". */
+  actor?: string
   side?: string
   /** What the tour did for the visitor on this step ("You are signed in as …"). */
   note?: string
@@ -88,6 +89,7 @@ const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.va
         <p class="demo-tour__eyebrow">
           <v-icon size="14" aria-hidden="true">route</v-icon>
           {{ eyebrow }}
+          <v-chip v-if="actor" size="x-small" color="primary" class="flex-shrink-0">{{ actor }}</v-chip>
         </p>
         <div class="demo-tour__tools">
           <v-btn

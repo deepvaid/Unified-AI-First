@@ -196,3 +196,27 @@ test('an applied theme kept from an earlier look: a restore goes back to the sto
   assert.equal(earlierLookMessage(look!), 'This store runs an earlier Northfold look that was edited in this browser. To get Northfold 1.0, restore the original store, then apply Northfold again.')
   assert.deepEqual(browser(), saved)
 })
+
+test('Torqline refreshes the old vehicle hero without changing customised copy or drafts', async () => {
+  const id = 'torqline-demo'
+  const key = 'mp.demo-store.torqline-demo.themes.v2'
+  const original = await startedApp()
+  await editTheme(original, id)
+  const saved = browser()
+  const data = JSON.parse(saved[key]!)
+  for (const theme of [...data.themes, ...data.published]) {
+    const section = theme.templates.home.find((s: { kind: string }) => s.kind === 'vehicle-finder')
+    section.settings.image = '/storefront/torqline/hero.jpg'
+    section.settings.headline = 'My garage'
+  }
+  data.themes.push({ ...data.themes[0], id: 'copy', status: 'Draft' })
+  saved[key] = JSON.stringify(data)
+  const reloaded = await startedApp(saved)
+  const themes = reloaded.themes.themesForChannel(id)
+  const finder = (theme: typeof themes[number]) => theme.templates.home.find(s => s.kind === 'vehicle-finder')!.settings
+  const published = reloaded.themes.themeForChannel(id)!
+  assert.equal(finder(published).image, '/storefront/torqline/story-fitment.jpg')
+  assert.equal(finder(published).headline, 'My garage')
+  assert.equal(published.styles.brandColor, '#123456')
+  assert.equal(finder(themes.find(t => t.id === 'copy')!).image, '/storefront/torqline/hero.jpg')
+})

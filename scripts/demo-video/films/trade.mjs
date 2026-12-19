@@ -1,6 +1,6 @@
 /**
  * Trade accounts on Vitaheal: a business applies on the store, the team approves it in
- * Commerce › B2B › Wholesale Applications, and the buyer orders at trade prices with Quick order, a
+ * Commerce › B2B › Trade Applications, and the buyer orders at trade prices with Quick order, a
  * PO number and bank transfer. Steps T1 to T7 of docs/store-builder/vitaheal-demo-script.md,
  * in one tab: the store's sign-in is kept per tab, so the applicant stays signed in while
  * the film moves to the admin and back.
@@ -164,6 +164,8 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await page.locator('#sf-ta-doc-resale-certificate').setInputFiles('public/storefront/trade-docs/sample-resale-certificate.pdf')
       await click(field('terms'), 700)
       await click(page.getByRole('button', { name: 'Send application' }), 300)
+      await page.getByLabel('Verification code', { exact: true }).fill('123456')
+      await click(page.getByRole('button', { name: 'Verify and submit' }), 300)
       await page.getByRole('heading', { name: 'Application sent' }).waitFor()
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
       await settle()
@@ -181,7 +183,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await go(`/accounts/${ACCOUNT}/wholesale_applications`, 300)
       const row = page.getByRole('link', { name: `${APPLICANT.firstName} ${APPLICANT.lastName}` })
       await row.waitFor()
-      await caption('Merchant', 'In Commerce › B2B › Wholesale Applications, it waits under Pending')
+      await caption('Merchant', 'In Commerce › B2B › Trade Applications, it waits under Pending')
       await pause(1200)
       await pointAt(row)
       await pause(2200)
@@ -194,8 +196,8 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
 
     ['Approve', async () => {
       await caption('Merchant', 'Approving puts the buyer in the Wholesale group, at 30% off')
-      await click(page.getByRole('button', { name: 'Approve', exact: true }), 400)
-      const dialog = page.locator('.mp-dialog__card', { hasText: 'Approve this application?' })
+      await click(page.getByRole('button', { name: 'Approve', exact: true }).first(), 400)
+      const dialog = page.getByRole('dialog', { name: 'Approve this application?' })
       const discount = dialog.getByText('30% off', { exact: false })
       await discount.waitFor()
       await pointAt(discount)
@@ -313,7 +315,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
     }],
 
     ['Close', async () => {
-      await card('Where to find it', 'The store’s footer, and Commerce › B2B › Wholesale Applications', 'Maropost prototype')
+      await card('Where to find it', 'The store’s footer, and Commerce › B2B › Trade Applications', 'Maropost prototype')
       await pause(3000)
     }],
   ]
