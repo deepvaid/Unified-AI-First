@@ -63,8 +63,10 @@ main {display:grid;grid-template-columns:minmax(0,1fr) minmax(325px,29%);gap:var
 img {display:block;width:100%;height:auto}
 #frame img {max-height:calc(100dvh - 265px);min-height:340px;object-fit:contain}
 #frame span {position:absolute;bottom:var(--mp-space-12);right:var(--mp-space-12);background:var(--ink);color:var(--paper);padding:var(--mp-space-6) var(--mp-space-12);border-radius:var(--mp-radius-full);font-size:.78rem}
-#role {color:var(--blue);text-transform:uppercase;font-size:.78rem;font-weight:750;letter-spacing:.1em}
-#role[data-role="1"] {color:var(--mp-color-light-successDarken)}
+#role,#zoom-role {display:inline-flex;align-items:center;background:var(--blue);color:var(--paper);padding:var(--mp-space-6) var(--mp-space-12);border-radius:var(--mp-radius-full);text-transform:uppercase;font-size:.78rem;font-weight:750;letter-spacing:.1em}
+[data-role="1"]:is(#role,#zoom-role){background:var(--mp-color-light-successDarken)}
+:is(#role,#zoom-role):is([data-role="3"],[data-role="4"]){background:var(--ink)}
+.zoom-head {position:sticky;inset:0 auto auto 0;display:flex;align-items:center;justify-content:space-between;padding:var(--mp-space-8);background:var(--paper);z-index:2}
 h1 {font-size:clamp(1.8rem,2.5vw,2.9rem);line-height:1.1;letter-spacing:-.04em;margin:var(--mp-space-12) 0 var(--gap);text-wrap:balance}
 p {margin:var(--mp-space-16) 0;overflow-wrap:anywhere;font-size:clamp(1rem,1.17vw,1.28rem)}
 #why,small {color:var(--muted)}
@@ -103,27 +105,40 @@ dialog img {min-width:1050px;clear:both}
 <div class="row"><button id="play">▶ Play</button><small>Torqline Auto Parts · Simulated orders and payments</small></div>
 <div class="row"><span id="count"></span><button id="back">← Back</button><button id="next" class="primary">Next →</button></div>
 </footer>
-<dialog aria-label="Enlarged screenshot"><button id="close">Close ×</button><img alt=""></dialog>
+<dialog aria-label="Enlarged screenshot"><div class="zoom-head"><span id="zoom-role"></span><button id="close">Close ×</button></div><img alt=""></dialog>
 <script>
 const slides = [
-  ["approval",0,"Approve a trade account","Start with Torqline’s approved application TA-4004. Nina Kowalski applied on behalf of Northside Tire & Brake.","Review the resale certificate, approval history and Wholesale pricing group before opening the company.","TA-4004 · Wholesale"],
+  ["apply",3,"Apply for a trade account","Nina Kowalski opens Trade accounts on Torqline. She enters her contact details and Northside’s registered business name, tax ID and address.","Her email will identify her application and, if approved, her buyer account.","Northside Tire & Brake"],
+  ["validation",3,"Check the form","Nina attaches her resale certificate and chooses Send application. The form points out that she still needs to accept the trade terms.","She corrects the highlighted field. The merchant has received nothing yet.","Required fields checked first"],
+  ["verify",3,"Verify the email","Nina confirms her address and enters a six-digit code. Edit application takes her back without losing her work.","This prototype accepts any six digits and sends no email. Only Verify and submit creates the application.","One verified submission"],
+  ["pending",3,"Track the application","Nina can return to this page from her account. In review means the merchant has received her application.","She can withdraw while a decision is pending. She still sees retail prices.","TA-4004 · In review"],
+  ["queue",0,"Review the pending queue","Open Commerce → B2B → Trade Applications. The navigation badge counts pending requests. Check the store, reviewer and age of each application.","Use the status tabs and filters to narrow the list. Look for Nina at Northside.","TA-4004 · Pending"],
+  ["bulk",0,"Review several applications","Select two pending businesses to see the available bulk actions. Check the selection before acting.","Clear the selection to review Northside individually. Nina’s certificate needs a closer look.","Two applications selected"],
+  ["ask",0,"Ask about the two shops","Open TA-4004 and choose Request info. Ask which shops will order through Northside, then select Ask.","The question goes to Nina’s account. The application moves out of Pending while the merchant waits.","Info requested"],
+  ["reply",3,"Reply on the same application","Nina sees More information needed. She confirms that Dublin and Westerville both operate under Northside Tire & Brake Inc.","She can replace a document here if requested. Send reply keeps the question and answer together.","Dublin and Westerville"],
+  ["requeued",0,"Resume the review","Northside returns to Pending. Open TA-4004 and compare Nina’s reply with the original application and certificate.","The merchant can continue the review without asking Nina to submit again.","TA-4004 · Pending again"],
+  ["decision",0,"Approve Northside","Choose Approve. Create a company for Northside, keep the Wholesale pricing group and enter a welcome message.","A merchant can also add an applicant to an existing location. New company approval makes Nina the first admin.","Wholesale · 25% off"],
+  ["approval",0,"Check the decision","The merchant can see Northside’s approval, customer group and review history on TA-4004.","The application links to the company. Internal notes stay with the merchant.","TA-4004 · Approved"],
+  ["approved",1,"Start buying at trade prices","Nina sees the welcome message and can open Quick order. Her company account now has access to trade pricing.","Before visiting Northside’s shops, follow a separate applicant through a rejection.","Nina · Company admin"],
+  ["reject",0,"Decline a different application","Greg Lawson applied for Bargain Bay Parts. Choose Reject, record why the business could not be verified and leave Share the reason unchecked.","Write a message for Greg. This decision affects his application alone.","TA-4005 · Separate example"],
+  ["rejected",4,"See what Greg receives","Greg sees Not approved, the merchant’s message and the date he can apply again. The internal reason is private.","Return to Nina a few weeks after approval. Northside now has two locations and a purchase history.","TA-4005 · Not approved"],
   ["company",0,"Open the company","In Commerce → B2B → Companies, open Northside Tire & Brake. Nina manages buyers across Dublin and Westerville.","One overdue invoice uses $960 of the parent’s $10,000 limit. Each shop has its own balance.","$9,040 available"],
   ["merchant",0,"Add a buyer directly","Choose Add user under Users. Enter a name and email on the company or shop where the buyer should order.","Saving grants immediate trade access. The demo sends no email. Cancel this example to keep the roster unchanged.","Access starts on save"],
-  ["shop",0,"Add a sub-company","Choose Add sub-company. Enter Northside Dayton, its address and tax ID, then save.","Dayton inherits the parent’s pricing group and terms. The merchant sets its credit limit separately.","One admin across all shops"],
+  ["shop",0,"Add a sub-company","Choose Add sub-company. Enter Northside Dayton, its address and tax ID, then review the details before saving.","Dayton inherits the parent’s pricing group and terms. The merchant sets its credit limit separately.","One admin across all shops"],
   ["terms",0,"Set the parent’s terms","Open Edit under Credit and payment terms. Keep the $10,000 limit and Net 30.","The limit controls how much can remain unpaid. Net 30 sets the due date 30 days from the invoice date.","$10,000 · Net 30"],
   ["overdue",0,"Clear an overdue invoice","Open INV-1002 on Northside’s company page. Choose Record payment and confirm the full $960 by bank transfer.","This payment applies to the parent account. Dublin’s available credit stays separate.","$960 received"],
   ["paid",0,"Check the parent balance","Open the payment details. The merchant can now see the method and payment date beside the paid invoice.","The outstanding balance is zero. Northside can use its full credit limit again.","$10,000 available"],
-  ["low",0,"Set Dublin’s credit limit","Open Northside Dublin and edit its credit limit to $400. Keep Net 30 and save.","The next order will exceed the shop’s limit even though the parent has $10,000 available.","Dublin · $400 available"],
+  ["low",0,"Set Dublin’s credit limit","Open Northside Dublin and edit its credit limit to $400. Keep Net 30 and save.","Dublin’s available credit is separate from its parent’s. Sam will need an increase before he can order on account.","Dublin · $400 available"],
   ["nina",1,"Switch to Nina’s account","On Torqline, Nina opens Your account. My orders and Company orders appear side by side.","My orders shows Nina’s purchases. Company orders includes her colleagues’ purchases across the business.","Nina Kowalski · Company admin"],
-  ["team",1,"Review all locations","Open Company. Nina can check the terms, available credit and users at each shop.","Nina manages people. She contacts the merchant to change credit limits or payment terms.","Three shops plus the parent"],
+  ["team",1,"Review all locations","Open Company. Nina can check the terms, available credit and users at each shop.","Nina manages people. She contacts the merchant to change credit limits or payment terms.","One admin across locations"],
   ["add",1,"Give Sam access to Dublin","Select Add user and enter Sam Patel and sam.patel@example.com. Choose Northside Dublin and save.","Sam can order using Dublin’s prices and credit. Nina remains the only company admin.","Sam Patel · Northside Dublin"],
   ["sam",2,"See Sam’s account","Sign in to Torqline as Sam. His trade account names Dublin and lists Nina as the company admin.","Sam sees only his own orders. His order history starts empty.","Buyer access · Dublin"],
-  ["quick",2,"Build a trade order","Open Quick order and enter 10 beside the first front ceramic brake pads. Add them to the cart.","The discounted unit price is $48.74. This order clears Torqline’s $300 trade minimum.","10 × $48.74 = $487.40"],
+  ["quick",2,"Build a trade order","Open Quick order and enter 10 beside the first front ceramic brake pads. Add them to the cart.","The sticky bar keeps Add to cart and the total visible as Sam scrolls or filters. The order clears the $300 minimum.","10 × $48.74 = $487.40"],
   ["purchase",2,"Attach a purchase order","At checkout, enter DUB-1048 in PO number. Check Dublin’s delivery address and the order total.","The same PO will let Nina find Sam’s order and the merchant find the invoice.","PO DUB-1048"],
   ["blocked",2,"Catch a credit shortfall","Scroll to Payment. Pay on account is disabled. Sam can pay another way or ask the merchant to raise the limit.","The order exceeds Dublin’s available credit. Leave it in the cart while the merchant reviews the request.","$487.40 − $400 = $87.40 over"],
   ["raise",0,"Raise only Dublin’s limit","Return to Northside Dublin. Set the credit limit to $5,000, keep Net 30 and save.","The change applies to Dublin. Northside’s other shops keep their existing limits.","Dublin · $5,000 available"],
   ["ready",2,"Place the order on account","Return to checkout. Confirm the PO, choose Pay on account (Net 30) and select Place order.","Dublin uses $487.40 of its credit. No card payment is due at checkout.","$4,512.60 remaining"],
-  ["receipt",2,"Match the order to its invoice","The receipt connects order #20001 to invoice INV-1004. The payment is due on 17 January 2027 in this example.","In a fresh demo the order number, invoice number and dates can differ. Use the PO to follow your order.","#20001 · INV-1004"],
+  ["receipt",2,"Match the order to its invoice","The receipt connects order #20001 to invoice INV-1004. The payment is due on 18 January 2027 in this example.","In a fresh demo the order number, invoice number and dates can differ. Use the PO to follow your order.","#20001 · INV-1004"],
   ["orders",1,"Find Sam’s order","As Nina, choose Company orders beside My orders. Search for DUB-1048 or filter by Northside Dublin.","Nina can locate the purchase even though Sam placed it from his own account.","DUB-1048 · Sam Patel"],
   ["order",1,"Check what Sam bought","Select View order. Confirm the buyer, location, parts, delivery address and invoice due date.","The order records who bought the goods and which shop owes the balance.","INV-1004 · Open"],
   ["ledger",0,"Reconcile the invoice","In Commerce → B2B → Invoices, search for DUB-1048. Check the store, company, order number and amount.","The merchant can also filter by Open, Overdue or Paid to follow up on balances.","Dublin owes $487.40"],
@@ -133,8 +148,8 @@ const slides = [
   ["history",1,"Verify the audit trail","Search Company orders for DUB-1048 again. Sam is still named on the purchase and the invoice now shows Paid.","The team can trace the PO from the original buyer to the settled invoice, even after Sam leaves.","INV-1004 · Paid"],
   ["succession",0,"Hand over admin access","Only the merchant can replace Nina. Choose another eligible buyer or select Appoint later and revoke access immediately.","Other buyers can keep ordering. To replay the live demo, use a fresh private window. All purchases and payments are simulated.","One admin across all locations"]
 ]
-const chapters = [[0,"Company setup"],[8,"Buyer admin"],[11,"Checkout"],[18,"Company orders"],[20,"Payment & access"]]
-const roles = ['Merchant', 'Buyer admin · Nina', 'Buyer · Sam']
+const chapters = [[0,"Apply"],[4,"Review"],[14,"Company setup"],[21,"Buyer admin"],[24,"Checkout"],[31,"Company orders"],[33,"Payment & access"]]
+const roles = ['Merchant', 'Buyer admin · Nina', 'Buyer · Sam', 'Applicant · Nina', 'Applicant · Greg']
 const images = {}
 const el = key => document.querySelector(key)
 // Keep old personal links shareable, including their selected step.
@@ -159,6 +174,8 @@ function show(i) {
   const [key,role,title,action,why,metric] = slides[index]
   el('#role').dataset.role = role
   el('#role').textContent = roles[role]
+  el('#zoom-role').dataset.role = role
+  el('#zoom-role').textContent = roles[role]
   el('h1').textContent = title
   el('#action').textContent = action
   el('#why').textContent = why
