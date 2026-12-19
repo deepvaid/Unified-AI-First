@@ -25,7 +25,7 @@ Object.assign(globalThis, {
   window,
 })
 
-const { createPinia, setActivePinia } = await import('pinia')
+const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { useProductExtrasStore } = await import('@/stores/useProductExtras')
 const { useContactsStore } = await import('@/stores/useContacts')
@@ -52,6 +52,8 @@ const { VITAHEAL_TRADE_BUYER_EMAIL, VITAHEAL_TRADE_SETTINGS } = await import('@/
 const { localDateKey } = await import('@/maropay/model')
 type ApplicationInput = import('@/b2b/applications').ApplicationInput
 
+const { useTradeReplay } = await import('@/stores/useTradeReplay')
+const { useStorefrontShopperStore } = await import('@/stores/useStorefrontShopper')
 const VH = 'vitaheal-demo'
 const NF = 'northfold-demo'
 const SETTINGS_KEY = 'mp.vitaheal-demo.trade-settings.v1'
@@ -130,6 +132,68 @@ test('on load Vitaheal has trade accounts on, six applications and its price lis
   assert.equal(discountOf(app, VH, 'VIP'), 0)
   assert.deepEqual(tradeNotes(app), [], 'seeded applications are old news')
   assert.deepEqual(keptKeys(), [])
+})
+
+for (const channel of [VH, 'torqline-demo', 'hallonvik-demo']) {
+  test(channel + ' takes one verified application and ignores invalid codes and duplicate sends', async t => {
+    t.after(() => disposePinia(getActivePinia()!))
+    const shop = startApp()
+    const before = shop.trade.pendingCount
+    for (const code of ['', '12345', '12345a', '1234567']) {
+      assert.equal(shop.trade.submitVerified(channel, form(), code).ok, false)
+    }
+    await settle()
+    assert.equal(shop.trade.pendingCount, before)
+    assert.deepEqual(keptKeys(), [])
+    assert.equal(tradeNotes(shop).length, 0)
+    const result = shop.trade.submitVerified(channel, form(), '000123')
+    assert.ok(result.ok, JSON.stringify(result))
+    assert.equal(shop.trade.submitVerified(channel, form(), '000123').ok, false)
+    await settle()
+    assert.equal(shop.trade.pendingCount, before + 1)
+    assert.equal(tradeNotes(shop).length, 1)
+  })
+}
+
+test('review replay isolates decisions, contacts and session from the company and persisted queue', async t => {
+  t.after(() => disposePinia(getActivePinia()!))
+  const shop = startApp()
+  const replay = useTradeReplay()
+  const shopper = useStorefrontShopperStore()
+  const id = 'torqline-demo'
+  shopper.signIn(id, 'existing@example.com')
+  const original = plain(shop.trade.applications)
+  const records = plain(shop.trade.records)
+  const tagged = plain(shop.contacts.contacts)
+  const count = shop.trade.pendingCount
+  replay.show('apply')
+  assert.equal(shopper.emailFor(id), null)
+  assert.equal(shop.trade.applicationById('ta-4004'), undefined)
+  const input = { ...form(), applicant: { ...replay.draft!.applicant } }
+  assert.ok(shop.trade.submitVerified(id, input, '012345').ok)
+  replay.show('queue')
+  assert.equal(shop.trade.applicationById('ta-4004')?.business.legalName, input.business.legalName)
+  assert.ok(shop.trade.requestInfo('ta-4004', 'Which locations?'))
+  replay.show('reply')
+  assert.ok(shop.trade.reply('ta-4004', 'Both shops'))
+  replay.show('decision')
+  assert.ok(shop.trade.approve('ta-4004', { group: 'Wholesale' }))
+  replay.show('approval')
+  assert.equal(shop.trade.applicationById('ta-4004')?.infoRequests[0]?.question, 'Which locations?')
+  replay.show('reject')
+  assert.ok(shop.trade.reject('ta-4005', { reason: 'Could not verify the business', shareReason: false }))
+  replay.show('rejected')
+  assert.equal(shopper.emailFor(id), 'greg.lawson@example.com')
+  await settle()
+  replay.show()
+  await settle()
+  assert.equal(shopper.emailFor(id), 'existing@example.com')
+  assert.deepEqual(plain(shop.trade.applications), original)
+  assert.deepEqual(plain(shop.trade.records), records)
+  assert.deepEqual(plain(shop.contacts.contacts), tagged)
+  assert.equal(shop.trade.pendingCount, count)
+  assert.equal(tradeNotes(shop).length, 0)
+  assert.equal(keptKeys().filter(key => key.includes('.trade-')).length, 0)
 })
 
 test('an application sent on the storefront is saved for the store; the same email cannot send a second one while it is open', async () => {

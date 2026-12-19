@@ -1,3 +1,4 @@
+import type { ReviewStage } from '../storefront/torqlineDemo.ts'
 // Guided tours of the prototype: a link (`?tour=b2b`, `?tour=profit`, …) offers one, and a
 // small card then leads the visitor from page to page, in the storefront and in the admin.
 // Pure: the tours, their steps as data (the page each opens, and what has to be set up for
@@ -58,6 +59,7 @@ export interface TourStep {
   title: string
   body: string
   to: TourPlace
+  review?: ReviewStage
   setup?: TourSetup
   resolve?: TourResolver
 }
@@ -94,7 +96,7 @@ export const B2B_TOUR: Tour = {
       id: 'apply',
       side: 'Storefront',
       title: 'A business applies',
-      body: 'Who they are, their tax ID and where to ship. Fill it in and send it if you like, or go on: an application from a repair shop is already waiting.',
+      body: 'Who they are, their tax ID and where to ship. Send the form and verify with any six digits. Or go on to a sample application.',
       to: { name: 'StorefrontTradeApply' },
       setup: 'signOutTourBuyer',
     },
@@ -308,13 +310,58 @@ const dublin = { name: 'CompanyDetail', params: { id: 'co-ta-4004-43017' } }
 export const COMPANY_TOUR: Tour = {
   id: 'company',
   name: 'B2B company tour',
-  pitch: 'Run Northside as the merchant, company admin and shop buyer. Try a PO, use credit and record payment in Torqline.',
+  pitch: 'Follow Nina from a trade application to company approval, then order as Sam and record an invoice payment as the merchant.',
   channelId: 'torqline-demo',
   steps: [
     {
-      id: 'approval', side: 'Admin', title: 'Merchant · Review a trade account',
-      body: 'Nina applied for Northside. Review her documents, Wholesale group and approval history. A new applicant can join an existing shop or start a company.',
+      id: 'apply', review: 'apply', side: 'Storefront', title: 'Nina · Apply for trade',
+      body: 'Try Send application before accepting the terms. Fix the error, send again and enter any six digits. This sample review stays in this tab. Next fills in skipped steps.',
+      to: { name: 'StorefrontTradeApply' },
+    },
+    {
+      id: 'pending', review: 'pending', side: 'Storefront', title: 'Nina · Check application status',
+      body: 'Verification puts the application in the queue. Nina can return from her account to check progress or withdraw while the merchant reviews it.',
+      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'queue', review: 'queue', side: 'Admin', title: 'Merchant · Find Northside',
+      body: 'Open Pending and check the count, store filter and age. Select two rows to inspect bulk actions. Clear the selection and find Northside Tire & Brake.',
+      to: { name: 'WholesaleApplications' },
+    },
+    {
+      id: 'ask', review: 'ask', side: 'Admin', title: 'Merchant · Request info',
+      body: 'Review the resale certificate. Choose Request info and ask which two shops will order through this account. Send the question to Nina.',
       to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'reply', review: 'reply', side: 'Storefront', title: 'Nina · Reply to the merchant',
+      body: 'Read the question and reply with Dublin and Westerville. Attach a document if needed. The same application returns to Pending.',
+      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'returned', review: 'returned', side: 'Admin', title: 'Merchant · Check the reply',
+      body: 'Northside is back in Pending with its original number, TA-4004. Open it to check the reply and documents before deciding.',
+      to: { name: 'WholesaleApplications' },
+    },
+    {
+      id: 'decision', review: 'decision', side: 'Admin', title: 'Merchant · Approve Northside',
+      body: 'Read Nina’s reply. Choose Approve, create a company for Northside, keep Wholesale pricing and confirm. Nina becomes the company admin.',
+      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'approval', review: 'approval', side: 'Storefront', title: 'Nina · See the approval',
+      body: 'Nina can now shop at trade prices. Her account links to Quick order and company management. Next, see a separate example of a rejection.',
+      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+    },
+    {
+      id: 'reject', review: 'reject', side: 'Admin', title: 'Merchant · Decline another request',
+      body: 'Greg applied for Bargain Bay Parts. Choose Reject and give a reason. Keep the reason private and write a short message for Greg.',
+      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4005' } },
+    },
+    {
+      id: 'rejected', review: 'rejected', side: 'Storefront', title: 'Greg · Read the decision',
+      body: 'Greg sees the rejection and any shared message. Internal notes stay private. Next returns to Northside a few weeks later, with its shops and order history.',
+      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4005' } },
     },
     {
       id: 'people', side: 'Admin', title: 'Merchant · Manage Northside',
@@ -475,7 +522,7 @@ function isProgress(value: unknown): value is TourProgress {
 export function readTour(storage: TabStorage | undefined): TourProgress | null {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(TOUR_KEY) ?? 'null')
-    return isProgress(saved) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
+    return isProgress(saved) && (saved.id !== 'company' || ('version' in saved && saved.version === 2)) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
   } catch {
     return null
   }
@@ -484,7 +531,7 @@ export function readTour(storage: TabStorage | undefined): TourProgress | null {
 /** Keeps the progress for the tab; `null` forgets it. A browser that blocks storage keeps nothing. */
 export function writeTour(storage: TabStorage | undefined, progress: TourProgress | null): void {
   try {
-    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(progress))
+    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(progress.id === 'company' ? { ...progress, version: 2 } : progress))
     else storage?.removeItem(TOUR_KEY)
   } catch {
     // The page keeps it while it is open.

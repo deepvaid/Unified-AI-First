@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { useTradeReplay } from './useTradeReplay'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -53,6 +54,8 @@ export const useDemoTourStore = defineStore('demoTour', () => {
 
   const tour = computed(() => (progress.value ? tourFor(progress.value.id) : null))
   const step = computed(() => currentStep(progress.value))
+  const replay = useTradeReplay()
+  watch(() => step.value?.review, stage => replay.show(stage), { immediate: true, flush: 'sync' })
   const count = computed(() => (progress.value ? stepCount(progress.value) : ''))
   const isOffered = computed(() => progress.value?.status === 'offered')
 

@@ -1,3 +1,4 @@
+import { useTradeReplay } from './useTradeReplay'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { keepPerChannel } from '@/stores/demoKeep'
@@ -61,7 +62,10 @@ export type SubmitResult =
 export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   /** By sales channel id. */
   const settings = ref<Record<string, TradeSettings>>({})
-  const applications = ref<TradeApplication[]>([])
+  const preview = useTradeReplay()
+  const replay = computed(() => preview.apps)
+  const liveApplications = ref<TradeApplication[]>([])
+  const applications = computed(() => replay.value ?? liveApplications.value)
 
   /** A store's trade settings; off for a store that has none. */
   function settingsFor(channelId: string): TradeSettings {
@@ -69,12 +73,13 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   }
 
   const setStoreApplications = (channelId: string, list: TradeApplication[]): void => {
-    applications.value = replaceStoreRows(applications.value, (app) => app.channelId === channelId, list.filter((app) => app.channelId === channelId))
+    liveApplications.value = replaceStoreRows(liveApplications.value, (app) => app.channelId === channelId, list.filter((app) => app.channelId === channelId))
   }
 
   // ── Companies ────────────────────────────────────────────────────────────
 
-  const records = ref<Record<string, CompanyRecords>>({})
+  const liveRecords = ref<Record<string, CompanyRecords>>({})
+  const records = computed(() => replay.value ? preview.records : liveRecords.value)
   const companies = computed(() => Object.entries(records.value).flatMap(([id, data]) => companiesOn(id, applications.value, data)))
   const buyers = computed(() => Object.entries(records.value).flatMap(([id, data]) =>
     buyersOn(companies.value.filter(c => c.channelId === id), applications.value, data)))
@@ -192,8 +197,8 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   const seededCompanies = (channelId: string) => historyFor(channelId, today())?.tradeCompanies ?? emptyRecords()
   const keptCompanies = keepPerChannel('trade-companies', 1, isCompanyRecords, {
-    read: id => records.value[id]!,
-    take: (id, saved) => { records.value[id] = saved ?? seededCompanies(id) },
+    read: id => liveRecords.value[id]!,
+    take: (id, saved) => { liveRecords.value[id] = saved ?? seededCompanies(id) },
   })
 
   const keptSettings = keepPerChannel('trade-settings', 1, isTradeSettings, {
@@ -204,7 +209,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     },
   })
   const keptApplications = keepPerChannel('trade-applications', 2, rules.isApplicationList, {
-    read: (channelId) => applications.value.filter((app) => app.channelId === channelId),
+    read: (channelId) => liveApplications.value.filter((app) => app.channelId === channelId),
     take: (channelId, saved) => setStoreApplications(channelId, saved ?? seededApplications(channelId)),
   })
 
@@ -225,7 +230,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const seeded = seededApplications(channel.id)
     for (const app of seeded) seededIds.add(app.id)
     setStoreApplications(channel.id, seeded)
-    records.value[channel.id] = seededCompanies(channel.id)
+    liveRecords.value[channel.id] = seededCompanies(channel.id)
     keptCompanies.attach(channel.id)
     keptSettings.attach(channel.id)
     keptApplications.attach(channel.id)
@@ -236,7 +241,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // own, one this browser saved earlier, or one another tab just saved (the
   // storefront runs in its own tab), which the keeper above takes in. Pushing an
   // id the bell already has does nothing, so one path covers all three.
-  const newlyPending = (): TradeApplication[] => applications.value.filter((app) => app.status === 'Pending' && !seededIds.has(app.id))
+  const newlyPending = (): TradeApplication[] => liveApplications.value.filter((app) => app.status === 'Pending' && !seededIds.has(app.id))
   watch(() => newlyPending().map((app) => app.id).join(), () => {
     for (const app of newlyPending()) {
       const channel = settingsFor(app.channelId).notify ? demoChannelRecord(app.channelId) : undefined
@@ -259,6 +264,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   /** The emails whose contact carries the tag because of an approval here. */
   const tagged = new Set<string>()
   function syncContacts(): void {
+    if (replay.value) return
     const contacts = useContactsStore()
     const contactOf = (email: string) => contacts.contacts.find((contact) => emailKey(contact.email) === email)
     const active = new Map(buyers.value.map(b => [b.email, b]))
@@ -338,9 +344,10 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const problem = rules.applyProblem(applications.value, store, channelId, input.applicant.email, today())
     if (problem) return { ok: false, message: problem, errors: {} }
     const application = rules.submit(input, {
-      id: newApplicationId(), number: rules.nextApplicationNumber(applications.value, channelId), channelId, termsVersion: store.terms.version, now: now(),
+      id: replay.value ? 'ta-4004' : newApplicationId(), number: replay.value ? 4004 : rules.nextApplicationNumber(applications.value, channelId), channelId, termsVersion: store.terms.version, now: now(),
     })
-    applications.value = [application, ...applications.value]
+    if (replay.value) replay.value.unshift(application)
+    else liveApplications.value = [application, ...liveApplications.value]
     return { ok: true, application }
   }
 
@@ -437,6 +444,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   return {
     settings, settingsFor, saveSettings,
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, pendingCount,
+    replayDraft: computed(() => preview.draft),
     records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor,
     addUser, removeUser, appoint, addShop, setTerms, recordPayment,
     refreshTrade(id: string) {
@@ -451,11 +459,21 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       else if (!current.receipt && bill.receipt) current.receipt = { ...bill.receipt }
     },
     companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,
+    submitVerified(channelId: string, input: ApplicationInput, code: string): SubmitResult {
+      if (!/^\d{6}$/.test(code)) return { ok: false, message: 'Enter exactly six digits.', errors: {} }
+      if (!replay.value) {
+        keptApplications.refresh(channelId)
+        keptCompanies.refresh(channelId)
+      }
+      const result = submit(channelId, input)
+      if (result.ok && !replay.value) keptApplications.save(channelId)
+      return result
+    },
     submit, reply, withdraw, approve, reject, requestInfo, reopen, revoke, assign, addNote,
     attachDemo, reseedDemo, restoreDemoHistory,
     restoreCompanyHistory(channelId: string) {
       keptCompanies.clear(channelId)
-      records.value[channelId] = seededCompanies(channelId)
+      liveRecords.value[channelId] = seededCompanies(channelId)
       keptCompanies.adopt(channelId)
     },
   }

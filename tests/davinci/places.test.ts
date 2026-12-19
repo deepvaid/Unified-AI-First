@@ -46,7 +46,7 @@ test('a request finds the page it names, by its label or by what people call it'
     ['where is the dashboard', ['dashboards/home']],
     ['where do I see profit by channel?', ['analytics/profit']],
     ['open the price lists', ['commerce/b2b/price-lists']],
-    ['where are the trade applications', ['commerce/b2b/wholesale-applications']],
+    ['where are the trade applications', ['commerce/b2b/trade-applications']],
     ['take me to failed renewals', ['commerce/subscriptions/subscribers/failed-renewals']],
     ['where is Amazon', ['commerce/sales-channels/marketplaces']],
     ['go to draft orders', ['commerce/orders/draft-orders']],
