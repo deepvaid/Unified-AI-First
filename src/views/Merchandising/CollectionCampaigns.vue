@@ -57,8 +57,9 @@ function open(id: string) {
 }
 
 function toggle(campaign: CollectionCampaign) {
+  // The row is a copy made before the switch, so it still holds what the campaign was.
   store.toggleCampaign(campaign.id)
-  toast.success(`${campaign.name} is ${campaign.enabled ? 'on' : 'off'}`)
+  toast.success(`${campaign.name} is ${campaign.enabled ? 'off' : 'on'}`)
 }
 
 function duplicate(campaign: CollectionCampaign) {

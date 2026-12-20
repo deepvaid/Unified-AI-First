@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -28,7 +29,7 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 140 },
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Search terms', key: 'terms', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, align: 'end' as const, width: 160 },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 
@@ -291,7 +292,7 @@ defineExpose({ create: openCreate })
         <v-text-field
           v-model="form.name"
           label="Rule name *"
-          placeholder="e.g. Boost denim on jeans searches"
+          placeholder="e.g. Boost new arrivals"
           :rules="[(v: string) => Boolean(v?.trim()) || 'Rule name is required']"
         />
         <v-combobox
@@ -337,10 +338,12 @@ defineExpose({ create: openCreate })
                   label="Condition type"
                   @update:model-value="onActionChange(condition)"
                 />
-                <v-text-field
+                <!-- The fields and values are the store's own (src/merchandising/ruleFields.ts): typed text matched nothing unless it was spelled exactly. -->
+                <v-select
                   v-model="condition.field"
+                  :items="Object.keys(store.ruleFields)"
                   label="Field"
-                  placeholder="e.g. Brand"
+                  @update:model-value="condition.values = []"
                 />
               </MpFormGrid>
               <v-btn
@@ -370,12 +373,14 @@ defineExpose({ create: openCreate })
               </template>
             </MpFormField>
 
-            <v-combobox
+            <v-select
               v-model="condition.values"
+              :items="store.ruleFields[condition.field] ?? []"
               label="Values"
               multiple
               chips
               closable-chips
+              :disabled="!condition.field"
             />
 
             <template v-if="condition.action === 'promote'">

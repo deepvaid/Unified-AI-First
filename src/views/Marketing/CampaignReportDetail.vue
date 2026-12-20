@@ -7,9 +7,12 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { useToast } from '@/composables/useToast'
+import { downloadCsv } from '@/utils/exportCsv'
 
 const route = useRoute()
 const store = useCampaignsStore()
+const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
 const campaignId = computed(() => Number(route.params.id))
@@ -108,6 +111,26 @@ const ispHeaders = [
   { title: 'Open rate', key: 'openRate', align: 'end' as const },
 ]
 
+/** The report's headline figures as a file. */
+function exportCsv() {
+  const c = campaign.value
+  if (!c) return
+  downloadCsv(`campaign-report-${c.id}`, [
+    { metric: 'Sent', value: c.metrics.sent },
+    { metric: 'Delivered', value: delivered.value },
+    { metric: 'Opens', value: c.metrics.opens },
+    { metric: 'Open rate', value: `${openRate.value}%` },
+    { metric: 'Clicks', value: c.metrics.clicks },
+    { metric: 'Click rate', value: `${clickRate.value}%` },
+    { metric: 'Unsubscribes', value: c.metrics.unsubscribes },
+    { metric: 'Revenue', value: c.metrics.revenue },
+  ], [
+    { title: 'Metric', value: 'metric' },
+    { title: c.name, value: 'value' },
+  ])
+  toast.success('Campaign report exported')
+}
+
 const details = computed(() => {
   const c = campaign.value
   if (!c) return []
@@ -129,7 +152,7 @@ const details = computed(() => {
       <MpPageHeader :title="campaign.name" :subtitle="`Campaign report · ${campaign.listName}`" :back-to="backTo">
         <template #actions>
           <MpStatusChip :status="campaign.status" type="campaign" size="md" />
-          <v-btn variant="flat" color="surface" prepend-icon="download" class="text-none">Export</v-btn>
+          <v-btn variant="flat" color="surface" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
         </template>
         <template #tabs>
           <v-tabs v-model="tab" color="primary" density="comfortable" class="mt-2">

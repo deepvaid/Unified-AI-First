@@ -15,7 +15,6 @@ import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
   applyRuleToProducts,
-  MERCH_FIELD_OPTIONS,
   type MerchCondition,
   type MerchConditionAction,
 } from '@/stores/useMerchandising'
@@ -73,11 +72,15 @@ const conditionDraft = ref<{ action: MerchConditionAction; weight: number; field
   action: 'promote', weight: 50, field: '', values: [],
 })
 
-const fieldOptions = Object.keys(MERCH_FIELD_OPTIONS)
-const valueOptions = computed(() => MERCH_FIELD_OPTIONS[conditionDraft.value.field] ?? [])
+// The fields and their values are the store's own (src/merchandising/ruleFields.ts).
+const fieldOptions = computed(() => Object.keys(store.ruleFields))
+const valueOptions = computed(() => store.ruleFields[conditionDraft.value.field] ?? [])
 const conditionValid = computed(() => !!conditionDraft.value.field && conditionDraft.value.values.length > 0)
 
-watch(() => conditionDraft.value.field, () => { conditionDraft.value.values = [] })
+// Another field has other values. (A watcher on the field also emptied a condition opened for editing.)
+function onFieldChange() {
+  conditionDraft.value.values = []
+}
 
 function startAddCondition() {
   editingId.value = 'new'
@@ -139,7 +142,7 @@ const previewProducts = computed(() => {
   const pinned = pinnedIds
     .map((id) => store.merchProductList.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => !!p)
-  const rest = store.merchProductList.filter((p) => !pinnedIds.includes(p.id))
+  const rest = store.collectionProducts(previewCollectionId.value).filter((p) => !pinnedIds.includes(p.id))
   const ordered = applyRuleToProducts(draft.value, rest)
   return { pinned, ordered }
 })
@@ -280,6 +283,7 @@ function performDelete() {
               <v-select
                 v-model="conditionDraft.field"
                 :items="fieldOptions"
+                @update:model-value="onFieldChange"
                 label="Field *"
               />
               <v-select

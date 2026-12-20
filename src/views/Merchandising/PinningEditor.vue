@@ -61,7 +61,7 @@ const pinnedProducts = computed(() =>
 
 const unpinnedProducts = computed(() => {
   const q = search.value.trim().toLowerCase()
-  const rows = store.merchProductList.filter((p) =>
+  const rows = store.collectionProducts(collectionId.value).filter((p) =>
     !pinnedIds.value.includes(p.id) && (!q || p.title.toLowerCase().includes(q)),
   )
   return sortMerchProducts(rows, sortKey.value)
@@ -155,7 +155,7 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="collectionName"
-      :subtitle="`${pinnedProducts.length} pinned · ${store.merchProductList.length} products`"
+      :subtitle="`${pinnedProducts.length} pinned · ${store.collectionProducts(collectionId).length} products`"
       :back-to="listRoute"
     >
       <template #actions>

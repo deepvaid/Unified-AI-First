@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -19,7 +20,7 @@ const search = ref('')
 const headers = [
   { title: 'Query', key: 'query', sortable: true },
   { title: 'Pinned products', key: 'pinnedProductIds', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, align: 'end' as const, width: 160 },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 

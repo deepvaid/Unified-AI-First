@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -59,11 +60,13 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
 
 // Activation first — SMB merchants activate before configuring advanced filters.
 const activeTab = ref('activation')
-const tabs = [
+// Importing a collection's rules from Shopify is for a Shopify store: a Maropost web store has no such tab.
+const onShopify = computed(() => useSalesChannelsStore().getChannel(links.accountId.value, links.channelId.value)?.provider === 'shopify')
+const tabs = computed(() => [
   { label: 'Activation', key: 'activation' },
-  { label: 'Shopify Filters', key: 'shopify' },
+  ...(onShopify.value ? [{ label: 'Shopify Filters', key: 'shopify' }] : []),
   { label: 'Filters & Sorting', key: 'sorting' },
-]
+])
 
 function addFilter() {
   draft.value.filters.push({ id: `cf${Date.now()}-${draft.value.filters.length}`, field: '', operator: 'equals', value: '' })

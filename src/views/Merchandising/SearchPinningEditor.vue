@@ -65,7 +65,11 @@ const queryMatches = computed(() => {
   const hits = store.ownData
     ? searchStore(q, catalogFor(useCommerceStore().products, store.activeChannelId), { ...store.searchRulesFor(store.activeChannelId), pins: [] })
         .products.flatMap((found) => store.merchProductList.find((p) => p.id === String(found.id)) ?? [])
-    : store.merchProductList.filter((p) => p.title.toLowerCase().includes(q))
+    // A sample store has no storefront search: a product is found by its name, category or tags, "lights" finding "light".
+    : store.merchProductList.filter((p) => {
+        const text = [p.title, p.category, ...p.tags].join(' ').toLowerCase()
+        return q.split(/\s+/).every((word) => text.includes(word.replace(/s$/, '')))
+      })
   return hits.length > 0 ? hits : store.merchProductList
 })
 
@@ -200,7 +204,7 @@ function performDelete() {
       <v-text-field
         v-model="query"
         aria-label="Search query"
-        placeholder="e.g. boots"
+        placeholder="e.g. sale"
         prepend-inner-icon="search"
         hide-details
         class="spin-query"

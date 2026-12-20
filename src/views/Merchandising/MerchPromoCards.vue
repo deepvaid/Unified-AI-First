@@ -191,7 +191,7 @@ defineExpose({ create: openCreate })
         <v-text-field
           v-model="form.title"
           label="Title *"
-          placeholder="e.g. Summer sale — up to 40% off"
+          placeholder="e.g. Sale: up to 40% off"
         />
       </MpFormGrid>
 
@@ -244,12 +244,12 @@ defineExpose({ create: openCreate })
             v-model="item.label"
             class="mp-form-grid__full"
             label="Image label *"
-            placeholder="e.g. Model in the summer dress"
+            placeholder="What the picture shows"
             hint="What the artwork shows, for screen readers"
             persistent-hint
           />
           <v-text-field v-model="item.imageUrl" label="Image URL" placeholder="https://…/promo.jpg" />
-          <v-text-field v-model="item.linkUrl" label="Link" placeholder="/collections/summer-sale" />
+          <v-text-field v-model="item.linkUrl" label="Link" placeholder="/collections/sale" />
           <v-text-field
             v-model.number="item.position"
             label="Position *"

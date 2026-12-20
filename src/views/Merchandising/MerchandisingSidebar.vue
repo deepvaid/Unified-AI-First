@@ -22,17 +22,26 @@ const switcherOptions = computed<MpSectionRailSwitchOption[]>(() =>
   })),
 )
 
-// Switch channels but stay on the same section; entity editors (rule/pin/engine)
-// fall back to the Overview since their record belongs to the old channel.
+// Switch channels but stay on the same section; an editor (rule, pin, engine, collection,
+// campaign) falls back to the Overview, since its record belongs to the old channel.
+const ENTITY_PARAMS = ['ruleId', 'pinId', 'engineId', 'collectionId', 'campaignId']
 function switchChannel(channelId: string) {
   if (channelId === props.channel.id) return
   const name = typeof route.name === 'string' ? route.name : ''
-  const isEntityRoute = 'ruleId' in route.params || 'engineId' in route.params
+  const isEntityRoute = ENTITY_PARAMS.some((param) => param in route.params)
   router.push({
     name: !name || isEntityRoute ? 'MerchandisingChannelOverview' : name,
-    params: { ...route.params, accountId: props.accountId, channelId },
+    params: isEntityRoute ? { accountId: props.accountId, channelId } : { ...route.params, accountId: props.accountId, channelId },
   })
 }
+
+// A Maropost web store's storefront is in this app, where its search rules and engines run;
+// a Shopify store's is on its own domain.
+const storefront = computed(() =>
+  props.channel.provider === 'maropost_store_builder'
+    ? { href: router.resolve({ name: 'StorefrontHome', params: { accountId: props.accountId, channelId: props.channel.id } }).href }
+    : { href: `https://${channelDomain(props.channel)}`, rel: 'noopener' },
+)
 </script>
 
 <template>
@@ -54,9 +63,8 @@ function switchChannel(channelId: string) {
         block
         class="text-none"
         prepend-icon="external-link"
-        :href="`https://${channelDomain(channel)}`"
+        v-bind="storefront"
         target="_blank"
-        rel="noopener"
       >
         View storefront
       </v-btn>
