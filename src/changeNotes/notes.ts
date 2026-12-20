@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-range-change-speed',
+    date: '2026-12-21',
+    title: 'Changing the dashboard’s date range no longer freezes the page',
+    body: 'Picking a new range used to hold the page for one to two seconds. The cards now take the range one at a time, the ones on screen first, so the page stays usable while the charts redraw. A chart also no longer goes blank when its card was resized before the range changed.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'annual-business-goals',
     date: '2026-12-20',
     title: 'Track the year’s revenue and profit goals',

@@ -3,6 +3,7 @@ import { computed, inject, provide, ref, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { CHART_PALETTE_OVERRIDE, WIDGET_THEME_OVERRIDES } from '@/plugins/chartPalette'
 import { useWidgetData } from '@/composables/useWidgetData'
+import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
 import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
@@ -74,7 +75,11 @@ const effectiveWidget = computed<DashboardWidget>(() => (
     : props.widget
 ))
 
-const { data } = useWidgetData(effectiveWidget, computed(() => props.filters))
+// A change of date range reaches the cards one at a time, the ones on screen first: all of them
+// recomputing and eight charts redrawing in one update held the page for about a second. The
+// card's labels follow the same value, so they never name a range its figures do not show yet.
+const filters = useStaggeredValue(() => props.filters, () => bodyEl.value)
+const { data } = useWidgetData(effectiveWidget, filters)
 const { size: bodySize } = useElementSize(bodyEl)
 
 const currentSize = computed<WidgetSize | null>(() => detectSize(props.widget.type, props.widget.layout.w, props.widget.layout.h))
@@ -99,13 +104,13 @@ const comparisonLabels: Record<DashboardFilterState['comparison'], string> = {
   previous_year: 'Compared to previous year',
   custom: 'Compared to custom range',
 }
-const comparisonContextLabel = computed(() => comparisonLabels[props.filters.comparison])
+const comparisonContextLabel = computed(() => comparisonLabels[filters.value.comparison])
 const kpiComparisonLabel = computed(() => {
-  if (props.filters.comparison === 'none') return ''
-  if (props.filters.comparison === 'previous_year') return 'vs previous year'
-  if (props.filters.comparison === 'custom') return 'vs custom range'
+  if (filters.value.comparison === 'none') return ''
+  if (filters.value.comparison === 'previous_year') return 'vs previous year'
+  if (filters.value.comparison === 'custom') return 'vs custom range'
 
-  const range = props.filters.rangePreset
+  const range = filters.value.rangePreset
   if (range === 'last_7_days') return 'vs prev 7d'
   if (range === 'last_30_days') return 'vs prev 30d'
   if (range === 'last_90_days') return 'vs prev 90d'
@@ -125,10 +130,10 @@ const widgetSubtitle = computed(() => {
   if (basis === 'all_time') return widget.metricId === 'marketing_top_campaigns' ? 'All time · by revenue' : 'All time'
 
   // Only a time series is grain-driven; KPIs, bars, tables and the dotted v2 widgets follow the range.
-  if (isKpiWidget.value || widget.type !== 'timeseries') return rangeLabels[props.filters.rangePreset]
+  if (isKpiWidget.value || widget.type !== 'timeseries') return rangeLabels[filters.value.rangePreset]
 
-  if (props.filters.comparison === 'none') return grainLabels[props.filters.grain]
-  return `${grainLabels[props.filters.grain]} - ${comparisonContextLabel.value.toLowerCase()}`
+  if (filters.value.comparison === 'none') return grainLabels[filters.value.grain]
+  return `${grainLabels[filters.value.grain]} - ${comparisonContextLabel.value.toLowerCase()}`
 })
 const isDataEmpty = computed(() => {
   if (data.value.kind === 'table') return data.value.rows.length === 0
