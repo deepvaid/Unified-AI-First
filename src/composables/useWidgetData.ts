@@ -1,4 +1,4 @@
-import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, isReactive, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useFoldersStore } from '@/stores/useFolders'
@@ -66,8 +66,19 @@ export interface DateWindow {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
-/** Order dates are date-only local keys ("2026-09-29") — see parseLocalDateKey. */
-const orderDate = (order: { date?: string }): Date => parseLocalDateKey(order.date)
+/**
+ * Order dates are date-only local keys ("2026-09-29") — see parseLocalDateKey. A year of orders
+ * shares 366 of them and every widget asks for each order's date, so a key is parsed once.
+ * The Date is shared: read it, never set it.
+ */
+const parsedDateKeys = new Map<string, Date>()
+const orderDate = (order: { date?: string }): Date => {
+  const key = order.date
+  if (!key) return parseLocalDateKey(key)
+  let date = parsedDateKeys.get(key)
+  if (!date) parsedDateKeys.set(key, (date = parseLocalDateKey(key)))
+  return date
+}
 
 function startOfDay(date: Date): Date {
   const next = new Date(date)
@@ -207,17 +218,45 @@ function buildTableData(columns: DashboardTableColumn[], rows: Array<Record<stri
   }
 }
 
+/**
+ * A store's orders cut to a period, kept while the list stays as it is. A dashboard's widgets all
+ * ask for the same cut, and with a year of orders on record each of them walking the whole list
+ * froze the page for a second or two on every change of range. Read the lists, never change them.
+ */
+type Slice = { current: unknown[]; previous: unknown[] }
+const sharedSlices = new WeakMap<object, Map<string, ComputedRef<Slice>>>()
+const SHARED_SLICES_KEPT = 8
+
+/** The records of the period and of the one before it, in the order they are held. */
 function sliceRecordsByWindow<T>(records: T[], dateGetter: (record: T) => Date, window: DateWindow): { current: T[]; previous: T[] } {
-  return {
-    current: records.filter((record) => {
-      const date = dateGetter(record)
-      return date >= window.currentStart && date <= window.currentEnd
-    }),
-    previous: records.filter((record) => {
-      const date = dateGetter(record)
-      return date >= window.previousStart && date <= window.previousEnd
-    }),
+  // Only a store's own list of orders is shared: it is the same object for every widget.
+  if (dateGetter !== orderDate || !isReactive(records)) return sliceOnce(records, dateGetter, window)
+  let byWindow = sharedSlices.get(records)
+  if (!byWindow) sharedSlices.set(records, (byWindow = new Map()))
+  const key = [window.currentStart, window.currentEnd, window.previousStart, window.previousEnd].map((date) => date.getTime()).join(':')
+  let slice = byWindow.get(key)
+  if (!slice) {
+    if (byWindow.size >= SHARED_SLICES_KEPT) byWindow.clear()
+    slice = computed(() => sliceOnce(records, dateGetter, window))
+    byWindow.set(key, slice)
   }
+  return slice.value as { current: T[]; previous: T[] }
+}
+
+/** One pass over the records (the two periods never overlap). */
+function sliceOnce<T>(records: T[], dateGetter: (record: T) => Date, window: DateWindow): { current: T[]; previous: T[] } {
+  const currentStart = window.currentStart.getTime()
+  const currentEnd = window.currentEnd.getTime()
+  const previousStart = window.previousStart.getTime()
+  const previousEnd = window.previousEnd.getTime()
+  const current: T[] = []
+  const previous: T[] = []
+  for (const record of records) {
+    const time = dateGetter(record).getTime()
+    if (time >= currentStart && time <= currentEnd) current.push(record)
+    else if (time >= previousStart && time <= previousEnd) previous.push(record)
+  }
+  return { current, previous }
 }
 
 function pickPreviousValue(filters: DashboardFilterState, current: number, previous: number): number {
@@ -269,17 +308,16 @@ function bucketDaily<T>(
 ): { cur: number[]; prev: number[] } {
   const cur = new Array<number>(window.days).fill(0)
   const prev = new Array<number>(window.days).fill(0)
-  records.forEach((record) => {
-    const date = dateGetter(record)
-    if (Number.isNaN(date.getTime())) return
-    if (date >= window.currentStart && date <= window.currentEnd) {
-      const index = Math.round((startOfDay(date).getTime() - window.currentStart.getTime()) / MS_PER_DAY)
-      if (index >= 0 && index < window.days) cur[index] = (cur[index] ?? 0) + valueGetter(record)
-    } else if (date >= window.previousStart && date <= window.previousEnd) {
-      const index = Math.round((startOfDay(date).getTime() - window.previousStart.getTime()) / MS_PER_DAY)
-      if (index >= 0 && index < window.days) prev[index] = (prev[index] ?? 0) + valueGetter(record)
+  // Only the records of the two periods are read (sliceRecordsByWindow shares a store's orders).
+  const ranges = sliceRecordsByWindow(records, dateGetter, window)
+  const fill = (into: number[], from: T[], start: number) => {
+    for (const record of from) {
+      const index = Math.round((startOfDay(dateGetter(record)).getTime() - start) / MS_PER_DAY)
+      if (index >= 0 && index < window.days) into[index] = (into[index] ?? 0) + valueGetter(record)
     }
-  })
+  }
+  fill(cur, ranges.current, window.currentStart.getTime())
+  fill(prev, ranges.previous, window.previousStart.getTime())
   if (isHourlyWindow(window)) {
     return { cur: spreadAcrossHours(cur[0] ?? 0), prev: spreadAcrossHours(prev[0] ?? 0) }
   }
@@ -1370,9 +1408,11 @@ export function useWidgetData(
         }
       }
       case 'commerce_revenue_goal': {
-        const year = new Date().getFullYear()
-        if (offset < 0 || offset + days > BUSINESS.historyDays || dateWindow.currentStart.getFullYear() !== year) {
-          return { kind: 'gauge', pct: 0, centerValue: '—', centerCaption: 'Choose dates in this year', footerStats: [] }
+        // A range is measured against its days' share of the year's target, so one that starts last
+        // year (Last 30 days, all through January) still has a goal. Only dates with no orders on
+        // record have nothing to show.
+        if (offset < 0 || offset + days > BUSINESS.historyDays) {
+          return { kind: 'gauge', pct: 0, centerValue: '—', centerCaption: 'Choose dates in the last year', footerStats: [] }
         }
         const revenue = financials().kpis.find(k => k.key === 'revenue')!.amount
         const period = filters.rangePreset === 'year_to_date' ? 'year'

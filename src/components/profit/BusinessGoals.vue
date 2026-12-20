@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { DEFAULT_GOALS, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
@@ -61,10 +63,10 @@ function save() {
     </div>
     <v-row dense>
       <v-col v-for="card in cards" :key="card.key" cols="12" md="6">
-        <v-card flat border rounded="lg" class="pa-4 h-100">
+        <v-card flat border rounded="lg" class="mp-card-inset h-100">
           <div class="d-flex align-center justify-space-between gap-2">
             <h3 class="text-body-2 font-weight-medium">{{ card.label }}</h3>
-            <v-chip size="small" variant="tonal" :color="['Behind', 'Missed'].includes(card.status) ? 'warning' : 'success'">{{ card.status }}</v-chip>
+            <MpStatusChip :status="card.status" />
           </div>
           <div class="d-flex align-baseline flex-wrap gap-2 mt-1">
             <strong class="text-h5 font-weight-bold">{{ money(card.actual) }}</strong>
@@ -90,16 +92,16 @@ function save() {
     </v-row>
     <p class="text-caption text-medium-emphasis mt-2">The marker shows expected progress through today. Forecasts use the average daily pace for this calendar period.</p>
     <MpDrawerWrapper v-model="open" title="Edit annual goals" subtitle="Set targets for this calendar year">
-      <form id="annual-goals" :inert="!open" class="pa-5" @submit.prevent="save">
-        <v-row>
-          <v-col v-for="metric in metrics" :key="metric.key" cols="12">
-            <v-text-field v-model="draft[metric.key]" :label="metric.label + ' goal'" prefix="$" inputmode="numeric" :error-messages="error(metric.key)" />
-          </v-col>
-        </v-row>
-        <p class="text-body-2 mt-5 mb-3">Net revenue excludes refunds and sales tax. Contribution profit is what remains after product costs, selling fees, shipping and marketing, before fixed costs and tax.</p>
-        <p class="text-body-2 text-medium-emphasis mb-3">Monthly and quarterly targets follow the number of days in each period. Changing goals leaves sales and costs unchanged. Goals are saved for this account in this browser.</p>
-        <v-btn variant="text" @click="fill(DEFAULT_GOALS)">Use demo targets</v-btn>
+      <form id="annual-goals" :inert="!open" @submit.prevent="save">
+        <MpFormGrid>
+          <v-text-field v-for="metric in metrics" :key="metric.key" v-model="draft[metric.key]" :label="metric.label + ' goal'" prefix="$" inputmode="numeric" :error-messages="error(metric.key)" />
+          <p class="text-body-2">Net revenue excludes refunds and sales tax. Contribution profit is what remains after product costs, selling fees, shipping and marketing, before fixed costs and tax.</p>
+          <p class="text-body-2 text-medium-emphasis">Monthly and quarterly targets follow the number of days in each period. Changing goals leaves sales and costs unchanged. Goals are saved for this account in this browser.</p>
+        </MpFormGrid>
       </form>
+      <template #footerStart>
+        <v-btn variant="text" @click="fill(DEFAULT_GOALS)">Use demo targets</v-btn>
+      </template>
       <template #footer>
         <v-btn variant="text" @click="open = false">Cancel</v-btn>
         <v-btn color="primary" form="annual-goals" type="submit" :disabled="!validGoals(next)">Save goals</v-btn>
@@ -112,6 +114,6 @@ function save() {
 .pace {
   position: absolute;
   inset-block: calc(-1 * var(--mp-space-4));
-  border-inline-start: thin solid rgb(var(--v-theme-on-surface));
+  border-inline-start: thin solid var(--on-surface);
 }
 </style>

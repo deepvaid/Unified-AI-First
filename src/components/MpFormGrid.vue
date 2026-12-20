@@ -85,8 +85,7 @@ defineSlots<{
    so a flush action already shares the field's centre line. The one offset left
    is the static top label: a labelled field reserves labelHeight + labelGap of
    headroom above its box, so the action beside it drops by the same amount to
-   stay on the input's centre. (`:has()` — first use in the repo; fine for this
-   modern-browser prototype.) Centring on the *row* instead would drift the
+   stay on the input's centre. Centring on the *row* instead would drift the
    moment an error message grew it. */
 .mp-form-grid > :deep(.mp-form-grid__trailing) > :last-child {
   justify-self: end;
@@ -94,8 +93,17 @@ defineSlots<{
   block-size: var(--mp-component-control-height);
 }
 
-.mp-form-grid > :deep(.mp-form-grid__trailing:has(.v-field--variant-outlined:not(.v-field--no-label))) > :last-child {
+/* Two rules, each `:has()` with one plain class in it, and not the one rule
+   `:has(.v-field--variant-outlined:not(.v-field--no-label))` this used to be. A `:not()` inside
+   `:has()` can be made true by any element at all, so the browser re-checked styles across the
+   whole page on every DOM insertion anywhere in the app: about 9 ms each on the dashboard, and
+   a chart measuring its axis labels inserts about twenty. */
+.mp-form-grid > :deep(.mp-form-grid__trailing:has(.v-field--variant-outlined)) > :last-child {
   margin-block-start: calc(var(--mp-component-field-labelHeight) + var(--mp-component-field-labelGap));
+}
+
+.mp-form-grid > :deep(.mp-form-grid__trailing:has(.v-field--no-label)) > :last-child {
+  margin-block-start: 0;
 }
 
 @media (max-width: $mp-layout-breakpointCompact) {

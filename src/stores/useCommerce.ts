@@ -36,8 +36,8 @@ import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
  * generated web orders, picked for the states their tickets talk about:
- * #10000 still cancellable, #10018 refunded, #10026 shipped with tracking,
- * #10021 completed with a return requested. Sofia, Liam and Emma are already
+ * order id 1 still cancellable, 19 refunded, 27 shipped with tracking,
+ * 22 completed with a return requested. Sofia, Liam and Emma are already
  * shoppers here, so their tickets match by email without an entry.
  */
 const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] = [
@@ -501,6 +501,8 @@ export interface OrderTender {
 
 /** Present only on orders taken at a register. */
 export interface OrderPosMeta {
+  /** Register time for the receipt and history. The order date stays a local calendar key. */
+  rungAt?: string
   locationId: string
   registerId: string
   staffId: string
@@ -792,6 +794,7 @@ function buildPosOrders(): Order[] {
     const at = new Date(now)
     at.setDate(at.getDate() - t.daysAgo)
     if (t.minute === undefined) at.setMinutes(at.getMinutes() - (i * 7 + 25))
+    else at.setHours(0, t.minute, 0, 0)
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -849,6 +852,7 @@ function buildPosOrders(): Order[] {
       channelType: 'offline_store' as const,
       channelId: 'pos-store',
       pos: {
+        rungAt: at.toISOString(),
         locationId: t.locationId,
         registerId: t.registerId,
         staffId: t.staffId,
@@ -1358,14 +1362,22 @@ export const useCommerceStore = defineStore('commerce', () => {
     lines?: Array<{ sku: string; name: string; qty: number; price: number }>
   }): Order {
     const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_ORDER_ID_BASE - 1) + 1
+    // Register orders are session-local, but their inventory movements survive a reload.
+    // Never reuse a receipt number already referenced by a movement or another sale.
+    let receipt = 12100 + posOrders.value.length
+    for (const entry of [...stock.stockHistory.value, ...posOrders.value]) {
+      const reference = 'orderNumber' in entry ? entry.orderNumber : entry.reference
+      if (reference && /^POS-\d+$/.test(reference)) receipt = Math.max(receipt, Number(reference.slice(4)) + 1)
+    }
     const name = payload.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
-    const date = new Date().toISOString().split('T')[0]!
+    const rungAt = new Date()
+    const date = localDateKey(rungAt)
     const subtotal = (payload.total / 1.1).toFixed(2)
 
     const order: Order = {
       id: nextId,
-      orderNumber: `POS-${12100 + posOrders.value.length}`,
+      orderNumber: `POS-${receipt}`,
       customer: { name, email: '—', avatar: initials },
       city: '—',
       itemCount: payload.itemCount,
@@ -1408,6 +1420,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       channelType: 'offline_store',
       channelId: 'pos-store',
       pos: {
+        rungAt: rungAt.toISOString(),
         locationId: payload.locationId,
         registerId: payload.registerId,
         staffId: payload.staffId,
@@ -1432,7 +1445,7 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   function refundPosOrder(id: number): void {
     const order = getOrderById(id)
-    if (!order || order.status === 'Refunded') return
+    if (!order?.pos || order.status !== 'Completed' || order.paymentStatus !== 'Paid') return
     order.status = 'Refunded'
     order.paymentStatus = 'Refunded'
     order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
@@ -1441,18 +1454,17 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   function voidPosOrder(id: number): void {
     const order = getOrderById(id)
-    if (!order || order.status === 'Cancelled' || order.status === 'Refunded') return
-    if (order.pos) {
-      const { locationId, staffId } = order.pos
-      for (const [sku, qty] of posDeductions.get(id) ?? []) {
-        const current = stock.inventoryById.value.get(sku)?.stockByLocation[locationId] ?? 0
-        stock.adjustStock(sku, current + qty, locationId, staffId, 'Register void', order.orderNumber)
-      }
-      posDeductions.delete(id)
+    if (!order?.pos || order.status === 'Cancelled' || order.status === 'Refunded' || order.paymentStatus === 'Refunded') return
+    const { locationId, staffId } = order.pos
+    for (const [sku, qty] of posDeductions.get(id) ?? []) {
+      const current = stock.inventoryById.value.get(sku)?.stockByLocation[locationId] ?? 0
+      stock.adjustStock(sku, current + qty, locationId, staffId, 'Register void', order.orderNumber)
     }
+    posDeductions.delete(id)
     order.status = 'Cancelled'
     order.paymentStatus = 'Voided'
     order.fulfillmentStatus = 'Cancelled'
+    order.lineItems.forEach(line => { line.status = 'Cancelled' })
     order.total = '0.00'
     logOrderEvent(order, 'Sale voided at the register')
   }
@@ -1484,6 +1496,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   function cancelOrder(id: number): void {
     const order = getOrderById(id)
     if (!order || order.status === 'Cancelled') return
+    if (order.pos) return voidPosOrder(id)
     order.status = 'Cancelled'
     order.fulfillmentStatus = 'Cancelled'
     order.lineItems.forEach((li) => { li.status = 'Cancelled' })

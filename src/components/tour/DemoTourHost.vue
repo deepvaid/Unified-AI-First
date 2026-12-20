@@ -81,7 +81,8 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
   }
 }
 
-body:has(.trade-bulk.is-visible) .demo-tour-host {
+/* A page's bulk bar takes the foot of the window while rows are selected: the card moves up. */
+body:has(.mp-floating-bulk-bar.is-visible) .demo-tour-host {
   inset-block: var(--mp-space-12) auto;
 }
 </style>

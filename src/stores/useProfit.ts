@@ -249,7 +249,8 @@ export const useProfitStore = defineStore('profit', () => {
         current, days, daysInMonth: days, label: label(current), previousLabel: label(previous), previousMonth: '',
         compared: previous.to <= BUSINESS.historyDays ? { current, previous } : null,
       }
-      const view = buildOwnerView(rows, inventory, costs, today, period)
+      // The line under each figure covers the range itself once it is longer than the usual 30 days.
+      const view = buildOwnerView(rows, inventory, costs, today, period, Math.max(days, WINDOW_DAYS))
       if (cache.size >= 12) cache.clear()
       cache.set(key, view)
       return view

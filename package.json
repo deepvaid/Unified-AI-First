@@ -21,6 +21,7 @@
     "test:segments": "node --experimental-strip-types --test 'tests/segments/*.test.ts'",
     "test:catalog": "node --experimental-strip-types --test 'tests/davinci-catalog/*.test.ts'",
     "test:commerce": "node --experimental-strip-types --test 'tests/commerce/*.test.ts'",
+    "test:dashboards": "node --experimental-strip-types --test 'tests/dashboards/*.test.ts'",
     "test:pos": "node --experimental-strip-types --test 'tests/pos/*.test.ts'",
     "test:chatbot": "node --experimental-strip-types --test 'tests/chatbot/*.test.ts'",
     "test:service": "node --experimental-strip-types --test 'tests/service/*.test.ts'",

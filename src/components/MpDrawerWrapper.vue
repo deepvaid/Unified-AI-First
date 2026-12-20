@@ -48,6 +48,19 @@ const panel = ref<HTMLElement | null>(null)
 // Focus-in on open, restore on close, Tab cycling, Escape → guarded close path.
 const { onKeydown } = useFocusTrap(panel, () => model.value, { onEscape: requestClose })
 
+// A picker handles Escape itself. Remember its state before Vuetify collapses
+// the menu, since aria-expanded can already be false when the event bubbles.
+const pickerEscapes = new WeakSet<KeyboardEvent>()
+function rememberPickerEscape(event: KeyboardEvent) {
+  if (event.target instanceof Element && event.target.closest('[role="combobox"][aria-expanded="true"]')) {
+    pickerEscapes.add(event)
+  }
+}
+
+function onDrawerKeydown(event: KeyboardEvent) {
+  if (!pickerEscapes.has(event)) onKeydown(event)
+}
+
 const body = ref<HTMLElement | null>(null)
 const { atTop, atBottom } = useScrollEdges(body)
 </script>
@@ -70,7 +83,8 @@ const { atTop, atBottom } = useScrollEdges(body)
       aria-modal="true"
       :aria-labelledby="titleId"
       :aria-describedby="bodyId"
-      @keydown="onKeydown"
+      @keydown.esc.capture="rememberPickerEscape"
+      @keydown="onDrawerKeydown"
     >
       <div ref="panel" tabindex="-1" class="mp-drawer-wrapper__panel d-flex flex-column h-100">
       <div class="mp-drawer-wrapper__header" :class="{ 'mp-drawer-wrapper__header--stuck': !atTop }">

@@ -174,3 +174,31 @@ test('undoing scanner input restores blanks and explicit zeros, and protects lat
   assert.equal(typeof scan([line, { ...line }], line.sku), 'string')
   assert.equal(line.counted, 3)
 })
+
+test('Commerce cancellation reverses a register deduction once and receipt references survive reload', async () => {
+  memory.clear()
+  const store = load()
+  const payload = { locationId: location, registerId: 'reg-bondi-1', staffId: 'Cashier',
+    total: 249, tender: 'cash' as const, itemCount: 1, lines: [{ sku: 'BAG-LTH-BLK', name: 'Tote', qty: 1, price: 249 }] }
+  const first = store.addPosOrder(payload)
+  assert.ok(first.pos?.rungAt)
+  assert.equal(store.inventoryById.get(sku)!.stockByLocation[location], 1)
+  store.cancelOrders([first.id])
+  store.cancelOrder(first.id)
+  store.refundPosOrder(first.id)
+  assert.equal(first.paymentStatus, 'Voided')
+  assert.equal(first.lineItems[0]!.status, 'Cancelled')
+  assert.equal(store.inventoryById.get(sku)!.stockByLocation[location], 2)
+  assert.equal(store.stockHistory.length, 2)
+  await nextTick()
+
+  const restored = load()
+  const next = restored.addPosOrder(payload)
+  assert.notEqual(next.orderNumber, first.orderNumber)
+  assert.equal(restored.stockHistory[0]!.reference, next.orderNumber)
+  restored.refundPosOrder(next.id)
+  restored.refundPosOrder(next.id)
+  restored.cancelOrder(next.id)
+  assert.equal(next.paymentStatus, 'Refunded')
+  assert.equal(next.timeline.filter(event => event.text.startsWith('Refund of')).length, 1)
+})
