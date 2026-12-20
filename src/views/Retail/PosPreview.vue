@@ -425,8 +425,8 @@ watch(productsGroups, (groups) => {
   }
 })
 
-// Deterministic per-location stock — the shared inventory store uses a
-// different SKU keyspace, so the register mocks quantities (stable per reload).
+// What the store has on hand: the shared stock ledger's balance for the SKU at this location
+// (src/stores/stockLedger.ts), so a sale, a void and a posted stocktake all show here.
 function stockAt(sku: string, locationId: string): number {
   return commerce.inventoryById.get('pos-' + sku)?.stockByLocation[locationId] ?? 0
 }

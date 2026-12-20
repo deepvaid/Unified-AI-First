@@ -274,11 +274,15 @@ function routeMatches(target: string): boolean {
     if (route.path !== targetPath) return false
     return [...new URLSearchParams(targetQuery)].every(([key, value]) => route.query[key] === value)
   }
-  if (route.path === target) return true
+  const allRoutes = navGroups.value.flatMap(collectGroupRoutes)
+  if (route.path === target) {
+    // A page that is also in the menu as one of its views (Inventory, and Stocktakes at
+    // `?view=stocktakes`) is not lit while that view's own item is.
+    return !allRoutes.some((r) => r.startsWith(`${target}?`) && routeMatches(r))
+  }
   if (!route.path.startsWith(`${target}/`)) return false
   // Don't light up a parent hub (e.g. /merchandising) when a more specific
   // sibling route (e.g. /merchandising/collections) matches the current path.
-  const allRoutes = navGroups.value.flatMap(collectGroupRoutes)
   return !allRoutes.some((r) =>
     r !== target
     && r.length > target.length

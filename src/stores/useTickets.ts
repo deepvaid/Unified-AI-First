@@ -237,12 +237,12 @@ export const useTicketsStore = defineStore('tickets', () => {
       id: 1524, subject: 'Need help cancelling my order', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Low', channel: 'Email', assignee: 'Chris Parker', createdAt: '2026-08-31T08:25:00Z',
       body: 'need help to cancel order',
-      linkedOrderId: 1, // #10000 — still processing, so it can be cancelled
+      linkedOrderId: 1, // still processing, so it can be cancelled
     }),
     seedTicket({
       id: 1523, subject: 'Where is my refund?', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Medium', channel: 'Email', type: 'Payment', assignee: 'Chris Parker', tags: ['Refund'],
-      linkedOrderId: 19, // #10018 — already refunded
+      linkedOrderId: 19, // already refunded
       createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
       replies: [
         { author: 'Chris Parker', body: 'Hi Rohan — your refund was issued today and should appear within 3–5 business days.' },
@@ -277,7 +277,7 @@ export const useTicketsStore = defineStore('tickets', () => {
     seedTicket({
       id: 1517, subject: 'Request regarding refund of product', customer: 'Laura Anderson', email: 'laura.anderson@example.com',
       status: 'New', priority: 'Medium', channel: 'Email', type: 'Payment', tags: ['Refund'],
-      linkedOrderId: 22, // #10021 — completed, return requested
+      linkedOrderId: 22, // completed, return requested
       createdAt: '2026-08-28T11:20:00Z', body: 'Request Regarding Refund Of Product — description attached.',
     }),
     seedTicket({
@@ -310,7 +310,7 @@ export const useTicketsStore = defineStore('tickets', () => {
       status: 'Closed', priority: 'Low', channel: 'Webstore', type: 'Customer Request', assignee: 'Chris Parker', tags: ['Order Issue'],
       createdAt: '2026-05-21T10:00:00Z', body: 'I\'d like to exchange my helmet for a size M.',
       replies: [{ author: 'Chris Parker', body: 'Exchange label sent — drop the parcel at any post office and the M ships on receipt.' }],
-      linkedOrderId: 2, // #10001
+      linkedOrderId: 2,
     }),
     seedTicket({
       id: 1511, subject: 'Billing charged twice this month', customer: 'Liam Martinez', email: 'liam.martinez@email.com',

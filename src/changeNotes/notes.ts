@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'annual-business-goals',
+    date: '2026-12-20',
+    title: 'Track the year’s revenue and profit goals',
+    body: 'The dashboard and Analytics › Profit now open on Business goals: net revenue and contribution profit against the year’s targets, with a forecast and what is needed per day. Switch to the quarter or month, or choose Edit goals to set your own targets. The shop’s orders now go back a full year, so Year to date has real figures behind it.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
     id: 'location-stocktakes',
     date: '2026-12-20',
     title: 'Count inventory and review stock differences',

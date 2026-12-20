@@ -36,8 +36,8 @@ import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
  * generated web orders, picked for the states their tickets talk about:
- * #10000 still cancellable, #10018 refunded, #10026 shipped with tracking,
- * #10021 completed with a return requested. Sofia, Liam and Emma are already
+ * order id 1 still cancellable, 19 refunded, 27 shipped with tracking,
+ * 22 completed with a return requested. Sofia, Liam and Emma are already
  * shoppers here, so their tickets match by email without an entry.
  */
 const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] = [

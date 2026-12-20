@@ -78,7 +78,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           if (!v.manageInventory) continue
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? 'Oxford Warehouse', split)
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split)
         }
       } else {
         const i = Math.abs(p.id - 1000)

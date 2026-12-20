@@ -68,7 +68,9 @@ const locationOptions = computed(() => {
   return list
 })
 const locationName = (id: string) => retail.locationName(id)
-const movements = computed(() => store.stockHistory.map(m => ({ ...m, location: locationName(m.location), change: m.after - m.before })))
+// A register sale is recorded under its staff id; a movement shows the person's name
+// (staffName gives back anything that is not a staff id as it is).
+const movements = computed(() => store.stockHistory.map(m => ({ ...m, actor: retail.staffName(m.actor), location: locationName(m.location), change: m.after - m.before })))
 const matchingMovements = computed(() => filterStockRows(movements.value, search.value,
   m => [m.sku, m.location, m.reason, m.reference, m.actor, m.before, m.after, m.change, stockDate(m.at)]))
 const matchingImports = computed(() => filterStockRows(store.inventoryImports, search.value,
@@ -280,9 +282,10 @@ function exportInventory() {
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
       </template>
+      <template #tabs>
+        <MpFilterTabs :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
+      </template>
     </MpPageHeader>
-
-    <MpFilterTabs v-if="!inCount" :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
 
     <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
@@ -434,7 +437,7 @@ function exportInventory() {
         <template #item.at="{ item }">{{ stockDate(item.at) }}</template>
         <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>
         <template #item.reference="{ item }">
-          <router-link v-if="item.reference?.startsWith('ST-')" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
+          <router-link v-if="item.reference?.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
           <span v-else>{{ item.reference || '—' }}</span>
         </template>
         <template #no-data><MpEmptyState icon="history" :title="search ? 'No matching movements' : 'No movements yet'"
