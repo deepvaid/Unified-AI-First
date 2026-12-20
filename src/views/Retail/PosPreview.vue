@@ -1379,7 +1379,7 @@ function timeLabel(iso: string): string {
 const historyGroups = computed<{ label: string; txns: Order[] }[]>(() => {
   const groups: { label: string; txns: Order[] }[] = []
   for (const t of historyTxns.value) {
-    const label = dayLabel(t.date)
+    const label = dayLabel(t.pos?.rungAt ?? t.date)
     const last = groups[groups.length - 1]
     if (last && last.label === label) last.txns.push(t)
     else groups.push({ label, txns: [t] })
@@ -2064,7 +2064,7 @@ const apkQrUrl = computed(() =>
                     >
                       <div>
                         <div class="pos-history-row__id">{{ txn.orderNumber }}</div>
-                        <div class="pos-history-row__meta">{{ dayLabel(txn.date) }} · {{ txn.itemCount }} item{{ txn.itemCount !== 1 ? 's' : '' }}</div>
+                        <div class="pos-history-row__meta">{{ dayLabel(txn.pos?.rungAt ?? txn.date) }} · {{ txn.itemCount }} item{{ txn.itemCount !== 1 ? 's' : '' }}</div>
                       </div>
                       <div class="pos-history-row__total" :class="parseFloat(txn.total) < 0 ? 'pos-history-row__total--neg' : ''">
                         {{ fmt(parseFloat(txn.total)) }}
@@ -2111,7 +2111,7 @@ const apkQrUrl = computed(() =>
                     <div>
                       <div class="pos-history-row__id">{{ txn.orderNumber }}</div>
                       <div class="pos-history-row__meta">
-                        {{ timeLabel(txn.date) }}<template v-if="txn.customer.name !== 'Walk-in customer'"> · {{ txn.customer.name }}</template> · {{ txn.itemCount }} item{{ txn.itemCount !== 1 ? 's' : '' }} · {{ txn.paymentMethod }}
+                        {{ timeLabel(txn.pos?.rungAt ?? txn.date) }}<template v-if="txn.customer.name !== 'Walk-in customer'"> · {{ txn.customer.name }}</template> · {{ txn.itemCount }} item{{ txn.itemCount !== 1 ? 's' : '' }} · {{ txn.paymentMethod }}
                       </div>
                     </div>
                     <div class="pos-history-row__right">
@@ -2989,7 +2989,7 @@ const apkQrUrl = computed(() =>
 
             <div v-if="detailTxn" class="pos-txn-sheet">
               <div class="pos-txn-sheet__meta">
-                <div class="pos-txn-sheet__meta-row"><span>Date</span><span>{{ dayLabel(detailTxn.date) }} · {{ timeLabel(detailTxn.date) }}</span></div>
+                <div class="pos-txn-sheet__meta-row"><span>Date</span><span>{{ dayLabel(detailTxn.pos?.rungAt ?? detailTxn.date) }} · {{ timeLabel(detailTxn.pos?.rungAt ?? detailTxn.date) }}</span></div>
                 <div class="pos-txn-sheet__meta-row"><span>Staff</span><span>{{ store.staffName(detailTxn.pos?.staffId ?? '') }}</span></div>
                 <div class="pos-txn-sheet__meta-row"><span>Register</span><span>{{ store.registerName(detailTxn.pos?.registerId ?? '') }}</span></div>
                 <div class="pos-txn-sheet__meta-row"><span>Customer</span><span>{{ detailTxn.customer.name }}</span></div>
@@ -3017,7 +3017,7 @@ const apkQrUrl = computed(() =>
                 <PosButton variant="secondary" size="lg" icon="printer" @click="printDetailReceipt">Print</PosButton>
                 <PosButton variant="secondary" size="lg" icon="mail" @click="emailDetailReceipt">Email</PosButton>
                 <PosButton
-                  v-if="detailTxn.status === 'completed'"
+                  v-if="detailTxn.status === 'Completed' && detailTxn.paymentStatus === 'Paid'"
                   variant="secondary"
                   size="lg"
                   tone="danger"
