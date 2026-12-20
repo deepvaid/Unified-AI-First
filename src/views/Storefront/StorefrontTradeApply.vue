@@ -7,6 +7,7 @@ import type { OptionalTradeField, TradeDocumentKind } from '@/b2b/settings'
 import { localDateKey } from '@/maropay/model'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeReplay } from '@/stores/useTradeReplay'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontFileField from './StorefrontFileField.vue'
 import { STOREFRONT } from './storefrontContext'
@@ -36,7 +37,7 @@ const signedIn = computed(() => shopper.emailFor(channelId.value))
 
 const blankAddress = (): TradeAddress => ({ line1: '', city: '', region: '', postalCode: '', country: places.value.countries[0] ?? '' })
 
-const form = reactive({
+const blankForm = () => ({
   applicant: { email: '', firstName: '', lastName: '', phone: '' },
   business: { legalName: '', tradingName: '', type: '' as BusinessType | '', industry: '', website: '', taxId: '' },
   address: blankAddress(),
@@ -49,6 +50,7 @@ const form = reactive({
   termsAccepted: false,
   marketingConsent: false,
 })
+const form = reactive(blankForm())
 /** The documents the store asks for, and the file chosen for each so far. */
 const documentKinds = computed(() => documentsAsked(settings.value))
 const documents = reactive<Partial<Record<TradeDocumentKind, ApplicationDocument>>>({})
@@ -186,6 +188,31 @@ async function send(): Promise<void> {
   await nextTick()
   codeInput.value?.focus()
 }
+
+// The same route serves all three form stops. Exercise the real validation
+// without submitting a sample application or accepting terms outside the replay.
+const replay = useTradeReplay()
+watch(() => replay.reviewStage, async stage => {
+  if (!sample || sample.channelId !== channelId.value) return
+  if (!replay.draft) {
+    if (!stage) {
+      editDetails()
+      sent.value = null
+      attempted.value = false
+      Object.assign(form, blankForm())
+      for (const kind of Object.keys(documents)) delete documents[kind as TradeDocumentKind]
+    }
+    return
+  }
+  editDetails()
+  sent.value = null
+  attempted.value = false
+  form.termsAccepted = stage === 'verify'
+  await nextTick()
+  if (stage !== replay.reviewStage) return
+  if (stage === 'validation' || stage === 'verify') await send()
+  else root.value?.scrollIntoView()
+}, { immediate: true, flush: 'post' })
 
 async function confirmEmail() {
   if (submitting.value || !verifying.value || sent.value) return

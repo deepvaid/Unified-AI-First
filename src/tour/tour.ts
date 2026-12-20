@@ -25,8 +25,6 @@ export interface TourPlace {
  */
 export type TourSetup =
   | 'companyAdmin' | 'shopBuyer' | 'shopCheckout'
-  /** The buyer the tour signed in is signed out again, so the application form shows. */
-  | 'signOutTourBuyer'
   /** The visitor is an approved trade buyer on the store; the card says who only when the tour signed them in. */
   | 'signInBuyer'
   /** The same, and the card always says who: the step that first shows trade prices. */
@@ -45,8 +43,6 @@ export type TourSetup =
 /** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
 export type TourResolver =
   | 'companyInvoice'
-  /** The application the visitor sent from this tab, else the first one still waiting. */
-  | 'tradeApplication'
   /** The first product the store sells. */
   | 'firstProduct'
   /** The newest order an approved trade buyer placed on the store. */
@@ -79,10 +75,73 @@ export interface Tour {
   closing: { title: string; body: string }
 }
 
+const tradeReview: readonly TourStep[] = [
+  {
+    id: 'apply', review: 'apply', side: 'Storefront', title: 'Apply for trade',
+    body: 'Review Nina’s business details, tax ID and resale certificate for Northside. This practice application stays in this tab. Next fills in any skipped steps.',
+    to: { name: 'StorefrontTradeApply' },
+  },
+  {
+    id: 'validation', review: 'validation', side: 'Storefront', title: 'Check the form',
+    body: 'Send application flags the missing agreement. Accept the trade terms and send again. Nothing reaches the merchant until Nina verifies her email.',
+    to: { name: 'StorefrontTradeApply' },
+  },
+  {
+    id: 'verify', review: 'verify', side: 'Storefront', title: 'Verify the email',
+    body: 'Enter any six digits and choose Verify and submit. The demo sends no email. Edit application lets Nina correct her details first.',
+    to: { name: 'StorefrontTradeApply' },
+  },
+  {
+    id: 'pending', review: 'pending', side: 'Storefront', title: 'Check application status',
+    body: 'Verification puts the application in the queue. Nina can return from her account to check progress or withdraw while the merchant reviews it.',
+    to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+  },
+  {
+    id: 'queue', review: 'queue', side: 'Admin', title: 'Find Northside',
+    body: 'The Trade Applications badge counts pending requests. Filter by store, check the age and select two pending rows for bulk actions. Clear the selection and find Northside.',
+    to: { name: 'WholesaleApplications' },
+  },
+  {
+    id: 'ask', review: 'ask', side: 'Admin', title: 'Request info',
+    body: 'Review the resale certificate. Choose Request info and ask which two shops will order through this account. Send the question to Nina.',
+    to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
+  },
+  {
+    id: 'reply', review: 'reply', side: 'Storefront', title: 'Reply to the merchant',
+    body: 'Read the question and reply with Dublin and Westerville. Attach a document if needed. The same application returns to Pending.',
+    to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+  },
+  {
+    id: 'returned', review: 'returned', side: 'Admin', title: 'Check the reply',
+    body: 'Northside is back in Pending with its original number, TA-4004. Open it to check the reply and documents before deciding.',
+    to: { name: 'WholesaleApplications' },
+  },
+  {
+    id: 'decision', review: 'decision', side: 'Admin', title: 'Approve Northside',
+    body: 'Read Nina’s reply. Choose Approve, create a company for Northside, keep Wholesale pricing and confirm. Nina becomes the company admin.',
+    to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
+  },
+  {
+    id: 'approval', review: 'approval', side: 'Storefront', title: 'See the approval',
+    body: 'Nina can now shop at trade prices. Her account links to Quick order and company management. Next, see a separate example of a rejection.',
+    to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
+  },
+  {
+    id: 'reject', review: 'reject', side: 'Admin', title: 'Decline another request',
+    body: 'Greg applied for Bargain Bay Parts. Choose Reject and give a reason. Keep the reason private and write a short message for Greg.',
+    to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4005' } },
+  },
+  {
+    id: 'rejected', review: 'rejected', side: 'Storefront', title: 'Read the decision',
+    body: 'Greg sees the rejection and any shared message. Internal notes stay private. He can see when he can apply again.',
+    to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4005' } },
+  },
+]
+
 export const B2B_TOUR: Tour = {
   id: 'b2b',
   name: 'B2B tour',
-  pitch: 'Seven short steps: a business applies for a trade account, your team approves it, and it orders at its own prices.',
+  pitch: 'Follow Nina through trade verification and merchant review, then try Quick order and checkout as an approved buyer.',
   channelId: 'torqline-demo',
   steps: [
     {
@@ -92,27 +151,12 @@ export const B2B_TOUR: Tour = {
       body: 'Torqline sells parts to drivers at the prices you see. Repair shops and fleets buy here too, at their own prices. The footer has the way in: Trade accounts.',
       to: { name: 'StorefrontHome' },
     },
-    {
-      id: 'apply',
-      side: 'Storefront',
-      title: 'A business applies',
-      body: 'Who they are, their tax ID and where to ship. Send the form and verify with any six digits. Or go on to a sample application.',
-      to: { name: 'StorefrontTradeApply' },
-      setup: 'signOutTourBuyer',
-    },
-    {
-      id: 'review',
-      side: 'Admin',
-      title: 'Your team approves it',
-      body: 'Every application lands here. Approving puts the business in a customer group, and that group’s price list sets what it pays: 25% less on this store.',
-      to: { name: 'WholesaleApplications' },
-      resolve: 'tradeApplication',
-    },
+    ...tradeReview,
     {
       id: 'prices',
       side: 'Storefront',
       title: 'Trade prices on every page',
-      body: 'Back on the store, signed in as an approved account. Each part shows the trade price beside the usual one, in lists, search and the cart.',
+      body: 'Now shop as an approved buyer. The Wholesale price list charges 25% less than retail. Compare both prices before ordering.',
       to: { name: 'StorefrontHome' },
       setup: 'signInBuyerSaying',
       resolve: 'firstProduct',
@@ -121,7 +165,7 @@ export const B2B_TOUR: Tour = {
       id: 'quick-order',
       side: 'Storefront',
       title: 'A whole order on one page',
-      body: 'Quick order lists every part number. Type one to find its row, type quantities, and add the lot. Trade orders start at $300.',
+      body: 'Quick order lists every part number. Enter quantities and use Add to cart in the sticky bar. Trade orders start at $300.',
       to: { name: 'StorefrontQuickOrder' },
       setup: 'signInBuyer',
     },
@@ -313,123 +357,74 @@ export const COMPANY_TOUR: Tour = {
   pitch: 'Follow Nina from a trade application to company approval, then order as Sam and record an invoice payment as the merchant.',
   channelId: 'torqline-demo',
   steps: [
+    ...tradeReview,
     {
-      id: 'apply', review: 'apply', side: 'Storefront', title: 'Nina · Apply for trade',
-      body: 'Try Send application before accepting the terms. Fix the error, send again and enter any six digits. This sample review stays in this tab. Next fills in skipped steps.',
-      to: { name: 'StorefrontTradeApply' },
-    },
-    {
-      id: 'pending', review: 'pending', side: 'Storefront', title: 'Nina · Check application status',
-      body: 'Verification puts the application in the queue. Nina can return from her account to check progress or withdraw while the merchant reviews it.',
-      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
-    },
-    {
-      id: 'queue', review: 'queue', side: 'Admin', title: 'Merchant · Find Northside',
-      body: 'Open Pending and check the count, store filter and age. Select two rows to inspect bulk actions. Clear the selection and find Northside Tire & Brake.',
-      to: { name: 'WholesaleApplications' },
-    },
-    {
-      id: 'ask', review: 'ask', side: 'Admin', title: 'Merchant · Request info',
-      body: 'Review the resale certificate. Choose Request info and ask which two shops will order through this account. Send the question to Nina.',
-      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
-    },
-    {
-      id: 'reply', review: 'reply', side: 'Storefront', title: 'Nina · Reply to the merchant',
-      body: 'Read the question and reply with Dublin and Westerville. Attach a document if needed. The same application returns to Pending.',
-      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
-    },
-    {
-      id: 'returned', review: 'returned', side: 'Admin', title: 'Merchant · Check the reply',
-      body: 'Northside is back in Pending with its original number, TA-4004. Open it to check the reply and documents before deciding.',
-      to: { name: 'WholesaleApplications' },
-    },
-    {
-      id: 'decision', review: 'decision', side: 'Admin', title: 'Merchant · Approve Northside',
-      body: 'Read Nina’s reply. Choose Approve, create a company for Northside, keep Wholesale pricing and confirm. Nina becomes the company admin.',
-      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
-    },
-    {
-      id: 'approval', review: 'approval', side: 'Storefront', title: 'Nina · See the approval',
-      body: 'Nina can now shop at trade prices. Her account links to Quick order and company management. Next, see a separate example of a rejection.',
-      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
-    },
-    {
-      id: 'reject', review: 'reject', side: 'Admin', title: 'Merchant · Decline another request',
-      body: 'Greg applied for Bargain Bay Parts. Choose Reject and give a reason. Keep the reason private and write a short message for Greg.',
-      to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4005' } },
-    },
-    {
-      id: 'rejected', review: 'rejected', side: 'Storefront', title: 'Greg · Read the decision',
-      body: 'Greg sees the rejection and any shared message. Internal notes stay private. Next returns to Northside a few weeks later, with its shops and order history.',
-      to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4005' } },
-    },
-    {
-      id: 'people', side: 'Admin', title: 'Merchant · Manage Northside',
+      id: 'people', side: 'Admin', title: 'Manage Northside',
       body: 'Users shows the company admin and buyers. Add user grants immediate access. Only the merchant can appoint a replacement or revoke access and appoint later.',
       to: parent,
     },
     {
-      id: 'shops', side: 'Admin', title: 'Merchant · Add a location',
+      id: 'shops', side: 'Admin', title: 'Add a location',
       body: 'Try Add sub-company. Enter a shop name and address. The tax ID is editable. Each shop starts with the parent’s group and terms, and needs its own credit limit.',
       to: parent,
     },
     {
-      id: 'terms', side: 'Admin', title: 'Merchant · Set Dublin’s credit',
+      id: 'terms', side: 'Admin', title: 'Set Dublin’s credit',
       body: 'Under Credit and payment terms, choose Edit. Try a $400 limit and Net 30 to show a shortfall later. Choose $5,000 for an uninterrupted checkout.',
       to: dublin,
     },
     {
-      id: 'admin', side: 'Storefront', title: 'Buyer admin · Your account',
+      id: 'admin', side: 'Storefront', title: 'Your account',
       body: 'The company admin can switch between My orders and Company orders. Company opens users and balances for every Northside location.',
       to: { name: 'StorefrontAccount' }, setup: 'companyAdmin',
     },
     {
-      id: 'invite', side: 'Storefront', title: 'Buyer admin · Add Sam to Dublin',
+      id: 'invite', side: 'Storefront', title: 'Add Sam to Dublin',
       body: 'Choose Add user. Enter Sam Patel, sam.patel@example.com and Northside Dublin. Save to give Sam trade access now. If you skip this, Luis is the sample buyer.',
       to: { name: 'StorefrontCompany' }, setup: 'companyAdmin',
     },
     {
-      id: 'buyer', side: 'Storefront', title: 'Buyer · Order at trade prices',
-      body: 'Enter 10 beside the first front brake pads and add them to the cart. At $48.74 each, this clears the $300 minimum. An empty cart gets a sample on the next step.',
+      id: 'buyer', side: 'Storefront', title: 'Order at trade prices',
+      body: 'Enter 10 beside the first front brake pads and select Add to cart in the sticky bar. At $48.74 each, this clears the $300 minimum. An empty cart gets a sample on the next step.',
       to: { name: 'StorefrontQuickOrder' }, setup: 'shopBuyer',
     },
     {
-      id: 'limit', side: 'Storefront', title: 'Buyer · Check available credit',
+      id: 'limit', side: 'Storefront', title: 'Check available credit',
       body: 'Scroll to Payment. A $487.40 cart exceeds $400 by $87.40. Pay on account is disabled when short. Card and bank transfer remain available. Wait to place the order.',
       to: { name: 'StorefrontCheckout' }, setup: 'shopCheckout',
     },
     {
-      id: 'increase', side: 'Admin', title: 'Merchant · Confirm Dublin’s limit',
+      id: 'increase', side: 'Admin', title: 'Confirm Dublin’s limit',
       body: 'Edit Credit and payment terms. Set Dublin to $5,000 and Net 30, then save. The other locations keep their own balances.',
       to: dublin,
     },
     {
-      id: 'checkout', side: 'Storefront', title: 'Buyer · Place the order',
+      id: 'checkout', side: 'Storefront', title: 'Place the order',
       body: 'Enter PO number DUB-1048, choose Pay on account (Net 30) and select Place order. Wait for the receipt. Remember the invoice number and due date.',
       to: { name: 'StorefrontCheckout' }, setup: 'shopCheckout',
     },
     {
-      id: 'orders', side: 'Storefront', title: 'Buyer admin · Find a colleague’s PO',
+      id: 'orders', side: 'Storefront', title: 'Find a colleague’s PO',
       body: 'Search for DUB-1048 or filter by Dublin. Open the order to see who bought the parts and when payment is due. If you skipped checkout, try PO-64003.',
       to: { name: 'StorefrontAccount', query: { orders: 'company' } }, setup: 'companyAdmin',
     },
     {
-      id: 'invoices', side: 'Admin', title: 'Merchant · Reconcile invoices',
+      id: 'invoices', side: 'Admin', title: 'Reconcile invoices',
       body: 'Find DUB-1048 under Open or search by PO. Invoice numbers repeat across stores, so check the company and store. Overdue shows bills past their due date.',
       to: { name: 'TradeInvoices' },
     },
     {
-      id: 'payment', side: 'Admin', title: 'Merchant · Record payment',
+      id: 'payment', side: 'Admin', title: 'Record payment',
       body: 'In Payment, choose Record payment. Confirm the full amount, method and date, then save. The invoice turns Paid and the location regains the credit once.',
       to: { name: 'TradeInvoices' }, resolve: 'companyInvoice',
     },
     {
-      id: 'credit', side: 'Storefront', title: 'Buyer admin · Check the balance',
-      body: 'Check the location’s available credit. You can remove Sam from Users. His trade access ends immediately and the order stays under Company orders.',
+      id: 'credit', side: 'Storefront', title: 'Check the balance',
+      body: 'Check the location’s available credit. If you added Sam, remove him from Users. His access ends immediately and his orders stay under Company orders.',
       to: { name: 'StorefrontCompany' }, setup: 'companyAdmin',
     },
     {
-      id: 'retention', side: 'Storefront', title: 'Buyer admin · Keep purchase history',
+      id: 'retention', side: 'Storefront', title: 'Keep purchase history',
       body: 'Find the same PO again. Confirm the buyer, shop, status and original due date. Ordinary buyers see their own purchases only.',
       to: { name: 'StorefrontAccount', query: { orders: 'company' } }, setup: 'companyAdmin',
     },
@@ -519,10 +514,12 @@ function isProgress(value: unknown): value is TourProgress {
     && typeof p.small === 'boolean'
 }
 
+const hasTradeReview = (id: TourId) => id === 'company' || id === 'b2b'
+
 export function readTour(storage: TabStorage | undefined): TourProgress | null {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(TOUR_KEY) ?? 'null')
-    return isProgress(saved) && (saved.id !== 'company' || ('version' in saved && saved.version === 2)) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
+    return isProgress(saved) && (!hasTradeReview(saved.id) || ('version' in saved && saved.version === 3)) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
   } catch {
     return null
   }
@@ -531,7 +528,7 @@ export function readTour(storage: TabStorage | undefined): TourProgress | null {
 /** Keeps the progress for the tab; `null` forgets it. A browser that blocks storage keeps nothing. */
 export function writeTour(storage: TabStorage | undefined, progress: TourProgress | null): void {
   try {
-    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(progress.id === 'company' ? { ...progress, version: 2 } : progress))
+    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(hasTradeReview(progress.id) ? { ...progress, version: 3 } : progress))
     else storage?.removeItem(TOUR_KEY)
   } catch {
     // The page keeps it while it is open.

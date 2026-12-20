@@ -24,13 +24,12 @@ const shown = computed(() => !!tour.progress && !(tour.isOffered && route.name =
 const mode = computed(() => (tour.progress?.status === 'offered' ? 'offer' : tour.progress?.status === 'finished' ? 'closing' : 'step'))
 const title = computed(() => (mode.value === 'offer' ? `Take the ${tour.tour!.name}` : mode.value === 'closing' ? tour.tour!.closing.title : tour.step!.title))
 const actor = computed(() => {
-  if (tour.tour?.id !== 'company' || !tour.step) return ''
+  if (!tour.step || (tour.tour?.id !== 'company' && tour.tour?.id !== 'b2b')) return ''
+  if (tour.step.id === 'store') return 'Visitor'
   if (tour.step.side === 'Admin') return 'Merchant'
-  if (tour.step.review === 'rejected') return 'Greg'
+  if (tour.step.review === 'rejected') return 'Greg · Applicant'
   if (tour.step.review) return tour.step.review === 'approval' ? 'Nina · Admin' : 'Nina · Applicant'
-  const role = tour.step.setup === 'companyAdmin' ? 'Admin' : 'Buyer'
-  const person = tour.note.includes(' · ') ? tour.note.split(' ')[0] : ''
-  return person ? person + ' · ' + role : role
+  return tour.buyerLabel || 'Buyer'
 })
 const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.value === 'closing' ? tour.tour!.closing.body : tour.step!.body))
 </script>
@@ -80,5 +79,9 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
     inset-block-end: calc(var(--mp-space-12) + var(--sf-bottom-bar, 0px));
     inset-inline: var(--mp-space-12) auto;
   }
+}
+
+body:has(.trade-bulk.is-visible) .demo-tour-host {
+  inset-block: var(--mp-space-12) auto;
 }
 </style>

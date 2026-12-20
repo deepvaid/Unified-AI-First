@@ -314,7 +314,7 @@ function confirmReject(): void {
       </v-data-table>
     </v-card>
 
-    <MpFloatingBulkBar :count="selected.length" :total="rows.length" @clear="selected = []" @select-all="selected = rows.map((row) => row.id)">
+    <MpFloatingBulkBar class="trade-bulk" :count="selected.length" :total="rows.length" @clear="selected = []" @select-all="selected = rows.map((row) => row.id)">
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="check" class="text-none" @click="approve(selected)">Approve</v-btn>
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="x" class="text-none" @click="askReject(selected)">Reject</v-btn>
     </MpFloatingBulkBar>
@@ -336,3 +336,18 @@ function confirmReject(): void {
     </MpDialog>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 960px) {
+  .trade-bulk {
+    height: auto;
+    width: max-content;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: var(--mp-space-12);
+    border-radius: var(--mp-radius-12);
+    margin-bottom: 0;
+  }
+  .trade-bulk :deep(.v-spacer) { display: none; }
+}
+</style>

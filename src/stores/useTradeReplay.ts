@@ -11,10 +11,12 @@ export const useTradeReplay = defineStore('tradeReplay', () => {
   const apps = ref<TradeApplication[] | null>(null)
   const records = ref<Record<string, CompanyRecords>>({})
   const email = ref<string | null>(null)
+  const reviewStage = ref<ReviewStage>()
   const draft = ref<TradeApplication>()
   const channel = 'torqline-demo'
 
   function show(stage?: ReviewStage) {
+    reviewStage.value = stage
     draft.value = undefined
     email.value = null
     records.value = {}
@@ -24,7 +26,7 @@ export const useTradeReplay = defineStore('tradeReplay', () => {
     }
     const date = localDateKey(Date.now())
     const sample = torqlineTradeApplications(date, stage)
-    if (stage === 'apply') draft.value = torqlineTradeApplications(date, 'pending')[0]
+    if (stage === 'apply' || stage === 'validation' || stage === 'verify') draft.value = torqlineTradeApplications(date, 'pending')[0]
     else if (stage === 'pending' || stage === 'reply' || stage === 'approval' || stage === 'rejected') {
       email.value = sample.find(a => a.number === (stage === 'rejected' ? 4005 : 4004))!.applicant.email
     }
@@ -35,5 +37,5 @@ export const useTradeReplay = defineStore('tradeReplay', () => {
     })
     records.value = { [channel]: emptyRecords() }
   }
-  return { apps, records, draft, email, channel, show }
+  return { reviewStage, apps, records, draft, email, channel, show }
 })

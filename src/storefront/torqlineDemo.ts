@@ -932,7 +932,7 @@ const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: s
  * and brake shop approved, and an online reseller rejected without sharing why. Each
  * is made with the rules themselves, so its timeline reads as if it had happened.
  */
-export type ReviewStage = 'apply' | 'pending' | 'queue' | 'ask' | 'reply' | 'returned' | 'decision' | 'approval' | 'reject' | 'rejected'
+export type ReviewStage = 'apply' | 'validation' | 'verify' | 'pending' | 'queue' | 'ask' | 'reply' | 'returned' | 'decision' | 'approval' | 'reject' | 'rejected'
 
 export function torqlineTradeApplications(today: string, stage?: ReviewStage): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
@@ -951,7 +951,7 @@ export function torqlineTradeApplications(today: string, stage?: ReviewStage): T
     applied(2, 'fleet', 2, '11:25'),
     requestInfo(applied(3, 'mobile', 6, '19:05'), 'Thanks for applying. Which address should orders ship to: your home base, or the supplier counter you collect from?', TRADE_REVIEWER, at(5, '09:40')),
   ]
-  if (stage === 'apply') return others
+  if (stage === 'apply' || stage === 'validation' || stage === 'verify') return others
   if (stage === 'pending' || stage === 'queue' || stage === 'ask') return [nina, ...others]
   if (stage === 'reply') return [asked, ...others]
   if (stage === 'returned' || stage === 'decision') return [answered, ...others]

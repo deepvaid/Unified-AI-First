@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Maropost Commerce Cloud B2B Demo</title>
 <style>
 /* Standalone excerpt from src/design-tokens/generated/variables.css for offline playback. */
@@ -102,7 +103,7 @@ dialog img {min-width:1050px;clear:both}
 </main>
 <progress aria-label="Walkthrough progress"></progress>
 <footer>
-<div class="row"><button id="play">▶ Play</button><small>Torqline Auto Parts · Simulated orders and payments</small></div>
+<div class="row"><button id="play">▶ Play</button><button id="voice" hidden aria-pressed="false">Read aloud</button><small>Torqline Auto Parts · Simulated orders and payments</small></div>
 <div class="row"><span id="count"></span><button id="back">← Back</button><button id="next" class="primary">Next →</button></div>
 </footer>
 <dialog aria-label="Enlarged screenshot"><div class="zoom-head"><span id="zoom-role"></span><button id="close">Close ×</button></div><img alt=""></dialog>
@@ -164,7 +165,45 @@ const tabs = chapters.map(([first, label], i) => {
   el('nav').append(button)
   return button
 })
+// Read the same text that appears beside the frame, including the speaker.
+const voice = el('#voice')
+const speech = window.speechSynthesis
+let reading
+if (speech && window.SpeechSynthesisUtterance) voice.hidden = false
+function silence() {
+  if (!reading) return
+  reading = null
+  speech.cancel()
+}
+function narrate() {
+  silence()
+  if (voice.getAttribute('aria-pressed') !== 'true') return
+  const line = new SpeechSynthesisUtterance(['#role','h1','#action','#why','#metric'].map(id => el(id).textContent).join('. '))
+  reading = line
+  line.lang = 'en-US'
+  line.onend = () => {
+    if (reading !== line) return
+    reading = null
+    if (timer) show(index + 1)
+  }
+  line.onerror = () => {
+    if (reading !== line) return
+    reading = null
+    voice.setAttribute('aria-pressed','false')
+    voice.textContent = 'Voice unavailable'
+    voice.disabled = true
+    stop()
+  }
+  speech.speak(line)
+}
+voice.onclick = () => {
+  const enabled = voice.getAttribute('aria-pressed') !== 'true'
+  voice.setAttribute('aria-pressed', String(enabled))
+  voice.textContent = enabled ? 'Mute narration' : 'Read aloud'
+  narrate()
+}
 function stop() {
+  silence()
   clearInterval(timer)
   timer = null
   el('#play').textContent = '▶ Play'
@@ -189,6 +228,7 @@ function show(i) {
   const last = index === slides.length - 1
   el('#next').textContent = last ? 'Restart' : 'Next →'
   if (last) stop()
+  narrate()
   const chapter = chapters.findLastIndex(([first]) => first <= index)
   tabs.forEach((tab,j) => {
     if (j === chapter) tab.setAttribute('aria-current','step')
@@ -206,7 +246,8 @@ el('#play').onclick = () => {
   if (timer) return stop()
   if (index === slides.length - 1) show(0)
   el('#play').textContent = 'Ⅱ Pause'
-  timer = setInterval(() => show(index+1), 12000)
+  timer = setInterval(() => { if (!reading) show(index+1) }, 12000)
+  if (!reading) narrate()
 }
 el('#next').onclick = () => move((index+1)%slides.length)
 el('#back').onclick = () => move(index-1)

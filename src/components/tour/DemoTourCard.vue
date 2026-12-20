@@ -58,7 +58,7 @@ const bodyId = useId()
 /** "B2B tour · 3 of 7 · Admin". */
 const eyebrow = computed(() => [props.tourName, props.mode === 'step' ? props.count : '', props.mode === 'step' ? props.side : ''].filter(Boolean).join(' · '))
 /** What a screen reader hears when the step changes. */
-const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.value}. ${props.title}. ${props.body} ${props.note}`.trim()))
+const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.value}. ${props.actor || ''} ${props.title}. ${props.body} ${props.note}`.trim()))
 </script>
 
 <template>
@@ -74,7 +74,7 @@ const announcement = computed(() => (props.mode === 'offer' ? '' : `${eyebrow.va
       @click="emit('resize', false)"
     >
       <v-icon size="16" aria-hidden="true">route</v-icon>
-      <span>{{ mode === 'step' ? `${tourName} · ${count}` : tourName }}</span>
+      <span>{{ mode === 'step' ? `${actor || tourName} · ${count}` : tourName }}</span>
       <v-icon size="16" aria-hidden="true">chevron-up</v-icon>
     </button>
 
