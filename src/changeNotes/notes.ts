@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'location-stocktakes',
+    date: '2026-12-20',
+    title: 'Count inventory and review stock differences',
+    body: 'Under Products › Stocktakes, count a location, category or selected SKUs. Try the Bondi POS count. Scan SKUs, undo mistakes or import a sheet. Pause and resume in this browser, then review differences before updating on-hand units. Inventory › Movements records adjustments and transfers.',
+    area: 'Commerce',
+    to: { name: 'Inventory', query: { view: 'stocktakes' } },
+  },
+  {
     id: 'trade-application-review-tour',
     date: '2026-12-19',
     title: 'Follow Nina from trade application to paid invoice',

@@ -427,16 +427,8 @@ watch(productsGroups, (groups) => {
 
 // Deterministic per-location stock — the shared inventory store uses a
 // different SKU keyspace, so the register mocks quantities (stable per reload).
-// Pinned so the default store shows every stock state the register handles (out, low, last units).
-const STOCK_PINS: Record<string, number> = { 'SNEAK-A1-WHT-10:loc-bondi': 0, 'BAG-LTH-BLK:loc-bondi': 2 }
-
 function stockAt(sku: string, locationId: string): number {
-  const key = `${sku}:${locationId}`
-  if (key in STOCK_PINS) return STOCK_PINS[key]!
-  let hash = 0
-  for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash) + key.charCodeAt(i)
-  const qty = Math.abs(hash) % 41
-  return qty < 5 ? 0 : qty // some location/SKU pairs genuinely out of stock
+  return commerce.inventoryById.get('pos-' + sku)?.stockByLocation[locationId] ?? 0
 }
 
 const selectedVariantStock = computed(() =>

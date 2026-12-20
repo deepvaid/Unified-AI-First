@@ -53,6 +53,8 @@ test('a request finds the page it names, by its label or by what people call it'
     ['open my contacts', ['cdp/all-contacts']],
     ['take me to segments', ['cdp/segments']],
     ['where is inventory', ['products/inventory']],
+    ['open stocktakes', ['products/stocktakes']],
+    ['where is cycle count', ['products/stocktakes']],
     ['go to email campaigns', ['marketing/campaigns/email-campaigns']],
     ['take me to journeys', ['marketing/automation/journeys']],
     ['where are landing pages', ['marketing/acquisition/landing-pages']],

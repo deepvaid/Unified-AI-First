@@ -100,6 +100,7 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
         { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
+        { title: 'Stocktakes', route: `/commerce/${accountId}/inventory?view=stocktakes` },
         { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
       ],
     },

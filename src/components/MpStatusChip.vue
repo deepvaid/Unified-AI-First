@@ -109,6 +109,7 @@ const toneMap: Record<string, Record<string, Tone>> = {
     scheduled: 'warning', recurring: 'brand',
   },
   general: {
+    'in progress': 'brand', 'in review': 'warning', cancelled: 'neutral',
     active: 'success', inactive: 'neutral', pending: 'warning', error: 'danger',
     published: 'success', draft: 'neutral', archived: 'neutral',
     enabled: 'success', disabled: 'neutral', failed: 'danger',

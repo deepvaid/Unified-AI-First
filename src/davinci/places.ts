@@ -88,6 +88,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Products › Collections': { about: 'Groups of products, as shoppers browse them on a store.', words: ['collections', 'product collections', 'categories'] },
   'Products › Size Charts': { about: 'The size charts a product page shows.', words: ['size charts', 'size chart', 'sizing'] },
   'Products › Inventory': { about: 'Stock on hand for every product, at each location.', words: ['inventory', 'stock', 'stock levels', 'stock on hand'] },
+  'Products › Stocktakes': { about: 'Count stock at one location, review differences and update quantities on hand.', words: ['stocktake', 'stock take', 'stock count', 'cycle count', 'count inventory', 'physical inventory'] },
   'Products › Reservations': { about: 'Stock that is held for orders and not yet sent.', words: ['reservations', 'reserved stock', 'stock reservations'] },
 
   // ── Marketing ────────────────────────────────────────────────────────────
