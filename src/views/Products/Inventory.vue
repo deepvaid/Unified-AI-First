@@ -22,6 +22,7 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
 import { useRbacStore } from '@/stores/useRbac'
+import { filterStockRows, stockDate, stockQuantity } from '@/commerce/stockDisplay'
 import { validUnits } from '@/commerce/stocktake'
 import Stocktakes from './Stocktakes.vue'
 
@@ -67,7 +68,13 @@ const locationOptions = computed(() => {
   return list
 })
 const locationName = (id: string) => retail.locationName(id)
-const movements = computed(() => store.stockHistory.map(m => ({ ...m, location: locationName(m.location), change: m.after - m.before })))
+// A register sale is recorded under its staff id; a movement shows the person's name
+// (staffName gives back anything that is not a staff id as it is).
+const movements = computed(() => store.stockHistory.map(m => ({ ...m, actor: retail.staffName(m.actor), location: locationName(m.location), change: m.after - m.before })))
+const matchingMovements = computed(() => filterStockRows(movements.value, search.value,
+  m => [m.sku, m.location, m.reason, m.reference, m.actor, m.before, m.after, m.change, stockDate(m.at)]))
+const matchingImports = computed(() => filterStockRows(store.inventoryImports, search.value,
+  i => [i.fileName, i.reason, i.user, i.status, i.rowsChanged, stockDate(i.at)]))
 const movementHeaders = [
   { title: 'When', key: 'at' }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location' },
   { title: 'Before', key: 'before' }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
@@ -142,7 +149,7 @@ const filteredInventory = computed(() => {
 const headers = [
   { title: 'Product', key: 'name', sortable: true, minWidth: '260px' },
   { title: 'On hand', key: 'inventory', align: 'end' as const, sortable: true },
-  { title: 'On Order / Incoming', key: 'incoming', align: 'end' as const, sortable: true, hideBelow: 'lg' as const },
+  { title: 'Incoming', key: 'incoming', align: 'end' as const, sortable: true, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
   { title: 'Primary location', key: 'locationId', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -201,7 +208,7 @@ function openTransfer(item: InventoryItem) {
 }
 function saveTransfer() {
   if (!transferItem.value || !store.transferStock(transferItem.value.id, transferTo.value, transferQty.value, transferFrom.value, actor.value)) return
-  toast.success(`Moved ${transferQty.value} to ${locationName(transferTo.value)}`)
+  toast.success(`Moved ${stockQuantity(transferQty.value, 'unit')} to ${locationName(transferTo.value)}`)
   transferDrawer.value = false
 }
 
@@ -233,7 +240,7 @@ const pivotHeaders = computed(() => [
 
 const importHeaders = [
   { title: 'File', key: 'fileName' },
-  { title: 'Rows changed', key: 'rowsChanged', align: 'end' as const },
+  { title: 'Rows imported', key: 'rowsChanged', align: 'end' as const },
   { title: 'Reason', key: 'reason' },
   { title: 'User', key: 'user' },
   { title: 'When', key: 'at' },
@@ -247,14 +254,11 @@ function cellClass(qty: number): string {
   return ''
 }
 
-const importDateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatImportDate = (iso: string) => importDateFmt.format(new Date(iso))
-
 // ── Export ──────────────────────────────────────────────────────────
 function exportInventory() {
-  if (view.value === 'imports') return downloadCsv('stock-imports', store.inventoryImports, importHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof store.inventoryImports[number] })))
+  if (view.value === 'imports') return downloadCsv('stock-imports', matchingImports.value, importHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof store.inventoryImports[number] })))
   if (view.value === 'stocktakes') return counts.value?.exportReport()
-  if (view.value === 'movements') return downloadCsv('stock-movements', movements.value, movementHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof movements.value[number] })))
+  if (view.value === 'movements') return downloadCsv('stock-movements', matchingMovements.value, movementHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof movements.value[number] })))
   downloadCsv('inventory', filteredInventory.value, [
     ...locationOptions.value.map(l => ({ title: l.name, value: (row: InventoryItem) => row.stockByLocation[l.id] ?? 0 })),
     { title: 'Product', value: 'name' },
@@ -272,15 +276,16 @@ function exportInventory() {
   <div class="d-flex flex-column gap-4">
     <MpPageHeader v-if="!inCount"
       title="Inventory"
-      :subtitle="`${store.inventory.length} SKUs across ${locationOptions.length} locations`"
+      :subtitle="`${stockQuantity(store.inventory.length, 'SKU')} across ${stockQuantity(locationOptions.length, 'location')}`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
       </template>
+      <template #tabs>
+        <MpFilterTabs :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
+      </template>
     </MpPageHeader>
-
-    <MpFilterTabs v-if="!inCount" :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
 
     <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
@@ -370,16 +375,16 @@ function exportInventory() {
 
         <template v-slot:item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Inventory item actions" :itemLabel="item.name">
-            <MpMenuItem icon="pencil" title="Adjust Stock" @click="openAdjust(item)" />
-            <MpMenuItem icon="arrow-left-right" title="Transfer" @click="openTransfer(item)" />
+            <MpMenuItem icon="pencil" title="Adjust stock" @click="openAdjust(item)" />
+            <MpMenuItem icon="arrow-left-right" title="Transfer stock" @click="openTransfer(item)" />
           </MpRowActionsMenu>
         </template>
 
         <template v-slot:no-data>
           <MpEmptyState
             icon="package"
-            :title="search ? 'No items match your search' : 'No inventory items'"
-            :description="search ? 'Try a different search term or clear your filters.' : 'Your product inventory will appear here once products are added to your store.'"
+            :title="search || activeFilterEntries.length ? 'No matching products' : 'No inventory items'"
+            :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Your product inventory will appear here once products are added to your store.'"
           />
         </template>
       </v-data-table>
@@ -419,45 +424,48 @@ function exportInventory() {
         </template>
 
         <template v-slot:no-data>
-          <MpEmptyState icon="boxes" title="No stock to show" description="Stock levels appear here once products are stocked at a location." />
+          <MpEmptyState icon="boxes" :title="search ? 'No matching products' : 'No stock to show'"
+            :description="search ? 'Try another product name or SKU.' : 'Stock levels appear here once products are stocked at a location.'" />
         </template>
       </v-data-table>
     </v-card>
 
-    <!-- Bulk stock updates, formerly Retail > Bulk inventory. -->
+    <!-- Inventory history and count sheet imports. -->
     <v-card v-else-if="view === 'movements'" flat border rounded="lg">
-      <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="movements.length" />
-      <v-data-table :headers="movementHeaders" :items="movements" :search="search" class="mp-table" density="comfortable">
-        <template #item.at="{ item }">{{ new Date(item.at).toLocaleString() }}</template>
+      <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="matchingMovements.length" />
+      <v-data-table :headers="movementHeaders" :items="matchingMovements" class="mp-table" density="comfortable">
+        <template #item.at="{ item }">{{ stockDate(item.at) }}</template>
         <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>
         <template #item.reference="{ item }">
-          <router-link v-if="item.reference?.startsWith('ST-')" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
+          <router-link v-if="item.reference?.startsWith('ST-')" class="mp-link" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
           <span v-else>{{ item.reference || '—' }}</span>
         </template>
-        <template #no-data><MpEmptyState icon="history" title="No movements found" description="Adjustments, transfers and posted differences appear here." /></template>
+        <template #no-data><MpEmptyState icon="history" :title="search ? 'No matching movements' : 'No movements yet'"
+          :description="search ? 'Try another SKU, location or reason.' : 'Adjustments, transfers and posted differences appear here.'" /></template>
       </v-data-table>
     </v-card>
     <v-card v-else-if="view === 'imports'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
-      <MpDataTableToolbar title="Stock imports" v-model:search="search" :total-count="store.inventoryImports.length">
+      <MpDataTableToolbar title="Stock imports" v-model:search="search" search-placeholder="Search file, reason or user" :total-count="matchingImports.length">
         <template #actions>
-          <v-btn color="primary" variant="outlined" prepend-icon="clipboard-list" @click="setView('stocktakes')">Import via stocktake</v-btn>
+          <v-btn color="primary" variant="outlined" prepend-icon="clipboard-list" @click="setView('stocktakes')">Go to stocktakes</v-btn>
         </template>
       </MpDataTableToolbar>
       <v-data-table
         :headers="importHeaders"
-        :items="store.inventoryImports" :search="search"
+        :items="matchingImports"
         item-value="id"
         density="comfortable"
         class="mp-table"
       >
         <template v-slot:item.at="{ item }">
-          <span class="text-body-2 text-medium-emphasis">{{ formatImportDate(item.at) }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ stockDate(item.at) }}</span>
         </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status === 'completed' ? 'Completed' : item.status === 'partial' ? 'Partial' : 'Failed'" type="general" size="sm" />
         </template>
         <template v-slot:no-data>
-          <MpEmptyState icon="upload" title="No imports yet" description="Bulk stock updates you run will be listed here." />
+          <MpEmptyState icon="upload" :title="search ? 'No matching imports' : 'No imports yet'"
+            :description="search ? 'Try another file name, reason or user.' : 'Imported count sheets and bulk stock updates appear here.'" />
         </template>
       </v-data-table>
     </v-card>
@@ -465,7 +473,7 @@ function exportInventory() {
     <!-- Adjust Stock drawer -->
     <MpDrawerWrapper
       v-model="adjustDrawer"
-      title="Adjust Stock"
+      title="Adjust stock"
       :subtitle="adjustItem?.name"
     >
       <MpFormGrid>
@@ -491,20 +499,20 @@ function exportInventory() {
 
       <template #footer>
         <v-btn variant="text" class="text-none" @click="adjustDrawer = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!validUnits(adjustPreview) || adjustPreview === current" @click="saveAdjust">Save Adjustment</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!validUnits(adjustPreview) || adjustPreview === current" @click="saveAdjust">Save adjustment</v-btn>
       </template>
     </MpDrawerWrapper>
 
     <!-- Transfer drawer -->
     <MpDrawerWrapper
       v-model="transferDrawer"
-      title="Transfer Stock"
+      title="Transfer stock"
       :subtitle="transferItem?.name"
     >
       <MpFormGrid>
         <v-select v-model="transferFrom" label="From location" :items="locationOptions" item-title="name" item-value="id" />
         <v-select v-model="transferTo" :items="transferOptions" item-title="name" item-value="id" label="To location *" prepend-inner-icon="map-pin" />
-        <v-text-field v-model.number="transferQty" label="Quantity" type="number" min="1" :max="available" :hint="`${available} on hand at ${locationName(transferFrom)}`" persistent-hint />
+        <v-text-field v-model.number="transferQty" label="Quantity" type="number" min="1" :max="available" :hint="`${stockQuantity(available, 'unit')} on hand at ${locationName(transferFrom)}`" persistent-hint />
       </MpFormGrid>
 
       <template #footer>

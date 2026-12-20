@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { SetupOnboardingProps } from '@/stores/useCopilot'
+import type { SetupOnboardingProps } from '../../stores/useCopilot'
 import type { SetupTaskStatus } from '@/stores/useOnboarding'
 import DvOnboardingCardShell from './DvOnboardingCardShell.vue'
 

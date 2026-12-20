@@ -903,14 +903,34 @@ const chartOptions = computed<ApexOptions>(() => {
  * its contents follow chartOptions for the chart's first draw and for the
  * re-creation vue3-apexcharts does when the height or type changes, and a live
  * chart gets each change whole, functions intact, through its own updateOptions.
+ *
+ * Apex also writes on the options it is given: it marks an x axis whose categories it has turned
+ * into numbers (`xaxis.convertedCatToNumeric`). Given the same object again, on a re-creation, it
+ * read its own mark, took the categories as already converted and drew the axis as 0, 1, 2…; the
+ * next change of range then drew no line at all. So Apex only ever gets a copy of its own
+ * (`ownCopy`: functions kept, which JSON would drop), made again before each re-creation.
  */
-const apexOptions: ApexOptions = { ...chartOptions.value }
-watch(chartOptions, (next) => {
+function ownCopy<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(ownCopy) as T
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, ownCopy(entry)])) as T
+  }
+  return value
+}
+
+const apexOptions: ApexOptions = ownCopy(chartOptions.value)
+function refillApexOptions(next: ApexOptions): void {
   for (const key of Object.keys(apexOptions)) delete (apexOptions as Record<string, unknown>)[key]
-  Object.assign(apexOptions, next)
+  Object.assign(apexOptions, ownCopy(next))
+}
+watch(chartOptions, (next) => {
+  refillApexOptions(next)
   // The series ride along, so new categories never draw against the old data.
-  apexRef.value?.chart?.updateOptions?.({ ...next, series: chartSeries.value })
+  apexRef.value?.chart?.updateOptions?.({ ...ownCopy(next), series: chartSeries.value })
 })
+// vue3-apexcharts re-creates the chart when its height or type changes, from `apexOptions` as it
+// is then: the copy the last chart wrote on. This runs first, so the new chart gets a clean one.
+watch([chartHeight, apexChartType], () => refillApexOptions(chartOptions.value))
 </script>
 
 <template>

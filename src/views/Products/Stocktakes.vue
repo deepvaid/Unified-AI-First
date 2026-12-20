@@ -4,6 +4,7 @@ import { useDisplay } from 'vuetify'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { canPost, conflicts, overlappingCounts, progress, readCountSheet, scan, undoScan, validUnits, type CountLine, type ScanReceipt, type Stocktake } from '@/commerce/stocktake'
+import { filterStockRows, stockDate, stockQuantity, stocktakeImpact } from '@/commerce/stockDisplay'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -14,6 +15,10 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
+import MpAlert from '@/components/MpAlert.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 
 const props = defineProps<{ visible: boolean; locations: { id: string; name: string }[]; actor: string }>()
 const store = useCommerceStore()
@@ -22,7 +27,6 @@ const { xs } = useDisplay()
 const router = useRouter()
 const toast = useToast()
 const site = (id: string) => props.locations.find(l => l.id === id)?.name ?? id
-const date = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const signed = (n: number) => (n > 0 ? '+' : '') + n.toLocaleString()
 const search = ref('')
 const filter = ref('all')
@@ -49,7 +53,7 @@ async function importCsv() {
     t.imports.unshift({ fileName: file.name, rowsChanged: changes.size, user: props.actor, at: new Date().toISOString() })
     importing.value = false
     clearSearch()
-    toast.success(`Imported ${changes.size} counts for review`)
+    toast.success(`Imported ${stockQuantity(changes.size, 'count')} for review`)
   } catch (e) {
     sheetError.value = e instanceof Error ? e.message : 'Unable to read this file.'
   }
@@ -67,6 +71,8 @@ const scanField = ref<{ focus: () => void }>()
 const recent = ref<ScanReceipt[]>([])
 const scanError = ref('')
 const invalidRow = ref('')
+/** What was typed on the invalid row: it stays in the field beside its error. */
+const invalidText = ref('')
 const creating = ref(false)
 const confirming = ref(false)
 const cancelling = ref(false)
@@ -112,11 +118,8 @@ const tableHeaders = computed(() => [
   ...listHeaders.filter(h => xs.value ? h.key === 'id' : h.key !== 'name'),
   { title: '', key: 'actions', sortable: false },
 ])
-const matchingCounts = computed(() => {
-  const needle = search.value.trim().toLowerCase()
-  return list.value.filter(t => [t.name, t.id, t.site, t.scope, t.owner, t.status, date(t.started)]
-    .some(field => field?.toLowerCase().includes(needle)))
-})
+const matchingCounts = computed(() => filterStockRows(list.value, search.value,
+  t => [t.name, t.id, t.site, t.scope, t.owner, t.status, stockDate(t.started)]))
 const shown = computed(() => {
   const term = search.value.trim().toLowerCase()
   return filtered.value.filter(l => (l.name + ' ' + l.sku).toLowerCase().includes(term))
@@ -129,7 +132,7 @@ const lineHeaders = computed(() => [
 ])
 function clearSearch() {
   filter.value = 'all'
-  search.value = scanner.value = scanError.value = editingRow.value = invalidRow.value = ''
+  search.value = scanner.value = scanError.value = editingRow.value = invalidRow.value = invalidText.value = ''
   recent.value = []
 }
 watch([take, () => props.visible], () => {
@@ -164,8 +167,10 @@ function enter(line: CountLine, raw: string | number | null) {
   recent.value = []
   const blank = raw == null || raw === ''
   const n = Number(raw)
-  invalidRow.value = !blank && !validUnits(n) ? line.id : ''
-  line.counted = blank || invalidRow.value ? null : n
+  const invalid = !blank && !validUnits(n)
+  invalidRow.value = invalid ? line.id : ''
+  invalidText.value = invalid ? String(raw) : ''
+  line.counted = blank || invalid ? null : n
 }
 function addScan() {
   if (!take.value || !editing.value || !scanner.value.trim()) return
@@ -177,7 +182,7 @@ function addScan() {
     scanError.value = code + ' · ' + result
     return
   }
-  if (invalidRow.value === result.line.id) invalidRow.value = ''
+  if (invalidRow.value === result.line.id) invalidRow.value = invalidText.value = ''
   scanError.value = ''
   recent.value = [result, ...recent.value.slice(0, 4)]
 }
@@ -213,7 +218,9 @@ function post() {
     toast.warning('Check the quantities and review changes before posting.')
     return
   }
-  toast.success('Stocktake posted. On-hand quantities are up to date.')
+  toast.success(summary.value.differences
+    ? `Stocktake posted. Updated ${stockQuantity(summary.value.differences, 'SKU')}.`
+    : 'Stocktake completed. No stock changes were needed.')
   clearSearch()
 }
 function cancel() {
@@ -225,7 +232,9 @@ function cancel() {
 }
 function exportReport() {
   const t = take.value
-  if (!t) return downloadCsv('stocktakes', list.value, listHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof list.value[number] })))
+  if (!t) return downloadCsv('stocktakes', matchingCounts.value.map(row => ({
+    ...row, done: `${row.done} of ${row.lines.length}`,
+  })), listHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof list.value[number] })))
   downloadCsv(t.id, t.lines, [
     { title: 'Location', value: () => site(t.location) }, { title: 'SKU', value: 'sku' }, { title: 'Product', value: 'name' },
     { title: 'Counted', value: 'counted' },
@@ -240,7 +249,7 @@ defineExpose({ create, exportReport })
 <template>
   <template v-if="visible">
     <template v-if="!take">
-      <v-card v-if="!xs || !list.length" flat border rounded="lg" class="pa-5 d-flex flex-wrap align-center ga-4">
+      <v-card v-if="!xs || !list.length" flat border rounded="lg" class="mp-card-inset d-flex flex-wrap align-center ga-4">
         <v-avatar color="primary" variant="tonal" rounded="lg"><v-icon>clipboard-list</v-icon></v-avatar>
         <div class="flex-grow-1">
           <h2 class="text-h6">Count stock by location</h2>
@@ -249,16 +258,16 @@ defineExpose({ create, exportReport })
         <v-btn variant="outlined" prepend-icon="store" @click="create(true)">Count Bondi POS items</v-btn>
       </v-card>
       <v-card flat border rounded="lg">
-        <MpDataTableToolbar v-model:search="search" title="Stocktakes" search-placeholder="Search stocktakes" :total-count="list.length" />
+        <MpDataTableToolbar v-model:search="search" title="Stocktakes" search-placeholder="Search stocktakes" :total-count="matchingCounts.length" />
         <v-data-table :items="matchingCounts" :headers="tableHeaders" density="comfortable" class="mp-table">
           <template #item.id="{ item }">
             <div class="py-2">
-              <router-link class="font-weight-medium text-primary" :to="{ query: { view: 'stocktakes', count: item.id } }">{{ item.name || item.id }}</router-link>
+              <router-link class="mp-link font-weight-medium" :to="{ query: { view: 'stocktakes', count: item.id } }">{{ item.name || item.id }}</router-link>
               <div v-if="item.name" class="text-caption text-medium-emphasis">{{ item.id }}</div>
               <template v-if="xs">
                 <div class="text-body-2">{{ item.site }} · {{ item.scope }}</div>
                 <div class="d-flex align-center flex-wrap ga-1 mt-1">
-                  <MpStatusChip :status="item.status" />
+                  <MpStatusChip :status="item.status" size="sm" />
                   <span class="text-caption">{{ item.done }} / {{ item.lines.length }}</span>
                 </div>
               </template>
@@ -271,11 +280,11 @@ defineExpose({ create, exportReport })
             <span class="num">{{ item.done }} / {{ item.lines.length }}</span>
             <v-progress-linear class="mt-1" rounded color="primary" :model-value="100 * item.done / item.lines.length" />
           </template>
-          <template #item.started="{ item }">{{ date(item.started) }}</template>
-          <template #item.status="{ item }"><MpStatusChip :status="item.status" /></template>
+          <template #item.started="{ item }">{{ stockDate(item.started) }}</template>
+          <template #item.status="{ item }"><MpStatusChip :status="item.status" size="sm" /></template>
           <template #no-data>
             <MpEmptyState icon="clipboard-list" :title="search ? 'No matching stocktakes' : 'No stocktakes yet'"
-              description="Counts saved in this browser appear here. Open a stocktake to resume or review it." />
+              :description="search ? 'Try another name, location or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
           </template>
         </v-data-table>
       </v-card>
@@ -283,20 +292,16 @@ defineExpose({ create, exportReport })
     <template v-else>
       <MpPageHeader density="compact" :back-to="{ query: { view: 'stocktakes' } }"
         :title="take.name || site(take.location)"
-        :subtitle="[take.name && site(take.location), take.scope, take.id, take.blind && 'Blind count'].filter(Boolean).join(' · ')">
+        :subtitle="[take.name && site(take.location), take.scope, take.id, take.blind && 'Blind count', `Started by ${take.owner}, ${stockDate(take.started)}`].filter(Boolean).join(' · ')">
         <template #title-append><MpStatusChip :status="take.status" /></template>
         <template #actions>
-          <v-menu>
-            <template #activator="{ props: menu }">
-              <v-btn v-bind="menu" icon="ellipsis" aria-label="Stocktake actions" variant="outlined" size="small" />
+          <MpRowActionsMenu ariaLabel="Stocktake actions" :itemLabel="take.name || take.id">
+            <MpMenuItem icon="download" title="Export full count sheet" @click="exportReport" />
+            <template v-if="editing || reviewing">
+              <v-divider class="my-1" />
+              <MpMenuItem icon="circle-x" title="Cancel count" danger @click="cancelling = true" />
             </template>
-            <v-list density="compact">
-              <v-list-item :title="'Started by ' + take.owner" :subtitle="date(take.started)" />
-              <v-divider />
-              <v-list-item prepend-icon="download" title="Export count sheet" @click="exportReport" />
-              <v-list-item v-if="editing || reviewing" prepend-icon="circle-x" title="Cancel count" @click="cancelling = true" />
-            </v-list>
-          </v-menu>
+          </MpRowActionsMenu>
           <template v-if="editing">
             <v-btn variant="outlined" prepend-icon="pause" @click="open()">Pause &amp; exit</v-btn>
             <v-btn color="primary" variant="flat" :disabled="!summary.complete || !!stale.length" @click="review(take)">Review count</v-btn>
@@ -307,9 +312,9 @@ defineExpose({ create, exportReport })
           </template>
         </template>
       </MpPageHeader>
-      <v-card v-if="editing" flat border rounded="lg" class="pa-3 pa-sm-4">
+      <v-card v-if="editing" flat border rounded="lg" class="mp-card-inset">
         <div class="d-flex align-center ga-2 flex-wrap">
-          <strong class="text-body-2 font-weight-bold">{{ summary.done }} of {{ take.lines.length }} SKUs counted</strong>
+          <strong class="text-body-2 font-weight-bold">{{ summary.done }} of {{ stockQuantity(take.lines.length, 'SKU') }} counted</strong>
           <v-btn v-if="!summary.complete" size="small" variant="text" color="primary" @click="showRemaining">{{ take.lines.length - summary.done }} remaining</v-btn>
           <span v-else class="text-body-2 text-success">All items counted</span>
           <v-spacer />
@@ -322,8 +327,10 @@ defineExpose({ create, exportReport })
           </v-btn>
           <v-btn :size="xs ? 'small' : 'default'" variant="text" class="order-sm-last" prepend-icon="upload" @click="upload = null; sheetError = ''; importing = true">Import counts</v-btn>
           <div v-if="!xs || scanning" class="d-flex align-center ga-2 flex-grow-1" :class="{ 'w-100': xs }">
-            <v-text-field ref="scanField" v-model="scanner" label="Scan or enter SKU" prepend-inner-icon="scan-barcode"
-              autocomplete="off" hide-details density="compact" @keydown.enter.prevent="addScan" />
+            <!-- Chrome, not a form field: named by its placeholder, so it sits level with its button.
+                 `hide-details` is deliberate: its error is the alert line below the row. -->
+            <v-text-field ref="scanField" v-model="scanner" placeholder="Scan or enter SKU" aria-label="Scan or enter SKU" prepend-inner-icon="scan-barcode"
+              autocomplete="off" hide-details @keydown.enter.prevent="addScan" />
             <v-btn variant="outlined" :disabled="!scanner.trim()" @click="addScan">Add one</v-btn>
           </div>
         </div>
@@ -339,32 +346,34 @@ defineExpose({ create, exportReport })
         </div>
         <span v-if="hidden" class="text-caption">Blind count · Expected stock and differences stay hidden until review.</span>
       </v-card>
-      <v-card v-else-if="xs" flat border rounded="lg" class="pa-3 text-body-2">
-        <strong>{{ summary.done }} / {{ take.lines.length }} counted · {{ summary.differences }} {{ summary.differences === 1 ? 'difference' : 'differences' }}</strong>
-        <div class="mt-1">Net change {{ signed(summary.gain - summary.loss) }} · {{ summary.gain }} gained · {{ summary.loss }} lost</div>
+      <v-card v-else-if="xs" flat border rounded="lg" class="mp-card-inset mp-card-inset--compact text-body-2">
+        <strong>{{ summary.done }} / {{ take.lines.length }} counted · {{ stockQuantity(summary.differences, 'difference') }}</strong>
+        <div class="mt-1">Net unit change {{ signed(summary.gain - summary.loss) }} · {{ summary.gain }} gained · {{ summary.loss }} lost</div>
       </v-card>
       <v-row v-else dense>
-        <v-col cols="6" md="3"><MpKpiCard label="SKUs counted" :value="summary.done + ' / ' + take.lines.length" icon="list-checks" /></v-col>
+        <v-col cols="6" md="3"><MpKpiCard label="Count progress" :value="summary.done + ' / ' + take.lines.length" icon="list-checks" /></v-col>
         <v-col cols="6" md="3"><MpKpiCard label="Uncounted" :value="take.lines.length - summary.done" icon="clipboard-list" /></v-col>
-        <v-col v-if="!hidden" cols="6" md="3"><MpKpiCard label="SKUs with differences" :value="summary.differences" icon="git-compare" /></v-col>
-        <v-col v-if="!hidden" cols="6" md="3"><MpKpiCard label="Net unit change" :value="signed(summary.gain - summary.loss)" :sub-stat="`+${summary.gain} gained · −${summary.loss} lost`" icon="scale" /></v-col>
+        <v-col v-if="!hidden" cols="6" md="3"><MpKpiCard label="Differences" :value="summary.differences" icon="git-compare" /></v-col>
+        <v-col v-if="!hidden" cols="6" md="3"><MpKpiCard label="Net unit change" :value="signed(summary.gain - summary.loss)" :sub-stat="`${summary.gain} gained · ${summary.loss} lost`" icon="scale" /></v-col>
       </v-row>
-      <v-alert v-if="stale.length" type="warning" variant="tonal">
+      <MpAlert v-if="stale.length" tone="warning">
         <template v-if="missing">A SKU was removed or replaced. Cancel this count and start a new one.</template>
-        <template v-else>{{ stale.length }} stock records changed since the count began. Recount these items before posting.
-          <v-btn variant="text" @click="recounting = true">Recount changed items</v-btn>
+        <template v-else>{{ stockQuantity(stale.length, 'stock record') }} changed since the count began. Recount before posting.</template>
+        <template v-if="!missing" #actions>
+          <v-btn variant="outlined" size="small" @click="recounting = true">{{ stale.length === 1 ? 'Recount changed item' : 'Recount changed items' }}</v-btn>
         </template>
-      </v-alert>
-      <v-card v-if="reviewing" flat border rounded="lg" class="pa-4 d-flex flex-wrap align-center ga-3">
-        <v-text-field v-model="take.note" :class="{ 'w-100': xs }" :label="summary.differences ? 'Reason for differences (required)' : 'Review note (optional)'" hide-details />
-        <v-btn v-if="summary.differences && !stale.length" variant="outlined" @click="recounting = true">Recount differences</v-btn>
+      </MpAlert>
+      <v-card v-if="reviewing" flat border rounded="lg" class="mp-card-inset d-flex flex-wrap align-end ga-3">
+        <v-text-field v-model="take.note" :class="{ 'w-100': xs }" :label="summary.differences ? 'Reason for adjustment *' : 'Review note (optional)'" />
+        <v-btn v-if="summary.differences && !stale.length" variant="outlined" @click="recounting = true">{{ summary.differences === 1 ? 'Recount item' : 'Recount differences' }}</v-btn>
       </v-card>
-      <div v-if="take.closed" class="text-body-2">{{ take.status }} by {{ take.reviewer }} · {{ date(take.closed) }}<span v-if="take.note"> · {{ take.note }}</span></div>
-      <v-card flat border rounded="lg" class="sheet-tools">
-        <v-select v-if="xs" v-model="filter" class="px-4 pt-3" density="compact" hide-details aria-label="Show count lines"
-          :items="tabs.map(t => ({ title: t.label + ' (' + t.count + ')', value: t.key }))" />
-        <MpFilterTabs v-else v-model="filter" :tabs="tabs" aria-label="Count lines" />
-        <MpDataTableToolbar v-model:search="search" :title="xs ? undefined : 'Count sheet'" search-placeholder="Find product or SKU" :total-count="xs ? undefined : shown.length" />
+      <div v-if="take.closed" class="text-body-2">{{ take.status }} by {{ take.reviewer }} · {{ stockDate(take.closed) }}<span v-if="take.note"> · {{ take.note }}</span></div>
+      <!-- A phone has no room for four tabs: the same filter as a select. `hide-details`: it never has a message. -->
+      <v-select v-if="xs" v-model="filter" hide-details aria-label="Show count lines"
+        :items="tabs.map(t => ({ title: t.label + ' (' + t.count + ')', value: t.key }))" />
+      <MpFilterTabs v-else v-model="filter" :tabs="tabs" aria-label="Count lines" />
+      <v-card flat border rounded="lg">
+        <MpDataTableToolbar v-model:search="search" title="Count sheet" search-placeholder="Find product or SKU" :total-count="shown.length" />
         <v-data-table :items="shown" :headers="lineHeaders" item-value="id" class="mp-table" density="comfortable">
           <template #item.name="{ item }">
             <div class="py-2 font-weight-medium">
@@ -376,7 +385,7 @@ defineExpose({ create, exportReport })
             </div>
           </template>
           <template #item.counted="{ item }">
-            <v-text-field v-if="editing" :model-value="item.counted" :aria-label="'Count ' + item.sku" type="number" min="0" step="1" inputmode="numeric"
+            <v-text-field v-if="editing" :model-value="invalidRow === item.id ? invalidText : item.counted" :aria-label="'Count ' + item.sku" type="number" min="0" step="1" inputmode="numeric"
               :error-messages="invalidRow === item.id ? 'Use whole units, 0 or more' : ''"
               density="compact" hide-details="auto" placeholder="—" @focus="editingRow = item.id" @blur="editingRow = ''" @update:model-value="enter(item, $event)" />
             <span v-else>{{ item.counted ?? '—' }}</span>
@@ -388,7 +397,7 @@ defineExpose({ create, exportReport })
           <template #no-data>
             <MpEmptyState v-if="filter === 'blank' && summary.complete" icon="check-circle" title="All items counted"
               :description="editing ? 'Review the count before posting changes.' : 'Every SKU has a quantity.'" />
-            <MpEmptyState v-else-if="filter === 'variance' && !summary.differences" icon="check-circle" title="No differences" description="All counted items match expected stock." />
+            <MpEmptyState v-else-if="filter === 'variance' && !summary.differences" icon="check-circle" title="No differences" :description="summary.done ? 'Counted quantities match expected stock.' : 'Enter a quantity to compare it with expected stock.'" />
             <MpEmptyState v-else icon="search" title="No matching items" description="Choose All items or clear your search."
               action-label="Show all items" @action="filter = 'all'; search = ''" />
           </template>
@@ -397,60 +406,45 @@ defineExpose({ create, exportReport })
     </template>
   </template>
   <MpDrawerWrapper v-model="creating" title="New stocktake" subtitle="Choose what to count at one location.">
-    <div class="d-flex flex-column ga-4">
-      <v-text-field v-model="name" label="Count name (optional)" placeholder="e.g. Back room, Friday close" maxlength="60" hide-details />
-      <v-select v-model="location" label="Location" :items="locations" item-title="name" item-value="id" hide-details @update:model-value="category = ''; selected = []" />
-      <v-select v-model="scope" label="Count scope" :items="['Full location', 'Category', 'Selected SKUs']" hide-details />
-      <v-autocomplete v-if="scope === 'Category'" v-model="category" label="Category" :items="categories" hide-details />
-      <v-autocomplete v-if="scope === 'Selected SKUs'" v-model="selected" label="Products or SKUs" :items="choices" multiple chips closable-chips hide-details />
+    <MpFormGrid>
+      <v-text-field v-model="name" label="Count name (optional)" placeholder="e.g. Back room, Friday close" maxlength="60" />
+      <v-select v-model="location" label="Location" :items="locations" item-title="name" item-value="id" @update:model-value="category = ''; selected = []" />
+      <v-select v-model="scope" label="Count scope" :items="['Full location', 'Category', 'Selected SKUs']" />
+      <v-autocomplete v-if="scope === 'Category'" v-model="category" label="Category" :items="categories" />
+      <v-autocomplete v-if="scope === 'Selected SKUs'" v-model="selected" label="Products or SKUs" :items="choices" multiple chips closable-chips />
       <v-checkbox v-model="blind" label="Blind count" hint="Hide expected quantities until review." persistent-hint />
-      <v-alert v-if="overlaps.length" type="warning" variant="tonal" title="Items already being counted">
-        Continue an open stocktake or choose different items.
-        <div v-for="other in overlaps" :key="other.id" class="mt-2">
-          <v-btn variant="outlined" size="small" @click="open(other.id)">{{ actionLabel(other) }} {{ other.id }}</v-btn>
-          {{ other.name || other.scope }}
-        </div>
-      </v-alert>
-      <v-card flat border rounded="lg" class="pa-4">
-        <strong>{{ scoped.length }} SKUs at {{ site(location) }}</strong>
-        <p class="text-body-2 mt-2">Count physical units on site, including items set aside. Leave out incoming deliveries. Enter 0 for an empty shelf.</p>
-        <p class="text-body-2 mt-2">Start when the floor is quiet. If stock changes, only affected items need a recount.</p>
-      </v-card>
-    </div>
+    </MpFormGrid>
+    <MpAlert v-if="overlaps.length" tone="warning" title="Stocktake already open">
+      Continue the existing count or choose other items.
+      <template #actions>
+        <v-btn v-for="other in overlaps" :key="other.id" variant="outlined" size="small" @click="open(other.id)">
+          {{ actionLabel(other) }} {{ other.name || other.id }}
+        </v-btn>
+      </template>
+    </MpAlert>
+    <v-card flat border rounded="lg" class="mp-card-inset">
+      <strong>{{ stockQuantity(scoped.length, 'SKU') }} at {{ site(location) }}</strong>
+      <p class="text-body-2 mt-2">Count physical units on site, including items set aside. Leave out incoming deliveries. Enter 0 for an empty shelf.</p>
+      <p class="text-body-2 mt-2">Start when the floor is quiet. If stock changes, only affected items need a recount.</p>
+    </v-card>
     <template #footer>
       <v-btn variant="text" @click="creating = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :disabled="!scoped.length || !!overlaps.length" @click="start">Start count</v-btn>
     </template>
   </MpDrawerWrapper>
   <MpDrawerWrapper v-model="importing" title="Import counts" :subtitle="take?.id">
-    <div class="d-flex flex-column ga-4">
-      <p>Download the SKU list, fill in Counted and upload the CSV. Each quantity replaces that SKU’s draft count. Blank cells leave counts unchanged.</p>
-      <v-btn variant="outlined" prepend-icon="download" @click="templateCsv">Download count sheet</v-btn>
-      <v-file-input v-model="upload" label="Count sheet" accept=".csv,text/csv" :error-messages="sheetError" @update:model-value="sheetError = ''" />
-    </div>
+    <p>Download the SKU list, fill in Counted and upload the CSV. Each quantity replaces that SKU’s draft count. Blank cells leave counts unchanged.</p>
+    <v-btn variant="outlined" prepend-icon="download" @click="templateCsv">Download count sheet</v-btn>
+    <v-file-input v-model="upload" label="Count sheet" accept=".csv,text/csv" :error-messages="sheetError" @update:model-value="sheetError = ''" />
     <template #footer>
       <v-btn variant="text" @click="importing = false">Cancel</v-btn>
       <v-btn color="primary" variant="flat" :disabled="!upload" @click="importCsv">Import into draft</v-btn>
     </template>
   </MpDrawerWrapper>
   <MpConfirmDialog v-model="recounting" title="Start a recount?" confirm-label="Start recount" cancel-label="Keep counts"
-    :message="`Clear the entered quantities for ${recountLines.length} ${recountLines.length === 1 ? 'SKU' : 'SKUs'} ${stale.length ? 'with stock changes' : 'with differences'} and check them again. All other counts and your note will be kept.`" @confirm="recount" />
-  <MpConfirmDialog v-model="confirming" title="Post stocktake?" confirm-label="Post count"
-    :message="!summary.differences ? 'All counts match. Close this stocktake without changing stock?' : `Update ${summary.differences} SKUs at ${site(take?.location ?? '')} (+${summary.gain} gained, −${summary.loss} lost). This count will close and changes will appear in Movements.`" @confirm="post" />
+    :message="`Reset the count for ${stockQuantity(recountLines.length, 'SKU')} and count again? All other counts and your note will be kept.`" @confirm="recount" />
+  <MpConfirmDialog v-model="confirming" title="Post stocktake?" confirm-label="Confirm and post"
+    :message="stocktakeImpact(site(take?.location ?? ''), summary)" @confirm="post" />
   <MpConfirmDialog v-model="cancelling" title="Cancel stocktake?" danger confirm-label="Cancel stocktake" cancel-label="Keep counting"
     message="This closes the count without changing any stock. You can still view the count sheet." @confirm="cancel" />
 </template>
-
-
-<style scoped>
-.sheet-tools :deep(.mp-toolbar-row) {
-  min-height: auto;
-  padding: var(--mp-space-12) var(--mp-space-16) !important;
-}
-.sheet-tools :deep(.mp-toolbar-heading:not(:has(*))) {
-  display: none;
-}
-.sheet-tools :deep(.mp-filter-tabs) {
-  margin-bottom: 0 !important;
-}
-</style>

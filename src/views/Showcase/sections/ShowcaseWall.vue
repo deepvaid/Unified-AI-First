@@ -48,7 +48,7 @@ const CHIP_ROWS = [
           <div class="d-flex flex-wrap ga-2 mt-4 align-center">
             <v-btn color="primary" variant="flat" size="small" class="text-none">Save</v-btn>
             <v-btn variant="tonal" size="small" class="text-none" prepend-icon="copy">Duplicate</v-btn>
-            <v-btn variant="outlined" size="small" class="text-none" icon="ellipsis" />
+            <v-btn variant="outlined" size="small" class="text-none" icon="ellipsis" aria-label="More actions" />
           </div>
         </v-card>
       </v-col>

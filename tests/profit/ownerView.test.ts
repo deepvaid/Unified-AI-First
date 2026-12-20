@@ -110,6 +110,25 @@ test('five headline figures, each with its change on last month and how that rea
   assert.equal(kpi(view, 'revenue').series.reduce((sum, amount) => sum + amount, 0), 1000)
 })
 
+test('a longer range draws its own days: a point a week, each as its average day', () => {
+  // A $100 order on each of the last 90 days.
+  const sales = Array.from({ length: 90 }, (_, daysAgo) => sale(daysAgo))
+  const current = { from: 0, to: 90 }
+  const period = { ...ownerPeriod(TODAY), current, days: 90, daysInMonth: 90, compared: null }
+  const view = buildOwnerView(sales, [], emptyInputs(), TODAY, period, 90)
+
+  assert.equal(kpi(view, 'revenue').value, '$9,000')
+  // 90 days are twelve full weeks and the six oldest days; the newest week is last.
+  const series = kpi(view, 'revenue').series
+  assert.equal(series.length, 13)
+  assert.ok(series.every((amount) => amount === 100), 'an average day of each week, so the peak is still a day')
+  assert.ok(kpi(view, 'orders').series.every((count) => count === 1))
+  assert.ok(kpi(view, 'grossMargin').series.every((rate) => rate === 40), 'a rate is the week’s own, not divided')
+
+  // Up to 45 days it stays a point a day.
+  assert.equal(kpi(buildOwnerView(sales, [], emptyInputs(), TODAY, { ...period, current: { from: 0, to: 45 }, days: 45 }, 45), 'revenue').series.length, 45)
+})
+
 test('with nothing sold on those days last month there is no change to show', () => {
   const view = buildOwnerView([sale(0), sale(3)], [], none, TODAY)
   for (const entry of view.kpis) assert.deepEqual([entry.change, entry.changeBy, entry.status], [null, null, null], entry.key)
