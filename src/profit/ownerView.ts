@@ -409,8 +409,7 @@ export interface OwnerView {
  * The owner view for `today`, from every sale the account holds (`sales`, each with how many days ago
  * it was placed), what is on the shelf, and what the merchant has told the Profit report.
  */
-export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date): OwnerView {
-  const period = ownerPeriod(today)
+export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date, period = ownerPeriod(today)): OwnerView {
   const month = within(sales, period.current)
   const now = figuresOf(month, period.current, inputs)
 
@@ -422,10 +421,11 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
   const figuresBefore = compared ? figuresOf(likeBefore, compared.previous, inputs) : null
 
   // One figure a day for the last 30 days, oldest first.
-  const recent = within(sales, { from: 0, to: WINDOW_DAYS })
+  const offset = period.current.from
+  const recent = within(sales, { from: offset, to: offset + WINDOW_DAYS })
   const daily: Figures[] = []
   for (let daysAgo = WINDOW_DAYS - 1; daysAgo >= 0; daysAgo--) {
-    const day = { from: daysAgo, to: daysAgo + 1 }
+    const day = { from: offset + daysAgo, to: offset + daysAgo + 1 }
     daily.push(figuresOf(within(recent, day), day, inputs, recent))
   }
 
@@ -549,7 +549,7 @@ export function categoryBarList(view: OwnerView): DashboardBarListData {
         label: row.label,
         value: delivery ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
         pct: Math.max(0, Math.min(100, (row.grossProfit / top) * 100)),
-        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts on last month` } : {}),
+        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
       }
     }),
   }

@@ -100,6 +100,8 @@ export interface Statement {
 }
 
 export interface StatementOptions {
+  /** Full calendar months plus the fraction of the current month incurred so far. */
+  operatingMonths?: number
   /** The whole business: overheads and tax apply, and all ad spend is its own. */
   whole: boolean
   /** What the period's ads cost, by source (adSpendBetween in src/business/profile.ts). */
@@ -231,7 +233,7 @@ export function buildStatement(scope: readonly SaleFact[], all: readonly SaleFac
   let missing = 0
   if (options.whole) {
     const from = inputs.accounting ? `From ${accountingName(inputs.accounting)}` : null
-    const operating = inputs.operating ? minus(operatingTotal(inputs.operating)) : null
+    const operating = inputs.operating ? minus(operatingTotal(inputs.operating) * (options.operatingMonths ?? 1)) : null
     const rate = inputs.taxRatePct
     const taxOnProfit = operating === null || rate === null ? null : minus(Math.max(0, contribution + operating) * (rate / 100))
     missing = (operating === null ? 1 : 0) + (rate === null ? 1 : 0)

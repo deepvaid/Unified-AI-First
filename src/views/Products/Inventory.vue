@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type InventoryItem } from '@/stores/useCommerce'
 import { useRetailStore } from '@/stores/useRetail'
@@ -21,6 +21,12 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
+import { useRbacStore } from '@/stores/useRbac'
+import { validUnits } from '@/commerce/stocktake'
+import Stocktakes from './Stocktakes.vue'
+
+const actor = computed(() => useRbacStore().currentUser?.name ?? 'Merchant')
+const counts = ref<InstanceType<typeof Stocktakes>>()
 const store = useCommerceStore()
 const route = useRoute()
 const router = useRouter()
@@ -28,32 +34,50 @@ const search = ref('')
 const { loading } = useInitialLoad()
 const toast = useToast()
 
-/**
- * One inventory surface, three lenses: the SKU list, a per-location pivot
- * (what Retail used to call "Stock by location"), and the bulk import history.
- */
-type InventoryView = 'list' | 'locations' | 'imports'
+type InventoryView = 'list' | 'locations' | 'stocktakes' | 'movements' | 'imports'
 const VIEW_TABS: { label: string; key: InventoryView }[] = [
   { label: 'All stock', key: 'list' },
   { label: 'By location', key: 'locations' },
+  { label: 'Stocktakes', key: 'stocktakes' },
+  { label: 'Movements', key: 'movements' },
   { label: 'Imports', key: 'imports' },
 ]
 const view = computed<InventoryView>(() => {
   const v = route.query.view
-  return v === 'locations' || v === 'imports' ? v : 'list'
+  return v === 'stocktakes' || v === 'movements' || v === 'locations' || v === 'imports' ? v : 'list'
 })
+const inCount = computed(() => view.value === 'stocktakes' && store.stocktakes.some(t => t.id === route.query.count))
 function setView(next: string) {
   router.replace({ query: next === 'list' ? {} : { view: next } })
 }
 
 // Locations are shared with Retail: stores and warehouses in one keyspace.
 const retail = useRetailStore()
-const locationOptions = computed(() => retail.locationList.map((l) => ({ id: l.id, name: l.name, kind: l.kind })))
+const locationOptions = computed(() => {
+  const list = retail.locationList.map(({ id, name }) => ({ id, name }))
+  const ids = new Set(list.map(l => l.id))
+  for (const item of store.inventory) {
+    for (const id of [item.locationId, ...Object.keys(item.stockByLocation)]) {
+      if (!ids.has(id)) {
+        ids.add(id)
+        list.push({ id, name: id })
+      }
+    }
+  }
+  return list
+})
 const locationName = (id: string) => retail.locationName(id)
+const movements = computed(() => store.stockHistory.map(m => ({ ...m, location: locationName(m.location), change: m.after - m.before })))
+const movementHeaders = [
+  { title: 'When', key: 'at' }, { title: 'SKU', key: 'sku' }, { title: 'Location', key: 'location' },
+  { title: 'Before', key: 'before' }, { title: 'Change', key: 'change' }, { title: 'After', key: 'after' },
+  { title: 'Reason', key: 'reason' }, { title: 'Reference', key: 'reference' }, { title: 'By', key: 'actor' },
+]
+watch(view, () => { search.value = ''; clearAllFilters() })
 
 // KPI breakdown — computed from live inventory slice
 const kpis = computed(() => [
-  { label: 'Total Units', value: store.inventory.reduce((sum, i) => sum + i.inventory, 0).toLocaleString(), icon: 'library', color: 'primary' },
+  { label: 'Units on hand', value: store.inventory.reduce((sum, i) => sum + i.inventory, 0).toLocaleString(), icon: 'library', color: 'primary' },
   { label: 'In Stock', value: store.inventory.filter(i => i.status === 'In Stock').length, icon: 'circle-check', color: 'success' },
   { label: 'Low Stock', value: store.inventory.filter(i => i.status === 'Low Stock').length, icon: 'alert-triangle', color: 'warning' },
   { label: 'Out of Stock', value: store.inventory.filter(i => i.status === 'Out of Stock').length, icon: 'circle-x', color: 'error' },
@@ -78,7 +102,7 @@ const filterOptions = computed(() => ({
 }))
 
 const filterLabels: Record<string, string> = {
-  location: 'Location',
+  location: 'Primary location',
 }
 
 const activeFilterEntries = computed(() => {
@@ -108,7 +132,8 @@ function clearAllFilters() {
 }
 
 const filteredInventory = computed(() => {
-  let items = store.inventory
+  const term = search.value.trim().toLowerCase()
+  let items = store.inventory.filter(row => !term || (row.name + ' ' + row.sku).toLowerCase().includes(term))
   if (filters.value.location.length) items = items.filter(p => filters.value.location.includes(locationName(p.locationId)))
   if (statusFilter.value.length) items = items.filter(p => statusFilter.value.includes(p.status))
   return items
@@ -116,10 +141,10 @@ const filteredInventory = computed(() => {
 
 const headers = [
   { title: 'Product', key: 'name', sortable: true, minWidth: '260px' },
-  { title: 'Avail. Inventory', key: 'inventory', align: 'end' as const, sortable: true },
+  { title: 'On hand', key: 'inventory', align: 'end' as const, sortable: true },
   { title: 'On Order / Incoming', key: 'incoming', align: 'end' as const, sortable: true, hideBelow: 'lg' as const },
   { title: 'Status', key: 'status', hideBelow: 'sm' as const },
-  { title: 'Location', key: 'locationId', hideBelow: 'md' as const },
+  { title: 'Primary location', key: 'locationId', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
@@ -136,59 +161,53 @@ const adjustValue = ref(0)
 const adjustReason = ref('Recount')
 const REASONS = ['Recount', 'Received shipment', 'Damaged / shrinkage', 'Customer return', 'Correction']
 
-function openAdjust(item: InventoryItem) {
+const adjustAt = ref('')
+const current = computed(() => adjustItem.value ? (store.inventoryById.get(adjustItem.value.id)?.stockByLocation[adjustAt.value] ?? 0) : 0)
+function openAt(id: string, location: string) {
+  const item = store.inventoryById.get(id)
+  if (item) openAdjust(item, location)
+}
+function openAdjust(item: InventoryItem, location = item.locationId) {
   adjustItem.value = item
+  adjustAt.value = location
   adjustMode.value = 'set'
-  adjustValue.value = item.inventory
+  adjustValue.value = current.value
   adjustReason.value = 'Recount'
   adjustDrawer.value = true
 }
-
-const adjustPreview = computed(() => {
-  if (!adjustItem.value) return 0
-  return adjustMode.value === 'set'
-    ? Math.max(0, Number(adjustValue.value) || 0)
-    : Math.max(0, adjustItem.value.inventory + (Number(adjustValue.value) || 0))
-})
-
+watch([adjustAt, adjustMode], () => { adjustValue.value = adjustMode.value === 'set' ? current.value : 0 })
+const adjustPreview = computed(() => Number.isSafeInteger(adjustValue.value)
+  ? adjustValue.value + (adjustMode.value === 'delta' ? current.value : 0) : NaN)
 function saveAdjust() {
-  if (adjustItem.value) {
-    store.adjustStock(adjustItem.value.id, adjustPreview.value)
-    toast.success('Stock adjusted')
-  }
+  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value)) return
+  toast.success('Stock adjusted')
   adjustDrawer.value = false
 }
 
-// ── Transfer drawer ─────────────────────────────────────────────────
 const transferDrawer = ref(false)
 const transferItem = ref<InventoryItem | null>(null)
+const transferFrom = ref('')
 const transferTo = ref('')
 const transferQty = ref(1)
-
+const available = computed(() => transferItem.value ? store.inventoryById.get(transferItem.value.id)?.stockByLocation[transferFrom.value] ?? 0 : 0)
+const transferOptions = computed(() => locationOptions.value.filter(l => l.id !== transferFrom.value))
+watch(transferFrom, from => { if (transferTo.value === from) transferTo.value = '' })
 function openTransfer(item: InventoryItem) {
   transferItem.value = item
-  transferTo.value = locationOptions.value.find(l => l.id !== item.locationId)?.id ?? item.locationId
+  transferFrom.value = item.locationId
+  transferTo.value = ''
   transferQty.value = 1
   transferDrawer.value = true
 }
-
-const transferOptions = computed(() =>
-  locationOptions.value
-    .filter(l => l.id !== transferItem.value?.locationId)
-    .map(l => ({ title: l.name, value: l.id })),
-)
-
 function saveTransfer() {
-  if (transferItem.value && transferTo.value) {
-    store.transferStock(transferItem.value.id, transferTo.value, transferQty.value)
-    toast.success(`Moved ${transferQty.value} to ${locationName(transferTo.value)}`)
-  }
+  if (!transferItem.value || !store.transferStock(transferItem.value.id, transferTo.value, transferQty.value, transferFrom.value, actor.value)) return
+  toast.success(`Moved ${transferQty.value} to ${locationName(transferTo.value)}`)
   transferDrawer.value = false
 }
 
 /** Rows for the per-location pivot: one row per SKU, one column per location. */
 interface PivotRow {
-  id: number
+  id: string
   name: string
   sku: string
   total: number
@@ -224,7 +243,7 @@ const importHeaders = [
 /** Low/none stock emphasis for a pivot cell. */
 function cellClass(qty: number): string {
   if (qty === 0) return 'text-error font-weight-bold'
-  if (qty < 5) return 'inventory-low font-weight-medium'
+  if (qty < 20) return 'inventory-low font-weight-medium'
   return ''
 }
 
@@ -233,32 +252,38 @@ const formatImportDate = (iso: string) => importDateFmt.format(new Date(iso))
 
 // ── Export ──────────────────────────────────────────────────────────
 function exportInventory() {
+  if (view.value === 'imports') return downloadCsv('stock-imports', store.inventoryImports, importHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof store.inventoryImports[number] })))
+  if (view.value === 'stocktakes') return counts.value?.exportReport()
+  if (view.value === 'movements') return downloadCsv('stock-movements', movements.value, movementHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof movements.value[number] })))
   downloadCsv('inventory', filteredInventory.value, [
+    ...locationOptions.value.map(l => ({ title: l.name, value: (row: InventoryItem) => row.stockByLocation[l.id] ?? 0 })),
     { title: 'Product', value: 'name' },
     { title: 'SKU', value: 'sku' },
-    { title: 'Available', value: 'inventory' },
+    { title: 'Total on hand', value: 'inventory' },
     { title: 'Incoming', value: 'incoming' },
     { title: 'Status', value: 'status' },
-    { title: 'Location', value: (row: InventoryItem) => locationName(row.locationId) },
+    { title: 'Primary location', value: (row: InventoryItem) => locationName(row.locationId) },
   ])
 }
 
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
-    <MpPageHeader
+  <div class="d-flex flex-column gap-4">
+    <MpPageHeader v-if="!inCount"
       title="Inventory"
       :subtitle="`${store.inventory.length} SKUs across ${locationOptions.length} locations`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>
+        <v-btn color="primary" variant="flat" prepend-icon="clipboard-list" @click="counts?.create()">New stocktake</v-btn>
       </template>
     </MpPageHeader>
 
-    <MpFilterTabs :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
+    <MpFilterTabs v-if="!inCount" :model-value="view" :tabs="VIEW_TABS" aria-label="Inventory views" @update:model-value="setView" />
 
-    <v-row dense>
+    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" />
+    <v-row v-if="view === 'list' || view === 'locations'" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
       </v-col>
@@ -268,7 +293,7 @@ function exportInventory() {
       <MpDataTableToolbar
         v-model:quick-filter-value="statusFilter"
         :quick-filter="statusQuickFilter"
-        title="Inventory Items"
+        title="Inventory items" search-placeholder="Search product or SKU"
         v-model:search="search"
         :active-filters="activeFilterEntries"
         :total-count="filteredInventory.length"
@@ -282,7 +307,7 @@ function exportInventory() {
             <v-select
               v-model="filters.location"
               :items="filterOptions.location"
-              label="Location"
+              label="Primary location"
               multiple
               chips
               closable-chips
@@ -299,7 +324,6 @@ function exportInventory() {
         v-else
         :headers="visibleHeaders"
         :items="filteredInventory"
-        :search="search"
         :items-per-page="15"
         hover
         density="comfortable"
@@ -364,7 +388,7 @@ function exportInventory() {
     <!-- Per-location pivot: what Retail called "Stock by location". -->
     <v-card v-else-if="view === 'locations'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
-        title="Stock by location"
+        title="Stock by location" search-placeholder="Search product or SKU"
         v-model:search="search"
         :total-count="pivotRows.length"
       />
@@ -373,7 +397,6 @@ function exportInventory() {
         v-else
         :headers="pivotHeaders"
         :items="pivotRows"
-        :search="search"
         item-value="id"
         density="comfortable"
         class="mp-table"
@@ -386,7 +409,9 @@ function exportInventory() {
         </template>
 
         <template v-for="loc in locationOptions" :key="loc.id" v-slot:[`item.${loc.id}`]="{ item }">
-          <span class="num" :class="cellClass(Number(item[loc.id] ?? 0))">{{ item[loc.id] }}</span>
+          <v-btn variant="text" size="small" class="num" :class="cellClass(Number(item[loc.id] ?? 0))"
+            :aria-label="`Adjust ${item.sku} at ${loc.name}, ${item[loc.id]} on hand`"
+            @click="openAt(item.id, loc.id)">{{ item[loc.id] }}</v-btn>
         </template>
 
         <template v-slot:item.total="{ item }">
@@ -400,15 +425,27 @@ function exportInventory() {
     </v-card>
 
     <!-- Bulk stock updates, formerly Retail > Bulk inventory. -->
-    <v-card v-else variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
-      <MpDataTableToolbar title="Stock imports" :total-count="store.inventoryImports.length">
+    <v-card v-else-if="view === 'movements'" flat border rounded="lg">
+      <MpDataTableToolbar v-model:search="search" title="Stock movements" search-placeholder="Search SKU, location or reason" :total-count="movements.length" />
+      <v-data-table :headers="movementHeaders" :items="movements" :search="search" class="mp-table" density="comfortable">
+        <template #item.at="{ item }">{{ new Date(item.at).toLocaleString() }}</template>
+        <template #item.change="{ item }"><strong>{{ item.change > 0 ? '+' : '' }}{{ item.change }}</strong></template>
+        <template #item.reference="{ item }">
+          <router-link v-if="item.reference?.startsWith('ST-')" :to="{ query: { view: 'stocktakes', count: item.reference } }">{{ item.reference }}</router-link>
+          <span v-else>{{ item.reference || '—' }}</span>
+        </template>
+        <template #no-data><MpEmptyState icon="history" title="No movements found" description="Adjustments, transfers and posted differences appear here." /></template>
+      </v-data-table>
+    </v-card>
+    <v-card v-else-if="view === 'imports'" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
+      <MpDataTableToolbar title="Stock imports" v-model:search="search" :total-count="store.inventoryImports.length">
         <template #actions>
-          <v-btn color="primary" variant="flat" prepend-icon="upload" class="text-none" @click="toast.info('CSV upload is not available yet.')">Upload CSV</v-btn>
+          <v-btn color="primary" variant="outlined" prepend-icon="clipboard-list" @click="setView('stocktakes')">Import via stocktake</v-btn>
         </template>
       </MpDataTableToolbar>
       <v-data-table
         :headers="importHeaders"
-        :items="store.inventoryImports"
+        :items="store.inventoryImports" :search="search"
         item-value="id"
         density="comfortable"
         class="mp-table"
@@ -432,13 +469,7 @@ function exportInventory() {
       :subtitle="adjustItem?.name"
     >
       <MpFormGrid>
-        <v-text-field
-          :model-value="adjustItem ? locationName(adjustItem.locationId) : ''"
-          label="Location"
-          readonly
-          class="mp-field-readonly"
-          prepend-inner-icon="map-pin"
-        />
+        <v-select v-model="adjustAt" label="Location" :items="locationOptions" item-title="name" item-value="id" />
         <MpFormField label="Adjustment mode">
           <MpSegmentedControl v-model="adjustMode" :items="ADJUST_MODES" ariaLabel="Adjustment mode" />
         </MpFormField>
@@ -452,15 +483,15 @@ function exportInventory() {
       <!-- Genuine status preview tile — stays tonal; inset from the card token, not a pa-* utility. -->
       <v-card variant="tonal" color="primary" rounded="lg" class="inventory-adjust-preview d-flex align-center justify-space-between">
         <div>
-          <div class="text-caption text-medium-emphasis">New available</div>
-          <div class="text-h5 font-weight-bold">{{ adjustPreview }}</div>
+          <div class="text-caption text-medium-emphasis">New on hand</div>
+          <div class="text-h5 font-weight-bold">{{ validUnits(adjustPreview) ? adjustPreview : '—' }}</div>
         </div>
-        <div class="text-caption text-medium-emphasis">was {{ adjustItem?.inventory ?? 0 }}</div>
+        <div class="text-caption text-medium-emphasis">was {{ current }}</div>
       </v-card>
 
       <template #footer>
         <v-btn variant="text" class="text-none" @click="adjustDrawer = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" @click="saveAdjust">Save Adjustment</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!validUnits(adjustPreview) || adjustPreview === current" @click="saveAdjust">Save Adjustment</v-btn>
       </template>
     </MpDrawerWrapper>
 
@@ -471,20 +502,14 @@ function exportInventory() {
       :subtitle="transferItem?.name"
     >
       <MpFormGrid>
-        <v-text-field
-          :model-value="transferItem ? locationName(transferItem.locationId) : ''"
-          label="From location"
-          readonly
-          class="mp-field-readonly"
-          prepend-inner-icon="map-pin"
-        />
-        <v-select v-model="transferTo" :items="transferOptions" label="To location *" prepend-inner-icon="map-pin" />
-        <v-text-field v-model.number="transferQty" label="Quantity" type="number" min="1" />
+        <v-select v-model="transferFrom" label="From location" :items="locationOptions" item-title="name" item-value="id" />
+        <v-select v-model="transferTo" :items="transferOptions" item-title="name" item-value="id" label="To location *" prepend-inner-icon="map-pin" />
+        <v-text-field v-model.number="transferQty" label="Quantity" type="number" min="1" :max="available" :hint="`${available} on hand at ${locationName(transferFrom)}`" persistent-hint />
       </MpFormGrid>
 
       <template #footer>
         <v-btn variant="text" class="text-none" @click="transferDrawer = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="arrow-left-right" :disabled="!transferTo" @click="saveTransfer">Transfer</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="arrow-left-right" :disabled="!transferTo || !validUnits(transferQty) || !transferQty || transferQty > available" @click="saveTransfer">Transfer</v-btn>
       </template>
     </MpDrawerWrapper>
   </div>

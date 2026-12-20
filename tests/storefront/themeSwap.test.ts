@@ -3,7 +3,7 @@
 // deleting it, theme edits kept in the browser, the store's own plans paused while
 // another theme runs, and the shopper's cart told why it was emptied.
 // The stores import each other with '@/', so the resolve hook is registered first.
-import { test } from 'node:test'
+import { afterEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { setMaxListeners } from 'node:events'
@@ -11,7 +11,7 @@ import { setMaxListeners } from 'node:events'
 register('../support/appImports.mjs', import.meta.url)
 
 const memory = new Map<string, string>()
-const window = new EventTarget()
+let window = new EventTarget()
 setMaxListeners(0, window)
 Object.assign(globalThis, {
   localStorage: {
@@ -25,7 +25,13 @@ Object.assign(globalThis, {
   window,
 })
 
-const { createPinia, setActivePinia } = await import('pinia')
+const { createPinia, disposePinia, setActivePinia } = await import('pinia')
+const tabs: ReturnType<typeof createPinia>[] = []
+afterEach(async () => {
+  for (const tab of tabs.splice(0)) disposePinia(tab)
+  setActivePinia(undefined)
+  await new Promise(resolve => setImmediate(resolve))
+})
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useProductExtrasStore } = await import('@/stores/useProductExtras')
@@ -73,9 +79,16 @@ const VH_SEED = 'mp.vitaheal-demo.installed.v1'
 const seedRecord = () => JSON.parse(memory.get(VH_SEED) ?? 'null') as { blueprintId: string; seedVersion: number } | null
 
 function startApp(saved: Record<string, string> = {}) {
+  // Each simulated reload replaces the tab and its storage listeners. Otherwise
+  // the old window keeps every prior Pinia instance and its year of orders alive.
+  window = new EventTarget()
+  setMaxListeners(0, window)
+  Object.assign(globalThis, { window })
   memory.clear()
   for (const [key, value] of Object.entries(saved)) memory.set(key, value)
-  setActivePinia(createPinia())
+  const pinia = createPinia()
+  tabs.push(pinia)
+  setActivePinia(pinia)
   return {
     channels: useSalesChannelsStore(), commerce: useCommerceStore(), extras: useProductExtrasStore(), themes: useStoreThemesStore(),
     content: useStoreContentStore(), nav: useStoreNavigationStore(), storeCampaigns: useStoreCampaignsStore(), merch: useMerchandisingStore(),

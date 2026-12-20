@@ -38,6 +38,7 @@ import { useCheckoutSettings } from './storefrontCheckoutSettings'
 // centre or end, the merchant's own logo picture, or no logo there (it may be in the order
 // summary or the form instead).
 
+defineProps<{ torqline?: boolean }>()
 const storefront = inject(STOREFRONT)!
 const route = useRoute()
 const router = useRouter()
@@ -346,6 +347,11 @@ function onMenuClosed(): void {
             </template>
           </nav>
 
+          <StorefrontAnchor v-if="torqline && storefront.trade.settings.value.enabled"
+            class="sfh__trade" :href="storefront.trade.buyer.value ? '/quick-order' : '/trade/apply'">
+            <v-icon size="18" aria-hidden="true">briefcase-business</v-icon>
+            {{ storefront.trade.buyer.value ? 'Quick order' : 'Trade accounts' }}
+          </StorefrontAnchor>
           <button
             v-if="sellsParts"
             type="button"
@@ -355,7 +361,7 @@ function onMenuClosed(): void {
             @click="storefront.chooseVehicle()"
           >
             <v-icon size="18" aria-hidden="true">car-front</v-icon>
-            <span class="sfh__vehicle-text">{{ vehicleText }}</span>
+            <span class="sfh__vehicle-text">{{ torqline && !storefront.vehicle.value ? 'Vehicle' : vehicleText }}</span>
             <v-icon size="16" aria-hidden="true">chevron-down</v-icon>
           </button>
 

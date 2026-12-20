@@ -66,11 +66,11 @@ test('the month so far is compared with the same days last month', () => {
 
 test('only the days both months hold are compared: a shorter month, and where the order history ends', () => {
   // 31 December: November has 30 days, and its first day is 60 days ago, a day past the history.
-  const december = ownerPeriod(new Date(2026, 11, 31))
+  const december = ownerPeriod(new Date(2026, 11, 31), 60)
   assert.deepEqual(december.compared, { current: { from: 1, to: 30 }, previous: { from: 31, to: 60 } })
   assert.equal(december.previousLabel, 'Nov 2–30')
   // 31 January: December's first two days are out of reach.
-  const january = ownerPeriod(new Date(2027, 0, 31))
+  const january = ownerPeriod(new Date(2027, 0, 31), 60)
   assert.deepEqual(january.compared, { current: { from: 0, to: 29 }, previous: { from: 31, to: 60 } })
   assert.equal(january.previousLabel, 'Dec 3–31')
   // 31 March: February ends on the 28th, so the 29th to the 31st have nothing to be compared with.

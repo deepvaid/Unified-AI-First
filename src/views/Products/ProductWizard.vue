@@ -572,7 +572,7 @@ onMounted(() => {
         defaultVariant.value = makeVariant('Default variant', {
           sku: product.sku,
           price: product.price,
-          stock: { [LOCATIONS[0]!]: product.inventory },
+          stock: store.productStock(product),
         })
       }
       unlockAll()
@@ -822,7 +822,7 @@ onMounted(() => {
                     <v-switch v-model="variant.allowBackorder" label="Allow Backorder" />
                     <template v-if="variant.manageInventory">
                       <v-text-field
-                        v-for="loc in LOCATIONS"
+                        v-for="loc in Object.keys(variant.stock)"
                         :key="loc"
                         v-model.number="variant.stock[loc]"
                         :label="`In Stock — ${loc}`"
@@ -846,7 +846,7 @@ onMounted(() => {
               <v-switch v-model="defaultVariant.allowBackorder" label="Allow Backorder" />
               <template v-if="defaultVariant.manageInventory">
                 <v-text-field
-                  v-for="loc in LOCATIONS"
+                  v-for="loc in Object.keys(defaultVariant.stock)"
                   :key="loc"
                   v-model.number="defaultVariant.stock[loc]"
                   :label="`In Stock — ${loc}`"

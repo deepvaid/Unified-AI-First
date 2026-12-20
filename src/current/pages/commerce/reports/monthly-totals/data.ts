@@ -1,5 +1,6 @@
-// Monthly Totals' rows: five months in the order the live table shows them (sorted by Total Shipping).
-// Local seed: the demo business's orders reach back 60 days, the live report shows five months.
+import { webOrderFacts } from '../../../../../business/orders.ts'
+import { SAMPLE_TODAY } from '../../../../kit/seed.ts'
+
 export const COLUMNS = [
   { key: 'orders', title: 'Total No. Orders', align: 'end' as const },
   { key: 'product', title: 'Total Product', align: 'end' as const },
@@ -10,13 +11,19 @@ export const COLUMNS = [
 export const MONEY_KEYS = ['product', 'shipping', 'tax', 'grand'] as const
 type Key = 'orders' | (typeof MONEY_KEYS)[number]
 
-const SEED: { month: string; v: Record<Key, number> }[] = [
-  { month: 'Aug 2026', v: { orders: 138, product: 8412.6, shipping: 0, tax: 764.78, grand: 9177.38 } },
-  { month: 'Oct 2026', v: { orders: 196, product: 13240.15, shipping: 0, tax: 1203.65, grand: 14443.8 } },
-  { month: 'Nov 2026', v: { orders: 259, product: 287415.3, shipping: 0, tax: 26128.66, grand: 313543.96 } },
-  { month: 'Dec 2026', v: { orders: 213, product: 265930.45, shipping: 0, tax: 24175.5, grand: 290105.95 } },
-  { month: 'Sep 2026', v: { orders: 141, product: 11875.2, shipping: 25, tax: 1079.56, grand: 12979.76 } },
-]
+// This storefront uses the same web orders and sample clock as Sales Summary.
+// Merchandise and shipping are separate, with no sales tax on these web orders.
+const months = new Map<number, Record<Key, number>>()
+for (const order of webOrderFacts()) {
+  const date = new Date(SAMPLE_TODAY.getFullYear(), SAMPLE_TODAY.getMonth(), SAMPLE_TODAY.getDate() - order.daysAgo)
+  const key = new Date(date.getFullYear(), date.getMonth(), 1).getTime()
+  const row = months.get(key) ?? { orders: 0, product: 0, shipping: 0, tax: 0, grand: 0 }
+  row.orders++
+  row.product += order.subtotal
+  row.shipping += order.shipping
+  row.grand += order.total
+  months.set(key, row)
+}
 
 export interface Change { text: string; dir: 'up' | 'down' | 'flat' }
 export interface MonthRow {
@@ -33,18 +40,16 @@ const pct = (now: number, before: number | null): Change => {
   return p > 0 ? { text: `${text}%`, dir: 'up' } : { text: `-${text}%`, dir: 'down' }
 }
 
-const MONTH_NO: Record<string, number> = { 'Aug 2026': 8, 'Sep 2026': 9, 'Oct 2026': 10, 'Nov 2026': 11, 'Dec 2026': 12 }
-
-export const ROWS: MonthRow[] = SEED.map((r) => {
-  // The change is against the calendar month before (Oct against Sep), not the row above.
-  const before = SEED.find((o) => MONTH_NO[o.month] === MONTH_NO[r.month]! - 1)
-  const prev = before ? before.v : null
+export const ROWS: MonthRow[] = [...months].map(([time, value]) => {
+  const date = new Date(time)
+  const month = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  const prev = months.get(new Date(date.getFullYear(), date.getMonth() - 1, 1).getTime())
   const keys: Key[] = ['orders', ...MONEY_KEYS]
   return {
-    id: r.month,
-    month: r.month,
-    value: r.v,
-    change: Object.fromEntries(keys.map((k) => [k, pct(r.v[k], prev ? prev[k] : null)])) as Record<Key, Change>,
+    id: String(time),
+    month,
+    value,
+    change: Object.fromEntries(keys.map((k) => [k, pct(value[k], prev ? prev[k] : null)])) as Record<Key, Change>,
   }
 })
 

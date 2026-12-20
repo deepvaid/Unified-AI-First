@@ -5,7 +5,7 @@ import {
   useCommerceStore,
   type Product, type ProductDetail, type ProductVariant, type PublishStatus,
 } from '@/stores/useCommerce'
-import { useProductExtrasStore, INVENTORY_LOCATIONS } from '@/stores/useProductExtras'
+import { useProductExtrasStore } from '@/stores/useProductExtras'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -203,7 +203,7 @@ const variantRows = computed<ProductVariant[]>(() => {
     allowBackorder: false,
     costPrice: '',
     price: form.value.price,
-    stock: { ...Object.fromEntries(INVENTORY_LOCATIONS.map((l) => [l, 0])), [INVENTORY_LOCATIONS[0]!]: product.value?.inventory ?? 0 },
+    stock: product.value ? store.productStock(product.value) : {},
   }]
 })
 

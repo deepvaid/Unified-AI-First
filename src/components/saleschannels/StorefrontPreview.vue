@@ -178,10 +178,11 @@ const styleVars = computed(() => ({
  */
 const sectionsDrawing = computed(() => props.styles?.drawing === 'sections')
 
+const torqline = computed(() => props.brand.toLowerCase() === 'torqline' && sectionsDrawing.value)
 const rootClasses = computed(() => [
   `sf-preview--${props.device}`,
   `sf-preview--btn-${props.styles?.buttonStyle ?? 'solid'}`,
-  { 'sf-preview--interactive': props.interactive, 'sf-preview--sections': sectionsDrawing.value },
+  { 'sf-preview--torqline': torqline.value, 'sf-preview--interactive': props.interactive, 'sf-preview--sections': sectionsDrawing.value },
 ])
 
 /**
@@ -630,6 +631,7 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
               <span>{{ searchPlaceholder }}</span>
               <v-icon size="12">search</v-icon>
             </span>
+            <span v-if="torqline" class="sf-header__trade">Trade accounts</span>
             <span v-if="sectionsDrawing" class="sf-header__icons" aria-hidden="true">
               <v-icon v-if="showsSearch && !searchField" size="13">search</v-icon>
               <v-icon v-if="!headerTools || headerTools.includes('account')" size="13">user-round</v-icon>
@@ -4094,4 +4096,13 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
     white-space: nowrap;
   }
 }
+
+.sf-preview--torqline .sf-header:not(.sf-header--stacked) { display: flex; flex-wrap: wrap; }
+.sf-preview--torqline .sf-header__menu { order: 5; flex-basis: 100%; }
+.sf-preview--torqline .sf-header__trade { font-size: .7em; color: var(--sf-accent); font-weight: bold; }
+.sf-preview--torqline .sf-header strong, .sf-preview--torqline .sf-finder strong { font-style: italic; }
+.sf-preview--torqline .sf-header strong::before { content: '/// '; color: var(--sf-accent); }
+.sf-preview--torqline .sf-finder__panel { border-top: var(--mp-space-4) solid var(--sf-accent); }
+.sf-preview--torqline:not(.sf-preview--mobile) .sf-finder__part { flex-direction: row; align-items: center; }
+.sf-preview--torqline .sf-finder__part-row { flex: 1; }
 </style>

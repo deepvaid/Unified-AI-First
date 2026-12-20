@@ -30,6 +30,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
+import { useDemoStores } from '@/stores/useDemoStores'
 import StorefrontHeader from './StorefrontHeader.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
@@ -108,6 +109,8 @@ const campaignMessage = computed(() => activeCampaign(useStoreCampaignsStore().c
 const searchable = computed(() => canSearch(found.value, useCommerceStore().products))
 
 // The richer theme drawing (Northfold, Torqline) and what its pieces read: the store's size charts.
+const demoStores = useDemoStores()
+const torqline = computed(() => demoStores.blueprintOf(channelId.value)?.id === 'torqline')
 const sectionsDrawing = computed(() => theme.value?.styles.drawing === 'sections')
 const sizeChartsStore = useSizeChartsStore()
 const sizeCharts = computed(() => sizeChartsStore.chartsForChannel(channelId.value))
@@ -180,10 +183,10 @@ const themeVars = computed(() => ({
 </script>
 
 <template>
-  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing }" :style="themeVars">
+  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
     <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
     <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-    <StorefrontHeader />
+    <StorefrontHeader :torqline="torqline" />
 
     <div class="sf-body">
       <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
@@ -210,6 +213,7 @@ const themeVars = computed(() => ({
 </template>
 
 <style scoped src="./storefront-surface.css"></style>
+<style scoped src="./torqline.css"></style>
 <style scoped>
 /* ─────────────────────────────────────────────────────────────────────────────
  * P4-8 — DELIBERATELY OUT OF SYSTEM, like StorefrontPreview. This is a

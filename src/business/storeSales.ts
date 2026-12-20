@@ -1,4 +1,4 @@
-// What the shop's five stores sold at their registers over the last 60 days: about nineteen sales a
+// What the shop's five stores sold at their registers over the last year: about nineteen sales a
 // day between them, coming to the business's in-store revenue (src/business/profile.ts).
 //
 // The app used to hold 22 in-store sales spread over two months, while every store claimed thousands
@@ -99,13 +99,13 @@ const TENDERS: readonly (readonly [StoreTender, number])[] = [['card', 45], ['ta
 
 /** What the store `store` aims to ring up `daysAgo` days ago, tax included. */
 export function storeRevenueTarget(store: Store, daysAgo: number): number {
-  const window = daysAgo < 30 ? 1 : BUSINESS.previousWindowShare
+  const window = daysAgo >= 30 && daysAgo < 60 ? BUSINESS.previousWindowShare : 1
   return (BUSINESS.storeRevenue30d / 30) * store.share * window * WEEK_SHAPE[daysAgo % 7]!
 }
 
 let built: StoreSaleFact[] | null = null
 
-/** Every generated in-store sale of the last 60 days, newest day first; within a day, by store then time. */
+/** Every generated in-store sale of the last year, newest day first; within a day, by store then time. */
 export function storeSaleFacts(): readonly StoreSaleFact[] {
   if (built) return built
   const facts: StoreSaleFact[] = []

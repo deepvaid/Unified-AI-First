@@ -23,6 +23,14 @@ const atEnd = computed(() => !!route.meta.minimalChrome)
 const shown = computed(() => !!tour.progress && !(tour.isOffered && route.name === 'DaVinciExperience'))
 const mode = computed(() => (tour.progress?.status === 'offered' ? 'offer' : tour.progress?.status === 'finished' ? 'closing' : 'step'))
 const title = computed(() => (mode.value === 'offer' ? `Take the ${tour.tour!.name}` : mode.value === 'closing' ? tour.tour!.closing.title : tour.step!.title))
+const actor = computed(() => {
+  if (!tour.step || (tour.tour?.id !== 'company' && tour.tour?.id !== 'b2b')) return ''
+  if (tour.step.id === 'store') return 'Visitor'
+  if (tour.step.side === 'Admin') return 'Merchant'
+  if (tour.step.review === 'rejected') return 'Greg · Applicant'
+  if (tour.step.review) return tour.step.review === 'approval' ? 'Nina · Admin' : 'Nina · Applicant'
+  return tour.buyerLabel || 'Buyer'
+})
 const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.value === 'closing' ? tour.tour!.closing.body : tour.step!.body))
 </script>
 
@@ -34,7 +42,8 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
       :title="title"
       :body="body"
       :count="tour.count"
-      :side="tour.step?.side"
+      :side="actor ? '' : tour.step?.side"
+      :actor="actor"
       :note="mode === 'step' ? tour.note : ''"
       :small="tour.progress!.small"
       :first="tour.progress!.step === 0"
@@ -54,7 +63,7 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 /* Above the page and its bulk bar, under menus, dialogs and toasts. */
 .demo-tour-host {
   position: fixed;
-  inset-block-end: var(--mp-space-16);
+  inset-block-end: calc(var(--mp-space-16) + var(--sf-bottom-bar, 0px));
   inset-inline-start: calc(var(--demo-tour-start, 0px) + var(--mp-space-16));
   z-index: calc(var(--mp-zIndex-navSidebarTogglePill) + 1);
   max-width: calc(100vw - 2 * var(--mp-space-12));
@@ -67,8 +76,12 @@ const body = computed(() => (mode.value === 'offer' ? tour.tour!.pitch : mode.va
 @media (max-width: 600px) {
   .demo-tour-host,
   .demo-tour-host--end {
-    inset-block-end: var(--mp-space-12);
+    inset-block-end: calc(var(--mp-space-12) + var(--sf-bottom-bar, 0px));
     inset-inline: var(--mp-space-12) auto;
   }
+}
+
+body:has(.trade-bulk.is-visible) .demo-tour-host {
+  inset-block: var(--mp-space-12) auto;
 }
 </style>

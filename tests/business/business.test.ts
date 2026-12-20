@@ -47,9 +47,9 @@ test('ad spend is about 7% of web revenue, on the two paid sources, and a little
   assert.deepEqual(PAID_SOURCES, ['Paid search', 'Social'])
   for (const source of PAID_SOURCES) assert.ok((SOURCES as readonly string[]).includes(source), source)
   const spend = PAID_SOURCES.reduce((sum, source) => sum + adSpend(source), 0)
-  assert.equal(spend, 28_600)
+  assert.equal(spend, 31_500)
   assert.ok(near(spend, BUSINESS.webRevenue30d * 0.07, 0.02))
-  assert.equal(adSpend('Paid search', 1), Math.round(16_800 * BUSINESS.previousWindowShare))
+  assert.equal(adSpend('Paid search', 1), Math.round(18_500 * BUSINESS.previousWindowShare))
   assert.ok(BUSINESS.shippingCostPerOrder > 5 && BUSINESS.shippingCostPerOrder < 15)
 })
 
@@ -60,7 +60,7 @@ test('ad spend over a run of days: the two windows come to their totals, and a p
     assert.equal(adSpendBetween(0, 9)[source], Math.round((adSpend(source) * 9) / 30))
     // Across the two windows, each day at its own window's rate; nothing before the history starts.
     assert.equal(adSpendBetween(28, 32)[source], Math.round((adSpend(source) * 2 + adSpend(source, 1) * 2) / 30))
-    assert.equal(adSpendBetween(55, 90)[source], adSpendBetween(55, 60)[source])
+    assert.equal(adSpendBetween(360, 390)[source], adSpendBetween(360, 366)[source])
   }
 })
 
@@ -141,10 +141,10 @@ test('ids and order numbers are unique, and generated ids start after the anchor
   }
 })
 
-test('order numbers count up in the order the orders were placed, from #10000, and stay under checkout’s #20000', () => {
+test('order numbers count up in the order the orders were placed, above the checkout series starting at #20000', () => {
   const placed = [...facts].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute || a.id - b.id)
-  placed.forEach((order, i) => assert.equal(order.number, `#${10000 + i}`))
-  assert.ok(placed.length < 10000)
+  placed.forEach((order, i) => assert.equal(order.number, `#${100000 + i}`))
+  assert.ok(placed.length > 20000)
 })
 
 test('nearly every generated order is paid and sent; today’s are still being packed', () => {
@@ -169,7 +169,7 @@ test('the history is the same every time it is asked for', () => {
 
 test('some customers come back: there are regulars, and nobody orders every day', () => {
   const perCustomer = new Map<number, number>()
-  for (const order of facts) if (order.customer !== null) perCustomer.set(order.customer, (perCustomer.get(order.customer) ?? 0) + 1)
+  for (const order of facts) if (order.daysAgo < 60 && order.customer !== null) perCustomer.set(order.customer, (perCustomer.get(order.customer) ?? 0) + 1)
   const repeat = [...perCustomer.values()].filter((count) => count > 1).length
   assert.ok(repeat / perCustomer.size > 0.08 && repeat / perCustomer.size < 0.4, `repeat share ${repeat / perCustomer.size}`)
   assert.ok(Math.max(...perCustomer.values()) <= 12)
@@ -210,12 +210,12 @@ test('the contacts who bounced are the 1,243 the Bounced Emails segment counts',
   assert.equal(contactFacts().filter((contact) => contact.status === 'Bounced').length, 1243)
 })
 
-test('a contact’s history includes the web orders they placed in the last 60 days', () => {
+test('a contact’s history includes the web orders they placed in the last year', () => {
   const all = contactFacts()
   const placed = new Map<number, { orders: number; oldest: number; newest: number }>()
   for (const order of facts) {
     const index = order.customer ?? order.daysAgo % FIRST_SHOPPERS.length
-    const seen = placed.get(index) ?? { orders: 0, oldest: 0, newest: 99 }
+    const seen = placed.get(index) ?? { orders: 0, oldest: 0, newest: Infinity }
     placed.set(index, { orders: seen.orders + 1, oldest: Math.max(seen.oldest, order.daysAgo), newest: Math.min(seen.newest, order.daysAgo) })
   }
   for (const [index, seen] of placed) {
@@ -335,4 +335,17 @@ test('the twelve months before this one end on last month and follow the season'
   const byMonth = Object.fromEntries(months.map((m) => [m.month.slice(5), m.revenue]))
   assert.ok(byMonth['06']! > byMonth['01']!, 'midsummer beats January')
   for (const month of months) assert.ok(near(month.revenue / month.orders, 480_000 / (2040 + 720), 0.05), month.month)
+})
+
+test('monthly totals and the selected product sales period reconcile to web orders', async () => {
+  const { ROWS } = await import('../../src/current/pages/commerce/reports/monthly-totals/data.ts')
+  const { summaryRows } = await import('../../src/current/pages/commerce/reports/sales-summary/data.ts')
+  const { SAMPLE_TODAY } = await import('../../src/current/kit/seed.ts')
+  const cents = (amount: number) => Math.round(amount * 100)
+  assert.equal(ROWS.reduce((sum, row) => sum + row.value.orders, 0), facts.length)
+  assert.equal(cents(ROWS.reduce((sum, row) => sum + row.value.grand, 0)), cents(facts.reduce((sum, order) => sum + order.total, 0)))
+  const through = SAMPLE_TODAY.getDate()
+  const previousMonthDays = new Date(SAMPLE_TODAY.getFullYear(), SAMPLE_TODAY.getMonth(), 0).getDate()
+  const products = summaryRows(through + previousMonthDays - 1, through)
+  assert.equal(cents(products.reduce((sum, row) => sum + row.sales, 0)), cents(ROWS[1]!.value.product))
 })

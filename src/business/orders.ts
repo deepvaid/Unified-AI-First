@@ -1,4 +1,4 @@
-// The web orders Scooter Village took over the last 60 days: what each one was for and what it came
+// The web orders Scooter Village took over the last year: what each one was for and what it came
 // to. The store (useCommerce) turns each fact into a full order (customer, address, statuses).
 //
 // There used to be exactly one web order a day, 60 in all, with totals typed into a table and line
@@ -31,7 +31,7 @@ export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number]
 export interface OrderFact {
   /** The order's id: 1–60 for the anchors (as they have always been), 61 upward for the rest. */
   id: number
-  /** "#10000" for the oldest order of the history, counting up in the order they were placed. */
+  /** "#100000" for the oldest order of the history, counting up in the order they were placed. */
   number: string
   /** Where the order has got to, and its parcel. */
   status: OrderStatus
@@ -51,7 +51,7 @@ export interface OrderFact {
 }
 
 /**
- * The totals the 60 anchor orders have always had, by days ago (#10000 is today's). Kept as they are:
+ * The totals the 60 anchor orders have always had, by days ago. Kept as they are:
  * a ticket's "your $1,180 order" and a Maropay payment for one of them must still be true.
  */
 export const ANCHOR_TOTALS: readonly number[] = [
@@ -68,7 +68,7 @@ export const ANCHOR_TOTALS: readonly number[] = [
 ]
 
 /** The number of the oldest order in the history. Checkout's own orders start at #20000 (Maropay). */
-const FIRST_ORDER_NUMBER = 10_000
+const FIRST_ORDER_NUMBER = 100_000
 
 /** Orders over this are sent free; under it shipping is one of two flat rates. */
 const FREE_SHIPPING_FROM = 150
@@ -176,23 +176,23 @@ function progress(id: number, daysAgo: number): Pick<OrderFact, 'status' | 'fulf
 
 let built: OrderFact[] | null = null
 
-/** Every web order of the last 60 days, newest day first; within a day, the anchor then by time. */
+/** Every web order of the last year, newest day first; within a day, the anchor then by time. */
 export function webOrderFacts(): readonly OrderFact[] {
   if (built) return built
   const facts: OrderFact[] = []
-  let nextId = BUSINESS.historyDays + 1
+  let nextId = ANCHOR_TOTALS.length + 1
   for (let daysAgo = 0; daysAgo < BUSINESS.historyDays; daysAgo++) {
     const next = seeded(90001 + daysAgo * 977)
     // The anchor is the day's first order; it has always been order id daysAgo + 1, and the store dates it itself.
-    const anchor: OrderFact = {
+    const anchor: OrderFact | null = daysAgo < ANCHOR_TOTALS.length ? {
       id: daysAgo + 1, number: '', daysAgo, minute: 0, anchor: true, customer: null,
       status: ORDER_STATUSES[daysAgo % ORDER_STATUSES.length]!,
       fulfilment: FULFILMENT_STATUSES[daysAgo % FULFILMENT_STATUSES.length]!,
       ...anchorOrder(daysAgo),
-    }
+    } : null
     const day: OrderFact[] = []
     const target = webRevenueTarget(daysAgo)
-    let taken = anchor.total
+    let taken = anchor?.total ?? 0
     // Orders are drawn until the day is full. One that would overshoot the day by more than it
     // undershoots is not placed (a $1,899 e-bike at closing time); after a few of those the day is done.
     for (let misses = 0; misses < 12 && target - taken > 10;) {
@@ -209,12 +209,15 @@ export function webOrderFacts(): readonly OrderFact[] {
     }
     day.sort((a, b) => a.minute - b.minute)
     for (const order of day) {
+      // Reserve checkout IDs (20000+) and keep historical orders below POS (100000).
+      if (nextId === 10_000) nextId = 30_000
       order.id = nextId++
       Object.assign(order, progress(order.id, daysAgo))
     }
-    facts.push(anchor, ...day)
+    if (anchor) facts.push(anchor)
+    facts.push(...day)
   }
-  // Order numbers count up in the order the orders were placed, as a shop's do: the oldest is #10000.
+  // Order numbers count up in the order the orders were placed, as a shop's do: the oldest is #100000.
   // (They used to follow the ids, so today's first order had the lowest number of all.)
   const placed = [...facts].sort((a, b) => b.daysAgo - a.daysAgo || a.minute - b.minute || a.id - b.id)
   placed.forEach((order, i) => { order.number = `#${FIRST_ORDER_NUMBER + i}` })
