@@ -29,10 +29,12 @@ const shownOptions = computed(() => COLUMNS.filter((c) => c.title.toLowerCase().
 const columnsLabel = computed(() => (allPicked.value ? 'All' : `${picked.value.length} selected`))
 const headers = computed(() => COLUMNS.filter((c) => picked.value.includes(c.key)).map((c) => ({ ...c, sortable: false })))
 
-// Orders reach back 60 days, so the range's start decides how many days are added up.
+// Both endpoints are inclusive, relative to the demo calendar.
 const items = computed(() => {
   const first = sorted.value[0] ?? today
-  return summaryRows(Math.max(0, Math.round((+today - +first) / 86_400_000)))
+  const last = sorted.value[sorted.value.length - 1] ?? today
+  const daysAgo = (date: Date) => Math.max(0, Math.round((+today - +date) / 86_400_000))
+  return summaryRows(daysAgo(first), daysAgo(last))
 })
 const drawerOpen = ref(false)
 </script>

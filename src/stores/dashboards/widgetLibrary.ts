@@ -3,8 +3,8 @@ import type { DashboardWidgetLibraryEntry } from './types'
 export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-revenue',
-    title: 'Revenue',
-    description: 'Total sales for the selected period',
+    title: 'Gross order value',
+    description: 'Total placed orders before refunds, cancellations and tax deductions',
     category: 'commerce',
     type: 'kpi',
     icon: 'dollar-sign',
@@ -41,7 +41,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-contribution',
     title: 'Contribution profit',
-    description: 'This month’s revenue less cost of goods, fees, shipping and ads',
+    description: 'Net revenue less cost of goods, fees, shipping and ads',
     category: 'commerce',
     type: 'kpi',
     icon: 'piggy-bank',
@@ -53,7 +53,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-gross-margin',
     title: 'Gross margin',
-    description: 'What this month’s revenue keeps after cost of goods',
+    description: 'What net revenue keeps after cost of goods',
     category: 'commerce',
     type: 'kpi',
     icon: 'percent',
@@ -65,7 +65,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-net-revenue',
     title: 'Net revenue',
-    description: 'This month’s revenue after refunds and sales tax',
+    description: 'Revenue after refunds and sales tax',
     category: 'commerce',
     type: 'kpi',
     icon: 'dollar-sign',
@@ -76,7 +76,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-returning',
     title: 'Returning-customer revenue',
-    description: 'Share of this month’s revenue from repeat buyers',
+    description: 'Share of net revenue from repeat buyers',
     category: 'commerce',
     type: 'kpi',
     icon: 'repeat',
@@ -86,8 +86,8 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   },
   {
     id: 'lib-profit-orders',
-    title: 'Orders this month',
-    description: 'Orders kept this month, with the average order value',
+    title: 'Orders kept',
+    description: 'Orders kept, with the average order value',
     category: 'commerce',
     type: 'kpi',
     icon: 'shopping-cart',
@@ -110,7 +110,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-cost-shares',
     title: 'Where each dollar goes',
-    description: 'Cost of goods, fees, shipping and marketing this month, each as a share of net revenue',
+    description: 'Cost of goods, fees, shipping and marketing, each as a share of net revenue',
     category: 'commerce',
     type: 'bar_list',
     icon: 'chart-bar-big',
@@ -121,7 +121,7 @@ export const WIDGET_LIBRARY: DashboardWidgetLibraryEntry[] = [
   {
     id: 'lib-profit-by-category',
     title: 'Where your profit comes from',
-    description: 'Gross profit and margin by product category this month',
+    description: 'Gross profit and margin by product category',
     category: 'commerce',
     type: 'bar_list',
     icon: 'chart-bar-big',

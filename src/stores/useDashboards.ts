@@ -152,9 +152,14 @@ function normalizePersistedDashboard(dashboard: Dashboard): Dashboard {
   return {
     ...dashboard,
     filters: normalizeDashboardFilters(dashboard.filters),
-    widgets: dashboard.widgets.filter(isKnownWidget).map((widget) =>
-      widget.lastRefreshedAt ? widget : { ...widget, lastRefreshedAt: seededRefreshedAt() },
-    ),
+    widgets: dashboard.widgets.filter(isKnownWidget).map(widget => {
+      const saved = { ...widget, lastRefreshedAt: widget.lastRefreshedAt || seededRefreshedAt() }
+      if (saved.metricId === 'commerce_revenue' && saved.title === 'Revenue') saved.title = 'Gross order value'
+      if (saved.metricId.startsWith('commerce_profit_') && saved.subtitle?.endsWith(' · this month')) {
+        saved.subtitle = saved.subtitle.replace(' · this month', '')
+      }
+      return saved
+    }),
   }
 }
 
@@ -241,8 +246,8 @@ function ownerViewWidgets(): DashboardWidget[] {
     makeWidget('Gross margin', 'commerce_profit_gross_margin', 'kpi', createLayout(3, 1, 3, 4)),
     makeWidget('Contribution profit', 'commerce_profit_contribution', 'kpi', createLayout(6, 1, 3, 4)),
     makeWidget('Returning-customer revenue', 'commerce_profit_returning', 'kpi', createLayout(9, 1, 3, 4)),
-    { ...makeWidget('Where each dollar goes', 'commerce_profit_cost_shares', 'bar_list', createLayout(0, 5, 6, 9, 3, 5)), subtitle: 'Each cost as a share of net revenue · this month' },
-    { ...makeWidget('Where your profit comes from', 'commerce_profit_by_category', 'bar_list', createLayout(6, 5, 6, 9, 3, 5)), subtitle: 'Gross profit and margin by category · this month' },
+    { ...makeWidget('Where each dollar goes', 'commerce_profit_cost_shares', 'bar_list', createLayout(0, 5, 6, 9, 3, 5)), subtitle: 'Each cost as a share of net revenue' },
+    { ...makeWidget('Where your profit comes from', 'commerce_profit_by_category', 'bar_list', createLayout(6, 5, 6, 9, 3, 5)), subtitle: 'Gross profit and margin by category' },
     makeWidget('Break-even this month', 'commerce_profit_breakeven', 'gauge', createLayout(0, 14, 5, 7, 3, 5)),
     { ...makeWidget('Watch list', 'commerce_profit_watch_list', 'breakdown', createLayout(5, 14, 7, 7, 3, 5)), subtitle: 'Stock, refunds, orders and ads' },
   ]
@@ -261,14 +266,14 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
   // demo_channel_mix are both in this set.
   if (account.subscriptions.includes('commerce') || account.subscriptions.includes('retail')) {
     const overview: DashboardWidget[] = [
-      makeWidget('Revenue', 'commerce_revenue', 'kpi', createLayout(0, 0, 3, 4)),
+      makeWidget('Gross order value', 'commerce_revenue', 'kpi', createLayout(0, 0, 3, 4)),
       makeWidget('Orders', 'commerce_orders', 'kpi', createLayout(3, 0, 3, 4)),
       makeWidget('Average Order Value', 'commerce_aov', 'kpi', createLayout(6, 0, 3, 4)),
       makeWidget('Open Rate', 'marketing_open_rate', 'kpi', createLayout(9, 0, 3, 4)),
       // Rows below follow the approved design reference: a wide trend paired
       // with the device donut, then five equal-height left/right bands so the
       // cards align into clean rows rather than staggering.
-      { ...makeWidget('Revenue over time', 'commerce_revenue_over_time', 'timeseries', createLayout(0, 4, 8, 8)), chartVariant: 'area', subtitle: 'Showing daily revenue for the selected period' },
+      { ...makeWidget('Revenue over time', 'commerce_revenue_over_time', 'timeseries', createLayout(0, 4, 8, 8)), chartVariant: 'area', subtitle: 'Daily gross order value before refunds and tax deductions' },
       { ...makeWidget('Sessions by device type', 'analytics_sessions_by_device', 'donut', createLayout(8, 4, 4, 8)), subtitle: 'Storefront sessions · vs previous period' },
       { ...makeWidget('Sessions by country', 'analytics_sessions_by_country', 'bar', createLayout(0, 12, 7, 8)), chartVariant: 'stacked-column', subtitle: 'Weekly sessions · top 4 markets' },
       { ...makeWidget('Sales by product name', 'commerce_sales_by_product', 'stacked_bar', createLayout(7, 12, 5, 8)), subtitle: 'Revenue share · top products' },
@@ -335,7 +340,8 @@ function buildSeedDashboards(account: Account): Dashboard[] {
       isDefault: true,
       favorite: true,
       widgets: buildHomeWidgets(account),
-      filters: createDefaultFilters(),
+      filters: account.subscriptions.some(plan => plan === 'commerce' || plan === 'retail')
+        ? { ...createDefaultFilters(), rangePreset: 'year_to_date' } : createDefaultFilters(),
       createdAt,
       updatedAt: createdAt,
     },
@@ -353,7 +359,7 @@ function buildSeedDashboards(account: Account): Dashboard[] {
         accent: 'success',
         isDefault: false,
         widgets: [
-          makeWidget('Revenue', 'commerce_revenue', 'kpi', createLayout(0, 0, 4, 3)),
+          makeWidget('Gross order value', 'commerce_revenue', 'kpi', createLayout(0, 0, 4, 3)),
           makeWidget('Average Order Value', 'commerce_aov', 'kpi', createLayout(4, 0, 4, 3)),
           makeWidget('Orders', 'commerce_orders', 'kpi', createLayout(8, 0, 4, 3)),
           makeWidget('Revenue Over Time', 'commerce_revenue_over_time', 'timeseries', createLayout(0, 3, 8, 7)),

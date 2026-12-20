@@ -4,8 +4,7 @@
 // order is net revenue over the orders, gross profit is net revenue less the cost of goods.
 //
 // The Online Store's days are the demo business's web orders (src/business/orders.ts) and POS's its
-// in-store sales (src/business/storeSales.ts); both hold 60 days, so days 60 to 89 ("Last 90 days")
-// are drawn a day at a time from the revenue each store aims for and the shape of its own 60 days.
+// in-store sales (src/business/storeSales.ts).
 // The other web stores (the target app's demo stores) hold no orders here: their 90 days are drawn
 // from a profile each (size, average order, discounts, refunds, cost of goods).
 // Pure TS.
@@ -13,7 +12,7 @@ import { webOrderFacts } from '@/business/orders'
 import { BUSINESS, webRevenueTarget } from '@/business/profile'
 import { CATALOGUE, isVehicle } from '@/business/catalogue'
 import { seeded } from '@/business/random'
-import { STORES, STORE_PRODUCTS, storeRevenueTarget, storeSaleFacts } from '@/business/storeSales'
+import { STORE_PRODUCTS, storeSaleFacts } from '@/business/storeSales'
 import { WEB_STORES, type WebStore } from '../../../kit/stores'
 import { cents, dateAgo, dollars, monD } from './data'
 
@@ -144,54 +143,6 @@ function posHistory(): CommerceDay[] {
 }
 
 /**
- * Days 60 to 89, which the demo business does not hold: each day's revenue is what the store aimed
- * for then (the 30 days before the last 60 ran at the same share again), and its orders, statuses,
- * refunds, cost of goods and buyers follow the store's own days 30 to 59.
- */
-function olderDays(store: CommerceStore, known: CommerceDay[]): CommerceDay[] {
-  const ref = known.slice(30, 60)
-  const total = (key: keyof CommerceDay) => ref.reduce((sum, d) => sum + d[key], 0)
-  // Rates per order that was not canceled, and per dollar of gross sales.
-  const kept = ref.reduce((sum, d) => sum + ordersOf(d), 0) - total('canceled') || 1
-  const perOrder = {
-    canceled: total('canceled') / kept,
-    pending: total('pending') / kept,
-    refundCount: total('refundCount') / kept,
-    newCustomers: total('newCustomers') / kept,
-    returning: total('returningCustomers') / kept,
-  }
-  const perDollar = {
-    discounts: total('discounts') / (total('gross') || 1),
-    refunds: total('refunds') / (total('gross') || 1),
-    cogs: total('cogs') / (total('gross') || 1),
-  }
-  const averageGross = total('gross') / kept
-  const days: CommerceDay[] = []
-  for (let daysAgo = BUSINESS.historyDays; daysAgo < HISTORY; daysAgo++) {
-    const next = seeded(61031 + daysAgo * 389 + (store === 'pos' ? 7 : 0))
-    const target = (store === 'online'
-      ? webRevenueTarget(daysAgo)
-      : STORES.reduce((sum, s) => sum + storeRevenueTarget(s, daysAgo), 0)) * BUSINESS.previousWindowShare
-    const keptOrders = Math.max(0, Math.round((target / averageGross) * (0.9 + 0.2 * next())))
-    const some = (rate: number) => Math.round(keptOrders * rate * (0.8 + 0.4 * next()))
-    const day = blank(daysAgo)
-    day.canceled = some(perOrder.canceled)
-    day.pending = Math.min(keptOrders, some(perOrder.pending))
-    day.completed = keptOrders - day.pending
-    day.gross = round2(keptOrders * averageGross * (0.95 + 0.1 * next()))
-    // A day's mix moves its discounts and cost of goods a little either way.
-    day.discounts = round2(day.gross * perDollar.discounts * (0.7 + 0.6 * next()))
-    day.refundCount = some(perOrder.refundCount)
-    day.refunds = round2(day.refundCount ? day.gross * perDollar.refunds : 0)
-    day.cogs = round2(day.gross * perDollar.cogs * (0.94 + 0.12 * next()))
-    day.newCustomers = some(perOrder.newCustomers)
-    day.returningCustomers = some(perOrder.returning)
-    days.push(day)
-  }
-  return days
-}
-
-/**
  * What one of the other web stores is like: its size against the Online Store, its average order,
  * and what share of its sales go on discounts, refunds and the cost of goods. Its days follow the
  * Online Store's week and its two 30-day windows.
@@ -255,7 +206,7 @@ export function commerceDays(store: CommerceStore): readonly CommerceDay[] {
   if (!days) {
     if (store === 'online' || store === 'pos') {
       const known = store === 'online' ? onlineHistory() : posHistory()
-      days = [...known, ...olderDays(store, known)]
+      days = known.slice(0, HISTORY)
     } else {
       days = profileDays(PROFILES[store])
     }

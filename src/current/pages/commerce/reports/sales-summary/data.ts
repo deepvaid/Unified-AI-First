@@ -27,10 +27,10 @@ const skuOf = (name: string) =>
     .join('-')
 
 /** One row per product sold in the last `days` days. */
-export function summaryRows(days: number): SummaryRow[] {
+export function summaryRows(days: number, through = 0): SummaryRow[] {
   const byProduct = new Map<number, SummaryRow>()
   for (const order of webOrderFacts()) {
-    if (order.daysAgo > days) continue
+    if (order.daysAgo > days || order.daysAgo < through) continue
     for (const line of order.lines) {
       const item = CATALOGUE[line.product]
       if (!item) continue

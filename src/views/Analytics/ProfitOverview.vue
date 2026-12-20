@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import BusinessGoals from '@/components/profit/BusinessGoals.vue'
 import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue'
 import { buildPreviewWidget } from '@/components/dashboards/wizard/buildPreviewWidget'
 import { operatingTotal } from '@/profit/inputs'
@@ -46,12 +47,13 @@ const LISTS = [
   widgetFor('commerce_profit_watch_list', 'Stock, refunds, orders and ads'),
 ]
 
-// These widgets keep to the month so far whatever range they are given; a card still needs one.
-const FILTERS: DashboardFilterState = { rangePreset: 'last_30_days', grain: 'daily', comparison: 'previous_period' }
+// Match the report’s month-to-date heading.
+const FILTERS: DashboardFilterState = { rangePreset: 'month_to_date', grain: 'daily', comparison: 'previous_period' }
 </script>
 
 <template>
   <div class="d-flex flex-column gap-5">
+    <BusinessGoals :key="accounts.activeId" />
     <p class="profit-overview__period">
       This month so far, <strong>{{ period.label }}</strong>, against the same days last month ({{ period.previousLabel }}).
       <template v-if="fixedCosts !== null">Fixed costs are {{ formatCurrency(fixedCosts) }} a month.</template>

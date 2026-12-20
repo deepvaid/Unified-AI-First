@@ -26,6 +26,7 @@ import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
+import { BUSINESS } from '@/business/profile'
 import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
 import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 
@@ -46,7 +47,7 @@ const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] =
 const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ']
 const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888', 'Amex •••• 1234', 'PayPal', 'Shop Pay', 'Apple Pay']
 
-/** In-store order ids start here: the web orders of 60 days run to about 4,100. (Checkout's own start at 900,000.) */
+/** In-store order ids start here: yearly web order IDs stay below this range. (Checkout's own start at 900,000.) */
 const POS_ORDER_ID_BASE = 100_000
 
 /** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
@@ -775,7 +776,7 @@ function buildPosOrders(): Order[] {
     suspended:      { status: 'On Hold',   paymentStatus: 'Pending',             fulfillmentStatus: 'Not Ready', stage: 'Pack' },
   }
 
-  // The 22 sales the app has always had, then what the five stores rang up over the last 60 days
+  // The 22 sales the app has always had, then what the five stores rang up over the last year
   // (src/business/storeSales.ts): about nineteen sales a day between them. There used to be only the 22,
   // so "Sales today" had one sale in it.
   const generated: PosSeed[] = storeSaleFacts().map((sale) => ({
@@ -809,7 +810,9 @@ function buildPosOrders(): Order[] {
     const gross = Math.round(subtotalNum * (1 + STORE_TAX) * 100) / 100
     const totalNum = t.status === 'voided' ? 0 : t.status === 'refunded' ? -gross : gross
     const map = STATUS_MAP[t.status]
-    const at = new Date(now - t.daysAgo * 86_400_000 - (t.minute === undefined ? (i * 7 + 25) * 60_000 : 0))
+    const at = new Date(now)
+    at.setDate(at.getDate() - t.daysAgo)
+    if (t.minute === undefined) at.setMinutes(at.getMinutes() - (i * 7 + 25))
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -1267,11 +1270,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     resyncTotals(item)
   }
 
-  // The web orders of the last 60 days, about eighty a day (src/business/orders.ts says what each was
+  // The web orders of the last year, about eighty a day (src/business/orders.ts says what each was
   // for, what it came to and where it has got to). The first order of each day is one of the 60 the
   // app has always had: tickets, the fulfilment queue and Maropay point at those by id, so their id,
   // day, total, state and customer are as they were. The rest are placed by the shop's contacts.
-  const seedNow = Date.now()
+  const seedNow = new Date()
+  const orderDates = Array.from({ length: BUSINESS.historyDays }, (_, daysAgo) =>
+    localDateKey(new Date(seedNow.getFullYear(), seedNow.getMonth(), seedNow.getDate() - daysAgo)))
   // Newest first. Today counts as a full day at any hour: a chart that falls off a cliff at its last
   // point, and totals that tick up between two pages, read as faults in a demo.
   const webFacts = [...webOrderFacts()].sort((a, b) => a.daysAgo - b.daysAgo || b.minute - a.minute || b.id - a.id)
@@ -1295,7 +1300,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const fulfillmentStatus: string = fact.fulfilment
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
     const city = buyer?.location ?? cities[i % cities.length]!
-    const date = localDateKey(new Date(seedNow - fact.daysAgo * 86400000))
+    const date = orderDates[fact.daysAgo]!
     const shipped = fulfillmentStatus === 'Shipped'
     const paymentStatus = status === 'Refunded' ? 'Refunded' : status === 'Cancelled' ? 'Voided' : 'Paid'
     // Map queue state onto the detail step indicator

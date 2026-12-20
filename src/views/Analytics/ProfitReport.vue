@@ -28,19 +28,22 @@ const profit = useProfitStore()
 const accounts = useAccountsStore()
 const toast = useToast()
 
-// ── Period: the two 30-day windows the account's orders cover in full ─────────
-const PERIODS = [
-  { value: '0', label: 'Last 30 days' },
-  { value: '1', label: 'Previous 30 days' },
-]
-const periodKey = ref<string | null>('0')
-const window = computed<ProfitWindow>(() => (periodKey.value === '1' ? 1 : 0))
+const { xs } = useDisplay()
+const PERIODS = computed(() => [
+  { value: 'goal', label: xs.value ? 'Goal' : profit.calendar.label + ' to date' },
+  { value: '0', label: xs.value ? 'Last 30d' : 'Last 30 days' },
+  { value: '1', label: xs.value ? 'Prior 30d' : 'Previous 30 days' },
+])
+const periodKey = ref<string | null>('goal')
+watch(() => profit.goalPeriod, () => { periodKey.value = 'goal' })
+const window = computed<ProfitWindow | 'goal'>(() => periodKey.value === 'goal' ? 'goal' : periodKey.value === '1' ? 1 : 0)
 
 const day = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' })
 const dayAndYear = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 /** "9 Nov – 8 Dec 2026": today and the 29 days before it, or the 30 days before those. */
 const period = computed(() => {
   const now = new Date()
+  if (window.value === 'goal') return `${day.format(profit.calendar.start)} – ${dayAndYear.format(now)}`
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - window.value * WINDOW_DAYS)
   const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (WINDOW_DAYS - 1))
   return `${day.format(start)} – ${dayAndYear.format(end)}`
@@ -48,7 +51,6 @@ const period = computed(() => {
 
 // ── Scope: the whole business, or one sales channel or store ──────────────────
 // Three labels do not fit a phone's width at full length.
-const { xs } = useDisplay()
 const SCOPES = computed(() => [
   { value: 'whole', label: xs.value ? 'Business' : 'Whole business' },
   { value: 'channel', label: xs.value ? 'Channels' : 'Sales channels' },
@@ -156,7 +158,7 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
 
 <template>
   <div class="profit-report d-flex flex-column gap-5">
-    <MpPageHeader title="Profit" subtitle="The month at a glance, and the statement from revenue to net income for the business and each sales channel and store">
+    <MpPageHeader title="Profit" subtitle="Track business goals and review revenue, costs and profit by sales channel and store">
       <template v-if="tab === 'statement'" #actions>
         <MpSegmentedControl v-model="periodKey" :items="PERIODS" ariaLabel="Period" />
       </template>
@@ -170,6 +172,9 @@ const productsTo = computed(() => ({ name: 'Products', params: { accountId: acco
     <div v-else id="profit-tab-panel" class="d-flex flex-column gap-5">
       <MpSegmentedControl v-model="scope" :items="SCOPES" ariaLabel="Show profit for" class="align-self-start" />
 
+      <p v-if="window === 'goal' && !split" class="text-body-2 text-medium-emphasis">
+        {{ period }} · Monthly operating costs are prorated through today.
+      </p>
       <!-- Every sales channel, or every store, side by side. -->
       <ProfitByScopeTable v-if="split" :groups="groups" :by="split" :selected="selected" :period="period" @select="choose" />
 

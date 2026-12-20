@@ -26,7 +26,7 @@ const headers = computed(() => [
   ...COLUMNS.filter((c) => picked.value.includes(c.key)).map((c) => ({ ...c, sortable: c.key === 'shipping' })),
 ])
 const sortBy = [{ key: 'shipping', order: 'asc' as const }]
-const items = computed(() => ROWS.map((r) => ({ id: r.id, month: r.month, ...r.value, change: r.change })))
+const items = computed(() => ROWS.filter(r => Number(r.id) >= +start.value && Number(r.id) <= +end.value).map((r) => ({ id: r.id, month: r.month, ...r.value, change: r.change })))
 const drawerOpen = ref(false)
 const ICON: Record<string, string> = { up: 'arrow-up', down: 'arrow-down', flat: '' }
 </script>

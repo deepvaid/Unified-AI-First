@@ -7,14 +7,19 @@
 //
 // Pure: no imports, so node:test can load it (tests/business/).
 
+// Keep the demo scale independent of merchant edits. Bookings include tax and
+// orders subsequently refunded or voided. About 93% reaches net revenue.
+export const ANNUAL_REVENUE = 6_000_000
+const monthlyBookings = Math.round(ANNUAL_REVENUE * 30 / 365 / 0.93)
+
 export const BUSINESS = {
   name: 'Scooter Village',
-  /** Days of order history the app holds: the last 30 days and the 30 before, for comparisons. */
-  historyDays: 60,
+  /** Days of order history the app holds: a full year including leap day. */
+  historyDays: 366,
   /** Web revenue over the last 30 days, in dollars. In-store sales add about 15% of the total on top. */
-  webRevenue30d: 408_000,
+  webRevenue30d: Math.round(monthlyBookings * 0.85),
   /** In-store revenue over the last 30 days, in dollars. */
-  storeRevenue30d: 72_000,
+  storeRevenue30d: Math.round(monthlyBookings * 0.15),
   /** The 30 days before were this share of the last 30: the business is growing a little. */
   previousWindowShare: 0.92,
   /** What an average web order comes to; the generator's basket mix is tuned to land near it. */
@@ -33,7 +38,7 @@ export const BUSINESS = {
    * (src/business/attribution.ts): about 7% of web revenue. The 30 days before were lower by
    * `previousWindowShare`, as revenue was.
    */
-  adSpend30d: { 'Paid search': 16_800, Social: 11_800 },
+  adSpend30d: { 'Paid search': 18_500, Social: 13_000 },
   /**
    * What sending one web order costs the shop, label and box together, in dollars. Nobody has it per
    * order, so the Profit report starts from this figure and marks it an estimate until the merchant
@@ -62,7 +67,7 @@ export function adSpendBetween(from: number, to: number): Record<PaidSource, num
   const spend = {} as Record<PaidSource, number>
   for (const source of PAID_SOURCES) {
     let total = 0
-    for (let daysAgo = Math.max(0, from); daysAgo < Math.min(to, BUSINESS.historyDays); daysAgo++) total += adSpend(source, daysAgo < 30 ? 0 : 1) / 30
+    for (let daysAgo = Math.max(0, from); daysAgo < Math.min(to, BUSINESS.historyDays); daysAgo++) total += adSpend(source, daysAgo >= 30 && daysAgo < 60 ? 1 : 0) / 30
     spend[source] = Math.round(total)
   }
   return spend
@@ -76,6 +81,6 @@ export const WEEK_SHAPE = [1.06, 0.97, 0.9, 0.93, 1.0, 1.1, 1.04] as const
 
 /** The web revenue the shop aims to take `daysAgo` days ago, before any single order is drawn. */
 export function webRevenueTarget(daysAgo: number): number {
-  const window = daysAgo < 30 ? 1 : BUSINESS.previousWindowShare
+  const window = daysAgo >= 30 && daysAgo < 60 ? BUSINESS.previousWindowShare : 1
   return (BUSINESS.webRevenue30d / 30) * window * WEEK_SHAPE[daysAgo % 7]!
 }

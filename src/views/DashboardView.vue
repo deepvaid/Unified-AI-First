@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onErrorCaptured, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { useProfitStore } from '@/stores/useProfit'
+import type { GoalPeriod } from '@/profit/goals'
+import BusinessGoals from '@/components/profit/BusinessGoals.vue'
 import DashboardGrid from '@/components/dashboards/DashboardGrid.vue'
 import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue'
 import WidgetWizardDrawer from '@/components/dashboards/WidgetWizardDrawer.vue'
@@ -278,6 +281,18 @@ watch(activeDashboardId, () => {
 })
 
 const activeFilters = computed<DashboardFilterState>(() => activeDashboard.value?.filters ?? defaultDashboardFilters)
+
+const profit = useProfitStore()
+const goalPresets = { year: 'year_to_date', quarter: 'quarter_to_date', month: 'month_to_date' } as const
+function selectGoalPeriod(period: GoalPeriod) {
+  if (!activeDashboard.value) return
+  dashboardsStore.updateDashboardFilters(accountId.value, activeDashboard.value.id,
+    withPresetDates({ ...activeFilters.value, rangePreset: goalPresets[period] }))
+}
+watch(() => activeFilters.value.rangePreset, preset => {
+  const period = (Object.keys(goalPresets) as GoalPeriod[]).find(key => goalPresets[key] === preset)
+  if (period) profit.goalPeriod = period
+}, { immediate: true })
 
 const selectedPresetOption = computed(() =>
   datePresetOptions.find((option) => option.value === activeFilters.value.rangePreset) ?? datePresetOptions[3],
@@ -745,6 +760,11 @@ function toggleFavoriteActive() {
       </div>
     </section>
 
+    <BusinessGoals
+      v-if="activeDashboardId === accountId + '-home' && activeDashboard?.widgets.some(w => w.metricId?.startsWith('commerce_'))"
+      :key="accountId"
+      @period="selectGoalPeriod"
+    />
     <DashboardGrid
       v-if="activeDashboard"
       :account-id="accountId"

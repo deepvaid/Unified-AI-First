@@ -145,7 +145,7 @@ export function daysAgoOf(dateKey: string): number {
 
 /** The days a preset covers when the period before it can be compared, else null. */
 function comparableDays(range: DateRangeValue): number | null {
-  return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : null
+  return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : range.preset === 'Last 90 days' ? 90 : null
 }
 
 export interface RfmSegment {
@@ -425,7 +425,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
 
   /**
    * The orders placed by someone who had bought before: an earlier order on record, or a history that
-   * began before the 60 days of orders the account holds (the contact has more orders than are on
+   * began before the year of orders the account holds (the contact has more orders than are on
    * record). A register sale with no customer on it counts as a first purchase.
    */
   const returningOrderIds = computed(() => {

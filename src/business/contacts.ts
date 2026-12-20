@@ -127,7 +127,7 @@ export function contactFact(index: number): ContactFact {
 
   // More people joined recently than long ago: about four years of history, densest near today.
   // (The power puts about 2,300 of them in the last 30 days, the size of "New Signups - 30 Days".)
-  const createdDaysAgo = Math.floor(1460 * next() ** 1.238)
+  const createdDaysAgo = Math.floor(1460 * next() ** 1.4)
   const active = status === 'Subscribed' ? next() ** 2 : 0.4 + next() * 0.6
   const lastActiveDaysAgo = Math.min(createdDaysAgo, Math.floor(createdDaysAgo * active))
 
@@ -157,7 +157,7 @@ export function contactFact(index: number): ContactFact {
 }
 
 /**
- * Every contact, with what their web orders of the last 60 days add to the history above: someone who
+ * Every contact, with what their web orders of the last year add to the history above: someone who
  * ordered last week has at least that order, was active that day, and was a contact before it.
  * Built once: about 54,000 small objects.
  */
