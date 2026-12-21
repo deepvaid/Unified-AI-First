@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -171,7 +172,7 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="query.trim() ? `Pins for “${query.trim()}”` : 'New pin'"
-      :subtitle="`${pinnedProducts.length} pinned · ${queryMatches.length} results`"
+      :subtitle="`${pinnedProducts.length} pinned · ${countLabel(queryMatches.length, 'result')}`"
       :back-to="listRoute"
     >
       <template #actions>
@@ -278,7 +279,7 @@ function performDelete() {
       <section class="spin-pane flex-grow-1 d-flex flex-column">
         <div class="px-4 py-3 d-flex align-center justify-space-between">
           <span class="text-subtitle-2 font-weight-bold">Results{{ query.trim() ? ` for “${query.trim()}”` : '' }}</span>
-          <span class="text-caption text-medium-emphasis">{{ unpinnedProducts.length }} products</span>
+          <span class="text-caption text-medium-emphasis">{{ countLabel(unpinnedProducts.length, 'product') }}</span>
         </div>
         <v-divider />
         <div class="pa-4 flex-grow-1 overflow-y-auto">
