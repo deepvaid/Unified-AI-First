@@ -445,6 +445,15 @@ a {
   color: rgb(var(--v-theme-on-primary)) !important;
 }
 
+/* ─── Muted text ────────────────────────────────────────────────
+   Vuetify's .text-medium-emphasis is on-background at 60%: about 4.3:1 on surfaceVariant,
+   and a second muted colour beside --text-muted (#5A6573), which every component that sets
+   its own muted text uses. The utility now draws the token, so muted text is one colour in
+   templates and in CSS. Same specificity as Vuetify's rule; this sheet loads after it. */
+.text-medium-emphasis {
+  color: var(--text-muted) !important;
+}
+
 /* ─── Border Utilities (token-driven via mp-theme-aliases.css) ─ */
 .border-b {
   border-bottom: 1px solid var(--mp-border-subtle);
