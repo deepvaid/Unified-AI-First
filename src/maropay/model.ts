@@ -749,8 +749,14 @@ export interface CheckoutSession {
   companyId?: string
   accountTerms?: import('../b2b/invoices.ts').NetTerms
   invoice?: import('../b2b/invoices.ts').Invoice
-  /** The trade buyer's own purchase order number. */
+  /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What delivery cost, inside `amount`. Absent: free. */
+  shipping?: Money
+  /** The delivery method chosen ("Express delivery"). */
+  shippingMethod?: string
+  /** The signature choice and delivery instructions, for the order's notes. */
+  deliveryNote?: string
   createdAt: string
 }
 

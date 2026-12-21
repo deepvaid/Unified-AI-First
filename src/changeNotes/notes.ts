@@ -23,6 +23,21 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'checkout-builder',
+    date: '2026-12-18',
+    title: 'Checkout builder for every web store',
+    body: 'A store’s Payments page (and Checkout in the store editor) opens a checkout builder, as in UAT: one page or three steps, the checkout’s own colours, fonts and logo, which express and payment methods show and in what order, delivery options such as a signature box, PO number and delivery instructions, terms to agree to, and how a buyer’s saved addresses show. The preview is the store’s real checkout; Publish gives the changes to shoppers.',
+    area: 'Commerce',
+    to: { name: 'StoreCheckoutBuilder', params: { channelId: 'torqline-demo' } },
+  },
+  {
+    id: 'checkout-delivery-methods',
+    date: '2026-12-18',
+    title: 'Checkouts list their delivery methods, with express where a store charges for it',
+    body: 'A checkout lists standard delivery (free), Click & collect where the store has a counter, and on a store that charges for it express delivery (1–2 business days), added to the total and shown as shipping on the order in Commerce. The demo stores stay free on every order, as their pages say. The address now sits with the contact details, before the delivery choice, as in UAT.',
+    area: 'Storefront',
+  },
+  {
     id: 'merchandising-store-reports-and-rules',
     date: '2026-12-21',
     title: 'Each demo store has its own Merchandising reports, collections and rule values',

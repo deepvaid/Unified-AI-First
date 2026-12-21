@@ -1,0 +1,81 @@
+import { getCurrentScope, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { cloneCheckout, DEFAULT_CHECKOUT, freshCheckout, hasChanges, isKeptCheckout, readKeptCheckout } from '@/storefront/checkoutSettings'
+import type { CheckoutSettings, KeptCheckout } from '@/storefront/checkoutSettings'
+import { keepPerChannel } from './demoKeep'
+
+// Each store's checkout as the merchant sets it in the checkout builder
+// (src/storefront/checkoutSettings.ts): what shoppers get, and the changes not published
+// yet. Kept in this browser under the store's own key (`…checkout.v1`), so the builder's
+// preview (an iframe of the store's checkout) follows each change as it is made, an open
+// storefront tab follows a Publish, deleting the store removes it and a restore forgets it.
+
+export const useCheckoutSettingsStore = defineStore('checkoutSettings', () => {
+  const kept = ref<Record<string, KeptCheckout>>({})
+  // The store's own scope: what keeps a store's settings in the browser lives as long as the
+  // app, not as long as the page that first asked for them.
+  const scope = getCurrentScope()
+
+  const keeper = keepPerChannel<KeptCheckout>('checkout', 1, isKeptCheckout, {
+    read: (channelId) => kept.value[channelId] ?? freshCheckout(),
+    take: (channelId, saved) => {
+      kept.value[channelId] = saved ? readKeptCheckout(saved) : freshCheckout()
+    },
+  })
+
+  /** Reads what this browser kept for the store and follows its changes. Call it when a page that shows the checkout opens. */
+  function attach(channelId: string): void {
+    if (!kept.value[channelId]) kept.value[channelId] = freshCheckout()
+    if (scope) scope.run(() => keeper.attach(channelId))
+    else keeper.attach(channelId)
+  }
+
+  /** What shoppers get. */
+  function published(channelId: string): CheckoutSettings {
+    return kept.value[channelId]?.published ?? DEFAULT_CHECKOUT
+  }
+
+  /** What the builder shows: the published checkout with the merchant's changes. */
+  function draft(channelId: string): CheckoutSettings {
+    return kept.value[channelId]?.draft ?? DEFAULT_CHECKOUT
+  }
+
+  function isDirty(channelId: string): boolean {
+    const entry = kept.value[channelId]
+    return !!entry && hasChanges(entry)
+  }
+
+  function publishedAt(channelId: string): string | null {
+    return kept.value[channelId]?.publishedAt ?? null
+  }
+
+  /** Changes the draft; shoppers see it after a Publish. */
+  function edit(channelId: string, change: (draft: CheckoutSettings) => void): void {
+    attach(channelId)
+    change(kept.value[channelId]!.draft)
+  }
+
+  /** Shoppers get the draft from now on. */
+  function publish(channelId: string): void {
+    attach(channelId)
+    const entry = kept.value[channelId]!
+    entry.published = cloneCheckout(entry.draft)
+    entry.publishedAt = new Date().toISOString()
+  }
+
+  /** The draft goes back to what shoppers get. */
+  function discard(channelId: string): void {
+    attach(channelId)
+    const entry = kept.value[channelId]!
+    entry.draft = cloneCheckout(entry.published)
+  }
+
+  /** The store was restored or deleted: its checkout is the usual one again. */
+  function forget(channelId: string): void {
+    keeper.clear(channelId)
+    kept.value[channelId] = freshCheckout()
+    keeper.adopt(channelId)
+  }
+
+  return { attach, published, draft, isDirty, publishedAt, edit, publish, discard, forget }
+})

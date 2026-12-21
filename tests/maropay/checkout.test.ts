@@ -272,3 +272,25 @@ test('a trade order’s PO number and trade mark are kept on the session, and su
   assert.equal(plain.ok && 'poNumber' in plain.value, false, 'an empty PO number is not kept')
 })
 
+
+test('delivery the shopper paid for and what they asked of it reach the order; a free one is no shipping', () => {
+  const state = buildScenario('m10', context())
+  const session = createCheckoutSession(state, {
+    channelId: ATLAS, methodId: 'card', flow: 'success', amount: money(6494, 'USD'),
+    customer: { name: 'Ava Brown', email: 'ava@email.com' }, lineItems: [{ product: 'Tee', sku: 'SKU-1', qty: 1, price: '49.99' }],
+    shipping: money(1495, 'USD'), shippingMethod: 'Express delivery', deliveryNote: ' Signature required on delivery. ', poNumber: 'PO-77',
+  }, env())
+  assert.ok(session.ok)
+  const step = confirmCheckoutSession(state, session.ok ? session.value.id : '', env())
+  const order = step.ok ? step.value.createdOrder : null
+  assert.equal(order?.shipping, '14.95')
+  assert.equal(order?.total, '64.94')
+  assert.equal(session.ok && session.value.shippingMethod, 'Express delivery')
+  assert.equal(session.ok && session.value.deliveryNote, 'Signature required on delivery.')
+  assert.equal(session.ok && session.value.poNumber, 'PO-77')
+  const free = createCheckoutSession(state, {
+    channelId: ATLAS, methodId: 'card', flow: 'success', amount: money(4999, 'USD'),
+    customer: { name: 'Ava Brown', email: 'ava@email.com' }, lineItems: [{ product: 'Tee', sku: 'SKU-1', qty: 1, price: '49.99' }], shipping: money(0, 'USD'),
+  }, env())
+  assert.ok(free.ok && !('shipping' in free.value))
+})
