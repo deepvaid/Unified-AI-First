@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'side-menu-fits-short-window',
+    date: '2026-12-21',
+    title: 'The side menu’s sub-menus fit a laptop screen',
+    body: 'On a short window the menu that opens beside Commerce, Maropay or Da Vinci AI ran off the bottom of the screen and could not be scrolled, so its last pages (Sales Channels, for one) could not be reached. A menu now moves up to stay inside the window, and scrolls when it is taller than the window, with the sidebar open or collapsed.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'one-dashboard-widget-card',
     date: '2026-12-21',
     title: 'Dashboard widgets are drawn in one card everywhere',
