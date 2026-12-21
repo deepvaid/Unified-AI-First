@@ -119,7 +119,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Frame for every dashboard widget: title/subtitle header, unified action menu (Expand, Edit, View report, Size presets, Remove), data body (KPI, chart, pie, table, or activity — resolved from the widget `metricId` via `useWidgetData` mock stores), and a source-cloud footer. `draggable` reveals the hover drag grip in grid context; `preview` renders the dashed wizard-preview style.',
+          'A target dashboard widget with its data. The card itself (surface, header, grip and kebab, footer band) is the design system\'s `MpWidgetCard` (Molecules › MpWidgetCard), the same card the current app\'s dashboards use; this component gives it the widget: the title and subtitle, the action menu (Expand, Edit, View report, Size presets, Remove), the data body (KPI, chart, pie, table, or activity — resolved from the widget `metricId` via `useWidgetData` mock stores), and a source-cloud footer. `draggable` reveals the hover drag grip in grid context; `preview` renders the dashed wizard-preview style.',
       },
     },
   },

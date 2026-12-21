@@ -1,3 +1,4 @@
+import { useTradeReplay } from './useTradeReplay'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
@@ -17,6 +18,8 @@ function read(): Record<string, string> {
 }
 
 export const useStorefrontShopperStore = defineStore('storefrontShopper', () => {
+  const replay = useTradeReplay()
+  const previewing = (id: string) => replay.apps && replay.channel === id
   const emails = ref<Record<string, string>>(read())
 
   watch(emails, (value) => {
@@ -29,14 +32,23 @@ export const useStorefrontShopperStore = defineStore('storefrontShopper', () => 
 
   /** The signed-in shopper's email on a store, or null. */
   function emailFor(channelId: string): string | null {
+    if (previewing(channelId)) return replay.email
     return emails.value[channelId] ?? null
   }
 
   function signIn(channelId: string, email: string): void {
+    if (previewing(channelId)) {
+      replay.email = email
+      return
+    }
     emails.value[channelId] = email.trim().toLowerCase()
   }
 
   function signOut(channelId: string): void {
+    if (previewing(channelId)) {
+      replay.email = null
+      return
+    }
     delete emails.value[channelId]
   }
 

@@ -18,6 +18,8 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
   const c = (path: string) => cur(`/commerce/${accountId}${path}`)
   const s = (path: string) => cur(`/service/${accountId}${path}`)
   const dashboards = subscribedDashboards()
+  // 18 Dec: this account has a disclosure as well as the two Commerce links.
+  const hasAssistantMenu = accountId === '2000290'
 
   const groups: NavGroup[] = [
     {
@@ -141,7 +143,9 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
         },
       ],
     },
-    { title: 'Merchandising (Unified)', icon: 'shapes', singleRoute: cur('/preview/Merchandising'), locked: true, items: [] },
+    // An account with Merchandising Cloud (live account 2000290, read 17 Dec 2026): the item opens the
+    // store selection. Without it, live shows the upsell page at /preview/Merchandising, which stays built.
+    { title: 'Merchandising (Unified)', icon: 'shapes', singleRoute: cur(`/merchandise/${accountId}/stores`), items: [] },
     {
       title: 'Retail',
       icon: 'store',
@@ -170,10 +174,17 @@ export function buildCurrentMenu(accountId: string): SidebarMenu {
       ],
     },
     { title: 'Service', icon: 'headset', dividerAfter: true, items: [{ title: 'Tickets', route: s('/tickets') }] },
-    // A label row with its chip: live it opens nothing. The two rows under it are its pages.
-    { title: 'DaVinci AI', icon: 'sparkles', badge: 'NEW', items: [] },
+    {
+      title: 'DaVinci AI', icon: 'sparkles', badge: 'NEW',
+      items: hasAssistantMenu ? [
+        { title: 'Ask DaVinci', route: cur('/davinci/chat') },
+        { title: 'Chatbots', route: cur('/davinci/chatbots') },
+      ] : [],
+    },
     { id: 'davinci-dashboard', title: 'Dashboard', icon: 'chart-column-big', singleRoute: c('/davinci/dashboard'), items: [] },
-    { title: 'Conversations', icon: 'message-square-text', singleRoute: c('/davinci'), dividerAfter: true, items: [] },
+    { title: 'Conversations', icon: 'message-square-text', singleRoute: c('/davinci'), dividerAfter: hasAssistantMenu, items: [] },
+    // Keep the owner's 17 Dec target mounting for the earlier account.
+    ...(hasAssistantMenu ? [] : [{ title: 'Chatbots', icon: 'bot', singleRoute: a('/chatbot'), dividerAfter: true, items: [] }]),
     { title: 'Apps', icon: 'puzzle', singleRoute: a('/integrations'), items: [] },
   ]
 

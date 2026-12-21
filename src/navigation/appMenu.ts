@@ -100,6 +100,7 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
         { title: 'Collections', route: `/commerce/${accountId}/products/collections` },
         { title: 'Size Charts', route: `/commerce/${accountId}/products/size_charts` },
         { title: 'Inventory', route: `/commerce/${accountId}/inventory` },
+        { title: 'Stocktakes', route: `/commerce/${accountId}/inventory?view=stocktakes` },
         { title: 'Reservations', route: `/commerce/${accountId}/inventory/reservations` },
       ],
     },
@@ -134,7 +135,9 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
           title: 'B2B',
           isSubGroup: true,
           items: [
-            { title: 'Wholesale Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
+            { title: 'Trade Applications', route: `/accounts/${accountId}/wholesale_applications`, requires: 'commerce', badge: pendingApplications ? String(pendingApplications) : undefined },
+            { title: 'Invoices', route: `/accounts/${accountId}/b2b/invoices`, requires: 'commerce' },
+            { title: 'Companies', route: `/accounts/${accountId}/companies`, requires: 'commerce' },
             { title: 'Price Lists', route: `/commerce/${accountId}/price-lists` },
           ],
         },

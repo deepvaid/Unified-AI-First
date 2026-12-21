@@ -268,6 +268,8 @@ const marginOf = (row: CategoryTally): number => (row.revenue > 0 ? (row.revenue
 // ── Watch list ───────────────────────────────────────────────────────────────
 
 const WINDOW_DAYS = 30
+/** A KPI's line has a point a day up to this many days, then a point a week. */
+const SERIES_DAILY_DAYS = 45
 export const LOW_COVER_DAYS = 10
 export const SLOW_COVER_DAYS = 90
 export const OVERDUE_BUSINESS_DAYS = 2
@@ -409,8 +411,7 @@ export interface OwnerView {
  * The owner view for `today`, from every sale the account holds (`sales`, each with how many days ago
  * it was placed), what is on the shelf, and what the merchant has told the Profit report.
  */
-export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date): OwnerView {
-  const period = ownerPeriod(today)
+export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly StockRow[], inputs: ProfitInputs, today: Date, period = ownerPeriod(today), seriesDays = WINDOW_DAYS): OwnerView {
   const month = within(sales, period.current)
   const now = figuresOf(month, period.current, inputs)
 
@@ -421,12 +422,16 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
   const figuresNow = compared ? (likeNow === month ? now : figuresOf(likeNow, compared.current, inputs)) : null
   const figuresBefore = compared ? figuresOf(likeBefore, compared.previous, inputs) : null
 
-  // One figure a day for the last 30 days, oldest first.
-  const recent = within(sales, { from: 0, to: WINDOW_DAYS })
-  const daily: Figures[] = []
-  for (let daysAgo = WINDOW_DAYS - 1; daysAgo >= 0; daysAgo--) {
-    const day = { from: daysAgo, to: daysAgo + 1 }
-    daily.push(figuresOf(within(recent, day), day, inputs, recent))
+  // One figure a day for the last 30 days, oldest first. A longer stretch (`seriesDays`: the
+  // dashboard's range) is a point a week once a point a day would be too many, each week as its
+  // average day, so the line and its peak stay figures for a day.
+  const offset = period.current.from
+  const step = seriesDays > SERIES_DAILY_DAYS ? 7 : 1
+  const recent = within(sales, { from: offset, to: offset + seriesDays })
+  const points: { figures: Figures; days: number }[] = []
+  for (let from = 0; from < seriesDays; from += step) {
+    const range = { from: offset + from, to: offset + Math.min(from + step, seriesDays) }
+    points.unshift({ figures: figuresOf(within(recent, range), range, inputs, recent), days: range.to - range.from })
   }
 
   const kpis = KPI_RULES.map((rule): OwnerKpi => {
@@ -444,7 +449,7 @@ export function buildOwnerView(sales: readonly OwnerSale[], stock: readonly Stoc
       change: changeBy === null ? null : `${signed(changeBy)}${rule.rate ? ' pts' : '%'}`,
       changeBy,
       status: changeBy === null ? null : statusOf(rule, changeBy),
-      series: daily.map((figures) => rule.of(figures) * scale),
+      series: points.map(({ figures, days }) => (rule.of(figures) * scale) / (rule.rate ? 1 : days)),
     }
   })
 
@@ -549,7 +554,7 @@ export function categoryBarList(view: OwnerView): DashboardBarListData {
         label: row.label,
         value: delivery ? formatCurrency(row.grossProfit) : `${formatCurrency(row.grossProfit)} · ${percent(row.margin)}`,
         pct: Math.max(0, Math.min(100, (row.grossProfit / top) * 100)),
-        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts on last month` } : {}),
+        ...(delivery ? { meta: 'Charged to shoppers; what sending costs is under Shipping' } : fell ? { meta: `Margin down ${Math.abs(row.marginChange!).toFixed(1)} pts ${view.period.previousMonth ? 'on last month' : 'vs prior period'}` } : {}),
       }
     }),
   }

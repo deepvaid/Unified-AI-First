@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { useTradeReplay } from './useTradeReplay'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -26,10 +27,8 @@ import { useTradeAccountsStore } from './useTradeAccounts'
 // A guided tour as the app runs it (the tours and their steps are data, in
 // src/tour/tour.ts): where this tab is in the tour, the route each step opens, and what
 // the tour does so that the page has something to show. A step names its set-up and, when
-// its page is a record picked on the spot, its resolver; each is a few lines here. What
-// the visitor did themself comes first: an application they sent is the one the admin
-// step opens, an account they approved is the one they stay signed in with, and figures
-// they entered are left alone.
+// its page is a record picked on the spot, its resolver; each is a few lines here. Trade
+// reviews run in a tab-local replay. Checkout uses the store’s approved buyer.
 
 function tabStorage(): Storage | undefined {
   try {
@@ -43,9 +42,6 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   const progress = ref<TourProgress | null>(readTour(tabStorage()))
   /** What the tour did for the visitor on the step it is on; said on the card. */
   const note = ref('')
-  /** The email the tour signed the visitor in with on the store, so it can sign them out again. */
-  let signedInByTour: string | null = null
-
   function keep(next: TourProgress | null): void {
     progress.value = next
     writeTour(tabStorage(), next)
@@ -53,6 +49,14 @@ export const useDemoTourStore = defineStore('demoTour', () => {
 
   const tour = computed(() => (progress.value ? tourFor(progress.value.id) : null))
   const step = computed(() => currentStep(progress.value))
+  const buyerLabel = computed(() => {
+    const store = tour.value?.channelId
+    if (!store || step.value?.side !== 'Storefront' || step.value.review || step.value.id === 'store') return ''
+    const buyer = useTradeAccountsStore().buyerFor(store, useStorefrontShopperStore().emailFor(store))
+    return buyer ? buyer.name.split(' ')[0] + (buyer.isCompanyAdmin ? ' · Admin' : ' · Buyer') : ''
+  })
+  const replay = useTradeReplay()
+  watch(() => step.value?.review, stage => replay.show(stage), { immediate: true, flush: 'sync' })
   const count = computed(() => (progress.value ? stepCount(progress.value) : ''))
   const isOffered = computed(() => progress.value?.status === 'offered')
 
@@ -71,12 +75,6 @@ export const useDemoTourStore = defineStore('demoTour', () => {
 
   // ── Set-ups: what a step needs done first ──────────────────────────
 
-  /** The application the visitor sent from this tab, if they did: the newest for the email they are signed in with. */
-  function ownApplication() {
-    const email = useStorefrontShopperStore().emailFor(channelId())
-    return email ? useTradeAccountsStore().applicationsFor(channelId()).find((app) => app.applicant.email.toLowerCase() === email) : undefined
-  }
-
   /**
    * Makes the visitor an approved trade buyer on the store: the account they are signed
    * in with if it is one, else the store's seeded buyer. The card says who when the tour
@@ -87,13 +85,12 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     const trade = useTradeAccountsStore()
     const mine = trade.buyerFor(channelId(), shopper.emailFor(channelId()))
     if (mine) {
-      if (say) note.value = `You are signed in as ${businessName(mine)}, an approved trade account.`
+      if (say) note.value = `You are signed in as ${mine.company.name}, an approved trade account.`
       return
     }
     const seeded = trade.applicationsFor(channelId()).find((app) => trade.buyerFor(channelId(), app.applicant.email))
     if (!seeded) return
     shopper.signIn(channelId(), seeded.applicant.email)
-    signedInByTour = shopper.emailFor(channelId())
     note.value = `You are signed in as ${businessName(seeded)}, an approved trade account.`
   }
 
@@ -112,13 +109,34 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }
 
+  function companyPersona(admin: boolean, checkout = false) {
+    const trade = useTradeAccountsStore()
+    const id = channelId()
+    const parent = trade.companyById('co-ta-4004')
+    const dublin = trade.companyById('co-ta-4004-43017')
+    const buyers = dublin ? trade.members(dublin).filter(b => !b.isCompanyAdmin) : []
+    const person = admin ? parent && trade.adminFor(parent)
+      : buyers.find(b => b.email === 'sam.patel@example.com') ?? buyers.find(b => b.email === 'luis.salgado@example.com') ?? buyers[0]
+    const shopper = useStorefrontShopperStore()
+    if (!person) {
+      shopper.signOut(id)
+      note.value = admin ? 'Appoint an admin on Northside’s company page first.' : 'Add a buyer at Northside Dublin first.'
+      return
+    }
+    if (shopper.emailFor(id) !== person.email) shopper.signIn(id, person.email)
+    note.value = person.name + ' · ' + person.company.name
+    if (!checkout || useStorefrontCartStore().linesFor(id).length) return
+    const row = quickOrderRows(storefrontProducts(useCommerceStore().products, id)).find(r => r.inStock)
+    if (row) {
+      useStorefrontCartStore().add(id, row.product, 10, row.variant ? { variant: row.variant } : undefined)
+      note.value += ' · Added 10 items to an empty cart.'
+    }
+  }
+
   const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
-    // Back from a later step: the account the tour signed in has no form to fill, so it is signed out again.
-    signOutTourBuyer() {
-      const shopper = useStorefrontShopperStore()
-      if (signedInByTour && shopper.emailFor(channelId()) === signedInByTour) shopper.signOut(channelId())
-      signedInByTour = null
-    },
+    companyAdmin: () => companyPersona(true),
+    shopBuyer: () => companyPersona(false),
+    shopCheckout: () => companyPersona(false, true),
     signInBuyer: () => signInAsBuyer(),
     signInBuyerSaying: () => signInAsBuyer(true),
     signInBuyerFillCart() {
@@ -153,12 +171,15 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   // ── Resolvers: a step whose page is a record picked now ────────────
 
   const RESOLVERS: Record<TourResolver, () => RouteLocationRaw | null> = {
-    tradeApplication() {
-      const apps = useTradeAccountsStore().applicationsFor(channelId())
-      const mine = ownApplication()
-      const shown = mine ?? apps.find((app) => app.status === 'Pending') ?? apps[0]
-      if (mine) note.value = 'This is the application you just sent.'
-      return shown ? { name: 'WholesaleApplicationDetail', params: { accountId: accountId(), id: shown.id } } : null
+    companyInvoice() {
+      const trade = useTradeAccountsStore()
+      const placed = useCommerceStore().orders.filter(o => o.channelId === channelId() && o.companyId === 'co-ta-4004-43017'
+        && o.paymentId && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
+      const order = placed.find(o => o.poNumber === 'DUB-1048') ?? placed[0]
+      const invoice = trade.invoiceFor(channelId(), order?.id ?? 64003)
+      if (!invoice) return null
+      note.value = (order ? 'Dublin' : 'Westerville sample') + ' · ' + invoice.number + (invoice.receipt ? ' · Already paid' : '')
+      return { name: 'OrderDetail', params: { accountId: accountId(), orderId: invoice.orderId } }
     },
     firstProduct() {
       const [first] = storefrontProducts(useCommerceStore().products, channelId())
@@ -223,7 +244,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     keep(null)
   }
 
-  return { progress, tour, step, count, note, isOffered, offer, start, next, back, resize, end, accountId }
+  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId }
 })
 
 /** The tour's moves for a component: each takes the visitor to the page the step opens. */

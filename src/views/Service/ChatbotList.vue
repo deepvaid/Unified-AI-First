@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { usePlgStore } from '@/stores/usePlg'
@@ -22,6 +23,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 
 const route = useRoute()
+const links = useChatbotLinks()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
 
@@ -32,7 +34,7 @@ const { chatbots } = storeToRefs(cb)
 const maxChatbots = cb.MAX_CHATBOTS
 
 const hasChatbotAccess = computed(() => accounts.hasAnySubscription(['service', 'commerce']))
-function viewPlans() { router.push({ name: 'Billing', params: { accountId: accountId.value } }) }
+function viewPlans() { router.push(links.plans(accountId.value)) }
 
 // Usage-limit layer (applies only to entitled accounts — no-op unless the plan actually caps chatbots)
 const chatbotUsage = computed(() => plg.active.usage.chatbots)
@@ -75,9 +77,9 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 // Editing lands on the Knowledge base — the part merchants keep coming back to.
 // Appearance is set once, during creation, which keeps its own flow (doCreate).
 function openBuilder(c: Chatbot) {
-  router.push({ name: 'ChatbotBuilder', params: { accountId: accountId.value, id: c.id }, query: { section: 'knowledge' } })
+  router.push(links.builder(accountId.value, c.id, 'knowledge'))
 }
-const conversationsRoute = (c: Chatbot) => ({ name: 'ChatbotConversations', params: { accountId: accountId.value, id: c.id } })
+const conversationsRoute = (c: Chatbot) => links.conversations(accountId.value, c.id)
 function toggleActive(c: Chatbot, on: boolean) {
   cb.setStatus(c.id, on ? 'Active' : 'Inactive')
 }
@@ -97,7 +99,7 @@ function doCreate() {
   if (!canCreate.value) return
   const id = cb.create(form.value.store.trim(), form.value.storeUrl.trim())
   createOpen.value = false
-  router.push({ name: 'ChatbotBuilder', params: { accountId: accountId.value, id } })
+  router.push(links.builder(accountId.value, id))
 }
 </script>
 
@@ -112,7 +114,7 @@ function doCreate() {
           variant="text"
           class="text-none"
           prepend-icon="archive"
-          :to="{ name: 'ChatbotArchived', params: { accountId } }"
+          :to="links.archived(accountId)"
         >
           Archived<span v-if="archivedCount"> ({{ archivedCount }})</span>
         </v-btn>

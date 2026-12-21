@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -12,6 +13,8 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
+const route = useRoute()
+const router = useRouter()
 const store = useCommerceStore()
 const toast = useToast()
 const search = ref('')
@@ -65,6 +68,11 @@ function clearAllFilters() {
   filterCourier.value = []
 }
 
+/** A row opens the order. */
+function orderLink(order: Order) {
+  return { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.id) } }
+}
+
 function exportCsv() {
   downloadCsv('dispatched-orders', dispatchedOrders.value, [
     { title: 'Order Number', value: 'orderNumber' },
@@ -102,7 +110,21 @@ function exportCsv() {
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="dispatchedOrders" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table
+        v-else
+        :headers="visibleHeaders"
+        :items="dispatchedOrders"
+        :search="search"
+        hover
+        density="comfortable"
+        :items-per-page="15"
+        fixed-header
+        class="flex-grow-1"
+        @click:row="(_e: unknown, { item }: { item: Order }) => router.push(orderLink(item))"
+      >
+        <template v-slot:item.orderNumber="{ item }">
+          <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
+        </template>
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>
         <template #no-data>

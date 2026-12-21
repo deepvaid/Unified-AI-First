@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, watch } from 'vue'
-import { allowedActions, businessName, canReapply, reapplyFrom, rejectionForApplicant, statusLabel } from '@/b2b/applications'
+import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
+import { DOCUMENT_ACCEPT, allowedActions, applicationNumber, businessName, canReapply, documentProblem, fileSizeLabel, reapplyFrom, rejectionForApplicant, statusLabel } from '@/b2b/applications'
 import type { TradeApplication } from '@/b2b/applications'
 import { minOrderAmount } from '@/b2b/ordering'
-import type { TradeSettings } from '@/b2b/settings'
+import { documentsAsked } from '@/b2b/settings'
+import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
 import { placedOn } from '@/storefront/shopperOrders'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontFileField from './StorefrontFileField.vue'
 import { STOREFRONT } from './storefrontContext'
 
-// A shopper's trade account application on a store, on their account page: where it
-// stands, when it was sent, and what they can do next. In review: withdraw it. More
-// information needed: the store's question, a reply box, or withdraw. Approved: trade
+// A shopper's trade account application on a store, on their account page and on
+// the application's own page: its number, where it stands, when it was sent, and
+// what they can do next. In review: how long the store usually takes, and withdraw
+// it. More information needed: the store's question, a reply box that also takes a
+// new document (the wrong certificate was sent, say), or withdraw. Approved: trade
 // prices are on, the store's minimum order, and Quick order. Not approved: the store's
 // message, its reason only when the store chose to share it, and when they may apply
 // again. Closed: trade access was taken back. The rules are src/b2b/applications.ts;
 // this only shows them, and says what the shopper asked for with `withdraw` and
 // `reply`. There are no emails yet, so this is where an applicant reads the outcome.
+// `summary` is for someone who is not signed in as the applicant: the number, the
+// status and the dates, and nothing the store or the applicant wrote.
 
 const props = withDefaults(defineProps<{
   application: TradeApplication
@@ -25,13 +31,25 @@ const props = withDefaults(defineProps<{
   today: string
   /** The percentage the buyer's price list takes off today. 0: approved, but no price list gives their group a price. */
   discountPct?: number
+  /** Only what anyone with the link may know: no messages, no question, nothing to do. */
+  summary?: boolean
+  /** The number links to the application's own page (on the account page). */
+  linked?: boolean
 }>(), {
   discountPct: 0,
+  summary: false,
+  linked: false,
 })
+
+/** A file the applicant chose for a document the store asks for. */
+export interface ReplyFile {
+  kind: TradeDocumentKind
+  file: File
+}
 
 const emit = defineEmits<{
   withdraw: []
-  reply: [text: string]
+  reply: [text: string, files: ReplyFile[]]
 }>()
 
 const storefront = inject(STOREFRONT)!
@@ -48,7 +66,8 @@ const STATUS: Record<ReturnType<typeof statusLabel>, { key: StatusKey; label: st
 }
 const status = computed(() => STATUS[statusLabel(props.application)])
 const day = (date: string): string => placedOn(date, storefront.ownMoneyFormat.value)
-const actions = computed(() => allowedActions(props.application, 'applicant'))
+const actions = computed(() => (props.summary ? [] : allowedActions(props.application, 'applicant')))
+const reviewDays = computed(() => `${props.settings.reviewDays} working ${props.settings.reviewDays === 1 ? 'day' : 'days'}`)
 
 /** The store's latest question still waiting for an answer. */
 const question = computed(() => [...props.application.infoRequests].reverse().find((request) => request.reply === undefined))
@@ -60,16 +79,37 @@ const mayReapply = computed(() => props.settings.enabled && canReapply(props.app
 const reapplyDay = computed(() => reapplyFrom(props.application, props.settings))
 
 // ── Reply ────────────────────────────────────────────────────────────
+// Words, a new document, or both. A document sent here takes the place of the one of its kind sent before.
 const answer = ref('')
 const tried = ref(false)
-const answerError = computed(() => (tried.value && !answer.value.trim() ? 'Write your reply first.' : null))
+const documentKinds = computed(() => documentsAsked(props.settings))
+const files = reactive<Partial<Record<TradeDocumentKind, File>>>({})
+const chosenFile = (kind: TradeDocumentKind): { name: string; size: string } | null => {
+  const file = files[kind]
+  return file ? { name: file.name, size: fileSizeLabel(file.size) } : null
+}
+const fileError = (kind: TradeDocumentKind): string | null => {
+  const file = files[kind]
+  return file ? documentProblem(file) : null
+}
+const usableFiles = computed<ReplyFile[]>(() =>
+  documentKinds.value.flatMap((asked) => {
+    const file = files[asked.kind]
+    return file && !documentProblem(file) ? [{ kind: asked.kind, file }] : []
+  }))
+const hasFileProblem = computed(() => documentKinds.value.some((asked) => fileError(asked.kind)))
+const answerError = computed(() => {
+  if (!tried.value || answer.value.trim() || usableFiles.value.length) return null
+  return documentKinds.value.length ? 'Write your reply or attach a file first.' : 'Write your reply first.'
+})
 const answerField = ref<HTMLTextAreaElement | null>(null)
 
 function sendReply(): void {
   tried.value = true
-  if (answerError.value) return void answerField.value?.focus()
-  emit('reply', answer.value.trim())
+  if (answerError.value || hasFileProblem.value) return void answerField.value?.focus()
+  emit('reply', answer.value.trim(), usableFiles.value)
   answer.value = ''
+  for (const kind of Object.keys(files) as TradeDocumentKind[]) delete files[kind]
   tried.value = false
 }
 
@@ -103,7 +143,11 @@ watch(() => props.application.status, () => {
     <div class="sf-trade__top">
       <div class="sf-trade__what">
         <h3 class="sf-trade__name">{{ businessName(application) }}</h3>
-        <p class="sf-muted">Applied {{ day(application.submittedAt) }}</p>
+        <p class="sf-muted">
+          <StorefrontAnchor v-if="linked" :href="`/trade/applications/${application.id}`" class="sf-trade__number">Application {{ applicationNumber(application) }}</StorefrontAnchor>
+          <template v-else>Application {{ applicationNumber(application) }}</template>
+          · Applied {{ day(application.submittedAt) }}
+        </p>
       </div>
       <span class="sf-trade__status" :class="`sf-trade__status--${status.key}`">
         <v-icon size="16" aria-hidden="true">{{ status.icon }}</v-icon>
@@ -113,12 +157,12 @@ watch(() => props.application.status, () => {
 
     <!-- ── In review ──────────────────────────────────────────── -->
     <p v-if="status.key === 'pending'" class="sf-trade__text">
-      We are reviewing your application. You’ll see the answer here.
+      We are reviewing your application, and usually answer within {{ reviewDays }}. You’ll see the answer here.
     </p>
 
     <!-- ── The store asked something ──────────────────────────── -->
     <template v-else-if="status.key === 'info'">
-      <p class="sf-trade__text">We need a little more information before we can decide.</p>
+      <p class="sf-trade__text">We need a little more information before we can decide.<template v-if="summary"> Sign in to read our question and answer it.</template></p>
       <form v-if="question && actions.includes('reply')" class="sf-trade__ask" novalidate @submit.prevent="sendReply">
         <p class="sf-trade__question">
           <span class="sf-trade__question-label">Our question</span>
@@ -137,6 +181,18 @@ watch(() => props.application.status, () => {
           />
           <span v-if="answerError" :id="`sf-trade-reply-err-${application.id}`" class="sf-field__error">{{ answerError }}</span>
         </div>
+        <StorefrontFileField
+          v-for="asked in documentKinds"
+          :id="`sf-trade-file-${asked.kind}-${application.id}`"
+          :key="asked.kind"
+          :label="`Send a new ${asked.label.toLowerCase()} (optional)`"
+          :chosen="chosenFile(asked.kind)"
+          :accept="DOCUMENT_ACCEPT"
+          hint="A PDF, JPG or PNG of 10 MB or less. It takes the place of the one you sent before."
+          :error="fileError(asked.kind)"
+          @pick="(file: File) => { files[asked.kind] = file }"
+          @remove="delete files[asked.kind]"
+        />
         <div class="sf-trade__actions">
           <button type="submit" class="sf-button">Send reply</button>
         </div>
@@ -150,8 +206,8 @@ watch(() => props.application.status, () => {
         <template v-else>Your trade account is approved.</template>
         <template v-if="minimum"> Trade orders start at {{ storefront.formatExact(minimum) }}.</template>
       </p>
-      <p v-if="application.approvalMessage" class="sf-trade__message">{{ application.approvalMessage }}</p>
-      <div class="sf-trade__actions">
+      <p v-if="application.approvalMessage && !summary" class="sf-trade__message">{{ application.approvalMessage }}</p>
+      <div v-if="!summary" class="sf-trade__actions">
         <StorefrontAnchor href="/quick-order" class="sf-button">Quick order</StorefrontAnchor>
       </div>
     </template>
@@ -168,15 +224,17 @@ watch(() => props.application.status, () => {
     <!-- ── Not approved ───────────────────────────────────────── -->
     <template v-else-if="status.key === 'rejected'">
       <p class="sf-trade__text">We couldn’t approve this application.</p>
-      <p v-if="rejection?.message" class="sf-trade__message">{{ rejection.message }}</p>
-      <p v-if="rejection?.reason" class="sf-trade__text"><strong>Reason:</strong> {{ rejection.reason }}</p>
+      <template v-if="!summary">
+        <p v-if="rejection?.message" class="sf-trade__message">{{ rejection.message }}</p>
+        <p v-if="rejection?.reason" class="sf-trade__text"><strong>Reason:</strong> {{ rejection.reason }}</p>
+      </template>
     </template>
 
     <!-- ── Withdrawn ──────────────────────────────────────────── -->
     <p v-else class="sf-trade__text">You withdrew this application.</p>
 
     <!-- Applying again, for an application the store or the applicant closed. -->
-    <template v-if="status.key === 'rejected' || status.key === 'closed' || status.key === 'withdrawn'">
+    <template v-if="!summary && (status.key === 'rejected' || status.key === 'closed' || status.key === 'withdrawn')">
       <div v-if="mayReapply" class="sf-trade__actions">
         <StorefrontAnchor href="/trade/apply" class="sf-button sf-button--secondary">Apply again</StorefrontAnchor>
       </div>
@@ -232,6 +290,11 @@ watch(() => props.application.status, () => {
 .sf-trade__what p {
   margin-top: 4px;
   font-size: 14px;
+}
+
+.sf-trade__number {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .sf-trade__name {

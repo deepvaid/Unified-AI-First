@@ -24,3 +24,9 @@ export const WEB_STORES: WebStore[] = [
   { key: 'daybloom', number: 8, title: 'Daybloom', channelId: 'daybloom-demo', description: 'Daily supplements, once or on subscribe and save every 1, 2 or 3 months', addedDaysAgo: 29 },
   { key: 'hallonvik', number: 9, title: 'Hallonvik Candy', channelId: 'hallonvik-demo', description: 'Pick and mix and bagged candy for approved trade buyers', addedDaysAgo: 12 },
 ]
+
+/** The web store with this number, as an address names it (`/stores/3/themes`). */
+export const webStore = (number: unknown): WebStore | undefined => WEB_STORES.find((store) => String(store.number) === String(number))
+
+/** The store's own address, as live writes one: its account and number. */
+export const storeDomain = (store: WebStore) => `https://2002172-${store.number}.maropost.store`

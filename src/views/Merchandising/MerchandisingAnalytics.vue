@@ -1,38 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import MpPageHeader from '@/components/MpPageHeader.vue'
+// One of the Overview's reports (its tabs): the Overview owns the page header and the date range.
+import { computed } from 'vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 
-type ReportKind = 'snapshot' | 'search' | 'collections' | 'recommendations'
+export type ReportKind = 'snapshot' | 'search' | 'collections' | 'recommendations'
 
-const route = useRoute()
+/** `dateRange` is presentational only: the mock data does not change with it. */
+defineProps<{ kind: ReportKind; dateRange: string }>()
 const store = useMerchandisingStore()
-
-const kind = computed<ReportKind>(() => (route.meta.reportKind as ReportKind | undefined) ?? 'snapshot')
-
-const TITLES: Record<ReportKind, string> = {
-  snapshot: 'Performance snapshot',
-  search: 'Search analytics',
-  collections: 'Smart Collections analytics',
-  recommendations: 'Recommendations analytics',
-}
-
-const SUBTITLES: Record<ReportKind, string> = {
-  snapshot: 'How Merchandising Cloud contributes to revenue for',
-  search: 'What shoppers search for and how results convert on',
-  collections: 'How Smart Collections perform on',
-  recommendations: 'How recommendation widgets perform on',
-}
-
-const title = computed(() => TITLES[kind.value])
-const subtitle = computed(() => `${SUBTITLES[kind.value]} ${store.activeStore.domain}`)
-
-/* Presentational only — the mock data does not change with the range. */
-const dateRange = ref('Last 30 days')
-const DATE_RANGES = ['Last 7 days', 'Last 30 days', 'Last 90 days']
 
 const report = computed(() => store.moduleAnalytics)
 
@@ -76,6 +53,7 @@ const searchHeaders = [
   { title: 'Searches', key: 'count', align: 'end' as const },
   { title: 'CTR', key: 'ctr', align: 'end' as const },
   { title: 'Conversion', key: 'conversion', align: 'end' as const },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const },
 ]
 
 const zeroResultHeaders = [
@@ -99,25 +77,10 @@ const recommendationHeaders = [
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column gap-5">
-    <MpPageHeader :title="title" :subtitle="subtitle">
-      <template #actions>
-        <!-- Page-header control, not a form field: compact + `hide-details` keep
-             the header row one control tall. -->
-        <v-select
-          v-model="dateRange"
-          :items="DATE_RANGES"
-          hide-details
-          prepend-inner-icon="calendar-range"
-          class="merch-date-range"
-          aria-label="Date range"
-        />
-      </template>
-    </MpPageHeader>
-
+  <div class="d-flex flex-column gap-5">
     <!-- Snapshot -->
-    <!-- A store with its own data has no report until its shoppers have searched and browsed: never another store's numbers. -->
-    <v-card v-if="store.ownData" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
+    <!-- A store with its own data and no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
+    <v-card v-if="store.noReport" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
         icon="bar-chart-3"
         title="Nothing to report yet"
@@ -173,6 +136,9 @@ const recommendationHeaders = [
           <template #item.count="{ item }">{{ num(item.count) }}</template>
           <template #item.ctr="{ item }">{{ pct(item.ctr) }}</template>
           <template #item.conversion="{ item }">{{ pct(item.conversion) }}</template>
+          <template #item.revenue="{ item }">
+            <span class="font-weight-bold text-primary">{{ currency(item.revenue) }}</span>
+          </template>
           <template #no-data>
             <MpEmptyState
               icon="search"
@@ -279,11 +245,6 @@ const recommendationHeaders = [
 </template>
 
 <style scoped>
-.merch-date-range {
-  width: 190px;
-  flex-grow: 0;
-}
-
 .share-bars {
   display: flex;
   flex-direction: column;

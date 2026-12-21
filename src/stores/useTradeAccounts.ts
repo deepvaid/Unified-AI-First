@@ -1,3 +1,4 @@
+import { useTradeReplay } from './useTradeReplay'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { keepPerChannel } from '@/stores/demoKeep'
@@ -10,15 +11,27 @@ import { canApplyTheme } from '@/storefront/demoStores'
 import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import * as rules from '@/b2b/applications'
-import type { ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
+import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
+import { buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
+import type { CompanyRecords, TradeBuyer } from '@/b2b/accounts'
+import { companyCredit, defaultTerms, validReceipt } from '@/b2b/invoices'
+import type { TradeTerms, Receipt, Invoice } from '@/b2b/invoices'
+import { companyIdOf, matchCompany } from '@/b2b/companies'
+import type { Company } from '@/b2b/companies'
 import { DEFAULT_TRADE_SETTINGS, TRADE_CONTACT_TAG, copySettings, isTradeSettings, savedSettings } from '@/b2b/settings'
-import type { TradeSettings } from '@/b2b/settings'
+import type { TradeDocumentKind, TradeSettings } from '@/b2b/settings'
 
 // Trade accounts: each store's settings, and the applications businesses sent it.
 // Only a store that can take a theme has any (src/storefront/demoStores/): both are
 // kept in this browser in slots of the store's own (`trade-settings.v1`,
-// `trade-applications.v1`), so an application sent in the storefront tab reaches the
-// admin tab, and an approval reaches the storefront.
+// `trade-applications.v2`), so an application sent in the storefront tab reaches the
+// admin tab, and an approval reaches the storefront. Applications saved under
+// `trade-applications.v1`, from before they carried documents and a company, are
+// not read again.
+// - Each store's added users, locations, appointments, terms and invoices
+//   overlay its application records in trade-companies.v1.
+// - A document is kept as its name, type and size. The file itself stays in the
+//   tab that chose it (documentUrl), so another tab shows what was sent, not the file.
 // - Settings come with the theme a store runs: applying a theme replaces them, and
 //   "Restore original store" puts the seeded ones back.
 // - Applications are history: applying a theme keeps them; only a restore puts them
@@ -49,7 +62,10 @@ export type SubmitResult =
 export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   /** By sales channel id. */
   const settings = ref<Record<string, TradeSettings>>({})
-  const applications = ref<TradeApplication[]>([])
+  const preview = useTradeReplay()
+  const replay = computed(() => preview.apps)
+  const liveApplications = ref<TradeApplication[]>([])
+  const applications = computed(() => replay.value ?? liveApplications.value)
 
   /** A store's trade settings; off for a store that has none. */
   function settingsFor(channelId: string): TradeSettings {
@@ -57,18 +73,143 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   }
 
   const setStoreApplications = (channelId: string, list: TradeApplication[]): void => {
-    applications.value = replaceStoreRows(applications.value, (app) => app.channelId === channelId, list.filter((app) => app.channelId === channelId))
+    liveApplications.value = replaceStoreRows(liveApplications.value, (app) => app.channelId === channelId, list.filter((app) => app.channelId === channelId))
   }
 
-  // `null` from another tab: it restored the store or applied a theme, so seed it again.
+  // ── Companies ────────────────────────────────────────────────────────────
+
+  const liveRecords = ref<Record<string, CompanyRecords>>({})
+  const records = computed(() => replay.value ? preview.records : liveRecords.value)
+  const companies = computed(() => Object.entries(records.value).flatMap(([id, data]) => companiesOn(id, applications.value, data)))
+  const buyers = computed(() => Object.entries(records.value).flatMap(([id, data]) =>
+    buyersOn(companies.value.filter(c => c.channelId === id), applications.value, data)))
+  const invoices = computed(() => Object.entries(records.value).flatMap(([id, data]) => data.invoices.filter(i => i.channelId === id)))
+
+  function companyById(id: string): Company | undefined {
+    return companies.value.find((company) => company.id === id)
+  }
+
+  /** The company an approved application made its applicant a buyer of. */
+  function companyOf(app: TradeApplication): Company | undefined {
+    const id = companyIdOf(app)
+    return id ? companyById(id) : undefined
+  }
+
+  /** The company an application looks to be from, when the store already has it. */
+  function companyMatching(app: TradeApplication): ReturnType<typeof matchCompany> {
+    return matchCompany(app, companies.value)
+  }
+
+  function members(company: Company, includeShops = false): TradeBuyer[] {
+    return buyers.value.filter(b => b.company.channelId === company.channelId &&
+      (b.companyId === company.id || (includeShops && b.company.parentId === company.id)))
+  }
+
+  function adminFor(company: Company): TradeBuyer | undefined {
+    return buyers.value.find(b => manages(b, company))
+  }
+
+  function invoicesFor(company: Company): Invoice[] {
+    return invoices.value.filter(i => i.channelId === company.channelId && i.companyId === company.id)
+  }
+
+  function invoiceFor(channelId: string | null, orderId: number): Invoice | undefined {
+    return invoices.value.find(i => i.channelId === channelId && i.orderId === orderId)
+  }
+
+  function creditFor(company: Company) {
+    const currency = demoChannelRecord(company.channelId)?.webStore?.currency ?? 'USD'
+    return companyCredit(records.value[company.channelId]?.terms[company.id] ?? defaultTerms, invoicesFor(company), currency)
+  }
+
+  function activity(company: Company, text: string, by = merchant()): void {
+    records.value[company.channelId]!.history.unshift({ companyId: company.id, by, text, at: now() })
+  }
+
+  function addUser(company: Company, name: string, email: string, actor?: TradeBuyer): string | undefined {
+    const data = records.value[company.channelId]
+    if (!data || !companyById(company.id)) return 'Choose an existing company.'
+    if (actor && !manages(buyerFor(company.channelId, actor.email), company)) return 'Only the company admin can add buyers.'
+    const problem = userProblem(buyers.value.filter(b => b.company.channelId === company.channelId), name, email)
+    if (problem) return problem
+    const addedBy = actor?.name ?? merchant()
+    data.users.push({ id: crypto.randomUUID(), companyId: company.id, name: name.trim(), email: emailKey(email),
+      addedBy, source: actor ? 'storefront' : 'merchant' })
+    activity(company, 'Added ' + name.trim() + (actor ? ' on the storefront' : ' in the admin'), addedBy)
+  }
+
+  function addShop(parent: Company, name: string, address: Company['address'], taxId: string): Company | undefined {
+    const shop = subCompany(parent, 'co-' + crypto.randomUUID(), name, address, taxId, now())
+    const data = records.value[parent.channelId]
+    if (!shop || !data || !companyById(parent.id)) return
+    data.locations.push(shop)
+    data.terms[shop.id] = { creditLimit: null, paymentTerms: creditFor(parent).paymentTerms }
+    activity(parent, 'Added sub-company ' + shop.name)
+    return shop
+  }
+
+  function setTerms(company: Company, terms: TradeTerms): void {
+    if (terms.creditLimit !== null && (terms.creditLimit < 0 || !Number.isSafeInteger(terms.creditLimit)
+      || !Number.isSafeInteger(terms.creditLimit * 100))) return
+    records.value[company.channelId]!.terms[company.id] = { ...terms }
+    activity(company, 'Updated credit and payment terms')
+  }
+
+  // A vacancy is distinct from a company that has never changed its founding admin.
+  function appoint(company: Company, buyerId: string | null): boolean {
+    const parent = companyById(company.parentId ?? company.id)
+    if (!parent) return false
+    const replacement = members(parent, true).find(b => b.id === buyerId)
+    if (buyerId !== null && !replacement) return false
+    const data = records.value[parent.channelId]!
+    data.admins[parent.id] = buyerId
+    activity(parent, replacement ? 'Appointed ' + replacement.name + ' as company admin' : 'Company admin required')
+    return true
+  }
+
+  function removeUser(user: TradeBuyer, replacement: string | null = null, actor?: TradeBuyer, reason = ''): boolean {
+    const company = user.company
+    const current = buyerFor(company.channelId, user.email)
+    if (current?.id !== user.id) return false
+    if (actor && (current.isCompanyAdmin || !manages(buyerFor(company.channelId, actor.email), company))) return false
+    const data = records.value[company.channelId]!
+    if (current.isCompanyAdmin && (replacement === user.id || !appoint(company, replacement))) return false
+    if (current.application) {
+      if (!company.parentId && company.applicationId === current.id && !data.locations.some(c => c.id === company.id)) {
+        data.locations.push({ ...company, address: { ...company.address } })
+      }
+      if (!change(current.id, app => rules.revoke(app, reason, actor?.name ?? merchant(), now()))) return false
+    } else {
+      data.users = data.users.filter(u => u.id !== user.id)
+    }
+    activity(company, 'Removed ' + user.name + (actor ? ' on the storefront' : ' in the admin'), actor?.name ?? merchant())
+    return true
+  }
+
+  function recordPayment(invoice: Invoice, receipt: Receipt): boolean {
+    const current = invoiceFor(invoice.channelId, invoice.orderId)
+    if (!current || current.receipt || !validReceipt(current, receipt, today())) return false
+    current.receipt = { ...receipt }
+    if (keptCompanies.save(invoice.channelId)) return true
+    delete current.receipt
+    return false
+  }
+
+  const seededCompanies = (channelId: string) => historyFor(channelId, today())?.tradeCompanies ?? emptyRecords()
+  const keptCompanies = keepPerChannel('trade-companies', 1, isCompanyRecords, {
+    read: id => liveRecords.value[id]!,
+    take: (id, saved) => { liveRecords.value[id] = saved ?? seededCompanies(id) },
+  })
+
   const keptSettings = keepPerChannel('trade-settings', 1, isTradeSettings, {
     read: settingsFor,
     take: (channelId, saved) => {
-      settings.value[channelId] = saved ? savedSettings(saved) : seededSettings(demoChannelRecord(channelId))
+      const seeded = seededSettings(demoChannelRecord(channelId))
+      settings.value[channelId] = saved ? savedSettings(saved, seeded) : seeded
     },
   })
-  const keptApplications = keepPerChannel('trade-applications', 1, rules.isApplicationList, {
-    read: (channelId) => applications.value.filter((app) => app.channelId === channelId),
+  const keptApplications = keepPerChannel('trade-applications', 2, rules.isApplicationList, {
+    read: (channelId) => liveApplications.value.filter((app) => app.channelId === channelId),
     take: (channelId, saved) => setStoreApplications(channelId, saved ?? seededApplications(channelId)),
   })
 
@@ -89,6 +230,8 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const seeded = seededApplications(channel.id)
     for (const app of seeded) seededIds.add(app.id)
     setStoreApplications(channel.id, seeded)
+    liveRecords.value[channel.id] = seededCompanies(channel.id)
+    keptCompanies.attach(channel.id)
     keptSettings.attach(channel.id)
     keptApplications.attach(channel.id)
   }
@@ -98,7 +241,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // own, one this browser saved earlier, or one another tab just saved (the
   // storefront runs in its own tab), which the keeper above takes in. Pushing an
   // id the bell already has does nothing, so one path covers all three.
-  const newlyPending = (): TradeApplication[] => applications.value.filter((app) => app.status === 'Pending' && !seededIds.has(app.id))
+  const newlyPending = (): TradeApplication[] => liveApplications.value.filter((app) => app.status === 'Pending' && !seededIds.has(app.id))
   watch(() => newlyPending().map((app) => app.id).join(), () => {
     for (const app of newlyPending()) {
       const channel = settingsFor(app.channelId).notify ? demoChannelRecord(app.channelId) : undefined
@@ -118,16 +261,16 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // access has a contact tagged Wholesale that carries the company's name. One is
   // made if there is none, which is not the merchant adding contacts, so the
   // onboarding step stays as it is. The tag comes off when the access ends.
-  const emailKey = (email: string): string => email.trim().toLowerCase()
   /** The emails whose contact carries the tag because of an approval here. */
   const tagged = new Set<string>()
   function syncContacts(): void {
+    if (replay.value) return
     const contacts = useContactsStore()
     const contactOf = (email: string) => contacts.contacts.find((contact) => emailKey(contact.email) === email)
-    const buyers = new Map(applications.value.filter((app) => app.status === 'Approved' && !app.revoked).map((app) => [emailKey(app.applicant.email), app]))
-    for (const [email, app] of buyers) {
+    const active = new Map(buyers.value.map(b => [b.email, b]))
+    for (const [email, app] of active) {
       const contact = contactOf(email)
-      const company = rules.businessName(app)
+      const company = app.company.name
       if (!contact) {
         const { firstName, lastName, phone } = app.applicant
         contacts.addContact({ firstName, lastName, email: app.applicant.email, phone, company, tags: [TRADE_CONTACT_TAG] }, { onboarding: false })
@@ -137,13 +280,13 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       }
       tagged.add(email)
     }
-    for (const email of [...tagged].filter((email) => !buyers.has(email))) {
+    for (const email of [...tagged].filter((email) => !active.has(email))) {
       tagged.delete(email)
       const contact = contactOf(email)
       if (contact) contacts.updateContact(contact.id, { tags: contact.tags.filter((tag) => tag !== TRADE_CONTACT_TAG) })
     }
   }
-  watch(() => applications.value.map((app) => `${app.id} ${app.applicant.email} ${app.status} ${app.revoked ? 'revoked' : ''}`).join(), syncContacts, { immediate: true, flush: 'sync' })
+  watch(() => buyers.value.map(b => [b.id, b.email, b.companyId].join(':')).join(), syncContacts, { immediate: true, flush: 'sync' })
 
   // ── Reading ──────────────────────────────────────────────────────────────
 
@@ -161,9 +304,9 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     return rules.applicationsOf(applications.value, channelId, email)
   }
 
-  /** The approved application that makes this email a trade buyer on the store, while its access stands. */
-  function buyerFor(channelId: string, email: string | null | undefined): TradeApplication | undefined {
-    return rules.tradeBuyer(applications.value, channelId, email)
+  function buyerFor(channelId: string, email: string | null | undefined): TradeBuyer | undefined {
+    if (!email) return
+    return buyers.value.find(b => b.company.channelId === channelId && b.email === emailKey(email))
   }
 
   /** Applications waiting on the merchant, across every store: the sidebar's badge. */
@@ -197,24 +340,64 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     const store = settingsFor(channelId)
     const errors = rules.applicationErrors(input, store)
     if (Object.keys(errors).length) return { ok: false, message: 'Some details are missing or need another look.', errors }
+    if (buyerFor(channelId, input.applicant.email)) return { ok: false, message: 'You already have a trade account.', errors: {} }
     const problem = rules.applyProblem(applications.value, store, channelId, input.applicant.email, today())
     if (problem) return { ok: false, message: problem, errors: {} }
-    const application = rules.submit(input, { id: newApplicationId(), channelId, termsVersion: store.terms.version, now: now() })
-    applications.value = [application, ...applications.value]
+    const application = rules.submit(input, {
+      id: replay.value ? 'ta-4004' : newApplicationId(), number: replay.value ? 4004 : rules.nextApplicationNumber(applications.value, channelId), channelId, termsVersion: store.terms.version, now: now(),
+    })
+    if (replay.value) replay.value.unshift(application)
+    else liveApplications.value = [application, ...liveApplications.value]
     return { ok: true, application }
   }
 
-  const reply = (id: string, text: string) => change(id, (app) => rules.reply(app, text, now()))
+  const reply = (id: string, text: string, documents: ApplicationDocument[] = []) => change(id, (app) => rules.reply(app, text, now(), documents))
   const withdraw = (id: string) => change(id, (app) => rules.withdraw(app, now()))
 
-  const approve = (id: string, decision: { group: string; note?: string; message?: string }) => change(id, (app) => rules.approve(app, decision, merchant(), now()))
-  const revoke = (id: string, reason = '') => change(id, (app) => rules.revoke(app, reason, merchant(), now()))
+  /**
+   * Approves an application. With `joinCompanyId` the applicant becomes another buyer
+   * of that company, in the company's own customer group; without it the approval
+   * starts a company.
+   */
+  function approve(id: string, decision: { group: string; note?: string; message?: string; joinCompanyId?: string }): boolean {
+    const { joinCompanyId, ...rest } = decision
+    const company = joinCompanyId ? companyById(joinCompanyId) : undefined
+    const candidate = applicationById(id)
+    if (!candidate || (joinCompanyId && company?.channelId !== candidate.channelId)) return false
+    if (buyerFor(candidate.channelId, candidate.applicant.email)) return false
+    return change(id, (app) => rules.approve(app, company
+      ? { ...rest, group: company.customerGroup || rest.group, company: { id: company.id, name: company.name } }
+      : rest, merchant(), now()))
+  }
+  function revoke(id: string, reason = '', replacement: string | null = null): boolean {
+    const user = buyers.value.find(b => b.application?.id === id)
+    return !!user && removeUser(user, replacement, undefined, reason)
+  }
   const reject = (id: string, decision: { reason: string; message?: string; shareReason: boolean }) => change(id, (app) => rules.reject(app, decision, merchant(), now()))
   const requestInfo = (id: string, question: string) => change(id, (app) => rules.requestInfo(app, question, merchant(), now()))
   // Not while the same email has another application in review or a trade account on the store.
-  const reopen = (id: string) => change(id, (app) => (rules.standingApplication(app, applications.value) ? app : rules.reopen(app, merchant(), now())))
+  const reopen = (id: string) => change(id, (app) => (rules.standingApplication(app, applications.value) || buyerFor(app.channelId, app.applicant.email) ? app : rules.reopen(app, merchant(), now())))
   const assign = (id: string, reviewer: string) => change(id, (app) => rules.assign(app, reviewer, merchant(), now()))
   const addNote = (id: string, text: string) => change(id, (app) => rules.addNote(app, text, merchant(), now()))
+
+  // ── Documents ────────────────────────────────────────────────────────────
+  // Only what a file was is kept. The file a tab chose stays readable in that tab.
+
+  const chosenFiles = ref<Record<string, string>>({})
+  let documentIdCounter = 0
+
+  /** The document a chosen file makes, ready to send with an application or a reply. */
+  function documentFromFile(kind: TradeDocumentKind, file: File): ApplicationDocument {
+    documentIdCounter += 1
+    const id = `doc-${Date.now().toString(36)}-${documentIdCounter}`
+    chosenFiles.value[id] = URL.createObjectURL(file)
+    return { id, kind, name: file.name, size: file.size, type: file.type, addedAt: now() }
+  }
+
+  /** Where a document can be opened from: a seeded one's sample file, or the file this tab chose. Undefined in any other tab. */
+  function documentUrl(document: ApplicationDocument): string | undefined {
+    return document.sample ?? chosenFiles.value[document.id]
+  }
 
   // ── Demo stores (contract: src/stores/useDemoStores.ts) ──────────────────
 
@@ -261,7 +444,37 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   return {
     settings, settingsFor, saveSettings,
     applications, applicationsFor, applicationById, applicationsOf, buyerFor, pendingCount,
+    replayDraft: computed(() => preview.draft),
+    records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor,
+    addUser, removeUser, appoint, addShop, setTerms, recordPayment,
+    refreshTrade(id: string) {
+      keptApplications.refresh(id)
+      keptCompanies.refresh(id)
+    },
+    reconcileInvoice(bill: Invoice) {
+      const data = records.value[bill.channelId]
+      if (!data) return
+      const current = invoiceFor(bill.channelId, bill.orderId)
+      if (!current) data.invoices.push({ ...bill })
+      else if (!current.receipt && bill.receipt) current.receipt = { ...bill.receipt }
+    },
+    companies, companiesOn: (id: string) => companies.value.filter(c => c.channelId === id), companyById, companyOf, companyMatching, documentFromFile, documentUrl,
+    submitVerified(channelId: string, input: ApplicationInput, code: string): SubmitResult {
+      if (!/^\d{6}$/.test(code)) return { ok: false, message: 'Enter exactly six digits.', errors: {} }
+      if (!replay.value) {
+        keptApplications.refresh(channelId)
+        keptCompanies.refresh(channelId)
+      }
+      const result = submit(channelId, input)
+      if (result.ok && !replay.value) keptApplications.save(channelId)
+      return result
+    },
     submit, reply, withdraw, approve, reject, requestInfo, reopen, revoke, assign, addNote,
     attachDemo, reseedDemo, restoreDemoHistory,
+    restoreCompanyHistory(channelId: string) {
+      keptCompanies.clear(channelId)
+      liveRecords.value[channelId] = seededCompanies(channelId)
+      keptCompanies.adopt(channelId)
+    },
   }
 })

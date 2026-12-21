@@ -407,7 +407,7 @@ test('the store is a USD web store with free shipping, no Click & collect, and c
   assert.equal(channel.webStore?.merchandiseConnected, true)
   assert.equal(channel.webStore?.demo, true)
   assert.equal(AURORA_BLUEPRINT.seedVersion, 1)
-  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false })
+  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false, expressDelivery: false })
   assert.deepEqual(home.plans, [])
   // Where the pages and the chatbot say the store ships is where the checkout delivers.
   const shipping = home.content.find((e) => e.handle === 'shipping-and-returns')!.body

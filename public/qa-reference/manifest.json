@@ -1418,6 +1418,70 @@
       "stories": []
     },
     {
+      "key": "widget-card",
+      "liquidsky": [],
+      "status": "matched",
+      "reference": "MpWidgetCard",
+      "note": "Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
+      "spec": "spec/widget-card.json",
+      "stories": [
+        {
+          "id": "molecules-mpwidgetcard--classic-dashboard-widget",
+          "label": "The current app's dashboard widget",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--classic-dashboard-widget",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--classic-dashboard-widget--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--classic-dashboard-widget--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwidgetcard--target-dashboard-widget",
+          "label": "The target dashboard's widget",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--target-dashboard-widget",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--target-dashboard-widget--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--target-dashboard-widget--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwidgetcard--regions",
+          "label": "What a card can hold",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--regions",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--regions--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--regions--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwidgetcard--states",
+          "label": "Draggable, a long title, controls that wrap",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--states",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--states--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--states--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwidgetcard--variants",
+          "label": "Framed and flush",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--variants",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--variants--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwidgetcard--in-context-dashboard-row",
+          "label": "A row of a dashboard",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--in-context-dashboard-row",
+          "png": {
+            "light": "png/widget-card/molecules-mpwidgetcard--in-context-dashboard-row--light.png",
+            "dark": "png/widget-card/molecules-mpwidgetcard--in-context-dashboard-row--dark.png"
+          }
+        }
+      ]
+    },
+    {
       "key": "tree-dropdown",
       "liquidsky": [
         "MpTreeDropdown"

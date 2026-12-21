@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, copySettings } from '@/b2b/settings'
+import { CUSTOMER_GROUPS, DEFAULT_TRADE_SETTINGS, DOCUMENT_ASK_OPTIONS, OPTIONAL_TRADE_FIELDS, REAPPLY_OPTIONS, TRADE_ACCESS_OPTIONS, TRADE_DOCUMENT_KINDS, copySettings } from '@/b2b/settings'
 import type { OptionalTradeField, TradeSettings } from '@/b2b/settings'
 import { canApplyTheme } from '@/storefront/demoStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -16,7 +16,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 // Store editor › Trade accounts: whether businesses can apply to buy from this
 // store at trade prices, what the application asks, and what an approved buyer
 // gets. The applications themselves are reviewed in Commerce › B2B ›
-// Wholesale Applications; the prices come from a price list that targets the customer group.
+// Trade Applications; the prices come from a price list that targets the customer group.
 // "Who can see prices and order" makes a wholesale-only store: everyone else sees the
 // catalogue without prices and is asked to sign in or apply. The rules are in
 // src/b2b/settings.ts.
@@ -57,11 +57,12 @@ const accessHint = computed(() => (form.value.access === 'approved'
 
 const wholeNumber = (value: unknown, least: number): boolean => Number.isInteger(Number(value)) && String(value).trim() !== '' && Number(value) >= least
 const errors = computed(() => {
-  const found: Partial<Record<'termsText' | 'termsVersion' | 'days' | 'minOrder', string>> = {}
+  const found: Partial<Record<'termsText' | 'termsVersion' | 'days' | 'minOrder' | 'reviewDays', string>> = {}
   if (form.value.enabled && !form.value.terms.text.trim()) found.termsText = 'Write the terms an applicant agrees to.'
   if (form.value.enabled && !form.value.terms.version.trim()) found.termsVersion = 'Give the terms a version, such as 2026-12.'
   if (form.value.reapply.when === 'after-days' && !wholeNumber(form.value.reapply.days, 1)) found.days = 'Enter a whole number of days, 1 or more.'
   if (!wholeNumber(form.value.minOrder, 0)) found.minOrder = 'Enter a whole amount, 0 or more.'
+  if (!wholeNumber(form.value.reviewDays, 1)) found.reviewDays = 'Enter a whole number of working days, 1 or more.'
   return found
 })
 const shown = computed(() => (tried.value ? errors.value : {}))
@@ -76,6 +77,7 @@ function save(): void {
     // A wait that is not in use keeps a number the rules can read.
     reapply: { when: reapply.when, days: wholeNumber(reapply.days, 1) ? Number(reapply.days) : DEFAULT_TRADE_SETTINGS.reapply.days },
     minOrder: Number(form.value.minOrder),
+    reviewDays: Number(form.value.reviewDays),
   })
   tried.value = false
   toast.success(`Trade account settings for ${channel.value?.name ?? 'the store'} are saved.`)
@@ -133,6 +135,17 @@ function save(): void {
           :error-messages="shown.days"
         />
 
+        <v-text-field
+          v-model.number="form.reviewDays"
+          label="Usual review time *"
+          type="number"
+          min="1"
+          suffix="working days"
+          hint="Applicants are told this after they send the form, and on the page that shows where their application stands."
+          persistent-hint
+          :error-messages="shown.reviewDays"
+        />
+
         <MpFormSection title="Application form" :heading-level="2" />
         <MpFormField
           label="Also required on the form"
@@ -149,6 +162,17 @@ function save(): void {
             />
           </div>
         </MpFormField>
+        <v-select
+          v-for="kind in TRADE_DOCUMENT_KINDS"
+          :key="kind.value"
+          v-model="form.documents[kind.value]"
+          :items="[...DOCUMENT_ASK_OPTIONS]"
+          item-title="label"
+          item-value="value"
+          :label="kind.label"
+          hint="A PDF, JPG or PNG the applicant attaches to the form. Your team sees it on the application."
+          persistent-hint
+        />
         <v-textarea
           v-model="form.terms.text"
           :label="form.enabled ? 'Trade terms *' : 'Trade terms'"

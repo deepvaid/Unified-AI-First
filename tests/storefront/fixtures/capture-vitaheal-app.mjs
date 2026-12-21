@@ -81,6 +81,14 @@
 // in `fresh.products` each product gained `detail.story` and `detail.benefits`, copied from the seed
 // by a one-off script; nothing else of any product, no other part and nothing of `saved` was touched
 // (that browser, at seed 5, reads back what it saved, which had no stories).
+//
+// Patched on 2026-12-21 (a store's own collections are its smart collections): in both scenarios only
+// `merchandising.collectionList` was replaced with today's. It was empty, so no merchandising or
+// pinning rule could be saved on a demo store; it now lists the collections of the store's catalogue
+// as synced smart collections (useMerchandising `collectionList`), dated the day the store last
+// synced, in UTC so the date is the same in every time zone. Every other merchandising list, and
+// every other part, was checked identical; nothing the browser keeps changed.
+
 import { setMaxListeners } from 'node:events'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'
@@ -96,7 +104,7 @@ export const VITAHEAL_APP_DAY = '2026-11-18'
 /** Every merchandising list a demo store keeps, by the name of its channel view in useMerchandising. */
 const MERCH_LISTS = [
   'synonymList', 'redirectList', 'searchPinList', 'engineList', 'collectionList', 'pinningRuleList', 'merchRuleList',
-  'fieldList', 'searchRuleList', 'promoCardList', 'bannerList', 'blacklistTermList', 'blacklistedProductList',
+  'fieldList', 'searchRuleList', 'promoCardList', 'blacklistTermList', 'blacklistedProductList',
 ]
 
 const plain = (value) => JSON.parse(JSON.stringify(value))

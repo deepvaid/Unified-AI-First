@@ -325,7 +325,7 @@ test('the store is a USD web store with free delivery, no Click & collect, and c
   assert.deepEqual(TORQLINE_BLUEPRINT.capabilities, { subscriptions: false, variantPicker: true, sizeGuide: false, vehicleFitment: true })
   assert.deepEqual(TORQLINE_BLUEPRINT.admin.timezone, 'America/New_York')
   assert.deepEqual([TORQLINE_BLUEPRINT.admin.audienceListId, TORQLINE_BLUEPRINT.admin.announcementContentId], [904, 9003])
-  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false })
+  assert.deepEqual(home.checkout, { ...checkoutProfile('USD'), keepsAddress: true, pickup: false, expressDelivery: false })
   assert.deepEqual(home.sizeCharts, [])
   // Where the pages and the chatbot say the store ships is where the checkout delivers.
   const shipping = home.content.find((e) => e.handle === 'shipping-and-returns')!.body
@@ -387,7 +387,7 @@ test('the templates are the ones the theme names, with the new vehicle finder, f
   assert.deepEqual(kinds('cart'), ['header', 'cart-summary', 'footer'])
   const section = (id: string) => [...t.home, ...t.product, ...t.collection, ...t.cart].find((s) => s.id === `torqline-${id}`)!
   const finder = section('home-vehicle-finder').settings
-  assert.equal(finder.image, '/storefront/torqline/hero.jpg')
+  assert.equal(finder.image, '/storefront/torqline/story-fitment.jpg')
   assert.equal(finder.partNumberSearch, true)
   assert.ok(finder.headline && finder.subheadline)
   assert.deepEqual(section('home-collections').blocks!.map((b) => [b.settings.label, b.settings.link]), TORQLINE_CATEGORIES.map((c) => [c, `/collections/${c === 'Oil & fluids' ? 'oil-fluids' : c.toLowerCase()}`]))

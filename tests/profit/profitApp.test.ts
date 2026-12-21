@@ -22,7 +22,7 @@ Object.assign(globalThis, {
   window,
 })
 
-const { createPinia, setActivePinia } = await import('pinia')
+const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
 const { useAnalyticsStore } = await import('@/stores/useAnalytics')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { amountOf } = await import('@/profit/statement')
@@ -30,6 +30,11 @@ const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/p
 const { BUSINESS, REVENUE_30D, adSpend } = await import('@/business/profile')
 
 function startApp() {
+  const previous = getActivePinia()
+  if (previous) disposePinia(previous)
+  const nextWindow = new EventTarget()
+  setMaxListeners(0, nextWindow)
+  Object.assign(globalThis, { window: nextWindow })
   setActivePinia(createPinia())
   return { profit: useProfitStore(), analytics: useAnalyticsStore() }
 }
@@ -159,4 +164,39 @@ test('the owner view is the month so far over the same orders, and the same on e
   assert.equal(JSON.stringify(startApp().profit.ownerView), JSON.stringify(view))
   profit.clearInputs()
   assert.equal(profit.ownerView.breakEven, null)
+})
+
+test('goals reconcile with reports and edits follow only the active account', async () => {
+  memory.clear()
+  const { profit } = startApp()
+  const { useAccountsStore } = await import('@/stores/useAccounts')
+  const accounts = useAccountsStore()
+  const account = accounts.activeId
+  const annual = profit.progress.revenue.actual
+  assert.equal(profit.targets.revenue, 6_000_000)
+  const fullYear = profit.totalsFor(0, 365)
+  assert.ok(Math.abs(fullYear.revenue - 6_000_000) < 180_000)
+  assert.ok(Math.abs(fullYear.contribution - 1_500_000) < 150_000)
+  for (const period of ['year', 'quarter', 'month'] as const) {
+    profit.goalPeriod = period
+    const statement = profit.statementFor('goal')
+    const view = profit.viewFor(0, profit.calendar.elapsed)
+    assert.equal(amountOf(statement, 'operating'), -Math.round(operatingTotal(SAMPLE_OPERATING) * profit.calendar.operatingMonths))
+    for (const split of ['channel', 'location'] as const) {
+      const groups = profit.groupsFor('goal', split)
+      assert.ok(Math.abs(groups.reduce((total, row) => total + row.statement.revenue, 0) - statement.revenue) <= groups.length)
+    }
+    for (const key of ['revenue', 'contribution'] as const) {
+      assert.equal(profit.progress[key].actual, view.kpis.find(kpi => kpi.key === key)!.amount)
+    }
+  }
+  assert.equal(profit.viewFor(0, 30).left.amount, profit.statementFor(0).contribution)
+  assert.equal(profit.viewFor(30, 30).left.amount, profit.statementFor(1).contribution)
+  const targets = { revenue: 7_000_000, contribution: 1_600_000 }
+  assert.ok(profit.saveGoals(targets))
+  accounts.activeId = 'another-account'
+  assert.equal(profit.targets.revenue, 6_000_000)
+  accounts.activeId = account
+  assert.deepEqual(profit.targets, targets)
+  assert.equal(profit.progress.revenue.actual, annual)
 })

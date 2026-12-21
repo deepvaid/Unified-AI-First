@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useTheme } from 'vuetify'
 import { MAX_QUICK_PROMPTS, useChatbotStore } from '@/stores/useChatbot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -26,6 +27,7 @@ import ChatbotSiteCrawl from '@/components/chatbot/ChatbotSiteCrawl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const route = useRoute()
+const links = useChatbotLinks()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
 const id = computed(() => Number(route.params.id))
@@ -118,7 +120,7 @@ const LOCK_DESCRIPTIONS: Partial<Record<Section, string>> = {
 }
 const lockedDescription = computed(() => LOCK_DESCRIPTIONS[section.value] ?? '')
 const salesMailto = 'mailto:sales@maropost.com?subject=Chatbot%20%E2%80%94%20plan%20upgrade'
-function viewPlans() { router.push({ name: 'Billing', params: { accountId: accountId.value } }) }
+function viewPlans() { router.push(links.plans(accountId.value)) }
 
 const savedSnapshot = ref('')
 function captureConfigSnapshot() {
@@ -142,7 +144,7 @@ const {
 
 onMounted(() => {
   if (!chatbot.value) {
-    router.replace({ name: 'ChatbotList', params: { accountId: accountId.value } })
+    router.replace(links.list(accountId.value))
     return
   }
   // Deep link: honor ?section=<key> when it is a valid, unlocked section.
@@ -257,7 +259,7 @@ function confirmRemoveSource() {
   sourceToRemove.value = null
 }
 
-function goBack() { router.push({ name: 'ChatbotList', params: { accountId: accountId.value } }) }
+function goBack() { router.push(links.list(accountId.value)) }
 
 // Publish modal
 const publishOpen = ref(false)

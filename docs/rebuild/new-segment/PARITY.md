@@ -4,7 +4,7 @@
 **Rebuilds:**
 [`SegmentBuilderChooser.vue`](../../../src/views/Contacts/SegmentBuilderChooser.vue) ·
 [`CreateSegmentNextGen.vue`](../../../src/views/Contacts/CreateSegmentNextGen.vue) ·
-[`segmentCatalog.ts`](../../../src/views/Contacts/segmentCatalog.ts)
+[`src/segments/catalog.ts`](../../../src/segments/catalog.ts)
 **Routes:** `/accounts/:accountId/segments/types` · `/accounts/:accountId/segments/next-gen`
 
 ---

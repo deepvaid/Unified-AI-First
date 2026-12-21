@@ -16,18 +16,16 @@ const store = useAnalyticsStore()
 const toast = useToast()
 
 // The period's orders, by where they came from. A change on the period before is shown for the
-// last 7 and 30 days, which the 60 days of orders can compare.
+// last 7, 30 and 90 days.
 const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
 const sales = computed(() => store.salesBySource(dateRange.value))
-/** A period longer than the orders the account holds: say so, since the totals cover only those. */
-const reachesPastOrders = computed(() => dateRange.value.preset === 'Last 90 days' || dateRange.value.preset === 'This year')
 const salesChannels = computed(() => sales.value.channels)
 
 /** "+8.9%" against the period before, or nothing when there is none to compare. */
 function change(now: number, before: number | undefined): { trend?: string; positive?: boolean; period?: string } {
   if (!before) return {}
   const pct = ((now - before) / before) * 100
-  const days = dateRange.value.preset === 'Last 7 days' ? 7 : 30
+  const days = dateRange.value.preset === 'Last 7 days' ? 7 : dateRange.value.preset === 'Last 90 days' ? 90 : 30
   return { trend: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`, positive: pct >= 0, period: `vs. prior ${days} days` }
 }
 const revenueChange = computed(() => change(sales.value.revenue, sales.value.prior?.revenue))
@@ -74,7 +72,7 @@ const { loading } = useInitialLoad()
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Sales Summary"
-      subtitle="Revenue attribution and channel performance overview"
+      subtitle="Gross order totals by source, before refunds, cancellations and tax deductions. See Profit for net revenue."
     >
       <template #actions>
         <MpDateRangeSelect v-model="dateRange" />
@@ -86,7 +84,7 @@ const { loading } = useInitialLoad()
     <v-row dense>
       <v-col cols="12" sm="6" md="3">
         <MpKpiCard
-          label="Revenue Attributed"
+          label="Gross order value"
           :value="currency(sales.revenue)"
           icon="dollar-sign"
           color="primary"
@@ -130,7 +128,7 @@ const { loading } = useInitialLoad()
       <div class="channel-head">
         <MpSectionHeader
           title="Revenue by Channel"
-          :description="`Attributed revenue, ${dateRangeLabel(dateRange).toLowerCase()}${reachesPastOrders ? ' · the orders on record go back 60 days' : ''}`"
+          :description="`Attributed revenue, ${dateRangeLabel(dateRange).toLowerCase()}`"
         />
       </div>
 

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // Review, still step 4 (from the September record): sections split by rules, each with a pencil that
-// goes back to its step. The last button is Send Now or Schedule by method, as live; neither sends.
+// goes back to its step.
 import { computed } from 'vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import EmailPreview from '../../../contents/[contentId]/EmailPreview.vue'
-import StepHeading from './StepHeading.vue'
-import { LANGUAGE_CODE, LIST_OPTIONS, NOW_TEXT, type Screen, type WizardForm } from './data'
+import { LANGUAGE_CODE, LIST_OPTIONS, NOW_TEXT, SEGMENT_OPTIONS, TABLE_OPTIONS, type Option, type Screen, type WizardForm } from './data'
 
 const props = defineProps<{ form: WizardForm }>()
 defineEmits<{ go: [screen: Screen] }>()
@@ -17,17 +16,22 @@ type Pair = [label: string, value: string | string[]]
 
 const sections = computed<{ title: string; screen: Screen; pairs: Pair[] }[]>(() => {
   const f = props.form
-  const lists = LIST_OPTIONS.filter((list) => f.lists.includes(list.value)).map((list) => list.title)
+  const chosen = (options: Option[], ids: string[]) => options.filter((option) => ids.includes(option.value)).map((option) => option.title)
+  const lists = chosen(LIST_OPTIONS, f.lists)
+  const segments = chosen(SEGMENT_OPTIONS, f.segments)
+  const tables = chosen(TABLE_OPTIONS, f.tables)
   const dayAndTime = sendNow.value
     ? NOW_TEXT
     : f.method === 'Recurring'
       ? (f.recurrence === 'week' ? f.weekTime : f.repeatTime)
-      : [f.date, f.time].filter(Boolean).join(' ')
+      : [f.date.split('-').reverse().join('/'), f.time].filter(Boolean).join(' ')
   return [
     { title: 'Content', screen: 'content', pairs: [['Content Name', f.content ?? ''], ['Email Preview Link', f.previewLink ? 'YES' : 'NO']] },
     { title: 'Campaign Details', screen: 'details', pairs: [['Campaign Name', f.name], ['Subject', f.subject]] },
     { title: 'Contacts', screen: 'contacts', pairs: [
-      ['Select Lists', lists],
+      ...(lists.length ? [['Select Lists', lists] as Pair] : []),
+      ...(segments.length ? [['Select Segments', segments] as Pair] : []),
+      ...(tables.length ? [['Select Tables', tables] as Pair] : []),
       ['From Name', f.sender.fromName],
       ['From Email', f.sender.fromEmail],
       ['Reply to', f.sender.replyTo],
@@ -40,10 +44,8 @@ const sections = computed<{ title: string; screen: Screen; pairs: Pair[] }[]>(()
 </script>
 
 <template>
-  <StepHeading title="Review" subtitle="Final review for your campaign." />
-
   <template v-for="(section, index) in sections" :key="section.title">
-    <v-divider v-if="index > 0" />
+    <v-divider v-if="index > 0" class="my-6" />
     <section>
       <MpSectionHeader :title="section.title">
         <template #actions>
@@ -62,9 +64,4 @@ const sections = computed<{ title: string; screen: Screen; pairs: Pair[] }[]>(()
       <EmailPreview v-if="section.screen === 'content' && form.content" class="mt-6" />
     </section>
   </template>
-
-  <div class="d-flex ga-2">
-    <v-btn variant="outlined" @click="$emit('go', 'schedule')">Back</v-btn>
-    <v-btn color="primary" variant="flat">{{ sendNow ? 'Send Now' : 'Schedule' }}</v-btn>
-  </div>
 </template>

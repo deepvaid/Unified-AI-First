@@ -13,6 +13,7 @@ import {
 } from '../torqlineDemo.ts'
 import { WHOLESALE_GROUP, copySettings } from '../../b2b/settings.ts'
 import { checkoutProfile } from '../checkoutProfile.ts'
+import { tradeHistory } from './tradeHistory.ts'
 import type { DemoStoreBlueprint } from './types.ts'
 
 const SLOT = 4
@@ -70,7 +71,7 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
       sizeCharts: [],
       // Delivery only: the store has no shop to collect from. The order keeps the address
       // typed at checkout, so the shopper's order page and the admin order show it.
-      checkout: { ...checkoutProfile(currency), keepsAddress: true, pickup: false },
+      checkout: { ...checkoutProfile(currency), keepsAddress: true, pickup: false, expressDelivery: false },
       trade: {
         settings: copySettings(TORQLINE_TRADE_SETTINGS),
         // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.
@@ -96,6 +97,6 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
     }
   },
   history(ctx) {
-    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS, tradeApplications: torqlineTradeApplications(ctx.today) }
+    return { subscriptions: [], conversations: TORQLINE_CONVERSATIONS, ...tradeHistory(torqlineTradeApplications(ctx.today), ctx.today) }
   },
 }

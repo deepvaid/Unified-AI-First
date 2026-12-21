@@ -19,12 +19,15 @@ const merchandising = useMerchandisingStore()
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 const channelId = computed(() => String(route.params.channelId ?? ''))
 watch(channelId, (id) => merchandising.setActiveChannel(id), { immediate: true })
+// Leaving Merchandising hands the store back: the dashboards' Merchandise cards read the account's own store, not the last one opened here.
+onBeforeUnmount(() => { if (merchandising.activeChannelId === channelId.value) merchandising.setActiveChannel('') })
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 const status = computed(() => channel.value ? merchandisingStatus(channel.value) : 'unsupported')
 const health = computed(() => channel.value ? merchandisingHealth(channel.value) : 'error')
 const needsSetup = computed(() => status.value === 'setup_required')
 const hasHealthIssue = computed(() => health.value === 'warning' || health.value === 'error')
 const syncBannerDismissed = ref(false)
+watch(channelId, () => { syncBannerDismissed.value = false })
 // Wizard routes (route meta `wizardFlush`) bring their own MpWizardShell bands,
 // so the content pane hands them its full box: no padding, no scroll of its own.
 const flushChild = computed(() => !!route.meta.wizardFlush && !needsSetup.value)
@@ -118,7 +121,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
         </v-card>
       </div>
 
-      <router-view v-else />
+      <!-- Keyed by store: a page's own state (a selection, an open editor) never carries to another store. -->
+      <router-view v-else :key="channelId" />
     </div>
   </div>
 </template>

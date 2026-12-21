@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CampaignOnboardingProps } from '@/stores/useCopilot'
+import type { CampaignOnboardingProps } from '../../stores/useCopilot'
 import type {
   CampaignReadinessItem,
   CampaignReadinessStatus,

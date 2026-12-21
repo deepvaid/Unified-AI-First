@@ -11,11 +11,12 @@ import CurPage from '../../../../kit/CurPage.vue'
 import { cur } from '../../../../paths'
 import TemplateDialog from './TemplateDialog.vue'
 import { BUILD_WITH_AI, FROM_SCRATCH, JOURNEY_OPTIONS, type JourneyOption } from './data'
-import { journeyTitle } from './picked'
+import { pickJourney } from './picked'
 
 const route = useRoute()
 const router = useRouter()
-const listPath = cur(`/accounts/${String(route.params.accountId)}/journeys`)
+const accountId = String(route.params.accountId)
+const listPath = cur(`/accounts/${accountId}/journeys`)
 const scratchPath = `${listPath}/new/scratch`
 
 const dialogOpen = ref(false)
@@ -23,7 +24,7 @@ const picked = ref<JourneyOption | null>(null)
 
 function choose(option: JourneyOption) {
   if (option.slug === 'scratch') {
-    journeyTitle.value = FROM_SCRATCH
+    pickJourney(accountId, FROM_SCRATCH)
     void router.push(scratchPath)
     return
   }
@@ -32,12 +33,12 @@ function choose(option: JourneyOption) {
 }
 
 function buildWithAi() {
-  journeyTitle.value = BUILD_WITH_AI
+  pickJourney(accountId, BUILD_WITH_AI)
   void router.push(`${scratchPath}?buildWithAI=true`)
 }
 
 function create() {
-  journeyTitle.value = picked.value!.title
+  pickJourney(accountId, picked.value!.title)
   void router.push(`${listPath}/new/template`)
 }
 </script>
@@ -47,7 +48,7 @@ function create() {
     title="Journey Selection"
     :breadcrumb="[{ title: 'My Journeys', to: listPath }, { title: 'Journey Selection' }]"
   >
-    <div class="d-flex align-center ga-4">
+    <div class="d-flex flex-wrap align-center ga-4">
       <span>Select your Journey Experience</span>
       <v-btn color="success" variant="flat" prepend-icon="network" @click="buildWithAi">Build with AI</v-btn>
     </div>
@@ -80,7 +81,7 @@ function create() {
 <style scoped>
 .cur-journey-options {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--mp-component-toolbar-searchMinWidth)), 1fr));
   gap: var(--mp-space-16);
 }
 </style>

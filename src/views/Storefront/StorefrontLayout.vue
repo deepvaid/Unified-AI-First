@@ -2,6 +2,7 @@
 import { computed, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChatbotStore } from '@/stores/useChatbot'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -24,13 +25,16 @@ import { storefrontProducts } from './storefrontCatalog'
 import type { SizedProduct } from '@/storefront/sizeCharts'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
+import { checkoutLookVars } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
 import StorefrontStoreChanged from './StorefrontStoreChanged.vue'
+import { useDemoStores } from '@/stores/useDemoStores'
 import StorefrontHeader from './StorefrontHeader.vue'
 import StorefrontVehicleDrawer from './StorefrontVehicleDrawer.vue'
 import { STOREFRONT, storefrontControlVars } from './storefrontContext'
+import { useCheckoutSettings } from './storefrontCheckoutSettings'
 import { storefrontTrade } from './storefrontTrade'
 import { announce } from './storefrontAnnouncer'
 
@@ -91,8 +95,11 @@ const demo = computed(() => found.value?.webStore?.demo === true)
 const trade = storefrontTrade(() => channelId.value)
 
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
+const tradeAccounts = useTradeAccountsStore()
 function offerFor(amount: Money) {
-  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value })
+  const company = trade.buyer.value?.company
+  return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
+    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name })
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
@@ -102,6 +109,8 @@ const campaignMessage = computed(() => activeCampaign(useStoreCampaignsStore().c
 const searchable = computed(() => canSearch(found.value, useCommerceStore().products))
 
 // The richer theme drawing (Northfold, Torqline) and what its pieces read: the store's size charts.
+const demoStores = useDemoStores()
+const torqline = computed(() => demoStores.blueprintOf(channelId.value)?.id === 'torqline')
 const sectionsDrawing = computed(() => theme.value?.styles.drawing === 'sections')
 const sizeChartsStore = useSizeChartsStore()
 const sizeCharts = computed(() => sizeChartsStore.chartsForChannel(channelId.value))
@@ -163,14 +172,21 @@ const chatbot = computed(() => {
   return linked?.status === 'Active' ? linked : undefined
 })
 // The theme's variables, and its form controls' when it draws its own (storefrontControlVars).
-const themeVars = computed(() => ({ ...storefrontThemeVars(theme.value?.styles), ...storefrontControlVars(theme.value?.styles) }))
+// On the checkout, the look the store's checkout builder gives it (its Background layer) goes
+// over the theme's: only what the merchant set there, so the rest stays the theme's.
+const { settings: checkoutSettings } = useCheckoutSettings(channelId)
+const themeVars = computed(() => ({
+  ...storefrontThemeVars(theme.value?.styles),
+  ...storefrontControlVars(theme.value?.styles),
+  ...(minimal.value ? checkoutLookVars(checkoutSettings.value.look) : {}),
+}))
 </script>
 
 <template>
-  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing }" :style="themeVars">
+  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
     <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
     <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-    <StorefrontHeader />
+    <StorefrontHeader :torqline="torqline" />
 
     <div class="sf-body">
       <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
@@ -197,6 +213,7 @@ const themeVars = computed(() => ({ ...storefrontThemeVars(theme.value?.styles),
 </template>
 
 <style scoped src="./storefront-surface.css"></style>
+<style scoped src="./torqline.css"></style>
 <style scoped>
 /* ─────────────────────────────────────────────────────────────────────────────
  * P4-8 — DELIBERATELY OUT OF SYSTEM, like StorefrontPreview. This is a
@@ -213,6 +230,10 @@ const themeVars = computed(() => ({ ...storefrontThemeVars(theme.value?.styles),
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  /* The checkout's background picture, when its builder sets one. */
+  background-image: var(--sf-co-page-image, none);
+  background-position: center;
+  background-size: cover;
 }
 
 .storefront a {

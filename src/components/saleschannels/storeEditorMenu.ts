@@ -15,6 +15,8 @@ export interface StoreEditorItem {
 export const STORE_EDITOR_ITEMS: StoreEditorItem[] = [
   { slug: 'overview', label: 'Overview', icon: 'layout-dashboard', routeName: 'SalesChannelDetail', match: ['SalesChannelDetail'] },
   { slug: 'themes', label: 'Themes', icon: 'palette', routeName: 'StoreThemes', match: ['StoreThemes'] },
+  // Opens the full-screen checkout builder, as Themes' Customize opens the theme builder.
+  { slug: 'checkout', label: 'Checkout', icon: 'shopping-cart', routeName: 'StoreCheckoutBuilder', match: ['StoreCheckoutBuilder'] },
   { slug: 'navigation', label: 'Navigation', icon: 'list-tree', routeName: 'StoreNavigation', match: ['StoreNavigation', 'StoreNavigationMenuCreate', 'StoreNavigationMenuEdit'] },
   { slug: 'pages', label: 'Pages', icon: 'file-text', routeName: 'StorePages', match: ['StorePages', 'StorePageCreate', 'StorePageEdit'] },
   { slug: 'blogs', label: 'Blogs', icon: 'rss', routeName: 'StoreBlogs', match: ['StoreBlogs', 'StoreBlogCreate', 'StoreBlogEdit'] },

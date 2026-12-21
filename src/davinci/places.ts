@@ -88,6 +88,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Products › Collections': { about: 'Groups of products, as shoppers browse them on a store.', words: ['collections', 'product collections', 'categories'] },
   'Products › Size Charts': { about: 'The size charts a product page shows.', words: ['size charts', 'size chart', 'sizing'] },
   'Products › Inventory': { about: 'Stock on hand for every product, at each location.', words: ['inventory', 'stock', 'stock levels', 'stock on hand'] },
+  'Products › Stocktakes': { about: 'Count stock at one location, review differences and update quantities on hand.', words: ['stocktake', 'stock take', 'stock count', 'cycle count', 'count inventory', 'physical inventory'] },
   'Products › Reservations': { about: 'Stock that is held for orders and not yet sent.', words: ['reservations', 'reserved stock', 'stock reservations'] },
 
   // ── Marketing ────────────────────────────────────────────────────────────
@@ -112,7 +113,9 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Commerce › Subscriptions › Subscribers': { about: 'Everyone on a subscription, with their next delivery and any renewal that failed.', words: ['subscribers', 'subscriptions', 'subscription list', 'renewals'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Plans': { label: 'Subscription plans',  about: 'The plans shoppers subscribe on: how often they deliver and what they save.', words: ['subscription plans', 'plans', 'subscription plan', 'subscriptions'], tour: 'subscriptions' },
   'Commerce › Subscriptions › Settings': { label: 'Subscription settings',  about: 'What subscribers may change themselves: skip, pause, quantity, address, cancel.', words: ['subscription settings', 'subscriber settings', 'self-service settings'], tour: 'subscriptions' },
-  'Commerce › B2B › Wholesale Applications': { about: 'Businesses that applied for a trade account on a store: review, approve with a customer group, or reject.', words: ['wholesale applications', 'trade applications', 'trade accounts', 'trade account applications', 'b2b applications', 'wholesale', 'b2b'], tour: 'b2b' },
+  'Commerce › B2B › Invoices': { label: 'B2B invoices', about: 'See outstanding trade invoices and record payments on account.', words: ['trade invoices', 'company invoices', 'overdue invoices', 'b2b invoices', 'invoice payments'] },
+  'Commerce › B2B › Companies': { about: 'The businesses you approved as trade customers, each with its buyers and the documents they sent.', words: ['companies', 'company accounts', 'business customers', 'approved businesses', 'trade customers'] },
+  'Commerce › B2B › Trade Applications': { about: 'Businesses that applied for a trade account on a store: review, approve with a customer group, or reject.', words: ['wholesale applications', 'trade applications', 'trade accounts', 'trade account applications', 'b2b applications', 'wholesale', 'b2b'], tour: 'b2b' },
   'Commerce › B2B › Price Lists': { about: 'Prices for a group of customers, such as the trade discount the Wholesale group gets on a store.', words: ['price lists', 'price list', 'trade prices', 'wholesale prices', 'wholesale pricing', 'customer group pricing'], tour: 'b2b' },
   'Commerce › Promotions › Promotions': { about: 'Discount codes and automatic offers for the stores.', words: ['promotions', 'coupons', 'discount codes', 'discounts', 'coupon codes', 'promo codes'] },
   'Commerce › Promotions › Custom Gift Cards': { about: 'Gift cards you issue yourself, for example as store credit.', words: ['custom gift cards', 'store credit'] },

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { byDisplayDate } from '@/utils/displayDate'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -14,11 +16,12 @@ import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
   COLLECTION_FILTER_LABELS,
+  isCatalogueCollection,
   type CollectionFilterType,
   type SmartCollection,
 } from '@/stores/useMerchandising'
 
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -26,7 +29,7 @@ const search = ref('')
 
 /** Route to the collection configuration editor (Shopify Filters / Activation / Sorting). */
 function collectionRoute(collection: SmartCollection) {
-  return { name: 'MerchandisingChannelCollectionEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, collectionId: collection.id } }
+  return links.to('MerchandisingChannelCollectionEdit', { collectionId: collection.id })
 }
 
 function editCollection(collection: SmartCollection) {
@@ -36,11 +39,7 @@ function editCollection(collection: SmartCollection) {
 /** Open the channel-scoped pinning editor for this collection. */
 function editPins(collection: SmartCollection) {
   const existing = store.pinningRuleList.find((r) => r.collectionId === collection.id)
-  router.push({
-    name: 'MerchandisingChannelPinning',
-    params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId: existing?.id ?? 'new' },
-    query: existing ? undefined : { collection: collection.id },
-  })
+  router.push(links.to('MerchandisingChannelPinning', { ruleId: existing?.id ?? 'new' }, existing ? undefined : { collection: collection.id }))
 }
 // Type is the promoted filter: a multi-select pill in the toolbar rather
 // than a single-value select, so several values can be compared at once.
@@ -61,7 +60,7 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 150 },
   { title: 'Collection', key: 'name', sortable: true },
   { title: 'Filter Type', key: 'filterType', sortable: false, width: 160 },
-  { title: 'Last Update', key: 'updatedAt', sortable: true, align: 'end' as const, width: 220 },
+  { title: 'Last Update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 
@@ -180,8 +179,11 @@ function submitCreate() {
               :title="item.status === 'active' ? 'Disable' : 'Enable'"
               @click="onToggle(item)"
             />
-            <v-divider class="my-1" />
-            <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
+            <!-- A collection of the store's own catalogue is there while the store has it: it is disabled, not deleted. -->
+            <template v-if="!isCatalogueCollection(item.id)">
+              <v-divider class="my-1" />
+              <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
+            </template>
           </MpRowActionsMenu>
         </template>
 

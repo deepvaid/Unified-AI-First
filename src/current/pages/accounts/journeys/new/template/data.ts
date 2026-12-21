@@ -3,7 +3,7 @@
 // validation copy"). Labels, rules and prerequisite lines are the record's, verbatim. The paragraphs
 // (setup, trigger, filter, emails, Do Not Mail) are the record's place for them filled with the
 // September rebuild's copy of live's text as it was crawled (see the spec's Deviations).
-// The pickers offer the replica's own sample rows; nothing is saved.
+// The pickers offer the replica's own sample rows; Finish keeps the choices for this visit.
 import { productRows } from '../../../../commerce/products/data'
 import { contentRows } from '../../../contents/data'
 import { listRows } from '../../../lists/data'

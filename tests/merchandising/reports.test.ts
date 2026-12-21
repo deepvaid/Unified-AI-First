@@ -1,0 +1,97 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { statedAmount, storeReport, type ReportInput, type ReportProduct } from '../../src/merchandising/reports.ts'
+
+const product = (title: string, price: number, ...tags: string[]): ReportProduct => ({ title, price, category: tags[0] ?? '', tags })
+const clothing: ReportInput = {
+  seed: 'northfold-demo',
+  revenue: 48_200,
+  products: [
+    product('Breton Stripe Top', 52, 'Tops', 'Women'),
+    product('Merino Crewneck Sweater', 128, 'Knitwear', 'Women', 'New in'),
+    product('Waxed Field Jacket', 240, 'Outerwear', 'Men'),
+    product('Lambswool Cardigan Sweater', 148, 'Knitwear', 'Men'),
+    product('Organic Cotton Tee', 38, 'Tops', 'Men', 'Sale'),
+  ],
+  engines: ['Goes well with'],
+  redirected: ['returns', 'return policy'],
+}
+const sum = (amounts: number[]): number => amounts.reduce((total, amount) => total + amount, 0)
+
+test('a store’s stated revenue is read as a number', () => {
+  assert.equal(statedAmount('$48.2K'), 48_200)
+  assert.equal(statedAmount('$1.2M'), 1_200_000)
+  assert.equal(statedAmount('$9,450'), 9_450)
+  assert.equal(statedAmount('none'), 0)
+})
+
+test('the rows are the store’s own: its collections, words from its products, its engines', () => {
+  const report = storeReport(clothing)!
+  const collections = new Set(clothing.products.flatMap((p) => p.tags))
+  assert.ok(report.collectionsReport.rows.length > 0)
+  for (const row of report.collectionsReport.rows) assert.ok(collections.has(row.collection), row.collection)
+  const words = clothing.products.flatMap((p) => [p.title, ...p.tags]).join(' ').toLowerCase()
+  assert.ok(report.searchReport.queries.length > 0)
+  for (const query of report.searchReport.queries) assert.ok(words.includes(query.term.replace(/s$/, '')), query.term)
+  assert.deepEqual(report.recommendationsReport.rows.map((row) => row.engine), ['Goes well with'])
+})
+
+test('shoppers search for what a store sells, not for the shelves it arranges', () => {
+  const terms = storeReport(clothing)!.searchReport.queries.map((query) => query.term)
+  assert.ok(terms.includes('knitwear'))
+  assert.ok(terms.includes('sweater'), 'a word two product names share')
+  assert.ok(!terms.includes('new in') && !terms.includes('sale'))
+})
+
+test('the figures add up: the rows to no more than Merchandise Cloud’s part, and that to less than the store sold', () => {
+  const report = storeReport(clothing)!
+  const { revenue, mcRevenue, avgOrderValue, productsSold, visits, uniqueVisitors } = report.snapshot
+  assert.equal(revenue, 48_200)
+  assert.ok(mcRevenue > 0 && mcRevenue < revenue)
+  const rows = sum([
+    ...report.searchReport.queries.map((row) => row.revenue),
+    ...report.collectionsReport.rows.map((row) => row.revenue),
+    ...report.recommendationsReport.rows.map((row) => row.revenue),
+  ])
+  assert.ok(rows <= mcRevenue + 3, `${rows} of ${mcRevenue}`)
+  const orders = revenue / avgOrderValue
+  assert.ok(productsSold >= Math.floor(orders), 'an order holds at least one product')
+  assert.ok(visits > orders && uniqueVisitors < visits)
+})
+
+test('each row’s counts follow from its revenue', () => {
+  const report = storeReport(clothing)!
+  const aov = report.snapshot.avgOrderValue
+  for (const query of report.searchReport.queries) {
+    assert.ok(Math.abs(query.count * (query.conversion / 100) * aov - query.revenue) <= aov, query.term)
+  }
+  for (const row of report.recommendationsReport.rows) assert.ok(row.impressions > row.clicks && row.clicks > 0)
+})
+
+test('the same store reads the same on every load, and a store that sold twice as much shows more', () => {
+  assert.deepEqual(storeReport(clothing), storeReport(clothing))
+  const twice = storeReport({ ...clothing, revenue: clothing.revenue * 2 })!
+  const once = storeReport(clothing)!
+  assert.ok(twice.snapshot.visits > once.snapshot.visits)
+  assert.ok(twice.searchReport.queries[0]!.count > once.searchReport.queries[0]!.count)
+})
+
+test('a query the store sends to a page is not listed as finding nothing', () => {
+  const none = storeReport(clothing)!.searchReport.noResultQueries.map((row) => row.term)
+  assert.ok(none.length > 0)
+  assert.ok(!none.includes('returns'))
+  const all = storeReport({ ...clothing, redirected: [] })!.searchReport.noResultQueries
+  assert.ok(all.every((row) => row.count > 0))
+})
+
+test('with no engine switched on there are no recommendation rows', () => {
+  const report = storeReport({ ...clothing, engines: [] })!
+  assert.deepEqual(report.recommendationsReport.rows, [])
+  assert.ok(report.searchReport.queries.length > 0)
+})
+
+test('a store that has sold nothing, or has nothing priced, has no report', () => {
+  assert.equal(storeReport({ ...clothing, revenue: 0 }), null)
+  assert.equal(storeReport({ ...clothing, products: [] }), null)
+  assert.equal(storeReport({ ...clothing, products: [product('Sample', 0, 'Tops')] }), null)
+})

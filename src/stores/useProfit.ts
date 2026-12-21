@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
-import { PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
+import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
   SAMPLE_OPERATING,
@@ -13,7 +13,8 @@ import {
   type OperatingCosts,
   type ProfitInputs,
 } from '@/profit/inputs'
-import { buildOwnerView, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
+import { goalWindow, progressFor, readGoals, validGoals, type GoalPeriod, type GoalTargets } from '@/profit/goals'
+import { buildOwnerView, type OwnerPeriod, type OwnerSale, type OwnerView, type StockRow } from '@/profit/ownerView'
 import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
@@ -107,7 +108,7 @@ export const useProfitStore = defineStore('profit', () => {
     const held: OwnerSale[] = []
     for (const order of commerce.orders) {
       const daysAgo = daysAgoOf(order.date)
-      if (daysAgo >= 0 && daysAgo < WINDOW_DAYS * 2) held.push(toFact(order, daysAgo))
+      if (daysAgo >= 0 && daysAgo < BUSINESS.historyDays) held.push(toFact(order, daysAgo))
     }
     return held
   })
@@ -115,7 +116,7 @@ export const useProfitStore = defineStore('profit', () => {
   /** The sales of each window: today and the 29 days before, and the 30 days before those. */
   const facts = computed<[OwnerSale[], OwnerSale[]]>(() => [
     sales.value.filter((sale) => sale.daysAgo < WINDOW_DAYS),
-    sales.value.filter((sale) => sale.daysAgo >= WINDOW_DAYS),
+    sales.value.filter((sale) => sale.daysAgo >= WINDOW_DAYS && sale.daysAgo < WINDOW_DAYS * 2),
   ])
 
   // ── What the merchant has told the report ──────────────────────────────────
@@ -163,22 +164,58 @@ export const useProfitStore = defineStore('profit', () => {
     keep(emptyInputs())
   }
 
+  const today = new Date()
+  const goalKey = computed(() => `mp_goals_v1:${accounts.activeId}:${today.getFullYear()}`)
+  const targets = ref(readGoals(browserStorage(), goalKey.value))
+  const goalPeriod = ref<GoalPeriod>('year')
+  watch(goalKey, key => {
+    targets.value = readGoals(browserStorage(), key)
+    goalPeriod.value = 'year'
+  }, { flush: 'sync' })
+
+  function saveGoals(next: GoalTargets) {
+    if (!validGoals(next)) return false
+    targets.value = { ...next }
+    try {
+      const storage = browserStorage()
+      if (!storage) return false
+      storage.setItem(goalKey.value, JSON.stringify(next))
+      return true
+    } catch { return false }
+  }
+
+  function totalsFor(from: number, to: number, operatingMonths = (to - from) / WINDOW_DAYS) {
+    const rows = sales.value.filter(sale => sale.daysAgo >= from && sale.daysAgo < to)
+    return buildStatement(rows, rows, inputs.value, { whole: true, operatingMonths, adSpend: adSpendBetween(from, to) })
+  }
+
+  const calendar = computed(() => goalWindow(today, goalPeriod.value))
+  const goalStatement = computed(() => totalsFor(0, calendar.value.elapsed, calendar.value.operatingMonths))
+  const progress = computed(() => ({
+    revenue: progressFor(goalStatement.value.revenue, targets.value.revenue, calendar.value),
+    contribution: progressFor(goalStatement.value.contribution, targets.value.contribution, calendar.value),
+  }))
+
   // ── Statements ─────────────────────────────────────────────────────────────
   const wholeStatements = computed<[Statement, Statement]>(() => [
     buildStatement(facts.value[0], facts.value[0], inputs.value, { whole: true, adSpend: adSpendBetween(0, WINDOW_DAYS) }),
     buildStatement(facts.value[1], facts.value[1], inputs.value, { whole: true, adSpend: adSpendBetween(WINDOW_DAYS, WINDOW_DAYS * 2) }),
   ])
 
+  function splitPeriod(rows: OwnerSale[], from: number, to: number, by: SplitBy): ProfitGroup[] {
+    const adSpend = adSpendBetween(from, to)
+    return splitSales(rows, by).map(group => ({
+      label: group.label,
+      statement: buildStatement(group.facts, rows, inputs.value, { whole: false, adSpend }),
+    }))
+  }
+
+  const goalRows = computed(() => sales.value.filter(sale => sale.daysAgo < calendar.value.elapsed))
+  const goalChannels = computed(() => splitPeriod(goalRows.value, 0, calendar.value.elapsed, 'channel'))
+  const goalLocations = computed(() => splitPeriod(goalRows.value, 0, calendar.value.elapsed, 'location'))
   const splitStatements = computed(() => {
-    const split = (window: ProfitWindow, by: SplitBy): ProfitGroup[] =>
-      splitSales(facts.value[window], by).map((group) => ({
-        label: group.label,
-        statement: buildStatement(group.facts, facts.value[window], inputs.value, { whole: false, adSpend: adSpendBetween(window * WINDOW_DAYS, (window + 1) * WINDOW_DAYS) }),
-      }))
-    return {
-      channel: [split(0, 'channel'), split(1, 'channel')] as const,
-      location: [split(0, 'location'), split(1, 'location')] as const,
-    }
+    const split = (by: SplitBy) => facts.value.map((rows, i) => splitPeriod(rows, i * WINDOW_DAYS, (i + 1) * WINDOW_DAYS, by))
+    return { channel: split('channel'), location: split('location') }
   })
 
   // ── The owner view: this month so far (src/profit/ownerView.ts) ────────────
@@ -192,14 +229,46 @@ export const useProfitStore = defineStore('profit', () => {
 
   const ownerView = computed<OwnerView>(() => buildOwnerView(sales.value, stock.value, inputs.value, new Date()))
 
+  // Share one calculation across the dashboard's financial cards. Calendar
+  // break-even, operational alerts and the watch list retain their own clocks.
+  const viewFor = computed(() => {
+    const rows = sales.value
+    const inventory = stock.value
+    const costs = inputs.value
+    const cache = new Map<string, OwnerView>()
+    return (from: number, days: number) => {
+      const key = `${from}:${days}`
+      const hit = cache.get(key)
+      if (hit) return hit
+      const current = { from, to: from + days }
+      const previous = { from: current.to, to: current.to + days }
+      const date = (back: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - back)
+        .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      const label = (range: typeof current) => days === 1 ? date(range.from) : `${date(range.to - 1)} – ${date(range.from)}`
+      const period: OwnerPeriod = {
+        current, days, daysInMonth: days, label: label(current), previousLabel: label(previous), previousMonth: '',
+        compared: previous.to <= BUSINESS.historyDays ? { current, previous } : null,
+      }
+      // The line under each figure covers the range itself once it is longer than the usual 30 days.
+      const view = buildOwnerView(rows, inventory, costs, today, period, Math.max(days, WINDOW_DAYS))
+      if (cache.size >= 12) cache.clear()
+      cache.set(key, view)
+      return view
+    }
+  })
+
   /** The whole business's statement for a window. */
-  const statementFor = (window: ProfitWindow): Statement => wholeStatements.value[window]
+  const statementFor = (window: ProfitWindow | 'goal'): Statement => window === 'goal' ? goalStatement.value : wholeStatements.value[window]
   /** Each sales channel's, or each store's, statement for a window: the largest first. */
-  const groupsFor = (window: ProfitWindow, by: SplitBy): readonly ProfitGroup[] => splitStatements.value[by][window]
+  function groupsFor(window: ProfitWindow | 'goal', by: SplitBy): readonly ProfitGroup[] {
+    if (window === 'goal') return by === 'channel' ? goalChannels.value : goalLocations.value
+    return splitStatements.value[by][window]!
+  }
 
   return {
     inputs,
-    ownerView,
+    ownerView, viewFor,
+    targets, goalPeriod, calendar, progress, saveGoals, totalsFor,
     statementFor,
     groupsFor,
     saveOperating,

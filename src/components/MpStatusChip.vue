@@ -5,7 +5,7 @@ type Tone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral'
 
 const props = withDefaults(defineProps<{
   status: string
-  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'general'
+  type?: 'order' | 'fulfillment' | 'payment' | 'payout' | 'dispute' | 'method' | 'readiness' | 'campaign' | 'contact' | 'ticket' | 'coupon' | 'subscription' | 'invoice' | 'application' | 'priority' | 'connection' | 'stock' | 'report' | 'general'
   size?: 'sm' | 'md' | 'lg'
   variant?: 'flat' | 'tonal' | 'outlined'
   showIcon?: boolean
@@ -62,6 +62,8 @@ const toneMap: Record<string, Record<string, Tone>> = {
     sent: 'success', scheduled: 'brand', draft: 'neutral', sending: 'warning',
     active: 'success', paused: 'warning', completed: 'success', failed: 'danger',
     archived: 'neutral', aborted: 'danger', recurring: 'brand',
+    // A collection campaign (Merchandising): Live / Scheduled / Draft / Disabled / Expired.
+    live: 'success', disabled: 'neutral', expired: 'neutral',
   },
   contact: {
     active: 'success', subscribed: 'success', unsubscribed: 'neutral', bounced: 'danger',
@@ -78,6 +80,7 @@ const toneMap: Record<string, Record<string, Tone>> = {
     active: 'success', paused: 'warning', cancelled: 'neutral', 'payment failed': 'danger',
   },
   // A trade account application: pending waits on the merchant, info requested on the applicant.
+  invoice: { open: 'brand', overdue: 'danger', paid: 'success' },
   application: {
     pending: 'warning', 'info requested': 'brand', approved: 'success', rejected: 'danger',
     withdrawn: 'neutral', revoked: 'neutral',
@@ -106,6 +109,9 @@ const toneMap: Record<string, Record<string, Tone>> = {
     scheduled: 'warning', recurring: 'brand',
   },
   general: {
+    'in progress': 'brand', 'in review': 'warning', cancelled: 'neutral',
+    // A goal against its pace (src/profit/goals.ts).
+    'on track': 'success', ahead: 'success', reached: 'success', behind: 'warning', missed: 'warning',
     active: 'success', inactive: 'neutral', pending: 'warning', error: 'danger',
     published: 'success', draft: 'neutral', archived: 'neutral',
     enabled: 'success', disabled: 'neutral', failed: 'danger',

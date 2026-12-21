@@ -1,0 +1,10 @@
+<script setup lang="ts">
+// Merchandising › Overview: the Overview, with the reports as its tabs. The target app's screen, shown in the
+// replica at the product owner's ask (17 Dec 2026: Merchandising is the target's, under the first-wave
+// menu). Its channel and links are the replica's (shell/MerchShell.vue).
+import MerchandisingChannelOverview from '@/views/Merchandising/MerchandisingChannelOverview.vue'
+</script>
+
+<template>
+  <MerchandisingChannelOverview />
+</template>

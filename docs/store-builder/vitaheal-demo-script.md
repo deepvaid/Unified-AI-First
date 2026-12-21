@@ -131,9 +131,9 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| T1 | Store, footer | If the store tab is signed in (after the checkout in step 4), sign out on the account page first. Press **Trade accounts**. Fill in the form as a new business, with an email you have not used here. Phone and tax ID are required. Tick the trade terms and press **Send application**. | "A gym, a clinic or a shop applies on the store. No password: they sign in with a code." |
-| T2 | Admin | The bell has the new application, and **Commerce › B2B › Wholesale Applications** shows how many are waiting. Open the page: it is first under **Pending**. Open it. | "The team sees who applied and for which business, and is warned if the same business applied before." |
-| T3 | Admin, the application | Press **Approve**. Keep **Wholesale** as the customer group and press **Approve**. | "Approving puts the buyer in a customer group. The store's price list for that group gives 30% off." |
+| T1 | Store, footer | If the store tab is signed in (after the checkout in step 4), sign out on the account page first. Press **Trade accounts**. Fill in the form as a new business, with an email you have not used here. Phone and tax ID are required, and so is a resale certificate: under **Documents** choose any PDF, JPG or PNG. Tick the trade terms and press **Send application**. Enter any six digits and select **Verify and submit**. The demo sends no email. The page gives the application's number and a link that always shows where it stands. | "A gym, a clinic or a shop applies on the store and attaches the certificate you ask for. No password: they sign in with a code." |
+| T2 | Admin | The bell has the new application, and **Commerce › B2B › Trade Applications** shows how many are waiting. Open the page: it is first under **Pending**. Open it. | "The team sees who applied and for which business, and is warned if the same business applied before." |
+| T3 | Admin, the application | Point at **Documents**. Press **Approve**: the dialog says it creates the company. Keep **Wholesale** as the customer group and press **Approve**. Open **Commerce › B2B › Companies**: the business is there, with its first buyer. | "Approving puts the buyer in a customer group and makes the business a company. The store's price list for that group gives 30% off." |
 | T4 | Store, account | Open the account page: it says **Trade prices are on**. Open any product. | "The same store, now at their prices, with the usual price beside it." |
 | T5 | Store, Quick order | Press **Quick order**. Type 5 beside an Electrolytes flavour: the page says how much is missing to reach $250. Make it 15 and press **Add to cart**, then **Checkout**. | "One page for the whole order. The store's minimum for trade orders is checked here and at checkout." |
 | T6 | Store, checkout | Type a **PO number**. Choose **Bank transfer** and press **Place order**. | "Their own purchase order number goes on the order. Bank transfer is offered to approved buyers only, and the order ships once the money has arrived." |
@@ -143,7 +143,12 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
   (any six digits as the code). She is already approved.
 - **Order again:** on the buyer's account page open a past order and press **Order again**.
 - **A question first:** on an application press **Request info** instead. The applicant answers on
-  their account page, and the application comes back to **Pending**.
+  their account page, with a new document if you asked for one, and the application comes back to
+  **Pending**.
+- **A second buyer from the same business:** open application **TA-1006** (Graham Ellery). It says it
+  matches Front Range Sports Medicine, which is already a company. Press **Approve** and keep "Add
+  Graham as a buyer of Front Range Sports Medicine". The company's page now has two buyers, and no
+  second company was made.
 - **Taking it back:** on an approved application, the menu has **Revoke trade access**. The buyer
   sees the usual prices again.
 - **An order they emailed in:** Commerce › Orders › Draft Orders › **New Draft Order**, choose
@@ -152,7 +157,7 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
   is tagged Wholesale. It shows in the admin only, not on the buyer's account page.
 - **The store's rules:** the store's **Trade accounts** page (in the store editor, under
   **Selling**) has the switch, the required fields,
-  the terms, the minimum order and bank transfer.
+  the documents to ask for, the usual review time, the terms, the minimum order and bank transfer.
 
 ## Subscriptions for BKM
 

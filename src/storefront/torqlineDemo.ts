@@ -33,7 +33,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
-import { approve, reject, requestInfo, submit } from '../b2b/applications.ts'
+import { approve, reject, reply, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -137,7 +137,7 @@ const photo = (file: string): string => `${TORQLINE_PHOTO_DIR}/${file}`
 
 /** The photos the theme's home page uses. Product photos are named on each product. */
 export const TORQLINE_PHOTOS = {
-  hero: photo('hero.jpg'),
+  hero: photo('story-fitment.jpg'),
   storyOilChange: photo('story-oil-change.jpg'),
   storyFitment: photo('story-fitment.jpg'),
 } as const
@@ -852,12 +852,14 @@ export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
   requiredFields: ['phone', 'taxId'],
   terms: {
     version: '2026-12',
-    text: 'Trade accounts are for businesses that fit or resell parts: repair shops, mobile mechanics, fleets and parts counters. Trade prices apply to orders placed while signed in to an approved account. The smallest trade order is $300. Orders ship once payment has arrived, by card or bank transfer. Unopened parts can be returned within 30 days. We may close a trade account that is no longer used for a business.',
+    text: 'Trade accounts are for businesses that fit or resell parts: repair shops, mobile mechanics, fleets and parts counters. Trade prices apply to orders placed while signed in to an approved account. The smallest trade order is $300. Pay by card or bank transfer, or use approved credit within your location’s limit and payment terms. Unopened parts can be returned within 30 days. We may close a trade account that is no longer used for a business.',
   },
   notify: true,
   reapply: { when: 'after-days', days: 30 },
   minOrder: 300,
   bankTransfer: true,
+  documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
+  reviewDays: 2,
 }
 
 /** What the Wholesale group gets off, as the store's trade price list has it. */
@@ -918,30 +920,54 @@ const TRADE_APPLICANTS: Record<'repair' | 'fleet' | 'mobile' | 'tire' | 'reselle
   },
 }
 
+/** The resale certificate some applicants sent (the store asks for one but does not insist): the file's name and its size in bytes. */
+const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: string, size: number]>> = {
+  repair: ['resale-certificate-2026.pdf', 298400],
+  tire: ['tire-and-brake-resale-certificate.pdf', 455200],
+}
+
 /**
  * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
  * first: a repair shop and a fleet waiting, a mobile mechanic asked a question, a tire
  * and brake shop approved, and an online reseller rejected without sharing why. Each
  * is made with the rules themselves, so its timeline reads as if it had happened.
  */
-export function torqlineTradeApplications(today: string): TradeApplication[] {
+export type ReviewStage = 'apply' | 'validation' | 'verify' | 'pending' | 'queue' | 'ask' | 'reply' | 'returned' | 'decision' | 'approval' | 'reject' | 'rejected'
+
+export function torqlineTradeApplications(today: string, stage?: ReviewStage): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
-  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication =>
-    submit(TRADE_APPLICANTS[who], { id: `ta-${4000 + n}`, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
-  return [
+  const applied = (n: number, who: keyof typeof TRADE_APPLICANTS, daysAgo: number, time: string): TradeApplication => {
+    const id = `ta-${4000 + n}`
+    const certificate = TRADE_CERTIFICATES[who]
+    const documents = certificate ? [sampleDocument(id, 'resale-certificate', ...certificate, at(daysAgo, time))] : []
+    return submit({ ...TRADE_APPLICANTS[who], documents }, { id, number: 4000 + n, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
+  }
+  const nina = applied(4, 'tire', stage ? 3 : 26, '10:30')
+  const asked = requestInfo(nina, 'Which two shops will order parts through this account?', TRADE_REVIEWER, at(stage ? 2 : 25, '09:40'))
+  const answered = reply(asked, 'Dublin and Westerville. Both operate under Northside Tire & Brake Inc.', at(stage ? 2 : 25, '11:00'))
+  const greg = applied(5, 'reseller', stage ? 2 : 14, '13:50')
+  const others = [
     applied(1, 'repair', 1, '16:10'),
     applied(2, 'fleet', 2, '11:25'),
     requestInfo(applied(3, 'mobile', 6, '19:05'), 'Thanks for applying. Which address should orders ship to: your home base, or the supplier counter you collect from?', TRADE_REVIEWER, at(5, '09:40')),
-    approve(applied(4, 'tire', 26, '10:30'), {
+  ]
+  if (stage === 'apply' || stage === 'validation' || stage === 'verify') return others
+  if (stage === 'pending' || stage === 'queue' || stage === 'ask') return [nina, ...others]
+  if (stage === 'reply') return [asked, ...others]
+  if (stage === 'returned' || stage === 'decision') return [answered, ...others]
+  const approved = approve(answered, {
       group: WHOLESALE_GROUP,
       message: 'Welcome to Torqline trade. Your trade prices show as soon as you sign in, and Quick order lists every part number.',
       note: 'Both shops checked against the state business register.',
-    }, TRADE_REVIEWER, at(24, '08:45')),
-    reject(applied(5, 'reseller', 14, '13:50'), {
+    }, TRADE_REVIEWER, at(stage ? 1 : 24, '08:45'))
+  if (stage === 'approval') return [approved, ...others]
+  return [
+    ...others, approved,
+    stage === 'reject' ? greg : reject(greg, {
       reason: 'Could not verify the business',
       message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
       shareReason: false,
-    }, TRADE_REVIEWER, at(12, '15:20')),
+    }, TRADE_REVIEWER, at(stage ? 1 : 12, '15:20')),
   ]
 }
 
@@ -1209,7 +1235,8 @@ export const TORQLINE_CHROME: StorefrontChrome = {
   headerTools: ['account'],
   accountHref: '/account',
   social: [],
-  searchPlaceholder: 'Search parts or part numbers',
+  headerSearch: 'field',
+  searchPlaceholder: 'Search parts or SKU',
   nav: HEADER_LINKS,
   mobileNav: [
     { label: 'Shop all', href: '/collections/all' },
@@ -1376,8 +1403,8 @@ export function torqlineThemeTemplates(ctx: InstallContext): Record<TemplateType
       createSection('announcement-bar', { text: 'Free shipping on every order. Parts that fit, guaranteed.', link: '' }, id('home-announcement')),
       header('home'),
       createSection('vehicle-finder', {
-        headline: 'Find parts that fit',
-        subheadline: 'Choose your vehicle and every part shows whether it fits.',
+        headline: 'Parts that fit',
+        subheadline: 'Choose your vehicle to check fitment across the store.',
         image: TORQLINE_PHOTOS.hero,
         partNumberSearch: true,
       }, id('home-vehicle-finder')),

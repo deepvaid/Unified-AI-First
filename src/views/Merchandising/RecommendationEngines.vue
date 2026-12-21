@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { byDisplayDate } from '@/utils/displayDate'
+import { useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -18,7 +20,7 @@ import {
   type RecommendationEngine,
 } from '@/stores/useMerchandising'
 
-const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -26,7 +28,7 @@ const search = ref('')
 
 // Channel-scoped editor route — this view only mounts inside the merchandising shell.
 function openEngine(id: string) {
-  router.push({ name: 'MerchandisingChannelEngineEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, engineId: id } })
+  router.push(links.to('MerchandisingChannelEngineEdit', { engineId: id }))
 }
 
 const confirmDelete = ref<RecommendationEngine | null>(null)
@@ -50,7 +52,7 @@ const headers = [
   { title: 'Engine name', key: 'name', sortable: true },
   { title: 'Page', key: 'page', sortable: false, width: 130 },
   { title: 'Type', key: 'type', sortable: false, width: 240 },
-  { title: 'Last update', key: 'updatedAt', sortable: true, align: 'end' as const, width: 220 },
+  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 

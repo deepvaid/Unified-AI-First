@@ -1,177 +1,117 @@
 <script setup lang="ts">
-// One Dashboard card in the target look (the prototype's widget card): its title and subtitle,
-// controls on the right (and Marketing's "Remove Widget" kebab), an optional headline figure with
-// something beside it (a sparkline), the widget, and a row of figures at its foot.
+// One Dashboard card: the design system's widget card (`MpWidgetCard`, the same card the target
+// dashboard's widgets are drawn in) with what is this dashboard's own. Marketing's "Remove Widget"
+// kebab, and moving a card: it is dragged by its head, as the target dashboard's widgets are (a grip
+// shows on hover), and its kebab has Move earlier and Move later for the keyboard; the dashboard
+// that holds it does the reordering.
+import { nextTick, ref } from 'vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
-import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpWidgetCard, { type WidgetStat } from '@/components/MpWidgetCard.vue'
 
-export interface FooterStat {
-  label: string
-  value: string
-  tone?: 'warning'
-}
-
-defineProps<{
+const props = defineProps<{
   title: string
   subtitle?: string
   /** An ⓘ after the title (live's tooltip was not captured, so none is drawn). */
   info?: boolean
   /** Marketing's widgets have the kebab with "Remove Widget". */
   removable?: boolean
+  /** Marketing's widgets can be moved: which ways this one can still go. */
+  movable?: { earlier: boolean; later: boolean }
   headline?: string
   /** Words after the headline figure ("orders placed"). */
   headlineCaption?: string
-  footerStats?: FooterStat[]
+  /** The headline against the days it is compared with ("+4.2%"): green when the move is good news. */
+  change?: { text: string; good: boolean }
+  /** What the change is against, for a screen reader ("the previous period"). */
+  changeAgainst?: string
+  footerStats?: WidgetStat[]
 }>()
 
-defineEmits<{ remove: [] }>()
+const emit = defineEmits<{ remove: []; move: [by: -1 | 1] }>()
+
+const root = ref<HTMLElement | null>(null)
+const dragging = ref(false)
+/** The card can be picked up only while a press that began on its head is held: not from a control
+    in the head (a date range, the kebab), and not from the widget, where a press selects text. */
+const armed = ref(false)
+function onPointerDown(event: PointerEvent) {
+  const target = event.target as HTMLElement
+  armed.value = !!props.movable && !!target.closest('.mp-widget-card__handle') && !target.closest('button, a, input')
+}
+
+/** Moving the card in the page drops the focus: it goes back to the kebab, so the keyboard can move the card again. */
+function move(by: -1 | 1) {
+  emit('move', by)
+  nextTick(() => root.value?.querySelector<HTMLElement>('.mp-row-actions__trigger')?.focus())
+}
+
+/** A drag that did not begin on the head (a link in the widget) does not move the card. */
+function onDragStart(event: DragEvent) {
+  if (!armed.value || !event.dataTransfer) return event.preventDefault()
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', props.title)
+  // After the browser has taken its picture of the card, so the picture is not faded.
+  requestAnimationFrame(() => (dragging.value = true))
+}
+function onDragEnd() {
+  armed.value = dragging.value = false
+}
 </script>
 
 <template>
-  <v-card flat border rounded="lg" class="dash-card h-100">
-    <div class="dash-card__head">
-      <div class="dash-card__heading">
-        <div class="d-flex align-center ga-2">
-          <h2 class="dash-card__title">{{ title }}</h2>
-          <v-icon v-if="info" size="16" class="text-medium-emphasis" aria-hidden="true">info</v-icon>
-        </div>
-        <p v-if="subtitle" class="dash-card__subtitle">{{ subtitle }}</p>
-      </div>
-      <div v-if="$slots.controls || removable" class="dash-card__controls">
+  <div
+    ref="root"
+    class="dash-card"
+    :class="{ 'dash-card--dragging': dragging }"
+    :draggable="armed ? 'true' : undefined"
+    @pointerdown="onPointerDown"
+    @pointerup="armed = false"
+    @dragstart="onDragStart"
+    @dragend="onDragEnd"
+  >
+    <MpWidgetCard
+      :title="title"
+      :subtitle="subtitle"
+      :value="headline"
+      :value-caption="headlineCaption"
+      :trend="change?.text"
+      :trend-positive="change?.good"
+      :trend-against="changeAgainst"
+      :stats="footerStats"
+      :draggable="!!movable"
+    >
+      <template v-if="info" #title-append>
+        <v-icon size="16" class="text-medium-emphasis" aria-hidden="true">info</v-icon>
+      </template>
+      <template v-if="$slots.controls" #actions>
         <slot name="controls" />
-        <MpRowActionsMenu v-if="removable" ariaLabel="Widget actions" :itemLabel="title">
-          <MpMenuItem title="Remove Widget" icon="trash-2" danger @click="$emit('remove')" />
-        </MpRowActionsMenu>
-      </div>
-    </div>
-
-    <div class="dash-card__body">
-      <div v-if="headline || $slots.headline" class="dash-card__headline">
-        <div class="dash-card__figure">
-          <slot name="headline">
-            <span class="mp-kpi-value">{{ headline }}</span>
-            <span v-if="headlineCaption" class="dash-card__caption">{{ headlineCaption }}</span>
-          </slot>
-        </div>
-        <div v-if="$slots['headline-aside']" class="dash-card__aside">
-          <slot name="headline-aside" />
-        </div>
-      </div>
-
+      </template>
+      <template v-if="removable" #menu>
+        <template v-if="movable">
+          <MpMenuItem title="Move earlier" icon="arrow-up" :disabled="!movable.earlier" @click="move(-1)" />
+          <MpMenuItem title="Move later" icon="arrow-down" :disabled="!movable.later" @click="move(1)" />
+          <v-divider class="my-1" />
+        </template>
+        <MpMenuItem title="Remove Widget" icon="trash-2" danger @click="$emit('remove')" />
+      </template>
+      <template v-if="$slots.headline" #value>
+        <slot name="headline" />
+      </template>
+      <template v-if="$slots['headline-aside']" #value-aside>
+        <slot name="headline-aside" />
+      </template>
       <slot />
-
-      <dl v-if="footerStats?.length" class="mp-label-value dash-card__footer">
-        <div v-for="stat in footerStats" :key="stat.label">
-          <dt>{{ stat.label }}</dt>
-          <dd :class="{ 'text-warning': stat.tone === 'warning' }">{{ stat.value }}</dd>
-        </div>
-      </dl>
-    </div>
-  </v-card>
+    </MpWidgetCard>
+  </div>
 </template>
 
 <style scoped>
 .dash-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: var(--surface-primary);
-  color: var(--on-surface);
-}
-
-.dash-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mp-space-12);
-  padding: var(--mp-component-card-padding) var(--mp-component-card-padding) var(--mp-component-card-gapCompact);
-}
-
-/* The title takes its own width, so a short title keeps its controls beside it; the controls
-   wrap under it only when the two do not fit on one line. */
-.dash-card__heading {
-  flex: 1 1 auto;
+  height: 100%;
   min-width: 0;
 }
 
-.dash-card__title {
-  margin: 0;
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-semibold);
-  line-height: var(--mp-lineHeight-compact);
-}
-
-.dash-card__subtitle {
-  margin: var(--mp-space-4) 0 0;
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-12);
-  font-weight: var(--mp-fontWeight-medium);
-  line-height: var(--mp-lineHeight-compact);
-}
-
-.dash-card__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mp-space-8);
-  margin-inline-start: auto;
-}
-
-.dash-card__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--mp-component-card-gap);
-  min-width: 0;
-  padding: 0 var(--mp-component-card-padding) var(--mp-component-card-padding);
-}
-
-.dash-card__headline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mp-space-16);
-}
-
-.dash-card__figure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--mp-space-8);
-  min-width: 0;
-}
-
-.dash-card__caption {
-  color: var(--on-surface-muted);
-  font-size: var(--mp-fontSize-14);
-}
-
-/* Beside the figure while both fit; under it when the figure is long. */
-.dash-card__aside {
-  flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
-  min-width: 0;
-  margin-inline-start: auto;
-}
-
-/* The figures at the foot, spread across it: the first at the start, the last at the end. A
-   label never breaks inside a word; a row too narrow for them all wraps. */
-.dash-card__footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--mp-space-12) var(--mp-space-24);
-  margin-top: auto;
-  padding-top: var(--mp-space-16);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.dash-card__footer > div {
-  min-width: max-content;
-}
-
-.dash-card__footer > div:last-child:not(:first-child) {
-  text-align: end;
+.dash-card--dragging {
+  opacity: 0.4;
 }
 </style>

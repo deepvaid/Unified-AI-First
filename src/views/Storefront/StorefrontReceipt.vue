@@ -33,8 +33,8 @@ const props = defineProps<{
 
 const router = useRouter()
 
-const manual = computed(() => isManualKind(props.session.providerId))
-const delayed = computed(() => !manual.value && props.session.state === 'processing')
+const manual = computed(() => isManualKind(props.session.providerId) && !props.session.invoice?.receipt)
+const delayed = computed(() => !props.session.invoice && !manual.value && props.session.state === 'processing')
 const paid = computed(() => !manual.value && !delayed.value)
 const firstName = computed(() => props.session.customer.name.split(' ')[0] ?? '')
 const parts = computed(() => moneyParts(props.session.amount))
@@ -51,6 +51,7 @@ const when = computed(() => DATE.format(new Date(props.payment?.capturedAt ?? pr
 const title = computed(() => (paid.value ? 'Payment received' : manual.value ? 'Order placed' : 'Payment processing'))
 const lead = computed(() => {
   if (paid.value) return `Thanks, ${firstName.value} — your order is confirmed.`
+  if (props.session.invoice) return 'Thanks, ' + firstName.value + '. Your order is confirmed on account.'
   if (manual.value) return `Thanks, ${firstName.value} — we’ll confirm it once your payment arrives.`
   return `Thanks, ${firstName.value} — your bank is confirming the payment, which takes a few business days. We’ll email ${props.session.customer.email} when it’s through.`
 })
@@ -132,6 +133,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <div class="sf-receipt__tear" aria-hidden="true" />
 
       <dl class="sf-receipt__facts">
+        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : 'Due ' + session.invoice.due }}</dd></div>
         <div><dt>Order</dt><dd>{{ session.order?.orderNumber ?? '—' }}</dd></div>
         <div><dt>{{ manual ? 'Pay by' : 'Paid with' }}</dt><dd>{{ paidWith }}</dd></div>
         <div><dt>Date</dt><dd>{{ when }}</dd></div>

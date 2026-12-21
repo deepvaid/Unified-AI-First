@@ -38,7 +38,7 @@ defineEmits<{
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 /* Compact floating ink-panel pill. Positioning is inherited from the global
    .mp-floating-bulk-bar rule; this scoped block restyles the surface. */
 .mp-floating-bulk-bar {
@@ -109,5 +109,23 @@ defineEmits<{
 .mp-floating-bulk-bar :deep(.v-btn:hover) .v-btn__overlay {
   opacity: 1;
   background: rgba(var(--mp-rgb-color-dark-textPrimary), 0.08);
+}
+
+/* Below the split breakpoint one line no longer holds the count, the actions and Clear:
+   the pill becomes a panel whose actions wrap, centred, as wide as they need. */
+@media (max-width: #{$mp-layout-breakpointSplit}) {
+  .mp-floating-bulk-bar {
+    height: auto;
+    width: max-content;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: var(--mp-space-12);
+    border-radius: var(--mp-radius-12);
+    margin-bottom: 0;
+  }
+
+  .mp-floating-bulk-bar :deep(.v-spacer) {
+    display: none;
+  }
 }
 </style>

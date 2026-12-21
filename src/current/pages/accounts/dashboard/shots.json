@@ -6,6 +6,13 @@
       "widget-menu": [
         "button[aria-label='Widget actions for Email Usage']"
       ],
+      "add-widget": [
+        "button[aria-label='Widget actions for Email Usage']",
+        "[role='menuitem']:has-text('Remove Widget')",
+        "button[aria-label='Widget actions for Recent Updated Lists']",
+        "[role='menuitem']:has-text('Remove Widget')",
+        "button:has-text('Add Widget')"
+      ],
       "date-select": [
         "button[aria-label^='Subscriber Summary date range']"
       ],

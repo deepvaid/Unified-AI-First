@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
@@ -59,6 +60,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
+const links = useServiceLinks()
 
 const ticket = computed(() => store.find(props.ticketId))
 
@@ -356,11 +358,7 @@ function moveTicket(to: FolderMove) {
 // The list's query (inbox, view, filters, search, sort) rides along so the full
 // page's Back returns to exactly that list.
 function expandToPage() {
-  router.push({
-    name: 'TicketDetail',
-    params: { accountId: accountId.value, id: String(props.ticketId) },
-    query: route.query,
-  })
+  router.push(links.ticket(accountId.value, String(props.ticketId), route.query))
 }
 
 // ── Composer (Reply / Forward / Note) ────────────────────────────────────────
@@ -746,7 +744,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
                   <dt>Name</dt>
                   <dd>
                     <RouterLink
-                      :to="{ name: 'AllContacts', params: { accountId } }"
+                      :to="links.contacts(accountId)"
                       class="text-body-2 text-primary text-decoration-none d-inline-flex align-center ga-1"
                     >{{ ticket.customer }} <v-icon size="16">external-link</v-icon></RouterLink>
                   </dd>

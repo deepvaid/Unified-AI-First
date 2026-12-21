@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -13,6 +14,8 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 
+const route = useRoute()
+const router = useRouter()
 const store = useCommerceStore()
 const toast = useToast()
 const search = ref('')
@@ -62,6 +65,11 @@ const filteredOrders = computed(() =>
   ),
 )
 
+/** A row opens the order. */
+function orderLink(order: Order) {
+  return { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.id) } }
+}
+
 function exportCsv() {
   downloadCsv('sales-by-order', filteredOrders.value, [
     { title: 'Order Number', value: 'orderNumber' },
@@ -78,7 +86,7 @@ function exportCsv() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Sales by Order"
-      :subtitle="`${store.orders.length.toLocaleString('en-US')} orders in the last 60 days`"
+      :subtitle="`${store.orders.length.toLocaleString('en-US')} orders on record`"
     >
       <template #actions>
         <MpDateRangeSelect v-model="dateRange" />
@@ -99,7 +107,21 @@ function exportCsv() {
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="filteredOrders" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table
+        v-else
+        :headers="visibleHeaders"
+        :items="filteredOrders"
+        :search="search"
+        hover
+        density="comfortable"
+        :items-per-page="15"
+        fixed-header
+        class="flex-grow-1"
+        @click:row="(_e: unknown, { item }: { item: Order }) => router.push(orderLink(item))"
+      >
+        <template v-slot:item.orderNumber="{ item }">
+          <router-link :to="orderLink(item)" class="mp-link" @click.stop>{{ item.orderNumber }}</router-link>
+        </template>
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>
         <template v-slot:item.status="{ item }">

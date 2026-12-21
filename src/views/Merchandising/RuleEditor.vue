@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -14,18 +16,18 @@ import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
   applyRuleToProducts,
-  MERCH_FIELD_OPTIONS,
   type MerchCondition,
   type MerchConditionAction,
 } from '@/stores/useMerchandising'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
 // Channel-scoped routes — this editor only mounts inside the merchandising shell.
-const listRoute = computed(() => ({ name: 'MerchandisingChannelDefaults', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelDefaults')))
 
 /* ── Mode ─────────────────────────────────────────────────────── */
 const ruleId = computed(() => String(route.params.ruleId))
@@ -71,11 +73,15 @@ const conditionDraft = ref<{ action: MerchConditionAction; weight: number; field
   action: 'promote', weight: 50, field: '', values: [],
 })
 
-const fieldOptions = Object.keys(MERCH_FIELD_OPTIONS)
-const valueOptions = computed(() => MERCH_FIELD_OPTIONS[conditionDraft.value.field] ?? [])
+// The fields and their values are the store's own (src/merchandising/ruleFields.ts).
+const fieldOptions = computed(() => Object.keys(store.ruleFields))
+const valueOptions = computed(() => store.ruleFields[conditionDraft.value.field] ?? [])
 const conditionValid = computed(() => !!conditionDraft.value.field && conditionDraft.value.values.length > 0)
 
-watch(() => conditionDraft.value.field, () => { conditionDraft.value.values = [] })
+// Another field has other values. (A watcher on the field also emptied a condition opened for editing.)
+function onFieldChange() {
+  conditionDraft.value.values = []
+}
 
 function startAddCondition() {
   editingId.value = 'new'
@@ -137,7 +143,7 @@ const previewProducts = computed(() => {
   const pinned = pinnedIds
     .map((id) => store.merchProductList.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => !!p)
-  const rest = store.merchProductList.filter((p) => !pinnedIds.includes(p.id))
+  const rest = store.collectionProducts(previewCollectionId.value).filter((p) => !pinnedIds.includes(p.id))
   const ordered = applyRuleToProducts(draft.value, rest)
   return { pinned, ordered }
 })
@@ -162,7 +168,7 @@ function save() {
   store.saveMerchRule({ id, ...draft.value, updatedAt: '' })
   savedSnapshot.value = JSON.stringify(draft.value)
   toast.success('Merchandising rule saved')
-  if (isNew.value) router.replace({ name: 'MerchandisingChannelRuleEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, ruleId: id } })
+  if (isNew.value) router.replace(links.to('MerchandisingChannelRuleEdit', { ruleId: id }))
 }
 
 function performDelete() {
@@ -176,7 +182,7 @@ function performDelete() {
   <div v-if="!notFound" class="d-flex flex-column gap-4">
     <MpPageHeader
       :title="draft.name || 'New merchandising rule'"
-      :subtitle="`${draft.conditions.length} conditions · ${draft.collectionIds.length} collections`"
+      :subtitle="`${countLabel(draft.conditions.length, 'condition')} · ${countLabel(draft.collectionIds.length, 'collection')}`"
       :back-to="listRoute"
     >
       <template #actions>
@@ -278,6 +284,7 @@ function performDelete() {
               <v-select
                 v-model="conditionDraft.field"
                 :items="fieldOptions"
+                @update:model-value="onFieldChange"
                 label="Field *"
               />
               <v-select

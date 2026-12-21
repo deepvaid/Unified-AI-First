@@ -1,4 +1,4 @@
-import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, isReactive, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useFoldersStore } from '@/stores/useFolders'
@@ -30,7 +30,8 @@ import { formatCurrency, formatCurrencyCents } from '@/utils/formatCurrency'
 import { parseLocalDateKey } from '@/utils/localDate'
 import { OTHER_PRODUCTS, productSales } from '@/stores/dashboards/productMix'
 import { IN_STORE, SOURCES } from '@/business/attribution'
-import { REVENUE_30D } from '@/business/profile'
+import { goalWindow } from '@/profit/goals'
+import { BUSINESS } from '@/business/profile'
 import { breakEvenGauge, categoryBarList, costShareBarList, watchBreakdown, type AlertTarget, type KpiKey, type OwnerAlert } from '@/profit/ownerView'
 import { CART_TO_ORDER, visitsBetween, visitsBy, visitsOn } from '@/business/traffic'
 import { STORE_PRODUCTS } from '@/business/storeSales'
@@ -65,8 +66,19 @@ export interface DateWindow {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
-/** Order dates are date-only local keys ("2026-09-29") — see parseLocalDateKey. */
-const orderDate = (order: { date?: string }): Date => parseLocalDateKey(order.date)
+/**
+ * Order dates are date-only local keys ("2026-09-29") — see parseLocalDateKey. A year of orders
+ * shares 366 of them and every widget asks for each order's date, so a key is parsed once.
+ * The Date is shared: read it, never set it.
+ */
+const parsedDateKeys = new Map<string, Date>()
+const orderDate = (order: { date?: string }): Date => {
+  const key = order.date
+  if (!key) return parseLocalDateKey(key)
+  let date = parsedDateKeys.get(key)
+  if (!date) parsedDateKeys.set(key, (date = parseLocalDateKey(key)))
+  return date
+}
 
 function startOfDay(date: Date): Date {
   const next = new Date(date)
@@ -206,17 +218,45 @@ function buildTableData(columns: DashboardTableColumn[], rows: Array<Record<stri
   }
 }
 
+/**
+ * A store's orders cut to a period, kept while the list stays as it is. A dashboard's widgets all
+ * ask for the same cut, and with a year of orders on record each of them walking the whole list
+ * froze the page for a second or two on every change of range. Read the lists, never change them.
+ */
+type Slice = { current: unknown[]; previous: unknown[] }
+const sharedSlices = new WeakMap<object, Map<string, ComputedRef<Slice>>>()
+const SHARED_SLICES_KEPT = 8
+
+/** The records of the period and of the one before it, in the order they are held. */
 function sliceRecordsByWindow<T>(records: T[], dateGetter: (record: T) => Date, window: DateWindow): { current: T[]; previous: T[] } {
-  return {
-    current: records.filter((record) => {
-      const date = dateGetter(record)
-      return date >= window.currentStart && date <= window.currentEnd
-    }),
-    previous: records.filter((record) => {
-      const date = dateGetter(record)
-      return date >= window.previousStart && date <= window.previousEnd
-    }),
+  // Only a store's own list of orders is shared: it is the same object for every widget.
+  if (dateGetter !== orderDate || !isReactive(records)) return sliceOnce(records, dateGetter, window)
+  let byWindow = sharedSlices.get(records)
+  if (!byWindow) sharedSlices.set(records, (byWindow = new Map()))
+  const key = [window.currentStart, window.currentEnd, window.previousStart, window.previousEnd].map((date) => date.getTime()).join(':')
+  let slice = byWindow.get(key)
+  if (!slice) {
+    if (byWindow.size >= SHARED_SLICES_KEPT) byWindow.clear()
+    slice = computed(() => sliceOnce(records, dateGetter, window))
+    byWindow.set(key, slice)
   }
+  return slice.value as { current: T[]; previous: T[] }
+}
+
+/** One pass over the records (the two periods never overlap). */
+function sliceOnce<T>(records: T[], dateGetter: (record: T) => Date, window: DateWindow): { current: T[]; previous: T[] } {
+  const currentStart = window.currentStart.getTime()
+  const currentEnd = window.currentEnd.getTime()
+  const previousStart = window.previousStart.getTime()
+  const previousEnd = window.previousEnd.getTime()
+  const current: T[] = []
+  const previous: T[] = []
+  for (const record of records) {
+    const time = dateGetter(record).getTime()
+    if (time >= currentStart && time <= currentEnd) current.push(record)
+    else if (time >= previousStart && time <= previousEnd) previous.push(record)
+  }
+  return { current, previous }
 }
 
 function pickPreviousValue(filters: DashboardFilterState, current: number, previous: number): number {
@@ -268,17 +308,16 @@ function bucketDaily<T>(
 ): { cur: number[]; prev: number[] } {
   const cur = new Array<number>(window.days).fill(0)
   const prev = new Array<number>(window.days).fill(0)
-  records.forEach((record) => {
-    const date = dateGetter(record)
-    if (Number.isNaN(date.getTime())) return
-    if (date >= window.currentStart && date <= window.currentEnd) {
-      const index = Math.floor((startOfDay(date).getTime() - window.currentStart.getTime()) / MS_PER_DAY)
-      if (index >= 0 && index < window.days) cur[index] = (cur[index] ?? 0) + valueGetter(record)
-    } else if (date >= window.previousStart && date <= window.previousEnd) {
-      const index = Math.floor((startOfDay(date).getTime() - window.previousStart.getTime()) / MS_PER_DAY)
-      if (index >= 0 && index < window.days) prev[index] = (prev[index] ?? 0) + valueGetter(record)
+  // Only the records of the two periods are read (sliceRecordsByWindow shares a store's orders).
+  const ranges = sliceRecordsByWindow(records, dateGetter, window)
+  const fill = (into: number[], from: T[], start: number) => {
+    for (const record of from) {
+      const index = Math.round((startOfDay(dateGetter(record)).getTime() - start) / MS_PER_DAY)
+      if (index >= 0 && index < window.days) into[index] = (into[index] ?? 0) + valueGetter(record)
     }
-  })
+  }
+  fill(cur, ranges.current, window.currentStart.getTime())
+  fill(prev, ranges.previous, window.previousStart.getTime())
   if (isHourlyWindow(window)) {
     return { cur: spreadAcrossHours(cur[0] ?? 0), prev: spreadAcrossHours(prev[0] ?? 0) }
   }
@@ -356,19 +395,22 @@ export function useWidgetData(
     const filters = toValue(filtersRef)
     const dateWindow = getDateWindow(filters)
     const days = dateWindow.days
+    const offset = Math.round((startOfDay(new Date()).getTime() - startOfDay(dateWindow.currentEnd).getTime()) / MS_PER_DAY)
+    const canCompare = filters.comparison !== 'none' && offset + days * 2 <= BUSINESS.historyDays
+    const financials = () => filters.rangePreset === 'month_to_date' ? profit.ownerView : profit.viewFor(offset, days)
     /** One of the owner view's five figures as the dashboard's KPI card takes it. */
     const profitKpi = (key: KpiKey): DashboardWidgetData => {
-      const kpi = profit.ownerView.kpis.find((entry) => entry.key === key)!
+      const kpi = financials().kpis.find((entry) => entry.key === key)!
       return {
         kind: 'kpi',
         unit: kpi.unit,
         value: kpi.amount,
         formattedValue: kpi.value,
-        delta: kpi.changeBy,
-        deltaLabel: kpi.change ?? 'New this month',
+        delta: canCompare ? kpi.changeBy : null,
+        deltaLabel: canCompare && kpi.change ? kpi.change : 'No comparison',
         helperText: kpi.caption,
         sparkline: kpi.series,
-        comparisonLabel: `vs ${profit.ownerView.period.previousLabel}`,
+        comparisonLabel: financials().period.compared ? `vs ${financials().period.previousLabel}` : undefined,
       }
     }
     /** A contact who was already in the audience when the period on screen began. */
@@ -382,7 +424,7 @@ export function useWidgetData(
 
     // The period on screen as days ago (0 is today), for what is kept by days ago and not as dated
     // rows: visits (src/business/traffic.ts). The period before it starts where this one ends.
-    const windowFrom = Math.round((startOfDay(new Date()).getTime() - startOfDay(dateWindow.currentEnd).getTime()) / MS_PER_DAY)
+    const windowFrom = offset
     const windowTo = windowFrom + days
     /** Orders on the shop's own storefront: the ones a visit can become. */
     const storefrontOrders = <T extends { channelType: string }>(orders: T[]): T[] => orders.filter((order) => order.channelType === 'web_store')
@@ -509,13 +551,13 @@ export function useWidgetData(
         const previousRevenue = ranges.previous.reduce((total, order) => total + parseFloat(order.total), 0)
         const kpi = buildKpiData(currentRevenue, pickPreviousValue(filters, currentRevenue, previousRevenue), 'currency', 'Gross revenue in the selected period')
         const { cur } = bucketDaily(commerce.orders, orderDate, (order) => parseFloat(order.total), dateWindow)
-        return { ...kpi, sparkline: cur } as DashboardWidgetData
+        return { ...kpi, ...(!canCompare && { delta: null, deltaLabel: 'No comparison' }), sparkline: cur } as DashboardWidgetData
       }
       case 'commerce_orders': {
         const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
         const kpi = buildKpiData(ranges.current.length, pickPreviousValue(filters, ranges.current.length, ranges.previous.length), 'count', 'Orders placed in the selected period')
         const { cur } = bucketDaily(commerce.orders, orderDate, () => 1, dateWindow)
-        return { ...kpi, sparkline: cur } as DashboardWidgetData
+        return { ...kpi, ...(!canCompare && { delta: null, deltaLabel: 'No comparison' }), sparkline: cur } as DashboardWidgetData
       }
       case 'commerce_aov': {
         const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
@@ -530,6 +572,7 @@ export function useWidgetData(
         const ordersByDay = bucketDaily(commerce.orders, orderDate, () => 1, dateWindow).cur
         return {
           ...kpi,
+          ...(!canCompare && { delta: null, deltaLabel: 'No comparison' }),
           sparkline: revenueByDay.map((revenue, index) => (ordersByDay[index] ? revenue / ordersByDay[index]! : 0)),
         } as DashboardWidgetData
       }
@@ -550,7 +593,7 @@ export function useWidgetData(
           series: [
             { name: 'Revenue', data: cur },
             // Shopify-style dashed previous-period line (aligned day-by-day).
-            ...(filters.comparison === 'none' ? [] : [{ name: 'Previous period', data: prev, isComparison: true }]),
+            ...(canCompare ? [{ name: 'Previous period', data: prev, isComparison: true }] : []),
           ],
         }
         return revenueSeries
@@ -1365,26 +1408,30 @@ export function useWidgetData(
         }
       }
       case 'commerce_revenue_goal': {
-        const ranges = sliceRecordsByWindow(commerce.orders, orderDate, dateWindow)
-        const revenue = ranges.current.reduce((sum, order) => sum + parseFloat(order.total), 0)
-        // The business's own monthly figure, by the day (src/business/profile.ts), until goals can be set.
-        // It was $1,000 a day, which a shop taking $14,000 a day met many times over.
-        const goal = Math.round((days * REVENUE_30D) / 30)
-        const pct = Math.min(100, Math.round((revenue / goal) * 100))
-        const daysLeft = Math.max(1, Math.round(days * 0.15))
+        // A range is measured against its days' share of the year's target, so one that starts last
+        // year (Last 30 days, all through January) still has a goal. Only dates with no orders on
+        // record have nothing to show.
+        if (offset < 0 || offset + days > BUSINESS.historyDays) {
+          return { kind: 'gauge', pct: 0, centerValue: '—', centerCaption: 'Choose dates in the last year', footerStats: [] }
+        }
+        const revenue = financials().kpis.find(k => k.key === 'revenue')!.amount
+        const period = filters.rangePreset === 'year_to_date' ? 'year'
+          : filters.rangePreset === 'quarter_to_date' ? 'quarter'
+          : filters.rangePreset === 'month_to_date' ? 'month' : null
+        const targetDays = period ? goalWindow(dateWindow.currentEnd, period).days : days
+        const goal = Math.max(1, Math.round(targetDays * profit.targets.revenue / profit.calendar.yearDays))
+        const pct = revenue / goal * 100
         return {
           kind: 'gauge',
-          pct,
-          centerValue: `${pct}%`,
+          pct: Math.min(100, Math.max(0, pct)),
+          centerValue: `${pct.toFixed(1)}%`,
           centerCaption: `of ${formatNumber(goal, 'currency')}`,
           footerStats: [
-            { label: 'Pace per day', value: formatNumber(revenue / days, 'currency') },
-            { label: 'Needed per day', value: formatNumber(Math.max(0, goal - revenue) / daysLeft, 'currency') },
+            { label: 'Net revenue', value: formatNumber(revenue, 'currency') },
+            { label: 'Daily target', value: formatNumber(goal / targetDays, 'currency') },
           ],
         }
       }
-      // The owner view (src/profit/ownerView.ts): the calendar month so far, whatever the dashboard's
-      // range, each figure against the same days last month.
       case 'commerce_profit_alerts': {
         // "Nothing needs your attention" is the banner's own caught-up state, not a row in it.
         const alerts = profit.ownerView.alerts.filter((alert) => alert.action)
@@ -1417,9 +1464,9 @@ export function useWidgetData(
       case 'commerce_profit_breakeven':
         return breakEvenGauge(profit.ownerView)
       case 'commerce_profit_cost_shares':
-        return costShareBarList(profit.ownerView)
+        return costShareBarList(financials())
       case 'commerce_profit_by_category':
-        return categoryBarList(profit.ownerView)
+        return categoryBarList(financials())
       case 'commerce_profit_watch_list':
         return watchBreakdown(profit.ownerView)
       case 'overview_tabs': {

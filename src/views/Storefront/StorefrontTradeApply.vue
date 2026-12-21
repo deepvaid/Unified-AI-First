@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
-import { BUSINESS_TYPES, applicationErrors, applyProblem, businessName } from '@/b2b/applications'
-import type { ApplicationField, ApplicationInput, BusinessType, TradeAddress } from '@/b2b/applications'
-import type { OptionalTradeField } from '@/b2b/settings'
+import { BUSINESS_TYPES, DOCUMENT_ACCEPT, applicationErrors, applicationNumber, applyProblem, businessName, documentProblem, fileSizeLabel, taxIdLabel } from '@/b2b/applications'
+import type { ApplicationDocument, ApplicationField, ApplicationInput, BusinessType, TradeAddress } from '@/b2b/applications'
+import { documentsAsked } from '@/b2b/settings'
+import type { OptionalTradeField, TradeDocumentKind } from '@/b2b/settings'
 import { localDateKey } from '@/maropay/model'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { useTradeReplay } from '@/stores/useTradeReplay'
 import StorefrontAnchor from './StorefrontAnchor.vue'
+import StorefrontFileField from './StorefrontFileField.vue'
 import { STOREFRONT } from './storefrontContext'
 
 // A store's trade account application (/trade/apply): who is applying, their
-// business, its addresses, and the store's trade terms to accept. Which of the
-// optional details a store insists on comes from its trade settings; the rules are
-// src/b2b/applications.ts. No password (the store signs shoppers in with a code)
-// and no documents. Sending it signs this tab in as the applicant, the way a
-// checkout signs its shopper in, so the account page shows where the application
-// stands. A shopper already signed in applies with that email, or signs out beside
+// business, its addresses, the documents the store asks for (a resale certificate,
+// say) and the store's trade terms to accept. Which of the optional details and
+// documents a store insists on comes from its trade settings; the rules are
+// src/b2b/applications.ts. No password (the store signs shoppers in with a code).
+// Sending it signs this tab in as the applicant, the way a checkout signs its
+// shopper in, and gives them the application's number and the page that always
+// shows where it stands (/trade/applications/:id). A shopper already signed in applies with that email, or signs out beside
 // it to use another. A store that takes no trade accounts says so; an email that cannot apply
 // now (an application in review, a trade account already, a re-apply date not
 // reached) is told why instead of being shown the form.
@@ -33,7 +37,7 @@ const signedIn = computed(() => shopper.emailFor(channelId.value))
 
 const blankAddress = (): TradeAddress => ({ line1: '', city: '', region: '', postalCode: '', country: places.value.countries[0] ?? '' })
 
-const form = reactive({
+const blankForm = () => ({
   applicant: { email: '', firstName: '', lastName: '', phone: '' },
   business: { legalName: '', tradingName: '', type: '' as BusinessType | '', industry: '', website: '', taxId: '' },
   address: blankAddress(),
@@ -46,6 +50,26 @@ const form = reactive({
   termsAccepted: false,
   marketingConsent: false,
 })
+const form = reactive(blankForm())
+/** The documents the store asks for, and the file chosen for each so far. */
+const documentKinds = computed(() => documentsAsked(settings.value))
+const documents = reactive<Partial<Record<TradeDocumentKind, ApplicationDocument>>>({})
+const sample = tradeAccounts.replayDraft
+if (sample?.channelId === channelId.value) {
+  Object.assign(form.applicant, sample.applicant)
+  Object.assign(form.business, sample.business)
+  Object.assign(form.address, sample.address)
+  form.expectedMonthlySpend = sample.expectedMonthlySpend ?? ''
+  form.notes = sample.notes ?? ''
+  for (const doc of sample.documents ?? []) documents[doc.kind] = doc
+}
+const pickDocument = (kind: TradeDocumentKind, file: File): void => { documents[kind] = tradeAccounts.documentFromFile(kind, file) }
+const removeDocument = (kind: TradeDocumentKind): void => { delete documents[kind] }
+const chosenDocument = (kind: TradeDocumentKind): { name: string; size: string } | null => {
+  const document = documents[kind]
+  return document ? { name: document.name, size: fileSizeLabel(document.size) } : null
+}
+
 // Signed in: the application is for that email, and the field cannot be changed here.
 watch(signedIn, (email) => {
   if (email) form.applicant.email = email
@@ -80,6 +104,7 @@ function input(): ApplicationInput {
     ...(form.shipElsewhere ? { shippingAddress: { ...form.shippingAddress } } : {}),
     ...(form.expectedMonthlySpend.trim() ? { expectedMonthlySpend: form.expectedMonthlySpend.trim() } : {}),
     ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+    documents: documentKinds.value.flatMap((asked) => documents[asked.kind] ?? []),
     termsAccepted: form.termsAccepted,
     marketingConsent: form.marketingConsent,
   }
@@ -95,6 +120,7 @@ const FIELD_IDS: Record<ApplicationField, string> = {
   legalName: 'legalName', tradingName: 'tradingName', businessType: 'businessType', industry: 'industry', website: 'website', taxId: 'taxId',
   addressLine1: 'address-line1', city: 'address-city', postalCode: 'address-postalCode', country: 'address-country',
   terms: 'terms',
+  'resale-certificate': 'doc-resale-certificate', 'business-licence': 'doc-business-licence',
 }
 
 const attempted = ref(false)
@@ -110,6 +136,11 @@ const errors = computed<Record<string, string>>(() => {
   return found
 })
 const errorFor = (id: string): string | null => (attempted.value ? errors.value[id] ?? null : null)
+/** A document's error: a file that cannot be sent says so as soon as it is chosen; a missing one once the form was tried. */
+const documentError = (kind: TradeDocumentKind): string | null => {
+  const document = documents[kind]
+  return errorFor(`doc-${kind}`) ?? (document ? documentProblem(document) : null)
+}
 /** The id of a field's error line, for `aria-describedby`, while it has one. */
 const errorId = (id: string): string | undefined => (errorFor(id) ? `sf-ta-${id}-err` : undefined)
 const required = (field: OptionalTradeField): boolean => settings.value.requiredFields.includes(field)
@@ -129,10 +160,22 @@ const blocked = computed(() => (signedIn.value
 /** Why the store did not take it (the email already has an application, say). */
 const problem = ref('')
 /** Set once it is sent: the confirmation takes the form's place. */
-const sent = ref<{ business: string; email: string } | null>(null)
+const sent = ref<{ business: string; email: string; number: string; id: string } | null>(null)
 const root = ref<HTMLElement | null>(null)
 const alertLine = ref<HTMLElement | null>(null)
 const sentTitle = ref<HTMLElement | null>(null)
+
+const verifying = ref(false)
+const code = ref('')
+const codeInput = ref<HTMLInputElement>()
+const invalidCode = ref(false)
+const submitting = ref(false)
+function editDetails() {
+  verifying.value = false
+  invalidCode.value = false
+  code.value = ''
+}
+watch([signedIn, channelId, () => form.applicant.email], editDetails)
 
 async function send(): Promise<void> {
   attempted.value = true
@@ -141,7 +184,54 @@ async function send(): Promise<void> {
     await nextTick()
     return void root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }
-  const result = tradeAccounts.submit(channelId.value, input())
+  verifying.value = true
+  await nextTick()
+  codeInput.value?.focus()
+}
+
+// The same route serves all three form stops. Exercise the real validation
+// without submitting a sample application or accepting terms outside the replay.
+const replay = useTradeReplay()
+watch(() => replay.reviewStage, async stage => {
+  if (!sample || sample.channelId !== channelId.value) return
+  if (!replay.draft) {
+    if (!stage) {
+      editDetails()
+      sent.value = null
+      attempted.value = false
+      Object.assign(form, blankForm())
+      for (const kind of Object.keys(documents)) delete documents[kind as TradeDocumentKind]
+    }
+    return
+  }
+  editDetails()
+  sent.value = null
+  attempted.value = false
+  form.termsAccepted = stage === 'verify'
+  await nextTick()
+  if (stage !== replay.reviewStage) return
+  if (stage === 'validation' || stage === 'verify') await send()
+  else root.value?.scrollIntoView()
+}, { immediate: true, flush: 'post' })
+
+async function confirmEmail() {
+  if (submitting.value || !verifying.value || sent.value) return
+  invalidCode.value = !/^\d{6}$/.test(code.value)
+  if (invalidCode.value) {
+    codeInput.value?.focus()
+    return
+  }
+  submitting.value = true
+  const id = channelId.value
+  const submit = () => {
+    if (!verifying.value || id !== channelId.value) return
+    return tradeAccounts.submitVerified(id, input(), code.value)
+  }
+  const result = await (navigator.locks
+    ? navigator.locks.request('trade-apply-' + id, submit)
+    : Promise.resolve(submit())).finally(() => { submitting.value = false })
+  if (!result) return
+  editDetails()
   if (!result.ok) {
     problem.value = result.message
     await nextTick()
@@ -150,7 +240,7 @@ async function send(): Promise<void> {
   const application = result.application
   // As a checkout does for whoever just paid: the account page then shows the application without asking who they are.
   shopper.signIn(channelId.value, application.applicant.email)
-  sent.value = { business: businessName(application), email: application.applicant.email }
+  sent.value = { business: businessName(application), email: application.applicant.email, number: applicationNumber(application), id: application.id }
   await nextTick()
   sentTitle.value?.focus()
 }
@@ -162,8 +252,13 @@ async function send(): Promise<void> {
     <section v-if="sent" class="sf-ta__state" aria-labelledby="sf-ta-sent">
       <h1 id="sf-ta-sent" ref="sentTitle" class="sf-page-title" tabindex="-1">Application sent</h1>
       <p>
-        Thank you. We have the trade account application for <strong>{{ sent.business }}</strong> and will review it.
-        You are signed in as {{ sent.email }}, and your account page shows where it stands.
+        Thank you. We have the trade account application for <strong>{{ sent.business }}</strong>.
+        Its number is <strong>{{ sent.number }}</strong>.
+      </p>
+      <p>
+        We review applications within {{ settings.reviewDays }} working {{ settings.reviewDays === 1 ? 'day' : 'days' }}.
+        <StorefrontAnchor :href="`/trade/applications/${sent.id}`">The application’s page</StorefrontAnchor>
+        always shows where it stands: keep its link. You are signed in as {{ sent.email }}, and your account page shows it too.
       </p>
       <StorefrontAnchor href="/account" class="sf-button">Go to your account</StorefrontAnchor>
     </section>
@@ -183,13 +278,29 @@ async function send(): Promise<void> {
       <StorefrontAnchor href="/account" class="sf-button">Go to your account</StorefrontAnchor>
     </section>
 
+    <section v-else-if="verifying" class="sf-ta__state">
+      <h1 class="sf-page-title">Verify your email</h1>
+      <p>Confirm <strong>{{ form.applicant.email }}</strong> before sending your application to {{ storeName }}.</p>
+      <form class="sf-ta__verify" @submit.prevent="confirmEmail" novalidate>
+        <div class="sf-field">
+          <label for="trade-code">Verification code</label>
+          <input id="trade-code" ref="codeInput" v-model.trim="code" class="sf-input" inputmode="numeric"
+            autocomplete="one-time-code" :aria-invalid="invalidCode" aria-describedby="code-help" @input="invalidCode = false">
+          <span id="code-help" class="sf-muted">Demo only. Enter any six digits. No email is sent.</span>
+          <span v-if="invalidCode" role="alert" class="sf-field__error">Enter exactly six digits.</span>
+        </div>
+        <button class="sf-button" :disabled="submitting" type="submit">Verify and submit</button>
+        <button class="sf-ta__link" type="button" :disabled="submitting" @click="editDetails">Edit application</button>
+      </form>
+    </section>
+
     <!-- ── The form ─────────────────────────────────────────────── -->
     <template v-else>
       <div class="sf-ta__head">
         <h1 class="sf-page-title">Apply for a trade account</h1>
         <p class="sf-muted">
           For businesses that buy from {{ storeName }}. Tell us about yours and we’ll review it.
-          There is no password to choose: you sign in with a code sent to your email.
+          You’ll confirm your email before the store receives your application.
         </p>
       </div>
 
@@ -218,7 +329,7 @@ async function send(): Promise<void> {
                 class="sf-input"
                 type="email"
                 autocomplete="email"
-                :readonly="!!signedIn"
+                :readonly="!!signedIn || sample?.channelId === channelId"
                 :aria-invalid="!!errorFor('email')"
                 :aria-describedby="errorId('email') ?? (signedIn ? 'sf-ta-email-note' : undefined)"
               >
@@ -273,7 +384,7 @@ async function send(): Promise<void> {
               <span v-if="errorFor('industry')" id="sf-ta-industry-err" class="sf-field__error">{{ errorFor('industry') }}</span>
             </div>
             <div class="sf-field">
-              <label for="sf-ta-taxId">Tax ID{{ optional('taxId') }}</label>
+              <label for="sf-ta-taxId">{{ taxIdLabel(form.address.country) }}{{ optional('taxId') }}</label>
               <input id="sf-ta-taxId" v-model="form.business.taxId" class="sf-input" autocomplete="off" :aria-invalid="!!errorFor('taxId')" :aria-describedby="errorId('taxId')">
               <span v-if="errorFor('taxId')" id="sf-ta-taxId-err" class="sf-field__error">{{ errorFor('taxId') }}</span>
             </div>
@@ -360,6 +471,23 @@ async function send(): Promise<void> {
           </template>
         </section>
 
+        <section v-if="documentKinds.length" class="sf-ta__section" aria-labelledby="sf-ta-documents">
+          <h2 id="sf-ta-documents" class="sf-ta__section-title">Documents</h2>
+          <p class="sf-muted sf-ta__lead">We check these before we approve a trade account. Only {{ storeName }}’s team sees them.</p>
+          <StorefrontFileField
+            v-for="asked in documentKinds"
+            :id="`sf-ta-doc-${asked.kind}`"
+            :key="asked.kind"
+            :label="`${asked.label}${asked.required ? '' : ' (optional)'}`"
+            :chosen="chosenDocument(asked.kind)"
+            :accept="DOCUMENT_ACCEPT"
+            hint="A PDF, JPG or PNG of 10 MB or less."
+            :error="documentError(asked.kind)"
+            @pick="(file: File) => pickDocument(asked.kind, file)"
+            @remove="removeDocument(asked.kind)"
+          />
+        </section>
+
         <section class="sf-ta__section" aria-labelledby="sf-ta-more">
           <h2 id="sf-ta-more" class="sf-ta__section-title">Anything else</h2>
           <div class="sf-field">
@@ -400,6 +528,8 @@ async function send(): Promise<void> {
 /* P4-8 — out of system on purpose: see StorefrontLayout.vue. A form in the store's
    own controls (storefront-controls.css), laid out like the checkout's: sections
    under headings in the theme's heading type, fields two to a row. */
+.sf-ta__verify { display:grid; gap:var(--mp-space-20); max-width:420px; margin:var(--mp-space-24) auto; text-align:start }
+.sf-ta__verify input { letter-spacing:.2em }
 .sf-ta {
   max-width: 720px;
   margin: 0 auto;
@@ -496,6 +626,16 @@ async function send(): Promise<void> {
   padding: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+.sf-ta__lead {
+  margin: 0;
+  font-size: 14px;
+}
+
+.sf-ta__state a:not(.sf-button) {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .sf-ta__hint {

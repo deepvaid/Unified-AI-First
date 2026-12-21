@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // SMS Campaign Compliance — live /accounts/:accountId/settings/sms-compliance-settings
 // (docs/current-app/specs/settings-sms-campaign-compliance.md). A two-column form with blank values;
-// Organization Name and Company Information Link show as required from the start, as live, and the
-// link's message with them. Upload Logo opens nothing. Save Changes stays off until something changes.
+// Organization Name and Company Information Link are required, and say so once left empty (live paints
+// them red before anyone types). Upload Logo opens nothing. Save Changes stays off until something changes.
 // The form and Save Changes sit in one card, as the target app's settings forms do.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -30,11 +30,11 @@ const save = () => {
   >
     <v-card flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-6">
       <MpFormGrid :cols="2">
-        <v-text-field v-model="form.org" label="Organization Name" :error="!form.org" />
+        <v-text-field v-model="form.org" label="Organization Name *" :rules="[(v: string) => !!v || 'Organization name is required.']" />
         <v-text-field
           v-model="form.link"
-          label="Company Information Link"
-          :error-messages="form.link ? [] : ['Company information link is required.']"
+          label="Company Information Link *"
+          :rules="[(v: string) => !!v || 'Company information link is required.']"
         />
         <v-text-field v-model="form.phone" label="Phone Number" />
         <v-text-field v-model="form.email" label="Email" />

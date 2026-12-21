@@ -506,13 +506,15 @@ writes nothing and keeps following its seed.
 | `merchandise.v1` | [useSalesChannels.ts](../../src/stores/useSalesChannels.ts) | The Merchandise Cloud connection (`connectedAt`). | Kept | Back as seeded |
 | `chatbot.v3` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings and whether it is on. | Settings replaced, on/off kept | Back as seeded |
 | `conversations.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
+| `trade-companies.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Locations, users, admin appointments, activity, credit terms and invoices for this store. |
 | `plans.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans, with their delivery options, their renewal rules (a product that renews as another, such as a starter kit as refills) and the orders a shopper takes before they can cancel. | The theme's come in, the store's own are paused | Back as seeded |
 | `subscriptions.v3` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold, each with the renewal step and minimum it was bought with, deliveries skipped ahead, and why a renewal failed. | Kept | Back as seeded |
 | `subscription-settings.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | What the store lets subscribers do themselves: skip, pause (and for how many deliveries), change plan or quantity, the cutoff before a charge, the cancel reasons. Starts as the defaults. | Back to the defaults | Back to the defaults |
 | `price-lists.v1` | [useProductExtras.ts](../../src/stores/useProductExtras.ts) | The store's price lists (Products › Price lists): the ones the theme seeds, which name the store by id, and any made for its sales channel by name. Other channels' price lists are not kept. | Replaced | Replaced |
 | `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, who can see prices and order (`access`; settings saved without it read as everyone), default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
-| `trade-applications.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them. | Kept | Back as seeded |
+| `trade-applications.v2` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them, the name, type and size of each document sent (never the file), and the company an approval put the buyer in. Companies are read from these, so they have no slot of their own. Applications saved as `v1` are not read again. | Kept | Back as seeded |
 | `launch.v1` | [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts) | A created store's launch steps marked done by hand: `["shipping", "taxes"]`. | Kept | Removed |
+| `checkout.v1` | [useCheckoutSettings.ts](../../src/stores/useCheckoutSettings.ts) | The checkout builder's settings: what shoppers get (`published`), the merchant's unpublished `draft`, and `publishedAt`. Absent: the usual checkout. | Kept | Removed |
 
 Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
 blog settings ([useStoreContent.ts](../../src/stores/useStoreContent.ts)), menus
@@ -526,7 +528,7 @@ store runs, so edits to them last for the tab only.
 |---|---|---|
 | `mp.vitaheal-demo.emails.v1` | [useCampaigns.ts](../../src/stores/useCampaigns.ts) | Every store's campaign announcement emails, in one slot (the key it always had). Each email names its store (`storeChannelId`), so a restore removes only that store's emails. |
 | `mp.store-builder.created-stores.v1` | [createdStores.ts](../../src/storefront/createdStores.ts) | `{ stores, retired }`: the stores made with Create sales channel, as made, and the id and slot of each one deleted, which are never used again (what the app keeps by store id, such as Maropay sessions and orders, stays with the deleted store). |
-| `mp.maropay.v1:<accountId>` | [useMaropay.ts](../../src/stores/useMaropay.ts) | Payments and checkout sessions. Orders placed on a storefront are rebuilt from it after a reload, so they outlive Apply, Restore and Delete store. |
+| `mp.maropay.v2:<accountId>` | [useMaropay.ts](../../src/stores/useMaropay.ts) | Payments and checkout sessions. Orders placed on a storefront are rebuilt from it after a reload, so they survive Apply and Delete store. Restore removes only the selected store’s B2B checkouts and related payments. |
 
 ### Per tab, in sessionStorage
 
@@ -627,7 +629,10 @@ record, reseeds every part, then puts back what only a restore touches (`restore
 - the subscribers and the trade account applications as seeded;
 - the store's campaign announcement emails removed.
 
-The cart is emptied and the vehicle forgotten. Orders stay. Every key the store kept is gone
+The cart is emptied and the vehicle forgotten. Retail orders stay, even when a shopper has
+also placed a trade order. B2B companies, users, terms, orders and invoices return to their
+starting state. The payment journal keeps other stores and the shared order counter. A
+store-specific reset event also clears converted trade drafts in open tabs. Every store-specific key is gone
 afterwards, apart from the shared emails key, which keeps the other stores' emails. On Vitaheal
 the `installed` record is written again at once, to record seed 4.
 

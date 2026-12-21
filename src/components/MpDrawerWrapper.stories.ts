@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
+import { expect, fireEvent, waitFor, within } from 'storybook/test'
 import MpDrawerWrapper from './MpDrawerWrapper.vue'
 import MpFormGrid from './MpFormGrid.vue'
 import MpFormSection from './MpFormSection.vue'
@@ -87,7 +88,8 @@ short-body variant of this component with two conventions:
 ### A11y
 - **Provides:** \`role="dialog"\` + \`aria-modal="true"\` with \`aria-labelledby\` wired to the
   title; focus moves into the panel on open and back to the trigger on close; Tab/Shift+Tab are
-  trapped inside the panel; Escape closes; the close icon button has \`aria-label="Close"\`; the
+  trapped inside the panel. Escape closes an expanded picker first, then the drawer.
+  The close icon button has \`aria-label="Close"\`. The
   scrim blocks interaction with the page behind.
 - **Consumer must:** label every form field (Vuetify \`label\` props), and keep the trigger
   element mounted while the drawer is open so focus can return to it.
@@ -166,6 +168,36 @@ export const Default: Story = {
       </div>
     `,
   }),
+}
+
+/** Escape dismisses the open list before it dismisses the drawer. */
+export const PickerEscape: Story = {
+  parameters: overlayDocs(),
+  render: () => ({
+    components,
+    setup: () => ({ open: ref(false) }),
+    template: `
+      <div>
+        <v-btn variant="outlined" :aria-expanded="open" @click="open = true">Choose products</v-btn>
+        <MpDrawerWrapper v-model="open" title="Choose products">
+          <v-autocomplete label="Products or SKUs" multiple :items="['Leather tote', 'Crew tee']" />
+        </MpDrawerWrapper>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Choose products' })
+    await fireEvent.click(trigger)
+    const picker = await within(canvasElement.ownerDocument.body).findByRole('combobox', { name: 'Products or SKUs' })
+    picker.focus()
+    await fireEvent.keyDown(picker, { key: 'ArrowDown' })
+    await waitFor(() => expect(picker).toHaveAttribute('aria-expanded', 'true'))
+    await fireEvent.keyDown(picker, { key: 'Escape' })
+    await waitFor(() => expect(picker).toHaveAttribute('aria-expanded', 'false'))
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    await fireEvent.keyDown(picker, { key: 'Escape' })
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'))
+  },
 }
 
 // ── Template: Variants · Sizes · States ──────────────────────────────────────

@@ -50,7 +50,7 @@ const IN_STORE_SALE = 100
 
 /**
  * The twelve months up to and including the one before `today`'s, oldest first, for a report that
- * looks further back than the 60 days of orders the app holds. A month is the business's usual
+ * looks further back than the year of orders the app holds. A month is the business's usual
  * revenue, shaped by the season and a little smaller the further back it is (the shop is growing).
  */
 export function monthlyTotals(today: Date, months = 12): MonthTotal[] {

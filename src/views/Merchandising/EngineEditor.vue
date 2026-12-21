@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
@@ -27,20 +28,20 @@ import {
   ENGINE_PAGE_DESCRIPTIONS,
   ENGINE_PAGE_ICONS,
   ENGINE_FALLBACK_OPTIONS,
-  MERCH_FIELD_OPTIONS,
   type EnginePage,
   type EngineType,
   type MerchCondition,
 } from '@/stores/useMerchandising'
 
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 const copilot = useCopilotStore()
 
 // Channel-scoped routes — this editor only mounts inside the merchandising shell.
-const listRoute = computed(() => ({ name: 'MerchandisingChannelRecommendations', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelRecommendations')))
 
 /* ── Mode ─────────────────────────────────────────────────────── */
 const engineId = computed(() => String(route.params.engineId))
@@ -126,11 +127,15 @@ const editingId = ref<string | null>(null)
 const conditionDraft = ref<{ action: 'include' | 'exclude'; field: string; values: string[] }>({
   action: 'include', field: '', values: [],
 })
-const fieldOptions = Object.keys(MERCH_FIELD_OPTIONS)
-const valueOptions = computed(() => MERCH_FIELD_OPTIONS[conditionDraft.value.field] ?? [])
+// The fields and their values are the store's own (src/merchandising/ruleFields.ts).
+const fieldOptions = computed(() => Object.keys(store.ruleFields))
+const valueOptions = computed(() => store.ruleFields[conditionDraft.value.field] ?? [])
 const conditionValid = computed(() => !!conditionDraft.value.field && conditionDraft.value.values.length > 0)
 
-watch(() => conditionDraft.value.field, () => { conditionDraft.value.values = [] })
+// Another field has other values. (A watcher on the field also emptied a condition opened for editing.)
+function onFieldChange() {
+  conditionDraft.value.values = []
+}
 
 function startAddCondition() {
   editingId.value = 'new'
@@ -213,7 +218,7 @@ function save() {
     savedSnapshot.value = JSON.stringify(draft.value)
     allowNextLeave()
     toast.success('Engine saved')
-    router.replace({ name: 'MerchandisingChannelEngineEdit', params: { accountId: route.params.accountId, channelId: route.params.channelId, engineId: created.id } })
+    router.replace(links.to('MerchandisingChannelEngineEdit', { engineId: created.id }))
     return
   }
   store.saveEngine({ id: engineId.value, ...payload })
@@ -418,6 +423,7 @@ function performDelete() {
             <v-select
               v-model="conditionDraft.field"
               :items="fieldOptions"
+              @update:model-value="onFieldChange"
               label="Field *"
             />
             <v-select

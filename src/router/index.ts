@@ -25,7 +25,6 @@ declare module 'vue-router' {
     storeEditor?: boolean
     merchandisingShell?: boolean
     merchScope?: 'search' | 'collections'
-    reportKind?: 'snapshot' | 'search' | 'collections' | 'recommendations'
     requires?: SubscriptionKey
     /** Passes when the account holds ANY of these — for surfaces shared by more than one cloud. */
     requiresAny?: SubscriptionKey[]
@@ -98,6 +97,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/segments', name: 'Segments', component: () => import('@/views/Contacts/Segments.vue') },
   { path: '/accounts/:accountId/segments/types', name: 'SegmentBuilderChooser', component: () => import('@/views/Contacts/SegmentBuilderChooser.vue') },
   { path: '/accounts/:accountId/segments/next-gen', name: 'CreateSegmentNextGen', component: () => import('@/views/Contacts/CreateSegmentNextGen.vue'), meta: { builderShell: true } },
+  { path: '/accounts/:accountId/segments/:segmentId(\\d+)/edit', name: 'EditSegment', component: () => import('@/views/Contacts/CreateSegmentNextGen.vue'), meta: { builderShell: true } },
   { path: '/accounts/:accountId/contact_fields', name: 'ContactFields', component: () => import('@/views/Contacts/ContactFields.vue') },
   { path: '/accounts/:accountId/tags', name: 'ContactTags', component: () => import('@/views/Contacts/ContactTags.vue') },
   { path: '/accounts/:accountId/relational_tables', name: 'RelationalTables', component: () => import('@/views/Contacts/RelationalTables.vue') },
@@ -107,6 +107,9 @@ const routes: RouteRecordRaw[] = [
   // Trade account applications businesses send from a store's storefront: the queue, and one application.
   { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/b2b/invoices', name: 'TradeInvoices', component: () => import('@/views/Commerce/TradeInvoices.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/companies', name: 'Companies', component: () => import('@/views/Contacts/Companies.vue'), meta: commerceGate },
+  { path: '/accounts/:accountId/companies/:id', name: 'CompanyDetail', component: () => import('@/views/Contacts/CompanyDetail.vue'), meta: commerceGate },
 
   // Commerce Cloud landing (shown when active account is not subscribed to commerce)
   { path: '/accounts/:accountId/commerce-cloud', name: 'CommerceCloudLanding', component: () => import('@/views/Commerce/CommerceCloudLanding.vue') },
@@ -179,11 +182,13 @@ const routes: RouteRecordRaw[] = [
       { path: '', name: 'MerchandisingChannelOverview', component: () => import('@/views/Merchandising/MerchandisingChannelOverview.vue') },
       // Search tools (Findify parity, A12)
       { path: 'search/preview', name: 'MerchandisingChannelSearchPreview', component: () => import('@/views/Merchandising/SearchPreview.vue') },
-      { path: 'search/pinning', name: 'MerchandisingChannelSearchPinning', component: () => import('@/views/Merchandising/SearchPinning.vue') },
+      // Pinning, rules and promo cards are the tabs of one page; their old addresses open the tab.
+      { path: 'search/default-merchandising', name: 'MerchandisingChannelSearchDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue'), meta: { merchScope: 'search' } },
+      { path: 'search/pinning', name: 'MerchandisingChannelSearchPinning', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'pinning' } }) },
       { path: 'search/pinning/:pinId', name: 'MerchandisingChannelSearchPinEdit', component: () => import('@/views/Merchandising/SearchPinningEditor.vue') },
-      { path: 'search/rules', name: 'MerchandisingChannelSearchRules', component: () => import('@/views/Merchandising/SearchRules.vue') },
+      { path: 'search/rules', name: 'MerchandisingChannelSearchRules', redirect: to => ({ name: 'MerchandisingChannelSearchDefaults', params: to.params, query: { tab: 'rules' } }) },
+      // Promo cards are a tab of Default merchandising and keep their own page and menu item too.
       { path: 'search/promo-cards', name: 'MerchandisingChannelSearchPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'search' } },
-      { path: 'search/banners', name: 'MerchandisingChannelSearchBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'search' } },
       { path: 'search/blacklisting', name: 'MerchandisingChannelBlacklisting', component: () => import('@/views/Merchandising/SearchBlacklisting.vue') },
       { path: 'search/synonyms', name: 'MerchandisingChannelSynonyms', component: () => import('@/views/Merchandising/Synonyms.vue') },
       { path: 'search/redirects', name: 'MerchandisingChannelRedirects', component: () => import('@/views/Merchandising/PageRedirects.vue') },
@@ -191,24 +196,28 @@ const routes: RouteRecordRaw[] = [
       // Smart Collections
       { path: 'smart-collections/collections', name: 'MerchandisingChannelCollections', component: () => import('@/views/Merchandising/Collections.vue') },
       { path: 'smart-collections/collections/:collectionId', name: 'MerchandisingChannelCollectionEdit', component: () => import('@/views/Merchandising/CollectionEditor.vue') },
-      { path: 'smart-collections/default-merchandising', name: 'MerchandisingChannelDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue') },
+      { path: 'smart-collections/default-merchandising', name: 'MerchandisingChannelDefaults', component: () => import('@/views/Merchandising/DefaultMerchandising.vue'), meta: { merchScope: 'collections' } },
       { path: 'smart-collections/default-merchandising/pinning/:ruleId', name: 'MerchandisingChannelPinning', component: () => import('@/views/Merchandising/PinningEditor.vue') },
       { path: 'smart-collections/default-merchandising/rules/:ruleId', name: 'MerchandisingChannelRuleEdit', component: () => import('@/views/Merchandising/RuleEditor.vue') },
       { path: 'smart-collections/promo-cards', name: 'MerchandisingChannelCollectionPromos', component: () => import('@/views/Merchandising/MerchPromoCards.vue'), meta: { merchScope: 'collections' } },
-      { path: 'smart-collections/banners', name: 'MerchandisingChannelCollectionBanners', component: () => import('@/views/Merchandising/MerchBanners.vue'), meta: { merchScope: 'collections' } },
+      { path: 'smart-collections/campaigns', name: 'MerchandisingChannelCampaigns', component: () => import('@/views/Merchandising/CollectionCampaigns.vue') },
+      { path: 'smart-collections/campaigns/:campaignId', name: 'MerchandisingChannelCampaignEdit', component: () => import('@/views/Merchandising/CollectionCampaignEditor.vue') },
       // Recommendations
       { path: 'recommendations/:engineId', name: 'MerchandisingChannelEngineEdit', component: () => import('@/views/Merchandising/EngineEditor.vue'), meta: { wizardFlush: true } },
       { path: 'recommendations', name: 'MerchandisingChannelRecommendations', component: () => import('@/views/Merchandising/RecommendationEngines.vue') },
-      // Analytics (one shared view, four reports)
-      { path: 'analytics', name: 'MerchandisingChannelAnalytics', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'snapshot' } },
-      { path: 'analytics/search', name: 'MerchandisingChannelAnalyticsSearch', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'search' } },
-      { path: 'analytics/collections', name: 'MerchandisingChannelAnalyticsCollections', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'collections' } },
-      { path: 'analytics/recommendations', name: 'MerchandisingChannelAnalyticsRecommendations', component: () => import('@/views/Merchandising/MerchandisingAnalytics.vue'), meta: { reportKind: 'recommendations' } },
+      // The reports are tabs of the Overview; the old Analytics addresses open the tab.
+      { path: 'analytics', name: 'MerchandisingChannelAnalytics', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params }) },
+      { path: 'analytics/search', name: 'MerchandisingChannelAnalyticsSearch', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'search' } }) },
+      { path: 'analytics/collections', name: 'MerchandisingChannelAnalyticsCollections', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'collections' } }) },
+      { path: 'analytics/recommendations', name: 'MerchandisingChannelAnalyticsRecommendations', redirect: to => ({ name: 'MerchandisingChannelOverview', params: to.params, query: { tab: 'recommendations' } }) },
       // Settings
+      { path: 'setup/data-preview', name: 'MerchandisingChannelDataPreview', component: () => import('@/views/Merchandising/MerchDataPreview.vue') },
       { path: 'setup', name: 'MerchandisingChannelSetup', component: () => import('@/views/Merchandising/MerchandisingChannelSetup.vue') },
       { path: 'setup/product-sync', name: 'MerchandisingChannelProductSync', component: () => import('@/views/Merchandising/MerchProductSync.vue') },
       { path: 'setup/integrations', name: 'MerchandisingChannelIntegrations', component: () => import('@/views/Merchandising/MerchIntegrationsPage.vue') },
       { path: 'setup/fields', name: 'MerchandisingChannelFields', component: () => import('@/views/Merchandising/FieldTransformations.vue') },
+      { path: 'setup/filters', name: 'MerchandisingChannelFilters', component: () => import('@/views/Merchandising/MerchFilters.vue') },
+      { path: 'setup/colour-mapping', name: 'MerchandisingChannelColorMapping', component: () => import('@/views/Merchandising/MerchColorMapping.vue') },
       { path: ':pathMatch(.*)*', redirect: { name: 'MerchandisingChannelOverview' } },
     ],
   },
@@ -268,6 +277,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/sales_channels/:channelId/locations/:locationId', name: 'SalesChannelLocationDetail', component: () => import('@/views/SalesChannels/SalesChannelLocationDetail.vue'), meta: sharedCommerceGate },
   { path: '/accounts/:accountId/sales_channels/:channelId/theme', name: 'StoreThemeBuilder', component: () => import('@/views/SalesChannels/StoreThemeBuilder.vue'), meta: { ...commerceGate, builderShell: true } },
   { path: '/accounts/:accountId/sales_channels/:channelId/theme/code', name: 'StoreThemeCode', component: () => import('@/views/SalesChannels/StoreThemeCode.vue'), meta: { ...commerceGate, builderShell: true } },
+  // The store's checkout builder (UAT's /stores/:id/checkout-builder): layers, a live preview of the checkout, Publish.
+  { path: '/accounts/:accountId/sales_channels/:channelId/checkout-builder', name: 'StoreCheckoutBuilder', component: () => import('@/views/SalesChannels/StoreCheckoutBuilder.vue'), meta: { ...commerceGate, builderShell: true } },
   // Store editor shell (UAT parity A06b): StoreEditorLayout adds a per-store section
   // rail around the hub + section pages. URLs/route names unchanged; fullPage theme
   // routes and POS-oriented locations routes stay standalone above.
@@ -318,12 +329,15 @@ const routes: RouteRecordRaw[] = [
       // The products the shopper saved with a heart, on a store whose theme has a wishlist (Lumos); the store's 404 elsewhere.
       { path: 'wishlist', name: 'StorefrontWishlist', component: () => import('@/views/Storefront/StorefrontWishlist.vue') },
       // The shopper's own page: sign in (mocked), then their subscriptions (on a store that sells them) and orders.
+      { path: 'account/company', name: 'StorefrontCompany', component: () => import('@/views/Storefront/StorefrontCompany.vue') },
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".
       { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },
       // A store's trade accounts: the application a business sends (only while the store takes them), and an approved
       // trade buyer's order on one page. Anyone else is told what each is for.
       { path: 'trade/apply', name: 'StorefrontTradeApply', component: () => import('@/views/Storefront/StorefrontTradeApply.vue') },
+      // One application's own page: the link an applicant keeps to see where it stands.
+      { path: 'trade/applications/:id', name: 'StorefrontTradeApplication', component: () => import('@/views/Storefront/StorefrontTradeApplication.vue') },
       { path: 'quick-order', name: 'StorefrontQuickOrder', component: () => import('@/views/Storefront/StorefrontQuickOrder.vue') },
       // Takes the payment through the store's Maropay setup; query: buy/qty/variant (express buy-now), express, session.
       { path: 'checkout', name: 'StorefrontCheckout', component: () => import('@/views/Storefront/StorefrontCheckout.vue'), meta: { minimalChrome: true } },
@@ -606,8 +620,13 @@ router.beforeEach((to) => {
 })
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
-router.afterEach((to) => {
-  setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+// A replica screen's route name is its address (`cur:…`): its fallback is its menu title.
+// A change of query alone (a tab, a selected ticket) keeps the title the page's heading set.
+router.afterEach((to, from) => {
+  if (to.path !== from.path) {
+    if (to.meta.current) setPageTitle(to.meta.current.title)
+    else setPageTitle(typeof to.name === 'string' ? titleFromRouteName(to.name) : undefined)
+  }
   // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
   if (!to.meta.fullPage) markDashboardTipSeen()
 })

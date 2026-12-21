@@ -11,6 +11,7 @@ import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import { cur } from '../../../../../paths'
+import { CONTENTS as templateContents } from '../../new/template/data'
 import {
   CONTENTS, LANGUAGES, LISTS, NONE, SETTINGS, WEB_STORES,
   apiRequests, cloneValues, type JourneyStep, type StepValues,
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 }>()
 
 const type = computed(() => props.step?.type ?? '')
+const emailContents = [...new Set([...CONTENTS, ...templateContents])]
 const form = computed(() => SETTINGS[type.value])
 const tabs = computed(() => form.value?.tabs?.map((label) => ({ label, key: label })) ?? [])
 const requests = computed(() => (props.step ? apiRequests(props.accountId, props.journeyId, props.step.id) : []))
@@ -104,7 +106,7 @@ function save() {
         <v-text-field v-model="draft.replyTo" label="Reply to" />
         <v-select :model-value="one('brand')" @update:model-value="draft.brand = $event ?? ''" :items="NONE" label="Brand" />
         <div class="mp-form-grid__trailing">
-          <v-select :model-value="one('content')" @update:model-value="draft.content = $event ?? ''" :items="CONTENTS" label="Content" />
+          <v-select :model-value="one('content')" @update:model-value="draft.content = $event ?? ''" :items="emailContents" label="Content" />
           <v-btn icon="eye" variant="text" aria-label="Preview content" />
         </div>
         <v-checkbox v-model="draft.previewLink" label="Preview link" />
@@ -178,14 +180,16 @@ function save() {
 
     <p v-else class="cur-settings__text">This step's settings were not captured from the live app.</p>
 
-    <template v-if="type !== 'End'" #footerStart>
-      <v-btn color="primary" variant="flat" :disabled="type === 'Send Email' && !changed" @click="save">Save</v-btn>
-      <v-btn variant="outlined" @click="emit('detach')">Detach</v-btn>
-      <v-btn variant="outlined" @click="emit('remove')">Remove</v-btn>
-      <v-btn v-if="type === 'Send Email'" variant="outlined">Send Test</v-btn>
-    </template>
-    <template v-if="type === 'Send Email'" #footer>
-      <v-btn variant="outlined">Report</v-btn>
+    <template v-if="type !== 'End'" #footer>
+      <div class="d-flex flex-wrap ga-2 w-100">
+        <v-btn color="primary" variant="flat" :disabled="type === 'Send Email' && !changed" @click="save">Save</v-btn>
+        <v-btn variant="outlined" @click="emit('detach')">Detach</v-btn>
+        <v-btn variant="outlined" @click="emit('remove')">Remove</v-btn>
+        <template v-if="type === 'Send Email'">
+          <v-btn variant="outlined" disabled>Send Test</v-btn>
+          <v-btn variant="outlined" class="ms-auto" disabled>Report</v-btn>
+        </template>
+      </div>
     </template>
   </MpDialog>
 </template>

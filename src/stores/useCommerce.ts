@@ -1,5 +1,8 @@
+import { stockLedger } from './stockLedger'
+import { stockStatus } from '@/commerce/stocktake'
+export type { InventoryItem } from '@/commerce/stocktake'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
@@ -13,7 +16,7 @@ import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel }
 import { slotAt } from '@/storefront/demoStorage'
 import type { CheckoutCustomer, MaropayProvider, OrderPaymentStatusLabel } from '@/maropay/model'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import { currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
+import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
@@ -26,14 +29,15 @@ import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { webOrderFacts } from '@/business/orders'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
+import { BUSINESS } from '@/business/profile'
 import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
 import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 
 /**
  * Ticket customers (useTickets seed) who are also shoppers. Indexes into the 60
  * generated web orders, picked for the states their tickets talk about:
- * #10000 still cancellable, #10018 refunded, #10026 shipped with tracking,
- * #10021 completed with a return requested. Sofia, Liam and Emma are already
+ * order id 1 still cancellable, 19 refunded, 27 shipped with tracking,
+ * 22 completed with a return requested. Sofia, Liam and Emma are already
  * shoppers here, so their tickets match by email without an entry.
  */
 const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] = [
@@ -46,18 +50,11 @@ const SERVICE_DESK_CUSTOMERS: { index: number; name: string; email: string }[] =
 const cities = ['San Francisco, CA', 'New York, NY', 'Austin, TX', 'Chicago, IL', 'Seattle, WA', 'Miami, FL', 'Boston, MA', 'Denver, CO', 'Los Angeles, CA', 'Phoenix, AZ']
 const paymentMethods = ['Visa •••• 4242', 'Mastercard •••• 8888', 'Amex •••• 1234', 'PayPal', 'Shop Pay', 'Apple Pay']
 
-/** In-store order ids start here: the web orders of 60 days run to about 4,100. (Checkout's own start at 900,000.) */
+/** In-store order ids start here: yearly web order IDs stay below this range. (Checkout's own start at 900,000.) */
 const POS_ORDER_ID_BASE = 100_000
 
 /** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
 const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
-
-/**
- * Canonical stocking locations. Ids match useRetail's location seed so stores
- * and warehouses share one keyspace — the same place, however it is reached.
- */
-const STOCK_LOCATION_IDS = ['loc-warehouse-fl', 'loc-node-ca', 'loc-hub-tx']
-const STORE_LOCATION_IDS = ['loc-bondi', 'loc-chadstone', 'loc-auckland', 'loc-soho']
 
 export type ProductType = 'product' | 'kit'
 export type PublishStatus = 'Draft' | 'Published'
@@ -259,20 +256,6 @@ export interface ProductDraftInput {
   purchaseOption?: PurchaseOptionSetting
   /** Kept off the storefront (a refill only renewals send). Absent: unchanged. */
   hiddenFromStorefront?: boolean
-}
-
-export interface InventoryItem {
-  id: number
-  name: string
-  sku: string
-  /** Total on hand across every location — the sum of stockByLocation. */
-  inventory: number
-  incoming: number
-  /** Primary stocking location id (canonical `loc-*` id). */
-  locationId: string
-  /** On-hand per location id; stores and warehouses share one keyspace. */
-  stockByLocation: Record<string, number>
-  status: string
 }
 
 /**
@@ -518,6 +501,8 @@ export interface OrderTender {
 
 /** Present only on orders taken at a register. */
 export interface OrderPosMeta {
+  /** Register time for the receipt and history. The order date stays a local calendar key. */
+  rungAt?: string
   locationId: string
   registerId: string
   staffId: string
@@ -566,8 +551,9 @@ export interface Order {
   /** Set iff channelType === 'offline_store'. */
   pos?: OrderPosMeta
   tenders?: OrderTender[]
-  /** The buyer's own purchase order number, on an order an approved trade buyer placed (tagged Wholesale). */
+  /** The buyer's own purchase order number: an approved trade buyer's (the order is tagged Wholesale), or any shopper's where the store's checkout asks for one. */
   poNumber?: string
+  companyId?: string
 }
 
 /** The payment summary Maropay writes onto an order after every payment change. */
@@ -593,8 +579,11 @@ export interface CheckoutOrderInput {
   renewalOf?: string
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
   trade?: true
-  /** The trade buyer's own purchase order number. */
+  companyId?: string
+  /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What the shopper asked of the delivery at checkout (signature, instructions): the order's notes. */
+  notes?: string
   customer: CheckoutCustomer
   lineItems: Array<{ product: string; sku: string; qty: number; price: string; plan?: LinePlan; coupon?: string; discountPct?: number } & CheckoutLineRefs>
   shipping: string
@@ -699,11 +688,6 @@ export function draftOrderTotal(input: Pick<DraftOrderInput, 'lineItems' | 'disc
   return Math.max(0, subtotal - discount) + shipping
 }
 
-/** Derive the stock chip status from an available-inventory count. */
-function stockStatus(inv: number): string {
-  return inv === 0 ? 'Out of Stock' : inv < 20 ? 'Low Stock' : 'In Stock'
-}
-
 /**
  * In-store orders, ported from the retail store's transaction seed.
  *
@@ -773,7 +757,7 @@ function buildPosOrders(): Order[] {
     suspended:      { status: 'On Hold',   paymentStatus: 'Pending',             fulfillmentStatus: 'Not Ready', stage: 'Pack' },
   }
 
-  // The 22 sales the app has always had, then what the five stores rang up over the last 60 days
+  // The 22 sales the app has always had, then what the five stores rang up over the last year
   // (src/business/storeSales.ts): about nineteen sales a day between them. There used to be only the 22,
   // so "Sales today" had one sale in it.
   const generated: PosSeed[] = storeSaleFacts().map((sale) => ({
@@ -807,7 +791,10 @@ function buildPosOrders(): Order[] {
     const gross = Math.round(subtotalNum * (1 + STORE_TAX) * 100) / 100
     const totalNum = t.status === 'voided' ? 0 : t.status === 'refunded' ? -gross : gross
     const map = STATUS_MAP[t.status]
-    const at = new Date(now - t.daysAgo * 86_400_000 - (t.minute === undefined ? (i * 7 + 25) * 60_000 : 0))
+    const at = new Date(now)
+    at.setDate(at.getDate() - t.daysAgo)
+    if (t.minute === undefined) at.setMinutes(at.getMinutes() - (i * 7 + 25))
+    else at.setHours(0, t.minute, 0, 0)
     const date = localDateKey(at)
     const name = t.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
@@ -865,6 +852,7 @@ function buildPosOrders(): Order[] {
       channelType: 'offline_store' as const,
       channelId: 'pos-store',
       pos: {
+        rungAt: at.toISOString(),
         locationId: t.locationId,
         registerId: t.registerId,
         staffId: t.staffId,
@@ -1177,32 +1165,6 @@ export const useCommerceStore = defineStore('commerce', () => {
     products.value = products.value.filter((p) => !remove.has(p.id))
   }
 
-  // ── Inventory slice (mock-persistent) ────────────────────────────
-  const inventory = ref<InventoryItem[]>(products.value.map((p, i) => {
-    const primary = STOCK_LOCATION_IDS[i % STOCK_LOCATION_IDS.length]!
-    // Split the product's on-hand across its warehouse and the stores, so the
-    // per-location pivot and the total always agree.
-    const stockByLocation: Record<string, number> = {}
-    let remaining = p.inventory
-    STORE_LOCATION_IDS.forEach((locId, j) => {
-      const share = Math.floor(p.inventory * (0.06 + ((i + j) % 4) * 0.03))
-      const qty = Math.min(remaining, share)
-      stockByLocation[locId] = qty
-      remaining -= qty
-    })
-    stockByLocation[primary] = remaining
-    return {
-      id: p.id,
-      name: p.name,
-      sku: p.sku,
-      inventory: p.inventory,
-      incoming: (i * 37) % 500,
-      locationId: primary,
-      stockByLocation,
-      status: p.status,
-    }
-  }))
-
   const priceLists = ref<PriceListEntry[]>([
     { sku: 'TEE-001-BLK-M',   productName: 'Classic crew tee — Black',  cost: 12.00, prices: { 'retest-sales-notification': 39.00,  'pos-store': 39.00 } },
     { sku: 'TEE-001-WHT-M',   productName: 'Classic crew tee — White',  cost: 12.00, prices: { 'retest-sales-notification': 39.00,  'pos-store': 39.00 } },
@@ -1231,45 +1193,28 @@ export const useCommerceStore = defineStore('commerce', () => {
     priceOverrides.value = priceOverrides.value.filter((o) => o.id !== id)
   }
 
-  const inventoryImports = ref<InventoryImport[]>([
+  const initialImports: InventoryImport[] = [
     { id: 'imp-1', fileName: 'restock-2026-05-22.csv',    rowsChanged: 312, reason: 'Weekly restock',   user: 'Ava Brennan',      at: '2026-05-22T08:14:00Z', status: 'completed' },
     { id: 'imp-2', fileName: 'stocktake-bondi-may.csv',   rowsChanged: 128, reason: 'Cycle count',      user: 'Sienna Mitchell',  at: '2026-05-19T17:02:00Z', status: 'completed' },
     { id: 'imp-3', fileName: 'chadstone-adjust.csv',      rowsChanged: 44,  reason: 'Damage write-off', user: 'Marcus Lee',       at: '2026-05-15T10:38:00Z', status: 'partial' },
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
+  ]
+
+  const stock = stockLedger(products, priceLists)
+  const inventoryImports = computed<InventoryImport[]>(() => [
+    ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
+      ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
+    }))).sort((a, b) => b.at.localeCompare(a.at)),
+    ...initialImports,
   ])
 
-  /** Recompute the roll-up after any per-location change. */
-  function resyncTotals(item: InventoryItem): void {
-    item.inventory = Object.values(item.stockByLocation).reduce((sum, n) => sum + n, 0)
-    item.status = stockStatus(item.inventory)
-  }
-
-  /** Set on-hand at one location; omit locationId to set the primary. */
-  function adjustStock(id: number, newCount: number, locationId?: string): void {
-    const item = inventory.value.find((i) => i.id === id)
-    if (!item) return
-    item.stockByLocation[locationId ?? item.locationId] = Math.max(0, newCount)
-    resyncTotals(item)
-  }
-
-  /** Move stock between locations, leaving the total unchanged. */
-  function transferStock(id: number, toLocationId: string, qty?: number, fromLocationId?: string): void {
-    const item = inventory.value.find((i) => i.id === id)
-    if (!item) return
-    const from = fromLocationId ?? item.locationId
-    const available = item.stockByLocation[from] ?? 0
-    const moved = Math.min(qty ?? available, available)
-    item.stockByLocation[from] = available - moved
-    item.stockByLocation[toLocationId] = (item.stockByLocation[toLocationId] ?? 0) + moved
-    item.locationId = toLocationId
-    resyncTotals(item)
-  }
-
-  // The web orders of the last 60 days, about eighty a day (src/business/orders.ts says what each was
+  // The web orders of the last year, about eighty a day (src/business/orders.ts says what each was
   // for, what it came to and where it has got to). The first order of each day is one of the 60 the
   // app has always had: tickets, the fulfilment queue and Maropay point at those by id, so their id,
   // day, total, state and customer are as they were. The rest are placed by the shop's contacts.
-  const seedNow = Date.now()
+  const seedNow = new Date()
+  const orderDates = Array.from({ length: BUSINESS.historyDays }, (_, daysAgo) =>
+    localDateKey(new Date(seedNow.getFullYear(), seedNow.getMonth(), seedNow.getDate() - daysAgo)))
   // Newest first. Today counts as a full day at any hour: a chart that falls off a cliff at its last
   // point, and totals that tick up between two pages, read as faults in a demo.
   const webFacts = [...webOrderFacts()].sort((a, b) => a.daysAgo - b.daysAgo || b.minute - a.minute || b.id - a.id)
@@ -1293,7 +1238,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const fulfillmentStatus: string = fact.fulfilment
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
     const city = buyer?.location ?? cities[i % cities.length]!
-    const date = localDateKey(new Date(seedNow - fact.daysAgo * 86400000))
+    const date = orderDates[fact.daysAgo]!
     const shipped = fulfillmentStatus === 'Shipped'
     const paymentStatus = status === 'Refunded' ? 'Refunded' : status === 'Cancelled' ? 'Voided' : 'Paid'
     // Map queue state onto the detail step indicator
@@ -1352,6 +1297,25 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
   }).concat(buildPosOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
+  const trade = useTradeAccountsStore()
+  function seedTradeOrders(channelId: string): void {
+    const samples = historyFor(channelId, localDateKey(new Date()))?.tradeOrders ?? []
+    if (!samples.length) return
+    const ids = new Set(samples.map(order => order.id))
+    orders.value = orders.value.filter(order => !ids.has(order.id)).concat(samples)
+  }
+  for (const blueprint of DEMO_STORES) seedTradeOrders(blueprint.homeChannel.id)
+
+  watch(() => trade.invoices, invoices => {
+    for (const invoice of invoices) {
+      const order = orders.value.find(o => o.id === invoice.orderId && o.channelId === invoice.channelId)
+      if (!order || order.paymentId) continue
+      order.paymentStatus = invoice.receipt ? 'Paid' : 'Pending'
+      order.paymentCapturedAt = invoice.receipt?.date ?? null
+      order.date = invoice.issued
+    }
+  }, { immediate: true, deep: true })
+
   // Service desk customers (useTickets seed) own a few of the generated web
   // orders, so a ticket's Customer orders panel opens real orders. Only the
   // customer changes — totals, dates and statuses stay, so Sales and the
@@ -1384,6 +1348,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   const posOrders = computed(() => orders.value.filter((o) => o.channelType === 'offline_store'))
 
   /** Record a sale rung up at a register. */
+  // Only reverse units actually taken from this register. Oversold units
+  // and pre-seeded receipts have no physical deduction to reverse.
+  const posDeductions = new Map<number, Map<string, number>>()
   function addPosOrder(payload: {
     locationId: string
     registerId: string
@@ -1395,14 +1362,22 @@ export const useCommerceStore = defineStore('commerce', () => {
     lines?: Array<{ sku: string; name: string; qty: number; price: number }>
   }): Order {
     const nextId = posOrders.value.reduce((max, o) => Math.max(max, o.id), POS_ORDER_ID_BASE - 1) + 1
+    // Register orders are session-local, but their inventory movements survive a reload.
+    // Never reuse a receipt number already referenced by a movement or another sale.
+    let receipt = 12100 + posOrders.value.length
+    for (const entry of [...stock.stockHistory.value, ...posOrders.value]) {
+      const reference = 'orderNumber' in entry ? entry.orderNumber : entry.reference
+      if (reference && /^POS-\d+$/.test(reference)) receipt = Math.max(receipt, Number(reference.slice(4)) + 1)
+    }
     const name = payload.customerName ?? 'Walk-in customer'
     const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
-    const date = new Date().toISOString().split('T')[0]!
+    const rungAt = new Date()
+    const date = localDateKey(rungAt)
     const subtotal = (payload.total / 1.1).toFixed(2)
 
     const order: Order = {
       id: nextId,
-      orderNumber: `POS-${12100 + posOrders.value.length}`,
+      orderNumber: `POS-${receipt}`,
       customer: { name, email: '—', avatar: initials },
       city: '—',
       itemCount: payload.itemCount,
@@ -1445,6 +1420,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       channelType: 'offline_store',
       channelId: 'pos-store',
       pos: {
+        rungAt: rungAt.toISOString(),
         locationId: payload.locationId,
         registerId: payload.registerId,
         staffId: payload.staffId,
@@ -1453,13 +1429,23 @@ export const useCommerceStore = defineStore('commerce', () => {
       },
       tenders: [{ type: payload.tender, amount: payload.total }],
     }
+    const deductions = new Map<string, number>()
+    for (const line of order.lineItems) {
+      const id = 'pos-' + line.sku
+      const available = stock.inventoryById.value.get(id)?.stockByLocation[payload.locationId] ?? 0
+      const taken = Math.min(available, line.qty)
+      if (taken > 0 && stock.adjustStock(id, available - taken, payload.locationId, payload.staffId, 'Register sale', order.orderNumber)) {
+        deductions.set(id, (deductions.get(id) ?? 0) + taken)
+      }
+    }
+    if (deductions.size) posDeductions.set(nextId, deductions)
     orders.value.unshift(order)
     return order
   }
 
   function refundPosOrder(id: number): void {
     const order = getOrderById(id)
-    if (!order || order.status === 'Refunded') return
+    if (!order?.pos || order.status !== 'Completed' || order.paymentStatus !== 'Paid') return
     order.status = 'Refunded'
     order.paymentStatus = 'Refunded'
     order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
@@ -1468,10 +1454,17 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   function voidPosOrder(id: number): void {
     const order = getOrderById(id)
-    if (!order || order.status === 'Cancelled') return
+    if (!order?.pos || order.status === 'Cancelled' || order.status === 'Refunded' || order.paymentStatus === 'Refunded') return
+    const { locationId, staffId } = order.pos
+    for (const [sku, qty] of posDeductions.get(id) ?? []) {
+      const current = stock.inventoryById.value.get(sku)?.stockByLocation[locationId] ?? 0
+      stock.adjustStock(sku, current + qty, locationId, staffId, 'Register void', order.orderNumber)
+    }
+    posDeductions.delete(id)
     order.status = 'Cancelled'
     order.paymentStatus = 'Voided'
     order.fulfillmentStatus = 'Cancelled'
+    order.lineItems.forEach(line => { line.status = 'Cancelled' })
     order.total = '0.00'
     logOrderEvent(order, 'Sale voided at the register')
   }
@@ -1503,6 +1496,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   function cancelOrder(id: number): void {
     const order = getOrderById(id)
     if (!order || order.status === 'Cancelled') return
+    if (order.pos) return voidPosOrder(id)
     order.status = 'Cancelled'
     order.fulfillmentStatus = 'Cancelled'
     order.lineItems.forEach((li) => { li.status = 'Cancelled' })
@@ -1591,7 +1585,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       .filter((p) => p.channelIds?.length && (line.productId === undefined || p.id === line.productId))
       .flatMap((p) => p.detail?.variantsList ?? [])
       .find((v) => v.sku === line.sku)
-    return Object.keys(variant?.stock ?? {})[0]
+    return Object.entries(variant?.stock ?? {}).find(([, units]) => units > 0)?.[0] ?? Object.keys(variant?.stock ?? {})[0]
   }
 
   /** Idempotent by id, so Maropay can rebuild its checkout orders after a reload. */
@@ -1627,8 +1621,9 @@ export const useCommerceStore = defineStore('commerce', () => {
       date: input.date,
       // A line bought with a campaign's code keeps the code and what it took off.
       lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
-      notes: null,
+      notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
+      ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
       // An approved trade buyer's order is findable by its tag too.
       tags: [...(subscribed.length ? ['Subscription', ...(input.renewalOf ? ['Renewal'] : [])] : []), ...(input.trade ? [TRADE_ORDER_TAG] : [])],
       salesChannel: input.salesChannel ?? 'Online Store',
@@ -1901,6 +1896,20 @@ export const useCommerceStore = defineStore('commerce', () => {
   }
 
   /** The store's orders of an account are gone (a payments reset): so is what was done to their fulfillments. */
+  function resetTradeOrders(channelId: string, accountId: string, ids: number[]): boolean {
+    const removed = new Set([...ids, ...orders.value.filter(o => o.channelId === channelId && o.companyId).map(o => o.id)])
+    const progress = progressSlot.load() ?? progressByOrder.value
+    const kept = { ...progress }
+    for (const id of removed) delete kept[accountId + ':' + id]
+    if (Object.keys(kept).length !== Object.keys(progress).length && !progressSlot.save(kept)) return false
+    progressByOrder.value = kept
+    for (const id of removed) clearPaymentSummary(id)
+    orders.value = orders.value.filter(o => !removed.has(o.id))
+    fulfillments.value = fulfillments.value.filter(f => !removed.has(f.orderId))
+    seedTradeOrders(channelId)
+    return true
+  }
+
   function forgetCheckoutFulfillments(accountId: string): void {
     progressByOrder.value = Object.fromEntries(Object.entries(progressByOrder.value).filter(([key]) => !key.startsWith(`${accountId}:`)))
   }
@@ -2023,6 +2032,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     // A draft raised on a demo store (its sales channel is the store's name) becomes that store's
     // order, tagged Wholesale when it is for one of the store's approved trade buyers.
     const store = useSalesChannelsStore().channels.find((channel) => canApplyTheme(channel) && channel.name === draft.salesChannel)
+    const buyer = store && trade.buyerFor(store.id, draft.email)
     const order: Order = {
       id: orderId,
       orderNumber: `#${orderNumber}`,
@@ -2051,7 +2061,8 @@ export const useCommerceStore = defineStore('commerce', () => {
         discountPct: 0,
       })),
       notes: draft.notes || null,
-      tags: store && useTradeAccountsStore().buyerFor(store.id, draft.email) ? [TRADE_ORDER_TAG] : [],
+      ...(buyer ? { companyId: buyer.companyId } : {}),
+      tags: buyer ? [TRADE_ORDER_TAG] : [],
       salesChannel: draft.salesChannel,
       currency: 'USD',
       region: address.region || '—',
@@ -2214,14 +2225,14 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
-    inventory,
+    ...stock,
     createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
-    adjustStock, transferStock, inventoryImports,
+    inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
     getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
-    applyPaymentSummary, clearPaymentSummary, createCheckoutOrder,
+    applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,
     createDraftOrder, updateDraftOrder, setDraftOrderStatus, deleteDraftOrders, convertDraftToOrder,

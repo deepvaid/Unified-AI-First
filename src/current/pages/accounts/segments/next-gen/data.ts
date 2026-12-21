@@ -11,13 +11,17 @@ export const CATEGORIES: string[] = [
   'Campaign Activity',
 ]
 
-/** The AI drawer's "Segment Prompts" list, as captured on 16 Dec 2026. */
+/** The first five on 16 Dec; all nine on 2000290, 18 Dec. */
 export const SEGMENT_PROMPTS: string[] = [
   'New subscribers within the last 30 days',
   'Subscribers who have not clicked or opened an email in the last 30 days',
   'Subscribers who have not purchased in the last 30 days',
   'Contacts whose domain is gmail.com',
   'Subscribers who have purchased at least 3 times in the last 90 days',
+  'Contacts who have received atleast 5 emails on the month of May',
+  'Subscribers who have made more than $1000 in purchases over the last 120 days',
+  'Subscribers whose Lifetime value is more than $1000',
+  'Subscribers who have clicked more than once in the last 30 days',
 ]
 
 export const INCLUDE_ALL_TOOLTIP =

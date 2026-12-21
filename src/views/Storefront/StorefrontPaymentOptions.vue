@@ -40,7 +40,7 @@ function manualNote(method: ShopperMethod, total: Money): string {
   <div class="sf-co__options">
     <div v-for="m in options" :key="m.id" class="sf-co__option" :class="{ 'is-selected': methodId === m.id }">
       <label class="sf-co__option-head">
-        <input v-model="methodId" type="radio" :name="name" :value="m.id">
+        <input v-model="methodId" type="radio" :name="name" :value="m.id" :disabled="m.disabled">
         <MaropayMethodMark :mark="leadMark(m)" size="md" decorative />
         <span class="sf-co__option-text">
           <strong>{{ m.label }}</strong>
@@ -54,7 +54,7 @@ function manualNote(method: ShopperMethod, total: Money): string {
       <div v-else-if="methodId === m.id" class="sf-co__panel sf-muted">
         <template v-if="m.category === 'manual'">
           <span v-if="m.description" class="sf-co__panel-line">{{ m.description }}</span>
-          <span class="sf-co__panel-line">{{ manualNote(m, total) }}</span>
+          <span v-if="m.id !== 'on_account'" class="sf-co__panel-line">{{ manualNote(m, total) }}</span>
         </template>
         <template v-else-if="m.redirects">After you press <strong>{{ payButtonText(m, payButton, total, formatMoney) }}</strong>, you’ll approve the payment on {{ m.label }}’s page and come straight back here.</template>
         <template v-else-if="m.delayed">You’ll authorise a debit from your bank account. Your order is placed straight away; the bank confirms the payment in a few business days.</template>

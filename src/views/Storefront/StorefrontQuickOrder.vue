@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { businessName } from '@/b2b/applications'
 import { findQuickOrderRows, minOrderAmount, minOrderShortfall, quickOrderRows } from '@/b2b/ordering'
 import type { QuickOrderRow } from '@/b2b/ordering'
 import { parseDecimal, sum, zero } from '@/maropay/money'
@@ -81,6 +80,18 @@ const units = computed(() => ordered.value.reduce((n, row) => n + qtyOf(row), 0)
 // Counted on the whole order: what is typed here and what the cart already holds,
 // less the discount code applied in the cart, as the cart and checkout count it.
 
+const orderBar = ref<HTMLElement>()
+watch(orderBar, (bar, _, cleanup) => {
+  if (!bar) return
+  const root = document.documentElement.style
+  const observer = new ResizeObserver(() => root.setProperty('--sf-bottom-bar', bar.offsetHeight + 'px'))
+  observer.observe(bar)
+  cleanup(() => {
+    observer.disconnect()
+    root.removeProperty('--sf-bottom-bar')
+  })
+}, { flush: 'post' })
+
 const inCart = computed(() => cart.subtotal(channelId.value, currency.value))
 const code = useStorefrontDiscount(
   () => [...cart.linesFor(channelId.value), ...ordered.value.map((row) => ({ productId: row.product.id, sku: row.sku, price: row.price, qty: qtyOf(row) }))],
@@ -114,7 +125,7 @@ async function addAll(): Promise<void> {
       <div class="sf-qo__head">
         <h1 class="sf-page-title">Quick order</h1>
         <p class="sf-muted">
-          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ businessName(buyer) }}.</template>
+          Type a quantity beside everything you need, then add it all to your cart.<template v-if="tradePriced"> Prices are the trade prices for {{ buyer.company.name }}.</template>
           <template v-if="minimum"> Trade orders start at {{ formatMoney(minimum) }}.</template>
         </p>
       </div>
@@ -177,7 +188,7 @@ async function addAll(): Promise<void> {
           </table>
         </div>
 
-        <div class="sf-qo__foot">
+        <div ref="orderBar" class="sf-qo__foot">
           <dl class="sf-qo__sums">
             <div class="sf-qo__total"><dt>Order total · {{ units }} {{ units === 1 ? 'item' : 'items' }}</dt><dd>{{ formatMoney(total) }}</dd></div>
             <div v-if="inCart.amount" class="sf-muted"><dt>Already in your cart</dt><dd>{{ formatMoney(inCart) }}</dd></div>
@@ -375,8 +386,7 @@ async function addAll(): Promise<void> {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 16px;
-  margin-top: 24px;
+  margin-top: var(--mp-space-24);
 }
 
 .sf-qo__foot p {
@@ -465,5 +475,25 @@ async function addAll(): Promise<void> {
   .sf-qo__foot {
     align-items: stretch;
   }
+}
+
+.sf-qo__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--mp-space-16);
+  padding-bottom: calc(var(--mp-space-16) + env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--sf-divider);
+  background: var(--sf-bg, var(--sf-bg-fallback));
+  box-shadow: var(--mp-shadow-md);
+  gap: var(--mp-space-8);
+}
+.sf-qo__foot > :empty { display: none; }
+.sf-qo__foot .sf-qo__sums { min-width: 0; }
+.sf-qo__input, .sf-qo__table input { scroll-margin-bottom: var(--sf-bottom-bar, 0px); }
+@media (min-width: 701px) {
+  .sf-qo__foot { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .sf-qo__foot [role=status] { flex: 1 1 30%; }
+  .sf-qo__add { margin-inline-start: auto; }
 }
 </style>

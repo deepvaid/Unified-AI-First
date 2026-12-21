@@ -28,6 +28,9 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
 
+/** The day, then the time: the one place the date may break. */
+const dateParts = (at: Date) => liveDateTime(at).split(/ (?=at )/)
+
 const drawerOpen = ref(false)
 const editingId = ref<number | null>(null)
 const form = ref({ label: '', value: '', type: null as string | null, description: '' })
@@ -71,12 +74,14 @@ function save() {
         <span class="d-inline-flex align-center ga-1"><v-icon icon="info" size="small" />{{ column.title }}</span>
       </template>
       <template #item.label="{ item }">
-        <div>{{ item.label }}</div>
-        <div class="text-caption text-medium-emphasis">{{ item.description }}</div>
+        <div class="reason-label">
+          <div>{{ item.label }}</div>
+          <div class="text-caption text-medium-emphasis">{{ item.description }}</div>
+        </div>
       </template>
       <template #item.type="{ item }"><MpStatusChip :status="item.type" type="general" size="sm" variant="outlined" /></template>
-      <template #item.addedAt="{ item }"><span class="text-no-wrap">{{ liveDateTime(item.addedAt) }}</span></template>
-      <template #item.updatedAt="{ item }"><span class="text-no-wrap">{{ liveDateTime(item.updatedAt) }}</span></template>
+      <template #item.addedAt="{ item }"><span v-for="part in dateParts(item.addedAt)" :key="part" class="reason-date">{{ part }}</span></template>
+      <template #item.updatedAt="{ item }"><span v-for="part in dateParts(item.updatedAt)" :key="part" class="reason-date">{{ part }}</span></template>
       <template #item.actions="{ item }">
         <div class="d-flex justify-end">
           <MpRowActionsMenu ariaLabel="Reason actions" :itemLabel="item.label">
@@ -100,3 +105,16 @@ function save() {
     </MpDrawerWrapper>
   </CurPage>
 </template>
+
+<style scoped>
+/* Two lines, so both date columns fit beside the rail. */
+.reason-date {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Without a floor the other columns squeeze this one to a word a line. */
+.reason-label {
+  min-width: var(--mp-component-toolbar-searchMinWidth);
+}
+</style>

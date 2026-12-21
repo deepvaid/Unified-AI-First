@@ -46,22 +46,23 @@ html[data-chart="shopifyAdmin"] .dashboard-widget-card:hover {
   border-radius: 12px !important;
   box-shadow: 0 1px 0 rgba(26, 26, 26, 0.07), 1px 0 0 0 rgba(0, 0, 0, 0.13) inset, -1px 0 0 0 rgba(0, 0, 0, 0.13) inset, 0 -1px 0 0 rgba(0, 0, 0, 0.17) inset, 0 1px 0 0 rgba(204, 204, 204, 0.5) inset !important;
 }
-html[data-chart="shopifyAdmin"] .dashboard-widget-card__header {
+html[data-chart="shopifyAdmin"] .dashboard-widget-card .mp-widget-card__header {
   padding: 16px 16px 8px;
   min-height: auto;
 }
-html[data-chart="shopifyAdmin"] .dashboard-widget-card__title {
+html[data-chart="shopifyAdmin"] .dashboard-widget-card .mp-widget-card__title {
   font-size: 13px;
   font-weight: var(--mp-skin-weight-semibold);
   line-height: 20px;
   color: var(--mp-skin-text);
 }
-html[data-chart="shopifyAdmin"] .dashboard-widget-card__subtitle,
-html[data-chart="shopifyAdmin"] .dashboard-widget-card__foot {
+html[data-chart="shopifyAdmin"] .dashboard-widget-card .mp-widget-card__subtitle,
+html[data-chart="shopifyAdmin"] .dashboard-widget-card .mp-widget-card__footer {
   display: none;
 }
-html[data-chart="shopifyAdmin"] .dashboard-widget-card__body {
-  padding: 0 16px 16px;
+/* The card's inset (header, body, footer). A flush card (a KPI tile) has no body inset either way. */
+html[data-chart="shopifyAdmin"] .dashboard-widget-card {
+  --mp-widget-card-inset: 16px;
 }
 
 /* KPI card: title / value + delta / spark, no stats footer ---------------- */

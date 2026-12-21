@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { invoiceStatus } from '@/b2b/invoices'
+import { localDateKey as invoiceDay } from '@/maropay/model'
+import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
+import type { Invoice } from '@/b2b/invoices'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
@@ -33,6 +38,9 @@ const router = useRouter()
 const store = useCommerceStore()
 
 const accountId = computed(() => route.params.accountId as string)
+const selectedInvoice = ref<Invoice>()
+const tradeAccounts = useTradeAccountsStore()
+const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.value.channelId ?? null, order.value.id))
 const order = computed(() => store.getOrderById(Number(route.params.orderId)))
 const ordersListRoute = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value } }))
 
@@ -387,7 +395,14 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <v-btn v-if="paymentRoute" size="small" variant="text" class="text-none" append-icon="arrow-right" :to="paymentRoute">View in Maropay</v-btn>
             </template>
           </MpSectionHeader>
-          <MpAlert v-if="payment?.status === 'authorised'" tone="warning" live="off" class="mb-4" :title="payment.authorisationExpiresAt ? `Capture by ${formatDay(payment.authorisationExpiresAt)}` : 'Waiting for capture'">
+          <TradePaymentDrawer v-model="selectedInvoice" />
+          <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
+            {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoice.due }}
+            <template #actions>
+              <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : 'Record payment' }}</v-btn>
+            </template>
+          </MpAlert>
+          <MpAlert v-else-if="payment?.status === 'authorised'" tone="warning" live="off" class="mb-4" :title="payment.authorisationExpiresAt ? `Capture by ${formatDay(payment.authorisationExpiresAt)}` : 'Waiting for capture'">
             The payment is authorised but not taken yet. Capture it before then, or the authorisation lapses.
             <template v-if="canCapturePayment || canVoidPayment" #actions>
               <v-btn v-if="canCapturePayment" size="small" variant="outlined" class="text-none" @click="captureDialog = true">Capture {{ formatMoney(payment.amount) }}</v-btn>

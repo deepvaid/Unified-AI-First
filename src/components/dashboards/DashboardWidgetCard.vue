@@ -3,12 +3,14 @@ import { computed, inject, provide, ref, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { CHART_PALETTE_OVERRIDE, WIDGET_THEME_OVERRIDES } from '@/plugins/chartPalette'
 import { useWidgetData } from '@/composables/useWidgetData'
+import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
 import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
 import { DASHBOARD_RANGE_LABELS } from '@/stores/dashboards/rangeLabels'
 import type { DashboardAttentionItem, DashboardFilterState, DashboardInsightItem, DashboardWidget } from '@/stores/dashboards/types'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
 import { detectSize, type WidgetSize } from './widgetSizePresets'
 import DashboardChartWidget from './widgets/DashboardChartWidget.vue'
@@ -74,7 +76,11 @@ const effectiveWidget = computed<DashboardWidget>(() => (
     : props.widget
 ))
 
-const { data } = useWidgetData(effectiveWidget, computed(() => props.filters))
+// A change of date range reaches the cards one at a time, the ones on screen first: all of them
+// recomputing and eight charts redrawing in one update held the page for about a second. The
+// card's labels follow the same value, so they never name a range its figures do not show yet.
+const filters = useStaggeredValue(() => props.filters, () => bodyEl.value)
+const { data } = useWidgetData(effectiveWidget, filters)
 const { size: bodySize } = useElementSize(bodyEl)
 
 const currentSize = computed<WidgetSize | null>(() => detectSize(props.widget.type, props.widget.layout.w, props.widget.layout.h))
@@ -99,13 +105,13 @@ const comparisonLabels: Record<DashboardFilterState['comparison'], string> = {
   previous_year: 'Compared to previous year',
   custom: 'Compared to custom range',
 }
-const comparisonContextLabel = computed(() => comparisonLabels[props.filters.comparison])
+const comparisonContextLabel = computed(() => comparisonLabels[filters.value.comparison])
 const kpiComparisonLabel = computed(() => {
-  if (props.filters.comparison === 'none') return ''
-  if (props.filters.comparison === 'previous_year') return 'vs previous year'
-  if (props.filters.comparison === 'custom') return 'vs custom range'
+  if (filters.value.comparison === 'none') return ''
+  if (filters.value.comparison === 'previous_year') return 'vs previous year'
+  if (filters.value.comparison === 'custom') return 'vs custom range'
 
-  const range = props.filters.rangePreset
+  const range = filters.value.rangePreset
   if (range === 'last_7_days') return 'vs prev 7d'
   if (range === 'last_30_days') return 'vs prev 30d'
   if (range === 'last_90_days') return 'vs prev 90d'
@@ -125,10 +131,10 @@ const widgetSubtitle = computed(() => {
   if (basis === 'all_time') return widget.metricId === 'marketing_top_campaigns' ? 'All time · by revenue' : 'All time'
 
   // Only a time series is grain-driven; KPIs, bars, tables and the dotted v2 widgets follow the range.
-  if (isKpiWidget.value || widget.type !== 'timeseries') return rangeLabels[props.filters.rangePreset]
+  if (isKpiWidget.value || widget.type !== 'timeseries') return rangeLabels[filters.value.rangePreset]
 
-  if (props.filters.comparison === 'none') return grainLabels[props.filters.grain]
-  return `${grainLabels[props.filters.grain]} - ${comparisonContextLabel.value.toLowerCase()}`
+  if (filters.value.comparison === 'none') return grainLabels[filters.value.grain]
+  return `${grainLabels[filters.value.grain]} - ${comparisonContextLabel.value.toLowerCase()}`
 })
 const isDataEmpty = computed(() => {
   if (data.value.kind === 'table') return data.value.rows.length === 0
@@ -179,11 +185,15 @@ function handleAttentionCollapse(collapsed: boolean) {
 </script>
 
 <template>
-  <v-card
-    flat
-    border
-    rounded="lg"
-    class="dashboard-widget-card h-100 d-flex flex-column"
+  <!-- The card itself (surface, header, grip and kebab, footer band) is the design system's
+       MpWidgetCard; this component gives it the widget's data. KPI, tabs, metric explorer and
+       attention widgets draw their own top row, so their card is flush. -->
+  <MpWidgetCard
+    :title="widget.title"
+    :subtitle="widgetSubtitle"
+    :flush="isKpiWidget || bespokeHeader"
+    :draggable="draggable"
+    class="dashboard-widget-card"
     :data-widget-metric="widget.metricId"
     :class="{
       'dashboard-widget-card--preview': preview,
@@ -195,10 +205,41 @@ function handleAttentionCollapse(collapsed: boolean) {
       'dashboard-widget-drag': draggable && isKpiWidget,
     }"
   >
-    <div v-if="(isKpiWidget || bespokeHeader) && !preview && showActions" class="dashboard-widget-card__kpi-actions">
-      <v-icon v-if="draggable" size="18" class="dashboard-widget-card__drag-handle" :class="{ 'dashboard-widget-drag': bespokeHeader }">grip-vertical</v-icon>
+    <template v-if="widget.type === 'insights'" #lead>
+      <DvOrbitOrb :size="14" :speed="1" class="dashboard-widget-card__orb" />
+    </template>
+
+    <template v-if="widget.aiProvenance" #title-append>
+      <v-tooltip
+        location="top"
+        :text="widget.aiProvenance.prompt ? `Made by Da Vinci · From prompt: “${widget.aiProvenance.prompt}”` : 'Made by Da Vinci'"
+      >
+        <template #activator="{ props: tipProps }">
+          <span v-bind="tipProps" class="dashboard-widget-card__davinci-chip">
+            <v-icon size="11">sparkles</v-icon>
+            Da Vinci
+          </span>
+        </template>
+      </v-tooltip>
+    </template>
+
+    <template v-if="supportsChannelToggle && !preview" #actions>
+      <v-btn-toggle
+        v-model="channelMode"
+        mandatory
+        density="compact"
+        variant="outlined"
+        divided
+        class="dashboard-widget-card__view-toggle"
+        aria-label="Revenue by channel view"
+      >
+        <v-btn value="trend" size="small">Trend</v-btn>
+        <v-btn value="compare" size="small">Compare</v-btn>
+      </v-btn-toggle>
+    </template>
+
+    <template v-if="hasFloatingActions" #menu>
       <DashboardWidgetActionMenu
-        :widget-title="widget.title"
         :current-size="currentSize"
         @expand="emit('expand', widget.id)"
         @edit="emit('edit', widget.id)"
@@ -206,56 +247,7 @@ function handleAttentionCollapse(collapsed: boolean) {
         @resize="chooseSize"
         @remove="emit('remove', widget.id)"
       />
-    </div>
-
-    <div v-if="!isKpiWidget && !bespokeHeader" class="dashboard-widget-card__header" :class="{ 'dashboard-widget-drag': draggable }">
-      <div class="dashboard-widget-card__header-copy">
-        <div class="dashboard-widget-card__title-row">
-          <DvOrbitOrb v-if="widget.type === 'insights'" :size="14" :speed="1" class="dashboard-widget-card__orb" />
-          <h2 class="dashboard-widget-card__title">{{ widget.title }}</h2>
-          <v-tooltip
-            v-if="widget.aiProvenance"
-            location="top"
-            :text="widget.aiProvenance.prompt ? `Made by Da Vinci · From prompt: “${widget.aiProvenance.prompt}”` : 'Made by Da Vinci'"
-          >
-            <template #activator="{ props: tipProps }">
-              <span v-bind="tipProps" class="dashboard-widget-card__davinci-chip">
-                <v-icon size="11">sparkles</v-icon>
-                Da Vinci
-              </span>
-            </template>
-          </v-tooltip>
-        </div>
-        <div class="dashboard-widget-card__subtitle">{{ widgetSubtitle }}</div>
-      </div>
-
-      <div class="dashboard-widget-card__actions">
-        <v-icon v-if="draggable" size="18" class="dashboard-widget-card__drag-handle">grip-vertical</v-icon>
-        <v-btn-toggle
-          v-if="supportsChannelToggle && !preview"
-          v-model="channelMode"
-          mandatory
-          density="compact"
-          variant="outlined"
-          divided
-          class="dashboard-widget-card__view-toggle"
-          aria-label="Revenue by channel view"
-        >
-          <v-btn value="trend" size="small">Trend</v-btn>
-          <v-btn value="compare" size="small">Compare</v-btn>
-        </v-btn-toggle>
-        <DashboardWidgetActionMenu
-          v-if="!preview && showActions"
-          :widget-title="widget.title"
-          :current-size="currentSize"
-          @expand="emit('expand', widget.id)"
-          @edit="emit('edit', widget.id)"
-          @view-report="openDrilldown"
-          @resize="chooseSize"
-          @remove="emit('remove', widget.id)"
-        />
-      </div>
-    </div>
+    </template>
 
     <div
       ref="bodyEl"
@@ -373,75 +365,27 @@ function handleAttentionCollapse(collapsed: boolean) {
     <!-- The attention banner has no footer at all (design reference): items span
          clouds and carry their own timestamps, and the collapsed state must be a
          single tight row. -->
-    <footer v-if="!isKpiWidget && data.kind !== 'attention'" class="dashboard-widget-card__foot">
+    <template v-if="!isKpiWidget && data.kind !== 'attention'" #footer>
       <MpSourceCloudChip :data-source="widget.dataSource" size="md" />
       <span v-if="updatedLabel" class="dashboard-widget-card__updated">
         <v-icon size="12">clock</v-icon>
         Updated {{ updatedLabel }}
       </span>
-    </footer>
-  </v-card>
+    </template>
+  </MpWidgetCard>
 </template>
 
 <style scoped lang="scss">
-.dashboard-widget-card {
-  position: relative;
-  border-color: var(--border-subtle) !important;
-  border-radius: var(--mp-radius-12) !important;
-  background: var(--surface-primary) !important;
-  overflow: hidden;
-  min-height: 0;
-  box-shadow: none;
-  transition: box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+/* The card's surface, header, grip and kebab, and footer band are MpWidgetCard's. What is here is
+   what this component puts inside it. */
+
+/* A KPI tile is picked up anywhere on it, not only by a handle. */
+.dashboard-widget-card--draggable.dashboard-widget-drag {
+  cursor: grab;
 }
 
-.dashboard-widget-card:hover {
-  box-shadow: var(--elevation-raised);
-}
-
-.dashboard-widget-card__header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--mp-space-12);
-  min-height: var(--mp-space-64);
-  /* P4-1: THE widget inset, inherited from `component.card.*` rather than
-     defined as a second widget-only pair (the Phase 3 follow-up asked for
-     exactly this — 20 was chosen there because MpKpiCard and this family
-     already used it). Header and body share one horizontal inset; the header's
-     short bottom edge is `card.gapCompact`, the gap to the body. */
-  padding: var(--mp-component-card-padding) var(--mp-component-card-padding) var(--mp-component-card-gapCompact);
-}
-
-/* Narrow cards drop to the 16 primitive: there is no 16 role stop, and adding
-   one would be the second inset scale P4-1 exists to avoid. */
-@media (max-width: 768px) {
-  .dashboard-widget-card__header {
-    padding: var(--mp-space-16) var(--mp-space-16) var(--mp-component-card-gapCompact);
-  }
-}
-
-.dashboard-widget-card__header-copy {
-  min-width: 0;
-}
-
-.dashboard-widget-card__title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--mp-component-card-gapCompact);
-  min-width: 0;
-}
-
-.dashboard-widget-card__title {
-  min-width: 0;
-  overflow: hidden;
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-semibold);
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.dashboard-widget-card--preview {
+  border-style: dashed;
 }
 
 .dashboard-widget-card__davinci-chip {
@@ -469,25 +413,6 @@ function handleAttentionCollapse(collapsed: boolean) {
   color: var(--dv-accent);
 }
 
-.dashboard-widget-card__subtitle {
-  overflow: hidden;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dashboard-widget-card__actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--mp-component-widget-actionGap);
-  margin-top: calc(var(--mp-space-2) * -1);
-}
-
 .dashboard-widget-card__orb {
   flex-shrink: 0;
 }
@@ -495,19 +420,17 @@ function handleAttentionCollapse(collapsed: boolean) {
 .dashboard-widget-card__view-toggle {
   height: var(--mp-space-28);
   min-height: 0;
-  margin-right: var(--mp-space-6);
   border-color: var(--border-subtle);
   border-radius: var(--mp-component-chip-radius);
   overflow: hidden;
 }
 
-/* Undo the square icon-button sizing the shared actions rule below applies.
-   Every property the global VBtn default writes as an inline style
+/* Every property the global VBtn default writes as an inline style
    (min-height, border-radius, font-size, padding-inline — see
    `maropostDefaults` in plugins/maropostTheme.ts) needs !important here:
    inline styles outrank scoped class rules, and 40px pills blow out the
-   28px header row. */
-.dashboard-widget-card__actions .dashboard-widget-card__view-toggle :deep(.v-btn) {
+   28px toggle. */
+.dashboard-widget-card__view-toggle :deep(.v-btn) {
   width: auto !important;
   min-width: 0;
   height: var(--mp-space-24) !important;
@@ -521,102 +444,44 @@ function handleAttentionCollapse(collapsed: boolean) {
   color: var(--muted);
 }
 
-.dashboard-widget-card__actions .dashboard-widget-card__view-toggle :deep(.v-btn:first-child) {
+.dashboard-widget-card__view-toggle :deep(.v-btn:first-child) {
   border-start-start-radius: var(--mp-radius-8) !important;
   border-end-start-radius: var(--mp-radius-8) !important;
 }
 
-.dashboard-widget-card__actions .dashboard-widget-card__view-toggle :deep(.v-btn:last-child) {
+.dashboard-widget-card__view-toggle :deep(.v-btn:last-child) {
   border-start-end-radius: var(--mp-radius-8) !important;
   border-end-end-radius: var(--mp-radius-8) !important;
 }
 
-.dashboard-widget-card__actions .dashboard-widget-card__view-toggle :deep(.v-btn.v-btn--active) {
+.dashboard-widget-card__view-toggle :deep(.v-btn.v-btn--active) {
   background: var(--surface-secondary);
   color: var(--text-primary);
 }
 
-.dashboard-widget-card__actions :deep(.v-btn),
-.dashboard-widget-card__kpi-actions :deep(.v-btn) {
-  min-width: var(--mp-component-widget-actionSize);
-  width: var(--mp-component-widget-actionSize) !important;
-  height: var(--mp-component-widget-actionSize) !important;
-  padding: 0;
-  color: var(--muted);
-  border-radius: var(--r-pill);
-}
-
-.dashboard-widget-card__actions :deep(.v-btn:hover),
-.dashboard-widget-card__kpi-actions :deep(.v-btn:hover) {
-  background: var(--surface-secondary);
-  color: var(--text-primary);
-}
-
-.dashboard-widget-card__actions :deep(.v-icon),
-.dashboard-widget-card__kpi-actions :deep(.v-icon) {
-  font-size: var(--mp-fontSize-18);
-}
-
-.dashboard-widget-card__actions :deep(.v-icon svg),
-.dashboard-widget-card__kpi-actions :deep(.v-icon svg) {
-  stroke-width: 2.25;
-}
-
-/* The overlay geometry the clearances above are derived from. */
-.dashboard-widget-card__kpi-actions {
-  position: absolute;
-  top: var(--mp-component-widget-actionInset);
-  right: var(--mp-component-widget-actionInset);
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mp-component-widget-actionGap);
-}
-
-/* Drag grip is always in-flow (no layout shift) and fades in on card hover. */
-.dashboard-widget-card__drag-handle {
-  color: var(--muted);
-  cursor: grab;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.dashboard-widget-card:hover .dashboard-widget-card__drag-handle {
-  opacity: 1;
-}
-
-.dashboard-widget-card--draggable .dashboard-widget-drag,
-.dashboard-widget-card--draggable.dashboard-widget-drag {
-  cursor: grab;
-}
-
-.dashboard-widget-card--preview {
-  border-style: dashed;
-}
-
+/* The widget fills what the card leaves it and is clipped to it: a chart takes its height from
+   this box. It takes the card's bottom inset as its own padding, so a widget a few pixels taller
+   than its cell runs into the inset before it is cut, as it always has. */
 .dashboard-widget-card__body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  margin-bottom: calc(var(--mp-widget-card-inset) * -1);
+  padding-bottom: var(--mp-widget-card-inset);
   overflow: hidden;
-  padding: 0 var(--mp-component-card-padding) var(--mp-component-card-padding);
 }
 
-@media (max-width: 768px) {
-  .dashboard-widget-card__body {
-    padding: 0 var(--mp-space-16) var(--mp-space-16);
-  }
-}
-
+/* A flush card has no inset to take. */
 .dashboard-widget-card--kpi .dashboard-widget-card__body,
 .dashboard-widget-card--bespoke .dashboard-widget-card__body {
-  padding: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 /* Bespoke-header widgets render their own top-right controls ("View all",
-   "Show", the last KPI cell) — inset them so the floating actions overlay
-   (drag grip + kebab) never sits on top of them.
+   "Show", the last KPI cell) — inset them so the card's floating grip and kebab
+   never sit on top of them.
    P4-2: these were hand-computed magic numbers (76 / 60). They are now DERIVED
    from the overlay's own three tokens, so moving the buttons or their gap moves
    the clearance with them. Two buttons + one gap + the right inset, plus a
@@ -642,10 +507,10 @@ function handleAttentionCollapse(collapsed: boolean) {
 
 /* The attention banner's collapsed toggle row is much shorter than the other
    bespoke headers (a single compact line, not a KPI cell or tab bar) — the
-   shared top:12px overlay offset sits too low against it, so re-center the
-   grip/kebab against this specific row height instead. */
-.dashboard-widget-card--attention .dashboard-widget-card__kpi-actions {
-  top: 1px;
+   card's 12px offset sits too low against it, so re-center the grip/kebab
+   against this specific row height instead. */
+.dashboard-widget-card--attention {
+  --mp-widget-card-tools-top: 1px;
 }
 
 .dashboard-widget-card__empty {
@@ -691,18 +556,6 @@ function handleAttentionCollapse(collapsed: boolean) {
 .dashboard-widget-card__empty-cta {
   margin-top: var(--mp-component-card-gapCompact);
   text-transform: none;
-}
-
-.dashboard-widget-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mp-component-card-gapCompact);
-  padding: var(--mp-space-10) var(--mp-space-16);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-primary);
-  min-height: var(--mp-component-control-height);
-  flex-shrink: 0;
 }
 
 .dashboard-widget-card__updated {

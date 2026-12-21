@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMerchLinks } from '@/composables/useMerchLinks'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -20,11 +22,12 @@ import {
 // Smart-collection editor (Findify "Collections ▸ edit"): three tabs —
 // Shopify Filters / Activation / Configured Filters & Sorting.
 const route = useRoute()
+const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 
-const listRoute = computed(() => ({ name: 'MerchandisingChannelCollections', params: { accountId: route.params.accountId, channelId: route.params.channelId } }))
+const listRoute = computed(() => (links.to('MerchandisingChannelCollections')))
 
 const collectionId = computed(() => String(route.params.collectionId))
 const collection = computed(() => store.collectionList.find((c) => c.id === collectionId.value))
@@ -57,11 +60,13 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
 
 // Activation first — SMB merchants activate before configuring advanced filters.
 const activeTab = ref('activation')
-const tabs = [
+// Importing a collection's rules from Shopify is for a Shopify store: a Maropost web store has no such tab.
+const onShopify = computed(() => useSalesChannelsStore().getChannel(links.accountId.value, links.channelId.value)?.provider === 'shopify')
+const tabs = computed(() => [
   { label: 'Activation', key: 'activation' },
-  { label: 'Shopify Filters', key: 'shopify' },
+  ...(onShopify.value ? [{ label: 'Shopify Filters', key: 'shopify' }] : []),
   { label: 'Filters & Sorting', key: 'sorting' },
-]
+])
 
 function addFilter() {
   draft.value.filters.push({ id: `cf${Date.now()}-${draft.value.filters.length}`, field: '', operator: 'equals', value: '' })

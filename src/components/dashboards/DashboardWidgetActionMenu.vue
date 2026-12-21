@@ -1,12 +1,11 @@
 <script setup lang="ts">
+// What a dashboard widget's kebab holds. The kebab itself is the card's (MpWidgetCard's `#menu`).
 import { computed } from 'vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
-import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { WIDGET_SIZES, type WidgetSize } from './widgetSizePresets'
 
 const props = withDefaults(defineProps<{
-  widgetTitle: string
   currentSize?: WidgetSize | null
 }>(), {
   currentSize: null,
@@ -28,28 +27,26 @@ function onResize(size: string | null) {
 </script>
 
 <template>
-  <MpRowActionsMenu ariaLabel="Actions" :itemLabel="widgetTitle">
-    <MpMenuItem icon="maximize-2" title="Expand" @click="emit('expand')" />
-    <MpMenuItem icon="pencil" title="Edit" @click="emit('edit')" />
-    <MpMenuItem icon="arrow-up-right" title="View report" @click="emit('viewReport')" />
-    <v-divider class="my-1" />
-    <!-- currentSize is null when the widget was dragged to a custom size — no preset
-         highlighted. The row is role="none": it is not a menuitem, and the segmented
-         control carries its own group label. -->
-    <div class="dashboard-widget-action-menu__sizes px-3 py-1" role="none">
-      <span class="text-caption text-medium-emphasis">Size</span>
-      <MpSegmentedControl
-        size="sm"
-        :mandatory="false"
-        ariaLabel="Widget size"
-        :model-value="props.currentSize"
-        :items="sizeItems"
-        @update:model-value="onResize"
-      />
-    </div>
-    <v-divider class="my-1" />
-    <MpMenuItem icon="trash-2" title="Remove" danger @click="emit('remove')" />
-  </MpRowActionsMenu>
+  <MpMenuItem icon="maximize-2" title="Expand" @click="emit('expand')" />
+  <MpMenuItem icon="pencil" title="Edit" @click="emit('edit')" />
+  <MpMenuItem icon="arrow-up-right" title="View report" @click="emit('viewReport')" />
+  <v-divider class="my-1" />
+  <!-- currentSize is null when the widget was dragged to a custom size — no preset
+       highlighted. The row is role="none": it is not a menuitem, and the segmented
+       control carries its own group label. -->
+  <div class="dashboard-widget-action-menu__sizes px-3 py-1" role="none">
+    <span class="text-caption text-medium-emphasis">Size</span>
+    <MpSegmentedControl
+      size="sm"
+      :mandatory="false"
+      ariaLabel="Widget size"
+      :model-value="props.currentSize"
+      :items="sizeItems"
+      @update:model-value="onResize"
+    />
+  </div>
+  <v-divider class="my-1" />
+  <MpMenuItem icon="trash-2" title="Remove" danger @click="emit('remove')" />
 </template>
 
 <style scoped lang="scss">

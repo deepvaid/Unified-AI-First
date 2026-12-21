@@ -1,0 +1,15 @@
+[
+  {
+    "slug": "chatbots--davinci",
+    "path": "/current/davinci/chatbots",
+    "states": {
+      "create": ["button:has-text('Create New Chatbot')"],
+      "customize": [
+        "button:has-text('Create New Chatbot')",
+        "fill:.mp-drawer-wrapper input[placeholder='e.g. Johny Style Store']::Harbour Goods",
+        "button:has-text('Create & customize')"
+      ],
+      "actions": ["button[aria-label^='Chatbot actions']"]
+    }
+  }
+]

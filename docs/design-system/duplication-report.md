@@ -72,7 +72,6 @@ change the rendered output of pinned mockup references. **Recommendation: leave 
 | Pair | Lines | Shared | Suggested action |
 |---|---|---|---|
 | `Merchandising/PinningEditor` ↔ `SearchPinningEditor` | 423 / 423 | 77% | Extract `PinPickerPanes` or a `usePinEditor()` composable (~−320 lines) |
-| `Merchandising/MerchPromoCards` ↔ `MerchBanners` | 199 / 220 | 75% | Extract the shared list-page body |
 | `Contacts/ContactTags` ↔ `SecureLists` | 141 / 143 | 73% | Extract |
 | The other ~8 "coming soon" views | — | — | Convert to `MpComingSoonTiles` (shipped this branch for the two Retail views) |
 

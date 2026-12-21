@@ -209,6 +209,24 @@ function snapshotTheme(channelId: string, snapshot: StoreSnapshot): StoreTheme {
   return { id, channelId, name, status: 'Published', publishedAt, updatedAt: publishedAt, styles, templates }
 }
 
+// Upgrade only matching published defaults. Drafts, copies and custom values stay intact.
+export function refreshTorqlineFinder(theme: StoreTheme, seed: StoreTheme): void {
+  if (theme.id !== seed.id || theme.status !== 'Published') return
+  const current = theme.templates.home.find(s => s.kind === 'vehicle-finder')
+  const original = seed.templates.home.find(s => s.kind === 'vehicle-finder')
+  if (!current || !original || original.id !== current.id) return
+  const previous: Record<string, string> = {
+    headline: 'Find parts that fit',
+    subheadline: 'Choose your vehicle and every part shows whether it fits.',
+    image: '/storefront/torqline/hero.jpg',
+  }
+  for (const [key, value] of Object.entries(previous)) {
+    if (current.settings[key] === value && typeof original.settings[key] === 'string') {
+      current.settings[key] = original.settings[key]
+    }
+  }
+}
+
 // ── Store ─────────────────────────────────────────────────────────────────────
 
 export const useStoreThemesStore = defineStore('storeThemes', () => {
@@ -263,6 +281,9 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
       const channel = demoChannelRecord(channelId)
       if (!channel) return
       const seeded = seededTheme(channel)
+      if (saved && seeded && currentBlueprintId(channel, browserStorage()) === 'torqline') {
+        for (const theme of [...saved.themes, ...saved.published]) refreshTorqlineFinder(theme, seeded)
+      }
       if (saved) setStoreThemes(channelId, saved.themes.filter((theme) => theme.channelId === channelId), saved.published)
       else setStoreThemes(channelId, seeded ? [seeded] : [])
       if (seeded) seededThemeIds.set(channelId, seeded.id)

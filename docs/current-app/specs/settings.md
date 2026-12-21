@@ -104,5 +104,6 @@ Nothing opens in place (no dialogs). Tab click scrolls. Cards navigate.
 - Card icons: live's per-card colours (indigo, teal, orange…) → the one primary tonal avatar `MpOptionCard` draws; icons are the nearest Lucide names.
 - QuickBooks Online: live's QuickBooks logo → Lucide `book-open` (no brand marks in the icon set).
 - Section headings: the hairline running from the heading to the right edge is left out (`MpSectionHeader` has none).
-- Search: live also matches each tile's hidden keywords (api, keys, token…), which were not captured; the replica matches card labels only, and a section with no match is hidden. What live shows when nothing matches was not captured, so the replica shows only the title, search and tabs.
+- **The target look** (product owner's ask, 17 Dec 2026): the eight sections are a rail beside every settings page (`shell/SettingsShell.vue`, `nav/settingsRail.ts`), as the target's Settings has them. Live's "Search by keyword" is the rail's search, and live's tabs (Connections … Integrations) are its groups; this page keeps the cards. A section's own page drops its "Settings" eyebrow and back link; a page below one keeps the section as both.
+- Search: live also matches each tile's hidden keywords (api, keys, token…), which were not captured; the replica matches the names only.
 - Cards are links (`MpOptionCard :to`, an `<a>`), where live's are clickable divs.

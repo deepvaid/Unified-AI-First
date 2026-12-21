@@ -1,3 +1,4 @@
+import { canCharge, type companyCredit } from '../../b2b/invoices.ts'
 /**
  * Deterministic mock of the processor side of Maropay.
  *
@@ -978,8 +979,16 @@ export interface CheckoutInput {
   tradeBankTransfer?: boolean
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
   trade?: true
+  companyId?: string
+  tradeCredit?: ReturnType<typeof companyCredit>
   /** The buyer's own purchase order number. */
   poNumber?: string
+  /** What delivery costs, already in `amount`; the order shows it as shipping. Absent: free. */
+  shipping?: Money
+  /** The delivery method the shopper chose ("Express delivery"). */
+  shippingMethod?: string
+  /** The signature choice and delivery instructions, for the order's notes (src/storefront/checkoutSettings.ts). */
+  deliveryNote?: string
 }
 
 export interface CheckoutStep {
@@ -999,7 +1008,11 @@ const MAROPAY_ORDER_NUMBER_BASE = 20_000
  * page and the "server" can't disagree.
  */
 export function createCheckoutSession(state: MaropayAccountState, input: CheckoutInput, env: AdapterEnv): Result<CheckoutSession> {
-  const method = resolveShopperMethods(state, input.channelId, { tradeBankTransfer: input.tradeBankTransfer }).find((m) => m.id === input.methodId)
+  const credit = input.trade && input.companyId ? input.tradeCredit : undefined
+  if (input.methodId === 'on_account' && (!credit || !canCharge(credit, input.amount) || input.flow !== 'manual')) {
+    return fail('method_unavailable', 'Check your company credit or choose another payment method.')
+  }
+  const method = resolveShopperMethods(state, input.channelId, { tradeBankTransfer: input.tradeBankTransfer, tradeCredit: credit }).find((m) => m.id === input.methodId)
   if (!method) {
     const binding = findBinding(state, input.channelId)
     if (binding && binding.activation !== 'live' && binding.enabledMethodIds.includes(input.methodId)) {
@@ -1027,8 +1040,12 @@ export function createCheckoutSession(state: MaropayAccountState, input: Checkou
     customer: { ...input.customer },
     lineItems: input.lineItems.map((l) => ({ ...l })),
     ...(input.renewalOf ? { renewalOf: input.renewalOf } : {}),
-    ...(input.trade ? { trade: true as const } : {}),
+    ...(input.trade ? { trade: true as const, companyId: input.companyId } : {}),
+    ...(input.methodId === 'on_account' && credit && credit.paymentTerms !== 'none' ? { accountTerms: credit.paymentTerms } : {}),
     ...(input.poNumber?.trim() ? { poNumber: input.poNumber.trim() } : {}),
+    ...(input.shipping && isPositive(input.shipping) ? { shipping: input.shipping } : {}),
+    ...(input.shippingMethod ? { shippingMethod: input.shippingMethod } : {}),
+    ...(input.deliveryNote?.trim() ? { deliveryNote: input.deliveryNote.trim() } : {}),
     createdAt: isoAt(env.now),
   }
   state.sessions.unshift(session)
@@ -1129,7 +1146,7 @@ function orderFor(state: MaropayAccountState, session: CheckoutSession, payment:
     date: localDateKey(env.now),
     customer: { ...session.customer },
     lineItems: session.lineItems.map((l) => ({ ...l })),
-    shipping: '0.00',
+    shipping: session.shipping ? toDecimal(session.shipping) : '0.00',
     total: toDecimal(session.amount),
   }
   session.order = order

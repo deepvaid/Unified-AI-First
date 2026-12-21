@@ -5,6 +5,7 @@
     "states": {
       "ai-drawer": [],
       "ai-prompts": ["button:has-text('Segment Prompts')"],
+      "ai-selected": ["button:has-text('Segment Prompts')", ".v-list-item:has-text('New subscribers within the last 30 days')"],
       "category": [".mp-drawer-wrapper button[aria-label='Close']", ".cur-segment__category .v-field"],
       "category-chosen": [
         ".mp-drawer-wrapper button[aria-label='Close']",

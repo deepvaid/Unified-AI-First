@@ -155,7 +155,7 @@ test('time-basis labels say what the widget spans', () => {
   assert.equal(timeBasisLabel(get('commerce_recent_orders'), 'last_30_days'), 'Most recent')
   assert.equal(timeBasisLabel(get('commerce_best_sellers'), 'last_30_days'), 'All time')
   assert.equal(timeBasisLabel(get('commerce_revenue_over_time'), 'last_7_days'), 'Last 7 days')
-  assert.equal(timeBasisLabel(get('commerce_profit_contribution'), 'last_7_days'), 'This month so far')
+  assert.equal(timeBasisLabel(get('commerce_profit_contribution'), 'last_7_days'), 'Last 7 days')
 })
 
 test('draftForMetric saves what a card shows, in the metric\'s own default look', () => {
