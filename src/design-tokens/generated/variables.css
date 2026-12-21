@@ -82,8 +82,8 @@
   --mp-rgb-color-light-error: 192, 57, 43;
   --mp-color-light-errorDarken: #8F2E22;
   --mp-rgb-color-light-errorDarken: 143, 46, 34;
-  --mp-color-light-info: #0073AB;
-  --mp-rgb-color-light-info: 0, 115, 171;
+  --mp-color-light-info: var(--mp-color-light-primary);
+  --mp-rgb-color-light-info: 0, 113, 168;
   --mp-color-light-onPrimary: #ffffff;
   --mp-rgb-color-light-onPrimary: 255, 255, 255;
   --mp-color-light-onSecondary: #ffffff;
@@ -216,8 +216,8 @@
   --mp-color-light-inkPanel-danger: #F4A199;
   --mp-rgb-color-light-inkPanel-danger: 244, 161, 153;
   --mp-color-light-inkPanel-border: rgba(247,245,242,0.14);
-  --mp-color-light-accent-cyan-default: #0073AB;
-  --mp-rgb-color-light-accent-cyan-default: 0, 115, 171;
+  --mp-color-light-accent-cyan-default: var(--mp-color-light-primary);
+  --mp-rgb-color-light-accent-cyan-default: 0, 113, 168;
   --mp-color-light-accent-cyan-hover: #005E8A;
   --mp-rgb-color-light-accent-cyan-hover: 0, 94, 138;
   --mp-color-light-accent-cyan-active: #004A6D;
@@ -226,8 +226,8 @@
   --mp-rgb-color-light-accent-cyan-selectedBackground: 222, 243, 255;
   --mp-color-light-accent-cyan-subtleBackground: #EFF9FF;
   --mp-rgb-color-light-accent-cyan-subtleBackground: 239, 249, 255;
-  --mp-color-light-accent-cyan-focusRing: #0073AB;
-  --mp-rgb-color-light-accent-cyan-focusRing: 0, 115, 171;
+  --mp-color-light-accent-cyan-focusRing: var(--mp-color-light-accent-cyan-default);
+  --mp-rgb-color-light-accent-cyan-focusRing: 0, 113, 168;
   --mp-color-light-accent-cyan-onAccent: #FFFFFF;
   --mp-rgb-color-light-accent-cyan-onAccent: 255, 255, 255;
   --mp-color-light-accent-cyan-container: #DEF3FF;
