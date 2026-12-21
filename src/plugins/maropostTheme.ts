@@ -149,6 +149,12 @@ export const maropostLight = {
     'on-flow-logic': mp_color_light_flowLogic_onPrimary,
     'flow-logic-container': mp_color_light_flowLogic_container,
   },
+  variables: {
+    // Vuetify draws its own text (list items, card titles, table cells) in on-surface at
+    // 87% in light, so it read lighter than the same text set in --text-primary. Full
+    // strength, as dark already is: one main text colour in both themes.
+    'high-emphasis-opacity': 1,
+  },
 }
 
 export const maropostDark = {
