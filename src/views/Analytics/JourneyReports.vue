@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { journeySends, journeyTotals, type JourneySendRow } from '@/marketing/journeyReport'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { dateRangeLabel, type DateRangeValue } from '@/stores/useAnalytics'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -12,6 +13,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { formatCurrency } from '@/utils/formatCurrency'
 
 const store = useCampaignsStore()
 const toast = useToast()
@@ -27,19 +29,35 @@ const filterStatusQuickFilter = {
 }
 const dateRange = ref<DateRangeValue>({ preset: 'This year' })
 
+const expanded = ref<string[]>([])
+
+// The live report's columns. A journey's row is the sum of the emails it sends, which the row opens
+// into (src/marketing/journeyReport.ts); the sends are the contacts at each email step of its flow.
 const headers = [
+  { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Journey Name', key: 'name', sortable: true },
-  { title: 'Active Contacts', key: 'activeContacts', align: 'end' as const },
-  { title: 'Status', key: 'status', hideBelow: 'sm' as const },
+  { title: 'Status', key: 'status', hideBelow: 'md' as const },
+  { title: 'Active Contacts', key: 'activeContacts', align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Sent', key: 'sent', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Delivered', key: 'delivered', align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Opens', key: 'opens', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Clicks', key: 'clicks', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Bounces', key: 'bounces', align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Total Revenue', key: 'revenue', align: 'end' as const },
 ]
 
-// Identity + headline metric always show; supporting columns drop out
-// progressively so the table never side-scrolls on a phone.
+// Name + revenue always show; supporting columns drop out
+// progressively so the table never side-scrolls on a phone. A send's row draws the same columns.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
 
-// Contacts still progressing through the journey (enrolled minus completed).
-const activeContacts = (j: { enrolled: number; completed: number }) => j.enrolled - j.completed
+const COUNT_KEYS = ['sent', 'delivered', 'opens', 'clicks', 'bounces'] as const
+
+function sendCell(send: JourneySendRow, key: string): string {
+  if (key === 'revenue') return formatCurrency(send.revenue)
+  const count = COUNT_KEYS.find((k) => k === key)
+  return count ? send[count].toLocaleString('en-US') : ''
+}
 
 const activeFilterEntries = computed(() => {
   const filters: Array<{ key: string; label: string }> = []
@@ -58,14 +76,26 @@ function clearAllFilters() {
 // Journeys are ongoing entities rather than dated events, so the range acts as a
 // labelled reporting-window control (annotates the header) instead of filtering rows.
 const filteredJourneys = computed(() =>
-  store.journeys.filter(j => filterStatus.value.length === 0 || filterStatus.value.includes(j.status))
+  store.journeys
+    .filter(j => filterStatus.value.length === 0 || filterStatus.value.includes(j.status))
+    .map((j) => {
+      const sends = journeySends(store.getFlow(j.id) ?? [], j.revenue)
+      // Contacts still progressing through the journey (enrolled minus completed).
+      return { id: j.id, name: j.name, status: j.status, activeContacts: j.enrolled - j.completed, sends, ...journeyTotals(sends) }
+    }),
 )
 
 function exportCsv() {
   downloadCsv('journey-reports', filteredJourneys.value, [
     { title: 'Journey Name', value: 'name' },
-    { title: 'Active Contacts', value: (j) => activeContacts(j) },
     { title: 'Status', value: 'status' },
+    { title: 'Active Contacts', value: 'activeContacts' },
+    { title: 'Sent', value: 'sent' },
+    { title: 'Delivered', value: 'delivered' },
+    { title: 'Opens', value: 'opens' },
+    { title: 'Clicks', value: 'clicks' },
+    { title: 'Bounces', value: 'bounces' },
+    { title: 'Total Revenue', value: 'revenue' },
   ])
   toast.success(`Exported ${filteredJourneys.value.length} rows`)
 }
@@ -94,12 +124,54 @@ function exportCsv() {
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />
-      <MpTableSkeleton v-if="loading" :rows="7" :columns="3" />
+      <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="filteredJourneys" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
-        <template v-slot:item.activeContacts="{ item }">{{ activeContacts(item).toLocaleString() }}</template>
+      <v-data-table
+        v-else
+        v-model:expanded="expanded"
+        :headers="visibleHeaders"
+        :items="filteredJourneys"
+        :search="search"
+        item-value="id"
+        show-expand
+        hover
+        density="comfortable"
+        :items-per-page="15"
+        fixed-header
+        class="flex-grow-1"
+      >
+        <template #item.data-table-expand="{ item, isExpanded, toggleExpand, internalItem }">
+          <v-btn
+            :icon="isExpanded(internalItem) ? 'chevron-down' : 'chevron-right'"
+            variant="text"
+            size="small"
+            :aria-label="isExpanded(internalItem) ? `Hide the emails of ${item.name}` : `Show the emails of ${item.name}`"
+            :aria-expanded="isExpanded(internalItem) ? 'true' : 'false'"
+            @click="toggleExpand(internalItem)"
+          />
+        </template>
+        <template v-slot:item.name="{ item }"><span class="font-weight-medium">{{ item.name }}</span></template>
+        <template v-slot:item.activeContacts="{ item }">{{ item.activeContacts.toLocaleString('en-US') }}</template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />
+        </template>
+        <template v-slot:item.sent="{ item }">{{ item.sent.toLocaleString('en-US') }}</template>
+        <template v-slot:item.delivered="{ item }">{{ item.delivered.toLocaleString('en-US') }}</template>
+        <template v-slot:item.opens="{ item }">{{ item.opens.toLocaleString('en-US') }}</template>
+        <template v-slot:item.clicks="{ item }">{{ item.clicks.toLocaleString('en-US') }}</template>
+        <template v-slot:item.bounces="{ item }">{{ item.bounces.toLocaleString('en-US') }}</template>
+        <template v-slot:item.revenue="{ item }">{{ formatCurrency(item.revenue) }}</template>
+
+        <template #expanded-row="{ columns, item }">
+          <tr v-if="item.sends.length === 0" class="send-row">
+            <td :colspan="columns.length" class="text-center text-medium-emphasis">This journey sends no email.</td>
+          </tr>
+          <tr v-for="send in item.sends" :key="send.id" class="send-row">
+            <td v-for="h in visibleHeaders" :key="h.key" :class="{ 'text-end': h.align === 'end' }">
+              <template v-if="h.key === 'name'"><span class="send-marker" aria-hidden="true">↳</span>{{ send.name }}</template>
+              <template v-else>{{ sendCell(send, h.key) }}</template>
+            </td>
+          </tr>
         </template>
         <template #no-data>
           <MpEmptyState
@@ -112,3 +184,15 @@ function exportCsv() {
     </v-card>
   </div>
 </template>
+
+<style scoped>
+.send-row td {
+  background: var(--surface-secondary);
+  color: var(--on-surface);
+}
+
+.send-marker {
+  color: var(--on-surface-muted);
+  margin-inline-end: var(--mp-space-6);
+}
+</style>

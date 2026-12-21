@@ -7,7 +7,7 @@
 // listed. The pages are the target app's own Merchandising screens (pages/merchandise/stores/[storeId]/):
 // this shell tells them which sales channel the store is and gives them the replica's addresses.
 // docs/current-app/specs/merchandising-unified.md
-import { computed, provide, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpSectionRail from '@/components/MpSectionRail.vue'
@@ -74,6 +74,7 @@ const merchandising = useMerchandisingStore()
 const salesChannels = useSalesChannelsStore()
 const channelId = computed(() => store.value?.channelId ?? '')
 watch(channelId, (id) => merchandising.setActiveChannel(id), { immediate: true })
+onBeforeUnmount(() => { if (merchandising.activeChannelId === channelId.value) merchandising.setActiveChannel('') })
 provideMerchLinks({
   // The account the channel belongs to in the target app, which is where its screens look it up.
   accountId: computed(() => salesChannels.channels.find((channel) => channel.id === channelId.value)?.accountId ?? accountId.value),

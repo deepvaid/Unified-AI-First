@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import { useRoute } from 'vue-router'
 import { redirectPath } from '@/storefront/search'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -32,7 +33,7 @@ const search = ref('')
 const headers = [
   { title: 'Queries', key: 'queries', sortable: false },
   { title: 'Lead to URL', key: 'leadsTo', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, align: 'end' as const, width: 160 },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 
@@ -67,6 +68,8 @@ function resetDraft() {
 }
 
 function createRedirect() {
+  // A query typed and not yet entered counts.
+  addQuery()
   if (draftQueries.value.length === 0 || !draftUrl.value.trim()) {
     toast.error('Add at least one query and a destination URL.')
     return
@@ -117,6 +120,7 @@ function removeEditQuery(q: string) {
 
 function submitEdit() {
   if (!editTarget.value) return
+  addEditQuery()
   if (editQueries.value.length === 0 || !editUrl.value.trim()) {
     toast.error('Add at least one query and a destination URL.')
     return
@@ -192,7 +196,7 @@ function submitEdit() {
           </MpFormGrid>
 
           <div class="d-flex justify-end gap-2 mt-5">
-            <v-btn variant="outlined" class="text-none" @click="resetDraft">Close</v-btn>
+            <v-btn variant="outlined" class="text-none" @click="resetDraft">Clear</v-btn>
             <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="createRedirect">
               Create
             </v-btn>

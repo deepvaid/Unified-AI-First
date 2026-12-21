@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -15,6 +16,7 @@ import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
   COLLECTION_FILTER_LABELS,
+  isCatalogueCollection,
   type CollectionFilterType,
   type SmartCollection,
 } from '@/stores/useMerchandising'
@@ -58,7 +60,7 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false, width: 150 },
   { title: 'Collection', key: 'name', sortable: true },
   { title: 'Filter Type', key: 'filterType', sortable: false, width: 160 },
-  { title: 'Last Update', key: 'updatedAt', sortable: true, align: 'end' as const, width: 220 },
+  { title: 'Last Update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 
@@ -177,8 +179,11 @@ function submitCreate() {
               :title="item.status === 'active' ? 'Disable' : 'Enable'"
               @click="onToggle(item)"
             />
-            <v-divider class="my-1" />
-            <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
+            <!-- A collection of the store's own catalogue is there while the store has it: it is disabled, not deleted. -->
+            <template v-if="!isCatalogueCollection(item.id)">
+              <v-divider class="my-1" />
+              <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
+            </template>
           </MpRowActionsMenu>
         </template>
 

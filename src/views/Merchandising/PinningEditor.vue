@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -61,7 +62,7 @@ const pinnedProducts = computed(() =>
 
 const unpinnedProducts = computed(() => {
   const q = search.value.trim().toLowerCase()
-  const rows = store.merchProductList.filter((p) =>
+  const rows = store.collectionProducts(collectionId.value).filter((p) =>
     !pinnedIds.value.includes(p.id) && (!q || p.title.toLowerCase().includes(q)),
   )
   return sortMerchProducts(rows, sortKey.value)
@@ -155,7 +156,7 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="collectionName"
-      :subtitle="`${pinnedProducts.length} pinned · ${store.merchProductList.length} products`"
+      :subtitle="`${pinnedProducts.length} pinned · ${countLabel(store.collectionProducts(collectionId).length, 'product')}`"
       :back-to="listRoute"
     >
       <template #actions>
@@ -262,7 +263,7 @@ function performDelete() {
       <section class="pin-pane flex-grow-1 d-flex flex-column">
         <div class="pin-pane__head px-4 py-3 d-flex align-center justify-space-between">
           <h2 class="mp-section-title">Unpinned</h2>
-          <span class="text-caption text-medium-emphasis">{{ unpinnedProducts.length }} products</span>
+          <span class="text-caption text-medium-emphasis">{{ countLabel(unpinnedProducts.length, 'product') }}</span>
         </div>
         <v-divider />
         <div class="pin-pane__body pa-4 flex-grow-1 overflow-y-auto">

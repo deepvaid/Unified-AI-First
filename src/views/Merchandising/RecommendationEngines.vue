@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import { useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
@@ -51,7 +52,7 @@ const headers = [
   { title: 'Engine name', key: 'name', sortable: true },
   { title: 'Page', key: 'page', sortable: false, width: 130 },
   { title: 'Type', key: 'type', sortable: false, width: 240 },
-  { title: 'Last update', key: 'updatedAt', sortable: true, align: 'end' as const, width: 220 },
+  { title: 'Last update', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 220 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 

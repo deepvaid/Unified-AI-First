@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -152,7 +153,7 @@ function performConfirm() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Default Merchandising"
-      :subtitle="`${pinCount} pinning rules · ${ruleCount} merchandising rules · ${inSearch ? 'search results on' : 'collections on'} ${store.activeStore.domain}`"
+      :subtitle="`${countLabel(pinCount, 'pinning rule')} · ${countLabel(ruleCount, 'merchandising rule')} · ${inSearch ? 'search results on' : 'collections on'} ${store.activeStore.domain}`"
     >
       <template #actions>
         <MpSplitButton label="Add new rule" icon="plus" emphasis="prominent" :items="ADD_ITEMS" @select="add" />

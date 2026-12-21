@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -65,7 +66,11 @@ const queryMatches = computed(() => {
   const hits = store.ownData
     ? searchStore(q, catalogFor(useCommerceStore().products, store.activeChannelId), { ...store.searchRulesFor(store.activeChannelId), pins: [] })
         .products.flatMap((found) => store.merchProductList.find((p) => p.id === String(found.id)) ?? [])
-    : store.merchProductList.filter((p) => p.title.toLowerCase().includes(q))
+    // A sample store has no storefront search: a product is found by its name, category or tags, "lights" finding "light".
+    : store.merchProductList.filter((p) => {
+        const text = [p.title, p.category, ...p.tags].join(' ').toLowerCase()
+        return q.split(/\s+/).every((word) => text.includes(word.replace(/s$/, '')))
+      })
   return hits.length > 0 ? hits : store.merchProductList
 })
 
@@ -167,7 +172,7 @@ function performDelete() {
   <div v-if="!notFound" class="h-100 d-flex flex-column gap-4">
     <MpPageHeader
       :title="query.trim() ? `Pins for “${query.trim()}”` : 'New pin'"
-      :subtitle="`${pinnedProducts.length} pinned · ${queryMatches.length} results`"
+      :subtitle="`${pinnedProducts.length} pinned · ${countLabel(queryMatches.length, 'result')}`"
       :back-to="listRoute"
     >
       <template #actions>
@@ -200,7 +205,7 @@ function performDelete() {
       <v-text-field
         v-model="query"
         aria-label="Search query"
-        placeholder="e.g. boots"
+        placeholder="e.g. sale"
         prepend-inner-icon="search"
         hide-details
         class="spin-query"
@@ -274,7 +279,7 @@ function performDelete() {
       <section class="spin-pane flex-grow-1 d-flex flex-column">
         <div class="px-4 py-3 d-flex align-center justify-space-between">
           <span class="text-subtitle-2 font-weight-bold">Results{{ query.trim() ? ` for “${query.trim()}”` : '' }}</span>
-          <span class="text-caption text-medium-emphasis">{{ unpinnedProducts.length }} products</span>
+          <span class="text-caption text-medium-emphasis">{{ countLabel(unpinnedProducts.length, 'product') }}</span>
         </div>
         <v-divider />
         <div class="pa-4 flex-grow-1 overflow-y-auto">

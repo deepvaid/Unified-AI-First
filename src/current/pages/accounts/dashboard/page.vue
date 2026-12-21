@@ -12,6 +12,7 @@ import CommerceBoard from './CommerceBoard.vue'
 import MarketingBoard from './MarketingBoard.vue'
 import RetailBoard from './RetailBoard.vue'
 import ServiceBoard from './ServiceBoard.vue'
+import { MARKETING_WIDGET_KEYS } from './data'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,12 +28,12 @@ watch(
 const hour = new Date().getHours()
 const greeting = `Good ${hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening'}, ${SAMPLE_USER.firstName}!`
 
-/** Marketing widgets removed with "Remove Widget" on this visit. */
-const removed = ref<string[]>([])
+/** The widgets on the Marketing dashboard, in order, for this visit: Remove Widget takes one off, Add Widget puts one back. */
+const marketingWidgets = ref([...MARKETING_WIDGET_KEYS])
 </script>
 
 <template>
-  <MarketingBoard v-if="board === 'marketing'" :greeting="greeting" :removed="removed" @remove="(key) => removed.push(key)" />
+  <MarketingBoard v-if="board === 'marketing'" v-model:widgets="marketingWidgets" :greeting="greeting" />
   <ServiceBoard v-else-if="board === 'service'" :greeting="greeting" />
   <CommerceBoard v-else-if="board === 'commerce'" />
   <RetailBoard v-else-if="board === 'retail'" />

@@ -46,12 +46,15 @@ For LiquidSky, the "Missing components" list is the one to read.
   `docs/rebuild/service-tickets/AUDIT.md` (another account) is the only description.
 - **Find or Ask results:** with nothing typed the field opens no panel; typing was not allowed during
   capture. The replica's field focuses and opens nothing.
-- **Dashboard › Add Widget:** disabled on the account, so its panel was not seen.
+- **Dashboard › Add Widget:** read on account 2000290 (21 Dec 2026) and rebuilt: a menu of the
+  widgets not on the dashboard; one click puts a widget first, and widgets drag to a new place. Not rebuilt: saving the layout
+  past the visit.
 - **Dashboard › Commerce** (16 Dec 2026): built from the dev team's screens of the phase-one
   dashboard, not live (which still shows "Content Coming Soon"). Not in those screens: the Campaigns
   tab (a "Not rebuilt yet" panel), Export's menu (the button opens nothing), where Open store goes,
-  and the store and range pills' full lists (the replica offers Online Store and POS, and Last 7, 30
-  and 90 days). The status rows of Total Orders have no coloured dot and Gross Margin's line no point
+  and the store and range pills' full lists (the replica offers Online Store and POS, and since
+  21 Dec 2026 the target dashboard's date menu: more ranges, Group by and Compare with; the dev
+  team's own menu was not seen, UAT's Commerce tab not being the phase-one dashboard). The status rows of Total Orders have no coloured dot and Gross Margin's line no point
   on each day, because the dashboard widgets draw neither.
 - **Tables with no rows on the account:** Email Campaigns, Image Library, Campaign Reports, Custom
   Reports, Acquisition Forms, Landing Pages, Price Lists, Tickets. Their cells and row menus come
