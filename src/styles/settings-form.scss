@@ -327,8 +327,13 @@
 /* Switch, off: Vuetify paints the track in surface-variant at 60% opacity, about
    1.1:1 against the canvas and a card, so an off switch showed only its thumb. The
    track takes the control-boundary token at full strength instead (3:1, WCAG 1.4.11).
-   On, the track keeps the switch's own colour. */
-:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+   On, the track keeps the switch's own colour.
+   Disabled, on or off: Vuetify drops the switch's colour, so a disabled switch that was
+   on fell back to that same faint track and, under the disabled fade, all but vanished
+   while a disabled off switch stayed visible. A disabled switch takes the off track too;
+   the thumb's side says whether it is on, and the disabled fade is the only fade. */
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track,
+:is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-switch .v-selection-control--disabled .v-switch__track {
   background-color: var(--border-strong);
   opacity: 1;
 }
