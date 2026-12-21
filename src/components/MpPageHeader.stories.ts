@@ -42,7 +42,7 @@ The \`MpPageHeader\` sits at the very top of main application views. It provides
 - **Do** keep the \`title\` short (1-3 words) and use the \`subtitle\` to explain the purpose of the page if necessary.
 
 ### 🔴 Don'ts
-- **Don't** build a linked breadcrumb trail. The \`eyebrow\` is the breadcrumb: plain text, section · page, at most three levels (see the WithEyebrow story). A detail page adds the \`backTo\` link to its parent list. (The current app's trail of links is *Transitional › MpBreadcrumb*; it is not for new designs.)
+- **Don't** build a linked breadcrumb trail in a new design. A page says where it sits with the \`eyebrow\`: plain text, section · page, at most three levels, never a link (set the \`eyebrow\` control on **Default** to see it). A detail page adds the \`backTo\` link to its parent list. The eyebrow has no story of its own on this page, so that nobody building the current app reads it as that app's breadcrumb, which is *Transitional › MpBreadcrumb*.
 - **Don't** put form inputs, search bars, or complex filters inside the page header. Those belong in toolbars (like \`MpDataTableToolbar\`).
 - **Don't** use this component inside dialogs, drawers, or cards. It spans the full width of the main content area.
 - **Don't** stack too many buttons in the \`#actions\` slot. Limit to 1 primary and 1-2 secondary buttons to avoid clutter.
@@ -120,7 +120,8 @@ export const HeadingLevels: Story = {
 }
 
 /**
- * Every combination of the optional parts, so a missing subtitle or eyebrow is verifiable.
+ * The optional parts one at a time, so a missing subtitle is verifiable. (The `eyebrow` is left
+ * out on purpose; see the Don'ts.)
  * Only the first specimen is level 1 (one `h1`, one `document.title` per canvas); the rest are
  * level 2, which is the same header at the section title size.
  */
@@ -146,16 +147,12 @@ export const States: Story = {
           <MpPageHeader :level="2" title="Orders" subtitle="Every order across your sales channels" />
         </div>
         <div>
-          <div class="text-caption text-medium-emphasis mb-2">with eyebrow</div>
-          <MpPageHeader :level="2" eyebrow="Commerce · Orders" title="Order #10482" subtitle="Placed 12 Apr 2026" />
-        </div>
-        <div>
           <div class="text-caption text-medium-emphasis mb-2">with back link — tab to it to see the focus ring</div>
           <MpPageHeader :level="2" title="Order #10482" subtitle="Placed 12 Apr 2026" back-to="/accounts/2000290/orders" />
         </div>
         <div>
           <div class="text-caption text-medium-emphasis mb-2">#title-append — a status chip beside the title (detail pages)</div>
-          <MpPageHeader :level="2" eyebrow="Payment" title="$890.00" subtitle="Emma Johnson · Atlas Outfitters · Oct 2, 2026" back-to="/accounts/2000290/maropay/transactions">
+          <MpPageHeader :level="2" title="$890.00" subtitle="Emma Johnson · Atlas Outfitters · Oct 2, 2026" back-to="/accounts/2000290/maropay/transactions">
             <template #title-append><MpStatusChip status="Refunded" type="payment" show-icon /></template>
           </MpPageHeader>
         </div>
@@ -175,45 +172,6 @@ export const States: Story = {
               <MpFilterTabs v-model="tab" :tabs="tabs" aria-label="Filter orders" />
             </template>
           </MpPageHeader>
-        </div>
-      </div>
-    `,
-  }),
-  args: {} as never,
-}
-
-/**
- * **Where a page sits, in future Maropost.** The `eyebrow` is the breadcrumb: it names where the
- * page sits, as plain text with a middle dot between levels (at most three), and the title names
- * the page itself. The eyebrow is never a link (a detail page adds one back link, see
- * `WithBackLink`). The trail of links that pages of the current app have, LiquidSky's
- * `MpBreadcrumb`, is designed under *Transitional › MpBreadcrumb*.
- *
- * Two levels is a module page (Sales Orders is "Commerce · Orders"). The three-level specimen is
- * a Settings page, which the app renders at `level="2"` with compact density.
- */
-export const WithEyebrow: Story = {
-  render: () => ({
-    components: { MpPageHeader },
-    template: `
-      <div class="d-flex flex-column ga-8">
-        <div>
-          <div class="text-caption text-medium-emphasis mb-2">two levels — a module page</div>
-          <MpPageHeader
-            eyebrow="Marketing · Campaigns"
-            title="Email Campaigns"
-            subtitle="Create and manage your email campaigns"
-          />
-        </div>
-        <div>
-          <div class="text-caption text-medium-emphasis mb-2">three levels — a Settings page (level 2, compact)</div>
-          <MpPageHeader
-            :level="2"
-            density="compact"
-            eyebrow="Settings · Sending domains · New domain"
-            title="Add a sending domain"
-            subtitle="Send campaigns from your own address once the DNS records are verified."
-          />
         </div>
       </div>
     `,

@@ -26,8 +26,8 @@
               "dark": "32px"
             },
             "height": {
-              "light": "40px",
-              "dark": "40px"
+              "light": "32px",
+              "dark": "32px"
             },
             "border-radius": {
               "light": "9999px",
@@ -92,16 +92,16 @@
           "part": "item label",
           "props": {
             "font-size": {
-              "light": "16px",
-              "dark": "16px"
+              "light": "14px",
+              "dark": "14px"
             },
             "font-weight": {
               "light": "400",
               "dark": "400"
             },
             "line-height": {
-              "light": "24px",
-              "dark": "24px"
+              "light": "21px",
+              "dark": "21px"
             },
             "color": {
               "light": "rgba(26, 24, 20, 0.87)",

@@ -284,7 +284,7 @@ const roles = [
   ['input/radius', 'component.input.radius', 'CORNER_RADIUS'],
   ['menu/radius', 'component.menu.radius', 'CORNER_RADIUS'], ['menu/min-width', 'component.menu.minWidth', 'WIDTH_HEIGHT'], ['menu/item-height', 'component.menu.itemHeight', 'WIDTH_HEIGHT'],
   ['card/padding', 'component.card.padding', 'GAP'], ['card/padding-compact', 'component.card.paddingCompact', 'GAP'], ['card/padding-spacious', 'component.card.paddingSpacious', 'GAP'], ['card/gap', 'component.card.gap', 'GAP'], ['card/gap-compact', 'component.card.gapCompact', 'GAP'],
-  ['dialog/width-sm', 'component.dialog.width.sm', 'WIDTH_HEIGHT'], ['dialog/width-md', 'component.dialog.width.md', 'WIDTH_HEIGHT'], ['dialog/width-lg', 'component.dialog.width.lg', 'WIDTH_HEIGHT'], ['dialog/header-min-height', 'component.dialog.headerMinHeight', 'WIDTH_HEIGHT'],
+  ['dialog/width-sm', 'component.dialog.width.sm', 'WIDTH_HEIGHT'], ['dialog/width-md', 'component.dialog.width.md', 'WIDTH_HEIGHT'], ['dialog/width-lg', 'component.dialog.width.lg', 'WIDTH_HEIGHT'],
   ['drawer/width-sm', 'component.drawer.width.sm', 'WIDTH_HEIGHT'], ['drawer/width-md', 'component.drawer.width.md', 'WIDTH_HEIGHT'], ['drawer/width-lg', 'component.drawer.width.lg', 'WIDTH_HEIGHT'],
   ['list-item/padding-block', 'component.listItem.paddingBlock', 'GAP'], ['list-item/padding-inline', 'component.listItem.paddingInline', 'GAP'], ['list-item/gap', 'component.listItem.gap', 'GAP'],
   ['field/label-gap', 'component.field.labelGap', 'GAP'], ['field/group-gap', 'component.field.groupGap', 'GAP'], ['field/section-gap', 'component.field.sectionGap', 'GAP'],

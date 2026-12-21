@@ -5558,6 +5558,51 @@ can hold twenty or more.
 - New story `Molecules/MpExpandableList › Many Values` (thirty values, one of them long). The Data
   Table's Overflow Cell stories use the same component and follow.
 
+## Dialog and drawer headers lose their 88px floor — 2026-12-15
+
+Rahul's rows 3 and 5 ("Fix title spacing issue") were still open after the Phase 1 fix, which had
+only centred the title inside the band. Measured against LiquidSky's own build, the difference was
+the band's height: a title-only header was 88px here (34px above and below the title) and 61px
+there (20px above and below). Deepak's decision: match it.
+
+- **Removed** `min-height` from `.mp-dialog__header` and `.mp-drawer-wrapper__header`, and the
+  `align-content: center` that only mattered inside the floor. The band is now its lines plus
+  `component.dialog.padding`: 61px with a title, 81px with a subtitle, 79px with an eyebrow; 53 / 73
+  / 71 below `layout.breakpointCompact`. The first line is 20px (16 compact) from the band's top,
+  the last 20px from its bottom, the same inset as the sides.
+- **Breaking: token `component.dialog.headerMinHeight` is deleted** (no consumer left). This
+  reverses P6-1's "one floor so the band does not jump when the subtitle is absent": the band now
+  differs by 20px between a title-only and a title+subtitle shell, as it does in LiquidSky.
+- Unchanged: the grid, the lead and close button pinned to the title's line box (the close button
+  is still on the title's centre line, measured 0 off, and inside the band), the 2px title to
+  subtitle gap, the scroll shadow.
+- Every `MpDialog`, `MpConfirmDialog`, `MpDrawerWrapper` and `MpAlertModal` is affected. Measured in
+  all 52 of their stories at 900px and 400px.
+- **Figma:** the variable `dialog/header-min-height` is dropped from `variable-plan.json`,
+  `variable-map.md` and `build-variable-plan.mjs`. It still exists in the Figma file
+  (`build-state.json`, `component-map.md` record that build as it is) and should be removed from
+  the Dialog component there.
+- LiquidSky's title+subtitle header is 83px against our 81: their gap under the title is wider.
+  Not changed here.
+
+## Rahul's review of the gap list: multi-select and page header stories — 2026-12-15
+
+From Rahul's reply on the pending points (7 and 17 are done as they are; 18 is the panel above;
+3 and 5 are the header floor above).
+
+- **Row 10, `MpDropdown`: the multi-select is a field people can type in.** The three stories
+  under Patterns › Form Fields (`Select — Multiple (Chips)`, `(Menu Open)`, `(Select All)`) used
+  `v-select`; they now use `v-autocomplete`, and a new story `Select — Multiple (Typing)` shows
+  text typed into the field narrowing the list. Story ids are unchanged. A plain `v-select` with
+  several values stays right for a handful of fixed options nobody would search.
+- **Row 15, `MpPageTitle`: the page header's eyebrow stories are removed.** QA for the current app
+  read the eyebrow as that app's breadcrumb. Removed: the story `Molecules/MpPageHeader › With
+  Eyebrow` (id `molecules-mppageheader--with-eyebrow`), the "with eyebrow" specimen of `States`,
+  and the eyebrow on the `#title-append` specimen. **The `eyebrow` prop is unchanged** and is
+  still the way a future-Maropost page says where it sits; it is documented in the component's
+  Don'ts and can be set with the `eyebrow` control on `Default`. If the missing reference hurts,
+  restore the story from this commit's parent.
+
 ## One dashboard widget card: MpWidgetCard — 2026-12-21
 
 The ask: the current app's Marketing dashboard widgets (`/current`) were slightly different

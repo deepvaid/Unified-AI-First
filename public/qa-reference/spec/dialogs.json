@@ -45,10 +45,9 @@
               "token": "component.dialog.padding",
               "dark": "20px"
             },
-            "min-height": {
-              "light": "88px",
-              "token": "component.dialog.headerMinHeight",
-              "dark": "88px"
+            "height": {
+              "light": "80.9844px",
+              "dark": "80.9844px"
             }
           }
         },
@@ -174,8 +173,8 @@
               "dark": "28px"
             },
             "height": {
-              "light": "40px",
-              "dark": "40px"
+              "light": "28px",
+              "dark": "28px"
             },
             "color": {
               "light": "rgba(26, 24, 20, 0.87)",
@@ -220,10 +219,9 @@
               "token": "component.dialog.padding",
               "dark": "20px"
             },
-            "min-height": {
-              "light": "88px",
-              "token": "component.dialog.headerMinHeight",
-              "dark": "88px"
+            "height": {
+              "light": "60.7969px",
+              "dark": "60.7969px"
             }
           }
         },
@@ -349,8 +347,8 @@
               "dark": "28px"
             },
             "height": {
-              "light": "40px",
-              "dark": "40px"
+              "light": "28px",
+              "dark": "28px"
             },
             "color": {
               "light": "rgba(26, 24, 20, 0.87)",
@@ -412,9 +410,9 @@
               "token": "component.dialog.padding",
               "dark": "20px"
             },
-            "min-height": {
-              "light": "88px",
-              "dark": "88px"
+            "height": {
+              "light": "80.9844px",
+              "dark": "80.9844px"
             }
           }
         },

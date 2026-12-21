@@ -76,7 +76,7 @@ const LABEL_ABOVE_FIELD = 'The label above the field. A floating label inside th
 
 const dialogShell = (root: string): QaPart[] => [
   { part: 'card', selector: `${root} .v-card`, props: ['width', ...SURFACE], tokens: { 'border-radius': 'component.dialog.radius' } },
-  { part: 'header', selector: '.mp-dialog__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding', 'min-height': 'component.dialog.headerMinHeight' } },
+  { part: 'header', selector: '.mp-dialog__header', props: ['padding', 'height'], tokens: { padding: 'component.dialog.padding' } },
   { part: 'title', selector: '.mp-dialog__title', props: TEXT },
   { part: 'body', selector: '.mp-dialog__body', props: ['padding', 'row-gap', 'color', 'font-size'], tokens: { 'row-gap': 'component.dialog.gap' } },
   { part: 'footer', selector: '.mp-dialog__footer', props: ['padding', 'column-gap'], tokens: { padding: 'component.dialog.padding', 'column-gap': 'component.dialog.footerGap' } },
@@ -353,7 +353,7 @@ export const QA_COMPONENTS: QaComponent[] = [
         label: 'Drawer',
         parts: [
           { part: 'drawer', selector: 'nav.v-navigation-drawer', props: ['width', 'background-color'], tokens: { width: 'component.drawer.width.md' } },
-          { part: 'header', selector: '.mp-drawer-wrapper__header', props: ['padding', 'min-height'], tokens: { padding: 'component.dialog.padding' } },
+          { part: 'header', selector: '.mp-drawer-wrapper__header', props: ['padding', 'height'], tokens: { padding: 'component.dialog.padding' } },
           { part: 'title', selector: '.mp-drawer-wrapper__title', props: TEXT },
           { part: 'subtitle', selector: '.mp-drawer-wrapper__subtitle', props: TEXT },
           { part: 'body', selector: '.mp-drawer-wrapper__body', props: ['padding', 'row-gap'], tokens: { 'row-gap': 'component.dialog.gap' } },
@@ -498,6 +498,7 @@ export const QA_COMPONENTS: QaComponent[] = [
       },
       { id: 'patterns-form-fields--multiple-with-chips', label: 'Several values as chips', parts: [] },
       { id: 'patterns-form-fields--multiple-menu-open', label: 'Several values, menu open', parts: [] },
+      { id: 'patterns-form-fields--multiple-typing', label: 'Several values, typing to narrow the list', parts: [] },
       { id: 'patterns-form-fields--multiple-select-all', label: 'Several values, with Select all', parts: [] },
       { id: 'patterns-form-fields--all-states', label: 'Field states', parts: [] },
     ],

@@ -37,7 +37,7 @@ Icons resolve through the lucide bridge (`defaultSet: 'lucide'`, `src/plugins/lu
 | MpTableSkeleton | pure markup (CSS shimmer) |
 | MpEmptyState / MpErrorState | `v-btn`, `v-icon` (error variant adds `role="alert"`) |
 | MpFloatingBulkBar | `v-btn`, `v-chip`, `v-slide-y-transition` (status region) |
-| MpDialog | `v-dialog`, `v-card`, `v-divider`, `v-btn`; owns the header/body/footer rhythm, the `headerMinHeight` floor, scroll-edge shadows, `flush` and `#footerStart`. **The one modal shell.** |
+| MpDialog | `v-dialog`, `v-card`, `v-divider`, `v-btn`; owns the header/body/footer rhythm, scroll-edge shadows, `flush` and `#footerStart`. **The one modal shell.** |
 | MpDrawerWrapper | `v-navigation-drawer` (right, `component.drawer.width.*` sm/md/lg), `v-btn`, `v-divider`, focus trap; same header/body/footer contract as MpDialog |
 | MpConfirmDialog | composes **MpDialog** at `size="sm"`; `v-btn`, `v-icon` |
 | MpMoveToFolderDialog | `v-dialog`, `v-card`, `v-list`, `v-text-field`, `v-btn` (folder form dialog) |
