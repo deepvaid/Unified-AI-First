@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref, watch } from 'vue'
 import MpSplitPane from './MpSplitPane.vue'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpSplitPane',
   component: MpSplitPane,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpsplitpane') + `
 ### Overview
 \`MpSplitPane\` puts two panes side by side with a separator the user can drag or move with the
 keyboard (the WAI-ARIA *window splitter*). The **start** pane keeps the width the user chose; the

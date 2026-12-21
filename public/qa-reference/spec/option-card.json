@@ -1,0 +1,174 @@
+{
+  "key": "option-card",
+  "liquidsky": [
+    "MpOptionCard"
+  ],
+  "status": "matched",
+  "reference": "MpOptionCard",
+  "stories": [
+    {
+      "id": "molecules-mpoptioncard--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--default",
+      "png": {
+        "light": "png/option-card/molecules-mpoptioncard--default--light.png",
+        "dark": "png/option-card/molecules-mpoptioncard--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "card",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgba(0, 0, 0, 0.12)",
+              "dark": "rgba(255, 255, 255, 0.12)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "16px",
+              "token": "component.card.radius",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "body",
+          "props": {
+            "padding": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            }
+          }
+        },
+        {
+          "part": "icon tile",
+          "props": {
+            "width": {
+              "light": "34px",
+              "dark": "34px"
+            },
+            "height": {
+              "light": "34px",
+              "dark": "34px"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "19.95px",
+              "dark": "19.95px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpoptioncard--variants",
+      "label": "A toggle and a link",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--variants",
+      "png": {
+        "light": "png/option-card/molecules-mpoptioncard--variants--light.png",
+        "dark": "png/option-card/molecules-mpoptioncard--variants--dark.png"
+      },
+      "parts": [
+        {
+          "part": "selected card",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(0, 115, 171)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "box-shadow": {
+              "light": "rgb(0, 115, 171) 0px 0px 0px 1px",
+              "dark": "rgb(44, 196, 255) 0px 0px 0px 1px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpoptioncard--emphasis",
+      "label": "Emphasis",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--emphasis",
+      "png": {
+        "light": "png/option-card/molecules-mpoptioncard--emphasis--light.png",
+        "dark": "png/option-card/molecules-mpoptioncard--emphasis--dark.png"
+      },
+      "parts": [
+        {
+          "part": "prominent card",
+          "props": {
+            "background-color": {
+              "light": "rgb(0, 115, 171)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            },
+            "border-top-color": {
+              "light": "rgb(0, 115, 171)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        },
+        {
+          "part": "prominent card title",
+          "props": {
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpoptioncard--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--states",
+      "png": {
+        "light": "png/option-card/molecules-mpoptioncard--states--light.png",
+        "dark": "png/option-card/molecules-mpoptioncard--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

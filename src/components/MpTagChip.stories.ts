@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpTagChip from './MpTagChip.vue'
 import { TAG_COLORS, TAG_COLOR_LABELS } from '@/service/model'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpTagChip',
   component: MpTagChip,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mptagchip') + `
 ### Overview
 \`MpTagChip\` is a user-defined tag: a soft pill in one of the eight tag swatches
 (\`TAG_COLORS\` — sky, green, slate, amber, violet, blue, orange, red; the UAT tag palette).

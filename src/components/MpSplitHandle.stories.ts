@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref, watch } from 'vue'
 import MpSplitHandle from './MpSplitHandle.vue'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpSplitHandle',
   component: MpSplitHandle,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpsplithandle') + `
 ### Overview
 \`MpSplitHandle\` is the separator between two panes: a hairline in a 12px hit area that the user
 drags or moves with the keyboard (the WAI-ARIA *window splitter*). It owns the interaction and the

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpComingSoonTiles, { type ComingSoonTile } from './MpComingSoonTiles.vue'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const HARDWARE: ComingSoonTile[] = [
   { icon: 'credit-card',  title: 'Payment terminals', desc: 'Stripe Reader M2, S700, Tap to Pay on iPhone & Android.' },
@@ -18,11 +19,11 @@ const SETTINGS: ComingSoonTile[] = [
 const meta = {
   title: 'Molecules/MpComingSoonTiles',
   component: MpComingSoonTiles,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpcomingsoontiles') + `
 ### Overview
 \`MpComingSoonTiles\` is the "not built yet, but here's what's planned" panel: a centered icon
 badge, headline, and blurb above a grid of feature tiles. It replaces the scaffold that was

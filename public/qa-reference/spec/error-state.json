@@ -1,0 +1,147 @@
+{
+  "key": "error-state",
+  "liquidsky": [
+    "MpErrorState"
+  ],
+  "status": "matched",
+  "reference": "MpErrorState",
+  "note": "MpEmptyState in the error tone, with a retry. The frame, title and description are the empty state's; what differs is measured here.",
+  "stories": [
+    {
+      "id": "molecules-mperrorstate--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--default",
+      "png": {
+        "light": "png/error-state/molecules-mperrorstate--default--light.png",
+        "dark": "png/error-state/molecules-mperrorstate--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "icon disc",
+          "props": {
+            "width": {
+              "light": "80px",
+              "token": "component.state.iconDisc",
+              "dark": "80px"
+            },
+            "height": {
+              "light": "80px",
+              "token": "component.state.iconDisc",
+              "dark": "80px"
+            },
+            "background-color": {
+              "light": "rgb(251, 225, 220)",
+              "dark": "rgb(74, 31, 25)"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            }
+          }
+        },
+        {
+          "part": "icon",
+          "props": {
+            "width": {
+              "light": "40px",
+              "dark": "40px"
+            },
+            "height": {
+              "light": "40px",
+              "dark": "40px"
+            },
+            "color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "23.4px",
+              "dark": "23.4px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "description",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.6)",
+              "dark": "rgba(236, 236, 236, 0.7)"
+            }
+          }
+        },
+        {
+          "part": "retry button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mperrorstate--variants",
+      "label": "Variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--variants",
+      "png": {
+        "light": "png/error-state/molecules-mperrorstate--variants--light.png",
+        "dark": "png/error-state/molecules-mperrorstate--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mperrorstate--no-retry",
+      "label": "No retry",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--no-retry",
+      "png": {
+        "light": "png/error-state/molecules-mperrorstate--no-retry--light.png",
+        "dark": "png/error-state/molecules-mperrorstate--no-retry--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

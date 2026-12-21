@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpEmptyState from './MpEmptyState.vue'
-import { stack } from '@/stories/storyTemplate'
+import { liquidskyDocs, stack } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpEmptyState',
   component: MpEmptyState,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpemptystate') + `
 ### Overview
 The \`MpEmptyState\` component is used when a container (like a table, list, or dashboard widget) has no data to display.
 

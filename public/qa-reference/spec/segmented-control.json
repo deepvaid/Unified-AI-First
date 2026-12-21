@@ -14,7 +14,88 @@
         "light": "png/segmented-control/atoms-mpsegmentedcontrol--default--light.png",
         "dark": "png/segmented-control/atoms-mpsegmentedcontrol--default--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "track",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.segmented.height.md",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "4px",
+              "token": "component.segmented.padding",
+              "dark": "4px"
+            },
+            "background-color": {
+              "light": "rgb(236, 236, 236)",
+              "dark": "rgb(39, 43, 48)"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.segmented.radius",
+              "dark": "9999px"
+            }
+          }
+        },
+        {
+          "part": "segment",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.segmented.itemHeight.md",
+              "dark": "32px"
+            },
+            "padding": {
+              "light": "0px 12px",
+              "dark": "0px 12px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            }
+          }
+        },
+        {
+          "part": "selected segment",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.segmented.itemHeight.md",
+              "dark": "32px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "box-shadow": {
+              "light": "oklch(0.209825 0.0082939 none / 0.08) 0px 1px 3px 0px",
+              "dark": "rgba(0, 0, 0, 0.32) 0px 1px 2px 0px"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "atoms-mpsegmentedcontrol--sizes",
@@ -24,7 +105,41 @@
         "light": "png/segmented-control/atoms-mpsegmentedcontrol--sizes--light.png",
         "dark": "png/segmented-control/atoms-mpsegmentedcontrol--sizes--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "small track",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.segmented.height.sm",
+              "dark": "32px"
+            },
+            "padding": {
+              "light": "4px",
+              "token": "component.segmented.padding",
+              "dark": "4px"
+            }
+          }
+        },
+        {
+          "part": "small segment",
+          "props": {
+            "width": {
+              "light": "24px",
+              "dark": "24px"
+            },
+            "height": {
+              "light": "24px",
+              "token": "component.segmented.itemHeight.sm",
+              "dark": "24px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        }
+      ]
     }
   ]
 }

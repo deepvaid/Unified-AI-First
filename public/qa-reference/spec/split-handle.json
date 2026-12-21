@@ -1,0 +1,80 @@
+{
+  "key": "split-handle",
+  "liquidsky": [
+    "MpSplitHandle"
+  ],
+  "status": "matched",
+  "reference": "MpSplitHandle",
+  "stories": [
+    {
+      "id": "atoms-mpsplithandle--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--default",
+      "png": {
+        "light": "png/split-handle/atoms-mpsplithandle--default--light.png",
+        "dark": "png/split-handle/atoms-mpsplithandle--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "handle",
+          "props": {
+            "width": {
+              "light": "12px",
+              "token": "layout.splitHandleWidth",
+              "dark": "12px"
+            },
+            "cursor": {
+              "light": "col-resize",
+              "dark": "col-resize"
+            }
+          }
+        },
+        {
+          "part": "grip",
+          "props": {
+            "width": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "height": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(0, 115, 171)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "opacity": {
+              "light": "0",
+              "dark": "0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpsplithandle--variants",
+      "label": "Variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--variants",
+      "png": {
+        "light": "png/split-handle/atoms-mpsplithandle--variants--light.png",
+        "dark": "png/split-handle/atoms-mpsplithandle--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpsplithandle--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--states",
+      "png": {
+        "light": "png/split-handle/atoms-mpsplithandle--states--light.png",
+        "dark": "png/split-handle/atoms-mpsplithandle--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

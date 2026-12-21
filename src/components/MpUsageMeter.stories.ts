@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpUsageMeter from './MpUsageMeter.vue'
-import { grid } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpUsageMeter',
   component: MpUsageMeter,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpusagemeter') + `
 ### Overview
 \`MpUsageMeter\` is a generic plan-usage meter: a label row (used / limit) over a slim progress bar. Used for PLG entitlement surfaces — AI token allocation, SMS sends, chatbot counts — anywhere a merchant needs to see consumption against a plan cap.
 

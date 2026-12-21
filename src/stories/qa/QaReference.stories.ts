@@ -29,6 +29,20 @@ async function loadSpecs(): Promise<ExportedSpec[]> {
 
 const STATUS_LABEL = { matched: 'Matched', partial: 'Partial', 'no-reference': 'No reference' } as const
 
+/** Why an entry shows no table, so a heading with nothing under it never reads as a gap. */
+function whyNoTable(spec: ExportedSpec): string | null {
+  if (spec.stories.some((story) => story.parts.length)) return null
+  if (spec.coveredBy?.length) {
+    const names = spec.coveredBy.map((key) => {
+      const entry = QA_COMPONENTS.find((component) => component.key === key)
+      return entry?.liquidsky[0] ?? entry?.reference ?? key
+    })
+    return `No table of its own: it is made of parts measured under ${names.join(', ')}.`
+  }
+  if (spec.status === 'no-reference') return 'Nothing to measure: there is no Marobase reference for it.'
+  return 'Screenshots only: no values are measured on it yet.'
+}
+
 const meta = {
   title: 'Foundations/QA Reference',
   component: VContainer,
@@ -52,7 +66,8 @@ for production, and there is no Figma file — this Storybook is the reference.
 ### On this page
 - **Component map** — which \`Mp*\` story is the reference for each LiquidSky component in
   design review, where there is none, and what is not required in this phase.
-- **Spec contract** — the values the comparison checks, per part, in light and dark.
+- **Spec contract** — the values the comparison checks, per part, in light and dark. An entry
+  with no table says why: it is made of parts measured elsewhere, or it has no reference.
 
 \`npm run build-storybook && npm run qa:export\` writes them to \`public/qa-reference/\` from
 \`src/stories/qa/liquidskyMap.ts\`. Process and the Playwright files: \`docs/qa/\`.
@@ -110,13 +125,14 @@ export const ComponentMap: Story = {
 export const SpecContract: Story = {
   loaders: [async () => ({ specs: await loadSpecs() })],
   render: (_args, { loaded }) => ({
-    setup: () => ({ specs: loaded.specs as ExportedSpec[] }),
+    setup: () => ({ specs: loaded.specs as ExportedSpec[], whyNoTable }),
     template: `
       <div class="d-flex flex-column ga-8">
         <p v-if="!specs.length" class="ma-0 text-medium-emphasis">No export found. Run <code>npm run qa:export</code>.</p>
         <section v-for="spec in specs" :key="spec.key">
           <h3 class="text-h6 mb-1">{{ spec.liquidsky.join(', ') || spec.reference }}</h3>
           <p class="text-medium-emphasis text-body-2 mb-4">Reference: {{ spec.reference }}<template v-if="spec.note"> — {{ spec.note }}</template></p>
+          <p v-if="whyNoTable(spec)" class="text-body-2 ma-0">{{ whyNoTable(spec) }}</p>
           <template v-for="story in spec.stories" :key="story.id">
             <div v-if="story.parts.length" class="mb-6">
               <a class="mp-link font-weight-medium" :href="'./?path=/story/' + story.id" target="_top">{{ story.label }}</a>

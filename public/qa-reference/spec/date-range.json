@@ -1,9 +1,11 @@
 {
   "key": "date-range",
-  "liquidsky": [],
+  "liquidsky": [
+    "MpDateRangeSelect"
+  ],
   "status": "matched",
   "reference": "MpDateRangeSelect",
-  "note": "Not a LiquidSky component today. This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.",
+  "note": "This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.",
   "stories": [
     {
       "id": "molecules-mpdaterangeselect--menu-open",

@@ -1,0 +1,230 @@
+{
+  "key": "list-row",
+  "liquidsky": [
+    "MpListRow"
+  ],
+  "status": "matched",
+  "reference": "MpListRow",
+  "stories": [
+    {
+      "id": "atoms-mplistrow--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--default",
+      "png": {
+        "light": "png/list-row/atoms-mplistrow--default--light.png",
+        "dark": "png/list-row/atoms-mplistrow--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "row",
+          "props": {
+            "min-height": {
+              "light": "40px",
+              "token": "component.listItem.minHeight",
+              "dark": "40px"
+            },
+            "padding-top": {
+              "light": "8px",
+              "token": "component.listItem.paddingBlock",
+              "dark": "8px"
+            },
+            "column-gap": {
+              "light": "12px",
+              "token": "component.listItem.gap",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "eyebrow",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16.5px",
+              "dark": "16.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "16.9px",
+              "dark": "16.9px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "trailing text",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mplistrow--variants",
+      "label": "Plain, divided and boxed",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--variants",
+      "png": {
+        "light": "png/list-row/atoms-mplistrow--variants--light.png",
+        "dark": "png/list-row/atoms-mplistrow--variants--dark.png"
+      },
+      "parts": [
+        {
+          "part": "line between divided rows",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "boxed row",
+          "props": {
+            "padding-left": {
+              "light": "12px",
+              "token": "component.listItem.paddingInline",
+              "dark": "12px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "second line",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18.2px",
+              "dark": "18.2px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mplistrow--density-and-emphasis",
+      "label": "Density and emphasis",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--density-and-emphasis",
+      "png": {
+        "light": "png/list-row/atoms-mplistrow--density-and-emphasis--light.png",
+        "dark": "png/list-row/atoms-mplistrow--density-and-emphasis--dark.png"
+      },
+      "parts": [
+        {
+          "part": "compact row",
+          "props": {
+            "min-height": {
+              "light": "0px",
+              "dark": "0px"
+            },
+            "padding-top": {
+              "light": "4px",
+              "dark": "4px"
+            }
+          }
+        },
+        {
+          "part": "prominent title",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "18.2px",
+              "dark": "18.2px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mplistrow--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--states",
+      "png": {
+        "light": "png/list-row/atoms-mplistrow--states--light.png",
+        "dark": "png/list-row/atoms-mplistrow--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "key": "split-pane",
+  "liquidsky": [
+    "MpSplitPane"
+  ],
+  "status": "matched",
+  "reference": "MpSplitPane",
+  "note": "Two panes with MpSplitHandle between them. The separator is measured under MpSplitHandle.",
+  "stories": [
+    {
+      "id": "molecules-mpsplitpane--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--default",
+      "png": {
+        "light": "png/split-pane/molecules-mpsplitpane--default--light.png",
+        "dark": "png/split-pane/molecules-mpsplitpane--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "handle",
+          "props": {
+            "width": {
+              "light": "12px",
+              "token": "layout.splitHandleWidth",
+              "dark": "12px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpsplitpane--variants",
+      "label": "Variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--variants",
+      "png": {
+        "light": "png/split-pane/molecules-mpsplitpane--variants--light.png",
+        "dark": "png/split-pane/molecules-mpsplitpane--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpsplitpane--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--states",
+      "png": {
+        "light": "png/split-pane/molecules-mpsplitpane--states--light.png",
+        "dark": "png/split-pane/molecules-mpsplitpane--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

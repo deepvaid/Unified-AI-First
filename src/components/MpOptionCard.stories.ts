@@ -2,16 +2,16 @@ import { ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpOptionCard from './MpOptionCard.vue'
 import { constrain } from '@/stories/decorators'
-import { grid } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpOptionCard',
   component: MpOptionCard,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpoptioncard') + `
 ### Overview
 \`MpOptionCard\` is the card of a chooser gallery, in **two modes** derived from its props (the
 MpListRow "resolve your own tag" rule):

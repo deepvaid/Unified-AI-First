@@ -1,0 +1,140 @@
+{
+  "key": "usage-meter",
+  "liquidsky": [
+    "MpUsageMeter"
+  ],
+  "status": "matched",
+  "reference": "MpUsageMeter",
+  "stories": [
+    {
+      "id": "atoms-mpusagemeter--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--default",
+      "png": {
+        "light": "png/usage-meter/atoms-mpusagemeter--default--light.png",
+        "dark": "png/usage-meter/atoms-mpusagemeter--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "label",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "19.5px",
+              "dark": "19.5px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.6)",
+              "dark": "rgba(236, 236, 236, 0.7)"
+            }
+          }
+        },
+        {
+          "part": "value",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "19.5px",
+              "dark": "19.5px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.6)",
+              "dark": "rgba(236, 236, 236, 0.7)"
+            }
+          }
+        },
+        {
+          "part": "bar",
+          "props": {
+            "height": {
+              "light": "6px",
+              "dark": "6px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            }
+          }
+        },
+        {
+          "part": "bar track",
+          "props": {
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "opacity": {
+              "light": "0.12",
+              "dark": "0.12"
+            }
+          }
+        },
+        {
+          "part": "bar fill",
+          "props": {
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpusagemeter--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--states",
+      "png": {
+        "light": "png/usage-meter/atoms-mpusagemeter--states--light.png",
+        "dark": "png/usage-meter/atoms-mpusagemeter--states--dark.png"
+      },
+      "parts": [
+        {
+          "part": "hint",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16.8px",
+              "dark": "16.8px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.6)",
+              "dark": "rgba(236, 236, 236, 0.7)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpusagemeter--compact-with-hint",
+      "label": "Compact",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--compact-with-hint",
+      "png": {
+        "light": "png/usage-meter/atoms-mpusagemeter--compact-with-hint--light.png",
+        "dark": "png/usage-meter/atoms-mpusagemeter--compact-with-hint--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

@@ -7,6 +7,12 @@
   "status": "matched",
   "reference": "Data Table pattern + MpFolderSelect, MpManageFoldersDrawer, MpMoveToFolderDialog",
   "note": "The page frame is MpPageHeader above the Data Table pattern. Folders are a menu in the toolbar, managed in a drawer.",
+  "coveredBy": [
+    "page-title",
+    "data-table",
+    "table-actions",
+    "dialogs"
+  ],
   "stories": [
     {
       "id": "patterns-data-table--default",

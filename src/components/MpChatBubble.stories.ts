@@ -4,16 +4,16 @@ import MpRowActionsMenu from './MpRowActionsMenu.vue'
 import MpMenuItem from './MpMenuItem.vue'
 import { MESSAGES } from '@/stories/fixtures'
 import { constrain } from '@/stories/decorators'
-import { stack } from '@/stories/storyTemplate'
+import { liquidskyDocs, stack } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpChatBubble',
   component: MpChatBubble,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpchatbubble') + `
 ### Overview
 \`MpChatBubble\` is the one transcript message: an optional avatar column, a meta row (author +
 timestamp), and the bubble itself — one geometry on \`component.bubble.*\` (88% max-width,

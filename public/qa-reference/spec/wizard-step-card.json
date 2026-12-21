@@ -1,0 +1,127 @@
+{
+  "key": "wizard-step-card",
+  "liquidsky": [
+    "MpWizardStepCard"
+  ],
+  "status": "matched",
+  "reference": "MpWizardStepCard",
+  "stories": [
+    {
+      "id": "molecules-mpwizardstepcard--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--default",
+      "png": {
+        "light": "png/wizard-step-card/molecules-mpwizardstepcard--default--light.png",
+        "dark": "png/wizard-step-card/molecules-mpwizardstepcard--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "card",
+          "props": {
+            "padding": {
+              "light": "32px",
+              "token": "component.card.paddingSpacious",
+              "dark": "32px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgba(0, 0, 0, 0.12)",
+              "dark": "rgba(255, 255, 255, 0.12)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "16px",
+              "token": "component.card.radius",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "description",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "19.95px",
+              "dark": "19.95px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.6)",
+              "dark": "rgba(236, 236, 236, 0.7)"
+            }
+          }
+        },
+        {
+          "part": "divider",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgba(255, 255, 255, 0.12)"
+            },
+            "margin-bottom": {
+              "light": "24px",
+              "dark": "24px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpwizardstepcard--variants",
+      "label": "Variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--variants",
+      "png": {
+        "light": "png/wizard-step-card/molecules-mpwizardstepcard--variants--light.png",
+        "dark": "png/wizard-step-card/molecules-mpwizardstepcard--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpwizardstepcard--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--states",
+      "png": {
+        "light": "png/wizard-step-card/molecules-mpwizardstepcard--states--light.png",
+        "dark": "png/wizard-step-card/molecules-mpwizardstepcard--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

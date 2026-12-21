@@ -24,7 +24,187 @@
         "light": "png/text-fields/patterns-form-fields--all-states--light.png",
         "dark": "png/text-fields/patterns-form-fields--all-states--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "field",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.field.height.md",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            }
+          }
+        },
+        {
+          "part": "field border",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "token": "component.field.borderWidth",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            }
+          }
+        },
+        {
+          "part": "label",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(92, 96, 102)",
+              "dark": "rgb(194, 199, 205)"
+            }
+          }
+        },
+        {
+          "part": "value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "19.6px",
+              "dark": "19.6px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            },
+            "padding": {
+              "light": "8px 16px",
+              "dark": "8px 16px"
+            }
+          }
+        },
+        {
+          "part": "disabled field border",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "disabled value",
+          "props": {
+            "color": {
+              "light": "rgb(163, 163, 163)",
+              "dark": "rgb(138, 145, 153)"
+            }
+          }
+        },
+        {
+          "part": "read-only field",
+          "props": {
+            "background-color": {
+              "light": "rgb(236, 236, 236)",
+              "dark": "rgb(39, 43, 48)"
+            }
+          }
+        },
+        {
+          "part": "read-only field border",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "error field border",
+          "props": {
+            "border-top-width": {
+              "light": "2px",
+              "token": "component.field.borderWidthActive",
+              "dark": "2px"
+            },
+            "border-top-color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            }
+          }
+        },
+        {
+          "part": "error message",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16.8px",
+              "dark": "16.8px"
+            },
+            "color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            }
+          }
+        },
+        {
+          "part": "hint",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16.8px",
+              "dark": "16.8px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "patterns-form-fields--sizes",
@@ -34,7 +214,92 @@
         "light": "png/text-fields/patterns-form-fields--sizes--light.png",
         "dark": "png/text-fields/patterns-form-fields--sizes--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "small field",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.field.height.sm",
+              "dark": "32px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            }
+          }
+        },
+        {
+          "part": "small field value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "padding": {
+              "light": "6px 16px",
+              "dark": "6px 16px"
+            }
+          }
+        },
+        {
+          "part": "medium field",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.field.height.md",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            }
+          }
+        },
+        {
+          "part": "medium field value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "padding": {
+              "light": "8px 16px",
+              "dark": "8px 16px"
+            }
+          }
+        },
+        {
+          "part": "large field",
+          "props": {
+            "height": {
+              "light": "48px",
+              "token": "component.field.height.lg",
+              "dark": "48px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            }
+          }
+        },
+        {
+          "part": "large field value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "padding": {
+              "light": "12px 16px",
+              "dark": "12px 16px"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "patterns-form-fields--prefix-suffix",
@@ -44,7 +309,42 @@
         "light": "png/text-fields/patterns-form-fields--prefix-suffix--light.png",
         "dark": "png/text-fields/patterns-form-fields--prefix-suffix--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "prefix",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "suffix",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "patterns-form-fields--form-layout",
@@ -54,7 +354,91 @@
         "light": "png/text-fields/patterns-form-fields--form-layout--light.png",
         "dark": "png/text-fields/patterns-form-fields--form-layout--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "section heading",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "16.5px",
+              "dark": "16.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "letter-spacing": {
+              "light": "0.66px",
+              "dark": "0.66px"
+            },
+            "text-transform": {
+              "light": "uppercase",
+              "dark": "uppercase"
+            }
+          }
+        },
+        {
+          "part": "form grid",
+          "props": {
+            "row-gap": {
+              "light": "16px",
+              "token": "component.field.groupGap",
+              "dark": "16px"
+            },
+            "column-gap": {
+              "light": "16px",
+              "token": "component.field.groupGap",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "textarea",
+          "props": {
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            }
+          }
+        },
+        {
+          "part": "textarea value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "19.6px",
+              "dark": "19.6px"
+            },
+            "color": {
+              "light": "rgba(26, 24, 20, 0.87)",
+              "dark": "rgb(236, 236, 236)"
+            },
+            "padding": {
+              "light": "8px 16px",
+              "dark": "8px 16px"
+            }
+          }
+        }
+      ]
     }
   ]
 }

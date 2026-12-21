@@ -1,17 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpSourceCloudChip from './MpSourceCloudChip.vue'
-import { grid } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 // The app loads the --cloud-* accent tokens via main.ts; preview.ts doesn't.
 import '@/styles/source-cloud-colors.css'
 
 const meta = {
   title: 'Atoms/MpSourceCloudChip',
   component: MpSourceCloudChip,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpsourcecloudchip') + `
 ### Overview
 The \`MpSourceCloudChip\` component is a small pill that identifies which source cloud a dashboard widget pulls from — Commerce, Marketing, Analytics, Contacts, Service, Neto, Retail, or Merchandising.
 

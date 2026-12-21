@@ -1,0 +1,113 @@
+{
+  "key": "section-header",
+  "liquidsky": [
+    "MpSectionHeader"
+  ],
+  "status": "matched",
+  "reference": "MpSectionHeader",
+  "stories": [
+    {
+      "id": "atoms-mpsectionheader--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--default",
+      "png": {
+        "light": "png/section-header/atoms-mpsectionheader--default--light.png",
+        "dark": "png/section-header/atoms-mpsectionheader--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "font-weight": {
+              "light": "650",
+              "dark": "650"
+            },
+            "line-height": {
+              "light": "24px",
+              "dark": "24px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpsectionheader--with-eyebrow-and-description",
+      "label": "With an eyebrow and a description",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--with-eyebrow-and-description",
+      "png": {
+        "light": "png/section-header/atoms-mpsectionheader--with-eyebrow-and-description--light.png",
+        "dark": "png/section-header/atoms-mpsectionheader--with-eyebrow-and-description--dark.png"
+      },
+      "parts": [
+        {
+          "part": "eyebrow",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "16.5px",
+              "dark": "16.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "letter-spacing": {
+              "light": "0.66px",
+              "dark": "0.66px"
+            },
+            "text-transform": {
+              "light": "uppercase",
+              "dark": "uppercase"
+            }
+          }
+        },
+        {
+          "part": "description",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18.2px",
+              "dark": "18.2px"
+            },
+            "color": {
+              "light": "rgb(92, 96, 102)",
+              "dark": "rgb(194, 199, 205)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpsectionheader--variants",
+      "label": "Variants",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--variants",
+      "png": {
+        "light": "png/section-header/atoms-mpsectionheader--variants--light.png",
+        "dark": "png/section-header/atoms-mpsectionheader--variants--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

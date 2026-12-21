@@ -272,6 +272,7 @@
       "key": "table-actions",
       "liquidsky": [
         "MpRowActionsMenu",
+        "MpMenuItem",
         "MpVMenu",
         "MpVList",
         "MpVListItem"
@@ -287,6 +288,15 @@
           "png": {
             "light": "png/table-actions/molecules-mprowactionsmenu--open-menu--light.png",
             "dark": "png/table-actions/molecules-mprowactionsmenu--open-menu--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpmenuitem--default",
+          "label": "A menu item on its own",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpmenuitem--default",
+          "png": {
+            "light": "png/table-actions/atoms-mpmenuitem--default--light.png",
+            "dark": "png/table-actions/atoms-mpmenuitem--default--dark.png"
           }
         }
       ]
@@ -667,10 +677,12 @@
     },
     {
       "key": "date-range",
-      "liquidsky": [],
+      "liquidsky": [
+        "MpDateRangeSelect"
+      ],
       "status": "matched",
       "reference": "MpDateRangeSelect",
-      "note": "Not a LiquidSky component today. This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.",
+      "note": "This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.",
       "spec": "spec/date-range.json",
       "stories": [
         {
@@ -797,6 +809,7 @@
     {
       "key": "onboarding-checklists",
       "liquidsky": [
+        "MpChecklist",
         "MpOnboardingScreenChecklists"
       ],
       "status": "matched",
@@ -976,11 +989,28 @@
         "MpVRadioGroup",
         "MpVSwitch"
       ],
-      "status": "partial",
-      "reference": "Vuetify selection controls on the theme defaults; MpFormField labels a group",
-      "note": "There is no dedicated story for checkbox, radio or switch yet. A radio group with its label is shown in MpFormField.",
+      "status": "matched",
+      "reference": "Vuetify selection controls on the theme defaults (Foundations › Selection Controls); MpFormField labels a group",
       "spec": "spec/selection-controls.json",
       "stories": [
+        {
+          "id": "foundations-selection-controls--variants",
+          "label": "Checkbox, radio group and switch",
+          "url": "https://future.maropost.com/storybook/?path=/story/foundations-selection-controls--variants",
+          "png": {
+            "light": "png/selection-controls/foundations-selection-controls--variants--light.png",
+            "dark": "png/selection-controls/foundations-selection-controls--variants--dark.png"
+          }
+        },
+        {
+          "id": "foundations-selection-controls--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/foundations-selection-controls--states",
+          "png": {
+            "light": "png/selection-controls/foundations-selection-controls--states--light.png",
+            "dark": "png/selection-controls/foundations-selection-controls--states--dark.png"
+          }
+        },
         {
           "id": "molecules-mpformfield--default",
           "label": "Radio group with label",
@@ -1286,6 +1316,10 @@
       ],
       "status": "matched",
       "reference": "AppBar + AppSidebar together (Patterns › App Shell)",
+      "coveredBy": [
+        "unified-navigation",
+        "header"
+      ],
       "spec": "spec/app-shell.json",
       "stories": [
         {
@@ -1317,6 +1351,12 @@
       "status": "matched",
       "reference": "Data Table pattern + MpFolderSelect, MpManageFoldersDrawer, MpMoveToFolderDialog",
       "note": "The page frame is MpPageHeader above the Data Table pattern. Folders are a menu in the toolbar, managed in a drawer.",
+      "coveredBy": [
+        "page-title",
+        "data-table",
+        "table-actions",
+        "dialogs"
+      ],
       "spec": "spec/index-page.json",
       "stories": [
         {
@@ -1353,6 +1393,817 @@
           "png": {
             "light": "png/index-page/molecules-mpmovetofolderdialog--default--light.png",
             "dark": "png/index-page/molecules-mpmovetofolderdialog--default--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "empty-state",
+      "liquidsky": [
+        "MpEmptyState"
+      ],
+      "status": "matched",
+      "reference": "MpEmptyState",
+      "spec": "spec/empty-state.json",
+      "stories": [
+        {
+          "id": "molecules-mpemptystate--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpemptystate--default",
+          "png": {
+            "light": "png/empty-state/molecules-mpemptystate--default--light.png",
+            "dark": "png/empty-state/molecules-mpemptystate--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpemptystate--variants",
+          "label": "Stack and launcher",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpemptystate--variants",
+          "png": {
+            "light": "png/empty-state/molecules-mpemptystate--variants--light.png",
+            "dark": "png/empty-state/molecules-mpemptystate--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpemptystate--emphasis",
+          "label": "Emphasis",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpemptystate--emphasis",
+          "png": {
+            "light": "png/empty-state/molecules-mpemptystate--emphasis--light.png",
+            "dark": "png/empty-state/molecules-mpemptystate--emphasis--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpemptystate--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpemptystate--states",
+          "png": {
+            "light": "png/empty-state/molecules-mpemptystate--states--light.png",
+            "dark": "png/empty-state/molecules-mpemptystate--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "error-state",
+      "liquidsky": [
+        "MpErrorState"
+      ],
+      "status": "matched",
+      "reference": "MpErrorState",
+      "note": "MpEmptyState in the error tone, with a retry. The frame, title and description are the empty state's; what differs is measured here.",
+      "spec": "spec/error-state.json",
+      "stories": [
+        {
+          "id": "molecules-mperrorstate--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--default",
+          "png": {
+            "light": "png/error-state/molecules-mperrorstate--default--light.png",
+            "dark": "png/error-state/molecules-mperrorstate--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mperrorstate--variants",
+          "label": "Variants",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--variants",
+          "png": {
+            "light": "png/error-state/molecules-mperrorstate--variants--light.png",
+            "dark": "png/error-state/molecules-mperrorstate--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mperrorstate--no-retry",
+          "label": "No retry",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mperrorstate--no-retry",
+          "png": {
+            "light": "png/error-state/molecules-mperrorstate--no-retry--light.png",
+            "dark": "png/error-state/molecules-mperrorstate--no-retry--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "banner",
+      "liquidsky": [
+        "MpBanner"
+      ],
+      "status": "matched",
+      "reference": "MpBanner",
+      "spec": "spec/banner.json",
+      "stories": [
+        {
+          "id": "molecules-mpbanner--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpbanner--default",
+          "png": {
+            "light": "png/banner/molecules-mpbanner--default--light.png",
+            "dark": "png/banner/molecules-mpbanner--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpbanner--variants",
+          "label": "Tones",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpbanner--variants",
+          "png": {
+            "light": "png/banner/molecules-mpbanner--variants--light.png",
+            "dark": "png/banner/molecules-mpbanner--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpbanner--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpbanner--states",
+          "png": {
+            "light": "png/banner/molecules-mpbanner--states--light.png",
+            "dark": "png/banner/molecules-mpbanner--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "chat-bubble",
+      "liquidsky": [
+        "MpChatBubble"
+      ],
+      "status": "matched",
+      "reference": "MpChatBubble",
+      "spec": "spec/chat-bubble.json",
+      "stories": [
+        {
+          "id": "molecules-mpchatbubble--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--default",
+          "png": {
+            "light": "png/chat-bubble/molecules-mpchatbubble--default--light.png",
+            "dark": "png/chat-bubble/molecules-mpchatbubble--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpchatbubble--variants",
+          "label": "Sides and tones",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--variants",
+          "png": {
+            "light": "png/chat-bubble/molecules-mpchatbubble--variants--light.png",
+            "dark": "png/chat-bubble/molecules-mpchatbubble--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpchatbubble--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--states",
+          "png": {
+            "light": "png/chat-bubble/molecules-mpchatbubble--states--light.png",
+            "dark": "png/chat-bubble/molecules-mpchatbubble--states--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpchatbubble--conversation",
+          "label": "A conversation",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--conversation",
+          "png": {
+            "light": "png/chat-bubble/molecules-mpchatbubble--conversation--light.png",
+            "dark": "png/chat-bubble/molecules-mpchatbubble--conversation--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "coming-soon-tiles",
+      "liquidsky": [
+        "MpComingSoonTiles"
+      ],
+      "status": "matched",
+      "reference": "MpComingSoonTiles",
+      "spec": "spec/coming-soon-tiles.json",
+      "stories": [
+        {
+          "id": "molecules-mpcomingsoontiles--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--default",
+          "png": {
+            "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--default--light.png",
+            "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpcomingsoontiles--columns",
+          "label": "Columns",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--columns",
+          "png": {
+            "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--columns--light.png",
+            "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--columns--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpcomingsoontiles--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--states",
+          "png": {
+            "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--states--light.png",
+            "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "form-section",
+      "liquidsky": [
+        "MpFormSection"
+      ],
+      "status": "matched",
+      "reference": "MpFormSection",
+      "spec": "spec/form-section.json",
+      "stories": [
+        {
+          "id": "molecules-mpformsection--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformsection--default",
+          "png": {
+            "light": "png/form-section/molecules-mpformsection--default--light.png",
+            "dark": "png/form-section/molecules-mpformsection--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpformsection--variants",
+          "label": "With a description, required",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformsection--variants",
+          "png": {
+            "light": "png/form-section/molecules-mpformsection--variants--light.png",
+            "dark": "png/form-section/molecules-mpformsection--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpformsection--in-context-gift-card-sections",
+          "label": "Sections in a form",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpformsection--in-context-gift-card-sections",
+          "png": {
+            "light": "png/form-section/molecules-mpformsection--in-context-gift-card-sections--light.png",
+            "dark": "png/form-section/molecules-mpformsection--in-context-gift-card-sections--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "illustration",
+      "liquidsky": [
+        "MpIllustration"
+      ],
+      "status": "matched",
+      "reference": "MpIllustration",
+      "spec": "spec/illustration.json",
+      "stories": [
+        {
+          "id": "atoms-mpillustration--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--default",
+          "png": {
+            "light": "png/illustration/atoms-mpillustration--default--light.png",
+            "dark": "png/illustration/atoms-mpillustration--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpillustration--variants",
+          "label": "Every illustration",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--variants",
+          "png": {
+            "light": "png/illustration/atoms-mpillustration--variants--light.png",
+            "dark": "png/illustration/atoms-mpillustration--variants--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpillustration--sizes",
+          "label": "Sizes",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--sizes",
+          "png": {
+            "light": "png/illustration/atoms-mpillustration--sizes--light.png",
+            "dark": "png/illustration/atoms-mpillustration--sizes--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "kpi-card",
+      "liquidsky": [
+        "MpKpiCard"
+      ],
+      "status": "matched",
+      "reference": "MpKpiCard",
+      "spec": "spec/kpi-card.json",
+      "stories": [
+        {
+          "id": "molecules-mpkpicard--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpkpicard--default",
+          "png": {
+            "light": "png/kpi-card/molecules-mpkpicard--default--light.png",
+            "dark": "png/kpi-card/molecules-mpkpicard--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpkpicard--negative-trend",
+          "label": "A trend that went the wrong way",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpkpicard--negative-trend",
+          "png": {
+            "light": "png/kpi-card/molecules-mpkpicard--negative-trend--light.png",
+            "dark": "png/kpi-card/molecules-mpkpicard--negative-trend--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpkpicard--with-sparkline",
+          "label": "With a period and a sparkline",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpkpicard--with-sparkline",
+          "png": {
+            "light": "png/kpi-card/molecules-mpkpicard--with-sparkline--light.png",
+            "dark": "png/kpi-card/molecules-mpkpicard--with-sparkline--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpkpicard--dashboard-row",
+          "label": "Four in a row",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpkpicard--dashboard-row",
+          "png": {
+            "light": "png/kpi-card/molecules-mpkpicard--dashboard-row--light.png",
+            "dark": "png/kpi-card/molecules-mpkpicard--dashboard-row--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "list-row",
+      "liquidsky": [
+        "MpListRow"
+      ],
+      "status": "matched",
+      "reference": "MpListRow",
+      "spec": "spec/list-row.json",
+      "stories": [
+        {
+          "id": "atoms-mplistrow--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--default",
+          "png": {
+            "light": "png/list-row/atoms-mplistrow--default--light.png",
+            "dark": "png/list-row/atoms-mplistrow--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mplistrow--variants",
+          "label": "Plain, divided and boxed",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--variants",
+          "png": {
+            "light": "png/list-row/atoms-mplistrow--variants--light.png",
+            "dark": "png/list-row/atoms-mplistrow--variants--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mplistrow--density-and-emphasis",
+          "label": "Density and emphasis",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--density-and-emphasis",
+          "png": {
+            "light": "png/list-row/atoms-mplistrow--density-and-emphasis--light.png",
+            "dark": "png/list-row/atoms-mplistrow--density-and-emphasis--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mplistrow--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mplistrow--states",
+          "png": {
+            "light": "png/list-row/atoms-mplistrow--states--light.png",
+            "dark": "png/list-row/atoms-mplistrow--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "option-card",
+      "liquidsky": [
+        "MpOptionCard"
+      ],
+      "status": "matched",
+      "reference": "MpOptionCard",
+      "spec": "spec/option-card.json",
+      "stories": [
+        {
+          "id": "molecules-mpoptioncard--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--default",
+          "png": {
+            "light": "png/option-card/molecules-mpoptioncard--default--light.png",
+            "dark": "png/option-card/molecules-mpoptioncard--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpoptioncard--variants",
+          "label": "A toggle and a link",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--variants",
+          "png": {
+            "light": "png/option-card/molecules-mpoptioncard--variants--light.png",
+            "dark": "png/option-card/molecules-mpoptioncard--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpoptioncard--emphasis",
+          "label": "Emphasis",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--emphasis",
+          "png": {
+            "light": "png/option-card/molecules-mpoptioncard--emphasis--light.png",
+            "dark": "png/option-card/molecules-mpoptioncard--emphasis--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpoptioncard--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpoptioncard--states",
+          "png": {
+            "light": "png/option-card/molecules-mpoptioncard--states--light.png",
+            "dark": "png/option-card/molecules-mpoptioncard--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "rich-text-area",
+      "liquidsky": [
+        "MpRichTextArea"
+      ],
+      "status": "matched",
+      "reference": "MpRichTextArea",
+      "notRequired": [
+        "The label above the field. A floating label inside the field is fine."
+      ],
+      "spec": "spec/rich-text-area.json",
+      "stories": [
+        {
+          "id": "molecules-mprichtextarea--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprichtextarea--default",
+          "png": {
+            "light": "png/rich-text-area/molecules-mprichtextarea--default--light.png",
+            "dark": "png/rich-text-area/molecules-mprichtextarea--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mprichtextarea--sizes",
+          "label": "Heights",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprichtextarea--sizes",
+          "png": {
+            "light": "png/rich-text-area/molecules-mprichtextarea--sizes--light.png",
+            "dark": "png/rich-text-area/molecules-mprichtextarea--sizes--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mprichtextarea--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mprichtextarea--states",
+          "png": {
+            "light": "png/rich-text-area/molecules-mprichtextarea--states--light.png",
+            "dark": "png/rich-text-area/molecules-mprichtextarea--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "section-header",
+      "liquidsky": [
+        "MpSectionHeader"
+      ],
+      "status": "matched",
+      "reference": "MpSectionHeader",
+      "spec": "spec/section-header.json",
+      "stories": [
+        {
+          "id": "atoms-mpsectionheader--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--default",
+          "png": {
+            "light": "png/section-header/atoms-mpsectionheader--default--light.png",
+            "dark": "png/section-header/atoms-mpsectionheader--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsectionheader--with-eyebrow-and-description",
+          "label": "With an eyebrow and a description",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--with-eyebrow-and-description",
+          "png": {
+            "light": "png/section-header/atoms-mpsectionheader--with-eyebrow-and-description--light.png",
+            "dark": "png/section-header/atoms-mpsectionheader--with-eyebrow-and-description--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsectionheader--variants",
+          "label": "Variants",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsectionheader--variants",
+          "png": {
+            "light": "png/section-header/atoms-mpsectionheader--variants--light.png",
+            "dark": "png/section-header/atoms-mpsectionheader--variants--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "source-cloud-chip",
+      "liquidsky": [
+        "MpSourceCloudChip"
+      ],
+      "status": "matched",
+      "reference": "MpSourceCloudChip",
+      "spec": "spec/source-cloud-chip.json",
+      "stories": [
+        {
+          "id": "atoms-mpsourcecloudchip--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--default",
+          "png": {
+            "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--default--light.png",
+            "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsourcecloudchip--variants",
+          "label": "Every cloud",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--variants",
+          "png": {
+            "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--variants--light.png",
+            "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--variants--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsourcecloudchip--sizes",
+          "label": "Sizes",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--sizes",
+          "png": {
+            "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--sizes--light.png",
+            "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--sizes--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "split-handle",
+      "liquidsky": [
+        "MpSplitHandle"
+      ],
+      "status": "matched",
+      "reference": "MpSplitHandle",
+      "spec": "spec/split-handle.json",
+      "stories": [
+        {
+          "id": "atoms-mpsplithandle--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--default",
+          "png": {
+            "light": "png/split-handle/atoms-mpsplithandle--default--light.png",
+            "dark": "png/split-handle/atoms-mpsplithandle--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsplithandle--variants",
+          "label": "Variants",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--variants",
+          "png": {
+            "light": "png/split-handle/atoms-mpsplithandle--variants--light.png",
+            "dark": "png/split-handle/atoms-mpsplithandle--variants--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpsplithandle--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsplithandle--states",
+          "png": {
+            "light": "png/split-handle/atoms-mpsplithandle--states--light.png",
+            "dark": "png/split-handle/atoms-mpsplithandle--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "split-pane",
+      "liquidsky": [
+        "MpSplitPane"
+      ],
+      "status": "matched",
+      "reference": "MpSplitPane",
+      "note": "Two panes with MpSplitHandle between them. The separator is measured under MpSplitHandle.",
+      "spec": "spec/split-pane.json",
+      "stories": [
+        {
+          "id": "molecules-mpsplitpane--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--default",
+          "png": {
+            "light": "png/split-pane/molecules-mpsplitpane--default--light.png",
+            "dark": "png/split-pane/molecules-mpsplitpane--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsplitpane--variants",
+          "label": "Variants",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--variants",
+          "png": {
+            "light": "png/split-pane/molecules-mpsplitpane--variants--light.png",
+            "dark": "png/split-pane/molecules-mpsplitpane--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpsplitpane--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpsplitpane--states",
+          "png": {
+            "light": "png/split-pane/molecules-mpsplitpane--states--light.png",
+            "dark": "png/split-pane/molecules-mpsplitpane--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "status-toggle",
+      "liquidsky": [
+        "MpStatusToggle"
+      ],
+      "status": "matched",
+      "reference": "MpStatusToggle",
+      "note": "A compact switch with the status beside it. The switch is the one under Foundations › Selection Controls, one size down.",
+      "spec": "spec/status-toggle.json",
+      "stories": [
+        {
+          "id": "atoms-mpstatustoggle--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatustoggle--default",
+          "png": {
+            "light": "png/status-toggle/atoms-mpstatustoggle--default--light.png",
+            "dark": "png/status-toggle/atoms-mpstatustoggle--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpstatustoggle--states",
+          "label": "Active, paused and draft",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatustoggle--states",
+          "png": {
+            "light": "png/status-toggle/atoms-mpstatustoggle--states--light.png",
+            "dark": "png/status-toggle/atoms-mpstatustoggle--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "table-skeleton",
+      "liquidsky": [
+        "MpTableSkeleton"
+      ],
+      "status": "matched",
+      "reference": "MpTableSkeleton",
+      "spec": "spec/table-skeleton.json",
+      "stories": [
+        {
+          "id": "atoms-mptableskeleton--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--default",
+          "png": {
+            "light": "png/table-skeleton/atoms-mptableskeleton--default--light.png",
+            "dark": "png/table-skeleton/atoms-mptableskeleton--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mptableskeleton--dimensions",
+          "label": "Rows and columns",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--dimensions",
+          "png": {
+            "light": "png/table-skeleton/atoms-mptableskeleton--dimensions--light.png",
+            "dark": "png/table-skeleton/atoms-mptableskeleton--dimensions--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mptableskeleton--in-context-loading-an-orders-table",
+          "label": "In a table card",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--in-context-loading-an-orders-table",
+          "png": {
+            "light": "png/table-skeleton/atoms-mptableskeleton--in-context-loading-an-orders-table--light.png",
+            "dark": "png/table-skeleton/atoms-mptableskeleton--in-context-loading-an-orders-table--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "tag-chip",
+      "liquidsky": [
+        "MpTagChip"
+      ],
+      "status": "matched",
+      "reference": "MpTagChip",
+      "spec": "spec/tag-chip.json",
+      "stories": [
+        {
+          "id": "atoms-mptagchip--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--default",
+          "png": {
+            "light": "png/tag-chip/atoms-mptagchip--default--light.png",
+            "dark": "png/tag-chip/atoms-mptagchip--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mptagchip--variants",
+          "label": "Every colour",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--variants",
+          "png": {
+            "light": "png/tag-chip/atoms-mptagchip--variants--light.png",
+            "dark": "png/tag-chip/atoms-mptagchip--variants--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mptagchip--sizes",
+          "label": "Sizes",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--sizes",
+          "png": {
+            "light": "png/tag-chip/atoms-mptagchip--sizes--light.png",
+            "dark": "png/tag-chip/atoms-mptagchip--sizes--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mptagchip--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--states",
+          "png": {
+            "light": "png/tag-chip/atoms-mptagchip--states--light.png",
+            "dark": "png/tag-chip/atoms-mptagchip--states--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "usage-meter",
+      "liquidsky": [
+        "MpUsageMeter"
+      ],
+      "status": "matched",
+      "reference": "MpUsageMeter",
+      "spec": "spec/usage-meter.json",
+      "stories": [
+        {
+          "id": "atoms-mpusagemeter--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--default",
+          "png": {
+            "light": "png/usage-meter/atoms-mpusagemeter--default--light.png",
+            "dark": "png/usage-meter/atoms-mpusagemeter--default--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpusagemeter--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--states",
+          "png": {
+            "light": "png/usage-meter/atoms-mpusagemeter--states--light.png",
+            "dark": "png/usage-meter/atoms-mpusagemeter--states--dark.png"
+          }
+        },
+        {
+          "id": "atoms-mpusagemeter--compact-with-hint",
+          "label": "Compact",
+          "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpusagemeter--compact-with-hint",
+          "png": {
+            "light": "png/usage-meter/atoms-mpusagemeter--compact-with-hint--light.png",
+            "dark": "png/usage-meter/atoms-mpusagemeter--compact-with-hint--dark.png"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wizard-step-card",
+      "liquidsky": [
+        "MpWizardStepCard"
+      ],
+      "status": "matched",
+      "reference": "MpWizardStepCard",
+      "spec": "spec/wizard-step-card.json",
+      "stories": [
+        {
+          "id": "molecules-mpwizardstepcard--default",
+          "label": "Default",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--default",
+          "png": {
+            "light": "png/wizard-step-card/molecules-mpwizardstepcard--default--light.png",
+            "dark": "png/wizard-step-card/molecules-mpwizardstepcard--default--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwizardstepcard--variants",
+          "label": "Variants",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--variants",
+          "png": {
+            "light": "png/wizard-step-card/molecules-mpwizardstepcard--variants--light.png",
+            "dark": "png/wizard-step-card/molecules-mpwizardstepcard--variants--dark.png"
+          }
+        },
+        {
+          "id": "molecules-mpwizardstepcard--states",
+          "label": "States",
+          "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwizardstepcard--states",
+          "png": {
+            "light": "png/wizard-step-card/molecules-mpwizardstepcard--states--light.png",
+            "dark": "png/wizard-step-card/molecules-mpwizardstepcard--states--dark.png"
           }
         }
       ]
@@ -1419,10 +2270,14 @@
     },
     {
       "key": "widget-card",
-      "liquidsky": [],
+      "liquidsky": [
+        "WidgetCard",
+        "WidgetStats",
+        "WidgetActionsMenu"
+      ],
       "status": "matched",
       "reference": "MpWidgetCard",
-      "note": "Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
+      "note": "WidgetStats is the footer band of this card and WidgetActionsMenu the items of its kebab. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
       "spec": "spec/widget-card.json",
       "stories": [
         {

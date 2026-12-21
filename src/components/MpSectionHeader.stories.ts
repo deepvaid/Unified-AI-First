@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpSectionHeader from './MpSectionHeader.vue'
-import { stack } from '@/stories/storyTemplate'
+import { liquidskyDocs, stack } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpSectionHeader',
   component: MpSectionHeader,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpsectionheader') + `
 ### Overview
 The \`MpSectionHeader\` is used to divide content within a single page into logical blocks or sections, often placed above a grid of cards or a specific list.
 

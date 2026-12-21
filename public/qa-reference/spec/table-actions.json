@@ -2,6 +2,7 @@
   "key": "table-actions",
   "liquidsky": [
     "MpRowActionsMenu",
+    "MpMenuItem",
     "MpVMenu",
     "MpVList",
     "MpVListItem"
@@ -110,6 +111,16 @@
           }
         }
       ]
+    },
+    {
+      "id": "atoms-mpmenuitem--default",
+      "label": "A menu item on its own",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpmenuitem--default",
+      "png": {
+        "light": "png/table-actions/atoms-mpmenuitem--default--light.png",
+        "dark": "png/table-actions/atoms-mpmenuitem--default--dark.png"
+      },
+      "parts": []
     }
   ]
 }

@@ -1,6 +1,7 @@
 {
   "key": "onboarding-checklists",
   "liquidsky": [
+    "MpChecklist",
     "MpOnboardingScreenChecklists"
   ],
   "status": "matched",

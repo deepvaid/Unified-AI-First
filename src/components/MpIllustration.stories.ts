@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpIllustration, { type IllustrationName } from './MpIllustration.vue'
-import { grid } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
 const names: IllustrationName[] = [
   'no-results',
@@ -16,11 +16,11 @@ const names: IllustrationName[] = [
 const meta = {
   title: 'Atoms/MpIllustration',
   component: MpIllustration,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpillustration') + `
 ### Overview
 A monochrome line-illustration system for empty states across commerce + marketing. Single-weight
 line drawings — no mascots, no faces, no gradients. Each illustration draws in \`currentColor\`

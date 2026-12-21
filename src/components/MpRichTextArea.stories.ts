@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import MpRichTextArea from './MpRichTextArea.vue'
 import { constrain } from '@/stories/decorators'
 import { TEMPLATE_TAG_GROUPS } from '@/service/model'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const SIGNATURE = '<p>Thanks,<br>{{AGENT_NAME}}<br><em>{{AGENT_JOB_TITLE}}</em></p>'
 const REPLY = [
@@ -15,11 +16,11 @@ const REPLY = [
 const meta = {
   title: 'Molecules/MpRichTextArea',
   component: MpRichTextArea,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mprichtextarea') + `
 ### Overview
 \`MpRichTextArea\` is the rich-text field (Tiptap 3): one formatting toolbar row — Bold, Italic,
 Underline | Bulleted list, Numbered list | Link | Quote | Insert tag — over an editable area drawn

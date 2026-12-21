@@ -1,0 +1,255 @@
+{
+  "key": "tag-chip",
+  "liquidsky": [
+    "MpTagChip"
+  ],
+  "status": "matched",
+  "reference": "MpTagChip",
+  "stories": [
+    {
+      "id": "atoms-mptagchip--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--default",
+      "png": {
+        "light": "png/tag-chip/atoms-mptagchip--default--light.png",
+        "dark": "png/tag-chip/atoms-mptagchip--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "padding-left": {
+              "light": "8px",
+              "token": "component.chip.paddingInline",
+              "dark": "8px"
+            },
+            "color": {
+              "light": "rgb(10, 79, 108)",
+              "dark": "rgb(214, 238, 251)"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "background-color": {
+              "light": "rgb(214, 238, 251)",
+              "dark": "rgb(10, 79, 108)"
+            },
+            "border-radius": {
+              "light": "8px",
+              "token": "component.chip.radius",
+              "dark": "8px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mptagchip--variants",
+      "label": "Every colour",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--variants",
+      "png": {
+        "light": "png/tag-chip/atoms-mptagchip--variants--light.png",
+        "dark": "png/tag-chip/atoms-mptagchip--variants--dark.png"
+      },
+      "parts": [
+        {
+          "part": "sky",
+          "props": {
+            "background-color": {
+              "light": "rgb(214, 238, 251)",
+              "dark": "rgb(10, 79, 108)"
+            },
+            "color": {
+              "light": "rgb(10, 79, 108)",
+              "dark": "rgb(214, 238, 251)"
+            }
+          }
+        },
+        {
+          "part": "green",
+          "props": {
+            "background-color": {
+              "light": "rgb(220, 252, 231)",
+              "dark": "rgb(20, 61, 38)"
+            },
+            "color": {
+              "light": "rgb(22, 101, 52)",
+              "dark": "rgb(187, 247, 208)"
+            }
+          }
+        },
+        {
+          "part": "slate",
+          "props": {
+            "background-color": {
+              "light": "rgb(229, 229, 229)",
+              "dark": "rgb(64, 64, 64)"
+            },
+            "color": {
+              "light": "rgb(64, 64, 64)",
+              "dark": "rgb(240, 240, 240)"
+            }
+          }
+        },
+        {
+          "part": "amber",
+          "props": {
+            "background-color": {
+              "light": "rgb(254, 243, 199)",
+              "dark": "rgb(74, 52, 16)"
+            },
+            "color": {
+              "light": "rgb(146, 64, 14)",
+              "dark": "rgb(253, 230, 138)"
+            }
+          }
+        },
+        {
+          "part": "violet",
+          "props": {
+            "background-color": {
+              "light": "rgb(237, 233, 254)",
+              "dark": "rgb(51, 32, 92)"
+            },
+            "color": {
+              "light": "rgb(91, 33, 182)",
+              "dark": "rgb(221, 214, 254)"
+            }
+          }
+        },
+        {
+          "part": "blue",
+          "props": {
+            "background-color": {
+              "light": "rgb(219, 234, 254)",
+              "dark": "rgb(29, 47, 94)"
+            },
+            "color": {
+              "light": "rgb(30, 64, 175)",
+              "dark": "rgb(191, 219, 254)"
+            }
+          }
+        },
+        {
+          "part": "orange",
+          "props": {
+            "background-color": {
+              "light": "rgb(255, 237, 213)",
+              "dark": "rgb(77, 38, 17)"
+            },
+            "color": {
+              "light": "rgb(154, 52, 18)",
+              "dark": "rgb(254, 215, 170)"
+            }
+          }
+        },
+        {
+          "part": "red",
+          "props": {
+            "background-color": {
+              "light": "rgb(254, 226, 226)",
+              "dark": "rgb(76, 29, 29)"
+            },
+            "color": {
+              "light": "rgb(153, 27, 27)",
+              "dark": "rgb(254, 202, 202)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mptagchip--sizes",
+      "label": "Sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--sizes",
+      "png": {
+        "light": "png/tag-chip/atoms-mptagchip--sizes--light.png",
+        "dark": "png/tag-chip/atoms-mptagchip--sizes--dark.png"
+      },
+      "parts": [
+        {
+          "part": "small chip",
+          "props": {
+            "height": {
+              "light": "20px",
+              "token": "component.chip.height.sm",
+              "dark": "20px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "medium chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "removable chip",
+          "props": {
+            "padding-right": {
+              "light": "2px",
+              "dark": "2px"
+            },
+            "column-gap": {
+              "light": "4px",
+              "dark": "4px"
+            }
+          }
+        },
+        {
+          "part": "remove button",
+          "props": {
+            "width": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "height": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "border-radius": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "color": {
+              "light": "rgb(22, 101, 52)",
+              "dark": "rgb(187, 247, 208)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mptagchip--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptagchip--states",
+      "png": {
+        "light": "png/tag-chip/atoms-mptagchip--states--light.png",
+        "dark": "png/tag-chip/atoms-mptagchip--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}
