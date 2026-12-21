@@ -368,9 +368,8 @@ onUnmounted(() => window.removeEventListener('keydown', onSidebarHotkey))
 function updateFlyoutTop(event: Event) {
   const target = event.currentTarget as HTMLElement | null
   if (!target) return
-  const rect = target.getBoundingClientRect()
-  const maxTop = Math.max(8, window.innerHeight - 16)
-  flyoutTop.value = Math.min(Math.max(rect.top, 8), maxTop)
+  // The parent row's top; the stylesheet keeps the menu inside the window from there.
+  flyoutTop.value = target.getBoundingClientRect().top
   ;(target as HTMLElement).blur?.()
 }
 
@@ -797,7 +796,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
       class="sidebar-expanded-flyout"
       role="menu"
       :aria-label="`${flyoutGroup.title} menu`"
-      :style="{ top: flyoutTop + 'px' }"
+      :style="{ '--flyout-anchor-top': flyoutTop + 'px' }"
     >
       <div v-if="!hasSubGroups(flyoutGroup)" class="rail-flyout-card">
         <button
@@ -1365,11 +1364,35 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   opacity: 0 !important;
 }
 
-/* Expanded-mode click flyout panel (teleported) */
+/* Expanded-mode click flyout panel (teleported). A column from under the app bar (which is drawn
+   over this layer) to the foot of the window: the spacer holds the menu level with its parent row
+   and is the first to give way, so a menu that would run off the bottom moves up, and only one
+   taller than the column scrolls. The column itself takes no clicks: the page beside the menu
+   stays usable. */
 .sidebar-expanded-flyout {
+  --flyout-column-top: calc(var(--mp-layout-appbarHeight) + var(--mp-space-12));
   position: fixed;
+  top: var(--flyout-column-top);
+  bottom: var(--mp-space-12);
   left: var(--mp-layout-sidebarWidth);
   z-index: var(--mp-zIndex-navSidebarFlyout);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.sidebar-expanded-flyout::before {
+  content: '';
+  flex: 0 1 calc(var(--flyout-anchor-top) - var(--flyout-column-top));
+}
+
+.sidebar-expanded-flyout > * {
+  flex: none;
+  pointer-events: auto;
+}
+
+.sidebar-expanded-flyout .rail-flyout-card {
+  max-height: calc(100dvh - var(--flyout-column-top) - var(--mp-space-12));
 }
 
 /* Rail flyout — single card (tokens: sidebar-dark.css + light defaults below) */
@@ -1393,7 +1416,11 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   /* Popover measure, not a spacing step. */
   min-width: 200px;
   max-width: var(--mp-layout-sectionRailWidth);
-  overflow: visible;
+  /* Never taller than the room it is given: the window less the 12 Vuetify keeps a menu from its
+     edges in the rail, the column above when expanded. On a short window the menu scrolls. */
+  max-height: calc(100dvh - 2 * var(--mp-space-12));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
 
 .rail-flyout-card__header {
