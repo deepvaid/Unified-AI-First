@@ -152,6 +152,20 @@ and **{count('no-reference')}** have none yet.
 5. **Themes:** the toolbar's *Theme* switch is Light / Dark. LiquidSky's `marobaseLight` is our Light
    and `marobaseDark` is our Dark. Marobase has no Classic theme.
 
+## Theme settings to copy
+
+Four settings make Vuetify's own drawing match the tokens. Without them a LiquidSky build differs from
+this reference even when every token is copied, and design review lists the difference.
+
+| Setting | Value | What it changes |
+|---|---|---|
+| Theme `variables.high-emphasis-opacity`, light | `1` | Vuetify's own text (card titles, list items, table cells) is `textPrimary` at full strength, as in dark |
+| Theme `variables.border-color` and `border-opacity`, both themes | `color.light.border` / `color.dark.border`, `1` | Bordered cards, table rows and the `border` utilities are the border token, not black or white at 12% |
+| `.text-medium-emphasis` | `color: textMuted` (`src/styles/global.scss`) | Muted text in a template is the same colour as muted text in a component's CSS |
+| Accent, focus ring and `info` | the same value as `primary` | One blue for buttons, links, selected cards and focus rings |
+
+The theme is `src/plugins/maropostTheme.ts`.
+
 ## Names that work differently
 
 - **`MpHeader` is the bar as a frame; `AppBar` is this app's bar.** `MpHeader` owns the height, the

@@ -7,7 +7,7 @@
   ],
   "status": "partial",
   "reference": "MpNotificationsMenu",
-  "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.",
+  "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper. The bell is one of the app bar's icon buttons (40px, measured under MpHeader); this story shows it outside the bar, at Vuetify's own 48px, so its size is not measured here.",
   "stories": [
     {
       "id": "molecules-mpnotificationsmenu--open-panel",
@@ -19,36 +19,11 @@
       },
       "parts": [
         {
-          "part": "bell button",
+          "part": "bell",
           "props": {
-            "width": {
-              "light": "48px",
-              "dark": "48px"
-            },
-            "height": {
-              "light": "48px",
-              "dark": "48px"
-            },
-            "border-radius": {
-              "light": "9999px",
-              "dark": "9999px"
-            },
             "color": {
               "light": "rgb(26, 24, 20)",
               "dark": "rgb(236, 236, 236)"
-            }
-          }
-        },
-        {
-          "part": "bell icon",
-          "props": {
-            "width": {
-              "light": "21px",
-              "dark": "21px"
-            },
-            "height": {
-              "light": "21px",
-              "dark": "21px"
             }
           }
         },
@@ -275,7 +250,7 @@
               "dark": "9999px"
             },
             "background-color": {
-              "light": "rgb(0, 115, 171)",
+              "light": "rgb(0, 113, 168)",
               "dark": "rgb(44, 196, 255)"
             }
           }

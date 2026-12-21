@@ -28,8 +28,8 @@
               "dark": "1px"
             },
             "border-top-color": {
-              "light": "rgba(0, 0, 0, 0.12)",
-              "dark": "rgba(255, 255, 255, 0.12)"
+              "light": "rgb(229, 229, 229)",
+              "dark": "rgb(61, 66, 73)"
             },
             "background-color": {
               "light": "rgb(255, 255, 255)",
@@ -79,8 +79,8 @@
               "dark": "19.95px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.6)",
-              "dark": "rgba(236, 236, 236, 0.7)"
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
             }
           }
         },

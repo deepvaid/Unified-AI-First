@@ -418,6 +418,11 @@ Reach for a role token when the system has already made the decision, a primitiv
   Widget *insets* come from `component.card.*`; this group is only the floating action overlay
 - Colors: light theme primary `#0071A8`, secondary `#1a1814`, background `#f4f6fa` (dark theme
   under `color.dark.*`). **Every surface token has a declared foreground — see below**
+- **One value per role, Vuetify included** (2026-12-21): the accent, the focus ring and `info` alias
+  `primary`; the themes set `high-emphasis-opacity: 1` (light) and `border-color` = `color.*.border`
+  at `border-opacity: 1` (both), so Vuetify's own text and borders are the tokens;
+  `.text-medium-emphasis` draws `--text-muted` (`global.scss`). LiquidSky copies these four
+  (Storybook › LiquidSky › Theme settings to copy), so do not undo one without telling them
 - Shadows: sm (1px), md (4px), lg (8px) — use sparingly, prefer border
 - Layout: sidebar 248px, rail 72px, section rail 260px, appbar 56px (`layout.appbarHeight`, the height the bar renders at; the app bar, the sidebar header and the content frame read the token), drawer 480px, content max 1280px,
   shopper preview 360px (`layout.previewPanelWidth`; side by side from a 840px page, `previewSplitWidth`)

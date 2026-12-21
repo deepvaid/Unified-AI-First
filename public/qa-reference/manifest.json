@@ -1254,7 +1254,7 @@
       ],
       "status": "partial",
       "reference": "MpNotificationsMenu",
-      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.",
+      "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper. The bell is one of the app bar's icon buttons (40px, measured under MpHeader); this story shows it outside the bar, at Vuetify's own 48px, so its size is not measured here.",
       "spec": "spec/notifications.json",
       "stories": [
         {

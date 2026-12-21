@@ -881,14 +881,13 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpNotificationsMenu', 'MpNotificationIcon', 'MpNotificationDrawer'],
     status: 'partial',
     reference: 'MpNotificationsMenu',
-    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.',
+    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper. The bell is one of the app bar\'s icon buttons (40px, measured under MpHeader); this story shows it outside the bar, at Vuetify\'s own 48px, so its size is not measured here.',
     stories: [
       {
         id: 'molecules-mpnotificationsmenu--open-panel',
         label: 'Panel open',
         parts: [
-          { part: 'bell button', selector: '.mp-notifications__badge .v-btn', props: ['width', 'height', 'border-radius', 'color'] },
-          { part: 'bell icon', selector: '.mp-notifications__badge .v-btn .v-icon', props: ['width', 'height'] },
+          { part: 'bell', selector: '.mp-notifications__badge .v-btn', props: ['color'] },
           { part: 'unread badge', selector: '.mp-notifications__badge .v-badge__badge', props: ['min-width', 'height', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'] },
           { part: 'panel', selector: '.mp-notifications__panel', props: ['width', 'box-shadow', ...SURFACE], tokens: { width: 'component.menu.panelWidth' } },
           { part: 'panel header', selector: '.mp-notifications__header', props: ['padding', 'border-bottom-width', 'border-bottom-color'] },

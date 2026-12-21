@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'one-value-per-role',
+    date: '2026-12-21',
+    title: 'One blue, one text colour, one border',
+    body: 'Links, selected cards and focus rings are the same blue as buttons; text, muted text and card outlines are each one colour wherever they appear; and a switch that can’t be changed no longer fades away when it is on. The differences were small, but the design reference showed two values for each.',
+    area: 'Platform',
+  },
+  {
     id: 'side-menu-fits-short-window',
     date: '2026-12-21',
     title: 'The side menu’s sub-menus fit a laptop screen',
