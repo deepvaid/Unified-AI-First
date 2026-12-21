@@ -46,26 +46,27 @@ html[data-chart="stripe"] .dashboard-widget-card:hover {
   border-radius: 8px !important;
   box-shadow: none !important;
 }
-html[data-chart="stripe"] .dashboard-widget-card__header {
+html[data-chart="stripe"] .dashboard-widget-card .mp-widget-card__header {
   padding: 16px 16px 4px;
   min-height: auto;
 }
-html[data-chart="stripe"] .dashboard-widget-card__title {
+html[data-chart="stripe"] .dashboard-widget-card .mp-widget-card__title {
   font-size: 14px;
   font-weight: var(--mp-skin-weight-semibold);
   line-height: 1.3;
   color: var(--mp-skin-text);
 }
-html[data-chart="stripe"] .dashboard-widget-card__subtitle {
-  margin-top: 2px;
+html[data-chart="stripe"] .dashboard-widget-card .mp-widget-card__subtitle {
+  margin-top: calc(2px - var(--mp-widget-card-title-pad));
   font-size: 12px;
   font-weight: var(--mp-skin-weight-regular);
   color: var(--mp-skin-text-secondary);
 }
-html[data-chart="stripe"] .dashboard-widget-card__body {
-  padding: 0 16px 16px;
+/* The card's inset (header, body, footer). A flush card (a KPI tile) has no body inset either way. */
+html[data-chart="stripe"] .dashboard-widget-card {
+  --mp-widget-card-inset: 16px;
 }
-html[data-chart="stripe"] .dashboard-widget-card__foot {
+html[data-chart="stripe"] .dashboard-widget-card .mp-widget-card__footer {
   padding: 8px 16px;
   border-top: 1px solid var(--mp-skin-border);
   background: #ffffff;

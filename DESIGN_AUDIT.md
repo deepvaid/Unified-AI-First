@@ -5557,3 +5557,54 @@ can hold twenty or more.
   width limit alone still grows downwards without bound and cannot scroll.
 - New story `Molecules/MpExpandableList › Many Values` (thirty values, one of them long). The Data
   Table's Overflow Cell stories use the same component and follow.
+
+## One dashboard widget card: MpWidgetCard — 2026-12-21
+
+The ask: the current app's Marketing dashboard widgets (`/current`) were slightly different
+from the target dashboard's, and the design-system team had no component to build them from. The
+two dashboards drew their widgets with two hand-written cards (`DashCard` in `src/current/`, and
+`DashboardWidgetCard`), and only the second had a story, one that needs a `widget`, `filters` and
+the mock stores.
+
+- **New `MpWidgetCard`** (`Molecules/MpWidgetCard`): the card alone, with no data. Header (title,
+  subtitle, `#lead`, `#title-append`, `#actions`, a grip with `draggable`, a kebab with `#menu`),
+  a headline figure (`value`, `valueCaption`, `trend`, `trendPositive`, `trendAgainst`, `#value`,
+  `#value-aside`), the widget, and one footer band (`stats` or `#footer`). `flush` is the card for
+  a widget that draws its own top row. Two stories are the two dashboards: Classic Dashboard Widget
+  and Target Dashboard Widget. No new tokens.
+- **Both dashboards draw through it.** `DashCard` keeps its props and adds what is the replica's
+  own (Remove Widget, Move earlier / later, the native drag). `DashboardWidgetCard` keeps the data
+  side (which widget to draw, the subtitle's wording, the empty state, the Da Vinci chip, the
+  Trend / Compare toggle, the source footer).
+- **Where the two differed, the target's look won:** `--border-subtle`, the 18px kebab glyph, the
+  hover lift, the footer rule edge to edge.
+- **Decided for both:**
+  - The title's line is one control row: the title is padded to `control.height` (40) and the
+    controls beside it are centred on it, and a subtitle hangs 4px under the title. A title is
+    then at one place in every card (11px lower than the target had it, where it sat on the card
+    inset), whether the header has a date range, only a kebab, a subtitle or nothing else. The
+    first build centred the whole heading in the header instead, which put a title with a
+    subtitle 10px above one without in the same row (the current app's Commerce dashboard). A
+    header is 68 tall, 77 with a subtitle; the target's was 65.
+  - Titles and subtitles wrap. The target cut them with an ellipsis and offered no way to read
+    the rest.
+  - The footer's inline inset is `card.padding` (20), the same as the header and body; the target's
+    footer was at 16. Its block inset stays `space.10`.
+  - Grip and kebab are a pair at the end of the header, after any controls (`widget.actionGap`).
+- **Breaking:**
+  - `DashboardWidgetActionMenu` is the kebab's items only; the kebab is the card's. Its
+    `widgetTitle` prop is gone.
+  - The target card's part classes are the shared card's: `.dashboard-widget-card__header`,
+    `__header-copy`, `__title-row`, `__title`, `__subtitle`, `__actions`, `__kpi-actions`,
+    `__drag-handle` and `__foot` are now `.mp-widget-card__header`, `__heading`, `__title-row`,
+    `__title`, `__subtitle`, `__actions`, `__tools--floating`, `__grip` and `__footer`. The root
+    class `.dashboard-widget-card`, its modifiers and `__body` stay. The three chart skins
+    (`stripe`, `bloomreach`, `shopifyAdmin`) were repointed.
+  - The widget kebab's name is "Widget actions for <title>" on both dashboards (the target said
+    "Actions for <title>").
+  - `DashboardGrid` starts a drag from `.dashboard-widget-drag` or `.mp-widget-card__handle`.
+- **The campaign report pages too.** The two `/current` campaign report pages (Dashboard and ISP)
+  drew their cards with a third hand-written card, `DashWidget.vue`. They use `MpWidgetCard`
+  directly now and the file is deleted. Their card titles go from the section title (16) to the
+  widget title (14), so the two headings inside a card ("Details", "Top Countries") step down to
+  the meta label, as the dashboard's Contact Search does for "Top contacts".

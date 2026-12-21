@@ -202,7 +202,7 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
-        drag-allow-from=".dashboard-widget-drag"
+        drag-allow-from=".dashboard-widget-drag, .mp-widget-card__handle"
         drag-ignore-from="a, button, input, textarea, .v-btn, .v-field"
       >
         <template v-if="widgetsById.get(item.i)">
