@@ -2,6 +2,7 @@
  * Demo sweep: `npm run demo:sweep` (the dev server must be running; `-- --base=http://localhost:5173`
  * names it, `-- --only=campaigns` keeps the pages whose path has that text).
  *
+ * Use --details for only the seeded pages (output/demo-details, ignores --only). Returns a nonzero status if a sample fails.
  * Opens every page of the app a presenter can reach on the demo account and writes down what a
  * prospect would notice: a link that lands somewhere else, an error, "NaN" or "prototype" on
  * screen, content cut off at a laptop width, a figure that is different after a refresh. It does
@@ -17,10 +18,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { detailSamples } from './detail-samples.mjs'
 import { launchPage } from './qa-lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const OUT = path.join(ROOT, 'output/demo-sweep')
+const DETAILS = process.argv.includes('--details')
+const OUT = path.join(ROOT, DETAILS ? 'output/demo-details' : 'output/demo-sweep')
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 const BASE = arg('base') ?? 'http://localhost:5173'
 const ONLY = arg('only')
@@ -62,7 +65,20 @@ page.on('response', (response) => {
   if (response.status() >= 400 && response.url().startsWith(BASE)) heard.push(`${response.status()} ${response.url().slice(BASE.length)}`)
 })
 
-async function open(url) {
+async function open(url, sample) {
+  if (sample) {
+    await page.goto(BASE + url, { waitUntil: 'domcontentloaded' })
+    // Editors often show the record name only inside an input. A heading
+    // alone can be a fallback list, an empty editor or a "not found" page.
+    await page.waitForFunction(({ path, expected }) => {
+      if (location.pathname !== path) return false
+      const main = document.querySelector('main') ?? document.body
+      return main.innerText.includes(expected) || [...main.querySelectorAll('input,textarea')]
+        .some(field => field.getClientRects().length && field.value === expected)
+    }, { path: url, expected: sample.expected }, { timeout: 15000 })
+    await page.waitForTimeout(500)
+    return
+  }
   await page.goto(BASE + url, { waitUntil: 'load' })
   await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
   await page.waitForTimeout(700)
@@ -141,7 +157,7 @@ for (const route of routes) {
   if (INTERNAL.test(route.path) || route.path.includes('/storefront/')) continue
   let missing = null
   const url = route.path.replace(/\/:(\w+)(\([^)]*\))?([?*+]?)/g, (_, name, _pattern, modifier) => {
-    const value = sampleParam(name, route.path)
+    const value = detailSamples[route.name]?.params[name] ?? sampleParam(name, route.path)
     // An optional part with no sample record is left off: the page opens without it.
     if (value === null && modifier === '?') return ''
     if (value === null) missing = name
@@ -151,16 +167,27 @@ for (const route of routes) {
   else if (!queue.some((entry) => entry.url === url)) { queue.push({ url, name: route.name, from: 'router' }); seenNames.add(route.name) }
 }
 
+// Seed only this test browser. M11 supplies a transaction, payout and dispute
+// from one ledger. Load it once, never on the refresh being checked.
 const pages = []
+let ledgerReady = false
 for (let i = 0; i < queue.length; i++) {
   const entry = queue[i]
-  if (ONLY && !entry.url.includes(ONLY)) continue
+  const sample = detailSamples[entry.name]
+  if (DETAILS && !sample) continue
+  if (!DETAILS && ONLY && !entry.url.includes(ONLY)) continue
   heard = []
   let seen
   try {
-    await open(entry.url)
+    if (sample && entry.name.startsWith('Maropay') && !ledgerReady) {
+      await page.goto(BASE + '/accounts/' + ACCOUNT + '/maropay/transactions?maropay=m11', { waitUntil: 'domcontentloaded' })
+      await page.waitForURL(url => !url.searchParams.has('maropay'), { waitUntil: 'domcontentloaded' })
+      ledgerReady = true
+    }
+    await open(entry.url, sample)
     seen = await page.evaluate(inspect)
   } catch (error) {
+    if (sample) console.error(`Sample ${entry.name} expected “${sample.expected}” at ${entry.url}, reached ${page.url()}`)
     pages.push({ ...entry, failed: String(error.message).slice(0, 200) })
     continue
   }
@@ -170,7 +197,7 @@ for (let i = 0; i < queue.length; i++) {
   let changedOnReload = false
   if (!LIVE.test(entry.url)) {
     try {
-      await open(entry.url)
+      await open(entry.url, sample)
       const again = await page.evaluate(inspect)
       if (again.figures !== seen.figures) {
         // Say what changed: the first few lines with a figure that read differently on the two loads.
@@ -181,7 +208,9 @@ for (let i = 0; i < queue.length; i++) {
         }
         changedOnReload = pairs.join(' · ') || true
       }
-    } catch { /* the first reading stands */ }
+    } catch (error) {
+      if (sample) noise.push('Sample failed to reload: ' + error.message.slice(0, 150))
+    }
   }
   // A list's rows lead to detail pages the router could not name an id for.
   for (const link of seen.links) {
@@ -201,7 +230,14 @@ for (let i = 0; i < queue.length; i++) {
 }
 await browser.close()
 
-const notVisited = needsRecord.filter((route) => !seenNames.has(route.name)).map((route) => route.path)
+if (DETAILS) {
+  const missing = Object.keys(detailSamples).filter(name => !pages.some(p => p.name === name))
+  if (missing.length) console.error('Missing detail routes:', missing)
+  if (missing.length || pages.some(p => p.failed || p.empty || p.landedElsewhere || p.deadLinks?.length ||
+      ['NaN', 'undefined', 'Invalid Date', '[object Object]'].some(key => p.said?.[key]) ||
+      p.errors?.length)) process.exitCode = 1
+}
+const notVisited = DETAILS ? [] : needsRecord.filter((route) => !seenNames.has(route.name)).map((route) => route.path)
 fs.writeFileSync(path.join(OUT, 'report.json'), `${JSON.stringify({ base: BASE, when: new Date().toISOString(), pages, notVisited }, null, 2)}\n`)
 
 const flag = (label, test, detail = () => '') => {
@@ -220,5 +256,5 @@ flag('Content past the right edge at 1280 wide', (p) => p.past?.length || p.page
 flag('A small grey ".00"', (p) => p.greyCents, (p) => `${p.greyCents}`)
 flag('Figures differ after a refresh', (p) => p.changedOnReload, (p) => (p.changedOnReload === true ? '' : p.changedOnReload))
 flag('Links to pages that do not exist', (p) => p.deadLinks?.length, (p) => p.deadLinks.join(', '))
-console.log(`\nNot opened (no sample record and no list links to one): ${notVisited.length}`)
+if (!DETAILS) console.log(`\nNot opened (no sample record and no list links to one): ${notVisited.length}`)
 for (const route of notVisited) console.log(`  ${route}`)

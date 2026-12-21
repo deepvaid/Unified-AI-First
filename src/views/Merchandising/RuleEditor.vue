@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
@@ -178,7 +179,7 @@ function performDelete() {
   <div v-if="!notFound" class="d-flex flex-column gap-4">
     <MpPageHeader
       :title="draft.name || 'New merchandising rule'"
-      :subtitle="`${draft.conditions.length} conditions · ${draft.collectionIds.length} collections`"
+      :subtitle="`${countLabel(draft.conditions.length, 'condition')} · ${countLabel(draft.collectionIds.length, 'collection')}`"
       :back-to="listRoute"
     >
       <template #actions>
