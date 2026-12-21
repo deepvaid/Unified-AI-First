@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useRoute, useRouter } from 'vue-router'
+import { delivered } from '@/marketing/campaignRates'
+import { useCampaignsStore, type Campaign } from '@/stores/useCampaigns'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -12,7 +14,10 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { formatCurrency } from '@/utils/formatCurrency'
 
+const route = useRoute()
+const router = useRouter()
 const store = useCampaignsStore()
 const toast = useToast()
 const search = ref('')
@@ -27,16 +32,20 @@ const filterStatusQuickFilter = {
 }
 const dateRange = ref<DateRangeValue>({ preset: 'This year' })
 
+// The live report's columns: what was sent, what arrived, what it did and what it brought.
 const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', hideBelow: 'md' as const },
   { title: 'Sent Date', key: 'sentDate', hideBelow: 'lg' as const },
   { title: 'Sent', key: 'metrics.sent', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Delivered', key: 'delivered', value: (c: Campaign) => delivered(c.metrics.sent), align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Opens', key: 'metrics.opens', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Clicks', key: 'metrics.clicks', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Bounces', key: 'bounces', value: (c: Campaign) => c.metrics.sent - delivered(c.metrics.sent), align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Total Revenue', key: 'metrics.revenue', align: 'end' as const },
 ]
 
-// Identity + headline metric always show; supporting columns drop out
+// Name + revenue always show; supporting columns drop out
 // progressively so the table never side-scrolls on a phone.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 const { loading } = useInitialLoad()
@@ -63,14 +72,22 @@ const filteredCampaigns = computed(() =>
   ),
 )
 
+/** A row opens the campaign's own report. */
+function reportLink(campaign: Campaign) {
+  return { name: 'CampaignReport', params: { accountId: route.params.accountId as string, id: campaign.id } }
+}
+
 function exportCsv() {
   downloadCsv('campaign-reports', filteredCampaigns.value, [
     { title: 'Campaign Name', value: 'name' },
     { title: 'Status', value: 'status' },
     { title: 'Sent Date', value: (c) => c.sentDate ?? '' },
     { title: 'Sent', value: (c) => c.metrics.sent },
+    { title: 'Delivered', value: (c) => delivered(c.metrics.sent) },
     { title: 'Opens', value: (c) => c.metrics.opens },
     { title: 'Clicks', value: (c) => c.metrics.clicks },
+    { title: 'Bounces', value: (c) => c.metrics.sent - delivered(c.metrics.sent) },
+    { title: 'Total Revenue', value: (c) => c.metrics.revenue },
   ])
   toast.success(`Exported ${filteredCampaigns.value.length} rows`)
 }
@@ -101,10 +118,30 @@ function exportCsv() {
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="6" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="filteredCampaigns" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table
+        v-else
+        :headers="visibleHeaders"
+        :items="filteredCampaigns"
+        :search="search"
+        hover
+        density="comfortable"
+        :items-per-page="15"
+        fixed-header
+        class="flex-grow-1"
+        @click:row="(_e: unknown, { item }: { item: Campaign }) => router.push(reportLink(item))"
+      >
+        <template v-slot:item.name="{ item }">
+          <router-link :to="reportLink(item)" class="mp-link" @click.stop>{{ item.name }}</router-link>
+        </template>
         <template v-slot:item.status="{ item }">
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
+        <template v-slot:[`item.metrics.sent`]="{ item }">{{ item.metrics.sent.toLocaleString('en-US') }}</template>
+        <template v-slot:item.delivered="{ item }">{{ delivered(item.metrics.sent).toLocaleString('en-US') }}</template>
+        <template v-slot:[`item.metrics.opens`]="{ item }">{{ item.metrics.opens.toLocaleString('en-US') }}</template>
+        <template v-slot:[`item.metrics.clicks`]="{ item }">{{ item.metrics.clicks.toLocaleString('en-US') }}</template>
+        <template v-slot:item.bounces="{ item }">{{ (item.metrics.sent - delivered(item.metrics.sent)).toLocaleString('en-US') }}</template>
+        <template v-slot:[`item.metrics.revenue`]="{ item }">{{ formatCurrency(item.metrics.revenue) }}</template>
         <template #no-data>
           <MpEmptyState
             icon="bar-chart-2"

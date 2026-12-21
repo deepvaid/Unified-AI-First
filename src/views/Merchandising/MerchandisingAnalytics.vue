@@ -53,6 +53,7 @@ const searchHeaders = [
   { title: 'Searches', key: 'count', align: 'end' as const },
   { title: 'CTR', key: 'ctr', align: 'end' as const },
   { title: 'Conversion', key: 'conversion', align: 'end' as const },
+  { title: 'Revenue', key: 'revenue', align: 'end' as const },
 ]
 
 const zeroResultHeaders = [
@@ -78,8 +79,8 @@ const recommendationHeaders = [
 <template>
   <div class="d-flex flex-column gap-5">
     <!-- Snapshot -->
-    <!-- A store with its own data has no report until its shoppers have searched and browsed: never another store's numbers. -->
-    <v-card v-if="store.ownData" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
+    <!-- A store with its own data and no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
+    <v-card v-if="store.noReport" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
         icon="bar-chart-3"
         title="Nothing to report yet"
@@ -135,6 +136,9 @@ const recommendationHeaders = [
           <template #item.count="{ item }">{{ num(item.count) }}</template>
           <template #item.ctr="{ item }">{{ pct(item.ctr) }}</template>
           <template #item.conversion="{ item }">{{ pct(item.conversion) }}</template>
+          <template #item.revenue="{ item }">
+            <span class="font-weight-bold text-primary">{{ currency(item.revenue) }}</span>
+          </template>
           <template #no-data>
             <MpEmptyState
               icon="search"

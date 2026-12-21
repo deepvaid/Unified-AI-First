@@ -8,6 +8,29 @@ import { seeded } from '@/business/random'
 import { STORES, saleTotal, storeSaleFacts } from '@/business/storeSales'
 import { SAMPLE_TODAY, liveDateTime } from '../../../kit/seed'
 
+// ── Marketing's widgets ─────────────────────────────────────────────────────
+/** Live's sixteen widgets and their titles, in the order the dashboard starts with. */
+export const MARKETING_WIDGETS = {
+  lists: 'Recent Updated Lists',
+  deliverability: 'Deliverability Score',
+  usage: 'Email Usage',
+  subscribers: 'Subscriber Summary',
+  lifecycle: 'Average Contact Lifecycle',
+  opens: 'Opens and Clicks Source',
+  search: 'Contact Search',
+  revenue: 'Total Campaign Revenue',
+  rfm: 'RFM & Engagement Insights',
+  performance: 'Performance Summary',
+  isp: 'ISP Report',
+  domains: 'Email Address by Domain',
+  campaigns: 'Recent Sent Campaigns',
+  emailVolume: 'Email Volume',
+  smsVolume: 'SMS Volume',
+  calendar: 'Calendar',
+}
+export type MarketingWidget = keyof typeof MARKETING_WIDGETS
+export const MARKETING_WIDGET_KEYS = Object.keys(MARKETING_WIDGETS) as MarketingWidget[]
+
 // ── Dates ───────────────────────────────────────────────────────────────────
 const DAY_MS = 86_400_000
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

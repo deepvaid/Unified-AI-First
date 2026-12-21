@@ -348,18 +348,10 @@ const kpiCards = computed<KpiCard[]>(() => {
   }
   if (isWebStore.value) {
     // The store's own report, the one its Merchandising pages show. (Every web store used to read the
-    // same typed-in revenue and orders, a store still in draft included.) A store with no sales shows none.
+    // same typed-in revenue and orders, a store still in draft included, and every demo store the same
+    // 1,284 orders.) A store with no sales shows none.
     const sold = channel.value ? merchandisingStore.reportFor(channel.value.id)?.snapshot : undefined
     const orders = sold?.avgOrderValue ? Math.round(sold.revenue / sold.avgOrderValue) : 0
-    if (!sold && demoFacts.value) {
-      // A demo store has no Merchandising report: it shows the figures a sales person quotes for it.
-      return [
-        { label: 'Revenue', value: demoFacts.value.revenue, icon: 'trending-up', color: 'commerce', period: 'Last 30 days', trend: '+12%', trendPositive: true },
-        { label: 'Orders', value: '1,284', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days', trend: '+8%', trendPositive: true },
-        { label: 'Conversion', value: formatPercent(3.42), icon: 'mouse-pointer-click', color: 'analytics', period: 'Storefront sessions', trend: '+0.3%', trendPositive: true },
-        { label: 'Sessions', value: '37.6K', icon: 'users', color: 'contacts', period: 'Last 30 days', trend: '+4%', trendPositive: true },
-      ]
-    }
     return [
       { label: 'Revenue', value: sold ? formatCurrency(sold.revenue) : '—', icon: 'trending-up', color: 'commerce', period: 'Last 30 days' },
       { label: 'Orders', value: sold ? orders.toLocaleString('en-US') : '—', icon: 'shopping-bag', color: 'primary', period: 'Last 30 days' },

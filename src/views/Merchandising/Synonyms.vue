@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { byDisplayDate } from '@/utils/displayDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -42,7 +43,7 @@ const headers = [
   { title: 'Type', key: 'type', sortable: false, width: 130 },
   { title: 'Queries', key: 'queries', sortable: false },
   { title: 'Leads To', key: 'leadsTo', sortable: false },
-  { title: 'Updated', key: 'updatedAt', sortable: true, align: 'end' as const, width: 160 },
+  { title: 'Updated', key: 'updatedAt', sortable: true, sort: byDisplayDate, align: 'end' as const, width: 160 },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 64 },
 ]
 

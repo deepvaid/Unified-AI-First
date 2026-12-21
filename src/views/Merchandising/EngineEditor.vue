@@ -28,7 +28,6 @@ import {
   ENGINE_PAGE_DESCRIPTIONS,
   ENGINE_PAGE_ICONS,
   ENGINE_FALLBACK_OPTIONS,
-  MERCH_FIELD_OPTIONS,
   type EnginePage,
   type EngineType,
   type MerchCondition,
@@ -128,11 +127,15 @@ const editingId = ref<string | null>(null)
 const conditionDraft = ref<{ action: 'include' | 'exclude'; field: string; values: string[] }>({
   action: 'include', field: '', values: [],
 })
-const fieldOptions = Object.keys(MERCH_FIELD_OPTIONS)
-const valueOptions = computed(() => MERCH_FIELD_OPTIONS[conditionDraft.value.field] ?? [])
+// The fields and their values are the store's own (src/merchandising/ruleFields.ts).
+const fieldOptions = computed(() => Object.keys(store.ruleFields))
+const valueOptions = computed(() => store.ruleFields[conditionDraft.value.field] ?? [])
 const conditionValid = computed(() => !!conditionDraft.value.field && conditionDraft.value.values.length > 0)
 
-watch(() => conditionDraft.value.field, () => { conditionDraft.value.values = [] })
+// Another field has other values. (A watcher on the field also emptied a condition opened for editing.)
+function onFieldChange() {
+  conditionDraft.value.values = []
+}
 
 function startAddCondition() {
   editingId.value = 'new'
@@ -420,6 +423,7 @@ function performDelete() {
             <v-select
               v-model="conditionDraft.field"
               :items="fieldOptions"
+              @update:model-value="onFieldChange"
               label="Field *"
             />
             <v-select

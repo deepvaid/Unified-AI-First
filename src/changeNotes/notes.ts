@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-store-reports-and-rules',
+    date: '2026-12-21',
+    title: 'Each demo store has its own Merchandising reports, collections and rule values',
+    body: 'Open a demo store’s Merchandising › Overview: the Search, Collections and Recommendations tabs now report that store’s own searches, collections and revenue, where they said “Nothing to report yet”. A merchandising rule offers the store’s own categories, colours and sizes, and its own collections, so a rule can be built and previewed on any store.',
+    area: 'Commerce',
+    to: { name: 'MerchandisingChannelOverview', params: { channelId: 'northfold-demo' }, query: { tab: 'search' } },
+  },
+  {
+    id: 'analytics-reports-open',
+    date: '2026-12-21',
+    title: 'Campaign, journey and order reports open and show revenue',
+    body: 'In Analytics, a row of Campaign Reports opens that campaign’s report, and the list shows delivered, bounces and revenue. Journey Reports open into the emails each journey sends, with their sends, opens, clicks and revenue. A row of Sales by Order or Dispatched Orders opens the order.',
+    area: 'Platform',
+    to: { name: 'CampaignReports' },
+  },
+  {
     id: 'dashboard-range-change-speed',
     date: '2026-12-21',
     title: 'Changing the dashboard’s date range no longer freezes the page',

@@ -4235,7 +4235,56 @@
           "updatedAt": "Nov 16, 2026 at 10:20 AM"
         }
       ],
-      "collectionList": [],
+      "collectionList": [
+        {
+          "id": "synced:vitaheal-demo:Sleep",
+          "channelId": "vitaheal-demo",
+          "name": "Sleep",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        },
+        {
+          "id": "synced:vitaheal-demo:Subscription",
+          "channelId": "vitaheal-demo",
+          "name": "Subscription",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        },
+        {
+          "id": "synced:vitaheal-demo:Sport",
+          "channelId": "vitaheal-demo",
+          "name": "Sport",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        },
+        {
+          "id": "synced:vitaheal-demo:Longevity",
+          "channelId": "vitaheal-demo",
+          "name": "Longevity",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        },
+        {
+          "id": "synced:vitaheal-demo:Hydrate",
+          "channelId": "vitaheal-demo",
+          "name": "Hydrate",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        },
+        {
+          "id": "synced:vitaheal-demo:Immunity",
+          "channelId": "vitaheal-demo",
+          "name": "Immunity",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": ""
+        }
+      ],
       "pinningRuleList": [],
       "merchRuleList": [],
       "fieldList": [],
@@ -6319,7 +6368,48 @@
           "updatedAt": "Nov 16, 2026 at 10:20 AM"
         }
       ],
-      "collectionList": [],
+      "collectionList": [
+        {
+          "id": "synced:vitaheal-demo:Sleep",
+          "channelId": "vitaheal-demo",
+          "name": "Sleep",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": "Nov 19, 2026"
+        },
+        {
+          "id": "synced:vitaheal-demo:Subscription",
+          "channelId": "vitaheal-demo",
+          "name": "Subscription",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": "Nov 19, 2026"
+        },
+        {
+          "id": "synced:vitaheal-demo:Sport",
+          "channelId": "vitaheal-demo",
+          "name": "Sport",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": "Nov 19, 2026"
+        },
+        {
+          "id": "synced:vitaheal-demo:Longevity",
+          "channelId": "vitaheal-demo",
+          "name": "Longevity",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": "Nov 19, 2026"
+        },
+        {
+          "id": "synced:vitaheal-demo:Hydrate",
+          "channelId": "vitaheal-demo",
+          "name": "Hydrate",
+          "status": "active",
+          "filterType": "synced",
+          "updatedAt": "Nov 19, 2026"
+        }
+      ],
       "pinningRuleList": [],
       "merchRuleList": [],
       "fieldList": [],
