@@ -1,19 +1,22 @@
 <script setup lang="ts">
 // Dashboard › Commerce (docs/current-app/specs/dashboard-commerce.md), built from the dev team's
 // screens of the phase-one dashboard: Overview and Campaigns tabs with Open store and Export at
-// their end, the store and the date range, and twelve cards whose figures all come from one table a
+// their end, the store and the date filter, and twelve cards whose figures all come from one table a
 // day (commerceData.ts). The store picker lists the account's web stores (the target app's) and POS;
 // Open store opens the chosen web store's storefront. Campaigns and Export's menu were not in those screens.
+// The date filter is the target dashboard's: more ranges, how the charts group their days, and what
+// the figures are compared with (the product owner's review, 21 Dec 2026).
 import { computed, ref } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import DashboardBarListWidget from '@/components/dashboards/widgets/DashboardBarListWidget.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
+import CommerceDateFilter from './CommerceDateFilter.vue'
 import DashCard from './DashCard.vue'
 import DashboardFrame from './DashboardFrame.vue'
 import { storefrontUrl } from '../../../paths'
-import { COMMERCE_RANGES, COMMERCE_STORES, commerceCards, type CommerceRange, type CommerceStore } from './commerceData'
+import { COMMERCE_STORES, commerceCards, commerceFilters, commerceWindow, filtersTitle, spanText, type CommerceStore } from './commerceData'
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -22,7 +25,7 @@ const TABS = [
 const tab = ref('overview')
 
 const store = ref<CommerceStore>('online')
-const range = ref<CommerceRange>(90)
+const filters = ref(commerceFilters('last_90_days'))
 const chosenStore = computed(() => COMMERCE_STORES.find((s) => s.value === store.value)!)
 const storeTitle = computed(() => chosenStore.value.title)
 const STORE_GROUPS = [
@@ -31,9 +34,12 @@ const STORE_GROUPS = [
 ]
 /** Open store opens a web store's storefront; the register has none. */
 const storeHref = computed(() => (chosenStore.value.channelId ? storefrontUrl(chosenStore.value.channelId) : undefined))
-const rangeTitle = computed(() => COMMERCE_RANGES.find((r) => r.value === range.value)!.title)
+const rangeTitle = computed(() => filtersTitle(filters.value))
+/** What every change on the cards is against: "the previous period", "the previous year". */
+const against = computed(() => (filters.value.comparison === 'none' ? undefined : filters.value.comparison === 'previous_year' ? 'the previous year' : 'the previous period'))
+const comparedWith = computed(() => spanText(commerceWindow(filters.value).before))
 
-const cards = computed(() => commerceCards(store.value, range.value))
+const cards = computed(() => commerceCards(store.value, filters.value))
 </script>
 
 <template>
@@ -58,16 +64,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           </template>
         </v-list>
       </v-menu>
-      <v-menu location="bottom start">
-        <template #activator="{ props: activator }">
-          <v-btn v-bind="activator" variant="tonal" prepend-icon="calendar" append-icon="chevron-down" aria-haspopup="menu" :aria-label="`Date range: ${rangeTitle}`">
-            {{ rangeTitle }}
-          </v-btn>
-        </template>
-        <v-list density="compact" role="menu" aria-label="Date ranges">
-          <MpMenuItem v-for="r in COMMERCE_RANGES" :key="r.value" :title="r.title" :active="r.value === range" color="primary" @click="range = r.value" />
-        </v-list>
-      </v-menu>
+      <CommerceDateFilter v-model="filters" />
+      <span v-if="against" class="text-body-2 text-medium-emphasis">Compared with {{ comparedWith }}</span>
     </template>
     <template v-if="tab === 'overview'" #status>Synced just now</template>
 
@@ -77,7 +75,7 @@ const cards = computed(() => commerceCards(store.value, range.value))
 
     <v-row v-else>
       <v-col cols="12" md="4">
-        <DashCard title="Net Revenue" :headline="cards.netRevenue.headline" :footer-stats="cards.netRevenue.footer">
+        <DashCard title="Net Revenue" :headline="cards.netRevenue.headline" :change="cards.netRevenue.change" :change-against="against" :footer-stats="cards.netRevenue.footer">
           <template #headline-aside>
             <v-sparkline :model-value="cards.netRevenue.spark" color="primary" :line-width="2" :height="48" smooth aria-hidden="true" />
           </template>
@@ -89,7 +87,7 @@ const cards = computed(() => commerceCards(store.value, range.value))
         </DashCard>
       </v-col>
       <v-col cols="12" md="4">
-        <DashCard title="Avg Order Value" :headline="cards.averageOrder.headline" :footer-stats="cards.averageOrder.footer">
+        <DashCard title="Avg Order Value" :headline="cards.averageOrder.headline" :change="cards.averageOrder.change" :change-against="against" :footer-stats="cards.averageOrder.footer">
           <template #headline-aside>
             <v-sparkline :model-value="cards.averageOrder.spark" color="primary" :line-width="2" :height="48" smooth aria-hidden="true" />
           </template>
@@ -97,7 +95,7 @@ const cards = computed(() => commerceCards(store.value, range.value))
       </v-col>
 
       <v-col cols="12" md="8">
-        <DashCard title="Sales Trend" subtitle="Daily revenue" :footer-stats="cards.salesTrend.footer">
+        <DashCard title="Sales Trend" :subtitle="cards.salesTrend.subtitle" :footer-stats="cards.salesTrend.footer">
           <DashboardChartWidget :data="cards.salesTrend.chart" widget-type="timeseries" chart-variant="line" />
         </DashCard>
       </v-col>
@@ -114,6 +112,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="Track overall sales activity & growth"
           :headline="cards.orderSummary.headline"
           headline-caption="orders placed"
+          :change="cards.orderSummary.change"
+          :change-against="against"
           :footer-stats="cards.orderSummary.footer"
         >
           <DashboardChartWidget :data="cards.orderSummary.chart" widget-type="timeseries" chart-variant="area" />
@@ -131,6 +131,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="Track overall sales activity & growth"
           :headline="cards.grossProfit.headline"
           headline-caption="gross profit"
+          :change="cards.grossProfit.change"
+          :change-against="against"
           :footer-stats="cards.grossProfit.footer"
         >
           <DashboardChartWidget :data="cards.grossProfit.chart" widget-type="timeseries" chart-variant="area" />
@@ -142,6 +144,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="Revenue after discounts & refunds"
           :headline="cards.grossMargin.headline"
           headline-caption="avg. gross margin"
+          :change="cards.grossMargin.change"
+          :change-against="against"
           :footer-stats="cards.grossMargin.footer"
         >
           <DashboardChartWidget :data="cards.grossMargin.chart" widget-type="timeseries" chart-variant="line" />
@@ -154,6 +158,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="First-time customers"
           :headline="cards.newCustomers.headline"
           headline-caption="first-time customers"
+          :change="cards.newCustomers.change"
+          :change-against="against"
           :footer-stats="cards.newCustomers.footer"
         >
           <DashboardChartWidget :data="cards.newCustomers.chart" widget-type="timeseries" chart-variant="line" />
@@ -165,6 +171,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="Repeat customers"
           :headline="cards.returningCustomers.headline"
           headline-caption="returning customers"
+          :change="cards.returningCustomers.change"
+          :change-against="against"
           :footer-stats="cards.returningCustomers.footer"
         >
           <DashboardChartWidget :data="cards.returningCustomers.chart" widget-type="timeseries" chart-variant="line" />
@@ -177,6 +185,8 @@ const cards = computed(() => commerceCards(store.value, range.value))
           subtitle="Track overall sales activity & growth"
           :headline="cards.refunds.headline"
           :headline-caption="cards.refunds.caption"
+          :change="cards.refunds.change"
+          :change-against="against"
           :footer-stats="cards.refunds.footer"
         >
           <DashboardChartWidget :data="cards.refunds.chart" widget-type="timeseries" chart-variant="area" />

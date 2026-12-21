@@ -1,14 +1,17 @@
 <script setup lang="ts">
 // Dashboard › Marketing (docs/current-app/specs/dashboard-marketing.md), in the target look: the
-// frame with the greeting under the title and Add Widget (disabled, as live), then live's sixteen
-// widgets in live order on a three-column grid, each with "Remove Widget" in its kebab. A row never
-// leaves a hole: a widget live draws at two thirds with nothing beside it takes the full row, and
-// two such widgets in a row share it.
+// frame with the greeting under the title and Add Widget, then live's sixteen widgets in live order
+// on a three-column grid, each with "Remove Widget" in its kebab. Add Widget is live's: a menu of the
+// widgets that are not on the dashboard, by name; choosing one puts it first on the dashboard. As
+// live, a widget can be dragged to a new place, the others making room as it passes over them. In
+// the starting order a row never leaves a hole: a widget live draws at two thirds with nothing
+// beside it takes the full row, and two such widgets in a row share it.
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import MpSplitButton, { type SplitButtonItem } from '@/components/MpSplitButton.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import DashboardGaugeWidget from '@/components/dashboards/widgets/DashboardGaugeWidget.vue'
@@ -24,19 +27,73 @@ import MarketingCalendar from './MarketingCalendar.vue'
 import RangeSelect from './RangeSelect.vue'
 import RfmInsights from './RfmInsights.vue'
 import {
-  RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, daysAgoOf, deliverability, domainDonut, domains, emailUsage,
+  MARKETING_WIDGETS as TITLES, MARKETING_WIDGET_KEYS, RANGES, TODAY, campaignRevenue, contactLifecycle, dateAgo, daysAgoOf, deliverability, domainDonut, domains, emailUsage,
   emailVolume, ispReport, lifecycleFacts, lifetimeTotals, monD, opensSource, performance, recentCampaigns, smsVolume,
-  subscriberSummary, type Range,
+  subscriberSummary, type MarketingWidget, type Range,
 } from './data'
 
-defineProps<{ greeting: string; removed: readonly string[] }>()
-defineEmits<{ remove: [key: string] }>()
+defineProps<{ greeting: string }>()
+/** The widgets on the dashboard, first to last. */
+const widgets = defineModel<MarketingWidget[]>('widgets', { required: true })
 
-/** Live's widgets, in live order. */
-const WIDGETS = [
-  'lists', 'deliverability', 'usage', 'subscribers', 'lifecycle', 'opens', 'search', 'revenue',
-  'rfm', 'performance', 'isp', 'domains', 'campaigns', 'emailVolume', 'smsVolume', 'calendar',
-] as const
+/** Add Widget's list, as live: the widgets that are not on the dashboard, by name. */
+const addable = computed<SplitButtonItem[]>(() => {
+  const off = MARKETING_WIDGET_KEYS.filter((key) => !widgets.value.includes(key))
+  if (!off.length) return [{ key: '', title: 'Every widget is on your dashboard', subtitle: 'Remove one from its menu to add it here.', disabled: true }]
+  return off.map((key) => ({ key, title: TITLES[key], icon: 'plus' })).sort((a, b) => a.title.localeCompare(b.title))
+})
+/** As live, an added widget goes first. */
+function add(key: string) {
+  if (key in TITLES) widgets.value = [key as MarketingWidget, ...widgets.value]
+}
+function remove(key: MarketingWidget) {
+  widgets.value = widgets.value.filter((widget) => widget !== key)
+}
+/** Puts a widget at `index`, the others closing up behind it. */
+function place(key: MarketingWidget, index: number) {
+  const rest = widgets.value.filter((widget) => widget !== key)
+  rest.splice(index, 0, key)
+  widgets.value = rest
+}
+/** What every widget's card takes: its title, Remove Widget, and where it can still move. */
+function card(key: MarketingWidget) {
+  const index = widgets.value.indexOf(key)
+  return {
+    title: TITLES[key],
+    removable: true,
+    movable: { earlier: index > 0, later: index < widgets.value.length - 1 },
+    onRemove: () => remove(key),
+    onMove: (by: -1 | 1) => place(key, index + by),
+  }
+}
+
+// Dragging a widget: the row hears its cards' drag events, and the widget takes the place of each
+// one it passes over, so the layout shows where it will land.
+const row = ref<{ $el: HTMLElement } | null>(null)
+let dragged: MarketingWidget | undefined
+let over: MarketingWidget | undefined
+/** The widget whose column the event happened in. */
+function widgetAt(event: DragEvent) {
+  const grid = row.value?.$el
+  let el = event.target as Node | null
+  while (el && el.parentElement !== grid) el = el.parentElement
+  return el && grid ? widgets.value[[...grid.children].indexOf(el as Element)] : undefined
+}
+function onDragStart(event: DragEvent) {
+  dragged = over = event.defaultPrevented ? undefined : widgetAt(event)
+}
+function onDragOver(event: DragEvent) {
+  if (!dragged) return
+  event.preventDefault()
+  const at = widgetAt(event)
+  // Once per widget passed over: it moves aside, and stays under the pointer until the pointer leaves it.
+  if (!at || at === over) return
+  over = at
+  if (at !== dragged) place(dragged, widgets.value.indexOf(at))
+}
+function onDrop(event: DragEvent) {
+  if (dragged) event.preventDefault()
+}
 
 const accountId = String(useRoute().params.accountId)
 const listsFrom = ref(isoDate(dateAgo(30)))
@@ -99,224 +156,227 @@ const campaignTable = computed(() => ({
 <template>
   <DashboardFrame :subtitle="greeting">
     <template #actions>
-      <v-btn variant="outlined" prepend-icon="plus" disabled>Add Widget</v-btn>
+      <MpSplitButton label="Add Widget" icon="plus" :items="addable" @select="add" />
     </template>
 
     <MpEmptyState
-      v-if="WIDGETS.every((key) => removed.includes(key))"
+      v-if="!widgets.length"
       title="Dashboard is a powerful tool to make data-driven decisions."
       :description="NO_WIDGETS"
     />
 
-    <v-row v-else>
-      <v-col v-if="!removed.includes('lists')" cols="12" md="4">
-        <DashCard title="Recent Updated Lists" removable @remove="$emit('remove', 'lists')">
-          <div>
-            <DateRangeField v-model:from="listsFrom" v-model:to="listsTo" ariaLabel="Recent Updated Lists dates" />
-          </div>
-          <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
-            <MpListRow
-              v-for="list in updatedLists"
-              :key="list.id"
-              role="listitem"
-              variant="divided"
-              :title="list.name"
-              :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
-              :to="cur(`/accounts/${accountId}/lists`)"
-            >
-              <template #trailing>
-                <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
-              </template>
-            </MpListRow>
-          </div>
-          <MpEmptyState v-else title="No data is available" :heading-level="3" />
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('deliverability')" cols="12" md="4">
-        <DashCard title="Deliverability Score" removable @remove="$emit('remove', 'deliverability')">
-          <DashboardGaugeWidget :data="deliverability" />
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('usage')" cols="12" md="4">
-        <DashCard title="Email Usage" removable @remove="$emit('remove', 'usage')">
-          <!-- Live's radios, one under the other, so "Contract Annual Usage" fits a narrow card. -->
-          <v-radio-group v-model="usagePeriod" hide-details aria-label="Email usage period" class="dash-usage-period">
-            <v-radio v-for="period in USAGE_PERIODS" :key="period.value" :label="period.label" :value="period.value" />
-          </v-radio-group>
-          <DashboardGaugeWidget :data="emailUsage(usagePeriod === 'annual' ? 'annual' : 'month')" />
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('subscribers')" cols="12" md="8">
-        <DashCard title="Subscriber Summary" removable @remove="$emit('remove', 'subscribers')">
-          <template #controls>
-            <RangeSelect v-model="range.subscribers" :items="RANGES" ariaLabel="Subscriber Summary date range" />
-          </template>
-          <v-row>
-            <v-col cols="12" sm="7">
-              <MpListRow variant="divided">
-                <template #title>
-                  <span class="d-flex align-center ga-2">Unique Subscribers <v-icon size="16" class="text-medium-emphasis" aria-hidden="true">info</v-icon></span>
-                </template>
-                <template #trailing><span class="mp-section-title">{{ subscribers.joined }}</span></template>
-              </MpListRow>
-              <MpListRow variant="divided" title="Unique Unsubscribers">
-                <template #trailing><span class="mp-section-title">{{ subscribers.left }}</span></template>
-              </MpListRow>
-              <MpListRow variant="divided" title="Net Growth/Attrition">
-                <template #trailing>
-                  <v-chip
-                    size="small"
-                    variant="tonal"
-                    :color="subscribers.net < 0 ? 'error' : 'success'"
-                    :prepend-icon="subscribers.net < 0 ? 'arrow-down' : 'arrow-up'"
-                  >
-                    {{ Math.abs(subscribers.net).toLocaleString('en-US') }}
-                  </v-chip>
-                </template>
-              </MpListRow>
-            </v-col>
-            <v-col cols="12" sm="5">
-              <!-- Live's Lifetime Total panel, its three figures named and set as rows so the panel is
-                   as tall as the list beside it. -->
-              <div class="dash-lifetime">
-                <div class="dash-lifetime__title">Lifetime Total</div>
-                <dl class="dash-lifetime__list">
-                  <div v-for="total in lifetime" :key="total.label">
-                    <dt>{{ total.label }}</dt>
-                    <dd>{{ total.value }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </v-col>
-          </v-row>
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('lifecycle')" cols="12" md="4">
-        <DashCard title="Average Contact Lifecycle" :footer-stats="lifecycleFooter" removable @remove="$emit('remove', 'lifecycle')">
-          <div class="d-flex flex-column align-center justify-center flex-grow-1">
-            <span class="mp-kpi-value--hero">{{ lifecycle }}</span>
-            <span class="mp-meta-label text-medium-emphasis">Days</span>
-          </div>
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('opens')" cols="12" md="8">
-        <DashCard title="Opens and Clicks Source" :footer-stats="opens.footer" removable @remove="$emit('remove', 'opens')">
-          <template #controls>
-            <RangeSelect v-model="range.opens" :items="RANGES" ariaLabel="Opens and Clicks Source date range" />
-          </template>
-          <MpSegmentedControl v-model="opensKind" :items="OPENS_KINDS" size="sm" ariaLabel="Opens or clicks" />
-          <DashboardDonutWidget :data="opens" />
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('search')" cols="12" md="4">
-        <DashCard title="Contact Search" removable @remove="$emit('remove', 'search')">
-          <ContactSearch />
-        </DashCard>
-      </v-col>
-
-      <v-col v-if="!removed.includes('revenue')" cols="12">
-        <DashCard title="Total Campaign Revenue" :footer-stats="revenue.footer" removable @remove="$emit('remove', 'revenue')">
-          <template #controls>
-            <RangeSelect v-model="range.revenue" :items="RANGES" ariaLabel="Total Campaign Revenue date range" />
-          </template>
-          <template #headline>
+    <v-row v-else ref="row" @dragstart="onDragStart" @dragover="onDragOver" @drop="onDrop" @dragend="dragged = undefined">
+      <!-- One widget at a time, in the dashboard's order. -->
+      <template v-for="key in widgets" :key="key">
+        <v-col v-if="key === 'lists'" cols="12" md="4">
+          <DashCard v-bind="card(key)">
             <div>
-              <div class="text-body-2 text-medium-emphasis">Total Revenue</div>
-              <div class="d-flex align-center ga-2">
-                <span class="mp-kpi-value">{{ revenue.total }}</span>
-                <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
-                <span class="text-body-2 text-medium-emphasis">{{ revenue.against }}</span>
+              <DateRangeField v-model:from="listsFrom" v-model:to="listsTo" ariaLabel="Recent Updated Lists dates" />
+            </div>
+            <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
+              <MpListRow
+                v-for="list in updatedLists"
+                :key="list.id"
+                role="listitem"
+                variant="divided"
+                :title="list.name"
+                :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
+                :to="cur(`/accounts/${accountId}/lists`)"
+              >
+                <template #trailing>
+                  <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
+                </template>
+              </MpListRow>
+            </div>
+            <MpEmptyState v-else title="No data is available" :heading-level="3" />
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'deliverability'" cols="12" md="4">
+          <DashCard v-bind="card(key)">
+            <DashboardGaugeWidget :data="deliverability" />
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'usage'" cols="12" md="4">
+          <DashCard v-bind="card(key)">
+            <!-- Live's radios, one under the other, so "Contract Annual Usage" fits a narrow card. -->
+            <v-radio-group v-model="usagePeriod" hide-details aria-label="Email usage period" class="dash-usage-period">
+              <v-radio v-for="period in USAGE_PERIODS" :key="period.value" :label="period.label" :value="period.value" />
+            </v-radio-group>
+            <DashboardGaugeWidget :data="emailUsage(usagePeriod === 'annual' ? 'annual' : 'month')" />
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'subscribers'" cols="12" md="8">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="range.subscribers" :items="RANGES" ariaLabel="Subscriber Summary date range" />
+            </template>
+            <v-row>
+              <v-col cols="12" sm="7">
+                <MpListRow variant="divided">
+                  <template #title>
+                    <span class="d-flex align-center ga-2">Unique Subscribers <v-icon size="16" class="text-medium-emphasis" aria-hidden="true">info</v-icon></span>
+                  </template>
+                  <template #trailing><span class="mp-section-title">{{ subscribers.joined }}</span></template>
+                </MpListRow>
+                <MpListRow variant="divided" title="Unique Unsubscribers">
+                  <template #trailing><span class="mp-section-title">{{ subscribers.left }}</span></template>
+                </MpListRow>
+                <MpListRow variant="divided" title="Net Growth/Attrition">
+                  <template #trailing>
+                    <v-chip
+                      size="small"
+                      variant="tonal"
+                      :color="subscribers.net < 0 ? 'error' : 'success'"
+                      :prepend-icon="subscribers.net < 0 ? 'arrow-down' : 'arrow-up'"
+                    >
+                      {{ Math.abs(subscribers.net).toLocaleString('en-US') }}
+                    </v-chip>
+                  </template>
+                </MpListRow>
+              </v-col>
+              <v-col cols="12" sm="5">
+                <!-- Live's Lifetime Total panel, its three figures named and set as rows so the panel is
+                     as tall as the list beside it. -->
+                <div class="dash-lifetime">
+                  <div class="dash-lifetime__title">Lifetime Total</div>
+                  <dl class="dash-lifetime__list">
+                    <div v-for="total in lifetime" :key="total.label">
+                      <dt>{{ total.label }}</dt>
+                      <dd>{{ total.value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </v-col>
+            </v-row>
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'lifecycle'" cols="12" md="4">
+          <DashCard v-bind="card(key)" :footer-stats="lifecycleFooter">
+            <div class="d-flex flex-column align-center justify-center flex-grow-1">
+              <span class="mp-kpi-value--hero">{{ lifecycle }}</span>
+              <span class="mp-meta-label text-medium-emphasis">Days</span>
+            </div>
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'opens'" cols="12" md="8">
+          <DashCard v-bind="card(key)" :footer-stats="opens.footer">
+            <template #controls>
+              <RangeSelect v-model="range.opens" :items="RANGES" ariaLabel="Opens and Clicks Source date range" />
+            </template>
+            <MpSegmentedControl v-model="opensKind" :items="OPENS_KINDS" size="sm" ariaLabel="Opens or clicks" />
+            <DashboardDonutWidget :data="opens" />
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'search'" cols="12" md="4">
+          <DashCard v-bind="card(key)">
+            <ContactSearch />
+          </DashCard>
+        </v-col>
+
+        <v-col v-else-if="key === 'revenue'" cols="12">
+          <DashCard v-bind="card(key)" :footer-stats="revenue.footer">
+            <template #controls>
+              <RangeSelect v-model="range.revenue" :items="RANGES" ariaLabel="Total Campaign Revenue date range" />
+            </template>
+            <template #headline>
+              <div>
+                <div class="text-body-2 text-medium-emphasis">Total Revenue</div>
+                <div class="d-flex align-center ga-2">
+                  <span class="mp-kpi-value">{{ revenue.total }}</span>
+                  <v-chip size="small" variant="tonal" :color="revenue.change.startsWith('-') ? 'error' : 'success'">{{ revenue.change }}</v-chip>
+                  <span class="text-body-2 text-medium-emphasis">{{ revenue.against }}</span>
+                </div>
               </div>
-            </div>
-          </template>
-          <DashboardChartWidget :data="revenue.chart" widget-type="timeseries" chart-variant="line" />
-        </DashCard>
-      </v-col>
+            </template>
+            <DashboardChartWidget :data="revenue.chart" widget-type="timeseries" chart-variant="line" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('rfm')" cols="12">
-        <DashCard title="RFM & Engagement Insights" info removable @remove="$emit('remove', 'rfm')">
-          <template #controls>
-            <RangeSelect v-model="range.rfm" :items="RANGES" ariaLabel="RFM & Engagement Insights date range" />
-            <!-- A widget control: the switch's own label, no message line. -->
-            <v-switch v-model="rfmByRevenue" label="Revenue" hide-details />
-          </template>
-          <RfmInsights :range="range.rfm" :by-revenue="rfmByRevenue" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'rfm'" cols="12">
+          <DashCard v-bind="card(key)" info>
+            <template #controls>
+              <RangeSelect v-model="range.rfm" :items="RANGES" ariaLabel="RFM & Engagement Insights date range" />
+              <!-- A widget control: the switch's own label, no message line. -->
+              <v-switch v-model="rfmByRevenue" label="Revenue" hide-details />
+            </template>
+            <RfmInsights :range="range.rfm" :by-revenue="rfmByRevenue" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('performance')" cols="12">
-        <DashCard title="Performance Summary" removable @remove="$emit('remove', 'performance')">
-          <template #controls>
-            <RangeSelect v-model="range.performance" :items="RANGES" ariaLabel="Performance Summary date range" />
-          </template>
-          <dl class="mp-label-value dash-totals">
-            <div v-for="total in perf.totals" :key="total.label">
-              <dt>{{ total.label }}</dt>
-              <dd>{{ total.value }} <span class="text-caption text-medium-emphasis">{{ total.share }}</span></dd>
-            </div>
-          </dl>
-          <DashboardChartWidget :data="perf.chart" widget-type="bar" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'performance'" cols="12">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="range.performance" :items="RANGES" ariaLabel="Performance Summary date range" />
+            </template>
+            <dl class="mp-label-value dash-totals">
+              <div v-for="total in perf.totals" :key="total.label">
+                <dt>{{ total.label }}</dt>
+                <dd>{{ total.value }} <span class="text-caption text-medium-emphasis">{{ total.share }}</span></dd>
+              </div>
+            </dl>
+            <DashboardChartWidget :data="perf.chart" widget-type="bar" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('isp')" cols="12" md="6">
-        <DashCard title="ISP Report" removable @remove="$emit('remove', 'isp')">
-          <template #controls>
-            <RangeSelect v-model="range.isp" :items="RANGES" ariaLabel="ISP Report date range" />
-            <RangeSelect v-model="ispDomain" :items="DOMAINS" icon="at-sign" ariaLabel="ISP Report domain" />
-          </template>
-          <DashboardChartWidget :data="ispReport(range.isp, ispDomain)" widget-type="timeseries" chart-variant="line" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'isp'" cols="12" md="6">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="range.isp" :items="RANGES" ariaLabel="ISP Report date range" />
+              <RangeSelect v-model="ispDomain" :items="DOMAINS" icon="at-sign" ariaLabel="ISP Report domain" />
+            </template>
+            <DashboardChartWidget :data="ispReport(range.isp, ispDomain)" widget-type="timeseries" chart-variant="line" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('domains')" cols="12" md="6">
-        <DashCard title="Email Address by Domain" removable @remove="$emit('remove', 'domains')">
-          <DashboardDonutWidget :data="domainDonut()" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'domains'" cols="12" md="6">
+          <DashCard v-bind="card(key)">
+            <DashboardDonutWidget :data="domainDonut()" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('campaigns')" cols="12">
-        <DashCard title="Recent Sent Campaigns" removable @remove="$emit('remove', 'campaigns')">
-          <template #controls>
-            <RangeSelect v-model="campaignLimit" :items="CAMPAIGN_LIMITS" icon="list" ariaLabel="Recent Sent Campaigns count" />
-          </template>
-          <DashboardTableWidget :data="campaignTable" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'campaigns'" cols="12">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="campaignLimit" :items="CAMPAIGN_LIMITS" icon="list" ariaLabel="Recent Sent Campaigns count" />
+            </template>
+            <DashboardTableWidget :data="campaignTable" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('emailVolume')" cols="12" md="6">
-        <DashCard title="Email Volume" removable @remove="$emit('remove', 'emailVolume')">
-          <template #controls>
-            <RangeSelect v-model="range.emailVolume" :items="RANGES" ariaLabel="Email Volume date range" />
-          </template>
-          <DashboardChartWidget :data="emailVolume(range.emailVolume)" widget-type="timeseries" chart-variant="line" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'emailVolume'" cols="12" md="6">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="range.emailVolume" :items="RANGES" ariaLabel="Email Volume date range" />
+            </template>
+            <DashboardChartWidget :data="emailVolume(range.emailVolume)" widget-type="timeseries" chart-variant="line" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('smsVolume')" cols="12" md="6">
-        <DashCard title="SMS Volume" removable @remove="$emit('remove', 'smsVolume')">
-          <template #controls>
-            <RangeSelect v-model="range.smsVolume" :items="RANGES" ariaLabel="SMS Volume date range" />
-          </template>
-          <dl class="mp-label-value dash-sms-totals">
-            <div><dt>Outbound</dt><dd>{{ sms.totals.outbound }}</dd></div>
-            <div><dt>Inbound</dt><dd>{{ sms.totals.inbound }}</dd></div>
-          </dl>
-          <DashboardChartWidget :data="sms.chart" widget-type="timeseries" chart-variant="line" />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'smsVolume'" cols="12" md="6">
+          <DashCard v-bind="card(key)">
+            <template #controls>
+              <RangeSelect v-model="range.smsVolume" :items="RANGES" ariaLabel="SMS Volume date range" />
+            </template>
+            <dl class="mp-label-value dash-sms-totals">
+              <div><dt>Outbound</dt><dd>{{ sms.totals.outbound }}</dd></div>
+              <div><dt>Inbound</dt><dd>{{ sms.totals.inbound }}</dd></div>
+            </dl>
+            <DashboardChartWidget :data="sms.chart" widget-type="timeseries" chart-variant="line" />
+          </DashCard>
+        </v-col>
 
-      <v-col v-if="!removed.includes('calendar')" cols="12">
-        <DashCard title="Calendar" removable @remove="$emit('remove', 'calendar')">
-          <MarketingCalendar />
-        </DashCard>
-      </v-col>
+        <v-col v-else-if="key === 'calendar'" cols="12">
+          <DashCard v-bind="card(key)">
+            <MarketingCalendar />
+          </DashCard>
+        </v-col>
+      </template>
     </v-row>
   </DashboardFrame>
 </template>
