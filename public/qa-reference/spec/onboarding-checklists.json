@@ -1,6 +1,7 @@
 {
   "key": "onboarding-checklists",
   "liquidsky": [
+    "MpChecklist",
     "MpOnboardingScreenChecklists"
   ],
   "status": "matched",
@@ -46,8 +47,8 @@
               "dark": "16px"
             },
             "border-top-color": {
-              "light": "rgba(0, 0, 0, 0.12)",
-              "dark": "rgba(255, 255, 255, 0.12)"
+              "light": "rgb(229, 229, 229)",
+              "dark": "rgb(61, 66, 73)"
             },
             "border-top-width": {
               "light": "1px",
@@ -80,8 +81,8 @@
           "part": "task row divider",
           "props": {
             "border-bottom-color": {
-              "light": "rgba(0, 0, 0, 0.12)",
-              "dark": "rgba(255, 255, 255, 0.12)"
+              "light": "rgb(229, 229, 229)",
+              "dark": "rgb(61, 66, 73)"
             }
           }
         },

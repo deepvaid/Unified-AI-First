@@ -3,15 +3,16 @@ import MpTableSkeleton from './MpTableSkeleton.vue'
 import MpDataTableToolbar from './MpDataTableToolbar.vue'
 import MpStatusChip from './MpStatusChip.vue'
 import { ORDERS, ORDER_HEADERS } from '@/stories/fixtures'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpTableSkeleton',
   component: MpTableSkeleton,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mptableskeleton') + `
 ### Overview
 The \`MpTableSkeleton\` component is a loading placeholder that mimics the shape of a data table while its rows are being fetched. It keeps layout stable (no content shift) and communicates progress.
 

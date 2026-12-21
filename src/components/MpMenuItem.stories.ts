@@ -2,15 +2,16 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import MpMenuItem from './MpMenuItem.vue'
 import MpRowActionsMenu from './MpRowActionsMenu.vue'
 import { overlayDocs } from '@/stories/decorators'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpMenuItem',
   component: MpMenuItem,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpmenuitem') + `
 ### Overview
 \`MpMenuItem\` is the one action-menu item — a \`v-list-item\` that owns the menu contract:
 \`role="menuitem"\`, verb-first \`title\`, optional leading \`icon\`, and the \`danger\` treatment.

@@ -15,7 +15,129 @@
         "light": "png/buttons/foundations-buttons--variants--light.png",
         "dark": "png/buttons/foundations-buttons--variants--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "primary button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            }
+          }
+        },
+        {
+          "part": "outlined button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "tonal button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        },
+        {
+          "part": "tonal button fill",
+          "props": {
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "opacity": {
+              "light": "0.12",
+              "dark": "0.12"
+            }
+          }
+        },
+        {
+          "part": "text button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "foundations-buttons--sizes",
@@ -25,7 +147,61 @@
         "light": "png/buttons/foundations-buttons--sizes--light.png",
         "dark": "png/buttons/foundations-buttons--sizes--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "small button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            }
+          }
+        },
+        {
+          "part": "default button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            }
+          }
+        },
+        {
+          "part": "large button",
+          "props": {
+            "height": {
+              "light": "44px",
+              "dark": "44px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "foundations-buttons--interaction-states",
@@ -35,7 +211,21 @@
         "light": "png/buttons/foundations-buttons--interaction-states--light.png",
         "dark": "png/buttons/foundations-buttons--interaction-states--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "destructive button",
+          "props": {
+            "background-color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(53, 16, 13)"
+            }
+          }
+        }
+      ]
     }
   ]
 }

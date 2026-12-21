@@ -2,15 +2,16 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import MpFormSection from './MpFormSection.vue'
 import MpFormGrid from './MpFormGrid.vue'
 import { constrain } from '@/stories/decorators'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpFormSection',
   component: MpFormSection,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpformsection') + `
 ### Overview
 \`MpFormSection\` is the one in-form section heading — "GENERAL", "EXPIRATION DATE", "DELIVERY".
 

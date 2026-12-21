@@ -7,7 +7,7 @@
   ],
   "status": "partial",
   "reference": "MpNotificationsMenu",
-  "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.",
+  "note": "The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper. The bell is one of the app bar's icon buttons (40px, measured under MpHeader); this story shows it outside the bar, at Vuetify's own 48px, so its size is not measured here.",
   "stories": [
     {
       "id": "molecules-mpnotificationsmenu--open-panel",
@@ -17,7 +17,245 @@
         "light": "png/notifications/molecules-mpnotificationsmenu--open-panel--light.png",
         "dark": "png/notifications/molecules-mpnotificationsmenu--open-panel--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "bell",
+          "props": {
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "unread badge",
+          "props": {
+            "min-width": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "height": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "background-color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(53, 16, 13)"
+            },
+            "font-size": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            }
+          }
+        },
+        {
+          "part": "panel",
+          "props": {
+            "width": {
+              "light": "360px",
+              "token": "component.menu.panelWidth",
+              "dark": "360px"
+            },
+            "box-shadow": {
+              "light": "rgba(11, 53, 88, 0.08) 0px 2px 16px -8px",
+              "dark": "rgba(0, 0, 0, 0.55) 0px 8px 24px -6px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "border-radius": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "panel header",
+          "props": {
+            "padding": {
+              "light": "8px 8px 8px 16px",
+              "dark": "8px 8px 8px 16px"
+            },
+            "border-bottom-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-bottom-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "panel heading",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "row",
+          "props": {
+            "padding": {
+              "light": "8px 12px",
+              "dark": "8px 12px"
+            },
+            "column-gap": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "line between rows",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "row icon disc",
+          "props": {
+            "width": {
+              "light": "28px",
+              "dark": "28px"
+            },
+            "height": {
+              "light": "28px",
+              "dark": "28px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(236, 236, 236)",
+              "dark": "rgb(39, 43, 48)"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "row title, unread",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "17.55px",
+              "dark": "17.55px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "row title, read",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "17.55px",
+              "dark": "17.55px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "row time",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "unread dot",
+          "props": {
+            "width": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "height": {
+              "light": "8px",
+              "dark": "8px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "molecules-mpnotificationsmenu--empty",

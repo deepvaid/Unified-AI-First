@@ -15,7 +15,8 @@
  * (`src/stories/LiquidSky.mdx`) lists every entry, and `liquidskyDocs()` in `storyTemplate.ts`
  * prints the LiquidSky names on each reference component's docs page. A story with `parts: []`
  * is a link and a screenshot only, nothing is measured on it. An entry with `liquidsky: []` is a
- * reference that no LiquidSky component uses yet.
+ * reference that no LiquidSky component uses yet. An entry with `coveredBy` is made of other
+ * entries' parts and has no values of its own.
  *
  * Pure data, no imports — Node loads this file directly with type stripping.
  */
@@ -65,11 +66,19 @@ export interface QaComponent {
    * `transitional-…` stories are that design, and any other story is what future Maropost has instead.
    */
   transitional?: { why: string; retireWhen: string }
+  /**
+   * Keys of the entries that measure this one's parts. Set on a composition (the app shell, a list
+   * page) whose stories are measured nowhere themselves, so the Spec Contract says where to look.
+   */
+  coveredBy?: string[]
   stories: QaStory[]
 }
 
 const TEXT = ['font-size', 'font-weight', 'line-height', 'color']
 const SURFACE = ['background-color', 'border-radius']
+/** A heading set in small capitals: a rail's group title, a form section's title. */
+const OVERLINE = [...TEXT, 'letter-spacing', 'text-transform']
+const BUTTON_TOKENS = { height: 'component.control.height', 'border-radius': 'component.button.radius' }
 
 /** `notRequired` line shared by the field entries. */
 const LABEL_ABOVE_FIELD = 'The label above the field. A floating label inside the field is fine.'
@@ -255,7 +264,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'table-actions',
-    liquidsky: ['MpRowActionsMenu', 'MpVMenu', 'MpVList', 'MpVListItem'],
+    liquidsky: ['MpRowActionsMenu', 'MpMenuItem', 'MpVMenu', 'MpVList', 'MpVListItem'],
     status: 'matched',
     reference: 'MpRowActionsMenu + MpMenuItem',
     stories: [
@@ -269,6 +278,7 @@ export const QA_COMPONENTS: QaComponent[] = [
           { part: 'item label', selector: '.mp-row-actions__list .v-list-item-title', props: TEXT },
         ],
       },
+      { id: 'atoms-mpmenuitem--default', label: 'A menu item on its own', parts: [] },
     ],
   },
   {
@@ -298,10 +308,34 @@ export const QA_COMPONENTS: QaComponent[] = [
     reference: 'MpSplitButton',
     note: 'A button with a chevron that opens a short list of actions. The whole button opens the list. `emphasis="prominent"` is LiquidSky\'s Default and `emphasis="default"` is its Secondary.',
     stories: [
-      { id: 'molecules-mpsplitbutton--default', label: 'Primary', parts: [] },
-      { id: 'molecules-mpsplitbutton--variants', label: 'Primary and secondary', parts: [] },
+      {
+        id: 'molecules-mpsplitbutton--default',
+        label: 'Primary',
+        parts: [
+          { part: 'button', selector: '.mp-split-button', props: ['height', 'padding', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: BUTTON_TOKENS },
+          { part: 'leading icon', selector: '.mp-split-button .v-btn__prepend .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'chevron', selector: '.mp-split-button .v-btn__append .v-icon', props: ['width', 'height', 'color'] },
+        ],
+      },
+      {
+        id: 'molecules-mpsplitbutton--variants',
+        label: 'Primary and secondary',
+        parts: [
+          { part: 'secondary button', selector: '.mp-split-button.v-btn--variant-outlined', props: ['height', 'border-radius', 'border-top-width', 'border-top-color', 'background-color', 'color'], tokens: BUTTON_TOKENS },
+        ],
+      },
       { id: 'molecules-mpsplitbutton--states', label: 'Disabled, no items, a disabled item', parts: [] },
-      { id: 'molecules-mpsplitbutton--menu-open', label: 'List open', parts: [] },
+      {
+        id: 'molecules-mpsplitbutton--menu-open',
+        label: 'List open',
+        parts: [
+          { part: 'list', selector: '.v-menu > .v-overlay__content > .v-list', props: ['padding', 'box-shadow', ...SURFACE], tokens: { 'border-radius': 'component.menu.radius' } },
+          { part: 'item', selector: '.v-menu .mp-menu-item', props: ['min-height', 'padding', 'color'] },
+          { part: 'item icon', selector: '.v-menu .mp-menu-item .v-list-item__prepend .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'item title', selector: '.v-menu .mp-menu-item .v-list-item-title', props: TEXT },
+          { part: 'item second line', selector: '.v-menu .mp-menu-item .v-list-item-subtitle', props: [...TEXT, 'opacity'] },
+        ],
+      },
     ],
   },
   {
@@ -459,10 +493,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'date-range',
-    liquidsky: [],
+    liquidsky: ['MpDateRangeSelect'],
     status: 'matched',
     reference: 'MpDateRangeSelect',
-    note: 'Not a LiquidSky component today. This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.',
+    note: 'This is the design for picking a date range (presets and custom range fields), as used on reports and dashboards. One date is the date-picker entry.',
     stories: [
       {
         id: 'molecules-mpdaterangeselect--menu-open',
@@ -533,7 +567,7 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'onboarding-checklists',
-    liquidsky: ['MpOnboardingScreenChecklists'],
+    liquidsky: ['MpChecklist', 'MpOnboardingScreenChecklists'],
     status: 'matched',
     reference: 'MpChecklist',
     note: 'The checklist on its own: groups of tasks, each row done, to do or skipped, one task open at a time. The page title and the progress card (MpProgressCard) sit above it and are not part of it.',
@@ -564,9 +598,33 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'v-btn on the global baseline (Foundations › Buttons)',
     stories: [
-      { id: 'foundations-buttons--variants', label: 'Variants', parts: [] },
-      { id: 'foundations-buttons--sizes', label: 'Sizes', parts: [] },
-      { id: 'foundations-buttons--interaction-states', label: 'Interaction states', parts: [] },
+      {
+        id: 'foundations-buttons--variants',
+        label: 'Variants',
+        parts: [
+          { part: 'primary button', selector: '.mp-story-canvas .v-btn--variant-flat', props: ['height', 'padding', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: BUTTON_TOKENS },
+          { part: 'outlined button', selector: '.mp-story-canvas .v-btn--variant-outlined', props: ['height', 'border-radius', 'border-top-width', 'border-top-color', 'background-color', 'color'], tokens: BUTTON_TOKENS },
+          { part: 'tonal button', selector: '.mp-story-canvas .v-btn--variant-tonal', props: ['height', 'border-radius', 'color'], tokens: BUTTON_TOKENS },
+          { part: 'tonal button fill', selector: '.mp-story-canvas .v-btn--variant-tonal .v-btn__underlay', props: ['background-color', 'opacity'] },
+          { part: 'text button', selector: '.mp-story-canvas .v-btn--variant-text', props: ['height', 'border-radius', 'background-color', 'color'], tokens: BUTTON_TOKENS },
+        ],
+      },
+      {
+        id: 'foundations-buttons--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small button', selector: '.mp-story-canvas .v-btn--size-small', props: ['height', 'padding', 'font-size'], tokens: { height: 'component.control.height' } },
+          { part: 'default button', selector: '.mp-story-canvas .v-btn--size-default', props: ['height', 'padding', 'font-size'], tokens: { height: 'component.control.height' } },
+          { part: 'large button', selector: '.mp-story-canvas .v-btn--size-large', props: ['height', 'padding', 'font-size'] },
+        ],
+      },
+      {
+        id: 'foundations-buttons--interaction-states',
+        label: 'Interaction states',
+        parts: [
+          { part: 'destructive button', selector: '.mp-story-canvas .v-btn.bg-error', props: ['background-color', 'color'] },
+        ],
+      },
     ],
   },
   {
@@ -575,8 +633,23 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'MpSegmentedControl',
     stories: [
-      { id: 'atoms-mpsegmentedcontrol--default', label: 'Default', parts: [] },
-      { id: 'atoms-mpsegmentedcontrol--sizes', label: 'Sizes', parts: [] },
+      {
+        id: 'atoms-mpsegmentedcontrol--default',
+        label: 'Default',
+        parts: [
+          { part: 'track', selector: '.mp-segmented', props: ['height', 'padding', ...SURFACE], tokens: { height: 'component.segmented.height.md', padding: 'component.segmented.padding', 'border-radius': 'component.segmented.radius' } },
+          { part: 'segment', selector: '.mp-segmented .v-btn:not(.v-btn--active)', props: ['height', 'padding', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.segmented.itemHeight.md' } },
+          { part: 'selected segment', selector: '.mp-segmented .v-btn--active', props: ['height', 'background-color', 'color', 'box-shadow'], tokens: { height: 'component.segmented.itemHeight.md' } },
+        ],
+      },
+      {
+        id: 'atoms-mpsegmentedcontrol--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small track', selector: '.mp-segmented--sm', props: ['height', 'padding'], tokens: { height: 'component.segmented.height.sm', padding: 'component.segmented.padding' } },
+          { part: 'small segment', selector: '.mp-segmented--sm .v-btn', props: ['width', 'height', 'font-size'], tokens: { height: 'component.segmented.itemHeight.sm' } },
+        ],
+      },
     ],
   },
   {
@@ -587,19 +660,86 @@ export const QA_COMPONENTS: QaComponent[] = [
     note: 'One label style (static top label), one size ramp (32 / 40 / 48 from the density prop). A number input is a text field with a suffix.',
     notRequired: [LABEL_ABOVE_FIELD],
     stories: [
-      { id: 'patterns-form-fields--all-states', label: 'Field states', parts: [] },
-      { id: 'patterns-form-fields--sizes', label: 'Sizes', parts: [] },
-      { id: 'patterns-form-fields--prefix-suffix', label: 'Prefix and suffix', parts: [] },
-      { id: 'patterns-form-fields--form-layout', label: 'Form layout', parts: [] },
+      {
+        id: 'patterns-form-fields--all-states',
+        label: 'Field states',
+        parts: [
+          { part: 'field', selector: '.mp-story-canvas .v-field', props: ['height', 'border-radius', 'background-color'], tokens: { height: 'component.field.height.md', 'border-radius': 'component.input.radius' } },
+          { part: 'field border', selector: '.mp-story-canvas .v-field__outline__start', props: ['border-top-width', 'border-top-color'], tokens: { 'border-top-width': 'component.field.borderWidth' } },
+          { part: 'label', selector: '.mp-story-canvas .v-field-label--floating', props: TEXT },
+          { part: 'value', selector: '.mp-story-canvas .v-input--dirty .v-field__input', props: [...TEXT, 'padding'] },
+          { part: 'disabled field border', selector: '.mp-story-canvas .v-input--disabled .v-field__outline__start', props: ['border-top-width', 'border-top-color'] },
+          { part: 'disabled value', selector: '.mp-story-canvas .v-input--disabled .v-field__input', props: ['color'] },
+          { part: 'read-only field', selector: '.mp-story-canvas .mp-field-readonly .v-field', props: ['background-color'] },
+          { part: 'read-only field border', selector: '.mp-story-canvas .mp-field-readonly .v-field__outline__start', props: ['border-top-width', 'border-top-color'] },
+          { part: 'error field border', selector: '.mp-story-canvas .v-input--error .v-field__outline__start', props: ['border-top-width', 'border-top-color'], tokens: { 'border-top-width': 'component.field.borderWidthActive' } },
+          { part: 'error message', selector: '.mp-story-canvas .v-input--error .v-messages__message', props: TEXT },
+          { part: 'hint', selector: '.mp-story-canvas .v-input:not(.v-input--error) .v-messages__message', props: TEXT },
+        ],
+      },
+      {
+        id: 'patterns-form-fields--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small field', selector: '.mp-story-canvas .v-input--density-compact .v-field', props: ['height', 'border-radius'], tokens: { height: 'component.field.height.sm', 'border-radius': 'component.input.radius' } },
+          { part: 'small field value', selector: '.mp-story-canvas .v-input--density-compact .v-field__input', props: ['font-size', 'padding'] },
+          { part: 'medium field', selector: '.mp-story-canvas .v-input--density-comfortable .v-field', props: ['height', 'border-radius'], tokens: { height: 'component.field.height.md', 'border-radius': 'component.input.radius' } },
+          { part: 'medium field value', selector: '.mp-story-canvas .v-input--density-comfortable .v-field__input', props: ['font-size', 'padding'] },
+          { part: 'large field', selector: '.mp-story-canvas .v-input--density-default .v-field', props: ['height', 'border-radius'], tokens: { height: 'component.field.height.lg', 'border-radius': 'component.input.radius' } },
+          { part: 'large field value', selector: '.mp-story-canvas .v-input--density-default .v-field__input', props: ['font-size', 'padding'] },
+        ],
+      },
+      {
+        id: 'patterns-form-fields--prefix-suffix',
+        label: 'Prefix and suffix',
+        parts: [
+          { part: 'prefix', selector: '.mp-story-canvas .v-text-field__prefix', props: ['font-size', 'font-weight', 'color'] },
+          { part: 'suffix', selector: '.mp-story-canvas .v-text-field__suffix', props: ['font-size', 'font-weight', 'color'] },
+        ],
+      },
+      {
+        id: 'patterns-form-fields--form-layout',
+        label: 'Form layout',
+        parts: [
+          { part: 'section heading', selector: '.mp-story-canvas .mp-form-section__title', props: OVERLINE },
+          { part: 'form grid', selector: '.mp-story-canvas .mp-form-grid', props: ['row-gap', 'column-gap'], tokens: { 'row-gap': 'component.field.groupGap', 'column-gap': 'component.field.groupGap' } },
+          { part: 'textarea', selector: '.mp-story-canvas .v-textarea .v-field', props: ['border-radius', 'background-color'], tokens: { 'border-radius': 'component.input.radius' } },
+          { part: 'textarea value', selector: '.mp-story-canvas .v-textarea textarea', props: [...TEXT, 'padding'] },
+        ],
+      },
     ],
   },
   {
     key: 'selection-controls',
     liquidsky: ['MpVCheckbox', 'MpVCheckboxBtn', 'MpVRadio', 'MpVRadioGroup', 'MpVSwitch'],
-    status: 'partial',
-    reference: 'Vuetify selection controls on the theme defaults; MpFormField labels a group',
-    note: 'There is no dedicated story for checkbox, radio or switch yet. A radio group with its label is shown in MpFormField.',
+    status: 'matched',
+    reference: 'Vuetify selection controls on the theme defaults (Foundations › Selection Controls); MpFormField labels a group',
     stories: [
+      { id: 'foundations-selection-controls--variants', label: 'Checkbox, radio group and switch', parts: [] },
+      {
+        id: 'foundations-selection-controls--states',
+        label: 'States',
+        parts: [
+          { part: 'checkbox', selector: '.v-checkbox .v-selection-control__wrapper', props: ['width', 'height'] },
+          { part: 'checkbox mark', selector: '.v-checkbox .v-selection-control__input .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'checkbox mark, on', selector: '.v-checkbox .v-selection-control--dirty .v-selection-control__input .v-icon', props: ['color'] },
+          { part: 'checkbox label', selector: '.v-checkbox .v-label', props: TEXT, tokens: { 'font-size': 'fontSize.14' } },
+          { part: 'disabled checkbox', selector: '.v-checkbox .v-selection-control--disabled', props: ['opacity'] },
+          { part: 'disabled checkbox label', selector: '.v-checkbox .v-selection-control--disabled .v-label', props: ['color', 'opacity'] },
+          { part: 'error checkbox mark', selector: '.v-checkbox.v-input--error .v-selection-control__input .v-icon', props: ['color'] },
+          { part: 'error checkbox label', selector: '.v-checkbox.v-input--error .v-label', props: ['color'] },
+          { part: 'error message', selector: '.v-checkbox.v-input--error .v-messages__message', props: TEXT },
+          { part: 'radio', selector: '.v-radio .v-selection-control__wrapper', props: ['width', 'height'] },
+          { part: 'radio mark', selector: '.v-radio .v-selection-control__input .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'radio mark, on', selector: '.v-radio.v-selection-control--dirty .v-selection-control__input .v-icon', props: ['color'] },
+          { part: 'radio label', selector: '.v-radio .v-label', props: TEXT, tokens: { 'font-size': 'fontSize.14' } },
+          { part: 'switch track', selector: '.v-switch .v-switch__track', props: ['width', 'height', 'border-radius', 'background-color', 'opacity'] },
+          { part: 'switch track, on', selector: '.v-switch .v-selection-control--dirty .v-switch__track', props: ['background-color', 'opacity'] },
+          { part: 'switch thumb', selector: '.v-switch .v-switch__thumb', props: ['width', 'height', 'border-radius', 'background-color', 'box-shadow'] },
+          { part: 'switch thumb, on', selector: '.v-switch .v-selection-control--dirty .v-switch__thumb', props: ['background-color'] },
+          { part: 'switch label', selector: '.v-switch .v-label', props: TEXT, tokens: { 'font-size': 'fontSize.14' } },
+        ],
+      },
       { id: 'molecules-mpformfield--default', label: 'Radio group with label', parts: [] },
     ],
   },
@@ -609,7 +749,18 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'MpFilterTabs',
     stories: [
-      { id: 'atoms-mpfiltertabs--default', label: 'Default', parts: [] },
+      {
+        id: 'atoms-mpfiltertabs--default',
+        label: 'Default',
+        parts: [
+          { part: 'tab bar', selector: '.mp-filter-tabs', props: ['height'] },
+          { part: 'tab', selector: '.mp-filter-tabs__tab:not(.v-tab--selected)', props: ['height', 'padding', 'color', 'font-size', 'font-weight'] },
+          { part: 'selected tab', selector: '.mp-filter-tabs__tab.v-tab--selected', props: ['color', 'font-size', 'font-weight'] },
+          { part: 'selected tab underline', selector: '.mp-filter-tabs__tab.v-tab--selected .v-tab__slider', props: ['height', 'background-color', 'opacity'] },
+          { part: 'count', selector: '.mp-filter-tabs__tab:not(.v-tab--selected) .mp-filter-tabs__count', props: ['height', 'border-radius', 'color', 'font-size', 'font-weight'] },
+          { part: 'selected tab count', selector: '.mp-filter-tabs__tab.v-tab--selected .mp-filter-tabs__count', props: ['color'] },
+        ],
+      },
       { id: 'atoms-mpfiltertabs--states', label: 'States', parts: [] },
     ],
   },
@@ -619,8 +770,31 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'MpStatusChip',
     stories: [
-      { id: 'atoms-mpstatuschip--variants', label: 'Variants', parts: [] },
-      { id: 'atoms-mpstatuschip--sizes', label: 'Sizes', parts: [] },
+      {
+        id: 'atoms-mpstatuschip--variants',
+        label: 'Variants',
+        parts: [
+          { part: 'chip', selector: '.mp-status-chip', props: ['height', 'padding', 'border-radius', 'color', 'font-size', 'font-weight'], tokens: { height: 'component.chip.height.md' } },
+          { part: 'chip fill', selector: '.mp-status-chip .v-chip__underlay', props: ['background-color', 'opacity'] },
+          { part: 'warning chip', selector: '.mp-status-chip--warning', props: ['color'] },
+          { part: 'danger chip', selector: '.mp-status-chip--danger', props: ['color'] },
+          { part: 'neutral chip', selector: '.mp-status-chip--neutral', props: ['color'] },
+          { part: 'flat chip', selector: '.mp-status-chip.v-chip--variant-flat', props: ['background-color', 'color'] },
+          { part: 'outlined chip', selector: '.mp-status-chip.v-chip--variant-outlined', props: ['border-top-width', 'border-top-color', 'background-color', 'color'] },
+        ],
+      },
+      {
+        id: 'atoms-mpstatuschip--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small chip', selector: '.mp-status-chip--sm', props: ['height', 'padding', 'font-size'], tokens: { height: 'component.chip.height.sm' } },
+          { part: 'small chip icon', selector: '.mp-status-chip--sm .mp-status-chip__icon', props: ['width', 'height'] },
+          { part: 'medium chip', selector: '.mp-status-chip--md', props: ['height', 'padding', 'font-size'], tokens: { height: 'component.chip.height.md' } },
+          { part: 'medium chip icon', selector: '.mp-status-chip--md .mp-status-chip__icon', props: ['width', 'height'] },
+          { part: 'large chip', selector: '.mp-status-chip--lg', props: ['height', 'padding', 'font-size'], tokens: { height: 'component.chip.height.lg' } },
+          { part: 'large chip icon', selector: '.mp-status-chip--lg .mp-status-chip__icon', props: ['width', 'height'] },
+        ],
+      },
       { id: 'atoms-mpstatuschip--all-types', label: 'All status types', parts: [] },
     ],
   },
@@ -630,8 +804,28 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'MpAlert',
     stories: [
-      { id: 'molecules-mpalert--variants', label: 'Tones', parts: [] },
-      { id: 'molecules-mpalert--states', label: 'States', parts: [] },
+      {
+        id: 'molecules-mpalert--variants',
+        label: 'Tones',
+        parts: [
+          { part: 'alert', selector: '.mp-alert', props: ['padding', 'column-gap', 'color', ...SURFACE] },
+          { part: 'icon', selector: '.mp-alert__icon', props: ['width', 'height', 'color'] },
+          { part: 'message', selector: '.mp-alert__message', props: TEXT },
+          { part: 'success alert', selector: '.mp-alert--success', props: ['background-color', 'color'] },
+          { part: 'warning alert', selector: '.mp-alert--warning', props: ['background-color', 'color'] },
+          { part: 'error alert', selector: '.mp-alert--error', props: ['background-color', 'color'] },
+        ],
+      },
+      {
+        id: 'molecules-mpalert--states',
+        label: 'States',
+        parts: [
+          { part: 'title', selector: '.mp-alert__title', props: TEXT },
+          { part: 'actions', selector: '.mp-alert__actions', props: ['column-gap', 'margin-top'] },
+          { part: 'action button', selector: '.mp-alert__actions .v-btn', props: ['height', 'border-radius', 'color'], tokens: BUTTON_TOKENS },
+          { part: 'dismiss button', selector: '.mp-alert__dismiss', props: ['width', 'height', 'border-radius', 'color'] },
+        ],
+      },
     ],
   },
   {
@@ -687,9 +881,26 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpNotificationsMenu', 'MpNotificationIcon', 'MpNotificationDrawer'],
     status: 'partial',
     reference: 'MpNotificationsMenu',
-    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper.',
+    note: 'The bell opens a menu panel in Marobase, not a side drawer. The bell, badge and rows carry over to MpNotificationDrawer; the drawer frame follows MpDrawerWrapper. The bell is one of the app bar\'s icon buttons (40px, measured under MpHeader); this story shows it outside the bar, at Vuetify\'s own 48px, so its size is not measured here.',
     stories: [
-      { id: 'molecules-mpnotificationsmenu--open-panel', label: 'Panel open', parts: [] },
+      {
+        id: 'molecules-mpnotificationsmenu--open-panel',
+        label: 'Panel open',
+        parts: [
+          { part: 'bell', selector: '.mp-notifications__badge .v-btn', props: ['color'] },
+          { part: 'unread badge', selector: '.mp-notifications__badge .v-badge__badge', props: ['min-width', 'height', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'] },
+          { part: 'panel', selector: '.mp-notifications__panel', props: ['width', 'box-shadow', ...SURFACE], tokens: { width: 'component.menu.panelWidth' } },
+          { part: 'panel header', selector: '.mp-notifications__header', props: ['padding', 'border-bottom-width', 'border-bottom-color'] },
+          { part: 'panel heading', selector: '.mp-notifications__heading', props: TEXT },
+          { part: 'row', selector: '.mp-notifications__list .mp-list-row', props: ['padding', 'column-gap'] },
+          { part: 'line between rows', selector: '.mp-notifications__list .mp-list-row + .mp-list-row', props: ['border-top-width', 'border-top-color'] },
+          { part: 'row icon disc', selector: '.notification-row__disc', props: ['width', 'height', 'border-radius', 'background-color', 'color'] },
+          { part: 'row title, unread', selector: '.notification-row__title--unread', props: TEXT },
+          { part: 'row title, read', selector: '.notification-row__title:not(.notification-row__title--unread)', props: TEXT },
+          { part: 'row time', selector: '.notification-row__time', props: TEXT },
+          { part: 'unread dot', selector: '.notification-row__dot', props: ['width', 'height', 'border-radius', 'background-color'] },
+        ],
+      },
       { id: 'molecules-mpnotificationsmenu--empty', label: 'Nothing new', parts: [] },
     ],
   },
@@ -699,8 +910,32 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'MpSectionRail',
     stories: [
-      { id: 'molecules-mpsectionrail--settings-flavor', label: 'Settings', parts: [] },
-      { id: 'molecules-mpsectionrail--store-editor', label: 'Store editor', parts: [] },
+      {
+        id: 'molecules-mpsectionrail--settings-flavor',
+        label: 'Settings',
+        parts: [
+          { part: 'rail', selector: '.mp-section-rail', props: ['width', 'padding', 'background-color', 'border-right-width', 'border-right-color'], tokens: { width: 'layout.sectionRailWidth' } },
+          { part: 'title', selector: '.mp-section-rail__title', props: TEXT },
+          { part: 'search', selector: '.mp-section-rail__search', props: ['height', 'padding', 'border-radius', 'background-color', 'border-top-color'], tokens: { height: 'component.control.height', 'border-radius': 'component.input.radius' } },
+          { part: 'group title', selector: '.mp-section-rail__group-title', props: OVERLINE },
+          { part: 'item', selector: '.mp-section-rail__item:not(.mp-section-rail__item--active)', props: ['min-height', 'padding', 'border-radius', 'background-color', 'color'], tokens: { 'min-height': 'component.listItem.minHeight', 'border-radius': 'component.nav.itemRadius' } },
+          { part: 'item label', selector: '.mp-section-rail__item:not(.mp-section-rail__item--active) .mp-section-rail__item-label', props: TEXT },
+          { part: 'active item', selector: '.mp-section-rail__item--active', props: ['background-color', 'color', 'border-radius'] },
+          { part: 'active item label', selector: '.mp-section-rail__item--active .mp-section-rail__item-label', props: TEXT },
+          { part: 'item count', selector: '.mp-section-rail__item-count', props: TEXT },
+        ],
+      },
+      {
+        id: 'molecules-mpsectionrail--store-editor',
+        label: 'Store editor',
+        parts: [
+          { part: 'back link', selector: '.mp-section-rail__back', props: TEXT },
+          { part: 'identity', selector: '.mp-section-rail__identity', props: ['padding', 'column-gap'] },
+          { part: 'identity icon', selector: '.mp-section-rail__identity .v-avatar', props: ['width', 'height', 'border-radius'] },
+          { part: 'identity name', selector: '.mp-section-rail__identity-name', props: TEXT },
+          { part: 'identity caption', selector: '.mp-section-rail__identity-caption', props: TEXT },
+        ],
+      },
     ],
   },
   {
@@ -708,6 +943,7 @@ export const QA_COMPONENTS: QaComponent[] = [
     liquidsky: ['MpAppShell', 'MpNavigation'],
     status: 'matched',
     reference: 'AppBar + AppSidebar together (Patterns › App Shell)',
+    coveredBy: ['unified-navigation', 'header'],
     stories: [
       { id: 'patterns-app-shell-appsidebar--in-context-app-shell', label: 'Sidebar in the shell', parts: [] },
       { id: 'patterns-app-shell-appbar--in-context-app-shell', label: 'App bar in the shell', parts: [] },
@@ -719,11 +955,572 @@ export const QA_COMPONENTS: QaComponent[] = [
     status: 'matched',
     reference: 'Data Table pattern + MpFolderSelect, MpManageFoldersDrawer, MpMoveToFolderDialog',
     note: 'The page frame is MpPageHeader above the Data Table pattern. Folders are a menu in the toolbar, managed in a drawer.',
+    coveredBy: ['page-title', 'data-table', 'table-actions', 'dialogs'],
     stories: [
       { id: 'patterns-data-table--default', label: 'List page', parts: [] },
       { id: 'molecules-mpfolderselect--open-menu', label: 'Folder menu', parts: [] },
       { id: 'molecules-mpmanagefoldersdrawer--campaigns', label: 'Manage folders', parts: [] },
       { id: 'molecules-mpmovetofolderdialog--default', label: 'Move to folder', parts: [] },
+    ],
+  },
+  {
+    key: 'empty-state',
+    liquidsky: ['MpEmptyState'],
+    status: 'matched',
+    reference: 'MpEmptyState',
+    stories: [
+      {
+        id: 'molecules-mpemptystate--default',
+        label: 'Default',
+        parts: [
+          { part: 'state', selector: '.mp-empty-state', props: ['padding', 'min-height', 'text-align'], tokens: { padding: 'component.state.padding', 'min-height': 'component.state.minHeight' } },
+          { part: 'icon', selector: '.mp-empty-state__icon .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'title', selector: '.mp-empty-state__title', props: TEXT },
+          { part: 'description', selector: '.mp-empty-state__description', props: [...TEXT, 'max-width'], tokens: { 'max-width': 'component.state.measure' } },
+          { part: 'action', selector: '.mp-empty-state__action', props: ['height', 'border-radius', 'background-color', 'color', 'font-size', 'font-weight'], tokens: BUTTON_TOKENS },
+        ],
+      },
+      {
+        id: 'molecules-mpemptystate--variants',
+        label: 'Stack and launcher',
+        parts: [
+          { part: 'launcher', selector: '.mp-empty-state__launcher', props: ['width', 'row-gap'], tokens: { width: 'component.state.measureWide' } },
+          { part: 'launcher button', selector: '.mp-empty-state__launcher .v-btn', props: ['height', 'border-radius', 'border-top-color', 'color'], tokens: BUTTON_TOKENS },
+        ],
+      },
+      {
+        id: 'molecules-mpemptystate--emphasis',
+        label: 'Emphasis',
+        parts: [
+          { part: 'prominent state', selector: '.mp-empty-state--prominent', props: ['padding', 'min-height'], tokens: { padding: 'component.state.paddingProminent', 'min-height': 'component.state.minHeightProminent' } },
+          { part: 'prominent title', selector: '.mp-empty-state--prominent .mp-empty-state__title', props: TEXT },
+          { part: 'illustration', selector: '.mp-empty-state__illustration .mp-illustration', props: ['width', 'height'] },
+        ],
+      },
+      { id: 'molecules-mpemptystate--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'error-state',
+    liquidsky: ['MpErrorState'],
+    status: 'matched',
+    reference: 'MpErrorState',
+    note: 'MpEmptyState in the error tone, with a retry. The frame, title and description are the empty state\'s; what differs is measured here.',
+    stories: [
+      {
+        id: 'molecules-mperrorstate--default',
+        label: 'Default',
+        parts: [
+          { part: 'icon disc', selector: '.mp-error-state .mp-empty-state__icon', props: ['width', 'height', ...SURFACE], tokens: { width: 'component.state.iconDisc', height: 'component.state.iconDisc' } },
+          { part: 'icon', selector: '.mp-error-state .mp-empty-state__icon .v-icon', props: ['width', 'height', 'color'] },
+          { part: 'title', selector: '.mp-error-state .mp-empty-state__title', props: TEXT },
+          { part: 'description', selector: '.mp-error-state .mp-empty-state__description', props: TEXT },
+          { part: 'retry button', selector: '.mp-error-state .mp-empty-state__action', props: ['height', 'border-radius', 'background-color', 'color'], tokens: BUTTON_TOKENS },
+        ],
+      },
+      { id: 'molecules-mperrorstate--variants', label: 'Variants', parts: [] },
+      { id: 'molecules-mperrorstate--no-retry', label: 'No retry', parts: [] },
+    ],
+  },
+  // Listed in LiquidSky's Storybook under the same names as its next components to build. Each is
+  // a full design here; the entries from `banner` to `wizard-step-card` are that list.
+  {
+    key: 'banner',
+    liquidsky: ['MpBanner'],
+    status: 'matched',
+    reference: 'MpBanner',
+    stories: [
+      {
+        id: 'molecules-mpbanner--default',
+        label: 'Default',
+        parts: [
+          { part: 'banner', selector: '.mp-banner', props: ['min-height', 'padding', 'column-gap', 'border-radius', 'border-bottom-width', 'border-bottom-color', 'background-color', 'color'], tokens: { 'min-height': 'component.banner.minHeight' } },
+          { part: 'icon', selector: '.mp-banner__icon', props: ['width', 'height', 'color'] },
+          { part: 'message', selector: '.mp-banner__message', props: TEXT },
+        ],
+      },
+      {
+        id: 'molecules-mpbanner--variants',
+        label: 'Tones',
+        parts: [
+          { part: 'success banner', selector: '.mp-banner--success', props: ['background-color', 'color'] },
+          { part: 'warning banner', selector: '.mp-banner--warning', props: ['background-color', 'color'] },
+          { part: 'error banner', selector: '.mp-banner--error', props: ['background-color', 'color'] },
+        ],
+      },
+      {
+        id: 'molecules-mpbanner--states',
+        label: 'States',
+        parts: [
+          { part: 'actions', selector: '.mp-banner__actions', props: ['column-gap'] },
+          { part: 'action button', selector: '.mp-banner__actions .v-btn', props: ['height', 'border-radius', 'color'], tokens: BUTTON_TOKENS },
+          { part: 'dismiss button', selector: '.mp-banner__dismiss', props: ['width', 'height', 'border-radius', 'color'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'chat-bubble',
+    liquidsky: ['MpChatBubble'],
+    status: 'matched',
+    reference: 'MpChatBubble',
+    stories: [
+      {
+        id: 'molecules-mpchatbubble--default',
+        label: 'Default',
+        parts: [
+          { part: 'message', selector: '.mp-chat-bubble', props: ['column-gap'] },
+          { part: 'content', selector: '.mp-chat-bubble__content', props: ['row-gap', 'max-width'], tokens: { 'row-gap': 'component.bubble.gap', 'max-width': 'component.bubble.maxWidth' } },
+          { part: 'author', selector: '.mp-chat-bubble__author', props: TEXT },
+          { part: 'time', selector: '.mp-chat-bubble__time', props: TEXT },
+          { part: 'bubble', selector: '.mp-chat-bubble__bubble', props: ['padding-top', 'padding-left', 'border-top-left-radius', 'border-bottom-left-radius', 'border-top-width', 'border-top-color', 'background-color'], tokens: { 'padding-top': 'component.bubble.paddingBlock', 'padding-left': 'component.bubble.paddingInline', 'border-top-left-radius': 'component.bubble.radius', 'border-bottom-left-radius': 'component.bubble.tailRadius' } },
+          { part: 'body', selector: '.mp-chat-bubble__body', props: TEXT },
+        ],
+      },
+      {
+        id: 'molecules-mpchatbubble--variants',
+        label: 'Sides and tones',
+        parts: [
+          { part: 'accent bubble', selector: '.mp-chat-bubble--accent .mp-chat-bubble__bubble', props: ['background-color', 'color', 'border-top-color'] },
+          { part: 'solid bubble', selector: '.mp-chat-bubble--solid .mp-chat-bubble__bubble', props: ['background-color', 'color', 'border-top-color'] },
+          { part: 'bubble at the end side', selector: '.mp-chat-bubble--end .mp-chat-bubble__bubble', props: ['border-bottom-left-radius', 'border-bottom-right-radius'], tokens: { 'border-bottom-left-radius': 'component.bubble.radius', 'border-bottom-right-radius': 'component.bubble.tailRadius' } },
+        ],
+      },
+      { id: 'molecules-mpchatbubble--states', label: 'States', parts: [] },
+      {
+        id: 'molecules-mpchatbubble--conversation',
+        label: 'A conversation',
+        parts: [
+          { part: 'avatar column', selector: '.mp-chat-bubble__avatar', props: ['width'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'coming-soon-tiles',
+    liquidsky: ['MpComingSoonTiles'],
+    status: 'matched',
+    reference: 'MpComingSoonTiles',
+    stories: [
+      {
+        id: 'molecules-mpcomingsoontiles--default',
+        label: 'Default',
+        parts: [
+          { part: 'card', selector: '.coming-soon-card', props: ['padding', 'border-top-width', 'border-top-color', ...SURFACE], tokens: { 'border-radius': 'component.card.radius' } },
+          { part: 'icon disc', selector: '.coming-soon-card__icon', props: ['width', 'height', 'color', ...SURFACE] },
+          { part: 'title', selector: '.coming-soon-card .text-h6', props: TEXT },
+          { part: 'description', selector: '.coming-soon-card .text-body-2', props: [...TEXT, 'max-width'] },
+          { part: 'tile', selector: '.coming-soon-tile', props: ['padding', 'column-gap', 'border-top-width', 'border-top-color', ...SURFACE] },
+          { part: 'tile icon', selector: '.coming-soon-tile__icon', props: ['width', 'height', 'color', ...SURFACE] },
+          { part: 'tile title', selector: '.coming-soon-tile__title', props: TEXT },
+          { part: 'tile description', selector: '.coming-soon-tile__desc', props: TEXT },
+        ],
+      },
+      { id: 'molecules-mpcomingsoontiles--columns', label: 'Columns', parts: [] },
+      { id: 'molecules-mpcomingsoontiles--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'form-section',
+    liquidsky: ['MpFormSection'],
+    status: 'matched',
+    reference: 'MpFormSection',
+    stories: [
+      {
+        id: 'molecules-mpformsection--default',
+        label: 'Default',
+        parts: [
+          { part: 'title', selector: '.mp-form-section__title', props: OVERLINE },
+        ],
+      },
+      {
+        id: 'molecules-mpformsection--variants',
+        label: 'With a description, required',
+        parts: [
+          { part: 'description', selector: '.mp-form-section__description', props: [...TEXT, 'margin-top'] },
+          { part: 'required mark', selector: '.mp-form-section__required', props: ['color', 'margin-left'] },
+        ],
+      },
+      {
+        id: 'molecules-mpformsection--in-context-gift-card-sections',
+        label: 'Sections in a form',
+        parts: [
+          { part: 'second section', selector: '.mp-form-section ~ .mp-form-section', props: ['margin-top'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'illustration',
+    liquidsky: ['MpIllustration'],
+    status: 'matched',
+    reference: 'MpIllustration',
+    stories: [
+      { id: 'atoms-mpillustration--default', label: 'Default', parts: [] },
+      { id: 'atoms-mpillustration--variants', label: 'Every illustration', parts: [] },
+      {
+        id: 'atoms-mpillustration--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small', selector: '.mp-illustration--sm', props: ['width', 'height', 'color'] },
+          { part: 'medium', selector: '.mp-illustration--md', props: ['width', 'height', 'color'] },
+          { part: 'large', selector: '.mp-illustration--lg', props: ['width', 'height', 'color'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'kpi-card',
+    liquidsky: ['MpKpiCard'],
+    status: 'matched',
+    reference: 'MpKpiCard',
+    stories: [
+      {
+        id: 'molecules-mpkpicard--default',
+        label: 'Default',
+        parts: [
+          { part: 'card', selector: '.mp-kpi-card', props: ['padding', 'border-top-width', 'border-top-color', ...SURFACE], tokens: { padding: 'component.card.padding', 'border-radius': 'component.card.radius' } },
+          { part: 'icon', selector: '.mp-kpi-card__icon', props: ['width', 'height', 'color'] },
+          { part: 'label', selector: '.mp-kpi-card__label', props: OVERLINE },
+          { part: 'value', selector: '.mp-kpi-card .mp-kpi-value', props: TEXT },
+          { part: 'trend', selector: '.mp-kpi-card__trend--positive', props: TEXT },
+          { part: 'trend icon', selector: '.mp-kpi-card__trend-icon--positive', props: ['width', 'height', 'color'] },
+        ],
+      },
+      {
+        id: 'molecules-mpkpicard--negative-trend',
+        label: 'A trend that went the wrong way',
+        parts: [
+          { part: 'negative trend', selector: '.mp-kpi-card__trend--negative', props: ['color'] },
+          { part: 'negative trend icon', selector: '.mp-kpi-card__trend-icon--negative', props: ['color'] },
+        ],
+      },
+      {
+        id: 'molecules-mpkpicard--with-sparkline',
+        label: 'With a period and a sparkline',
+        parts: [
+          { part: 'period', selector: '.mp-kpi-card__period', props: TEXT },
+          { part: 'sparkline', selector: '.mp-kpi-card__sparkline', props: ['width', 'height'] },
+        ],
+      },
+      { id: 'molecules-mpkpicard--dashboard-row', label: 'Four in a row', parts: [] },
+    ],
+  },
+  {
+    key: 'list-row',
+    liquidsky: ['MpListRow'],
+    status: 'matched',
+    reference: 'MpListRow',
+    stories: [
+      {
+        id: 'atoms-mplistrow--default',
+        label: 'Default',
+        parts: [
+          { part: 'row', selector: '.mp-list-row', props: ['min-height', 'padding-top', 'column-gap'], tokens: { 'min-height': 'component.listItem.minHeight', 'padding-top': 'component.listItem.paddingBlock', 'column-gap': 'component.listItem.gap' } },
+          { part: 'eyebrow', selector: '.mp-list-row__eyebrow', props: TEXT },
+          { part: 'title', selector: '.mp-list-row__title', props: TEXT },
+          { part: 'trailing text', selector: '.mp-list-row__trailing', props: TEXT },
+        ],
+      },
+      {
+        id: 'atoms-mplistrow--variants',
+        label: 'Plain, divided and boxed',
+        parts: [
+          { part: 'line between divided rows', selector: '.mp-list-row--divided + .mp-list-row--divided', props: ['border-top-width', 'border-top-color'] },
+          { part: 'boxed row', selector: '.mp-list-row--boxed', props: ['padding-left', 'border-top-width', 'border-top-color', ...SURFACE], tokens: { 'padding-left': 'component.listItem.paddingInline' } },
+          { part: 'second line', selector: '.mp-list-row__subtitle', props: TEXT },
+        ],
+      },
+      {
+        id: 'atoms-mplistrow--density-and-emphasis',
+        label: 'Density and emphasis',
+        parts: [
+          { part: 'compact row', selector: '.mp-list-row--compact', props: ['min-height', 'padding-top'] },
+          { part: 'prominent title', selector: '.mp-list-row--prominent .mp-list-row__title', props: TEXT },
+        ],
+      },
+      { id: 'atoms-mplistrow--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'option-card',
+    liquidsky: ['MpOptionCard'],
+    status: 'matched',
+    reference: 'MpOptionCard',
+    stories: [
+      {
+        id: 'molecules-mpoptioncard--default',
+        label: 'Default',
+        parts: [
+          { part: 'card', selector: '.mp-option-card', props: ['border-top-width', 'border-top-color', ...SURFACE], tokens: { 'border-radius': 'component.card.radius' } },
+          { part: 'body', selector: '.mp-option-card__body', props: ['padding'], tokens: { padding: 'component.card.padding' } },
+          { part: 'icon tile', selector: '.mp-option-card__avatar', props: ['width', 'height', 'border-radius', 'color'] },
+          { part: 'title', selector: '.mp-option-card__title', props: TEXT },
+        ],
+      },
+      {
+        id: 'molecules-mpoptioncard--variants',
+        label: 'A toggle and a link',
+        parts: [
+          { part: 'selected card', selector: '.mp-option-card--selected', props: ['border-top-width', 'border-top-color', 'background-color', 'box-shadow'] },
+        ],
+      },
+      {
+        id: 'molecules-mpoptioncard--emphasis',
+        label: 'Emphasis',
+        parts: [
+          { part: 'prominent card', selector: '.mp-option-card--prominent', props: ['background-color', 'color', 'border-top-color'] },
+          { part: 'prominent card title', selector: '.mp-option-card--prominent .mp-option-card__title', props: ['color'] },
+        ],
+      },
+      { id: 'molecules-mpoptioncard--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'rich-text-area',
+    liquidsky: ['MpRichTextArea'],
+    status: 'matched',
+    reference: 'MpRichTextArea',
+    notRequired: [LABEL_ABOVE_FIELD],
+    stories: [
+      {
+        id: 'molecules-mprichtextarea--default',
+        label: 'Default',
+        parts: [
+          { part: 'field', selector: '.mp-rich-text', props: ['row-gap'], tokens: { 'row-gap': 'component.field.labelGap' } },
+          { part: 'label', selector: '.mp-rich-text__label', props: TEXT },
+          { part: 'box', selector: '.mp-rich-text__box', props: ['border-top-width', 'border-top-color', ...SURFACE], tokens: { 'border-top-width': 'component.field.borderWidth', 'border-radius': 'component.input.radius' } },
+          { part: 'toolbar', selector: '.mp-rich-text__toolbar', props: ['padding', 'column-gap', 'border-bottom-width', 'border-bottom-color'] },
+          { part: 'tool button', selector: '.mp-rich-text__tool', props: ['width', 'height', 'border-radius', 'color'] },
+          { part: 'text', selector: '.mp-rich-text__content .ProseMirror', props: [...TEXT, 'padding'] },
+          { part: 'hint', selector: '.mp-rich-text__message', props: TEXT },
+        ],
+      },
+      { id: 'molecules-mprichtextarea--sizes', label: 'Heights', parts: [] },
+      {
+        id: 'molecules-mprichtextarea--states',
+        label: 'States',
+        parts: [
+          { part: 'error box', selector: '.mp-rich-text--error .mp-rich-text__box', props: ['border-top-color', 'box-shadow'] },
+          { part: 'error message', selector: '.mp-rich-text--error .mp-rich-text__message', props: ['color'] },
+          { part: 'disabled box', selector: '.mp-rich-text--disabled .mp-rich-text__box', props: ['border-top-color', 'color'] },
+          { part: 'disabled label', selector: '.mp-rich-text--disabled .mp-rich-text__label', props: ['color'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'section-header',
+    liquidsky: ['MpSectionHeader'],
+    status: 'matched',
+    reference: 'MpSectionHeader',
+    stories: [
+      {
+        id: 'atoms-mpsectionheader--default',
+        label: 'Default',
+        parts: [
+          { part: 'title', selector: '.mp-section-title', props: TEXT },
+        ],
+      },
+      {
+        id: 'atoms-mpsectionheader--with-eyebrow-and-description',
+        label: 'With an eyebrow and a description',
+        parts: [
+          { part: 'eyebrow', selector: '.mp-section-header__eyebrow', props: OVERLINE },
+          { part: 'description', selector: '.mp-section-header__description', props: TEXT },
+        ],
+      },
+      { id: 'atoms-mpsectionheader--variants', label: 'Variants', parts: [] },
+    ],
+  },
+  {
+    key: 'source-cloud-chip',
+    liquidsky: ['MpSourceCloudChip'],
+    status: 'matched',
+    reference: 'MpSourceCloudChip',
+    stories: [
+      {
+        id: 'atoms-mpsourcecloudchip--default',
+        label: 'Default',
+        parts: [
+          { part: 'chip', selector: '.mp-source-cloud-chip', props: ['height', 'padding', 'column-gap', 'border-top-width', 'border-top-color', 'color', 'font-size', 'font-weight', ...SURFACE], tokens: { height: 'component.chip.height.md' } },
+        ],
+      },
+      { id: 'atoms-mpsourcecloudchip--variants', label: 'Every cloud', parts: [] },
+      {
+        id: 'atoms-mpsourcecloudchip--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small chip', selector: '.mp-source-cloud-chip--sm', props: ['height', 'font-size'], tokens: { height: 'component.chip.height.sm' } },
+          { part: 'medium chip', selector: '.mp-source-cloud-chip--md', props: ['height', 'font-size'], tokens: { height: 'component.chip.height.md' } },
+          { part: 'large chip', selector: '.mp-source-cloud-chip--lg', props: ['height', 'font-size'], tokens: { height: 'component.chip.height.lg' } },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'split-handle',
+    liquidsky: ['MpSplitHandle'],
+    status: 'matched',
+    reference: 'MpSplitHandle',
+    stories: [
+      {
+        id: 'atoms-mpsplithandle--default',
+        label: 'Default',
+        parts: [
+          { part: 'handle', selector: '.mp-split-handle', props: ['width', 'cursor'], tokens: { width: 'layout.splitHandleWidth' } },
+          { part: 'grip', selector: '.mp-split-handle__grip', props: ['width', 'height', 'border-radius', 'background-color', 'opacity'] },
+        ],
+      },
+      { id: 'atoms-mpsplithandle--variants', label: 'Variants', parts: [] },
+      { id: 'atoms-mpsplithandle--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'split-pane',
+    liquidsky: ['MpSplitPane'],
+    status: 'matched',
+    reference: 'MpSplitPane',
+    note: 'Two panes with MpSplitHandle between them. The separator is measured under MpSplitHandle.',
+    stories: [
+      {
+        id: 'molecules-mpsplitpane--default',
+        label: 'Default',
+        parts: [
+          { part: 'handle', selector: '.mp-split-pane__handle', props: ['width'], tokens: { width: 'layout.splitHandleWidth' } },
+        ],
+      },
+      { id: 'molecules-mpsplitpane--variants', label: 'Variants', parts: [] },
+      { id: 'molecules-mpsplitpane--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'status-toggle',
+    liquidsky: ['MpStatusToggle'],
+    status: 'matched',
+    reference: 'MpStatusToggle',
+    note: 'A compact switch with the status beside it. The switch is the one under Foundations › Selection Controls, one size down.',
+    stories: [
+      { id: 'atoms-mpstatustoggle--default', label: 'Default', parts: [] },
+      {
+        id: 'atoms-mpstatustoggle--states',
+        label: 'Active, paused and draft',
+        parts: [
+          { part: 'switch', selector: '.v-switch .v-selection-control__wrapper', props: ['width', 'height'] },
+          { part: 'track, active', selector: '.v-switch .v-selection-control--dirty .v-switch__track', props: ['width', 'height', 'background-color', 'opacity'] },
+          { part: 'track, paused', selector: '.v-switch .v-selection-control:not(.v-selection-control--dirty):not(.v-selection-control--disabled) .v-switch__track', props: ['background-color', 'opacity'] },
+          { part: 'status, active', selector: '.v-switch + .text-success', props: TEXT },
+          { part: 'status, paused', selector: '.v-switch + .text-warning', props: ['color'] },
+          { part: 'switch, draft', selector: '.v-switch .v-selection-control--disabled', props: ['opacity'] },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'table-skeleton',
+    liquidsky: ['MpTableSkeleton'],
+    status: 'matched',
+    reference: 'MpTableSkeleton',
+    stories: [
+      {
+        id: 'atoms-mptableskeleton--default',
+        label: 'Default',
+        parts: [
+          { part: 'header row', selector: '.mp-table-skeleton__row--header', props: ['min-height', 'padding-top', 'padding-left', 'column-gap'], tokens: { 'min-height': 'component.table.headerMinHeight', 'padding-top': 'component.table.headerPaddingBlock', 'padding-left': 'component.table.cellPaddingInline' } },
+          { part: 'header bar', selector: '.mp-table-skeleton__bar--head', props: ['height', ...SURFACE] },
+          { part: 'row', selector: '.mp-table-skeleton__row:not(.mp-table-skeleton__row--header)', props: ['min-height', 'padding-top', 'padding-left', 'column-gap'], tokens: { 'min-height': 'component.table.rowMinHeight', 'padding-top': 'component.table.cellPaddingBlock', 'padding-left': 'component.table.cellPaddingInline' } },
+          { part: 'bar', selector: '.mp-table-skeleton__bar:not(.mp-table-skeleton__bar--head)', props: ['height', ...SURFACE] },
+        ],
+      },
+      { id: 'atoms-mptableskeleton--dimensions', label: 'Rows and columns', parts: [] },
+      { id: 'atoms-mptableskeleton--in-context-loading-an-orders-table', label: 'In a table card', parts: [] },
+    ],
+  },
+  {
+    key: 'tag-chip',
+    liquidsky: ['MpTagChip'],
+    status: 'matched',
+    reference: 'MpTagChip',
+    stories: [
+      {
+        id: 'atoms-mptagchip--default',
+        label: 'Default',
+        parts: [
+          { part: 'chip', selector: '.mp-tag-chip', props: ['height', 'padding-left', 'color', 'font-size', 'font-weight', ...SURFACE], tokens: { height: 'component.chip.height.md', 'padding-left': 'component.chip.paddingInline', 'border-radius': 'component.chip.radius' } },
+        ],
+      },
+      {
+        id: 'atoms-mptagchip--variants',
+        label: 'Every colour',
+        parts: [
+          { part: 'sky', selector: '.mp-tag-chip--sky', props: ['background-color', 'color'] },
+          { part: 'green', selector: '.mp-tag-chip--green', props: ['background-color', 'color'] },
+          { part: 'slate', selector: '.mp-tag-chip--slate', props: ['background-color', 'color'] },
+          { part: 'amber', selector: '.mp-tag-chip--amber', props: ['background-color', 'color'] },
+          { part: 'violet', selector: '.mp-tag-chip--violet', props: ['background-color', 'color'] },
+          { part: 'blue', selector: '.mp-tag-chip--blue', props: ['background-color', 'color'] },
+          { part: 'orange', selector: '.mp-tag-chip--orange', props: ['background-color', 'color'] },
+          { part: 'red', selector: '.mp-tag-chip--red', props: ['background-color', 'color'] },
+        ],
+      },
+      {
+        id: 'atoms-mptagchip--sizes',
+        label: 'Sizes',
+        parts: [
+          { part: 'small chip', selector: '.mp-tag-chip--sm', props: ['height', 'font-size'], tokens: { height: 'component.chip.height.sm' } },
+          { part: 'medium chip', selector: '.mp-tag-chip--md', props: ['height', 'font-size'], tokens: { height: 'component.chip.height.md' } },
+          { part: 'removable chip', selector: '.mp-tag-chip--removable', props: ['padding-right', 'column-gap'] },
+          { part: 'remove button', selector: '.mp-tag-chip__remove', props: ['width', 'height', 'border-radius', 'color'] },
+        ],
+      },
+      { id: 'atoms-mptagchip--states', label: 'States', parts: [] },
+    ],
+  },
+  {
+    key: 'usage-meter',
+    liquidsky: ['MpUsageMeter'],
+    status: 'matched',
+    reference: 'MpUsageMeter',
+    stories: [
+      {
+        id: 'atoms-mpusagemeter--default',
+        label: 'Default',
+        parts: [
+          { part: 'label', selector: '.mp-usage-meter__label', props: TEXT },
+          { part: 'value', selector: '.mp-usage-meter__value', props: TEXT },
+          { part: 'bar', selector: '.mp-usage-meter .v-progress-linear', props: ['height', 'border-radius'] },
+          { part: 'bar track', selector: '.mp-usage-meter .v-progress-linear__background', props: ['background-color', 'opacity'] },
+          { part: 'bar fill', selector: '.mp-usage-meter .v-progress-linear__determinate', props: ['background-color'] },
+        ],
+      },
+      {
+        id: 'atoms-mpusagemeter--states',
+        label: 'States',
+        parts: [
+          { part: 'hint', selector: '.mp-usage-meter__hint', props: TEXT },
+        ],
+      },
+      { id: 'atoms-mpusagemeter--compact-with-hint', label: 'Compact', parts: [] },
+    ],
+  },
+  {
+    key: 'wizard-step-card',
+    liquidsky: ['MpWizardStepCard'],
+    status: 'matched',
+    reference: 'MpWizardStepCard',
+    stories: [
+      {
+        id: 'molecules-mpwizardstepcard--default',
+        label: 'Default',
+        parts: [
+          { part: 'card', selector: '.mp-wizard-step-card', props: ['padding', 'border-top-width', 'border-top-color', ...SURFACE], tokens: { padding: 'component.card.paddingSpacious', 'border-radius': 'component.card.radius' } },
+          { part: 'title', selector: '.mp-wizard-step-card__title', props: TEXT },
+          { part: 'description', selector: '.mp-wizard-step-card > .text-body-2', props: TEXT },
+          { part: 'divider', selector: '.mp-wizard-step-card__divider', props: ['border-top-width', 'border-top-color', 'margin-bottom'] },
+        ],
+      },
+      { id: 'molecules-mpwizardstepcard--variants', label: 'Variants', parts: [] },
+      { id: 'molecules-mpwizardstepcard--states', label: 'States', parts: [] },
     ],
   },
   {
@@ -768,10 +1565,10 @@ export const QA_COMPONENTS: QaComponent[] = [
   },
   {
     key: 'widget-card',
-    liquidsky: [],
+    liquidsky: ['WidgetCard', 'WidgetStats', 'WidgetActionsMenu'],
     status: 'matched',
     reference: 'MpWidgetCard',
-    note: 'Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app\'s dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.',
+    note: 'WidgetStats is the footer band of this card and WidgetActionsMenu the items of its kebab. This is the card every dashboard widget is drawn in, on the current app\'s dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.',
     stories: [
       {
         id: 'molecules-mpwidgetcard--classic-dashboard-widget',

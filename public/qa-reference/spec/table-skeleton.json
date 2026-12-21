@@ -1,0 +1,123 @@
+{
+  "key": "table-skeleton",
+  "liquidsky": [
+    "MpTableSkeleton"
+  ],
+  "status": "matched",
+  "reference": "MpTableSkeleton",
+  "stories": [
+    {
+      "id": "atoms-mptableskeleton--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--default",
+      "png": {
+        "light": "png/table-skeleton/atoms-mptableskeleton--default--light.png",
+        "dark": "png/table-skeleton/atoms-mptableskeleton--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "header row",
+          "props": {
+            "min-height": {
+              "light": "40px",
+              "token": "component.table.headerMinHeight",
+              "dark": "40px"
+            },
+            "padding-top": {
+              "light": "8px",
+              "token": "component.table.headerPaddingBlock",
+              "dark": "8px"
+            },
+            "padding-left": {
+              "light": "16px",
+              "token": "component.table.cellPaddingInline",
+              "dark": "16px"
+            },
+            "column-gap": {
+              "light": "24px",
+              "dark": "24px"
+            }
+          }
+        },
+        {
+          "part": "header bar",
+          "props": {
+            "height": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "background-color": {
+              "light": "oklch(0.209825 0.0082939 none / 0.12)",
+              "dark": "oklch(0.943083 0.0000469452 none / 0.12)"
+            },
+            "border-radius": {
+              "light": "4px",
+              "dark": "4px"
+            }
+          }
+        },
+        {
+          "part": "row",
+          "props": {
+            "min-height": {
+              "light": "48px",
+              "token": "component.table.rowMinHeight",
+              "dark": "48px"
+            },
+            "padding-top": {
+              "light": "14px",
+              "token": "component.table.cellPaddingBlock",
+              "dark": "14px"
+            },
+            "padding-left": {
+              "light": "16px",
+              "token": "component.table.cellPaddingInline",
+              "dark": "16px"
+            },
+            "column-gap": {
+              "light": "24px",
+              "dark": "24px"
+            }
+          }
+        },
+        {
+          "part": "bar",
+          "props": {
+            "height": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "background-color": {
+              "light": "oklch(0.209825 0.0082939 none / 0.08)",
+              "dark": "oklch(0.943083 0.0000469452 none / 0.08)"
+            },
+            "border-radius": {
+              "light": "4px",
+              "dark": "4px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mptableskeleton--dimensions",
+      "label": "Rows and columns",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--dimensions",
+      "png": {
+        "light": "png/table-skeleton/atoms-mptableskeleton--dimensions--light.png",
+        "dark": "png/table-skeleton/atoms-mptableskeleton--dimensions--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mptableskeleton--in-context-loading-an-orders-table",
+      "label": "In a table card",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mptableskeleton--in-context-loading-an-orders-table",
+      "png": {
+        "light": "png/table-skeleton/atoms-mptableskeleton--in-context-loading-an-orders-table--light.png",
+        "dark": "png/table-skeleton/atoms-mptableskeleton--in-context-loading-an-orders-table--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

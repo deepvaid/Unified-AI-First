@@ -16,7 +16,218 @@
         "light": "png/section-rail/molecules-mpsectionrail--settings-flavor--light.png",
         "dark": "png/section-rail/molecules-mpsectionrail--settings-flavor--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "rail",
+          "props": {
+            "width": {
+              "light": "260px",
+              "token": "layout.sectionRailWidth",
+              "dark": "260px"
+            },
+            "padding": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-right-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-right-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "19.5px",
+              "dark": "19.5px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "search",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 11px",
+              "dark": "0px 11px"
+            },
+            "border-radius": {
+              "light": "10px",
+              "token": "component.input.radius",
+              "dark": "10px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "group title",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "16.5px",
+              "dark": "16.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "letter-spacing": {
+              "light": "0.88px",
+              "dark": "0.88px"
+            },
+            "text-transform": {
+              "light": "uppercase",
+              "dark": "uppercase"
+            }
+          }
+        },
+        {
+          "part": "item",
+          "props": {
+            "min-height": {
+              "light": "40px",
+              "token": "component.listItem.minHeight",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "8px 12px",
+              "dark": "8px 12px"
+            },
+            "border-radius": {
+              "light": "8px",
+              "token": "component.nav.itemRadius",
+              "dark": "8px"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "item label",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "active item",
+          "props": {
+            "background-color": {
+              "light": "rgb(236, 236, 236)",
+              "dark": "rgb(39, 43, 48)"
+            },
+            "color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "active item label",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            }
+          }
+        },
+        {
+          "part": "item count",
+          "props": {
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "16.5px",
+              "dark": "16.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "molecules-mpsectionrail--store-editor",
@@ -26,7 +237,101 @@
         "light": "png/section-rail/molecules-mpsectionrail--store-editor--light.png",
         "dark": "png/section-rail/molecules-mpsectionrail--store-editor--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "back link",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "19.5px",
+              "dark": "19.5px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "identity",
+          "props": {
+            "padding": {
+              "light": "10px 11px",
+              "dark": "10px 11px"
+            },
+            "column-gap": {
+              "light": "10px",
+              "dark": "10px"
+            }
+          }
+        },
+        {
+          "part": "identity icon",
+          "props": {
+            "width": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "height": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "identity name",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "19.5px",
+              "dark": "19.5px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "identity caption",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
     }
   ]
 }

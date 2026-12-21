@@ -1,0 +1,235 @@
+{
+  "key": "chat-bubble",
+  "liquidsky": [
+    "MpChatBubble"
+  ],
+  "status": "matched",
+  "reference": "MpChatBubble",
+  "stories": [
+    {
+      "id": "molecules-mpchatbubble--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--default",
+      "png": {
+        "light": "png/chat-bubble/molecules-mpchatbubble--default--light.png",
+        "dark": "png/chat-bubble/molecules-mpchatbubble--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "message",
+          "props": {
+            "column-gap": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "content",
+          "props": {
+            "row-gap": {
+              "light": "6px",
+              "token": "component.bubble.gap",
+              "dark": "6px"
+            },
+            "max-width": {
+              "light": "88%",
+              "token": "component.bubble.maxWidth",
+              "dark": "88%"
+            }
+          }
+        },
+        {
+          "part": "author",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "700",
+              "dark": "700"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "time",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "bubble",
+          "props": {
+            "padding-top": {
+              "light": "10px",
+              "token": "component.bubble.paddingBlock",
+              "dark": "10px"
+            },
+            "padding-left": {
+              "light": "14px",
+              "token": "component.bubble.paddingInline",
+              "dark": "14px"
+            },
+            "border-top-left-radius": {
+              "light": "12px",
+              "token": "component.bubble.radius",
+              "dark": "12px"
+            },
+            "border-bottom-left-radius": {
+              "light": "4px",
+              "token": "component.bubble.tailRadius",
+              "dark": "4px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            }
+          }
+        },
+        {
+          "part": "body",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "22.4px",
+              "dark": "22.4px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpchatbubble--variants",
+      "label": "Sides and tones",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--variants",
+      "png": {
+        "light": "png/chat-bubble/molecules-mpchatbubble--variants--light.png",
+        "dark": "png/chat-bubble/molecules-mpchatbubble--variants--dark.png"
+      },
+      "parts": [
+        {
+          "part": "accent bubble",
+          "props": {
+            "background-color": {
+              "light": "rgb(239, 249, 255)",
+              "dark": "rgb(32, 47, 55)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            },
+            "border-top-color": {
+              "light": "color(srgb 0 0.443137 0.658824 / 0.22)",
+              "dark": "color(srgb 0.172549 0.768627 1 / 0.22)"
+            }
+          }
+        },
+        {
+          "part": "solid bubble",
+          "props": {
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            },
+            "border-top-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            }
+          }
+        },
+        {
+          "part": "bubble at the end side",
+          "props": {
+            "border-bottom-left-radius": {
+              "light": "12px",
+              "token": "component.bubble.radius",
+              "dark": "12px"
+            },
+            "border-bottom-right-radius": {
+              "light": "4px",
+              "token": "component.bubble.tailRadius",
+              "dark": "4px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpchatbubble--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--states",
+      "png": {
+        "light": "png/chat-bubble/molecules-mpchatbubble--states--light.png",
+        "dark": "png/chat-bubble/molecules-mpchatbubble--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpchatbubble--conversation",
+      "label": "A conversation",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpchatbubble--conversation",
+      "png": {
+        "light": "png/chat-bubble/molecules-mpchatbubble--conversation--light.png",
+        "dark": "png/chat-bubble/molecules-mpchatbubble--conversation--dark.png"
+      },
+      "parts": [
+        {
+          "part": "avatar column",
+          "props": {
+            "width": {
+              "light": "34px",
+              "dark": "34px"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

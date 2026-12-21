@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpErrorState from './MpErrorState.vue'
-import { stack } from '@/stories/storyTemplate'
+import { liquidskyDocs, stack } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Molecules/MpErrorState',
   component: MpErrorState,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mperrorstate') + `
 ### Overview
 The \`MpErrorState\` component replaces the contents of a container (table, list, dashboard widget) when data fails to load. It mirrors \`MpEmptyState\` but signals a recoverable failure and offers a retry.
 

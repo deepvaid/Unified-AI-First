@@ -5653,3 +5653,42 @@ the mock stores.
   directly now and the file is deleted. Their card titles go from the section title (16) to the
   widget title (14), so the two headings inside a card ("Details", "Top Countries") step down to
   the meta label, as the dashboard's Contact Search does for "Top contacts".
+
+## One value per role: what the spec contract showed — 2026-12-21
+
+Measuring every LiquidSky reference for the spec contract (60 entries, 402 parts, light and dark)
+put the design system's computed values side by side for the first time. Four roles were drawn in
+two values, because Vuetify draws some of them itself; two other things were wrong.
+
+- [x] **Accent blue.** W-08 darkened `color.light.primary` to `#0071A8` and left the accent, the
+  focus ring and `info` on `#0073AB`. They alias `color.light.primary` now. Contrast pairs added for
+  the accent as text on `background` and `surfaceVariant`, light and dark.
+- [x] **Main text.** Vuetify drew its own text at 87% in light. `maropostLight` sets
+  `high-emphasis-opacity: 1`, as dark already did.
+- [x] **Muted text.** `.text-medium-emphasis` was on-background at 60% (about 4.3:1 on
+  surfaceVariant) beside `--text-muted`. It draws `--text-muted` now (`global.scss`). A
+  `theme="maropostLight"` region inside a dark app takes the light aliases through its theme class
+  (`mp-theme-aliases.css`), as `.mp-force-light` already did.
+- [x] **Card outlines and table rows.** Vuetify's `border-color` was black (white in dark) at 12%.
+  Both themes set it to `color.*.border` at full strength. `AudienceView.vue`'s toolbar dropped a
+  hand-set 10% border.
+- [x] **A disabled switch that is on** lost its colour and its track (Vuetify drops the colour
+  when disabled) and all but disappeared. Disabled switches take the off track
+  (`settings-form.scss`).
+- [x] **The notifications reference measured the bell at 48px**, the bare story; in the bar it is
+  the 40px icon button measured under `MpHeader`. The entry no longer measures its size.
+
+**Found, not fixed: each needs a design decision.**
+
+- [ ] Small-caps headings come in three styles: 11px 600 with 0.66px tracking (form section, KPI
+  label, eyebrows), 11px 700 with 0.88px (section rail group title), 11px 700 with none (user menu
+  group heading).
+- [ ] 20px titles at two weights: 500 (coming-soon card) and 700 (wizard step card).
+- [ ] A second line in a menu item is Vuetify's subtitle (14px at 60%); in `MpListRow` it is 13px
+  `--text-muted`. Vuetify's subtitle and label opacities are still its own.
+- [ ] The hairline family: `borderSubtle` (#E2E8F0), `border` (#E5E5E5), `borderDividerMuted`
+  (6% ink) and `borderTableRow` (6% ink) are four lines for similar jobs. Table rows now draw
+  `border` through the theme, not `borderTableRow`.
+- [ ] Chip type: status chip 12px 600, tag chip 12px 500, source chip 11/12/13px by size.
+- [ ] `#0073AB` is still in the chart ramps (out of the contrast scope by rule), three mock-data
+  stores and the Figma kit's accent variable.

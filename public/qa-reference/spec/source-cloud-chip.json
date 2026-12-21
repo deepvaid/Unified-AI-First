@@ -1,0 +1,130 @@
+{
+  "key": "source-cloud-chip",
+  "liquidsky": [
+    "MpSourceCloudChip"
+  ],
+  "status": "matched",
+  "reference": "MpSourceCloudChip",
+  "stories": [
+    {
+      "id": "atoms-mpsourcecloudchip--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--default",
+      "png": {
+        "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--default--light.png",
+        "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "padding": {
+              "light": "0px 8px",
+              "dark": "0px 8px"
+            },
+            "column-gap": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            },
+            "color": {
+              "light": "rgb(91, 33, 182)",
+              "dark": "rgb(196, 181, 253)"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "atoms-mpsourcecloudchip--variants",
+      "label": "Every cloud",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--variants",
+      "png": {
+        "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--variants--light.png",
+        "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpsourcecloudchip--sizes",
+      "label": "Sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpsourcecloudchip--sizes",
+      "png": {
+        "light": "png/source-cloud-chip/atoms-mpsourcecloudchip--sizes--light.png",
+        "dark": "png/source-cloud-chip/atoms-mpsourcecloudchip--sizes--dark.png"
+      },
+      "parts": [
+        {
+          "part": "small chip",
+          "props": {
+            "height": {
+              "light": "20px",
+              "token": "component.chip.height.sm",
+              "dark": "20px"
+            },
+            "font-size": {
+              "light": "11px",
+              "dark": "11px"
+            }
+          }
+        },
+        {
+          "part": "medium chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "large chip",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.chip.height.lg",
+              "dark": "32px"
+            },
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

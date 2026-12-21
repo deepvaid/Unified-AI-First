@@ -1,0 +1,118 @@
+{
+  "key": "status-toggle",
+  "liquidsky": [
+    "MpStatusToggle"
+  ],
+  "status": "matched",
+  "reference": "MpStatusToggle",
+  "note": "A compact switch with the status beside it. The switch is the one under Foundations › Selection Controls, one size down.",
+  "stories": [
+    {
+      "id": "atoms-mpstatustoggle--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatustoggle--default",
+      "png": {
+        "light": "png/status-toggle/atoms-mpstatustoggle--default--light.png",
+        "dark": "png/status-toggle/atoms-mpstatustoggle--default--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpstatustoggle--states",
+      "label": "Active, paused and draft",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpstatustoggle--states",
+      "png": {
+        "light": "png/status-toggle/atoms-mpstatustoggle--states--light.png",
+        "dark": "png/status-toggle/atoms-mpstatustoggle--states--dark.png"
+      },
+      "parts": [
+        {
+          "part": "switch",
+          "props": {
+            "width": {
+              "light": "40px",
+              "dark": "40px"
+            },
+            "height": {
+              "light": "28px",
+              "dark": "28px"
+            }
+          }
+        },
+        {
+          "part": "track, active",
+          "props": {
+            "width": {
+              "light": "36px",
+              "dark": "36px"
+            },
+            "height": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "background-color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            },
+            "opacity": {
+              "light": "0.6",
+              "dark": "0.6"
+            }
+          }
+        },
+        {
+          "part": "track, paused",
+          "props": {
+            "background-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            },
+            "opacity": {
+              "light": "1",
+              "dark": "1"
+            }
+          }
+        },
+        {
+          "part": "status, active",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "20.004px",
+              "dark": "20.004px"
+            },
+            "color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            }
+          }
+        },
+        {
+          "part": "status, paused",
+          "props": {
+            "color": {
+              "light": "rgb(155, 92, 14)",
+              "dark": "rgb(225, 160, 74)"
+            }
+          }
+        },
+        {
+          "part": "switch, draft",
+          "props": {
+            "opacity": {
+              "light": "0.38",
+              "dark": "0.5"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

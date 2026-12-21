@@ -1,16 +1,16 @@
 import { ref } from 'vue'
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpStatusToggle from './MpStatusToggle.vue'
-import { grid } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta = {
   title: 'Atoms/MpStatusToggle',
   component: MpStatusToggle,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('atoms-mpstatustoggle') + `
 ### Overview
 \`MpStatusToggle\` is the status cell used in journey/data-journey tables: an inline switch plus a
 colored status label. The switch is on for **Active**, off for **Paused**, and disabled for **Draft**

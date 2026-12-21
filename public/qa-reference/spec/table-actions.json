@@ -2,6 +2,7 @@
   "key": "table-actions",
   "liquidsky": [
     "MpRowActionsMenu",
+    "MpMenuItem",
     "MpVMenu",
     "MpVList",
     "MpVListItem"
@@ -34,8 +35,8 @@
               "dark": "9999px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.6)",
-              "dark": "rgba(236, 236, 236, 0.7)"
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
             }
           }
         },
@@ -83,7 +84,7 @@
               "dark": "8px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.87)",
+              "light": "rgb(26, 24, 20)",
               "dark": "rgb(236, 236, 236)"
             }
           }
@@ -104,12 +105,22 @@
               "dark": "21px"
             },
             "color": {
-              "light": "rgba(26, 24, 20, 0.87)",
+              "light": "rgb(26, 24, 20)",
               "dark": "rgb(236, 236, 236)"
             }
           }
         }
       ]
+    },
+    {
+      "id": "atoms-mpmenuitem--default",
+      "label": "A menu item on its own",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpmenuitem--default",
+      "png": {
+        "light": "png/table-actions/atoms-mpmenuitem--default--light.png",
+        "dark": "png/table-actions/atoms-mpmenuitem--default--dark.png"
+      },
+      "parts": []
     }
   ]
 }

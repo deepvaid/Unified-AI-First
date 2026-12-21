@@ -1,9 +1,13 @@
 {
   "key": "widget-card",
-  "liquidsky": [],
+  "liquidsky": [
+    "WidgetCard",
+    "WidgetStats",
+    "WidgetActionsMenu"
+  ],
   "status": "matched",
   "reference": "MpWidgetCard",
-  "note": "Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
+  "note": "WidgetStats is the footer band of this card and WidgetActionsMenu the items of its kebab. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
   "stories": [
     {
       "id": "molecules-mpwidgetcard--classic-dashboard-widget",

@@ -15,7 +15,112 @@
         "light": "png/status-chip/atoms-mpstatuschip--variants--light.png",
         "dark": "png/status-chip/atoms-mpstatuschip--variants--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "padding": {
+              "light": "0px 8px",
+              "dark": "0px 8px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            },
+            "color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            }
+          }
+        },
+        {
+          "part": "chip fill",
+          "props": {
+            "background-color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            },
+            "opacity": {
+              "light": "0.072",
+              "dark": "0.15"
+            }
+          }
+        },
+        {
+          "part": "warning chip",
+          "props": {
+            "color": {
+              "light": "rgb(155, 92, 14)",
+              "dark": "rgb(225, 160, 74)"
+            }
+          }
+        },
+        {
+          "part": "danger chip",
+          "props": {
+            "color": {
+              "light": "rgb(192, 57, 43)",
+              "dark": "rgb(241, 142, 132)"
+            }
+          }
+        },
+        {
+          "part": "neutral chip",
+          "props": {
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "flat chip",
+          "props": {
+            "background-color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(11, 42, 30)"
+            }
+          }
+        },
+        {
+          "part": "outlined chip",
+          "props": {
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(25, 122, 81)",
+              "dark": "rgb(76, 194, 138)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "atoms-mpstatuschip--sizes",
@@ -25,7 +130,101 @@
         "light": "png/status-chip/atoms-mpstatuschip--sizes--light.png",
         "dark": "png/status-chip/atoms-mpstatuschip--sizes--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "small chip",
+          "props": {
+            "height": {
+              "light": "20px",
+              "token": "component.chip.height.sm",
+              "dark": "20px"
+            },
+            "padding": {
+              "light": "0px 8px",
+              "dark": "0px 8px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "small chip icon",
+          "props": {
+            "width": {
+              "light": "11px",
+              "dark": "11px"
+            },
+            "height": {
+              "light": "11px",
+              "dark": "11px"
+            }
+          }
+        },
+        {
+          "part": "medium chip",
+          "props": {
+            "height": {
+              "light": "24px",
+              "token": "component.chip.height.md",
+              "dark": "24px"
+            },
+            "padding": {
+              "light": "0px 8px",
+              "dark": "0px 8px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "medium chip icon",
+          "props": {
+            "width": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "height": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "large chip",
+          "props": {
+            "height": {
+              "light": "32px",
+              "token": "component.chip.height.lg",
+              "dark": "32px"
+            },
+            "padding": {
+              "light": "0px 8px",
+              "dark": "0px 8px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "large chip icon",
+          "props": {
+            "width": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "height": {
+              "light": "13px",
+              "dark": "13px"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "atoms-mpstatuschip--all-types",

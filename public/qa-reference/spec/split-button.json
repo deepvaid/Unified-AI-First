@@ -15,7 +15,77 @@
         "light": "png/split-button/molecules-mpsplitbutton--default--light.png",
         "dark": "png/split-button/molecules-mpsplitbutton--default--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding": {
+              "light": "0px 14px",
+              "dark": "0px 14px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "background-color": {
+              "light": "rgb(0, 113, 168)",
+              "dark": "rgb(44, 196, 255)"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            }
+          }
+        },
+        {
+          "part": "leading icon",
+          "props": {
+            "width": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            }
+          }
+        },
+        {
+          "part": "chevron",
+          "props": {
+            "width": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "height": {
+              "light": "18px",
+              "dark": "18px"
+            },
+            "color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(6, 33, 44)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "molecules-mpsplitbutton--variants",
@@ -25,7 +95,39 @@
         "light": "png/split-button/molecules-mpsplitbutton--variants--light.png",
         "dark": "png/split-button/molecules-mpsplitbutton--variants--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "secondary button",
+          "props": {
+            "height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "token": "component.button.radius",
+              "dark": "9999px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "rgb(138, 138, 138)",
+              "dark": "rgb(124, 132, 143)"
+            },
+            "background-color": {
+              "light": "rgba(0, 0, 0, 0)",
+              "dark": "rgba(0, 0, 0, 0)"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "molecules-mpsplitbutton--states",
@@ -45,7 +147,110 @@
         "light": "png/split-button/molecules-mpsplitbutton--menu-open--light.png",
         "dark": "png/split-button/molecules-mpsplitbutton--menu-open--dark.png"
       },
-      "parts": []
+      "parts": [
+        {
+          "part": "list",
+          "props": {
+            "padding": {
+              "light": "4px",
+              "dark": "4px"
+            },
+            "box-shadow": {
+              "light": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px",
+              "dark": "rgba(0, 0, 0, 0.2) 0px 0px 0px 0px, rgba(0, 0, 0, 0.14) 0px 0px 0px 0px, rgba(0, 0, 0, 0.12) 0px 0px 0px 0px"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(50, 55, 62)"
+            },
+            "border-radius": {
+              "light": "12px",
+              "token": "component.menu.radius",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "item",
+          "props": {
+            "min-height": {
+              "light": "36px",
+              "dark": "36px"
+            },
+            "padding": {
+              "light": "6px 12px",
+              "dark": "6px 12px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "item icon",
+          "props": {
+            "width": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "height": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "item title",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "21px",
+              "dark": "21px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "item second line",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16px",
+              "dark": "16px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            },
+            "opacity": {
+              "light": "0.6",
+              "dark": "0.7"
+            }
+          }
+        }
+      ]
     }
   ]
 }

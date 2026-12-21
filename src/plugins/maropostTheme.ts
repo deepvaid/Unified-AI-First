@@ -149,6 +149,17 @@ export const maropostLight = {
     'on-flow-logic': mp_color_light_flowLogic_onPrimary,
     'flow-logic-container': mp_color_light_flowLogic_container,
   },
+  variables: {
+    // Vuetify draws its own text (list items, card titles, table cells) in on-surface at
+    // 87% in light, so it read lighter than the same text set in --text-primary. Full
+    // strength, as dark already is: one main text colour in both themes.
+    'high-emphasis-opacity': 1,
+    // Vuetify's `border` utilities, bordered cards and table rows draw border-color at
+    // border-opacity: black at 12% by default, beside the --border-default token every
+    // component that sets its own border uses. They take the token at full strength instead.
+    'border-color': mp_color_light_border,
+    'border-opacity': 1,
+  },
 }
 
 export const maropostDark = {
@@ -201,6 +212,11 @@ export const maropostDark = {
     'flow-logic': mp_color_dark_flowLogic_primary,
     'on-flow-logic': mp_color_dark_flowLogic_onPrimary,
     'flow-logic-container': mp_color_dark_flowLogic_container,
+  },
+  variables: {
+    // As in light: bordered cards, table rows and the `border` utilities take the border token.
+    'border-color': mp_color_dark_border,
+    'border-opacity': 1,
   },
 }
 

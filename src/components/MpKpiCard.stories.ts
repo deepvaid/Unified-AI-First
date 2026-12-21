@@ -2,18 +2,18 @@ import type { Meta, StoryObj } from '@storybook/vue3'
 import MpKpiCard from './MpKpiCard.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { constrain } from '@/stories/decorators'
-import { grid, type Specimen } from '@/stories/storyTemplate'
+import { grid, liquidskyDocs, type Specimen } from '@/stories/storyTemplate'
 // The app loads the --cloud-* accent tokens via main.ts; preview.ts doesn't.
 import '@/styles/source-cloud-colors.css'
 
 const meta = {
   title: 'Molecules/MpKpiCard',
   component: MpKpiCard,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpkpicard') + `
 ### Overview
 \`MpKpiCard\` (Key Performance Indicator) is used primarily on dashboards to show high-level metrics, numbers, and their recent trends at a glance.
 

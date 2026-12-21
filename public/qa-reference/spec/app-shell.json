@@ -6,6 +6,10 @@
   ],
   "status": "matched",
   "reference": "AppBar + AppSidebar together (Patterns › App Shell)",
+  "coveredBy": [
+    "unified-navigation",
+    "header"
+  ],
   "stories": [
     {
       "id": "patterns-app-shell-appsidebar--in-context-app-shell",

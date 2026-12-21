@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import MpWizardStepCard from './MpWizardStepCard.vue'
 import { constrain } from '@/stories/decorators'
+import { liquidskyDocs } from '@/stories/storyTemplate'
 
 const fields = `
   <div class="d-flex flex-column ga-4">
@@ -12,11 +13,11 @@ const fields = `
 const meta = {
   title: 'Molecules/MpWizardStepCard',
   component: MpWizardStepCard,
-  tags: ['autodocs'],
+  tags: ['autodocs', 'liquidsky'],
   parameters: {
     docs: {
       description: {
-        component: `
+        component: liquidskyDocs('molecules-mpwizardstepcard') + `
 ### Overview
 The step-content card inside \`MpWizardShell\`'s measure: a semantic heading
 (the step's section heading under the page h1), a one-line description, a

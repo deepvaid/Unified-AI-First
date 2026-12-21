@@ -279,7 +279,7 @@ const preview: Preview = {
           'LiquidSky',
           'Foundations', [
             'Overview', 'Colors', 'Typography', 'Spacing', 'Radius & Shadows',
-            'Icons', 'Buttons', 'Tooltips', 'QA Reference',
+            'Icons', 'Buttons', 'Selection Controls', 'Tooltips', 'QA Reference',
           ],
           'Atoms',
           'Molecules',

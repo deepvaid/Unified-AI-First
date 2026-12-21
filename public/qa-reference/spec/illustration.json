@@ -1,0 +1,92 @@
+{
+  "key": "illustration",
+  "liquidsky": [
+    "MpIllustration"
+  ],
+  "status": "matched",
+  "reference": "MpIllustration",
+  "stories": [
+    {
+      "id": "atoms-mpillustration--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--default",
+      "png": {
+        "light": "png/illustration/atoms-mpillustration--default--light.png",
+        "dark": "png/illustration/atoms-mpillustration--default--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpillustration--variants",
+      "label": "Every illustration",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--variants",
+      "png": {
+        "light": "png/illustration/atoms-mpillustration--variants--light.png",
+        "dark": "png/illustration/atoms-mpillustration--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "atoms-mpillustration--sizes",
+      "label": "Sizes",
+      "url": "https://future.maropost.com/storybook/?path=/story/atoms-mpillustration--sizes",
+      "png": {
+        "light": "png/illustration/atoms-mpillustration--sizes--light.png",
+        "dark": "png/illustration/atoms-mpillustration--sizes--dark.png"
+      },
+      "parts": [
+        {
+          "part": "small",
+          "props": {
+            "width": {
+              "light": "120px",
+              "dark": "120px"
+            },
+            "height": {
+              "light": "90px",
+              "dark": "90px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "medium",
+          "props": {
+            "width": {
+              "light": "160px",
+              "dark": "160px"
+            },
+            "height": {
+              "light": "120px",
+              "dark": "120px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "large",
+          "props": {
+            "width": {
+              "light": "180px",
+              "dark": "180px"
+            },
+            "height": {
+              "light": "135px",
+              "dark": "135px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

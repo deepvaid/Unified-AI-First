@@ -1,0 +1,234 @@
+{
+  "key": "coming-soon-tiles",
+  "liquidsky": [
+    "MpComingSoonTiles"
+  ],
+  "status": "matched",
+  "reference": "MpComingSoonTiles",
+  "stories": [
+    {
+      "id": "molecules-mpcomingsoontiles--default",
+      "label": "Default",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--default",
+      "png": {
+        "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--default--light.png",
+        "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--default--dark.png"
+      },
+      "parts": [
+        {
+          "part": "card",
+          "props": {
+            "padding": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "oklch(0.209825 0.0082939 none / 0.07)",
+              "dark": "oklch(0.943083 0.0000469452 none / 0.07)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "16px",
+              "token": "component.card.radius",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "icon disc",
+          "props": {
+            "width": {
+              "light": "48px",
+              "dark": "48px"
+            },
+            "height": {
+              "light": "48px",
+              "dark": "48px"
+            },
+            "color": {
+              "light": "rgb(15, 118, 110)",
+              "dark": "rgb(94, 234, 212)"
+            },
+            "background-color": {
+              "light": "oklch(0.600217 0.103809 184.7 / 0.12)",
+              "dark": "oklch(0.784511 0.132492 181.907 / 0.12)"
+            },
+            "border-radius": {
+              "light": "16px",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "font-size": {
+              "light": "20px",
+              "dark": "20px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "description",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "19.95px",
+              "dark": "19.95px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            },
+            "max-width": {
+              "light": "480px",
+              "dark": "480px"
+            }
+          }
+        },
+        {
+          "part": "tile",
+          "props": {
+            "padding": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "column-gap": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "border-top-width": {
+              "light": "1px",
+              "dark": "1px"
+            },
+            "border-top-color": {
+              "light": "oklch(0.209825 0.0082939 none / 0.08)",
+              "dark": "oklch(0.943083 0.0000469452 none / 0.08)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "12px",
+              "dark": "12px"
+            }
+          }
+        },
+        {
+          "part": "tile icon",
+          "props": {
+            "width": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "height": {
+              "light": "32px",
+              "dark": "32px"
+            },
+            "color": {
+              "light": "rgb(15, 118, 110)",
+              "dark": "rgb(94, 234, 212)"
+            },
+            "background-color": {
+              "light": "oklch(0.600217 0.103809 184.7 / 0.12)",
+              "dark": "oklch(0.784511 0.132492 181.907 / 0.12)"
+            },
+            "border-radius": {
+              "light": "8px",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "tile title",
+          "props": {
+            "font-size": {
+              "light": "13px",
+              "dark": "13px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "16.9px",
+              "dark": "16.9px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "tile description",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "400",
+              "dark": "400"
+            },
+            "line-height": {
+              "light": "16.8px",
+              "dark": "16.8px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpcomingsoontiles--columns",
+      "label": "Columns",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--columns",
+      "png": {
+        "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--columns--light.png",
+        "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--columns--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpcomingsoontiles--states",
+      "label": "States",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpcomingsoontiles--states",
+      "png": {
+        "light": "png/coming-soon-tiles/molecules-mpcomingsoontiles--states--light.png",
+        "dark": "png/coming-soon-tiles/molecules-mpcomingsoontiles--states--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

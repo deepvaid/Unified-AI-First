@@ -152,6 +152,20 @@ and **{count('no-reference')}** have none yet.
 5. **Themes:** the toolbar's *Theme* switch is Light / Dark. LiquidSky's `marobaseLight` is our Light
    and `marobaseDark` is our Dark. Marobase has no Classic theme.
 
+## Theme settings to copy
+
+Four settings make Vuetify's own drawing match the tokens. Without them a LiquidSky build differs from
+this reference even when every token is copied, and design review lists the difference.
+
+| Setting | Value | What it changes |
+|---|---|---|
+| Theme `variables.high-emphasis-opacity`, light | `1` | Vuetify's own text (card titles, list items, table cells) is `textPrimary` at full strength, as in dark |
+| Theme `variables.border-color` and `border-opacity`, both themes | `color.light.border` / `color.dark.border`, `1` | Bordered cards, table rows and the `border` utilities are the border token, not black or white at 12% |
+| `.text-medium-emphasis` | `color: textMuted` (`src/styles/global.scss`) | Muted text in a template is the same colour as muted text in a component's CSS |
+| Accent, focus ring and `info` | the same value as `primary` | One blue for buttons, links, selected cards and focus rings |
+
+The theme is `src/plugins/maropostTheme.ts`.
+
 ## Names that work differently
 
 - **`MpHeader` is the bar as a frame; `AppBar` is this app's bar.** `MpHeader` owns the height, the
@@ -161,9 +175,10 @@ and **{count('no-reference')}** have none yet.
 - **Two names differ for the same part:** `MpDialogWrapper` is `MpDialog` here and
   `MpConfirmationDialog` is `MpConfirmDialog`. The drawer is `MpDrawerWrapper` in both (it was
   `MpFormDrawer` here until December 2026).
-- **Two generic names are proposed for both libraries:** `MpOnboardingBanner` is `MpProgressCard` here
-  and `MpOnboardingScreenChecklists` is `MpChecklist`. Neither is tied to the onboarding screen, so a
-  launch checklist or any other set of tasks can use them. Say so if you would name them differently.
+- **Two generic names:** the checklist is `MpChecklist` in both libraries (it was
+  `MpOnboardingScreenChecklists` in LiquidSky). `MpOnboardingBanner` is `MpProgressCard` here, a name
+  proposed for both. Neither is tied to the onboarding screen, so a launch checklist or any other set
+  of tasks can use them. Say so if you would name the card differently.
 - **No `MpV*` wrappers here.** Marobase styles plain Vuetify components through the theme defaults and
   global styles. Where your `MpV*` wraps a Vuetify component, its design is the story for that
   component (for example `MpVBtn` is *Foundations › Buttons*).
