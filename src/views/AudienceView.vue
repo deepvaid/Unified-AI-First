@@ -42,7 +42,7 @@ function saveEdit(contact: any) {
 
     <!-- Data Table Bento Box -->
     <v-card class="bento-card bg-surface pa-0 pb-2">
-      <div class="pa-4 d-flex align-center border-b border-opacity-25" style="border-color: rgba(var(--v-border-color), 0.1) !important;">
+      <div class="pa-4 d-flex align-center border-b">
         <!-- Toolbar search and the inline cell editor below suppress details on purpose. -->
         <v-text-field
           placeholder="Search contacts by name or email..."
