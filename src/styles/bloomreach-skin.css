@@ -108,27 +108,27 @@ html[data-chart="bloomreach"] .dashboard-widget-card:hover {
   border-radius: 6px !important;
   box-shadow: none !important;
 }
-html[data-chart="bloomreach"] .dashboard-widget-card__header {
+html[data-chart="bloomreach"] .dashboard-widget-card .mp-widget-card__header {
   padding: 20px 20px 12px;
   min-height: auto;
 }
-html[data-chart="bloomreach"] .dashboard-widget-card__title {
+html[data-chart="bloomreach"] .dashboard-widget-card .mp-widget-card__title {
   font-size: 20px;
   font-weight: var(--mp-skin-weight-semibold);
   line-height: 1.25;
   letter-spacing: 0;
   color: var(--mp-skin-text);
 }
-html[data-chart="bloomreach"] .dashboard-widget-card__subtitle {
-  margin-top: 4px;
+html[data-chart="bloomreach"] .dashboard-widget-card .mp-widget-card__subtitle {
+  margin-top: calc(4px - var(--mp-widget-card-title-pad));
   font-size: 14px;
   font-weight: var(--mp-skin-weight-regular);
   color: var(--mp-skin-text-secondary);
 }
-html[data-chart="bloomreach"] .dashboard-widget-card__body {
+html[data-chart="bloomreach"] .dashboard-widget-card:not(.mp-widget-card--flush) > .mp-widget-card__body {
   padding: 0 20px 20px;
 }
-html[data-chart="bloomreach"] .dashboard-widget-card__foot {
+html[data-chart="bloomreach"] .dashboard-widget-card .mp-widget-card__footer {
   display: none;
 }
 

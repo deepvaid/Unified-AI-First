@@ -1,0 +1,267 @@
+{
+  "key": "widget-card",
+  "liquidsky": [],
+  "status": "matched",
+  "reference": "MpWidgetCard",
+  "note": "Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app's dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.",
+  "stories": [
+    {
+      "id": "molecules-mpwidgetcard--classic-dashboard-widget",
+      "label": "The current app's dashboard widget",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--classic-dashboard-widget",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--classic-dashboard-widget--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--classic-dashboard-widget--dark.png"
+      },
+      "parts": [
+        {
+          "part": "card",
+          "props": {
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            },
+            "background-color": {
+              "light": "rgb(255, 255, 255)",
+              "dark": "rgb(31, 34, 38)"
+            },
+            "border-radius": {
+              "light": "16px",
+              "token": "component.card.radius",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "header",
+          "props": {
+            "padding-top": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            },
+            "padding-left": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            },
+            "padding-bottom": {
+              "light": "8px",
+              "token": "component.card.gapCompact",
+              "dark": "8px"
+            }
+          }
+        },
+        {
+          "part": "title",
+          "props": {
+            "padding-top": {
+              "light": "10.9px",
+              "dark": "10.9px"
+            },
+            "padding-bottom": {
+              "light": "10.9px",
+              "dark": "10.9px"
+            },
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "600",
+              "dark": "600"
+            },
+            "line-height": {
+              "light": "18.2px",
+              "dark": "18.2px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        },
+        {
+          "part": "kebab",
+          "props": {
+            "width": {
+              "light": "32px",
+              "token": "component.widget.actionSize",
+              "dark": "32px"
+            },
+            "height": {
+              "light": "32px",
+              "token": "component.widget.actionSize",
+              "dark": "32px"
+            },
+            "border-radius": {
+              "light": "9999px",
+              "dark": "9999px"
+            }
+          }
+        },
+        {
+          "part": "body",
+          "props": {
+            "padding-left": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            },
+            "padding-bottom": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            },
+            "row-gap": {
+              "light": "16px",
+              "token": "component.card.gap",
+              "dark": "16px"
+            }
+          }
+        },
+        {
+          "part": "footer",
+          "props": {
+            "min-height": {
+              "light": "40px",
+              "token": "component.control.height",
+              "dark": "40px"
+            },
+            "padding-top": {
+              "light": "10px",
+              "dark": "10px"
+            },
+            "padding-left": {
+              "light": "20px",
+              "token": "component.card.padding",
+              "dark": "20px"
+            },
+            "border-top-color": {
+              "light": "rgb(226, 232, 240)",
+              "dark": "rgb(51, 55, 61)"
+            }
+          }
+        },
+        {
+          "part": "footer label",
+          "props": {
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "16.8px",
+              "dark": "16.8px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        },
+        {
+          "part": "footer value",
+          "props": {
+            "font-size": {
+              "light": "14px",
+              "dark": "14px"
+            },
+            "font-weight": {
+              "light": "550",
+              "dark": "550"
+            },
+            "line-height": {
+              "light": "19.6px",
+              "dark": "19.6px"
+            },
+            "color": {
+              "light": "rgb(26, 24, 20)",
+              "dark": "rgb(236, 236, 236)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpwidgetcard--target-dashboard-widget",
+      "label": "The target dashboard's widget",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--target-dashboard-widget",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--target-dashboard-widget--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--target-dashboard-widget--dark.png"
+      },
+      "parts": [
+        {
+          "part": "subtitle",
+          "props": {
+            "margin-top": {
+              "light": "-6.9px",
+              "dark": "-6.9px"
+            },
+            "font-size": {
+              "light": "12px",
+              "dark": "12px"
+            },
+            "font-weight": {
+              "light": "500",
+              "dark": "500"
+            },
+            "line-height": {
+              "light": "15.6px",
+              "dark": "15.6px"
+            },
+            "color": {
+              "light": "rgb(90, 101, 115)",
+              "dark": "rgb(155, 163, 172)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "molecules-mpwidgetcard--regions",
+      "label": "What a card can hold",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--regions",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--regions--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--regions--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpwidgetcard--states",
+      "label": "Draggable, a long title, controls that wrap",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--states",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--states--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--states--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpwidgetcard--variants",
+      "label": "Framed and flush",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--variants",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--variants--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--variants--dark.png"
+      },
+      "parts": []
+    },
+    {
+      "id": "molecules-mpwidgetcard--in-context-dashboard-row",
+      "label": "A row of a dashboard",
+      "url": "https://future.maropost.com/storybook/?path=/story/molecules-mpwidgetcard--in-context-dashboard-row",
+      "png": {
+        "light": "png/widget-card/molecules-mpwidgetcard--in-context-dashboard-row--light.png",
+        "dark": "png/widget-card/molecules-mpwidgetcard--in-context-dashboard-row--dark.png"
+      },
+      "parts": []
+    }
+  ]
+}

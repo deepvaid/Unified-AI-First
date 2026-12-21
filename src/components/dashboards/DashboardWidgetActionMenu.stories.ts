@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { overlayDocs } from '@/stories/decorators'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import DashboardWidgetActionMenu from './DashboardWidgetActionMenu.vue'
 
 /** The menu is the subject, so each story opens it on mount. */
@@ -16,16 +17,14 @@ const meta = {
     docs: {
       description: {
         component:
-          'Unified kebab menu for every dashboard widget card: Expand, Edit, View report, a Size S/M/L/XL preset row (`currentSize` highlighted; none when the widget has a custom dragged size), and Remove. The stories open the menu on mount. The trigger is `component.widget.actionSize` (32), smaller than the 40px control baseline because it floats over the card rather than sitting in a control row.',
+          'What the kebab of every target dashboard widget holds: Expand, Edit, View report, a Size S/M/L/XL preset row (`currentSize` highlighted; none when the widget has a custom dragged size), and Remove. It is the items only: the kebab is the card\'s (`MpWidgetCard`, slot `#menu`), and these stories put the items in a plain `MpRowActionsMenu` and open it on mount.',
       },
     },
   },
   args: {
-    widgetTitle: 'Revenue Over Time',
     currentSize: 'M',
   },
   argTypes: {
-    widgetTitle: { control: 'text', description: 'Used for the aria-label on the activator button' },
     currentSize: {
       control: 'select',
       options: ['S', 'M', 'L', 'XL', null],
@@ -33,11 +32,13 @@ const meta = {
     },
   },
   render: (args) => ({
-    components: { DashboardWidgetActionMenu },
+    components: { DashboardWidgetActionMenu, MpRowActionsMenu },
     setup: () => ({ args }),
     template: `
       <div style="min-height:320px;display:flex;align-items:flex-start;justify-content:flex-end;max-width:480px;">
-        <DashboardWidgetActionMenu v-bind="args" />
+        <MpRowActionsMenu ariaLabel="Widget actions" itemLabel="Revenue Over Time">
+          <DashboardWidgetActionMenu v-bind="args" />
+        </MpRowActionsMenu>
       </div>
     `,
   }),

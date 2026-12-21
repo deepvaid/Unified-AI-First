@@ -4,8 +4,8 @@
 // right; both empty for a campaign that has not sent ("0%", "No data available").
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import CurTable from '../../../../../kit/CurTable.vue'
-import DashWidget from '../../../dashboard/DashWidget.vue'
 import ReportDonut from '../ReportDonut.vue'
 import ReportHeader from '../ReportHeader.vue'
 import { campaignOf, reportOf } from '../data'
@@ -30,9 +30,9 @@ const headers = [
   <ReportHeader :name="campaign.name" tab="isp">
     <v-row>
       <v-col cols="12" md="4">
-        <DashWidget title="Sends by Domain">
+        <MpWidgetCard title="Sends by Domain">
           <ReportDonut :figures="report.sendsByDomain" :center-value="report.topDomainRate" :center-caption="report.topDomain" />
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
       <v-col cols="12" md="8">
         <CurTable :headers="headers" :items="report.domains" item-value="domain" hide-default-footer />

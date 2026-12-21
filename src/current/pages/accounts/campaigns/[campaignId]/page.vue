@@ -8,8 +8,8 @@ import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
+import MpWidgetCard from '@/components/MpWidgetCard.vue'
 import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChartWidget.vue'
-import DashWidget from '../../dashboard/DashWidget.vue'
 import RangeSelect from '../../dashboard/RangeSelect.vue'
 import ReportDonut from './ReportDonut.vue'
 import ReportHeader from './ReportHeader.vue'
@@ -49,8 +49,8 @@ const couponFilter = ref<string | null>(null)
 
     <v-row>
       <v-col cols="12" md="8">
-        <DashWidget title="User Engagement">
-          <template #controls>
+        <MpWidgetCard title="User Engagement">
+          <template #actions>
             <RangeSelect v-model="period" :items="PERIODS" ariaLabel="User Engagement period" />
           </template>
           <v-row>
@@ -58,7 +58,7 @@ const couponFilter = ref<string | null>(null)
               <DashboardChartWidget :data="report.engagement" widget-type="timeseries" chart-variant="line" />
             </v-col>
             <v-col cols="12" lg="4">
-              <h3 class="mp-section-title mb-3">Details</h3>
+              <h3 class="mp-meta-label mb-3">Details</h3>
               <dl class="mp-label-value mp-label-value--inline">
                 <div v-for="line in report.details" :key="line.label">
                   <dt>{{ line.label }}:</dt>
@@ -67,19 +67,19 @@ const couponFilter = ref<string | null>(null)
               </dl>
             </v-col>
           </v-row>
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
 
       <v-col cols="12" md="4">
-        <DashWidget title="Email Delivery">
+        <MpWidgetCard title="Email Delivery">
           <ReportDonut :figures="report.delivery" :center-value="report.deliveredRate" center-caption="Delivered" />
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
 
       <v-col cols="12" md="8">
-        <DashWidget title="Clicks by Country">
+        <MpWidgetCard title="Clicks by Country">
           <div>
-            <h3 class="mp-section-title mb-3">Top Countries</h3>
+            <h3 class="mp-meta-label mb-3">Top Countries</h3>
             <dl v-if="report.countries.length" class="mp-label-value mp-label-value--inline">
               <div v-for="country in report.countries" :key="country.label">
                 <dt>{{ country.label }}</dt>
@@ -88,33 +88,33 @@ const couponFilter = ref<string | null>(null)
             </dl>
             <MpEmptyState v-else title="No clicks yet" :heading-level="4" />
           </div>
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
 
       <v-col cols="12" md="4">
-        <DashWidget title="Opens by Device">
+        <MpWidgetCard title="Opens by Device">
           <ReportDonut :figures="report.devices" :center-value="report.desktopRate" center-caption="Desktop" />
           <MpAlert tone="info" live="off">Unknown accounts for bot or data center opens, and unidentifiable opens.</MpAlert>
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
 
       <v-col cols="12" md="4">
-        <DashWidget title="Web Funnel">
+        <MpWidgetCard title="Web Funnel">
           <ReportDonut :figures="report.funnel" :center-value="report.completedRate" center-caption="Completed" />
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
 
       <v-col cols="12" md="4">
-        <DashWidget title="Opens by Language" />
+        <MpWidgetCard title="Opens by Language" />
       </v-col>
 
       <v-col cols="12" md="4">
-        <DashWidget title="Coupon Bank Usage">
+        <MpWidgetCard title="Coupon Bank Usage">
           <div>
             <!-- Live's Filter select: no label above it and no message line. Its choices failed to load live, so it has none. -->
             <v-select v-model="couponFilter" :items="NO_COUPON_FILTERS" placeholder="Filter" aria-label="Filter" hide-details class="cur-report__coupon-filter" />
           </div>
-        </DashWidget>
+        </MpWidgetCard>
       </v-col>
     </v-row>
   </ReportHeader>

@@ -766,6 +766,40 @@ export const QA_COMPONENTS: QaComponent[] = [
     stories: [],
   },
   {
+    key: 'widget-card',
+    liquidsky: [],
+    status: 'matched',
+    reference: 'MpWidgetCard',
+    note: 'Not a LiquidSky component today. This is the card every dashboard widget is drawn in, on the current app\'s dashboards (Marketing, Commerce, Service, Retail) and on the target dashboard: a header (title, subtitle, controls, a grip and a kebab), an optional headline figure, the widget, and a footer. What the two dashboards put in it differs (the first two stories); the card does not. The widget inside it (a chart, a table, a list) is not part of this entry.',
+    stories: [
+      {
+        id: 'molecules-mpwidgetcard--classic-dashboard-widget',
+        label: 'The current app\'s dashboard widget',
+        parts: [
+          { part: 'card', selector: '.mp-widget-card', props: ['border-top-color', ...SURFACE], tokens: { 'border-radius': 'component.card.radius' } },
+          { part: 'header', selector: '.mp-widget-card__header', props: ['padding-top', 'padding-left', 'padding-bottom'], tokens: { 'padding-top': 'component.card.padding', 'padding-left': 'component.card.padding', 'padding-bottom': 'component.card.gapCompact' } },
+          { part: 'title', selector: '.mp-widget-card__title', props: ['padding-top', 'padding-bottom', ...TEXT] },
+          { part: 'kebab', selector: '.mp-widget-card__tools .mp-row-actions__trigger', props: ['width', 'height', 'border-radius'], tokens: { width: 'component.widget.actionSize', height: 'component.widget.actionSize' } },
+          { part: 'body', selector: '.mp-widget-card__body', props: ['padding-left', 'padding-bottom', 'row-gap'], tokens: { 'padding-left': 'component.card.padding', 'padding-bottom': 'component.card.padding', 'row-gap': 'component.card.gap' } },
+          { part: 'footer', selector: '.mp-widget-card__footer', props: ['min-height', 'padding-top', 'padding-left', 'border-top-color'], tokens: { 'min-height': 'component.control.height', 'padding-left': 'component.card.padding' } },
+          { part: 'footer label', selector: '.mp-widget-card__stats dt', props: TEXT },
+          { part: 'footer value', selector: '.mp-widget-card__stats dd', props: TEXT },
+        ],
+      },
+      {
+        id: 'molecules-mpwidgetcard--target-dashboard-widget',
+        label: 'The target dashboard\'s widget',
+        parts: [
+          { part: 'subtitle', selector: '.mp-widget-card__subtitle', props: ['margin-top', ...TEXT] },
+        ],
+      },
+      { id: 'molecules-mpwidgetcard--regions', label: 'What a card can hold', parts: [] },
+      { id: 'molecules-mpwidgetcard--states', label: 'Draggable, a long title, controls that wrap', parts: [] },
+      { id: 'molecules-mpwidgetcard--variants', label: 'Framed and flush', parts: [] },
+      { id: 'molecules-mpwidgetcard--in-context-dashboard-row', label: 'A row of a dashboard', parts: [] },
+    ],
+  },
+  {
     key: 'tree-dropdown',
     liquidsky: ['MpTreeDropdown'],
     status: 'matched',

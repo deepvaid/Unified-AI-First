@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'one-dashboard-widget-card',
+    date: '2026-12-21',
+    title: 'Dashboard widgets are drawn in one card everywhere',
+    body: 'The widgets of the current app’s dashboards (Marketing, Commerce, Service, Retail) and of the target dashboard were two cards that had drifted apart. They are now one card, so the border, the title, the menu, the grip and the footer are the same on both. The cards of a campaign report in the current app are the same card too. On a dashboard, the titles of a row now sit on one line.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'checkout-builder',
     date: '2026-12-18',
     title: 'Checkout builder for every web store',
