@@ -75,8 +75,15 @@ function openBuilder(id: number) {
   router.push({ name: 'DataJourneyBuilder', params: { accountId: accountId.value, id: String(id) } })
 }
 
+/** Counts refusals: the switch has already moved by itself, so it is drawn again. */
+const refused = ref(0)
 function toggleStatus(journey: DataJourney) {
-  store.toggleDataJourney(journey.id)
+  const blocker = store.toggleDataJourney(journey.id)
+  if (blocker) {
+    refused.value++
+    toast.error(blocker, { title: `Can’t enable “${journey.name}”`, action: { label: 'Open journey', onClick: () => openBuilder(journey.id) } })
+    return
+  }
   const now = store.dataJourneys.find(j => j.id === journey.id)?.status
   toast.success(`"${journey.name}" ${now === 'Enabled' ? 'enabled' : 'disabled'}`)
 }
@@ -119,12 +126,14 @@ function confirmJourney() {
     allowMultiple: form.allowMultiple,
   }
   if (editing.value) {
-    store.updateDataJourney(editing.value.id, payload)
-    toast.success(`"${payload.name}" updated`)
+    const blocker = store.updateDataJourney(editing.value.id, payload)
+    if (blocker) toast.warning(`It isn’t enabled yet. ${blocker}`, { title: `“${payload.name}” updated` })
+    else toast.success(`"${payload.name}" updated`)
     journeyDialog.value = false
   } else {
     const id = store.createDataJourney(payload)
-    toast.success(`"${payload.name}" created`)
+    if (payload.enabled) toast.info('It is a draft for now. Add its trigger and steps, then press Enable.', { title: `“${payload.name}” created` })
+    else toast.success(`"${payload.name}" created`)
     journeyDialog.value = false
     openBuilder(id)
   }
@@ -219,6 +228,7 @@ function confirmBulkDelete() {
 
         <template v-slot:item.status="{ item }">
           <v-switch
+            :key="refused"
             :model-value="item.status === 'Enabled'"
             :aria-label="`Journey status for ${item.name}: ${item.status}`"
             color="primary"
