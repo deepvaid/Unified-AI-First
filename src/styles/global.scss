@@ -727,9 +727,9 @@ tr:focus-within .action-btns {
    shows through. The cover must be solid, not faded — a partial-opacity
    fade (e.g. a percentage stop) can't fully cancel the shadow layer
    underneath even when perfectly aligned, leaving a faint residual band
-   on every table regardless of overflow state. Shadow color reuses
-   --scrim-overlay (already theme-aware; no new hardcoded rgba
-   introduced), so both themes fall out of the token automatically. */
+   on every table regardless of overflow state. Shadow color is
+   --scroll-shade (theme-aware), lighter than the dialog scrim so it
+   hints at more columns without covering the last one. */
 .v-table__wrapper {
   background-repeat: no-repeat;
   background-position: right top, right top;
@@ -737,7 +737,7 @@ tr:focus-within .action-btns {
   background-attachment: local, scroll;
   background-image:
     linear-gradient(to left, rgb(var(--v-theme-surface)), rgb(var(--v-theme-surface))),
-    linear-gradient(to left, var(--scrim-overlay), transparent);
+    linear-gradient(to left, var(--scroll-shade), transparent);
 }
 
 /* Dialog/modal scrim — semantic backdrop token */

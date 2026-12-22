@@ -49,7 +49,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   │   ├── Mp*.vue / ModuleLandingPage.vue ← 30 top-level design-system components
 │   │   ├── layout/            ← MpHeader (the top bar as a frame) + AppBar (this app's bar: MpHeader filled with MpSearchBar, MpNotificationsMenu, MpUserDropdown and its own menus) + AppSidebar (left nav, collapsible rail)
 │   │   ├── copilot/           ← 25 Dv* Da Vinci surfaces (4 Catalog Co-Pilot; `DvPlaceCard` and `DvTourListCard` are the way to a page and the guided tours Da Vinci offers) + voice/ (7 orbit voice components)
-│   │   ├── dashboards/        ← 7 dashboard containers + widgets/ (5) + wizard/ (2). Every widget's card is `MpWidgetCard`; `DashboardWidgetCard` gives it the widget's data and `DashboardWidgetActionMenu` is the items of its kebab. A card takes a change of date range through `useStaggeredValue` (`src/composables/`, on `src/utils/staggerQueue.ts`): one card at a time, the ones on screen first, so 25 cards and eight charts never redraw in one update. `DashboardChartWidget` hands Apex a copy of its options every time (`ownCopy`): Apex writes on what it is given, and a re-created chart that read its own mark back drew blank
+│   │   ├── dashboards/        ← 8 dashboard containers + widgets/ (5) + wizard/ (2). Every widget's card is `MpWidgetCard`; `DashboardWidgetCard` gives it the widget's data and `DashboardWidgetActionMenu` is the items of its kebab. `DashboardDateField` is Start date and End date in both dashboards' date menus (a field that opens `v-date-picker`; never `type="date"` there). A card takes a change of date range through `useStaggeredValue` (`src/composables/`, on `src/utils/staggerQueue.ts`): one card at a time, the ones on screen first, so 25 cards and eight charts never redraw in one update. `DashboardChartWidget` hands Apex a copy of its options every time (`ownCopy`): Apex writes on what it is given, and a re-created chart that read its own mark back drew blank
 │   │   ├── marketing/         ← Journey flow column, mini preview, add-step menu
 │   │   ├── maropay/           ← 23 Maropay* product surfaces (Product/Maropay stories), incl. the Maropay card a store's Payments page sells from, the overview's money panel and the setup timeline
 │   │   ├── chatbot/           ← ChatbotSiteCrawl — the Knowledge base's website source: find pages, pick, extract (Product/Chatbot story)
@@ -414,7 +414,7 @@ Reach for a role token when the system has already made the decision, a primitiv
   `columnMinWidth` 96). Consumed only by `src/components/transitional/`; they go when those components do
 - **Nav** `component.nav.*` → `itemRadius` 8 · `groupGap` 16 · `activeBarInset` 6. Item height,
   padding and gap come from `component.listItem.*` — there is no second nav sizing scale
-- **Widget actions** `component.widget.*` → `actionSize` 32 · `actionGap` 2 · `actionInset` 12.
+- **Widget actions** `component.widget.*` → `actionSize` 32 · `actionGap` 2 · `actionInset` 12. `listMinHeight` 160 is the least a list widget's scrolling list shows: the list takes what its row leaves it and never sets the row's height (`DashScroll.vue` on the `/current` dashboards).
   Widget *insets* come from `component.card.*`; this group is only the floating action overlay
 - Colors: light theme primary `#0071A8`, secondary `#1a1814`, background `#f4f6fa` (dark theme
   under `color.dark.*`). **Every surface token has a declared foreground — see below**
