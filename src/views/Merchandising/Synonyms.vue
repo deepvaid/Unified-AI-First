@@ -55,6 +55,25 @@ const filteredSynonyms = computed(() => {
   return rows
 })
 
+const statusLabels: Record<string, string> = { active: 'Enabled', inactive: 'Disabled' }
+const activeFilterEntries = computed(() => {
+  const entries: Array<{ key: string; label: string }> = []
+  if (filterStatus.value.length) entries.push({ key: 'status', label: `Status: ${filterStatus.value.map((v) => statusLabels[v] ?? v).join(', ')}` })
+  if (filterType.value !== 'all') entries.push({ key: 'type', label: `Type: ${SYNONYM_TYPE_LABELS[filterType.value]}` })
+  return entries
+})
+
+function removeFilter(key: string) {
+  if (key === 'status') filterStatus.value = []
+  if (key === 'type') filterType.value = 'all'
+}
+
+function clearFilters() {
+  search.value = ''
+  filterStatus.value = []
+  filterType.value = 'all'
+}
+
 function onToggle(synonym: Synonym) {
   store.toggleSynonymStatus(synonym.id)
 }
@@ -69,6 +88,15 @@ function bulkDisable() {
   store.bulkSetSynonymStatus(selected.value, 'inactive')
   toast.info(`${selected.value.length} synonym(s) disabled`)
   selected.value = []
+}
+
+// Bulk delete confirms like the single Delete does. The count is captured when asked: `selected` is
+// cleared on confirm, which would otherwise rewrite the dialog text while it animates out.
+const confirmBulkOpen = ref(false)
+const bulkCount = ref(0)
+function askBulkDelete() {
+  bulkCount.value = selected.value.length
+  confirmBulkOpen.value = true
 }
 
 function bulkDelete() {
@@ -212,6 +240,9 @@ function doDelete() {
         title="Synonyms"
         search-placeholder="Search synonym…"
         :total-count="filteredSynonyms.length"
+        :active-filters="activeFilterEntries"
+        @remove-filter="removeFilter"
+        @clear-filters="clearFilters"
       >
         <!-- Filter popover: `hide-details` is deliberate — these two selects can
              never carry a hint or an error, and the popover is a dense surface. -->
@@ -367,7 +398,7 @@ function doDelete() {
     >
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-check" @click="bulkEnable">Enable</v-btn>
       <v-btn variant="text" size="small" class="text-none" prepend-icon="circle-pause" @click="bulkDisable">Disable</v-btn>
-      <v-btn variant="text" size="small" class="text-none" prepend-icon="trash-2" @click="bulkDelete">Delete</v-btn>
+      <v-btn variant="text" size="small" class="text-none" prepend-icon="trash-2" @click="askBulkDelete">Delete</v-btn>
     </MpFloatingBulkBar>
 
     <!-- Edit synonym drawer -->
@@ -451,6 +482,15 @@ function doDelete() {
       message="You have unsaved changes. Closing now will discard them."
       confirm-label="Discard changes"
       @confirm="discardEdit"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmBulkOpen"
+      :title="`Delete ${bulkCount} synonym${bulkCount === 1 ? '' : 's'}?`"
+      message="The selected synonym mappings will be permanently deleted. This cannot be undone."
+      confirm-label="Delete"
+      danger
+      @confirm="bulkDelete"
     />
 
     <MpConfirmDialog

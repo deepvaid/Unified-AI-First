@@ -19,6 +19,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 
@@ -39,6 +40,8 @@ const editingId = computed(() => {
 })
 const isEdit = computed(() => editingId.value !== null)
 const editingDraft = computed(() => isEdit.value ? store.draftOrders.find(d => d.id === editingId.value) : undefined)
+// An unknown draft id used to open an empty editable builder that would create a new draft on save.
+const notFound = computed(() => isEdit.value && !editingDraft.value)
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -276,7 +279,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mp-frame-fill d-flex flex-column">
+  <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
+    <MpErrorState
+      icon="package-x"
+      title="Draft order not found"
+      description="This draft may have been converted, deleted, or the link is incorrect."
+      action-label="Back to Draft Orders"
+      action-icon="arrow-left"
+      @action="router.push(draftsRoute)"
+    />
+  </div>
+  <div v-else class="mp-frame-fill d-flex flex-column">
     <!-- Header -->
     <div class="px-8 pt-6 pb-4 bg-surface cdo-border-b">
       <MpPageHeader

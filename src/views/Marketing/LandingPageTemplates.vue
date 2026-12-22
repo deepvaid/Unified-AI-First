@@ -302,9 +302,11 @@ function doDelete() {
           <MpEmptyState
             v-if="!filteredTemplates.length"
             icon="search-x"
-            title="No templates match your categories"
-            description="Categories widen the results rather than narrowing them, so clearing one usually helps. You can also start from a blank page."
-            action-label="Clear filters"
+            :title="facetFilter.length ? 'No templates match your categories' : 'No templates match your search'"
+            :description="facetFilter.length
+              ? 'Categories widen the results rather than narrowing them, so clearing one usually helps. You can also start from a blank page.'
+              : 'Try a different search term, or start from a blank page.'"
+            :action-label="facetFilter.length ? 'Clear filters' : 'Clear search'"
             class="py-10"
             @action="clearLibraryFilters"
           />

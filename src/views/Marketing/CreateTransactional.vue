@@ -6,6 +6,7 @@ import { useSmsStore } from '@/stores/useSms'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 
@@ -88,6 +89,9 @@ function create() {
   setTimeout(() => router.push(backTo.value), 700)
 }
 
+// An unknown flow id used to open an empty 'New Transactional Email' wizard.
+const notFound = computed(() => !!route.query.id && !store.getTransactionalEmail(Number(route.query.id)))
+
 onMounted(() => {
   const idParam = route.query.id
   if (!idParam) return
@@ -113,7 +117,17 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional Ema
 </script>
 
 <template>
-  <div class="mp-frame-fill d-flex flex-column">
+  <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
+    <MpErrorState
+      icon="mail-x"
+      title="Transactional email not found"
+      description="This flow may have been deleted, or the link is incorrect."
+      action-label="Back to Transactional Email"
+      action-icon="arrow-left"
+      @action="router.push(backTo)"
+    />
+  </div>
+  <div v-else class="mp-frame-fill d-flex flex-column">
     <div class="px-8 pt-6 pb-4 bg-surface page-head">
       <MpPageHeader :title="pageTitle" subtitle="Triggered emails like receipts, confirmations, and password resets" :back-to="backTo" />
     </div>

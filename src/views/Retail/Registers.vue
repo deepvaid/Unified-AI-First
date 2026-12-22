@@ -12,6 +12,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useRetailStore } from '@/stores/useRetail'
 import type { Register, RegisterStatus } from '@/stores/useRetail'
 import { formatAgo } from '@/composables/useRelativeTime'
@@ -101,6 +102,21 @@ function bulkForceResync() {
   store.forceResync(selectedRows.value)
   selectedRows.value = []
   showToast(`Resync sent to ${count} register${count === 1 ? '' : 's'}`)
+}
+
+// Deactivating a register takes it off the floor, so the row action confirms. The target is kept after
+// confirming so the dialog text does not blank while it animates out.
+const confirmDeactivateOpen = ref(false)
+const pendingDeactivate = ref<Register | null>(null)
+function askDeactivate(item: Register) {
+  pendingDeactivate.value = item
+  confirmDeactivateOpen.value = true
+}
+function doDeactivate() {
+  const item = pendingDeactivate.value
+  if (!item) return
+  store.deactivateRegisters([item.id])
+  showToast(`${item.name} deactivated`)
 }
 
 function bulkDeactivate() {
@@ -264,12 +280,19 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
             <MpMenuItem title="Reprint last receipt" icon="printer" @click="showToast(`Receipt sent to ${item.name}`)" />
             <v-divider class="my-1" />
             <!-- Severity aligned with the detail drawer's error-tonal Deactivate (GAPS §5 closed). -->
-            <MpMenuItem title="Deactivate" icon="power" danger @click="store.deactivateRegisters([item.id]); showToast(`${item.name} deactivated`)" />
+            <MpMenuItem title="Deactivate" icon="power" danger @click="askDeactivate(item)" />
           </MpRowActionsMenu>
         </template>
 
         <template #no-data>
-          <MpEmptyState icon="tablet-smartphone" title="No registers" description="Pair a device to get started." />
+          <MpEmptyState
+            icon="tablet-smartphone"
+            :title="search ? 'No registers match your search' : 'No registers'"
+            :description="search ? 'Try a different search term.' : 'Pair a device to get started.'"
+            :action-label="search ? 'Clear search' : undefined"
+            action-icon="x"
+            @action="search = ''"
+          />
         </template>
       </v-data-table>
     </v-card>
@@ -411,6 +434,15 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
         <v-btn color="primary" variant="flat" class="text-none" @click="savePair">Pair device</v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDeactivateOpen"
+      :title="`Deactivate ${pendingDeactivate?.name ?? 'this register'}?`"
+      message="The register stops taking sales until it is paired again. Open orders on it are not affected."
+      confirm-label="Deactivate"
+      danger
+      @confirm="doDeactivate"
+    />
   </div>
 </template>
 

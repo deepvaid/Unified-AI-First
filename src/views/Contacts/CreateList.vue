@@ -14,6 +14,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 
@@ -33,6 +34,8 @@ const editingId = computed(() => {
   return raw == null ? null : Number(raw)
 })
 const isEdit = computed(() => editingId.value != null)
+// An unknown list id used to open an empty editable form that reported 'List updated' on save.
+const notFound = computed(() => isEdit.value && !cdp.lists.some(l => l.id === editingId.value))
 
 // ── Form state ────────────────────────────────────────────────────────────────
 const name = ref('')
@@ -145,7 +148,17 @@ function save() {
 </script>
 
 <template>
-  <div class="mp-frame-fill d-flex flex-column">
+  <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
+    <MpErrorState
+      icon="list-x"
+      title="List not found"
+      description="This list may have been deleted, or the link is incorrect."
+      action-label="Back to Lists"
+      action-icon="arrow-left"
+      @action="router.push(backTo)"
+    />
+  </div>
+  <div v-else class="mp-frame-fill d-flex flex-column">
     <div class="px-8 pt-6 pb-4 bg-surface page-head">
       <MpPageHeader
         :title="isEdit ? 'Edit list' : 'New list'"

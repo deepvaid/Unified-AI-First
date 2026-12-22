@@ -83,6 +83,16 @@ function restore(c: Chatbot) { cb.restore(c.id) }
         <template #item.actions="{ item }">
           <v-btn variant="tonal" color="primary" size="small" class="text-none" prepend-icon="rotate-ccw" @click="restore(item)">Restore</v-btn>
         </template>
+        <template #no-data>
+          <MpEmptyState
+            icon="archive"
+            title="No archived chatbots match your search"
+            description="Try a different search term."
+            action-label="Clear search"
+            action-icon="x"
+            @action="search = ''"
+          />
+        </template>
       </v-data-table>
 
       <MpEmptyState

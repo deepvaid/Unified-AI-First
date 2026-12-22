@@ -79,6 +79,13 @@ const filterTypeQuickFilter = computed(() => ({
 }))
 const filterType = ref<string[]>([])
 
+const hasFilters = computed(() => Boolean(search.value) || filterPage.value !== 'all' || filterType.value.length > 0)
+function clearFilters() {
+  search.value = ''
+  filterPage.value = 'all'
+  filterType.value = []
+}
+
 const filteredEngines = computed(() => {
   let rows = store.engineList
   if (filterPage.value !== 'all') rows = rows.filter((e) => e.page === filterPage.value)
@@ -230,11 +237,11 @@ function onToggle(engine: RecommendationEngine) {
         <template #no-data>
           <MpEmptyState
             icon="sparkles"
-            :title="search ? 'No engines match your search' : 'No engines yet'"
-            :description="search ? 'Try a different keyword or clear filters.' : 'Create your first recommendation engine to start personalizing the storefront.'"
-            :action-label="!search ? 'New engine' : undefined"
-            action-icon="plus"
-            @action="openEngine('new')"
+            :title="hasFilters ? 'No engines match your filters' : 'No engines yet'"
+            :description="hasFilters ? 'Try a different keyword or clear your filters.' : 'Create your first recommendation engine to start personalizing the storefront.'"
+            :action-label="hasFilters ? 'Clear filters' : 'New engine'"
+            :action-icon="hasFilters ? 'x' : 'plus'"
+            @action="hasFilters ? clearFilters() : openEngine('new')"
           />
         </template>
       </v-data-table>

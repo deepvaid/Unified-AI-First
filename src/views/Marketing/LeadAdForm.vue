@@ -9,6 +9,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 
 /**
  * New / Edit Meta lead ad. Rebuilt from UAT `/social_leads/new` and
@@ -24,6 +25,8 @@ const accountId = computed(() => String(route.params.accountId))
 const editingId = computed(() => (route.params.id ? Number(route.params.id) : null))
 const isEdit = computed(() => editingId.value !== null)
 const record = computed(() => (editingId.value !== null ? store.getLeadAd(editingId.value) : undefined))
+// An unknown lead ad id used to open an empty editable form whose save silently did nothing.
+const notFound = computed(() => isEdit.value && !record.value)
 
 const listPath = computed(() => `/accounts/${accountId.value}/lead_ads`)
 
@@ -163,7 +166,17 @@ const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value
 </script>
 
 <template>
-  <div class="d-flex flex-column ga-5 la-form">
+  <div v-if="notFound" class="d-flex flex-column ga-5 la-form">
+    <MpErrorState
+      icon="megaphone"
+      title="Lead ad not found"
+      description="This lead ad may have been deleted, or the link is incorrect."
+      action-label="Back to Lead Ads"
+      action-icon="arrow-left"
+      @action="router.push(listPath)"
+    />
+  </div>
+  <div v-else class="d-flex flex-column ga-5 la-form">
     <MpPageHeader
       :title="isEdit ? 'Edit lead ad' : 'New lead ad'"
       :subtitle="isEdit
