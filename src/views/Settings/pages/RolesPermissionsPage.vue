@@ -270,7 +270,7 @@ function confirmDelete() {
                   :text="`Assigned to ${(item as RoleRow).usage} user${(item as RoleRow).usage === 1 ? '' : 's'} — reassign them first`"
                 >
                   <template #activator="{ props: tipProps }">
-                    <div v-bind="tipProps">
+                    <div v-bind="tipProps" role="none">
                       <MpMenuItem
                         icon="trash-2"
                         title="Delete"

@@ -1055,6 +1055,14 @@ function confirmClearAll() {
   pushToast({ title: 'All conversations deleted' })
 }
 
+// The docked copilot is a panel with a Close button; Escape closes it too. The history panel is a dialog of
+// its own that handles Escape itself, and IME composition uses Escape to cancel — leave both alone.
+function onPanelKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+  if (props.headerless || historyOpen.value) return
+  emit('close')
+}
+
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
   if (event.isComposing || event.keyCode === 229) return
@@ -1066,7 +1074,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="dv-panel">
+  <div class="dv-panel" @keydown="onPanelKeydown">
     <!-- ═══ HEADER ═══ -->
     <header v-if="!headerless" class="dv-panel__header">
       <DvOrbitOrb class="dv-panel__avatar" :size="32" :speed="isTyping ? 1.6 : 1" />

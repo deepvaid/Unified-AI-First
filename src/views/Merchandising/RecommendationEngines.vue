@@ -27,8 +27,11 @@ const toast = useToast()
 const search = ref('')
 
 // Channel-scoped editor route — this view only mounts inside the merchandising shell.
+function engineLocation(id: string) {
+  return links.to('MerchandisingChannelEngineEdit', { engineId: id })
+}
 function openEngine(id: string) {
-  router.push(links.to('MerchandisingChannelEngineEdit', { engineId: id }))
+  router.push(engineLocation(id))
 }
 
 const confirmDelete = ref<RecommendationEngine | null>(null)
@@ -189,7 +192,7 @@ function onToggle(engine: RecommendationEngine) {
 
         <template #item.name="{ item }">
           <div class="d-flex flex-column">
-            <span class="font-weight-medium text-body-2">{{ item.name }}</span>
+            <router-link :to="engineLocation(item.id)" class="mp-link text-body-2">{{ item.name }}</router-link>
             <span class="text-caption text-medium-emphasis">ID: {{ item.id }}</span>
           </div>
         </template>

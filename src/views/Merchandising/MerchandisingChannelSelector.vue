@@ -46,8 +46,11 @@ const headers = [
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
+function channelLocation(channel: SalesChannel) {
+  return { name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: channel.id } }
+}
 function openChannel(channel: SalesChannel) {
-  router.push({ name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: channel.id } })
+  router.push(channelLocation(channel))
 }
 </script>
 
@@ -95,7 +98,8 @@ function openChannel(channel: SalesChannel) {
               <v-icon size="18">{{ item.provider === 'shopify' ? 'shopping-bag' : 'globe' }}</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <div class="text-body-2 font-weight-bold text-primary text-truncate">{{ item.name }}</div>
+              <!-- The row also opens on click; the link is its keyboard- and AT-operable form. -->
+              <router-link :to="channelLocation(item)" class="mp-link d-block text-body-2 font-weight-bold text-truncate" @click.stop>{{ item.name }}</router-link>
               <div class="text-caption text-medium-emphasis text-truncate">{{ providerLabel(item) }}</div>
             </div>
           </div>

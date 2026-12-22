@@ -228,7 +228,7 @@ function doBulkDelete() {
         </template>
         <template #item.title="{ item }">
           <div class="py-1">
-            <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
+            <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2">{{ item.title }}</router-link>
             <div class="text-caption text-medium-emphasis">
               {{ item.parent }}<template v-if="!isVisible('store') && storeName(item)"> · {{ storeName(item) }}</template><template v-if="ruleSummary(item)"> · {{ ruleSummary(item) }}</template>
             </div>

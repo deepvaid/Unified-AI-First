@@ -5,7 +5,7 @@
 
 import type { SubscriptionKey } from '../stores/useAccounts.ts'
 
-export interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms'; /** A count beside the title: what waits on the merchant there. */ badge?: string }
+export interface NavItem { title: string; route: string; external?: boolean; requires?: SubscriptionKey | SubscriptionKey[]; plgLock?: 'sms'; /** A count beside the title: what waits on the merchant there. */ badge?: string; /** Pages that belong to this item but have no menu entry of their own: a legacy address, a hub's own pages. The item's module is marked on them too. */ alsoActive?: string[] }
 /** A cluster of a group's pages. With a title it has a heading; without one it is only set apart by a divider. */
 export interface NavSubGroup { title?: string; isSubGroup: true; items: NavItem[] }
 export interface NavGroup {
@@ -145,7 +145,7 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
           title: 'Promotions',
           isSubGroup: true,
           items: [
-            { title: 'Promotions', route: `/commerce/${accountId}/promotions` },
+            { title: 'Promotions', route: `/commerce/${accountId}/promotions`, alsoActive: [`/commerce/${accountId}/coupons`] },
             { title: 'Custom Gift Cards', route: `/commerce/${accountId}/custom_gift_cards` },
             { title: 'Purchasable Gift Cards', route: `/commerce/${accountId}/purchasable_gift_cards` },
           ],
@@ -200,7 +200,14 @@ export function buildNavGroups(accountId: string, pendingApplications: number): 
             { title: 'Data Journeys', route: `/accounts/${accountId}/data_journeys` },
           ],
         },
-        { title: 'Content', route: `/accounts/${accountId}/content` },
+        {
+          title: 'Content',
+          route: `/accounts/${accountId}/content`,
+          alsoActive: [
+            'contents', 'dynamic_contents', 'folders', 'footers', 'image_groups', 'content_feeds',
+            'coupon_banks', 'preference_pages', 'live_content_images', 'archive', 'content_templates',
+          ].map((page) => `/accounts/${accountId}/${page}`),
+        },
       ],
     },
     {

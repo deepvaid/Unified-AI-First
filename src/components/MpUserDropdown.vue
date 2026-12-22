@@ -149,6 +149,7 @@ function openStub(label: string) {
         v-bind="props"
         type="button"
         aria-label="Open user menu"
+        aria-haspopup="dialog"
         class="user-pill"
       >
         <v-avatar size="26" class="user-pill__avatar">

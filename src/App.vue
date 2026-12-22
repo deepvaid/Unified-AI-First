@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
@@ -207,6 +207,19 @@ const copilotVisible = computed({
   set: (value: boolean) => {
     copilot.isOpen = value
   },
+})
+// The drawer goes `inert` when it closes, which drops focus to <body>. Remember what had focus when it
+// opened (the AI Assistant pill, an 'Ask Da Vinci' button …) and hand focus back when it closes.
+let copilotOpener: HTMLElement | null = null
+watch(copilotVisible, async (open) => {
+  if (open) {
+    const active = document.activeElement
+    copilotOpener = active instanceof HTMLElement && active !== document.body ? active : null
+    return
+  }
+  await nextTick()
+  if (copilotOpener?.isConnected) copilotOpener.focus()
+  copilotOpener = null
 })
 // Rounded content frame — resolvedFrame already folds in the shell's default.
 const showFrame = computed(() => resolvedFrame.value && !isFullPage.value && !isFlush.value)

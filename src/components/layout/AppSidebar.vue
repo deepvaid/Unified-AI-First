@@ -10,6 +10,7 @@ import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { Crown } from 'lucide-vue-next'
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useMobileNav } from '@/composables/useMobileNav'
+import { useFocusTrap } from '@/composables/useFocusTrap'
 import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tokens/generated/tokens'
 
 // P4-7. VNavigationDrawer takes numeric widths, so the shell can't read a CSS
@@ -291,14 +292,14 @@ function routeMatches(target: string): boolean {
 }
 
 function collectGroupRoutes(group: NavGroup): string[] {
+  // A nav href may carry a query (`?tab=web_store`); route.path never does, so match on the bare path.
+  const bare = (href: string) => href.split('?')[0]!
   const routes: string[] = []
-  if (group.singleRoute) routes.push(group.singleRoute)
+  if (group.singleRoute) routes.push(bare(group.singleRoute))
+  const addItem = (item: NavItem) => routes.push(bare(item.route), ...(item.alsoActive ?? []))
   for (const item of group.items) {
-    if (isSubGroup(item)) {
-      for (const sub of item.items) routes.push(sub.route)
-    } else if ('route' in item) {
-      routes.push(item.route)
-    }
+    if (isSubGroup(item)) item.items.forEach(addItem)
+    else if ('route' in item) addItem(item)
   }
   return routes
 }
@@ -362,8 +363,45 @@ function onSidebarHotkey(event: KeyboardEvent) {
   toggleSidebarRail()
 }
 
-onMounted(() => window.addEventListener('keydown', onSidebarHotkey))
-onUnmounted(() => window.removeEventListener('keydown', onSidebarHotkey))
+// The click-opened flyout is a popover: Escape and a click away from both it and the sidebar dismiss it.
+// A click inside the sidebar is left to the rows — a parent row toggles its own flyout, and closing here first
+// would only let that click reopen it.
+function onFlyoutEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape' && flyoutOpen.value) closeFlyout()
+}
+function onFlyoutOutsidePointer(event: PointerEvent) {
+  if (!flyoutOpen.value) return
+  const target = event.target as Node
+  if (drawerEl.value?.contains(target) || document.querySelector('.sidebar-expanded-flyout')?.contains(target)) return
+  closeFlyout()
+}
+
+// The temporary (<960px) drawer is modal: focus moves in on open and back to the hamburger on close, Tab
+// stays inside, Escape closes it. Inert on the permanent desktop drawer.
+// Looked up by id: VNavigationDrawer renders a fragment (nav + scrim), so its component `$el` is not the <nav>.
+const drawerEl = ref<HTMLElement | null>(null)
+const { onKeydown: onDrawerKeydown } = useFocusTrap(drawerEl, () => mobileNavOpen.value, {
+  enabled: () => props.temporary,
+  // Escape peels one layer: an open flyout first, then the drawer.
+  onEscape: () => {
+    if (flyoutOpen.value) closeFlyout()
+    else mobileNavOpen.value = false
+  },
+})
+// Closing the drawer (scrim, Escape, hamburger) must not strand a flyout that was opened from it.
+watch(mobileNavOpen, (open) => { if (!open) closeFlyout() })
+
+onMounted(() => {
+  drawerEl.value = document.getElementById('app-sidebar')
+  window.addEventListener('keydown', onSidebarHotkey)
+  window.addEventListener('keydown', onFlyoutEscape)
+  window.addEventListener('pointerdown', onFlyoutOutsidePointer)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onSidebarHotkey)
+  window.removeEventListener('keydown', onFlyoutEscape)
+  window.removeEventListener('pointerdown', onFlyoutOutsidePointer)
+})
 
 function updateFlyoutTop(event: Event) {
   const target = event.currentTarget as HTMLElement | null
@@ -424,7 +462,9 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 
 <template>
   <v-navigation-drawer
+    id="app-sidebar"
     v-model="drawerModel"
+    :tabindex="props.temporary ? -1 : undefined"
     :rail="effectiveRail"
     :rail-width="RAIL_WIDTH"
     :width="SIDEBAR_WIDTH"
@@ -433,6 +473,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
     :mobile-breakpoint="1024"
     class="mp-sidebar"
     aria-label="Main navigation"
+    @keydown="onDrawerKeydown"
   >
     <!-- Brand + anchored toggle -->
     <div class="sidebar-header" :class="{ 'sidebar-header--rail': effectiveRail }">
@@ -669,6 +710,9 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               role="button"
               :aria-label="group.title"
               rounded="lg"
+              :active="isModuleActive(group)"
+              active-class="active-nav-item"
+              :aria-current="isModuleActive(group) ? 'true' : undefined"
               class="sidebar-text mb-1"
               :class="{ 'rail-icon-hovered': railOpenGroup === keyOf(group) }"
               @keydown.tab.exact="onRailIconTab($event, group)"
