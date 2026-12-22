@@ -8,6 +8,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import SmsPhonePreview from '@/components/marketing/SmsPhonePreview.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
@@ -151,6 +152,10 @@ function finalizeCampaign() {
   router.push(backTo.value)
 }
 
+// An unknown campaign id used to open an empty 'New SMS Campaign' wizard whose save created a new one.
+const requestedId = computed(() => route.query.id ?? route.params.id)
+const notFound = computed(() => !!requestedId.value && !store.getSmsCampaign(Number(requestedId.value)))
+
 // ── Edit hydration ────────────────────────────────────────────────────────────
 onMounted(() => {
   const idParam = route.query.id ?? route.params.id
@@ -174,7 +179,18 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
 </script>
 
 <template>
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="message-square-x"
+      title="SMS campaign not found"
+      description="This campaign may have been deleted, or the link is incorrect."
+      action-label="Back to SMS Campaigns"
+      action-icon="arrow-left"
+      @action="router.push(backTo)"
+    />
+  </div>
   <MpWizardShell
+    v-else
     :title="hasSmsAccess ? pageTitle : 'New SMS Campaign'"
     :steps="hasSmsAccess ? stepTitles : undefined"
     :current="hasSmsAccess ? step : undefined"

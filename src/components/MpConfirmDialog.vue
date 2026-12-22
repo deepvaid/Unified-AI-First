@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { ref, watchEffect } from 'vue'
 import MpDialog from './MpDialog.vue'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: boolean
   title: string
   message: string
@@ -26,6 +27,14 @@ const emit = defineEmits<{
   confirm: []
 }>()
 
+// Hosts bind the copy to state they reset on confirm (`pendingDelete = null`), which rewrote the text to
+// “undefined” or blank while the dialog was still animating out. The copy shown follows the props only
+// while the dialog is open, so it holds steady through the leave transition.
+const shown = ref({ title: props.title, message: props.message, consequences: props.consequences })
+watchEffect(() => {
+  if (props.modelValue) shown.value = { title: props.title, message: props.message, consequences: props.consequences }
+})
+
 function confirm() {
   emit('confirm')
   emit('update:modelValue', false)
@@ -40,14 +49,14 @@ function confirm() {
   <MpDialog
     :model-value="modelValue"
     size="sm"
-    :title="title"
+    :title="shown.title"
     :icon="danger ? 'triangle-alert' : undefined"
     :tone="danger ? 'error' : 'neutral'"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <p class="mp-confirm__message">{{ message }}</p>
-    <ul v-if="consequences?.length" class="mp-confirm__consequences">
-      <li v-for="(consequence, index) in consequences" :key="index">{{ consequence }}</li>
+    <p class="mp-confirm__message">{{ shown.message }}</p>
+    <ul v-if="shown.consequences?.length" class="mp-confirm__consequences">
+      <li v-for="(consequence, index) in shown.consequences" :key="index">{{ consequence }}</li>
     </ul>
 
     <template #footer>

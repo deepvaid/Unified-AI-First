@@ -39,7 +39,12 @@ function onToggle(item: FieldTransformation) {
   store.toggleFieldStatus(item.id)
 }
 
-const filteredRules = computed(() => store.fieldList)
+// Searched here, not through the table's `search`, so the toolbar's record count follows it.
+const filteredRules = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  if (!term) return store.fieldList
+  return store.fieldList.filter((r) => [r.name, r.inputField, r.outputField ?? ''].some((v) => v.toLowerCase().includes(term)))
+})
 
 function duplicate(item: FieldTransformation) {
   const copy = store.duplicateField(item.id)
@@ -149,7 +154,6 @@ function doDelete() {
       <v-data-table
         :headers="headers"
         :items="filteredRules"
-        :search="search"
         item-value="id"
         hover
         density="comfortable"
@@ -228,11 +232,11 @@ function doDelete() {
         <template #no-data>
           <MpEmptyState
             icon="wand-sparkles"
-            title="No field transformation rules yet"
-            description="Add a rule to normalize, rename, or translate product fields before they enter the search index."
-            action-label="Create new rule"
-            action-icon="plus"
-            @action="toast.info('Creating a rule is not available yet.')"
+            :title="search ? 'No rules match your search' : 'No field transformation rules yet'"
+            :description="search ? 'Try a different search term.' : 'Add a rule to normalize, rename, or translate product fields before they enter the search index.'"
+            :action-label="search ? 'Clear search' : 'Create new rule'"
+            :action-icon="search ? 'x' : 'plus'"
+            @action="search ? (search = '') : toast.info('Creating a rule is not available yet.')"
           />
         </template>
       </v-data-table>

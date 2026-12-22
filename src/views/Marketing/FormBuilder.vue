@@ -10,6 +10,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
@@ -26,6 +27,8 @@ const formsStore = useFormsStore()
 
 // Edit hydration: /acquisition/forms/create?formId=123 (query param — see final report re: path param)
 const editId = computed(() => (route.query.formId ? Number(route.query.formId) : null))
+// An unknown form id used to open an empty form headed 'Edit form' whose save created a new record.
+const notFound = computed(() => editId.value !== null && !formsStore.forms.some(x => x.id === editId.value))
 const persistedId = ref<number | null>(null)
 const isEditing = computed(() => editId.value !== null)
 
@@ -337,7 +340,18 @@ function publishForm() {
 </script>
 
 <template>
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="file-x"
+      title="Form not found"
+      description="This form may have been deleted, or the link is incorrect."
+      action-label="Back to Forms"
+      action-icon="arrow-left"
+      @action="router.push(backRoute())"
+    />
+  </div>
   <MpBuilderShell
+    v-else
     :title="formName || 'New Acquisition Form'"
     :subtitle="`Step ${step} of ${totalSteps} — ${stepTitles[step - 1]}`"
     back-label="Back to Forms"

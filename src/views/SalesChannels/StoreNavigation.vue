@@ -180,11 +180,11 @@ const deleteMessage = computed(() => {
         <template v-slot:no-data>
           <MpEmptyState
             icon="list-tree"
-            title="No menus yet"
-            description="Create a menu to control the links shoppers see in your storefront header and footer."
-            action-label="Add menu"
-            action-icon="plus"
-            @action="router.push({ name: 'StoreNavigationMenuCreate', params: { accountId, channelId } })"
+            :title="search ? 'No menus match your search' : 'No menus yet'"
+            :description="search ? 'Try a different search term.' : 'Create a menu to control the links shoppers see in your storefront header and footer.'"
+            :action-label="search ? 'Clear search' : 'Add menu'"
+            :action-icon="search ? 'x' : 'plus'"
+            @action="search ? (search = '') : router.push({ name: 'StoreNavigationMenuCreate', params: { accountId, channelId } })"
           />
         </template>
       </v-data-table>

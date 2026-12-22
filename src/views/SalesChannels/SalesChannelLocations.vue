@@ -250,11 +250,11 @@ function linkLocation() {
           <template #no-data>
             <MpEmptyState
               icon="map-pin"
-              title="No locations linked"
-              description="Link a physical location before assigning registers to this Offline Store channel."
-              action-label="Link location"
-              action-icon="plus"
-              @action="openAddLocation"
+              :title="search ? 'No locations match your search' : 'No locations linked'"
+              :description="search ? 'Try a different search term.' : 'Link a physical location before assigning registers to this Offline Store channel.'"
+              :action-label="search ? 'Clear search' : 'Link location'"
+              :action-icon="search ? 'x' : 'plus'"
+              @action="search ? (search = '') : openAddLocation()"
             />
           </template>
         </v-data-table>

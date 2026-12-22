@@ -138,6 +138,16 @@ function confirmDelete() {
             </MpRowActionsMenu>
           </div>
         </template>
+        <template #no-data>
+          <MpEmptyState
+            icon="message-circle"
+            title="No SMS campaigns match your search"
+            description="Try a different search term."
+            action-label="Clear search"
+            action-icon="x"
+            @action="search = ''"
+          />
+        </template>
       </v-data-table>
 
       <MpEmptyState

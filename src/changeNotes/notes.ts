@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'not-found-and-no-matches',
+    date: '2026-12-22',
+    title: 'Pages say when nothing was found',
+    body: 'Opening a draft order, promotion, list, lead ad, form, SMS or transactional message, product or chatbot that no longer exists says so and links back, instead of showing an empty form. Ten lists tell a search with no matches from a list that is still empty, and offer to clear the search. Deleting a redirect or several synonyms, and deactivating a register, ask first.',
+    area: 'Platform',
+  },
+  {
     id: 'forms-say-what-is-missing',
     date: '2026-12-22',
     title: 'Forms say what is missing instead of saving it',

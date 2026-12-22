@@ -18,6 +18,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const route = useRoute()
@@ -48,6 +49,8 @@ const editingId = computed(() => {
   return value ? Number(value) : null
 })
 const isEdit = computed(() => editingId.value !== null)
+// An unknown promotion id used to open an empty editable form that reported 'updated' on save.
+const notFound = computed(() => isEdit.value && !store.promotions.some(p => p.id === editingId.value))
 
 // ── Form state ──────────────────────────────────────────────────────────
 const title = ref('')
@@ -175,7 +178,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mp-frame-fill d-flex flex-column">
+  <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
+    <MpErrorState
+      icon="tag"
+      title="Promotion not found"
+      description="This promotion may have been removed, or the link is incorrect."
+      action-label="Back to Promotions"
+      action-icon="arrow-left"
+      @action="router.push(promotionsRoute)"
+    />
+  </div>
+  <div v-else class="mp-frame-fill d-flex flex-column">
     <!-- Header -->
     <div class="px-8 pt-6 pb-4 bg-surface cp-border-b">
       <MpPageHeader

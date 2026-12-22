@@ -216,7 +216,14 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         </template>
 
         <template #no-data>
-          <MpEmptyState icon="users" title="No staff" description="Add your first staff member to enable POS access." />
+          <MpEmptyState
+            icon="users"
+            :title="search ? 'No staff match your search' : 'No staff'"
+            :description="search ? 'Try a different search term.' : 'Add your first staff member to enable POS access.'"
+            :action-label="search ? 'Clear search' : undefined"
+            action-icon="x"
+            @action="search = ''"
+          />
         </template>
       </v-data-table>
     </v-card>

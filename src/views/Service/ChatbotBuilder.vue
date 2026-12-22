@@ -24,6 +24,7 @@ import MpOptionCard from '@/components/MpOptionCard.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import ChatbotSiteCrawl from '@/components/chatbot/ChatbotSiteCrawl.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
@@ -39,7 +40,10 @@ const salesChannels = useSalesChannelsStore()
 const theme = useTheme()
 const toast = useToast()
 const chatbot = computed(() => cb.getById(id.value))
-const cfg = computed(() => chatbot.value!.config)
+// An unknown chatbot id renders the not-found state in the template. `cfg` is undefined then, and the
+// template only reads it behind `chatbot && cfg`: it used to dereference an undefined chatbot (an uncaught
+// TypeError) before the redirect could run.
+const cfg = computed(() => chatbot.value?.config as NonNullable<typeof chatbot.value>['config'])
 
 // Static UI config (not reactive state)
 const storeTypes = ['Fashion & Apparel', 'Electronics', 'Home & Living', 'Health & Beauty', 'Food & Beverage', 'Other']
@@ -150,10 +154,7 @@ function discardChanges() {
 }
 
 onMounted(() => {
-  if (!chatbot.value) {
-    router.replace(links.list(accountId.value))
-    return
-  }
+  if (!chatbot.value) return
   // Deep link: honor ?section=<key> when it is a valid, unlocked section.
   const q = route.query.section
   const key = typeof q === 'string' ? q : undefined
@@ -1021,6 +1022,16 @@ function restartPreview() {
         @confirm="discardChanges"
       />
   </MpBuilderShell>
+  <div v-else class="pa-10">
+    <MpErrorState
+      icon="bot"
+      title="Chatbot not found"
+      description="This chatbot may have been deleted, or the link is incorrect."
+      action-label="Back to Chatbots"
+      action-icon="arrow-left"
+      @action="goBack"
+    />
+  </div>
 </template>
 
 <style scoped>

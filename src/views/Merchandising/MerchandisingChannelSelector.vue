@@ -139,11 +139,11 @@ function openChannel(channel: SalesChannel) {
         <template v-slot:no-data>
           <MpEmptyState
             icon="globe"
-            title="No online sales channels"
-            description="Create or connect an online sales channel before opening Merchandising."
-            action-label="View sales channels"
-            action-icon="store"
-            @action="router.push({ name: 'SalesChannels', params: { accountId } })"
+            :title="search ? 'No sales channels match your search' : 'No online sales channels'"
+            :description="search ? 'Try a different search term.' : 'Create or connect an online sales channel before opening Merchandising.'"
+            :action-label="search ? 'Clear search' : 'View sales channels'"
+            :action-icon="search ? 'x' : 'store'"
+            @action="search ? (search = '') : router.push({ name: 'SalesChannels', params: { accountId } })"
           />
         </template>
       </v-data-table>

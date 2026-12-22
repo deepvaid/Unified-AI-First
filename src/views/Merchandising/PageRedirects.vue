@@ -85,8 +85,18 @@ function createRedirect() {
   resetDraft()
 }
 
-function deleteRow(id: string) {
-  store.deleteRedirect(id)
+// Delete confirms like Rules, Pinning and Synonyms. The target is kept after confirming so the dialog
+// text does not blank while it animates out.
+const confirmDeleteOpen = ref(false)
+const pendingDelete = ref<PageRedirect | null>(null)
+function askDelete(item: PageRedirect) {
+  pendingDelete.value = item
+  confirmDeleteOpen.value = true
+}
+
+function deleteRow() {
+  if (!pendingDelete.value) return
+  store.deleteRedirect(pendingDelete.value.id)
   toast.info('Page redirect deleted')
 }
 
@@ -276,7 +286,7 @@ function submitEdit() {
             <MpMenuItem icon="pencil" title="Edit" @click="openEdit(item)" />
             <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
             <v-divider class="my-1" />
-            <MpMenuItem icon="trash-2" title="Delete" danger @click="deleteRow(item.id)" />
+            <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
           </MpRowActionsMenu>
         </template>
 
@@ -346,6 +356,15 @@ function submitEdit() {
       message="You have unsaved changes. Closing now will discard them."
       confirm-label="Discard changes"
       @confirm="discardEdit"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmDeleteOpen"
+      title="Delete page redirect?"
+      :message="`Searches for ${pendingDelete?.queries.join(', ') ?? 'these queries'} will no longer redirect shoppers. This cannot be undone.`"
+      confirm-label="Delete"
+      danger
+      @confirm="deleteRow"
     />
 
   </div>

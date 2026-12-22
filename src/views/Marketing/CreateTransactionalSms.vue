@@ -5,6 +5,7 @@ import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import SmsPhonePreview from '@/components/marketing/SmsPhonePreview.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
@@ -112,6 +113,9 @@ function save() {
   setTimeout(() => router.push(backTo.value), 700)
 }
 
+// An unknown flow id used to open an empty 'New Transactional SMS' wizard.
+const notFound = computed(() => !!route.query.id && !store.getTransactionalSms(Number(route.query.id)))
+
 onMounted(() => {
   const idParam = route.query.id
   if (!idParam) return
@@ -130,7 +134,18 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional SMS
 </script>
 
 <template>
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="message-square-x"
+      title="Transactional SMS not found"
+      description="This flow may have been deleted, or the link is incorrect."
+      action-label="Back to Transactional SMS"
+      action-icon="arrow-left"
+      @action="router.push(backTo)"
+    />
+  </div>
   <MpWizardShell
+    v-else
     :title="pageTitle"
     :steps="STEPS"
     :current="step"

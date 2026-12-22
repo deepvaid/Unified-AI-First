@@ -578,7 +578,7 @@ function restore(template: FeedTemplate) {
               <MpEmptyState
                 icon="layout-grid"
                 :title="templateScope === 'archived' ? 'No archived templates' : templateSearch ? 'No templates match your search' : 'No feed templates yet'"
-                :description="templateScope === 'archived' ? 'Templates you archive are kept here and can be restored.' : 'A template lays out how recommended products render inside an email.'"
+                :description="templateScope === 'archived' ? 'Templates you archive are kept here and can be restored.' : templateSearch ? 'Try a different search term.' : 'A template lays out how recommended products render inside an email.'"
                 :action-label="templateScope === 'archived' || templateSearch ? undefined : 'New feed template'"
                 :action-icon="templateScope === 'archived' || templateSearch ? undefined : 'plus'"
                 @action="openCreateTemplate"

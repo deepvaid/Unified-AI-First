@@ -18,6 +18,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
 import SwatchHexField from '@/components/products/SwatchHexField.vue'
@@ -80,6 +81,8 @@ const editingId = computed(() => {
   return value ? Number(value) : null
 })
 const isEdit = computed(() => editingId.value !== null)
+// An unknown product id used to open a blank 'Edit Product' wizard.
+const notFound = computed(() => isEdit.value && !store.products.some(p => p.id === editingId.value))
 
 const steps = ['Details', 'Organise', 'Variants']
 const { step, maxStep, goTo: goStep, next, prev: prevStep, unlockAll } = useWizardSteps(steps.length, {
@@ -590,7 +593,18 @@ onMounted(() => {
 </script>
 
 <template>
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="package-x"
+      title="Product not found"
+      description="This product may have been deleted, or the link is incorrect."
+      action-label="Back to Products"
+      action-icon="arrow-left"
+      @action="router.push(productsRoute)"
+    />
+  </div>
   <MpWizardShell
+    v-else
     :title="isEdit ? 'Edit Product' : 'New Product'"
     :steps="steps"
     :current="step"
