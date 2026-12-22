@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'opens-without-site-storage',
+    date: '2026-12-22',
+    title: 'The app opens when a browser blocks site storage',
+    body: 'Someone whose browser blocks cookies and site data, or has run out of room for them, saw a blank page at every address. The app opens for them now; it just can’t remember their choices, such as dark mode, on the next visit.',
+    area: 'Platform',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
