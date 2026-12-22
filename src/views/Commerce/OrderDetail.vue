@@ -32,6 +32,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, shownFulfillment } from '@/commerce/fulfillment'
 import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
+import { calendarDay } from '@/utils/displayDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -44,8 +45,6 @@ const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.val
 const order = computed(() => store.getOrderById(Number(route.params.orderId)))
 const ordersListRoute = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value } }))
 
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatDate = (d?: string | null) => d ? dateFmt.format(new Date(d)) : '—'
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -276,7 +275,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
-          <span class="text-caption text-medium-emphasis">Placed {{ formatDate(order.date) }} · {{ order.salesChannel }}</span>
+          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ order.salesChannel }}</span>
         </div>
       </template>
     </MpPageHeader>
@@ -434,7 +433,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Captured</dt>
-              <dd>{{ formatDate(order.paymentCapturedAt) }}</dd>
+              <dd>{{ calendarDay(order.paymentCapturedAt) }}</dd>
             </div>
             <div>
               <dt>Amount</dt>
@@ -554,7 +553,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <div class="min-width-0">
                 <div class="od-event__head">
                   <span class="od-event__title">{{ entry.text }}</span>
-                  <span class="od-event__time mp-money">{{ formatDate(entry.date) }}</span>
+                  <span class="od-event__time mp-money">{{ calendarDay(entry.date) }}</span>
                 </div>
                 <div v-if="entry.kind === 'note'" class="od-event__meta">Internal note</div>
               </div>

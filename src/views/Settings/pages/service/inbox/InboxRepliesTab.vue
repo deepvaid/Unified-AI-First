@@ -8,7 +8,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpRichTextArea from '@/components/MpRichTextArea.vue'
 import { useToast } from '@/composables/useToast'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
-import { TEMPLATE_TAG_GROUPS, fillTags, verifiedEmails, type Inbox } from '@/service/model'
+import { TEMPLATE_TAG_GROUPS, fillHtmlTags, verifiedEmails, type Inbox } from '@/service/model'
 
 const props = defineProps<{ inbox: Inbox }>()
 const emit = defineEmits<{ dirty: [dirty: boolean] }>()
@@ -59,10 +59,10 @@ const SAMPLE = {
 const previewAgent = computed(() => settings.agents[0])
 const ackPreview = computed(() => {
   const tpl = draft.ackTemplate ? settings.findTemplate(draft.ackTemplate) : undefined
-  return tpl ? fillTags(tpl.body, SAMPLE) : ''
+  return tpl ? fillHtmlTags(tpl.body, SAMPLE) : ''
 })
 const signaturePreview = computed(() =>
-  fillTags(draft.signature, {
+  fillHtmlTags(draft.signature, {
     AGENT_NAME: previewAgent.value?.name ?? 'Agent name',
     AGENT_JOB_TITLE: previewAgent.value?.jobTitle ?? 'Job title',
   }),

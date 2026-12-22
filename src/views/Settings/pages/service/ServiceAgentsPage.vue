@@ -15,7 +15,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useToast } from '@/composables/useToast'
 import { DEFAULT_SIGNATURE, useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore } from '@/stores/useTickets'
-import { fillTags, isDuplicateName, type ServiceAgent } from '@/service/model'
+import { fillHtmlTags, isDuplicateName, type ServiceAgent } from '@/service/model'
 
 // Agents come from Users — this page only edits their service profile, so there
 // is no create or delete here.
@@ -115,13 +115,11 @@ function requestClose() {
 }
 
 // The seeded signature is trusted HTML; what the agent types is escaped before it goes in.
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, ch => ESCAPES[ch] ?? ch)
 
 const signaturePreview = computed(() =>
-  fillTags(DEFAULT_SIGNATURE, {
-    AGENT_NAME: escapeHtml(form.value.name.trim()),
-    AGENT_JOB_TITLE: escapeHtml(form.value.jobTitle.trim()),
+  fillHtmlTags(DEFAULT_SIGNATURE, {
+    AGENT_NAME: form.value.name.trim(),
+    AGENT_JOB_TITLE: form.value.jobTitle.trim(),
   }),
 )
 </script>

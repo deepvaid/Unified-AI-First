@@ -23,6 +23,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
+import { calendarDay } from '@/utils/displayDate'
+import { parseLocalDateKey } from '@/utils/localDate'
 
 const router = useRouter()
 const route = useRoute()
@@ -211,7 +213,7 @@ const filteredContacts = computed(() => {
       if (filters.value.score.startsWith('0') && s >= 50) return false
     }
     if (filters.value.activity && c.lastActive) {
-      const lastActive = new Date(c.lastActive).getTime()
+      const lastActive = parseLocalDateKey(c.lastActive).getTime()
       const now = Date.now()
       const days = (now - lastActive) / 86400000
       if (filters.value.activity === 'Last 7 days' && days > 7) return false
@@ -254,8 +256,6 @@ const hiddenColumns = ref<string[]>([])
 const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
 
 const scoreColor = (s: number) => s >= 80 ? 'success' : s >= 50 ? 'warning' : 'error'
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatDate = (d?: string) => d ? dateFmt.format(new Date(d)) : '—'
 
 function selectAll() {
   selected.value = filteredContacts.value.map(c => c.id)
@@ -454,7 +454,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         </template>
 
         <template v-slot:item.lastActive="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ formatDate((item as any).lastActive) }}</span>
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ calendarDay((item as any).lastActive) }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">

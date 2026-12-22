@@ -21,6 +21,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
 import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
 import type { OrderKind } from '@/subscriptions/orders'
+import { calendarDay } from '@/utils/displayDate'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -111,8 +112,6 @@ const { visibleHeaders: webHeaders } = useResponsiveTableHeaders(headers, hidden
 const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
 const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
 
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatDate = (d?: string) => d ? dateFmt.format(new Date(d)) : '—'
 
 // Quiet dot+label treatment for secondary statuses (order status keeps the chip)
 const fulfillmentDots: Record<string, string> = {
@@ -413,7 +412,7 @@ function exportOrders() {
 
         <!-- Date — muted, humane, single line -->
         <template v-slot:item.date="{ item }">
-          <span class="text-medium-emphasis text-body-2 text-no-wrap">{{ formatDate(item.date) }}</span>
+          <span class="text-medium-emphasis text-body-2 text-no-wrap">{{ calendarDay(item.date) }}</span>
         </template>
 
         <!-- Customer — ink-strong name; email lives in the expanded row -->
