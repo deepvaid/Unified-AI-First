@@ -18,6 +18,7 @@ import '../src/styles/app-styles'
 import './preview.css'
 
 import { maropostDark, maropostDefaults, maropostLight } from '../src/plugins/maropostTheme'
+import { installMenuEnterKey } from '../src/plugins/menuEnterKey'
 import { useAppTheme } from '../src/composables/useAppTheme'
 
 const vuetify = createVuetify({
@@ -83,6 +84,7 @@ type AccentKey = 'cyan' | 'blue' | 'gray' | 'purple'
 type CanvasMode = 'padded' | 'full'
 
 // ── Register plugins globally for all stories ──────────────────────────────
+installMenuEnterKey()
 setup((app) => {
   app.use(vuetify)
   app.use(createPinia())
