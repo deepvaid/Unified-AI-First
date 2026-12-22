@@ -12,6 +12,7 @@ dist
 dist-ssr
 dist-storybook
 dist-storybook-smoke
+dist-sweep
 storybook-static
 *.local
 .env
@@ -44,6 +45,8 @@ output/playwright/
 # LiquidSky comparison (npm run qa:compare) — findings about the build stay off the public repo
 output/qa-compare/
 output/demo-sweep/
+output/demo-details/
+output/bug-hunt/
 .playwright-cli/
 
 # BKM report infographics and Confluence body (scripts/bkm-report) — rebuildable
