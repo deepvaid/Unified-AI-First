@@ -27,13 +27,13 @@ export const useTradeReplay = defineStore('tradeReplay', () => {
     const date = localDateKey(Date.now())
     const sample = torqlineTradeApplications(date, stage)
     if (stage === 'apply' || stage === 'validation' || stage === 'verify') draft.value = torqlineTradeApplications(date, 'pending')[0]
-    else if (stage === 'pending' || stage === 'reply' || stage === 'approval' || stage === 'rejected') {
+    else if (stage === 'pending' || stage === 'approval' || stage === 'rejected') {
       email.value = sample.find(a => a.number === (stage === 'rejected' ? 4005 : 4004))!.applicant.email
     }
     const previous = apps.value
     apps.value = sample.map(item => {
       const prior = previous?.find(a => a.id === item.id)
-      return prior && prior.status === item.status && prior.infoRequests.length === item.infoRequests.length ? prior : item
+      return prior && prior.status === item.status ? prior : item
     })
     records.value = { [channel]: emptyRecords() }
   }

@@ -1,7 +1,7 @@
-// Trade accounts: what a store decides about them. Pure rules: no Vue, no Pinia,
+// Business accounts: what a store decides about them. Pure rules: no Vue, no Pinia,
 // no `@/` imports, so `npm run test:b2b` runs them in Node.
 //
-// A store that switches trade accounts on takes applications from businesses
+// A store that switches business accounts on takes applications from businesses
 // (applications.ts), gives an approved buyer a customer group, and a price list
 // that targets that group gives the buyer their prices (pricing.ts).
 
@@ -62,7 +62,7 @@ export const TRADE_ACCESS_OPTIONS: readonly { value: TradeAccess; label: string 
 ]
 
 export interface TradeSettings {
-  /** The store takes trade account applications. */
+  /** The store takes business account applications. */
   enabled: boolean
   /** Who sees prices and can order (pricesShownTo). Stays in force when applications are switched off, for the buyers already approved. */
   access: TradeAccess
@@ -86,7 +86,7 @@ export interface TradeSettings {
   reviewDays: number
 }
 
-/** A store until it switches trade accounts on. */
+/** A store until it switches business accounts on. */
 export const DEFAULT_TRADE_SETTINGS: Readonly<TradeSettings> = {
   enabled: false,
   access: 'everyone',

@@ -7,15 +7,12 @@ import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
-import type { ReplyFile } from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
 
-// One trade account application's own page (/trade/applications/:id): the link an
+// One business account application's own page (/trade/applications/:id): the link an
 // applicant keeps after sending the form. Signed in as the applicant it is the same
-// card as on the account page: the store's question to answer, a new document to
-// send, withdraw. Anyone else with the link (signed out, or signed in with another
-// email) sees only the number, the status and the dates, and is asked to sign in:
-// nothing the store or the applicant wrote. An id this store has no application for
+// card as on the account page. Anyone else with the link (signed out, or signed in with another
+// email) sees only the number, the status and the dates, and is asked to sign in. An id this store has no application for
 // says so and offers the form. In production the link would carry a signed token;
 // here the id is enough (docs/store-builder/bkm-build-tracker.md).
 
@@ -43,20 +40,15 @@ async function done(text: string): Promise<void> {
   messageLine.value?.focus()
 }
 
-function reply(text: string, files: ReplyFile[]): void {
-  const documents = files.map(({ kind, file }) => tradeAccounts.documentFromFile(kind, file))
-  if (application.value && tradeAccounts.reply(application.value.id, text, documents)) void done('Thank you. We have your reply and will pick your application up again.')
-}
-
 function withdraw(): void {
-  if (application.value && tradeAccounts.withdraw(application.value.id)) void done('Your trade account application is withdrawn.')
+  if (application.value && tradeAccounts.withdraw(application.value.id)) void done('Your business account application is withdrawn.')
 }
 </script>
 
 <template>
   <div class="sf-tapp">
     <template v-if="application">
-      <h1 class="sf-page-title">Trade account application {{ applicationNumber(application) }}</h1>
+      <h1 class="sf-page-title">Business account application {{ applicationNumber(application) }}</h1>
       <p v-if="message" ref="messageLine" class="sf-tapp__message" role="status" tabindex="-1">{{ message }}</p>
       <StorefrontTradeStatus
         :application="application"
@@ -64,7 +56,6 @@ function withdraw(): void {
         :today="today()"
         :discount-pct="own ? storefront.trade.discount.value : 0"
         :summary="!own"
-        @reply="reply"
         @withdraw="withdraw"
       />
       <p v-if="own" class="sf-muted sf-tapp__note">
@@ -73,7 +64,7 @@ function withdraw(): void {
       <p v-else class="sf-muted sf-tapp__note">
         <template v-if="email">You are signed in as {{ email }}, which is not the email this application was sent with.</template>
         <StorefrontAnchor href="/account">{{ email ? 'Go to your account' : 'Sign in' }}</StorefrontAnchor>
-        with the applicant’s email to read our messages, answer a question or withdraw the application.
+        with the applicant’s email to see the whole application or withdraw it.
       </p>
     </template>
 
@@ -81,7 +72,7 @@ function withdraw(): void {
     <section v-else class="sf-tapp__state" aria-labelledby="sf-tapp-none">
       <h1 id="sf-tapp-none" class="sf-page-title">We can’t find that application</h1>
       <p>The link may be out of date, or the application may be on another store.</p>
-      <StorefrontAnchor v-if="storefront.trade.settings.value.enabled" href="/trade/apply" class="sf-button">Apply for a trade account</StorefrontAnchor>
+      <StorefrontAnchor v-if="storefront.trade.settings.value.enabled" href="/trade/apply" class="sf-button">Apply for a business account</StorefrontAnchor>
       <StorefrontAnchor v-else href="/" class="sf-button">Back to the store</StorefrontAnchor>
     </section>
   </div>

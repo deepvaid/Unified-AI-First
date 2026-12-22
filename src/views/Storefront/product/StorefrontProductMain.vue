@@ -247,7 +247,7 @@ const purchase = computed(() => purchaseOptions(asMoney(price.value.price), offe
  */
 const planOnly = computed(() => props.product.purchaseOption === 'subscription' && !purchase.value.some((o) => o.plan))
 const planOnlyText = computed(() => (storefront.trade.buyer.value
-  ? 'is sold on a subscription only, so it can’t be bought with a trade account.'
+  ? 'is sold on a subscription only, so it can’t be bought with a business account.'
   : 'is sold on a subscription only, and no subscription is available for it right now.'))
 const commerce = useCommerceStore()
 /** The store's products, hidden ones included: what a plan's renewal rule can send. */

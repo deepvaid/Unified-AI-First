@@ -33,7 +33,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
-import { approve, reject, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
+import { approve, reject, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -687,13 +687,12 @@ export function hallonvikCollections(ctx: InstallContext): SnapshotCollection[] 
   }))
 }
 
-// ── Trade accounts ───────────────────────────────────────────────────────────
+// ── Business accounts ───────────────────────────────────────────────────────────
 // Hallonvik sells to businesses only. Anyone can browse the catalogue and the spec
 // sheets; prices, Add to cart and checkout are for approved trade buyers signed in
 // (`access: 'approved'`). The catalogue prices are the trade prices, so the store has
-// no trade price list. Five made-up applications from retailers: two waiting, one
-// waiting on the applicant, one approved and one turned down (an importer, whom the
-// export team serves). The rules are in src/b2b/.
+// no trade price list. Five made-up applications from retailers: three
+// waiting, one approved and one turned down (an importer, whom the export team serves). The rules are in src/b2b/.
 
 export const HALLONVIK_TRADE_SETTINGS: TradeSettings = {
   enabled: true,
@@ -702,10 +701,10 @@ export const HALLONVIK_TRADE_SETTINGS: TradeSettings = {
   requiredFields: ['phone', 'taxId'],
   terms: {
     version: '2026-12',
-    text: 'Trade accounts are for businesses in the United States and Canada that resell Hallonvik candy: shops, chains, cinemas and cafés. Prices are shown in US dollars, per tub or case, once you are signed in to an approved account, and delivery is included. The smallest order is $500. Orders ship once payment has arrived, by card or bank transfer. Candy is resold in its original bags, or loose from our tubs, at a price you choose. Tell us about damaged or missing cases within 5 business days of delivery. We may close a trade account that is no longer used for a business.',
+    text: 'Business accounts are for companies in the United States and Canada that resell Hallonvik candy: shops, chains, cinemas and cafés. Prices are shown in US dollars, per tub or case, once you are signed in to an approved account, and delivery is included. The smallest order is $500. Orders ship once payment has arrived, by card or bank transfer. Candy is resold in its original bags, or loose from our tubs, at a price you choose. Tell us about damaged or missing cases within 5 business days of delivery. We may close a business account that is no longer used for a business.',
   },
   notify: true,
-  reapply: { when: 'after-days', days: 30 },
+  reapply: { when: 'now', days: 30 },
   minOrder: 500,
   bankTransfer: true,
   documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
@@ -778,8 +777,8 @@ const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: s
 }
 
 /**
- * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
- * first: two waiting, one waiting on the applicant, one approved, and one turned down
+ * The store's seeded business account applications, as of `today` ("YYYY-MM-DD"), newest
+ * first: three waiting, one approved, and one turned down
  * with the reason shared (an importer, whom the export team serves). Each is made with
  * the rules themselves, so its timeline reads as if it had happened.
  */
@@ -794,15 +793,14 @@ export function hallonvikTradeApplications(today: string): TradeApplication[] {
   return [
     applied(1, 'grocer', 1, '14:20'),
     applied(2, 'convenience', 2, '09:45'),
-    requestInfo(applied(3, 'cinema', 5, '16:30'), 'Thanks for applying. Will each cinema take its own delivery, or will everything go to one address? Please send the delivery addresses.', TRADE_REVIEWER, at(4, '10:15')),
+    applied(3, 'cinema', 5, '16:30'),
     approve(applied(4, 'shop', 30, '11:05'), {
       group: WHOLESALE_GROUP,
-      message: 'Welcome to Hallonvik trade. Sign in with this email to see your prices and order. Trade orders start at $500.',
       note: 'Shop and resale certificate checked.',
     }, TRADE_REVIEWER, at(28, '09:20')),
     reject(applied(5, 'importer', 12, '15:40'), {
       reason: 'Not a business we supply',
-      message: 'Thank you for applying. Our US office supplies retailers in the US and Canada. Importers buy from our export team in Sweden, by the pallet or the container: we have passed your details to them, and they will write to you.',
+      note: 'Importers buy from the export team in Sweden. Details passed on to them.',
       shareReason: true,
     }, TRADE_REVIEWER, at(11, '13:00')),
   ]
@@ -872,7 +870,7 @@ export function hallonvikMerchandising(ctx: InstallContext): {
     redirects: [
       { id: id('red-export'), ...row, queries: ['export', 'importer', 'import', 'distributor'], leadsTo: `${storeUrl}/page/export` },
       { id: id('red-faq'), ...row, queries: ['minimum order', 'shelf life', 'best before', 'faq'], leadsTo: `${storeUrl}/page/faq` },
-      { id: id('red-trade'), ...row, queries: ['trade account', 'wholesale account', 'apply'], leadsTo: `${storeUrl}/trade/apply` },
+      { id: id('red-trade'), ...row, queries: ['business account', 'trade account', 'wholesale account', 'apply'], leadsTo: `${storeUrl}/trade/apply` },
     ],
     searchPins: [
       // The vegan candy leads a search for "vegan", the bags first: the format most stores start with.
@@ -889,7 +887,7 @@ export function hallonvikMerchandising(ctx: InstallContext): {
 // ── Chatbot ──────────────────────────────────────────────────────────────────
 // The assistant answers on the confectionery profile (src/chatbot/assistantProfiles.ts):
 // allergens, ingredients, case packs and shelf life from each product's own rows, and the
-// minimum order and how to open a trade account from the store's trade settings. It never
+// minimum order and how to open a business account from the store's trade settings. It never
 // names a price to someone the store hides prices from. What it knows about the store is
 // written here in short answers, each agreeing with the page it names.
 
@@ -901,15 +899,15 @@ export const HALLONVIK_CHATBOT: Partial<ChatbotConfig> = {
   storeName: 'Hallonvik',
   storeType: 'Food & Beverage',
   brandName: 'Hallonvik assistant',
-  brandSubtitle: 'Trade accounts, allergens and orders',
+  brandSubtitle: 'Business accounts, allergens and orders',
   primaryColor: '#7a1840',
   position: 'right',
   launcherText: 'Questions?',
   launcherTextEnabled: true,
-  welcomeMessage: 'Hi, I’m the Hallonvik assistant. I can tell you what is in our candy, its allergens, case packs and shelf life, how to open a trade account and what the minimum order is. What can I help with?',
+  welcomeMessage: 'Hi, I’m the Hallonvik assistant. I can tell you what is in our candy, its allergens, case packs and shelf life, how to open a business account and what the minimum order is. What can I help with?',
   preChatEnabled: false,
   quickPrompts: [
-    { id: 1, text: 'How do I open a trade account?', enabled: true },
+    { id: 1, text: 'How do I open a business account?', enabled: true },
     { id: 2, text: 'What is the minimum order?', enabled: true },
     { id: 3, text: 'Which candy is vegan?', enabled: true },
     { id: 4, text: 'How long does the candy keep?', enabled: true },
@@ -919,8 +917,8 @@ export const HALLONVIK_CHATBOT: Partial<ChatbotConfig> = {
     {
       id: 1, name: 'Trade terms', icon: 'file-text', items: 3, meta: 'Added 7 Dec 2026', status: 'Active', enabled: true,
       entries: [
-        { title: 'Who we sell to', url: '/policies/trade-terms', text: 'We sell to businesses only: shops, chains, cinemas and cafés in the United States and Canada, with an approved trade account. We don’t sell to the public.' },
-        { title: 'Prices and payment', url: '/policies/trade-terms', text: 'Prices are in US dollars, per tub or case, and show once you are signed in to an approved trade account. Delivery is included. Orders ship once payment has arrived, by card or bank transfer.' },
+        { title: 'Who we sell to', url: '/policies/trade-terms', text: 'We sell to businesses only: shops, chains, cinemas and cafés in the United States and Canada, with an approved business account. We don’t sell to the public.' },
+        { title: 'Prices and payment', url: '/policies/trade-terms', text: 'Prices are in US dollars, per tub or case, and show once you are signed in to an approved business account. Delivery is included. Orders ship once payment has arrived, by card or bank transfer.' },
         { title: 'Damaged or missing cases', url: '/policies/trade-terms', text: 'Tell us about damaged or missing cases within 5 business days of delivery, with your order number and a photo, and we send replacements with your next order or refund them.' },
       ],
     },
@@ -961,17 +959,17 @@ export const HALLONVIK_CONVERSATIONS: Omit<ChatbotConversation, 'id' | 'chatbotI
     ],
   },
   {
-    visitor: 'Guest visitor', startedAt: 'Fri, 11:30 AM', topic: 'Trade accounts', resolved: true,
+    visitor: 'Guest visitor', startedAt: 'Fri, 11:30 AM', topic: 'Business accounts', resolved: true,
     messages: [
-      { from: 'shopper', text: 'How do I open a trade account?', time: '11:30 AM' },
-      { from: 'bot', text: 'Apply on our trade account page: tell us about your business, and we answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.', time: '11:30 AM' },
+      { from: 'shopper', text: 'How do I open a business account?', time: '11:30 AM' },
+      { from: 'bot', text: 'Apply on our business account page: tell us about your business, and we answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.', time: '11:30 AM' },
     ],
   },
 ]
 
 // ── Storefront header and footer ─────────────────────────────────────────────
 // A catalogue for retailers: nothing in the header or the banner offers to sell to
-// the public. "Trade accounts" (the apply page) is added beside the copyright by the
+// the public. "Business accounts" (the apply page) is added beside the copyright by the
 // storefront itself, from the store's trade settings.
 
 const linkTo = (title: HallonvikCollection) => ({ label: title, href: `/collections/${toHandle(title)}` })
@@ -1071,33 +1069,33 @@ export function hallonvikMenus(ctx: InstallContext): StoreMenu[] {
 const PAGES: [kind: ContentEntry['kind'], handle: string, title: string, body: string, seoDescription: string][] = [
   [
     'page', 'about', 'About Hallonvik',
-    '<h2>Candy from Sweden, for your shelves</h2><p>Hallonvik is a candy maker in Sweden. We make pick and mix and bagged candy: gummies, licorice, foam, sour candy, chocolate and sugar-free drops, many of them vegan.</p><p>Our US office in Minneapolis sells to retailers in the United States and Canada, from stock we keep in our warehouse there. Everywhere else, our <a href="/page/export">export team</a> in Sweden looks after you.</p><h3>Who we sell to</h3><p>We sell to businesses only: candy shops, grocery and convenience chains, cinemas and cafés. To see prices and order, <a href="/trade/apply">apply for a trade account</a>.</p><h3>What every product tells you</h3><ul><li>Article number and GTIN</li><li>Case pack and net weight</li><li>Allergens, ingredients and nutrition per 100 g</li><li>Shelf life and how to store it</li></ul>',
+    '<h2>Candy from Sweden, for your shelves</h2><p>Hallonvik is a candy maker in Sweden. We make pick and mix and bagged candy: gummies, licorice, foam, sour candy, chocolate and sugar-free drops, many of them vegan.</p><p>Our US office in Minneapolis sells to retailers in the United States and Canada, from stock we keep in our warehouse there. Everywhere else, our <a href="/page/export">export team</a> in Sweden looks after you.</p><h3>Who we sell to</h3><p>We sell to businesses only: candy shops, grocery and convenience chains, cinemas and cafés. To see prices and order, <a href="/trade/apply">apply for a business account</a>.</p><h3>What every product tells you</h3><ul><li>Article number and GTIN</li><li>Case pack and net weight</li><li>Allergens, ingredients and nutrition per 100 g</li><li>Shelf life and how to store it</li></ul>',
     'Hallonvik makes pick and mix and bagged candy in Sweden and sells it to retailers in the US and Canada.',
   ],
   [
     'page', 'export', 'Export',
-    `<h2>Buying from outside the US and Canada</h2><p>This site and our US warehouse serve retailers in the United States and Canada. Retailers and importers in every other country buy from our export team in Sweden.</p><h3>How it works</h3><ol><li>Write to our export team at ${HALLONVIK_EXPORT_EMAIL} with your company, your country and the candy you want.</li><li>They send you the export price list and the labels your country needs, and answer within 2 business days.</li><li>Export orders ship from Sweden by the pallet: at least one mixed pallet, 48 tubs or 120 cases.</li></ol><h3>Lead times</h3><p>An export order is packed within 1 to 2 weeks of your payment. By sea it then takes 3 to 5 weeks to arrive, depending on the port. Your importer or freight forwarder clears it through customs.</p><h3>In the US or Canada?</h3><p>Order here: our US stock is held in our warehouse in Minneapolis, so there is no import for you to arrange. <a href="/trade/apply">Apply for a trade account</a> to see prices.</p>`,
+    `<h2>Buying from outside the US and Canada</h2><p>This site and our US warehouse serve retailers in the United States and Canada. Retailers and importers in every other country buy from our export team in Sweden.</p><h3>How it works</h3><ol><li>Write to our export team at ${HALLONVIK_EXPORT_EMAIL} with your company, your country and the candy you want.</li><li>They send you the export price list and the labels your country needs, and answer within 2 business days.</li><li>Export orders ship from Sweden by the pallet: at least one mixed pallet, 48 tubs or 120 cases.</li></ol><h3>Lead times</h3><p>An export order is packed within 1 to 2 weeks of your payment. By sea it then takes 3 to 5 weeks to arrive, depending on the port. Your importer or freight forwarder clears it through customs.</p><h3>In the US or Canada?</h3><p>Order here: our US stock is held in our warehouse in Minneapolis, so there is no import for you to arrange. <a href="/trade/apply">Apply for a business account</a> to see prices.</p>`,
     'How retailers and importers outside the US and Canada buy Hallonvik candy from our export team.',
   ],
   [
     'page', 'faq', 'Questions from retailers',
-    `<h2>Ordering</h2><h3>Do you sell to the public?</h3><p>No. We sell to businesses only, with an approved trade account.</p><h3>How do I open a trade account?</h3><p><a href="/trade/apply">Apply for a trade account</a> with your business details and tax ID. We answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.</p><h3>Is there a minimum order?</h3><p>Yes. Trade orders start at $500, before tax. Mix any tubs and cases you like to reach it.</p><h3>How long does delivery take?</h3><p>${DELIVERY}</p><h3>How do I pay?</h3><p>By card, or by bank transfer once your account is approved. Orders ship once payment has arrived.</p><h2>Our candy</h2><h3>How long does it keep?</h3><p>Most of our candy keeps for 12 months from the day it is made, chocolate for 9 and sugar-free drops for 18. Every case and tub leaves our warehouse with at least half of that left, and the best-before date is printed on every bag and tub label. Store it cool and dry, out of direct sunlight.</p><h3>Where are the allergens and ingredients?</h3><p>Every product lists its allergens, what it may contain, its full ingredients and its dietary facts under Allergens and ingredients on its page, and its nutrition per 100 g under Specifications. Our licorice contains wheat, and our chocolate contains milk and soy. Always check the label on the case: it is the one that counts.</p><h3>Which candy is vegan, and which has gelatin?</h3><p>Our <a href="/collections/vegan">vegan candy</a> is made without gelatin, milk, eggs or shellac. Candy that has gelatin says so in its ingredients: pork or beef. We don’t hold halal or kosher certification. Most of our candy is made without palm oil; the Milk Chocolate Toffee Bites are the exception.</p><h2>Packs and pallets</h2><h3>What are the case packs?</h3><p>Pick and mix comes in tubs of 2 to 3 kg, sold loose by weight. Bags come in cases of 16 to 24 bags of 80 to 120 g. We sell whole tubs and cases only.</p><h3>Can I order a full pallet?</h3><p>Yes. A pallet holds 48 tubs or 120 cases, and you can mix them. Write to our <a href="/page/contact">trade desk</a> and we pack it as one pallet.</p>`,
-    'Minimum order, lead times, shelf life, allergens, vegan and gelatin, case packs and how to open a trade account.',
+    `<h2>Ordering</h2><h3>Do you sell to the public?</h3><p>No. We sell to businesses only, with an approved business account.</p><h3>How do I open a business account?</h3><p><a href="/trade/apply">Apply for a business account</a> with your business details and tax ID. We answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.</p><h3>Is there a minimum order?</h3><p>Yes. Trade orders start at $500, before tax. Mix any tubs and cases you like to reach it.</p><h3>How long does delivery take?</h3><p>${DELIVERY}</p><h3>How do I pay?</h3><p>By card, or by bank transfer once your account is approved. Orders ship once payment has arrived.</p><h2>Our candy</h2><h3>How long does it keep?</h3><p>Most of our candy keeps for 12 months from the day it is made, chocolate for 9 and sugar-free drops for 18. Every case and tub leaves our warehouse with at least half of that left, and the best-before date is printed on every bag and tub label. Store it cool and dry, out of direct sunlight.</p><h3>Where are the allergens and ingredients?</h3><p>Every product lists its allergens, what it may contain, its full ingredients and its dietary facts under Allergens and ingredients on its page, and its nutrition per 100 g under Specifications. Our licorice contains wheat, and our chocolate contains milk and soy. Always check the label on the case: it is the one that counts.</p><h3>Which candy is vegan, and which has gelatin?</h3><p>Our <a href="/collections/vegan">vegan candy</a> is made without gelatin, milk, eggs or shellac. Candy that has gelatin says so in its ingredients: pork or beef. We don’t hold halal or kosher certification. Most of our candy is made without palm oil; the Milk Chocolate Toffee Bites are the exception.</p><h2>Packs and pallets</h2><h3>What are the case packs?</h3><p>Pick and mix comes in tubs of 2 to 3 kg, sold loose by weight. Bags come in cases of 16 to 24 bags of 80 to 120 g. We sell whole tubs and cases only.</p><h3>Can I order a full pallet?</h3><p>Yes. A pallet holds 48 tubs or 120 cases, and you can mix them. Write to our <a href="/page/contact">trade desk</a> and we pack it as one pallet.</p>`,
+    'Minimum order, lead times, shelf life, allergens, vegan and gelatin, case packs and how to open a business account.',
   ],
   [
     'page', 'contact', 'Contact',
-    `<h2>Talk to our trade desk</h2><p>Questions about a product, an order or your trade account? Write or call, and we answer within one business day.</p><ul><li><strong>Email:</strong> ${HALLONVIK_TRADE_EMAIL}</li><li><strong>Phone:</strong> ${PHONE}</li><li><strong>Hours:</strong> Monday to Friday, 8 a.m. to 5 p.m. Central time</li></ul><h3>Outside the US and Canada?</h3><p>Write to our export team at ${HALLONVIK_EXPORT_EMAIL}. More on our <a href="/page/export">export page</a>.</p><h3>Already a trade buyer?</h3><p>Your orders and your trade account are in <a href="/account">your account</a>.</p>`,
-    'Contact Hallonvik’s trade desk about a product, an order or a trade account.',
+    `<h2>Talk to our trade desk</h2><p>Questions about a product, an order or your business account? Write or call, and we answer within one business day.</p><ul><li><strong>Email:</strong> ${HALLONVIK_TRADE_EMAIL}</li><li><strong>Phone:</strong> ${PHONE}</li><li><strong>Hours:</strong> Monday to Friday, 8 a.m. to 5 p.m. Central time</li></ul><h3>Outside the US and Canada?</h3><p>Write to our export team at ${HALLONVIK_EXPORT_EMAIL}. More on our <a href="/page/export">export page</a>.</p><h3>Already a trade buyer?</h3><p>Your orders and your business account are in <a href="/account">your account</a>.</p>`,
+    'Contact Hallonvik’s trade desk about a product, an order or a business account.',
   ],
   [
     'policy', 'trade-terms', 'Trade terms',
-    `<h2>Trade terms</h2><p>These terms apply to every order placed on this site. We sell to businesses in the United States and Canada with an approved trade account, and never to the public.</p><h3>Prices</h3><p>Prices are in US dollars, per tub or case, and show once you are signed in to an approved trade account. Delivery is included.</p><h3>Orders</h3><p>The smallest order is $500, before tax. We sell whole tubs and cases only. An order is confirmed when you receive our confirmation email.</p><h3>Payment</h3><p>Pay by card, or by bank transfer once your account is approved. Orders ship once payment has arrived.</p><h3>Delivery</h3><p>${DELIVERY}</p><h3>Damaged or missing cases</h3><p>Tell us about damaged or missing cases within 5 business days of delivery, with your order number and a photo, and we send replacements with your next order or refund them. Candy can’t be returned for any other reason.</p><h3>Reselling</h3><p>Candy is resold in its original bags, or loose from our tubs, at a price you choose. Keep each tub’s label by the pick and mix wall, so shoppers can read its allergens and ingredients.</p><h3>Your account</h3><p>We may close a trade account that is no longer used for a business.</p>`,
-    'The terms for trade accounts and orders: who we sell to, prices, the minimum order, payment, delivery and claims.',
+    `<h2>Trade terms</h2><p>These terms apply to every order placed on this site. We sell to businesses in the United States and Canada with an approved business account, and never to the public.</p><h3>Prices</h3><p>Prices are in US dollars, per tub or case, and show once you are signed in to an approved business account. Delivery is included.</p><h3>Orders</h3><p>The smallest order is $500, before tax. We sell whole tubs and cases only. An order is confirmed when you receive our confirmation email.</p><h3>Payment</h3><p>Pay by card, or by bank transfer once your account is approved. Orders ship once payment has arrived.</p><h3>Delivery</h3><p>${DELIVERY}</p><h3>Damaged or missing cases</h3><p>Tell us about damaged or missing cases within 5 business days of delivery, with your order number and a photo, and we send replacements with your next order or refund them. Candy can’t be returned for any other reason.</p><h3>Reselling</h3><p>Candy is resold in its original bags, or loose from our tubs, at a price you choose. Keep each tub’s label by the pick and mix wall, so shoppers can read its allergens and ingredients.</p><h3>Your account</h3><p>We may close a business account that is no longer used for a business.</p>`,
+    'The terms for business accounts and orders: who we sell to, prices, the minimum order, payment, delivery and claims.',
   ],
   [
     'policy', 'privacy-policy', 'Privacy policy',
-    `<h2>Privacy policy</h2><p>We collect what we need to run your trade account and deliver your orders: your name, your business’s details and addresses, your email and phone, and your order history. Card details go straight to our payment provider and never reach us.</p><h3>Email</h3><p>We send news of new candy and seasonal ranges only if you sign up for it, and every message has an unsubscribe link.</p><h3>Your rights</h3><p>You can ask for a copy of your data, or ask us to correct or delete it, by writing to ${HALLONVIK_TRADE_EMAIL}.</p>`,
-    'What data Hallonvik keeps for trade accounts and orders, and your rights.',
+    `<h2>Privacy policy</h2><p>We collect what we need to run your business account and deliver your orders: your name, your business’s details and addresses, your email and phone, and your order history. Card details go straight to our payment provider and never reach us.</p><h3>Email</h3><p>We send news of new candy and seasonal ranges only if you sign up for it, and every message has an unsubscribe link.</p><h3>Your rights</h3><p>You can ask for a copy of your data, or ask us to correct or delete it, by writing to ${HALLONVIK_TRADE_EMAIL}.</p>`,
+    'What data Hallonvik keeps for business accounts and orders, and your rights.',
   ],
 ]
 
@@ -1149,7 +1147,7 @@ export function hallonvikThemeTemplates(ctx: InstallContext): Record<TemplateTyp
   }
   return {
     home: [
-      createSection('announcement-bar', { text: 'For retailers only. Prices show once your trade account is approved.', link: '' }, id('home-announcement')),
+      createSection('announcement-bar', { text: 'For retailers only. Prices show once your business account is approved.', link: '' }, id('home-announcement')),
       header('home'),
       {
         ...createSection('image-banner', {
@@ -1162,7 +1160,7 @@ export function hallonvikThemeTemplates(ctx: InstallContext): Record<TemplateTyp
           image: HALLONVIK_PHOTOS.hero,
         }, id('home-hero')),
         blocks: [
-          createBlock('button', { label: 'Apply for a trade account', link: '/trade/apply' }, id('hero-apply')),
+          createBlock('button', { label: 'Apply for a business account', link: '/trade/apply' }, id('hero-apply')),
           createBlock('button', { label: 'Browse the catalogue', link: '/collections/all' }, id('hero-catalogue')),
         ],
       },

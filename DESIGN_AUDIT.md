@@ -5739,3 +5739,22 @@ After the merge (PR 120):
 - [x] **The trailing-edge shade on tables that scroll sideways was as dark as the dialog scrim** and
   covered the last visible column. New token `color.{light,dark}.scrollShade` (8% / 24%), aliased as
   `--scroll-shade`; `--scrim-overlay` is only the dialog and drawer backdrop again.
+
+## Business accounts, and applications without messages — 2026-12-22
+
+From a product review of the B2B demo. Screens, not design-system components, but names changed:
+
+- [x] "Trade account" and "Trade Applications" read **Business account** and **Business Applications**
+  everywhere a person sees them. Addresses, file names, code names and storage keys did not change;
+  Da Vinci, the chatbots and store search still understand the old words.
+- [x] An application holds no messages: the Conversation card, Request info, the "Info requested" tab and
+  the reply are gone. `StorefrontTradeStatus` no longer emits `reply` or exports `ReplyFile`; in
+  `src/b2b/applications.ts` `requestInfo` and `reply` are gone, `reject` takes a `note`, and `sharedReason`
+  replaces `rejectionForApplicant`. `savedApplication` brings a browser's saved applications up to date.
+- [x] `npm run b2b:shots` takes the walkthrough's pictures again.
+
+**Found, not fixed** (both in `MpDrawerWrapper`, both older than this change):
+
+- [ ] With the system's Reduce Motion on, a select inside a drawer opens its list at twice the field's
+  distance from the corner, outside the window.
+- [ ] On a page that is scrolled, a drawer's scrim covers only the first window's height of the page.

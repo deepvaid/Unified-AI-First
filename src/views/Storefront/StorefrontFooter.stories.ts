@@ -40,7 +40,7 @@ behind its head: the head is a button the width of the footer, with a "+" (a "âˆ
 says whether it is open (\`aria-expanded\`) and which list it opens; the copyright is centred.
 
 ### Trade links
-A store that takes trade accounts (Vitaheal: the **Classic** story) adds **Trade accounts**, the
+A store that takes business accounts (Vitaheal: the **Classic** story) adds **Business accounts**, the
 application page, beside the copyright in every drawing, and **Quick order** for an approved trade
 buyer who is signed in. They come from the store's trade settings, not its chrome, so every other
 store's footer is as it was.

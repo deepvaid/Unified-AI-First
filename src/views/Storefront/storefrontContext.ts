@@ -15,12 +15,12 @@ import type { SalesChannel } from '@/stores/useSalesChannels'
 import type { StorefrontChrome } from '@/stores/useStorefront'
 
 /**
- * Trade accounts on a store, as its pages read them (./storefrontTrade.ts). Who is a
+ * Business accounts on a store, as its pages read them (./storefrontTrade.ts). Who is a
  * trade buyer is decided from the email signed in on this tab and nothing else, and
  * follows the admin's tab: an approval or a price list change made there shows here.
  */
 export interface StorefrontTrade {
-  /** The store's trade account settings; off for a store that has none. */
+  /** The store's business account settings; off for a store that has none. */
   settings: ComputedRef<TradeSettings>
   /** The signed-in shopper's approved application, while their trade access stands; undefined for everyone else. */
   buyer: ComputedRef<TradeBuyer | undefined>
@@ -92,7 +92,7 @@ export interface StorefrontContext {
    * its own header heart, which leads to /wishlist-page).
    */
   wishlist: ComputedRef<boolean>
-  /** The store's trade accounts and whether the signed-in shopper is an approved trade buyer. */
+  /** The store's business accounts and whether the signed-in shopper is an approved trade buyer. */
   trade: StorefrontTrade
 }
 

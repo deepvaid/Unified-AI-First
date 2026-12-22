@@ -109,19 +109,21 @@ test('a fact asked of no product in particular gets the store\'s own words; a di
   assert.equal(textOf('Is it vegan?', page), 'Milk Chocolate Toffee Bites: Gelatin-free. It isn’t vegan. It contains palm oil.')
 })
 
-test('the minimum order and how to open a trade account come from the store\'s trade settings', () => {
+test('the minimum order and how to open a business account come from the store\'s trade settings', () => {
   const seeded = historyFor('hallonvik-demo', TODAY)!.conversations
   // As the store's earlier chats answered them.
   for (const conversation of seeded.slice(1)) assert.equal(textOf(conversation.messages[0]!.text), conversation.messages[1]!.text)
   assert.equal(textOf('What is the minimum order?'), 'Trade orders start at $500.00, before tax. Mix any tubs and cases you like to reach it.')
   assert.equal(textOf('Is there a minimum order?', { ...ctx, trade: { ...ctx.trade!, minOrder: null } }), 'There’s no minimum order.')
-  const apply = first('How do I open a trade account?')
+  const apply = first('How do I open a business account?')
   assert.ok(apply.kind === 'text' && apply.link?.href === '/trade/apply')
   const approved = first('How do I open a trade account?', buyer)
   assert.ok(approved.kind === 'text' && approved.link?.href === '/quick-order')
-  assert.match(approved.text, /^You already have an approved trade account/)
+  assert.match(approved.text, /^You already have an approved business account/)
   const closed = first('Can I apply for a wholesale account?', { ...ctx, trade: { ...ctx.trade!, applying: false } })
   assert.ok(closed.kind === 'text' && closed.link?.href === '/page/contact')
+  // The words buyers used before still find it.
+  assert.deepEqual(first('How do I open a trade account?'), apply)
   assert.match(textOf('Has my trade account application been approved yet?'), /^Your account page shows where your application stands/)
 })
 

@@ -28,7 +28,7 @@ test('a store that shows prices to approved trade buyers only shows them to an a
   assert.equal(pricesShownTo({ ...TRADE_ONLY, enabled: false }, false), false)
 })
 
-test('the two choices the Trade accounts page offers, Everyone first', () => {
+test('the two choices the Business accounts page offers, Everyone first', () => {
   assert.deepEqual(TRADE_ACCESS_OPTIONS, [
     { value: 'everyone', label: 'Everyone' },
     { value: 'approved', label: 'Approved trade buyers only' },

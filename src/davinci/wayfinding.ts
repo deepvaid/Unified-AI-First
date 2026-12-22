@@ -42,7 +42,7 @@ const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ wor
 
 const TOUR_SUBJECT: Record<TourId, RegExp> = {
   company: /\b(?:company admin|company orders|b2b compan(?:y|ies)|buyer admin|trade credit)\b/i,
-  b2b: /\b(?:b2b|trade accounts?|trade ordering|wholesale)\b/i,
+  b2b: /\b(?:b2b|(?:business|trade) accounts?|trade ordering|wholesale)\b/i,
   profit: /\bprofit\b/i,
   marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,
   subscriptions: /\b(?:subscriptions?|subscribers?|renewals?)\b/i,
