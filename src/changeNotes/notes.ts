@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'menu-and-keyboard',
+    date: '2026-12-22',
+    title: 'The menu opens at every width, and lists work from the keyboard',
+    body: 'Between phone and laptop width the menu could not be opened at all; its button now shows there. The menu marks the section you are in, also when it shows only icons. Order numbers, collections, price lists, recommendation engines, pins, menus and channels are links you can reach with Tab and open in a new tab. Escape closes the Da Vinci panel and the menu’s side list.',
+    area: 'Platform',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'not-found-and-no-matches',
     date: '2026-12-22',
     title: 'Pages say when nothing was found',

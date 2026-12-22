@@ -399,10 +399,14 @@ function exportOrders() {
             @update:model-value="toggleSelect(internalItem)"
           />
         </template>
-        <!-- Order number — clickable link style -->
+        <!-- Order number — the row's keyboard-operable link (the row itself also opens on click) -->
         <template v-slot:item.orderNumber="{ item }">
           <div class="d-flex flex-column align-start ga-1">
-            <span class="text-primary font-weight-bold cursor-pointer">{{ item.orderNumber }}</span>
+            <router-link
+              :to="{ name: 'OrderDetail', params: { accountId, orderId: String(item.id) } }"
+              class="mp-link font-weight-bold"
+              @click.stop
+            >{{ item.orderNumber }}</router-link>
             <v-chip v-if="!posMode && ORDER_KIND_CHIPS[orderKind(item.tags)]" size="x-small" variant="tonal" label prepend-icon="repeat">{{ ORDER_KIND_CHIPS[orderKind(item.tags)] }}</v-chip>
           </div>
         </template>

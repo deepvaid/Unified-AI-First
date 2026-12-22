@@ -188,7 +188,7 @@ function doDelete() {
       >
         <template #item.title="{ item }">
           <div class="py-1">
-            <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
+            <router-link :to="`${basePath}/${item.id}`" class="mp-link text-body-2">{{ item.title }}</router-link>
             <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate pl-desc">{{ item.description }}</div>
           </div>
         </template>

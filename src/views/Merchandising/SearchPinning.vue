@@ -8,6 +8,7 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
 import { useMerchandisingStore, type SearchPin } from '@/stores/useMerchandising'
 
 // As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
@@ -31,8 +32,11 @@ const filteredPins = computed(() => {
 })
 
 // Full-page pin editor (Findify parity: query results grid w/ pin + drag rank)
+function pinLocation(pinId: string) {
+  return links.to('MerchandisingChannelSearchPinEdit', { pinId })
+}
 function openEditor(pinId: string) {
-  router.push(links.to('MerchandisingChannelSearchPinEdit', { pinId }))
+  router.push(pinLocation(pinId))
 }
 
 // ── Delete flow ──────────────────────────────────────────────────
@@ -85,12 +89,9 @@ defineExpose({ create: () => openEditor('new') })
         class="flex-grow-1"
       >
         <template #item.query="{ item }">
-          <a
-            class="text-body-2 font-weight-bold text-primary cursor-pointer pin-query"
-            @click="openEditor(item.id)"
-          >
+          <router-link :to="pinLocation(item.id)" class="mp-link text-body-2 font-weight-bold pin-query">
             {{ item.query }}
-          </a>
+          </router-link>
         </template>
 
         <template #item.pinnedProductIds="{ item }">
@@ -105,9 +106,9 @@ defineExpose({ create: () => openEditor('new') })
 
         <template #item.actions="{ item }">
           <MpRowActionsMenu :ariaLabel="`Actions for ${item.query}`">
-            <v-list-item title="Edit" prepend-icon="pencil" @click="openEditor(item.id)" />
+            <MpMenuItem title="Edit" icon="pencil" @click="openEditor(item.id)" />
             <v-divider class="my-1" />
-            <v-list-item title="Delete" prepend-icon="trash-2" class="text-error" @click="askDelete(item)" />
+            <MpMenuItem title="Delete" icon="trash-2" danger @click="askDelete(item)" />
           </MpRowActionsMenu>
         </template>
 

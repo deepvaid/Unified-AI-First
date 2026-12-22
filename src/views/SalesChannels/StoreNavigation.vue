@@ -50,8 +50,11 @@ const headers = [
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
 
+function menuLocation(menu: StoreMenu) {
+  return { name: 'StoreNavigationMenuEdit', params: { accountId: accountId.value, channelId: channelId.value, menuId: menu.id } }
+}
 function openEditor(menu: StoreMenu) {
-  router.push({ name: 'StoreNavigationMenuEdit', params: { accountId: accountId.value, channelId: channelId.value, menuId: menu.id } })
+  router.push(menuLocation(menu))
 }
 
 function toggleStatus(menu: StoreMenu) {
@@ -134,7 +137,7 @@ const deleteMessage = computed(() => {
               <v-icon size="16">list-tree</v-icon>
             </v-avatar>
             <div class="min-width-0">
-              <a class="text-body-2 font-weight-bold text-primary cursor-pointer" @click="openEditor(item)">{{ item.name }}</a>
+              <router-link :to="menuLocation(item)" class="mp-link text-body-2 font-weight-bold">{{ item.name }}</router-link>
               <div class="text-caption text-medium-emphasis font-mono">{{ item.handle }}</div>
             </div>
           </div>

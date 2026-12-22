@@ -304,6 +304,8 @@ const paletteItems = computed<PaletteItem[]>(() => {
           type="button"
           class="appbar-hamburger-btn"
           aria-label="Open navigation menu"
+          aria-controls="app-sidebar"
+          :aria-expanded="mobileNav.mobileNavOpen.value"
           @click="mobileNav.toggle()"
         >
           <v-icon size="20">menu</v-icon>
@@ -347,7 +349,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
                   class="appbar-create-btn"
                   :class="{ 'appbar-create-btn--open': createOpen }"
                   aria-label="Quick create"
-                  aria-haspopup="menu"
+                  aria-haspopup="dialog"
                   :aria-expanded="createOpen"
                 >
                   <v-icon size="18">plus</v-icon>
@@ -402,6 +404,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
             type="button"
             class="assistant-pill"
             aria-label="AI Assistant"
+            aria-haspopup="dialog"
             @mouseenter="assistantPillHover = true"
             @mouseleave="assistantPillHover = false"
           >
@@ -689,15 +692,50 @@ const paletteItems = computed<PaletteItem[]>(() => {
 }
 
 
-/* ── Hamburger + mobile search trigger — hidden above the mobile breakpoint ── */
+/* ── Hamburger + mobile search trigger — each hidden above its own breakpoint ── */
 .appbar-hamburger-btn,
 .appbar-mobile-search-btn {
   display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mp-component-control-height);
+  height: var(--mp-component-control-height);
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-primary);
+  appearance: none;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.appbar-hamburger-btn:hover,
+.appbar-hamburger-btn:focus-visible,
+.appbar-mobile-search-btn:hover,
+.appbar-mobile-search-btn:focus-visible {
+  background: var(--surface-interactive-hover);
+}
+
+/* Same shared ring as the desktop utilities (W-15). */
+.appbar-hamburger-btn:focus-visible,
+.appbar-mobile-search-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The sidebar is a temporary drawer below the split breakpoint (App.vue: smAndDown), so its
+   hamburger has to exist exactly then — not only at phone width, which left 641-959px with a
+   closed drawer nothing could open. */
+@media (max-width: $mp-layout-breakpointSplit - 1px) {
+  .appbar-hamburger-btn {
+    display: inline-flex;
+  }
 }
 
 /* Mobile: collapse the inline search field to an icon-only trigger that opens
-   a full-screen search overlay, and reveal the nav hamburger. The Create and
-   utility buttons stay reachable — only the min-width squeeze goes away. */
+   a full-screen search overlay. The Create and utility buttons stay reachable —
+   only the min-width squeeze goes away. */
 @media (max-width: 640px) {
   .appbar-search-group {
     min-width: 0;
@@ -708,37 +746,9 @@ const paletteItems = computed<PaletteItem[]>(() => {
     display: none;
   }
 
-  .appbar-hamburger-btn,
   .appbar-mobile-search-btn {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--mp-component-control-height);
-    height: var(--mp-component-control-height);
-    flex-shrink: 0;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: transparent;
-    color: var(--text-primary);
-    appearance: none;
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease);
   }
-
-  .appbar-hamburger-btn:hover,
-  .appbar-hamburger-btn:focus-visible,
-  .appbar-mobile-search-btn:hover,
-  .appbar-mobile-search-btn:focus-visible {
-    background: var(--surface-interactive-hover);
-  }
-
-  /* Same shared ring as the desktop utilities (W-15). */
-  .appbar-hamburger-btn:focus-visible,
-  .appbar-mobile-search-btn:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-
 }
 
 .appbar-mobile-search-card {

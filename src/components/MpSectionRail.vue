@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
+import MpMenuItem from '@/components/MpMenuItem.vue'
 
 // In-content section rail for shell layouts (store editor, Settings-style
 // workspaces): back link, optional entity identity + switcher, optional search,
@@ -139,14 +140,14 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
         <template v-slot:activator="{ props: menuProps }">
           <v-btn v-bind="menuProps" icon="chevrons-up-down" variant="text" size="x-small" :aria-label="switcherLabel" />
         </template>
-        <v-list density="compact" rounded="lg">
-          <v-list-subheader>{{ switcherLabel }}</v-list-subheader>
-          <v-list-item
+        <v-list density="compact" rounded="lg" role="menu" :aria-label="switcherLabel">
+          <v-list-subheader role="none">{{ switcherLabel }}</v-list-subheader>
+          <MpMenuItem
             v-for="option in switcherOptions"
             :key="option.id"
             :title="option.label"
             :subtitle="option.caption"
-            :prepend-icon="option.icon"
+            :icon="option.icon"
             @click="emit('switch', option.id)"
           />
         </v-list>

@@ -116,6 +116,7 @@ function onSearchKeydown(event: KeyboardEvent) {
           class="appbar-search appbar-search--inline"
           bg-color="surface"
           clearable
+          aria-haspopup="listbox"
           aria-controls="cmd-palette-list"
           :aria-expanded="open"
           :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
