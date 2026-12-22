@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'register-keeps-its-sales',
+    date: '2026-12-22',
+    title: 'The register keeps its sales, and they add up everywhere',
+    body: 'A sale is on record the moment it is paid and is still there after a refresh, with its stock and the member’s points. The receipt, History, the order page and Profit show the same discounts, tax and total, in the store’s own currency.',
+    area: 'Commerce',
+  },
+  {
+    id: 'park-and-split',
+    date: '2026-12-22',
+    title: 'Park a sale, and split a payment',
+    body: 'Park sets a sale aside with its customer, items and discounts and frees the register; pick it up later from the list, also after a refresh. Split takes an amount for each way of paying, shows what is left to pay, and works out the change.',
+    area: 'Commerce',
+  },
+  {
     id: 'plans-open-what-was-paid-for',
     date: '2026-12-22',
     title: 'A cloud you buy opens at once, and Billing is your own',
