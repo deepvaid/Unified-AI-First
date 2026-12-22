@@ -27,6 +27,7 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useToast } from '@/composables/useToast'
+import { CONNECTED_APPS } from '@/navigation/apps'
 import { getDateWindow } from '@/composables/useWidgetData'
 
 const route = useRoute()
@@ -186,7 +187,7 @@ const setupTasks = computed<SetupTask[]>(() => {
     title: 'Review connected apps',
     description: 'Check installed apps and sync health.',
     icon: 'puzzle',
-    status: '4 active',
+    status: `${CONNECTED_APPS.length} active`,
     complete: true,
     route: { name: 'AppStore', params: { accountId: accountId.value } },
   },
