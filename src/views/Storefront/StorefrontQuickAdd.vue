@@ -5,6 +5,7 @@ import { parseDecimal, toDecimal } from '@/maropay/money'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
 import { addsDirectly, cardPhoto, cardPrice, soldOutText } from '@/storefront/listing'
 import { galleryFor } from '@/storefront/productPage'
@@ -56,6 +57,7 @@ const emit = defineEmits<{
 const storefront = inject(STOREFRONT)!
 const cart = useStorefrontCartStore()
 const commerce = useCommerceStore()
+const subscriptions = useSubscriptionsStore()
 const channelId = computed(() => storefront.channel.value.id)
 
 const open = ref(false)
@@ -308,7 +310,7 @@ defineExpose({ start })
         :options="purchase"
         :format-money="storefront.formatMoney"
         :variant="purchaseVariant"
-        :policy-text="buyBox?.policyText"
+        :policy-text="subscriptions.promiseOn(channelId, buyBox?.policyText ?? '')"
         :terms-href="buyBox?.termsLink"
       />
       <p v-if="stage === 'choose' && limit" class="sf-qa__limit">{{ limit }}</p>

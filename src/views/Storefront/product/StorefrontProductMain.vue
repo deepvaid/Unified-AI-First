@@ -7,6 +7,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { audienceOf } from '@/storefront/audience'
 import { isAvailable } from '@/storefront/catalog'
 import { fitDetail, lineVehicle, variantFitState } from '@/storefront/fitment'
@@ -20,6 +21,7 @@ import { cheapestInitialSelection, describeVariant, initialSelection, optionKind
 import { heartLabel, toggleAnnouncement } from '@/storefront/wishlist'
 import { defaultOptionId, linePlan, purchaseOptions, renewalStep } from '@/subscriptions/plans'
 import type { RenewalStep } from '@/subscriptions/plans'
+import { manageText } from '@/subscriptions/settings'
 import StorefrontAnchor from '../StorefrontAnchor.vue'
 import StorefrontClaimBadges from '../StorefrontClaimBadges.vue'
 import StorefrontDrawer from '../StorefrontDrawer.vue'
@@ -33,7 +35,7 @@ import StorefrontVariantPicker from '../StorefrontVariantPicker.vue'
 import { chromeSettings, flag } from '../sections/sectionSettings'
 import { STOREFRONT } from '../storefrontContext'
 import { useQuantityBox } from '../storefrontQuantity'
-import { plansOfferedTo } from '../storefrontTrade'
+import { plansOfferedTo, rowsAsOffered } from '../storefrontTrade'
 import StorefrontProductGallery from './StorefrontProductGallery.vue'
 import StorefrontProductPrice from './StorefrontProductPrice.vue'
 import StorefrontProductRows from './StorefrontProductRows.vue'
@@ -117,6 +119,7 @@ const channelId = computed(() => storefront.channel.value.id)
 /** False on a store that shows prices to approved trade buyers only, for everyone else. */
 const pricesShown = computed(() => storefront.trade.pricesShown.value)
 /** The store's plans that offer this product to this shopper: none on a product sold once only, nor to an approved trade buyer. */
+const subscriptions = useSubscriptionsStore()
 const offered = computed(() => plansOfferedTo(channelId.value, props.product.id))
 const options = computed(() => props.product.detail?.options ?? [])
 const settings = computed(() => props.section.settings)
@@ -164,7 +167,7 @@ const fitNote = computed(() => props.product.detail?.fitNote?.trim() ?? '')
 /** The product's size chart, when the template shows a size guide and the product links one. */
 const chart = computed(() => (settings.value.sizeGuide === false ? undefined : storefront.sizeChartFor(props.product)))
 /** A row set to show only on products sold on a plan ("How subscriptions work") is left off one no plan offers. */
-const rows = computed(() => productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value, hasPlans: offered.value.length > 0, badges: storefront.chrome.value.claimBadges }))
+const rows = computed(() => rowsAsOffered(channelId.value, props.product.id, productRows(props.section.blocks, props.product, { sizeGuide: !!chart.value, vehicle: storefront.vehicle.value, hasPlans: offered.value.length > 0, badges: storefront.chrome.value.claimBadges })))
 /** The rows drawn rich (the section's `rowStyle`): an icon and a summary on each, steps, chips, plan cards and the product's photo inside. */
 const richRows = computed(() => settings.value.rowStyle === 'Rich')
 /** The photo beside How to use: the product's second, its scene rather than its pack. */
@@ -566,7 +569,7 @@ onBeforeUnmount(() => {
         :renewals="renewals"
         :format-money="storefront.formatMoney"
         :variant="purchaseStyle"
-        :policy-text="buyBox?.policyText"
+        :policy-text="subscriptions.promiseOn(channelId, buyBox?.policyText ?? '')"
         :terms-href="buyBox?.termsLink"
         :account-href="buyBox ? '/account' : ''"
       />
@@ -635,7 +638,7 @@ onBeforeUnmount(() => {
         </ul>
       </div>
 
-      <StorefrontProductRows :rows="rows" :rich="richRows" :photo="rowPhoto" :plans="rowPlans" @size-guide="guideOpen = true" />
+      <StorefrontProductRows :rows="rows" :rich="richRows" :photo="rowPhoto" :plans="rowPlans" :manage="manageText(subscriptions.selfServiceFor(channelId))" @size-guide="guideOpen = true" />
       <p v-if="disclaimer && hasLabelRows" class="sf-pm__disclaimer">{{ disclaimer }}</p>
     </div>
 

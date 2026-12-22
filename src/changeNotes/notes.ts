@@ -23,6 +23,18 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'subscription-quotes-are-right',
+    date: '2026-12-22',
+    title: 'Subscriptions quote what they charge, and pack what they send',
+    body: 'Changing a subscriber’s plan shows the full price for their quantity before you confirm, and keeps a product you swapped in with its discount. The fulfillment page lists every unit to pack: two of a 3-month supply is six. A plan that still has subscribers can be paused but not deleted.',
+    area: 'Subscriptions',
+  },
+  {
+    id: 'skip-and-pause-follow-the-settings',
+    date: '2026-12-22',
+    title: 'Switch off Skip or Pause, and the store stops offering it',
+    body: 'Purchase options, plan benefits, the Subscription collection and checkout follow the store’s subscription settings. Text you wrote yourself, such as an FAQ, stays as it is, and the settings page reminds you to check it.',
+    area: 'Subscriptions',
     id: 'more-forms-ask-first',
     date: '2026-12-22',
     title: 'More forms ask before you lose your changes',
