@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
+import { invoiceStanding, isUnpaid } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
@@ -29,7 +29,10 @@ import { allowedActions, dayLabel, orderSequence } from '@/subscriptions/contrac
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
-import { fulfillmentNumber, shownFulfillment } from '@/commerce/fulfillment'
+import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
+import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
+import { cancelConsequences } from './cancelOrder'
+import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
 import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 import { calendarDay } from '@/utils/displayDate'
@@ -52,9 +55,9 @@ function notify(text: string) { toast.success(text) }
 // ── Header actions ────────────────────────────────────────────────
 const cancelDialog = ref(false)
 function confirmCancel() {
-  if (!order.value) return
-  store.cancelOrder(order.value.id)
-  notify('Order cancelled')
+  if (!order.value || !store.cancelOrder(order.value.id)) return
+  if (canRefund.value) toast.success(`Order cancelled. ${money(String(refundable.value)).formatted} is still to be refunded.`, { action: { label: 'Refund', onClick: openRefund } })
+  else notify('Order cancelled')
 }
 
 function printInvoice() {
@@ -117,26 +120,35 @@ function openRefund() {
     maropayRefundOpen.value = true
     return
   }
-  refundAmount.value = order.value?.total ?? ''
+  refundAmount.value = refundable.value.toFixed(2)
   refundReason.value = ''
   refundDialog.value = true
 }
 const refundValid = computed(() => {
   const amt = parseFloat(refundAmount.value)
-  return !Number.isNaN(amt) && amt > 0 && amt <= parseFloat(order.value?.total ?? '0')
+  return !Number.isNaN(amt) && amt > 0 && amt <= refundable.value
 })
 function submitRefund() {
   if (!order.value || !refundValid.value) return
-  store.refundOrder(order.value.id, parseFloat(refundAmount.value).toFixed(2), refundReason.value.trim())
+  const amount = parseFloat(refundAmount.value).toFixed(2)
+  const result = store.refundOrder(order.value.id, amount, refundReason.value.trim())
+  if (!result.ok) {
+    toast.error(result.message)
+    return
+  }
   refundDialog.value = false
-  notify('Refund issued')
+  notify(`Refunded ${money(amount).formatted}`)
 }
 
-const canCancel = computed(() => order.value && !['Cancelled', 'Refunded'].includes(order.value.status))
+/** What has been given back on the order, and what still can be. */
+const refunded = computed(() => (order.value ? amountRefunded(order.value) : 0))
+const refundable = computed(() => (order.value ? leftToRefund(order.value) : 0))
+const canCancel = computed(() => !!order.value && store.cancelStateOf(order.value).allowed)
+const cancelNotes = computed(() => (order.value ? cancelConsequences(order.value, invoice.value || undefined) : []))
 const canRefund = computed(() => {
   const p = payment.value
   if (p) return p.status !== 'disputed' && maropay.can('refund', p.channelId) && isPositive(paymentBreakdown.value?.remainingRefundable ?? { amount: 0, currency: p.amount.currency })
-  return order.value?.paymentStatus === 'Paid'
+  return !!order.value && refundState(order.value).allowed
 })
 
 // ── Info grid (legacy parity) ─────────────────────────────────────
@@ -228,8 +240,11 @@ const heroMoney = computed(() => money(order.value?.total ?? '0'))
 // ── Fulfillment stepper ───────────────────────────────────────────
 const linkedFulfillment = computed(() => order.value ? store.fulfillments.find(f => f.orderId === order.value!.id) : undefined)
 /** The order reads as its fulfillment does where it has one (Picked, as FF-x is); only the display follows. */
-const shown = computed(() => order.value ? shownFulfillment(order.value, linkedFulfillment.value) : undefined)
-const stageIndex = computed(() => shown.value ? FULFILLMENT_STAGES.indexOf(shown.value.stage) + 1 : 1)
+const shown = computed(() => order.value ? store.shownFulfillmentOf(order.value) : undefined)
+const stageIndex = computed(() => shown.value && order.value ? orderStagePosition(shown.value, order.value.status) : 1)
+/** An order with a fulfillment is packed and shipped there; one without is marked fulfilled here. */
+const canMarkFulfilled = computed(() => !!order.value && !linkedFulfillment.value && store.fulfillStateOf(order.value).allowed)
+const fulfillDialog = ref(false)
 
 // ── Tags ──────────────────────────────────────────────────────────
 const tagSuggestions = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
@@ -396,9 +411,9 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
-            {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoiceDate(invoice.due) }}
+            {{ invoiceStanding(invoice, invoiceDay(Date.now())) }}
             <template #actions>
-              <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : 'Record payment' }}</v-btn>
+              <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : isUnpaid(invoice) ? 'Record payment' : 'View invoice' }}</v-btn>
             </template>
           </MpAlert>
           <MpAlert v-else-if="payment?.status === 'authorised'" tone="warning" live="off" class="mb-4" :title="payment.authorisationExpiresAt ? `Capture by ${formatDay(payment.authorisationExpiresAt)}` : 'Waiting for capture'">
@@ -443,6 +458,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <dt>Refunded</dt>
               <dd>{{ formatMoney(paymentBreakdown.refunded) }} · {{ formatMoney(paymentBreakdown.remainingRefundable) }} left to refund</dd>
             </div>
+            <div v-else-if="refunded">
+              <dt>Refunded</dt>
+              <dd>{{ money(String(refunded)).formatted }} · {{ money(String(refundable)).formatted }} left to refund</dd>
+            </div>
           </dl>
         </v-card>
 
@@ -450,7 +469,8 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card flat border rounded="lg" class="pa-5">
           <MpSectionHeader icon="package-check" title="Fulfillment">
             <template #actions>
-              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
+              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon class="align-self-center" />
+              <v-btn v-if="canMarkFulfilled" size="small" variant="outlined" class="text-none" @click="fulfillDialog = true">Mark fulfilled</v-btn>
             </template>
           </MpSectionHeader>
           <div class="my-5">
@@ -567,11 +587,15 @@ function timelineIcon(entry: { kind: string; text: string }): string {
     <MpConfirmDialog
       v-model="cancelDialog"
       title="Cancel this order?"
-      :message="`Cancel ${order.orderNumber} for ${order.customer.name}? The customer will be notified and fulfillment will stop. This cannot be undone.`"
-      confirm-label="Cancel Order"
+      :message="`Cancel ${order.orderNumber} for ${order.customer.name}? Nothing more is sent for it. This cannot be undone.`"
+      :consequences="cancelNotes"
+      confirm-label="Cancel order"
+      cancel-label="Keep order"
       danger
       @confirm="confirmCancel"
     />
+
+    <MarkFulfilledDialog v-model="fulfillDialog" :order="order" />
 
     <!-- ── Cancel a subscription this order belongs to ─────────────── -->
     <MpDialog
@@ -622,9 +646,9 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
-      <div class="text-body-2 text-medium-emphasis">Up to ${{ order.total }} captured on {{ order.paymentMethod }}.</div>
+      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}, back to {{ order.paymentMethod }}.<template v-if="refunded"> {{ money(String(refunded)).formatted }} has been refunded already.</template></div>
       <MpFormGrid>
-        <v-text-field v-model="refundAmount" label="Refund amount" prefix="$" type="number" />
+        <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />
         <v-text-field v-model="refundReason" label="Reason (optional)" />
       </MpFormGrid>
       <template #footer>

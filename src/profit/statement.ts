@@ -35,8 +35,10 @@ export interface SaleFact {
   booked: number
   /** Paid for and kept: not cancelled, refunded or still unpaid. */
   counts: boolean
-  /** Sales tax inside `booked`. */
+  /** Sales tax inside `booked`, less the tax given back with a partial refund. */
   tax: number
+  /** What a partial refund gave back of a sale that was kept, tax out. */
+  returned?: number
   lines: SaleLine[]
   payment: PaymentKind
   /** A web or marketplace order that has left the warehouse: it cost a label and a box. */
@@ -45,8 +47,8 @@ export interface SaleFact {
   paidSource: PaidSource | null
 }
 
-/** What a kept sale adds to net revenue: what was charged, less the tax passed on. */
-export const netOf = (fact: SaleFact): number => (fact.counts ? fact.booked - fact.tax : 0)
+/** What a kept sale adds to net revenue: what was charged, less the tax passed on and what was given back. */
+export const netOf = (fact: SaleFact): number => (fact.counts ? fact.booked - fact.tax - (fact.returned ?? 0) : 0)
 
 // ── The statement ────────────────────────────────────────────────────────────
 

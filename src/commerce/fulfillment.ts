@@ -136,6 +136,15 @@ export function deliver(progress: FulfillmentProgress, at: string): FulfillmentP
   return moved(progress, { status: 'Delivered', deliveredAt: at }, 'Delivered', at)
 }
 
+/**
+ * Where an order page's four stages stand (1-based), from what the order shows. Past
+ * the last one once the parcel is delivered, or the order is complete.
+ */
+export function orderStagePosition(shown: Pick<ShownFulfillment, 'status' | 'stage'>, orderStatus: string): number {
+  const position = ['Picked', 'Pack', 'Carrier', 'Shipped'].indexOf(shown.stage) + 1
+  return shown.status === 'Delivered' || (position === 4 && orderStatus === 'Completed') ? 5 : position
+}
+
 /** What a fulfillment's status means on its order. */
 export interface OrderFulfillmentView {
   /** The order's fulfillment status: Not Ready, Ready For Fulfillment, Shipped. */
@@ -166,6 +175,15 @@ export function orderView(progress: FulfillmentProgress): OrderFulfillmentView {
 /** An order that was cancelled or fully refunded is not sent. */
 export function canFulfill(orderStatus: string): boolean {
   return !/^(cancelled|refunded)$/i.test(orderStatus)
+}
+
+/**
+ * Whether a step can still be taken for an order: not once it is cancelled, or all
+ * its money is back with the shopper. Only for steps to come: what was already done
+ * stays on the order when it is refunded later (`canFulfill` decides what shows).
+ */
+export function canSend(order: { status: string; paymentStatus: string }): boolean {
+  return canFulfill(order.status) && !/^refunded$/i.test(order.paymentStatus)
 }
 
 /** The order fulfillment statuses a fulfillment's progress stands for: the ones `orderView` gives. */

@@ -13,15 +13,16 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useToast } from '@/composables/useToast'
+import { leftToRefund, refundState } from '@/commerce/orderRules'
+import { cancelConsequences as moneyConsequences } from '@/views/Commerce/cancelOrder'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import {
-  cancelState,
   formatOrderDate,
   itemsLabel,
   lineTotal,
   money,
   orderSummaryText,
   productsLabel,
-  refundState,
 } from '@/service/orderSummary'
 
 /**
@@ -44,6 +45,7 @@ const route = useRoute()
 const links = useServiceLinks()
 const tickets = useTicketsStore()
 const commerce = useCommerceStore()
+const trade = useTradeAccountsStore()
 const toast = useToast()
 
 const ticket = computed(() => tickets.find(props.ticketId))
@@ -91,7 +93,7 @@ const commerceRoute = computed(() =>
     : undefined,
 )
 const recentActivity = computed(() => (order.value ? [...order.value.timeline].reverse().slice(0, 3) : []))
-const cancel = computed(() => (order.value ? cancelState(order.value) : { allowed: false, reason: '' }))
+const cancel = computed(() => (order.value ? commerce.cancelStateOf(order.value) : { allowed: false, reason: '' }))
 const refund = computed(() => (order.value ? refundState(order.value) : { allowed: false, reason: '' }))
 const isLinked = computed(() => !!order.value && order.value.id === linkedId.value)
 
@@ -111,23 +113,23 @@ const cancelConsequences = computed(() => {
   if (!order.value) return []
   return [
     `${itemsLabel(order.value)} marked Cancelled in Commerce`,
-    order.value.paymentStatus === 'Paid' ? `The ${money(order.value.total)} payment isn’t refunded automatically — refund it next if needed` : '',
+    ...moneyConsequences(order.value, trade.invoiceFor(order.value.channelId, order.value.id)),
     'Recorded on the order’s timeline and on this ticket',
   ].filter(Boolean)
 })
 function confirmCancel() {
-  if (!order.value) return
-  commerce.cancelOrder(order.value.id)
+  if (!order.value || !commerce.cancelOrder(order.value.id)) return
   tickets.logActivity(props.ticketId, `Cancelled order ${order.value.orderNumber}`)
   toast.success(`Order ${order.value.orderNumber} cancelled`)
 }
 
 const REFUND_REASONS = ['Customer request', 'Damaged item', 'Wrong item', 'Late delivery', 'Other']
 const refundOpen = ref(false)
+const left = computed(() => (order.value ? leftToRefund(order.value) : 0))
 const refundForm = reactive({ amount: 0 as number | null, reason: null as string | null })
 function openRefund() {
   if (!order.value) return
-  refundForm.amount = parseFloat(order.value.total)
+  refundForm.amount = left.value
   refundForm.reason = null
   refundOpen.value = true
 }
@@ -135,13 +137,17 @@ const refundError = computed(() => {
   if (!order.value) return ''
   const amount = Number(refundForm.amount)
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount to refund.'
-  if (amount > parseFloat(order.value.total)) return `Can't refund more than the order total, ${money(order.value.total)}.`
+  if (amount > left.value) return `Can't refund more than the ${money(left.value)} left to refund.`
   return ''
 })
 function confirmRefund() {
   if (!order.value || refundError.value || !refundForm.reason) return
   const amount = Number(refundForm.amount).toFixed(2)
-  commerce.refundOrder(order.value.id, amount, refundForm.reason)
+  const result = commerce.refundOrder(order.value.id, amount, refundForm.reason)
+  if (!result.ok) {
+    toast.error(result.message)
+    return
+  }
   tickets.logActivity(props.ticketId, `Refunded ${money(amount)} on order ${order.value.orderNumber} — ${refundForm.reason}`)
   toast.success(`Refund of ${money(amount)} issued for order ${order.value.orderNumber}`)
   refundOpen.value = false
@@ -220,7 +226,7 @@ function confirmRefund() {
 
         <div class="d-flex flex-wrap ga-1 top__chips">
           <MpStatusChip :status="order.status" type="order" size="sm" />
-          <MpStatusChip :status="order.fulfillmentStatus" type="fulfillment" size="sm" />
+          <MpStatusChip :status="commerce.shownFulfillmentOf(order).status" type="fulfillment" size="sm" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip v-if="isLinked" status="Linked to ticket" type="general" size="sm" />
         </div>
@@ -320,7 +326,7 @@ function confirmRefund() {
     <MpDialog
       v-model="refundOpen"
       :title="`Refund order ${order?.orderNumber ?? ''}`"
-      :subtitle="order ? `Goes back to ${order.paymentMethod}. Order total ${money(order.total)}.` : ''"
+      :subtitle="order ? `Goes back to ${order.paymentMethod}. ${money(left)} left to refund.` : ''"
       size="sm"
     >
       <MpFormGrid>

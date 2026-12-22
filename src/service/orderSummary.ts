@@ -1,6 +1,6 @@
 /**
- * What a support agent reads about an order from a ticket, and what they may do
- * to it — shared by the ticket's Orders panel and its tests.
+ * What a support agent reads about an order from a ticket — shared by the ticket's
+ * Orders panel and its tests. What they may do to it is in src/commerce/orderRules.ts.
  *
  * Pure: type-only imports, so `node --test` runs it (`npm run test:service`).
  */
@@ -36,28 +36,6 @@ export function productsLabel(order: Pick<Order, 'lineItems'>): string {
   const [first, ...rest] = order.lineItems
   if (!first) return 'No items'
   return rest.length ? `${first.product} + ${rest.length} more` : first.product
-}
-
-export interface ActionState {
-  allowed: boolean
-  /** Why not — shown on the disabled menu item. */
-  reason: string
-}
-
-/** Cancelling stops an order before it ships; anything later is a refund. */
-export function cancelState(order: Pick<Order, 'status' | 'fulfillmentStatus'>): ActionState {
-  if (order.status === 'Cancelled') return { allowed: false, reason: 'Already cancelled' }
-  if (order.status === 'Refunded') return { allowed: false, reason: 'Already refunded' }
-  if (order.fulfillmentStatus === 'Shipped') return { allowed: false, reason: 'Already shipped — refund it instead' }
-  if (order.status === 'Completed') return { allowed: false, reason: 'Completed — refund it instead' }
-  return { allowed: true, reason: '' }
-}
-
-/** Only money that was taken can go back. */
-export function refundState(order: Pick<Order, 'paymentStatus'>): ActionState {
-  if (order.paymentStatus === 'Refunded') return { allowed: false, reason: 'Already refunded' }
-  if (order.paymentStatus !== 'Paid') return { allowed: false, reason: `Nothing to refund — payment ${order.paymentStatus.toLowerCase()}` }
-  return { allowed: true, reason: '' }
 }
 
 /**

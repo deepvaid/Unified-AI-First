@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buyersOn, companiesOn, companyOrders, emptyRecords, isCompanyRecords, subCompany, userProblem } from '../../src/b2b/accounts.ts'
 import { companyStatus } from '../../src/b2b/companies.ts'
-import { canCharge, companyCredit, invoiceStatus, issueInvoice } from '../../src/b2b/invoices.ts'
+import { canCharge, companyCredit, invoiceStanding, invoiceStatus, issueInvoice, validInvoice } from '../../src/b2b/invoices.ts'
 import { money } from '../../src/maropay/money.ts'
 import { torqlineTradeApplications } from '../../src/storefront/torqlineDemo.ts'
 
@@ -51,6 +51,13 @@ test('one invoice per order, due through month end, one payment releases credit'
   assert.ok(canCharge(credit, money(800000, 'USD')))
   assert.equal(canCharge(credit, money(800001, 'USD')), false)
   assert.equal(companyCredit({ ...terms, creditLimit: 100 }, [invoice], 'USD').available.amount, 0)
+  // Its order was cancelled: nothing is owed, and no payment is taken for it.
+  const voided = { ...invoice, voidedOn: '2026-12-20' }
+  assert.equal(invoiceStatus(voided, '2027-01-18'), 'Voided')
+  assert.equal(invoiceStanding(voided, '2027-01-18'), 'Voided')
+  assert.equal(validInvoice(voided), true)
+  assert.equal(validInvoice({ ...voided, voidedOn: 'soon' }), false)
+  assert.equal(companyCredit(terms, [voided], 'USD').available.amount, 1000000)
   invoice.receipt = { method: 'Cheque', date: '2027-01-19' }
   assert.equal(invoiceStatus(invoice, '2027-01-19'), 'Paid')
   assert.equal(companyCredit(terms, [invoice], 'USD').available.amount, 1000000)
