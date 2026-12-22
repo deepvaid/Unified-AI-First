@@ -5,7 +5,7 @@ import { retailPriceFor } from '@/b2b/pricing'
 import { parseDecimal, toDecimal, zero } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Product, ProductVariant } from '@/stores/useCommerce'
-import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { MAX_QTY, useStorefrontCartStore, wholeQty } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { audienceOf } from '@/storefront/audience'
 import { isAvailable } from '@/storefront/catalog'
@@ -298,9 +298,10 @@ function forgetAdded(): void {
 
 /** How many, with the section's `quantity` (else one). */
 const qty = ref(1)
+// What the box shows is what the cart will hold: a typed 2.5 becomes 2 there too.
 watch(qty, (value) => {
-  if (!Number.isFinite(value) || value < 1) qty.value = 1
-  else if (value > MAX_QTY) qty.value = MAX_QTY
+  const whole = wholeQty(value)
+  if (whole !== value) qty.value = whole
 })
 
 const addLabel = computed(() => {

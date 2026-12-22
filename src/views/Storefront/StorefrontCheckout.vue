@@ -22,7 +22,7 @@ import { variantAvailable } from '@/storefront/variants'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
-import { MAX_QTY, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { lineTotal, useStorefrontCartStore, wholeQty } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useStoreContentStore } from '@/stores/useStoreContent'
@@ -132,7 +132,7 @@ const buyNow = computed(() => {
   if (!product) return null
   // A variant counts only where the product has a choice to make, as in the cart.
   const variant = product.detail?.options.length ? product.detail.variantsList.find((v) => String(v.id) === query('variant')) : undefined
-  return { product, variant, qty: Math.min(MAX_QTY, Math.max(1, Math.floor(Number(query('qty')) || 1))) }
+  return { product, variant, qty: wholeQty(query('qty')) }
 })
 
 /**

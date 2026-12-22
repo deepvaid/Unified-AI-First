@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { money, sum, parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines } from '@/storefront/cart'
+import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines, wholeQty } from '@/storefront/cart'
 import type { CartLine, PricedProduct } from '@/storefront/cart'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Product, ProductVariant } from './useCommerce'
@@ -11,7 +11,7 @@ import type { Product, ProductVariant } from './useCommerce'
 // (sessionStorage), like a guest cart, and keeps each line's price as it was added.
 // The line rules are in src/storefront/cart.ts.
 
-export { MAX_QTY, lineKey }
+export { MAX_QTY, lineKey, wholeQty }
 export type { CartLine }
 
 const KEY = 'mp.storefront.cart.v1'
@@ -110,7 +110,7 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
   function setQty(channelId: string, key: string, qty: number): void {
     if (qty < 1) return remove(channelId, key)
     const line = linesFor(channelId).find((l) => lineKey(l) === key)
-    if (line) line.qty = Math.min(MAX_QTY, Math.floor(qty))
+    if (line) line.qty = wholeQty(qty)
   }
 
   function remove(channelId: string, key: string): void {

@@ -115,9 +115,15 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
-const filteredCards = computed(() =>
-  store.customGiftCards.filter(c => !statusFilter.value.length || statusFilter.value.includes(c.status)),
-)
+// Searched here, not through the table's `search`: that only reads primitive column keys, and the
+// recipient is an object, so a recipient's name or email matched nothing.
+const filteredCards = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  return store.customGiftCards.filter(c =>
+    (!statusFilter.value.length || statusFilter.value.includes(c.status))
+    && (!term || [c.code, c.contact, c.recipient.name, c.recipient.email, c.status].some(v => v.toLowerCase().includes(term))),
+  )
+})
 
 function selectAll() {
   selected.value = filteredCards.value.map(c => c.id)
@@ -242,7 +248,6 @@ function notify(text: string) { toast.success(text) }
         v-model="selected"
         :headers="visibleHeaders"
         :items="filteredCards"
-        :search="search"
         item-value="id"
         show-select
         hover

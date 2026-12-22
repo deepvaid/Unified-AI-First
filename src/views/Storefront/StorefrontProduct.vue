@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { toHandle } from '@/stores/useProductExtras'
-import { MAX_QTY, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { MAX_QTY, useStorefrontCartStore, wholeQty } from '@/stores/useStorefrontCart'
 import type { CartChoice } from '@/stores/useStorefrontCart'
 import { parseDecimal, toDecimal } from '@/maropay/money'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
@@ -226,9 +226,10 @@ watch(() => product.value?.id, () => {
 watch([optionId, selection], () => {
   added.value = false
 })
+// What the box shows is what the cart will hold: a typed 2.5 becomes 2 there too.
 watch(qty, (value) => {
-  if (!Number.isFinite(value) || value < 1) qty.value = 1
-  else if (value > MAX_QTY) qty.value = MAX_QTY
+  const whole = wholeQty(value)
+  if (whole !== value) qty.value = whole
 })
 
 /** Whether the choice can be bought; an option left unchosen says "Select a …" under it and takes focus. */

@@ -197,8 +197,12 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+// Searched here, not through the table's `search`, so the toolbar's record count follows it.
 const filteredContacts = computed(() => {
+  const term = search.value.trim().toLowerCase()
   return store.contacts.filter(c => {
+    if (term && ![`${c.firstName} ${c.lastName}`, c.email, c.company ?? '', c.status, ...c.tags]
+      .some(v => v.toLowerCase().includes(term))) return false
     if (statusFilter.value.length && !statusFilter.value.includes(c.status)) return false
     if (filters.value.score) {
       const s = c.score
@@ -378,7 +382,6 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         v-model="selected"
         :headers="visibleHeaders"
         :items="filteredContacts"
-        :search="search"
         show-select
         hover
         density="comfortable"

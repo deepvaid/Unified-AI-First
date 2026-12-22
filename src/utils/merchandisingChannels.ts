@@ -35,6 +35,13 @@ export function channelDomain(channel: SalesChannel): string {
   return channel.webStore?.domain ?? 'Online channel'
 }
 
+/** When a channel last synced, the one way every Merchandising page writes it: "May 26, 2026 at 6:45 AM". */
+export function formatSyncTime(iso: string): string {
+  const at = new Date(iso)
+  const date = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return `${date} at ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+}
+
 export function merchandisingStatus(channel: SalesChannel): MerchandisingConnectionStatus {
   if (channel.type !== 'web_store') return 'unsupported'
   if (channel.merchandising?.status) return channel.merchandising.status

@@ -14,7 +14,7 @@ import { roundForDisplay } from '@/subscriptions/plans'
 import { CATALOGUE } from '@/business/catalogue'
 import { visitsBetween } from '@/business/traffic'
 import { localDateKey } from '@/utils/localDate'
-import { merchandisingHealth } from '@/utils/merchandisingChannels'
+import { formatSyncTime, merchandisingHealth } from '@/utils/merchandisingChannels'
 import { optionKind } from '@/storefront/variants'
 import type { PromoCardItem } from '@/merchandising/promoCards'
 import { newContentSource, sampleContentSources, type ContentField, type ContentKind, type ContentSource } from '@/merchandising/contentSearch'
@@ -1032,11 +1032,13 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       const channel = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)
       const health = channel ? merchandisingHealth(channel) : 'healthy'
       // The products indexed are the ones Data preview lists, and a channel whose sync has failed says so here too.
-      return { ...written, catalogCount: merchProductList.value.length, feedStatus: health === 'error' ? 'failed' : health === 'warning' ? 'delayed' : written.feedStatus }
+      // The channel's own record says when it last synced, as Connection & sync does.
+      const at = channel?.merchandising?.lastSyncAt
+      return { ...written, ...(at ? { lastDeltaSync: formatSyncTime(at) } : {}), catalogCount: merchProductList.value.length, feedStatus: health === 'error' ? 'failed' : health === 'warning' ? 'delayed' : written.feedStatus }
     }
     // Its sync is the one that ran when the store was connected.
     const at = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)?.merchandising?.lastSyncAt
-    const when = at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'
+    const when = at ? formatSyncTime(at) : 'Not synced yet'
     return { channelId: activeChannelId.value, catalogCount: catalogFor(commerce.products, activeChannelId.value, canApplyTheme(salesChannelsStore.channels.find((c) => c.id === activeChannelId.value))).length, lastFullSync: when, lastDeltaSync: when, feedStatus: 'healthy' }
   })
 

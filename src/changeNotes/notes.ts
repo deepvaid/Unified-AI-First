@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'search-and-quantity-fixes',
+    date: '2026-12-22',
+    title: 'Searches and quantities that no longer trip up',
+    body: 'Searching Price lists works after a list’s audience value is cleared; the page used to go blank. Custom gift cards can be found by the recipient’s name or email, and the record count above Contacts and Data journeys follows the search. In a store, a quantity of 2.5 becomes 2 in the box, and emptying a quantity in the cart keeps the item. Merchandising gives one last sync time on every page.',
+    area: 'Platform',
+    to: { name: 'PriceLists' },
+  },
+  {
     id: 'tickets-by-priority-ring',
     date: '2026-12-22',
     title: 'Tickets by Priority shows its ring again',

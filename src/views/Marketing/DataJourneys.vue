@@ -48,6 +48,12 @@ const rows = computed<DataJourney[]>(() => {
   return list.filter(j => j.status === filter.value)
 })
 
+// Searched here, not through the table's `search`, so the toolbar's record count follows it.
+const searchedRows = computed(() => {
+  const term = search.value.trim().toLowerCase()
+  return term ? rows.value.filter(j => [j.name, j.status].some(v => v.toLowerCase().includes(term))) : rows.value
+})
+
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Journey status', key: 'status', sortable: false, width: 140 },
@@ -169,7 +175,7 @@ function confirmBulkDelete() {
         v-model:quick-filter-value="filterModel"
         title="Data journeys"
         search-placeholder="Search data journeys..."
-        :total-count="rows.length"
+        :total-count="searchedRows.length"
         :quick-filter="{ key: 'status', label: 'Filter', icon: 'list-filter', multiple: false, options: filterOptions }"
       />
 
@@ -179,8 +185,7 @@ function confirmBulkDelete() {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="rows"
-        :search="search"
+        :items="searchedRows"
         item-value="id"
         show-select
         hover
