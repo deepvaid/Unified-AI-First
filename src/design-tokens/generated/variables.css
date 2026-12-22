@@ -109,6 +109,7 @@
   --mp-color-light-surfaceOverlay: #FFFFFF;
   --mp-rgb-color-light-surfaceOverlay: 255, 255, 255;
   --mp-color-light-scrim: rgba(26, 24, 20, 0.32);
+  --mp-color-light-scrollShade: rgba(26, 24, 20, 0.08);
   --mp-color-light-outline: #8a8a8a;
   --mp-rgb-color-light-outline: 138, 138, 138;
   --mp-color-light-outlineVariant: #e5e5e5;
@@ -708,6 +709,7 @@
   --mp-color-dark-onButtonDisabled: #8A9199;
   --mp-rgb-color-dark-onButtonDisabled: 138, 145, 153;
   --mp-color-dark-scrim: rgba(6, 8, 10, 0.64);
+  --mp-color-dark-scrollShade: rgba(6, 8, 10, 0.24);
   --mp-color-dark-textSecondary: #C2C7CD;
   --mp-rgb-color-dark-textSecondary: 194, 199, 205;
   --mp-color-dark-textDisabled: #8A9199;

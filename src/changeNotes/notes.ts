@@ -45,6 +45,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'Dashboard' },
   },
   {
+    id: 'table-scroll-shade',
+    date: '2026-12-22',
+    title: 'A lighter edge on wide tables',
+    body: 'A table with more columns than fit has a shade on its right edge to say it scrolls sideways. It was as dark as the backdrop behind a dialog and covered part of the last column you could see; it is now a soft hint.',
+    area: 'Platform',
+    to: { name: 'Coupons' },
+  },
+  {
     id: 'storybook-bug-pass',
     date: '2026-12-22',
     title: 'Progress bars show real progress again',
