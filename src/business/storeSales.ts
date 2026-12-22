@@ -172,6 +172,12 @@ export function storeSaleFacts(): readonly StoreSaleFact[] {
   return facts
 }
 
+/** The sales rung up by `now`: a sale of today timed later than the clock has not happened yet. */
+export function storeSalesSoFar(now: Date): readonly StoreSaleFact[] {
+  const minute = now.getHours() * 60 + now.getMinutes()
+  return storeSaleFacts().filter((sale) => sale.daysAgo > 0 || sale.minute <= minute)
+}
+
 /**
  * What a sale comes to on the books, as the store records it: its total, nothing for one voided at the
  * register, and a refund in full as a minus (the money went back).

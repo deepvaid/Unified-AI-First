@@ -31,6 +31,8 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
 import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
+import { orderTotal, taxRows, totalRows } from '@/commerce/registerSales'
+import { useRetailStore } from '@/stores/useRetail'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
 import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
@@ -40,6 +42,7 @@ import { calendarDay } from '@/utils/displayDate'
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const retail = useRetailStore()
 
 const accountId = computed(() => route.params.accountId as string)
 const selectedInvoice = ref<Invoice>()
@@ -154,12 +157,19 @@ const canRefund = computed(() => {
 // ── Info grid (legacy parity) ─────────────────────────────────────
 const infoGrid = computed(() => order.value ? [
   { label: 'Currency', value: order.value.currency },
-  { label: 'Region', value: order.value.region },
   { label: 'Payment Method', value: order.value.paymentMethod },
-  { label: 'Country', value: order.value.country },
   { label: 'Email', value: order.value.customer.email },
   { label: 'Sales Channel', value: order.value.salesChannel },
-  { label: 'Phone', value: order.value.phone },
+  // A register sale says where it was rung up; it has no address or phone.
+  ...(order.value.pos ? [
+    { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
+    { label: 'Register', value: order.value.pos.registerName ?? retail.registerName(order.value.pos.registerId) },
+    { label: 'Staff', value: retail.staffName(order.value.pos.staffId) },
+  ] : [
+    { label: 'Region', value: order.value.region },
+    { label: 'Country', value: order.value.country },
+    { label: 'Phone', value: order.value.phone },
+  ]),
   // A trade buyer's own purchase order number, when they gave one at checkout.
   ...(order.value.poNumber ? [{ label: 'PO Number', value: order.value.poNumber }] : []),
 ] : [])
@@ -235,7 +245,12 @@ const lineImage = (li: OrderLineItem): string | undefined => imageOf(store.produ
 function money(value: string) {
   return formatMoneyParts(parseFloat(value || '0'), order.value?.currency ?? 'USD')
 }
-const heroMoney = computed(() => money(order.value?.total ?? '0'))
+const heroMoney = computed(() => money(order.value ? String(orderTotal(order.value)) : '0'))
+/** Tax already in a register sale's prices: a line under the total, as on the receipt. */
+const taxIncluded = computed(() => {
+  const totals = order.value?.pos?.totals
+  return totals?.taxMode === 'inclusive' ? taxRows(totals) : []
+})
 
 // ── Fulfillment stepper ───────────────────────────────────────────
 const linkedFulfillment = computed(() => order.value ? store.fulfillments.find(f => f.orderId === order.value!.id) : undefined)
@@ -305,7 +320,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             <v-avatar color="primary" size="44" class="font-weight-bold text-white">{{ order.customer.avatar }}</v-avatar>
             <div class="min-width-0">
               <div class="text-subtitle-1 font-weight-bold">{{ order.customer.name }}</div>
-              <a :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a>
+              <a v-if="order.customer.email.includes('@')" :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a>
             </div>
           </div>
           <v-divider class="mb-5" style="opacity: 0.5" />
@@ -318,7 +333,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         </v-card>
 
         <!-- Addresses -->
-        <div class="od-address-row">
+        <div v-if="!order.pos" class="od-address-row">
           <v-card v-for="kind in (['shipping', 'billing'] as const)" :key="kind" flat border rounded="lg" class="pa-5 flex-grow-1">
             <MpSectionHeader :icon="kind === 'shipping' ? 'truck' : 'receipt'" :title="kind === 'shipping' ? 'Shipping Address' : 'Billing Address'">
               <template #actions>
@@ -361,7 +376,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="li in order.lineItems" :key="li.sku + li.product + (li.plan?.id ?? '')">
+              <tr v-for="(li, i) in order.lineItems" :key="i">
                 <td>
                   <div class="d-flex align-center ga-3">
                     <v-avatar v-if="lineImage(li)" :size="36" rounded="lg" class="border flex-shrink-0">
@@ -386,18 +401,18 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                 <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
                 <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
                 <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
-                <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${li.discountPct}%` : '—' }}</td>
+                <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${+li.discountPct.toFixed(1)}%` : '—' }}</td>
                 <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span v-if="money(lineTotal(li.qty, li.price, li.discountPct)).cents !== '00'" class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
               </tr>
             </tbody>
           </v-table>
           <div class="pa-5 pt-4 d-flex flex-column gap-2 od-totals">
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Subtotal</span><span class="mp-money">{{ money(order.subtotal).formatted }}</span></div>
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Shipping</span><span class="mp-money">{{ money(order.shipping).formatted }}</span></div>
+            <div v-for="(row, i) in totalRows(order)" :key="i" class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
               <span class="text-body-2 text-medium-emphasis">Net payable</span>
-              <span class="od-total-amount mp-money">{{ money(order.total).symbol }}{{ money(order.total).integer }}<span v-if="money(order.total).cents !== '00'" class="mp-money__cents">.{{ money(order.total).cents }}</span></span>
+              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
+            <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
           </div>
         </v-card>
 
@@ -452,7 +467,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Amount</dt>
-              <dd class="mp-money">{{ money(order.total).symbol }}{{ money(order.total).integer }}<span v-if="money(order.total).cents !== '00'" class="mp-money__cents">.{{ money(order.total).cents }}</span></dd>
+              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
             </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>

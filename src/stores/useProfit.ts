@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
 import { amountRefunded } from '@/commerce/orderRules'
+import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
@@ -68,8 +69,11 @@ export const useProfitStore = defineStore('profit', () => {
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue.
     const counts = order.paymentStatus === 'Paid' || order.paymentStatus === 'Partially Refunded'
-    // A register adds sales tax on top of the shelf prices; a web order's total is goods plus shipping.
-    const charged = counts ? Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100) : 0
+    // A register sale says its own tax; a web order's total is goods plus shipping.
+    const totals = order.pos?.totals
+    const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
+    // Where the shelf price has the tax in it, a line's price does too.
+    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / totals.total : 1
     // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent.
     const share = counts && booked > 0 ? amountRefunded(order) / booked : 0
     const tax = charged * (1 - share)
@@ -90,7 +94,7 @@ export const useProfitStore = defineStore('profit', () => {
             const unitCost = own ? costBySku.value.get(line.sku) : undefined
             return {
               label: line.product,
-              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * (1 - share),
+              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed * (1 - share),
               cost: unitCost === undefined ? null : unitCost * line.qty,
               category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
               sku: line.sku,

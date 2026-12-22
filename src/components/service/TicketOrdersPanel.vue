@@ -14,6 +14,7 @@ import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useToast } from '@/composables/useToast'
 import { leftToRefund, refundState } from '@/commerce/orderRules'
+import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { cancelConsequences as moneyConsequences } from '@/views/Commerce/cancelOrder'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import {
@@ -244,20 +245,19 @@ function confirmRefund() {
             :key="`${item.sku}-${i}`"
             variant="divided"
             :title="item.product"
-            :subtitle="`${item.sku} · Qty ${item.qty}${item.coupon ? ` · ${item.coupon} −${item.discountPct}%` : ''}`"
+            :subtitle="`${item.sku} · Qty ${item.qty}${item.coupon ? ` · ${item.coupon} −${+item.discountPct.toFixed(1)}%` : ''}`"
           >
             <template #trailing>
               <span class="top__money">{{ money(lineTotal(item)) }}</span>
             </template>
           </MpListRow>
           <dl class="mp-label-value mp-label-value--inline top__totals">
-            <div><dt>Subtotal</dt><dd class="top__money">{{ money(order.subtotal) }}</dd></div>
-            <div><dt>Shipping</dt><dd class="top__money">{{ money(order.shipping) }}</dd></div>
-            <div class="top__total"><dt>Total</dt><dd class="top__money">{{ money(order.total) }}</dd></div>
+            <div v-for="(row, i) in totalRows(order)" :key="i"><dt>{{ row.label }}</dt><dd class="top__money">{{ money(row.amount) }}</dd></div>
+            <div class="top__total"><dt>Total</dt><dd class="top__money">{{ money(orderTotal(order)) }}</dd></div>
           </dl>
         </section>
 
-        <section class="top__section" aria-labelledby="top-shipping">
+        <section v-if="!order.pos" class="top__section" aria-labelledby="top-shipping">
           <h4 id="top-shipping" class="top__label">Shipping</h4>
           <p class="text-body-2 top__text">
             <template v-if="order.trackingNumber">

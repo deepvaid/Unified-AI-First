@@ -30,6 +30,7 @@ import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { localDateKey } from '@/utils/localDate'
+import { byThisTime } from '@/commerce/registerSales'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -281,12 +282,12 @@ const offlineRegisterCount = computed(() => registers.value.filter((register) =>
 const pendingOfflineTransactions = computed(() => registers.value.reduce((sum, register) => sum + register.pendingOfflineTxns, 0))
 const totalRetailSalesToday = computed(() => locations.value.reduce((sum, location) => sum + location.todaysSales, 0))
 const activeStaffMemberCount = computed(() => staff.value.filter((staff) => staff.active).length)
-// Today's completed sales at these locations, and yesterday's to compare with. (The cards used to
+// Today's completed sales at these locations, and yesterday's up to the same time to compare with. (The cards used to
 // count every sale on record as "today" beside typed-in changes.)
 function salesOn(daysAgo: number) {
   const now = new Date()
   const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
-  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed')
+  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed' && byThisTime(order, now))
   const total = completed.reduce((sum, order) => sum + parseFloat(order.total), 0)
   return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
 }

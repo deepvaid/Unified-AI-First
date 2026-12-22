@@ -7,7 +7,7 @@
  * printer prints them. The preview draws those same lines, so what the designer
  * shows is what the printer gets.
  */
-import { formatDate, formatMoney, lineBreakdown, saleTotals, taxRuleFor, cashRound, changeDue, POS_PROMOTIONS } from '../pos/saleModel.ts'
+import { formatDate, formatMoney, lineBreakdown, saleTotals, taxRuleFor, cashRound, changeDue, roundsCash, POS_PROMOTIONS } from '../pos/saleModel.ts'
 import type { Country, Coupon, LineDiscount, PosPromotion } from '../pos/saleModel.ts'
 
 /* ── Paper ─────────────────────────────────────────────────────── */
@@ -348,7 +348,7 @@ export function renderReceipt(
   const taxRule = taxRuleFor(country, location.region)
   const saleLines = sale.lines.map((l) => ({ sku: l.sku, price: l.price, qty: l.qty, discount: l.discount ?? null }))
   const totals = saleTotals(saleLines, { promos, orderDiscount: sale.orderDiscount, coupon: sale.coupon, taxRule })
-  const rounds = sale.tender === 'cash' && (country === 'AU' || country === 'CA')
+  const rounds = sale.tender === 'cash' && roundsCash(country)
   const amountPaid = rounds ? cashRound(totals.total) : totals.total
   const fill = (text: string) => fillPlaceholders(text, {
     store: location.name,

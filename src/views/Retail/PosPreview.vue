@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useContactsStore, LOYALTY_TIER_LABELS, type Contact, type LoyaltyTier } from '@/stores/useContacts'
 import { useCommerceStore } from '@/stores/useCommerce'
-import type { Order, TenderType } from '@/stores/useCommerce'
+import type { Order, OrderTender, TenderType } from '@/stores/useCommerce'
+import { amountRefunded } from '@/commerce/orderRules'
+import { orderTotal, taxRows } from '@/commerce/registerSales'
 import { useElementSize } from '@/composables/useElementSize'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -25,7 +27,7 @@ import PosTotals from '@/components/pos/PosTotals.vue'
 import { posArt, posInitials, posStock, type PosTone } from '@/components/pos/posArt'
 import {
   DISCOUNT_REASONS, POS_PROMOTIONS, cashRound, changeDue, formatMoney, formatPhone, lineBreakdown, phoneExample,
-  isEmail, quickTenderAmounts, saleTotals, taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
+  isEmail, lineShares, quickTenderAmounts, roundsCash as countryRoundsCash, saleTotals, taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
   type Coupon, type CustomerDraft, type CustomerField, type DiscountReason, type LineDiscount,
 } from './pos/saleModel'
 import { needsBuyerDetails, renderReceipt, sampleSale, type ReceiptSale } from './receipts/receiptModel'
@@ -1134,8 +1136,7 @@ const cashTendered = computed(() => {
   const n = parseFloat(cashInput.value)
   return Number.isFinite(n) ? n : null
 })
-// NZ rounds to 10c and the US still has the cent — out of scope for this AU/CA pass
-const roundsCash = computed(() => posCountry.value === 'AU' || posCountry.value === 'CA')
+const roundsCash = computed(() => countryRoundsCash(posCountry.value))
 const cashDue = computed(() => (roundsCash.value ? cashRound(grandTotal.value) : grandTotal.value))
 const cashRounding = computed(() => Math.round((cashDue.value - grandTotal.value) * 100) / 100)
 const cashQuickAmounts = computed(() => quickTenderAmounts(cashDue.value))
@@ -1159,13 +1160,18 @@ function selectTender(t: TenderType) {
   if (t === 'cash') nextTick(() => screenEl.value?.querySelector('.pos-cash')?.scrollIntoView({ block: 'end' }))
 }
 
+let approval: ReturnType<typeof setTimeout> | undefined
 function processPayment() {
-  if (!canCharge.value) return
+  if (paymentStep.value !== 'select' || !canCharge.value || !cart.value.length) return
+  const charge = chargeNow()
   paymentStep.value = 'processing'
-  setTimeout(() => {
-    paymentStep.value = 'approved'
-  }, 1800)
+  approval = setTimeout(() => recordSale(charge), 1800)
 }
+// Left before the payment went through: nothing was taken, so nothing is recorded.
+onBeforeUnmount(() => clearTimeout(approval))
+
+/** Cash to hand back. */
+const changeOf = (tenders: OrderTender[]): number => tenders.reduce((sum, t) => sum + (t.tendered ? changeDue(t.tendered, t.amount) : 0), 0)
 
 /* ── Active register (current location's first register) ────────── */
 const activeRegister = computed(() => {
@@ -1252,35 +1258,66 @@ function emailInsteadOfPrint() {
   nextTick(() => document.getElementById('pos-receipt-email')?.focus())
 }
 
-function completeApproved(delivery: ReceiptDelivery | null = null) {
-  // Append real transaction to store — the demo loop
-  const locId = store.activeLocation?.id ?? store.locationList[0]!.id
-  const txn = commerce.addPosOrder({
-    locationId: locId,
-    registerId: activeRegister.value.id,
-    staffId: activeStaffId.value,
-    customerName: customerName.value || undefined,
-    total: amountDue.value,
-    tender: selectedTender.value,
-    itemCount: cart.value.reduce((s, c) => s + c.qty, 0),
-    lines: cart.value.map((c) => ({
-      sku: c.sku,
-      name: c.variant ? `${c.name} — ${c.variant}` : c.name,
-      qty: c.qty,
-      price: c.price,
-    })),
-  })
-  // Render before the cart clears; the receipt is the sale as it was charged
-  const receipt = delivery
-    ? { sale: { ...receiptSaleFor(txn.orderNumber), buyer: { name: '', abn: '' } }, email: attachedCustomer.value?.email ?? '' }
-    : null
-  if (attachedCustomerId.value) contacts.recordLoyaltyPurchase(attachedCustomerId.value, amountDue.value)
-  lastTxnId.value = txn.orderNumber
-  paymentStep.value = 'idle'
+/** Everything the sale records, taken when Charge is pressed: nothing on screen can change it after that. */
+function chargeNow() {
+  const options = { promos: POS_PROMOTIONS, orderDiscount: orderDiscount.value, coupon: appliedCoupon.value, taxRule: taxRule.value }
+  const shares = lineShares(cart.value, options)
+  const customer = attachedCustomer.value
+  const tender = selectedTender.value
+  return {
+    order: {
+      locationId: store.activeLocation.id,
+      registerId: activeRegister.value.id,
+      registerName: activeRegister.value.name,
+      staffId: activeStaffId.value,
+      customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : undefined,
+      total: amountDue.value,
+      tender,
+      tenders: [{
+        type: tender,
+        amount: amountDue.value,
+        ...(tender === 'cash' && cashChange.value ? { tendered: cashTendered.value! } : {}),
+      }],
+      itemCount: itemCount.value,
+      totals: { ...totals.value, rounding: tender === 'cash' ? cashRounding.value : 0 },
+      lines: cart.value.map((c, i) => ({
+        sku: c.sku,
+        name: c.variant ? `${c.name} — ${c.variant}` : c.name,
+        qty: c.qty,
+        price: c.price,
+        discountPct: c.price * c.qty ? (1 - shares[i]! / (c.price * c.qty)) * 100 : 0,
+        coupon: appliedCoupon.value?.code,
+      })),
+    },
+    receipt: receiptSaleFor(''),
+  }
+}
+
+/** The sale just paid, for the Approved screen and its receipt. */
+const paid = ref<{ order: Order; receipt: ReceiptSale; change: number } | null>(null)
+
+/** The payment went through: the sale is on record from here on. The receipt buttons only deliver the receipt. */
+function recordSale(charge: ReturnType<typeof chargeNow>) {
+  const order = commerce.addPosOrder(charge.order)
+  if (charge.order.customer) contacts.recordLoyaltyPurchase(charge.order.customer.id, charge.order.total)
+  paid.value = {
+    order,
+    receipt: { ...charge.receipt, number: order.orderNumber, buyer: { name: '', abn: '' } },
+    change: changeOf(charge.order.tenders),
+  }
+  lastTxnId.value = order.orderNumber
   clearCart()
-  if (receipt && delivery) {
+  paymentStep.value = 'approved'
+}
+
+function finishSale(delivery: ReceiptDelivery | null = null) {
+  const done = paid.value
+  if (!done || paymentStep.value !== 'approved') return
+  paymentStep.value = 'idle'
+  if (delivery) {
+    const email = isEmail(done.order.customer.email) ? done.order.customer.email : ''
     receiptEmailTouched.value = false
-    receiptSheet.value = { ...receipt, locationId: locId, number: txn.orderNumber, delivery, sent: delivery === 'email' && isEmail(receipt.email) }
+    receiptSheet.value = { sale: done.receipt, email, locationId: done.order.pos!.locationId, number: done.order.orderNumber, delivery, sent: delivery === 'email' && !!email }
     if (delivery === 'print' && receiptPrinter.value) announce(`Receipt printed on ${receiptPrinter.value}`)
   }
   saleCompleteVisible.value = true
@@ -1400,12 +1437,30 @@ function statusPill(o: Order) {
 }
 
 /* ── Transaction detail sheet ──────────────────────────────────── */
-const detailTxn = ref<Order | null>(null)
-function openTxnDetail(t: Order) { detailTxn.value = t }
-function closeTxnDetail() { detailTxn.value = null }
-const detailSubtotal = computed(() =>
-  (detailTxn.value?.lineItems ?? []).reduce((sum, l) => sum + parseFloat(l.price) * l.qty, 0),
-)
+const detailId = ref<number | null>(null)
+const detailTxn = computed<Order | null>(() => (detailId.value === null ? null : commerce.getOrderById(detailId.value) ?? null))
+function openTxnDetail(t: Order) { detailId.value = t.id }
+function closeTxnDetail() { detailId.value = null }
+/** The sale's own totals, as its receipt has them. */
+const detailTotals = computed(() => {
+  const order = detailTxn.value
+  const t = order?.pos?.totals
+  if (!order || !t) return null
+  const signed = (amount: number) => (amount < 0 ? `−${fmt(-amount)}` : fmt(amount))
+  const taxes = taxRows(t).map((x) => ({ label: x.label, amount: fmt(x.amount) }))
+  return {
+    subtotal: fmt(t.subtotal),
+    discounts: t.discounts.map((d) => ({ key: d.key, label: d.label, amount: signed(d.amount) })),
+    discountTotal: signed(t.discountTotal),
+    taxes: [
+      ...(t.taxMode === 'exclusive' ? taxes : []),
+      ...(t.rounding ? [{ label: 'Cash rounding', amount: signed(t.rounding) }] : []),
+    ],
+    taxNote: t.taxMode === 'inclusive' && taxes.length ? `Includes ${taxes.map((x) => `${x.label} ${x.amount}`).join(' · ')}` : undefined,
+    total: fmt(orderTotal(order)),
+  }
+})
+const detailRefunded = computed(() => (detailTxn.value ? amountRefunded(detailTxn.value) : 0))
 function printDetailReceipt() { flashGridToast('Receipt sent to printer') }
 function emailDetailReceipt() {
   const name = detailTxn.value?.customer.name
@@ -1435,7 +1490,7 @@ const selectedCustomer = computed<PosCustomerView | null>(
 
 const selectedCustomerTxns = computed(() =>
   selectedCustomer.value
-    ? commerce.posOrders.filter((o) => o.customer.name === selectedCustomer.value!.name).slice(0, 5)
+    ? commerce.posOrders.filter((o) => o.pos?.customerId === selectedCustomer.value!.id || o.customer.name === selectedCustomer.value!.name).slice(0, 5)
     : [],
 )
 
@@ -2997,17 +3052,13 @@ const apkQrUrl = computed(() =>
               </div>
 
               <div v-if="detailTxn.lineItems.length" class="pos-txn-sheet__lines">
-                <div v-for="l in detailTxn.lineItems" :key="l.sku" class="pos-txn-sheet__line">
+                <div v-for="(l, i) in detailTxn.lineItems" :key="i" class="pos-txn-sheet__line">
                   <div class="pos-variant-row__swatch" :style="{ background: posArt(l.sku) }" />
                   <span class="pos-txn-sheet__line-name">{{ l.product }} ×{{ l.qty }}</span>
                   <span class="pos-txn-sheet__line-total">{{ fmt(parseFloat(l.price) * l.qty) }}</span>
                 </div>
-                <PosTotals
-                  class="pos-txn-sheet__totals"
-                  :subtotal="fmt(detailSubtotal)"
-                  :taxes="[{ label: 'Tax', amount: fmt(Math.abs(parseFloat(detailTxn.total)) - detailSubtotal) }]"
-                  :total="fmt(parseFloat(detailTxn.total))"
-                />
+                <PosTotals v-if="detailTotals" class="pos-txn-sheet__totals" v-bind="detailTotals" />
+                <div v-if="detailRefunded" class="pos-txn-sheet__meta-row"><span>Refunded</span><span>−{{ fmt(detailRefunded) }}</span></div>
               </div>
               <div v-else class="pos-txn-sheet__no-lines">
                 {{ detailTxn.itemCount }} item{{ detailTxn.itemCount !== 1 ? 's' : '' }} — line detail unavailable
@@ -3125,23 +3176,23 @@ const apkQrUrl = computed(() =>
                 </template>
 
                 <!-- Approved -->
-                <template v-else-if="paymentStep === 'approved'">
+                <template v-else-if="paymentStep === 'approved' && paid">
                   <div class="pos-payment-sheet__center">
                     <div class="pos-approved-icon">
                       <v-icon size="56" color="success">circle-check-big</v-icon>
                     </div>
                     <div class="pos-payment-sheet__big-title">Approved</div>
-                    <div class="pos-payment-sheet__big-amount">{{ fmt(amountDue) }}</div>
-                    <div class="pos-payment-sheet__sub">Paid via {{ TENDER_DISPLAY[selectedTender] }}</div>
-                    <div v-if="selectedTender === 'cash' && cashChange > 0" class="pos-cash__change pos-cash__change--ready pos-cash__change--big">
-                      Change due <strong>{{ fmt(cashChange) }}</strong>
+                    <div class="pos-payment-sheet__big-amount">{{ fmt(orderTotal(paid.order)) }}</div>
+                    <div class="pos-payment-sheet__sub">Paid via {{ paid.order.paymentMethod }} · {{ paid.order.orderNumber }}</div>
+                    <div v-if="paid.change > 0" class="pos-cash__change pos-cash__change--ready pos-cash__change--big">
+                      Change due <strong>{{ fmt(paid.change) }}</strong>
                     </div>
                   </div>
 
                   <div class="pos-payment-sheet__receipt-actions">
-                    <PosButton variant="secondary" size="lg" icon="mail" @click="completeApproved('email')">Email receipt</PosButton>
-                    <PosButton variant="secondary" size="lg" icon="printer" @click="completeApproved('print')">Print receipt</PosButton>
-                    <PosButton size="lg" @click="completeApproved(null)">Done</PosButton>
+                    <PosButton variant="secondary" size="lg" icon="mail" @click="finishSale('email')">Email receipt</PosButton>
+                    <PosButton variant="secondary" size="lg" icon="printer" @click="finishSale('print')">Print receipt</PosButton>
+                    <PosButton size="lg" @click="finishSale()">Done</PosButton>
                   </div>
                 </template>
               </div>
