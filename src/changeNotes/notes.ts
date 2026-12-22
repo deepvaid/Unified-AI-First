@@ -34,7 +34,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'apps-are-partners',
     date: '2026-12-22',
     title: 'Apps lists partners for what Maropost doesn’t do',
-    body: 'Shopify, Salesforce, Facebook Ads and Twilio are gone from Apps. In their place, one main partner for each job: REVIEWS.io for reviews, Lootly for loyalty and referrals, ShipStation for shipping and Xero for accounting. The side menu lists the connected ones.',
+    body: 'Shopify, Salesforce, Facebook Ads and Twilio are gone from Apps. In their place, one main partner for each job: REVIEWS.io for reviews, Lootly for loyalty and referrals, ShipStation for shipping and QuickBooks for accounting. The side menu lists the connected ones.',
     area: 'Platform',
     to: { name: 'AppStore' },
   },
