@@ -31,6 +31,13 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'WholesaleApplications' },
   },
   {
+    id: 'domain-widget-height',
+    date: '2026-12-22',
+    title: 'Email Address by Domain is as tall as the widgets beside it',
+    body: 'At /current, on the Marketing dashboard, the domains were listed under the ring, so the card was much taller than the others and stretched them. They are now beside it. In Opens and Clicks Source, a label and its count stay on one line.',
+    area: 'Platform',
+  },
+  {
     id: 'one-date-style',
     date: '2026-12-22',
     title: 'Dates read the same, and are right in every time zone',

@@ -263,11 +263,17 @@ const options = computed<ApexOptions>(() => {
     align-items: stretch;
     gap: var(--mp-space-12);
   }
+
+  .donut-widget__pie-block .donut-widget__pie-legend {
+    max-width: none;
+  }
 }
 
+/* As wide as its rows need, the chart giving way, so a label and its count stay on one line. */
 .donut-widget__pie-legend {
-  flex: 1;
+  flex: 1 0 max-content;
   min-width: 0;
+  max-width: 60%;
 }
 
 .donut-widget__footer {
