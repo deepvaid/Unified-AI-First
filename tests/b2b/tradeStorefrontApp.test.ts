@@ -1,4 +1,4 @@
-// Trade accounts as a store's shopper pages run them: who is shown trade prices
+// Business accounts as a store's shopper pages run them: who is shown trade prices
 // (storefrontProducts, from the email signed in on the tab), who is offered a
 // subscription plan, the cart following the buyer's discount, and the order an
 // approved buyer places, which carries the Wholesale tag and the PO number in the
@@ -137,7 +137,7 @@ test('what the pages read as `trade`: the store’s settings, the buyer, their d
   // The store switches bank transfer off: the buyer keeps their prices and loses that way to pay.
   app.trade.saveSettings(VH, { ...app.trade.settingsFor(VH), bankTransfer: false })
   assert.deepEqual([trade.discount.value, trade.bankTransfer.value], [30, false])
-  // A store without trade accounts: off, and nobody is a buyer there.
+  // A store without business accounts: off, and nobody is a buyer there.
   const elsewhere = storefrontTrade(() => 'northfold-demo')
   assert.deepEqual([elsewhere.settings.value.enabled, elsewhere.buyer.value, elsewhere.discount.value, elsewhere.bankTransfer.value], [false, undefined, 0, false])
 })
@@ -308,7 +308,7 @@ test('a store that shows prices to approved trade buyers only shows them to its 
   const trade = storefrontTrade(() => VH)
   assert.equal(trade.pricesShown.value, false, 'nobody signed in')
   app.shopper.signIn(VH, SAMPLE_SHOPPER)
-  assert.equal(trade.pricesShown.value, false, 'a shopper without a trade account')
+  assert.equal(trade.pricesShown.value, false, 'a shopper without a business account')
   app.shopper.signIn(VH, APPLICANT)
   assert.equal(trade.pricesShown.value, false, 'an application still in review')
   app.shopper.signIn(VH, VITAHEAL_TRADE_BUYER_EMAIL)

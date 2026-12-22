@@ -316,9 +316,10 @@ defineSlots<{
   align-self: center;
 }
 
-/* Beside the figure while both fit; under it when the figure is long. */
+/* Beside the figure while both fit; under it when the figure is long.
+   `--mp-widget-card-aside-width` is the seam for what is narrower than a sparkline (a range pill). */
 .mp-widget-card__aside {
-  flex: 1 1 var(--mp-component-toolbar-titleMinWidth);
+  flex: 1 1 var(--mp-widget-card-aside-width, var(--mp-component-toolbar-titleMinWidth));
   min-width: 0;
   margin-inline-start: auto;
 }

@@ -3,7 +3,7 @@
 // Torqline is a fictional online auto parts store: brakes, filters, oil and fluids,
 // batteries, bulbs, wipers, spark plugs and a few accessories, priced in US dollars,
 // with no subscriptions. It also sells to the trade: repair shops and fleets apply
-// for a trade account and, once approved, pay 25% less. Each part lists the vehicles it fits (`detail.fitment`,
+// for a business account and, once approved, pay 25% less. Each part lists the vehicles it fits (`detail.fitment`,
 // rows against src/storefront/vehicles.ts), so a shopper who picks a vehicle sees
 // what fits it. Every name, part, part number and line of copy was written for this
 // store, and its part brands (Torqline, Haltmark, Voltaro, Lumvane) are made up; the
@@ -33,7 +33,7 @@ import type { StoreMenu } from '../stores/useStoreNavigation.ts'
 import type { StorefrontChrome } from '../stores/useStorefront.ts'
 import type { ChatbotConfig, ChatbotConversation } from '../stores/useChatbot.ts'
 import type { PageRedirect, RecommendationEngine, SearchPin, Synonym } from '../stores/useMerchandising.ts'
-import { approve, reject, reply, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
+import { approve, reject, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -836,13 +836,12 @@ export function torqlineCollections(ctx: InstallContext): SnapshotCollection[] {
   }))
 }
 
-// ── Trade accounts ───────────────────────────────────────────────────────────
+// ── Business accounts ───────────────────────────────────────────────────────────
 // Torqline also sells to repair shops, mobile mechanics and fleets. A business applies
 // on the storefront; once approved it is in the Wholesale customer group and pays 25%
 // less (its price list is built in demoStores/torqline.ts, which knows the store it is
 // installed in), orders by part number on Quick order, and can pay by bank transfer.
-// Five made-up applications: two waiting, one waiting on the applicant, one approved
-// and one rejected. The rules are in src/b2b/.
+// Five made-up applications: three waiting, one approved and one rejected. The rules are in src/b2b/.
 
 export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
   enabled: true,
@@ -852,10 +851,10 @@ export const TORQLINE_TRADE_SETTINGS: TradeSettings = {
   requiredFields: ['phone', 'taxId'],
   terms: {
     version: '2026-12',
-    text: 'Trade accounts are for businesses that fit or resell parts: repair shops, mobile mechanics, fleets and parts counters. Trade prices apply to orders placed while signed in to an approved account. The smallest trade order is $300. Pay by card or bank transfer, or use approved credit within your location’s limit and payment terms. Unopened parts can be returned within 30 days. We may close a trade account that is no longer used for a business.',
+    text: 'Business accounts are for companies that fit or resell parts: repair shops, mobile mechanics, fleets and parts counters. Trade prices apply to orders placed while signed in to an approved account. The smallest trade order is $300. Pay by card or bank transfer, or use approved credit within your location’s limit and payment terms. Unopened parts can be returned within 30 days. We may close a business account that is no longer used for a business.',
   },
   notify: true,
-  reapply: { when: 'after-days', days: 30 },
+  reapply: { when: 'now', days: 30 },
   minOrder: 300,
   bankTransfer: true,
   documents: { 'resale-certificate': 'optional', 'business-licence': 'off' },
@@ -927,12 +926,12 @@ const TRADE_CERTIFICATES: Partial<Record<keyof typeof TRADE_APPLICANTS, [name: s
 }
 
 /**
- * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"), newest
- * first: a repair shop and a fleet waiting, a mobile mechanic asked a question, a tire
- * and brake shop approved, and an online reseller rejected without sharing why. Each
+ * The store's seeded business account applications, as of `today` ("YYYY-MM-DD"), newest
+ * first: a repair shop, a fleet and a mobile mechanic waiting, a tire and brake shop
+ * approved, and an online reseller rejected without sharing why. Each
  * is made with the rules themselves, so its timeline reads as if it had happened.
  */
-export type ReviewStage = 'apply' | 'validation' | 'verify' | 'pending' | 'queue' | 'ask' | 'reply' | 'returned' | 'decision' | 'approval' | 'reject' | 'rejected'
+export type ReviewStage = 'apply' | 'validation' | 'verify' | 'pending' | 'queue' | 'decision' | 'approval' | 'reject' | 'rejected'
 
 export function torqlineTradeApplications(today: string, stage?: ReviewStage): TradeApplication[] {
   const at = (daysAgo: number, time: string): string => `${daysBefore(today, daysAgo)}T${time}:00Z`
@@ -943,29 +942,23 @@ export function torqlineTradeApplications(today: string, stage?: ReviewStage): T
     return submit({ ...TRADE_APPLICANTS[who], documents }, { id, number: 4000 + n, channelId: TORQLINE_CHANNEL_ID, termsVersion: TORQLINE_TRADE_SETTINGS.terms.version, now: at(daysAgo, time) })
   }
   const nina = applied(4, 'tire', stage ? 3 : 26, '10:30')
-  const asked = requestInfo(nina, 'Which two shops will order parts through this account?', TRADE_REVIEWER, at(stage ? 2 : 25, '09:40'))
-  const answered = reply(asked, 'Dublin and Westerville. Both operate under Northside Tire & Brake Inc.', at(stage ? 2 : 25, '11:00'))
   const greg = applied(5, 'reseller', stage ? 2 : 14, '13:50')
   const others = [
     applied(1, 'repair', 1, '16:10'),
     applied(2, 'fleet', 2, '11:25'),
-    requestInfo(applied(3, 'mobile', 6, '19:05'), 'Thanks for applying. Which address should orders ship to: your home base, or the supplier counter you collect from?', TRADE_REVIEWER, at(5, '09:40')),
+    applied(3, 'mobile', 6, '19:05'),
   ]
   if (stage === 'apply' || stage === 'validation' || stage === 'verify') return others
-  if (stage === 'pending' || stage === 'queue' || stage === 'ask') return [nina, ...others]
-  if (stage === 'reply') return [asked, ...others]
-  if (stage === 'returned' || stage === 'decision') return [answered, ...others]
-  const approved = approve(answered, {
-      group: WHOLESALE_GROUP,
-      message: 'Welcome to Torqline trade. Your trade prices show as soon as you sign in, and Quick order lists every part number.',
-      note: 'Both shops checked against the state business register.',
-    }, TRADE_REVIEWER, at(stage ? 1 : 24, '08:45'))
+  if (stage === 'pending' || stage === 'queue' || stage === 'decision') return [nina, ...others]
+  const approved = approve(nina, {
+    group: WHOLESALE_GROUP,
+    note: 'Both shops checked against the state business register.',
+  }, TRADE_REVIEWER, at(stage ? 1 : 24, '08:45'))
   if (stage === 'approval') return [approved, ...others]
   return [
     ...others, approved,
     stage === 'reject' ? greg : reject(greg, {
       reason: 'Could not verify the business',
-      message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
       shareReason: false,
     }, TRADE_REVIEWER, at(stage ? 1 : 12, '15:20')),
   ]

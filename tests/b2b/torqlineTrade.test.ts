@@ -1,9 +1,9 @@
-// The Torqline Auto Parts (demo) store's trade accounts as its blueprint seeds them:
+// The Torqline Auto Parts (demo) store's business accounts as its blueprint seeds them:
 // the settings, the five applications and the Wholesale price list, at home and in a
 // store that takes Torqline as its theme.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applicationErrors, applyProblem, isApplicationList, rejectionForApplicant, tradeBuyer } from '../../src/b2b/applications.ts'
+import { applicationErrors, applyProblem, isApplicationList, sharedReason, tradeBuyer } from '../../src/b2b/applications.ts'
 import { quickOrderRows } from '../../src/b2b/ordering.ts'
 import { retailPriceOf, tradeDiscountFor, withTradePrices } from '../../src/b2b/pricing.ts'
 import { WHOLESALE_GROUP, isTradeSettings } from '../../src/b2b/settings.ts'
@@ -21,7 +21,7 @@ const home = TORQLINE_BLUEPRINT.homeChannel
 const snapshot = snapshotFor(home, 'torqline', TODAY)
 const apps = torqlineTradeApplications(TODAY)
 
-test('Torqline takes trade accounts: every shopper sees prices, Wholesale by default, a $300 minimum, bank transfer, and 30 days before applying again', () => {
+test('Torqline takes business accounts: every shopper sees prices, Wholesale by default, a $300 minimum, bank transfer, and 30 days before applying again', () => {
   const settings = snapshot.trade!.settings
   assert.deepEqual(settings, TORQLINE_TRADE_SETTINGS)
   assert.ok(isTradeSettings(settings))
@@ -33,16 +33,16 @@ test('Torqline takes trade accounts: every shopper sees prices, Wholesale by def
   assert.match(settings.terms.text, /\$300/)
   assert.equal(settings.minOrder, 300)
   assert.equal(settings.bankTransfer, true)
-  assert.deepEqual(settings.reapply, { when: 'after-days', days: 30 })
+  assert.deepEqual(settings.reapply, { when: 'now', days: 30 })
 })
 
-test('its five applications: a repair shop and a fleet waiting, a mobile mechanic asked a question, a tire and brake shop approved, a reseller rejected without sharing why', () => {
+test('its five applications: a repair shop, a fleet and a mobile mechanic waiting, a tire and brake shop approved, a reseller rejected without sharing why', () => {
   assert.deepEqual(historyFor(TORQLINE_CHANNEL_ID, TODAY)!.tradeApplications, apps)
   assert.ok(isApplicationList(JSON.parse(JSON.stringify(apps))))
   assert.deepEqual(apps.map((app) => [app.id, app.status, app.business.industry]), [
     ['ta-4001', 'Pending', 'Independent repair shop'],
     ['ta-4002', 'Pending', 'Fleet operator'],
-    ['ta-4003', 'Info requested', 'Mobile mechanic'],
+    ['ta-4003', 'Pending', 'Mobile mechanic'],
     ['ta-4004', 'Approved', 'Tire and brake shop'],
     ['ta-4005', 'Rejected', 'Online reseller'],
   ])
@@ -59,16 +59,12 @@ test('its five applications: a repair shop and a fleet waiting, a mobile mechani
   // The one a walkthrough of the admin opens is still waiting.
   assert.equal(apps.find((app) => app.id === TORQLINE_TRADE_PENDING_ID)?.status, 'Pending')
 
-  const [, , waiting, approved, rejected] = apps
-  assert.equal(waiting!.infoRequests.length, 1)
-  assert.match(waiting!.infoRequests[0]!.question, /\?/)
-  assert.equal(waiting!.infoRequests[0]!.reply, undefined)
+  const [, , , approved, rejected] = apps
   assert.equal(approved!.customerGroup, WHOLESALE_GROUP)
   assert.ok(approved!.decision && approved!.decision.at > approved!.submittedAt)
   assert.equal(rejected!.rejection?.shared, false)
-  assert.equal(rejectionForApplicant(rejected!)!.reason, null)
-  // Rejected 12 days ago, so it cannot apply again for another 18.
-  assert.match(applyProblem(apps, TORQLINE_TRADE_SETTINGS, TORQLINE_CHANNEL_ID, rejected!.applicant.email, TODAY) ?? '', /^You can apply again from /)
+  assert.equal(sharedReason(rejected!), null)
+  assert.equal(applyProblem(apps, TORQLINE_TRADE_SETTINGS, TORQLINE_CHANNEL_ID, rejected!.applicant.email, TODAY), null, 'it can apply again right away')
 })
 
 test('the approved buyer is a tire and brake shop, not the shopper the checkout is filled in with', () => {

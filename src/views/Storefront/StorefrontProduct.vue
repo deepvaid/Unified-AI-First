@@ -36,7 +36,7 @@ import StorefrontProductRows from './product/StorefrontProductRows.vue'
 // An approved trade buyer sees their trade price, labelled, with the usual price
 // struck through, and buys once: no subscription plans (plansOfferedTo). So a
 // product sold only on a plan (Product.purchaseOption, a starter kit) says it
-// can't be bought with a trade account; for everyone else it offers its plans
+// can't be bought with a business account; for everyone else it offers its plans
 // and no one-time purchase, the preselected plan (else the first) chosen, and
 // with no active plan to offer it says it can't be bought now. A plan
 // that renews the product as another (the kit, then refills) says what later
@@ -106,7 +106,7 @@ const options = computed(() => (product.value && chosenUnit.value
  */
 const planOnly = computed(() => product.value?.purchaseOption === 'subscription' && !options.value.some((o) => o.plan))
 const planOnlyText = computed(() => (storefront.trade.buyer.value
-  ? 'is sold on a subscription only, so it can’t be bought with a trade account.'
+  ? 'is sold on a subscription only, so it can’t be bought with a business account.'
   : 'is sold on a subscription only, and no subscription is available for it right now.'))
 /** The store's products, hidden ones included: what a plan's renewal rule can send. */
 const storeProducts = computed(() => commerce.products.filter((p) => p.channelIds?.includes(channelId.value)))

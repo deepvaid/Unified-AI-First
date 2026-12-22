@@ -213,10 +213,10 @@ async function addAll(): Promise<void> {
     <!-- ── Everyone else ────────────────────────────────────────── -->
     <section v-else class="sf-qo__state" aria-labelledby="sf-qo-closed">
       <h1 id="sf-qo-closed" class="sf-page-title">Quick order</h1>
-      <p>Quick order is for approved trade accounts: one page to order everything a business needs, at its trade prices.</p>
-      <p v-if="signedIn" class="sf-muted">You are signed in as {{ signedIn }}, which has no approved trade account on this store.</p>
+      <p>Quick order is for approved business accounts: one page to order everything a business needs, at its trade prices.</p>
+      <p v-if="signedIn" class="sf-muted">You are signed in as {{ signedIn }}, which has no approved business account on this store.</p>
       <div class="sf-qo__actions">
-        <StorefrontAnchor v-if="storefront.trade.settings.value.enabled" href="/trade/apply" class="sf-button">Apply for a trade account</StorefrontAnchor>
+        <StorefrontAnchor v-if="storefront.trade.settings.value.enabled" href="/trade/apply" class="sf-button">Apply for a business account</StorefrontAnchor>
         <StorefrontAnchor href="/account" class="sf-button sf-button--secondary">{{ signedIn ? 'Go to your account' : 'Sign in' }}</StorefrontAnchor>
       </div>
     </section>

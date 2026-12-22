@@ -13,7 +13,7 @@ export interface TradeDocumentItem {
 }
 
 /**
- * The documents a business sent with its trade account application: what each is,
+ * The documents a business sent with its business account application: what each is,
  * the file's name, type and size, and when it was sent. A file that can be opened
  * has a View link; one whose bytes were not kept says so instead.
  */

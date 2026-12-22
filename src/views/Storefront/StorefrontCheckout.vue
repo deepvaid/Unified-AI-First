@@ -57,7 +57,7 @@ import { useCheckoutSettings } from './storefrontCheckoutSettings'
 // email, the address from their application, an optional PO number, bank transfer
 // where the store offers it, and nothing below the store's minimum order. The
 // order carries the PO number and is tagged Wholesale.
-// The store's sample account (its approved trade buyer where it takes trade accounts,
+// The store's sample account (its approved trade buyer where it takes business accounts,
 // else its sample shopper) has saved addresses: signed in, it chooses where the order
 // goes from them and keeps its own billing address (StorefrontAddressBook, MCB-12397).
 // "Have an account? Sign in" signs it in, and `?account=sample` does too and puts a
@@ -310,7 +310,7 @@ const optionsShown = computed<DeliveryOption[]>(() => settings.value.options.ord
 // here) and the address comes from their application: where they asked for
 // deliveries, else the business address.
 
-// The store's sample account: its approved trade buyer where it takes trade accounts, else its sample shopper.
+// The store's sample account: its approved trade buyer where it takes business accounts, else its sample shopper.
 const addressBooks = useAddressBookStore()
 const tradeAccounts = useTradeAccountsStore()
 const sampleTradeApp = computed(() => tradeAccounts.applicationsFor(channelId.value).find((a) => tradeAccounts.buyerFor(channelId.value, a.applicant.email)))
@@ -952,7 +952,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
                   :aria-describedby="errorFor('email') ? 'sf-co-email-err' : buyer ? 'sf-co-email-note' : undefined"
                 >
                 <span v-if="errorFor('email')" id="sf-co-email-err" class="sf-field__error">{{ errorFor('email') }}</span>
-                <span v-else-if="buyer" id="sf-co-email-note" class="sf-co__hint sf-muted">The email your trade account is in. Sign out to order with another.</span>
+                <span v-else-if="buyer" id="sf-co-email-note" class="sf-co__hint sf-muted">The email your business account is in. Sign out to order with another.</span>
               </div>
               <div v-if="settings.customer.confirmEmail && !buyer" class="sf-field">
                 <label for="sf-co-email2">Confirm email</label>

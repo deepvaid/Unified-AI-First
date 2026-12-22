@@ -10,7 +10,7 @@ import { TORQLINE_CHANNEL_ID, TORQLINE_TRADE_BUYER_EMAIL, torqlineTradeAddressBo
 import { localDateKey } from '@/utils/localDate'
 
 // The saved delivery and billing addresses of a store's signed-in sample account
-// (MCB-12397): its approved trade buyer where the store takes trade accounts, else its
+// (MCB-12397): its approved trade buyer where the store takes business accounts, else its
 // sample shopper. The checkout decides whose book it is (an AddressBookOwner); every
 // store's sample account has one. A book starts from its seed (Torqline's buyer has
 // its own, every other account one from src/storefront/sampleAddressBooks.ts); an

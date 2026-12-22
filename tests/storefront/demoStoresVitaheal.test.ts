@@ -57,7 +57,7 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // with the feedback rounds above: the blueprint is master's sixteen products on the Lumos look,
 // plus each product's supplement label where it has one, stars, reviews and claim badges, the
 // Unwind starter kit and its two refills (ids 2017-2019), the renewal rule and the three-order
-// minimum on the 3-month supply, trade accounts, and copy that no longer promises cancelling at
+// minimum on the 3-month supply, business accounts, and copy that no longer promises cancelling at
 // any time on the 3-month supply, emails, or free shipping only over $50. The fast-track history:
 //
 // Captured again on 2026-11-30 from commit 34e716b4, where Vitaheal moved from kronor to US dollars:

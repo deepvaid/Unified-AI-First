@@ -20,7 +20,6 @@ import StorefrontSignIn from './StorefrontSignIn.vue'
 import StorefrontSubscriptionCard from './StorefrontSubscriptionCard.vue'
 import type { SubscriptionQuestion } from './StorefrontSubscriptionCard.vue'
 import StorefrontTradeStatus from './StorefrontTradeStatus.vue'
-import type { ReplyFile } from './StorefrontTradeStatus.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 
@@ -38,7 +37,7 @@ import { CATEGORY_ICONS, collectionsOf } from './storefrontCatalog'
 // are accepted. A checkout signs its shopper in, so the confirmation's links come
 // straight here.
 //
-// On a store that takes trade accounts the sign-in offers "Apply for a trade account",
+// On a store that takes business accounts the sign-in offers "Apply for a business account",
 // and a signed-in shopper who applied sees where their application stands
 // (StorefrontTradeStatus): they can answer the store's question or withdraw it here.
 
@@ -97,19 +96,14 @@ async function done(text: string): Promise<void> {
   messageLine.value?.focus()
 }
 
-// ── Trade account ────────────────────────────────────────────────────
+// ── Business account ────────────────────────────────────────────────────
 // The signed-in shopper's latest application on this store, when they made one.
 
 const application = computed(() => tradeAccounts.applicationsOf(channelId.value, email.value)[0])
 const today = (): string => localDateKey(Date.now())
 
-function replyToStore(text: string, files: ReplyFile[]): void {
-  const documents = files.map(({ kind, file }) => tradeAccounts.documentFromFile(kind, file))
-  if (application.value && tradeAccounts.reply(application.value.id, text, documents)) void done('Thank you. We have your reply and will pick your application up again.')
-}
-
 function withdrawApplication(): void {
-  if (application.value && tradeAccounts.withdraw(application.value.id)) void done('Your trade account application is withdrawn.')
+  if (application.value && tradeAccounts.withdraw(application.value.id)) void done('Your business account application is withdrawn.')
 }
 
 // ── Orders ───────────────────────────────────────────────────────────
@@ -178,7 +172,7 @@ watch(mine, (list) => {
       <StorefrontSignIn />
       <p v-if="storefront.trade.settings.value.enabled" class="sf-acct__trade-apply">
         Buying for a business?
-        <StorefrontAnchor href="/trade/apply">Apply for a trade account</StorefrontAnchor>
+        <StorefrontAnchor href="/trade/apply">Apply for a business account</StorefrontAnchor>
       </p>
     </template>
 
@@ -198,7 +192,7 @@ watch(mine, (list) => {
       </p>
 
       <section v-if="application || buyer" class="sf-acct__section" aria-labelledby="sf-acct-trade">
-        <h2 id="sf-acct-trade" class="sf-acct__section-title">Trade account</h2>
+        <h2 id="sf-acct-trade" class="sf-acct__section-title">Business account</h2>
         <div v-if="buyer" class="d-flex flex-column align-start ga-2">
           <strong v-if="!buyer.application || buyer.company.parentId">{{ buyer.company.name }}</strong>
           <StorefrontAnchor v-if="buyer.isCompanyAdmin" href="/account/company" class="sf-button sf-button--secondary">Company</StorefrontAnchor>
@@ -211,7 +205,6 @@ watch(mine, (list) => {
           :today="today()"
           :discount-pct="storefront.trade.discount.value"
           linked
-          @reply="replyToStore"
           @withdraw="withdrawApplication"
         />
       </section>

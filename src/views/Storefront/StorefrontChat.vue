@@ -138,7 +138,7 @@ function context(): AssistantContext {
   }
 }
 
-/** The store's trade accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
+/** The store's business accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
 function tradeContext(): NonNullable<AssistantContext['trade']> {
   const trade = storefront.trade
   const minimum = minOrderAmount(trade.settings.value.minOrder, storefront.currency.value)

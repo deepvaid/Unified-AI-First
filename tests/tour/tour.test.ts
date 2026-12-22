@@ -50,7 +50,7 @@ test('a link names a tour with ?tour=, however it is typed; anything else names 
 test('both trade tours share the applicant and merchant review before checkout', () => {
   assert.equal(tourFor('b2b'), B2B_TOUR)
   assert.equal(B2B_TOUR.channelId, TORQLINE_CHANNEL_ID)
-  assert.deepEqual(B2B_TOUR.steps.slice(1, 13), tourFor('company').steps.slice(0, 12))
+  assert.deepEqual(B2B_TOUR.steps.slice(1, 10), tourFor('company').steps.slice(0, 9))
   assert.deepEqual(B2B_TOUR.steps.filter(s => !s.review).map(s => s.id),
     ['store', 'prices', 'quick-order', 'checkout', 'order'])
   for (const tour of [B2B_TOUR, tourFor('company')]) {
@@ -60,7 +60,7 @@ test('both trade tours share the applicant and merchant review before checkout',
 
 test('there are five tours, each named, pitched and closed, with short steps of its own', () => {
   assert.deepEqual(allTours().map((tour) => [tour.id, tour.name, tour.steps.length]), [
-    ['b2b', 'B2B tour', 17], ['company', 'B2B company tour', 26], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
+    ['b2b', 'B2B tour', 14], ['company', 'B2B company tour', 23], ['profit', 'Profit tour', 5], ['marketplaces', 'Marketplaces tour', 5], ['subscriptions', 'Subscriptions tour', 6],
   ])
   for (const tour of allTours()) {
     assert.equal(tourFor(tour.id), tour)
@@ -161,7 +161,7 @@ test('offered, then started, then step by step to the closing card; back from th
 
   at = started(at)
   assert.equal(currentStep(at)?.id, 'store')
-  assert.equal(stepCount(at), '1 of 17')
+  assert.equal(stepCount(at), '1 of 14')
   assert.equal(backward(at).step, 0, 'the first step stays')
 
   const seen: string[] = []
@@ -170,13 +170,13 @@ test('offered, then started, then step by step to the closing card; back from th
     at = forward(at)
   }
   assert.deepEqual(seen, B2B_TOUR.steps.map((step) => step.id))
-  assert.deepEqual([at.status, at.step], ['finished', 16])
+  assert.deepEqual([at.status, at.step], ['finished', 13])
   assert.equal(currentStep(at), null)
   assert.equal(forward(at), at)
 
   at = backward(at)
   assert.deepEqual([at.status, currentStep(at)?.id], ['running', 'order'])
-  assert.equal(backward(at).step, 15)
+  assert.equal(backward(at).step, 12)
 })
 
 test('a shrunk card opens again when the step changes', () => {
@@ -205,7 +205,7 @@ test('a saved value that is not a step of a tour is not read back', () => {
     'nonsense', '{}', 'null', '[]',
     JSON.stringify({ id: 'b2c', status: 'running', step: 0, small: false }),
     JSON.stringify({ id: 'b2b', status: 'paused', step: 0, small: false }),
-    JSON.stringify({ id: 'b2b', status: 'running', step: 17, small: false }),
+    JSON.stringify({ id: 'b2b', status: 'running', step: 14, small: false }),
     JSON.stringify({ id: 'b2b', status: 'running', step: -1, small: false }),
     JSON.stringify({ id: 'b2b', status: 'running', step: 1.5, small: false }),
     JSON.stringify({ id: 'b2b', status: 'running', step: 1, small: 'yes' }),
@@ -214,11 +214,13 @@ test('a saved value that is not a step of a tour is not read back', () => {
     storage.data.set(TOUR_KEY, saved)
     assert.equal(readTour(storage), null, saved)
   }
-  // The former seven-step sequence used step 2 for the review, not validation.
+  // Earlier sequences had other steps at the same place: the first had seven, the one before this asked the applicant a question.
   storage.data.set(TOUR_KEY, JSON.stringify({ id: 'b2b', status: 'running', step: 2, small: true }))
   assert.equal(readTour(storage), null)
+  storage.data.set(TOUR_KEY, JSON.stringify({ id: 'b2b', status: 'running', step: 2, small: true, version: 3 }))
+  assert.equal(readTour(storage), null)
   // Only the fields the tour knows are kept.
-  storage.data.set(TOUR_KEY, JSON.stringify({ id: 'b2b', status: 'running', step: 2, small: true, version: 3, extra: '<script>' }))
+  storage.data.set(TOUR_KEY, JSON.stringify({ id: 'b2b', status: 'running', step: 2, small: true, version: 4, extra: '<script>' }))
   assert.deepEqual(readTour(storage), { id: 'b2b', status: 'running', step: 2, small: true })
 })
 
@@ -254,8 +256,8 @@ test('the company tour follows both sides of a Dublin purchase and ends back wit
   const tour = tourFor('company')
   assert.equal(tour.channelId, TORQLINE_CHANNEL_ID)
   assert.equal(tourFromQuery('company'), tour.id)
-  assert.deepEqual(tour.steps.slice(0, 12).map(step => step.review),
-    ['apply', 'validation', 'verify', 'pending', 'queue', 'ask', 'reply', 'returned', 'decision', 'approval', 'reject', 'rejected'])
+  assert.deepEqual(tour.steps.slice(0, 9).map(step => step.review),
+    ['apply', 'validation', 'verify', 'pending', 'queue', 'decision', 'approval', 'reject', 'rejected'])
   assert.deepEqual(tour.steps.filter(s => s.setup).map(s => s.setup),
     ['companyAdmin', 'companyAdmin', 'shopBuyer', 'shopCheckout', 'shopCheckout', 'companyAdmin', 'companyAdmin', 'companyAdmin'])
   assert.equal(tour.steps.find(s => s.id === 'payment')?.resolve, 'companyInvoice')

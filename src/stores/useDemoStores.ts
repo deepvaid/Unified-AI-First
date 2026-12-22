@@ -119,7 +119,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     return true
   }
 
-  /** What only a restore puts back: the store's subscribers, trade account applications, chats, campaign emails and Merchandise Cloud connection as they were, its theme without drafts, its launch checklist with nothing marked done, and its checkout as it was before the checkout builder. */
+  /** What only a restore puts back: the store's subscribers, business account applications, chats, campaign emails and Merchandise Cloud connection as they were, its theme without drafts, its launch checklist with nothing marked done, and its checkout as it was before the checkout builder. */
   function restoreHistory(channelId: string): void {
     useSalesChannelsStore().restoreDemoHistory(channelId)
     useStoreThemesStore().restoreDemoHistory(channelId)

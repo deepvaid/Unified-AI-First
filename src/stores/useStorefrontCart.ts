@@ -168,7 +168,7 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
   // ── Trade prices ─────────────────────────────────────────────────
   // A line keeps its price as added. So when the shopper's trade discount on a
   // store is not the one its lines were priced at (they signed in or out, their
-  // trade account was approved or revoked, the price list changed), the lines
+  // business account was approved or revoked, the price list changed), the lines
   // bought once are put at the prices the shopper is shown now. What the lines
   // are priced at is kept beside the cart, so a reload cannot leave trade prices
   // with a shopper who lost them. A shopper who never had a discount is never
