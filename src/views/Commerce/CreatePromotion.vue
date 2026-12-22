@@ -82,9 +82,27 @@ const previewSentence = computed(() => {
 // ── Validation ──────────────────────────────────────────────────────────
 const titleValid = computed(() => title.value.trim().length > 0)
 const codeValid = computed(() => mechanism.value !== 'Code' || code.value.trim().length > 0)
-const valueValid = computed(() => value.value > 0 || (mechanism.value === 'Automatic' && value.value === 0))
+// Cleared, `v-model.number` leaves '' rather than a number. 0 is only allowed on an automatic promotion.
+const valueError = computed(() => {
+  const amount = value.value
+  if (typeof amount !== 'number' || Number.isNaN(amount)) return 'Enter a value'
+  if (amount < 0) return 'The value cannot be negative'
+  if (amount === 0 && mechanism.value === 'Code') return 'Enter a value above 0'
+  if (discountType.value === 'Percentage' && amount > 100) return 'A percentage cannot exceed 100%'
+  return ''
+})
+const valueValid = computed(() => !valueError.value)
+// ISO dates (yyyy-mm-dd) order correctly as strings.
+const dateError = computed(() =>
+  startDate.value && endDate.value && endDate.value < startDate.value
+    ? 'The end date must be on or after the start date'
+    : '',
+)
+const dateValid = computed(() => !dateError.value)
 const channelsValid = computed(() => salesChannels.value.length > 0)
-const formValid = computed(() => titleValid.value && codeValid.value && valueValid.value && channelsValid.value)
+const formValid = computed(() =>
+  titleValid.value && codeValid.value && valueValid.value && dateValid.value && channelsValid.value,
+)
 
 // ── Unsaved-changes guard (replaces the old always-on Cancel confirm) ────
 function serializeForm() {
@@ -277,6 +295,8 @@ onMounted(() => {
               min="0"
               :prefix="discountType === 'Fixed' ? '$' : undefined"
               :suffix="discountType === 'Percentage' ? '%' : undefined"
+              :error="submitted && !valueValid"
+              :error-messages="submitted && valueError ? [valueError] : []"
             />
 
             <!-- Live preview sentence -->
@@ -289,7 +309,15 @@ onMounted(() => {
           <MpFormSection title="Schedule" />
           <MpFormGrid :cols="2">
             <v-text-field v-model="startDate" label="Start date" type="date" />
-            <v-text-field v-model="endDate" label="End date" type="date" hint="Leave blank to run indefinitely" persistent-hint />
+            <v-text-field
+              v-model="endDate"
+              label="End date"
+              type="date"
+              hint="Leave blank to run indefinitely"
+              persistent-hint
+              :error="submitted && !dateValid"
+              :error-messages="submitted && dateError ? [dateError] : []"
+            />
           </MpFormGrid>
 
           <MpFormSection title="Status" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -73,10 +73,16 @@ const editForm = ref({ name: '', role: 'staff' as StaffRole, locationIds: [] as 
 function openEdit(item: StaffMember) {
   selectedStaff.value = item
   editForm.value = { name: item.name, role: item.role, locationIds: [...item.locationIds], pinReset: false }
+  editSubmitted.value = false
   editDrawer.value = true
 }
 
+const editSubmitted = ref(false)
+const editNameValid = computed(() => editForm.value.name.trim().length > 0)
+
 function saveStaffMember() {
+  editSubmitted.value = true
+  if (!editNameValid.value) return
   showToast('Staff member saved — mock only')
   editDrawer.value = false
 }
@@ -85,7 +91,13 @@ function saveStaffMember() {
 const addDrawer = ref(false)
 const addForm = ref({ name: '', role: 'staff' as StaffRole, locationIds: [] as string[] })
 
+const addSubmitted = ref(false)
+const addNameValid = computed(() => addForm.value.name.trim().length > 0)
+watch(addDrawer, (open) => { if (open) addSubmitted.value = false })
+
 function saveNewStaffMember() {
+  addSubmitted.value = true
+  if (!addNameValid.value) return
   showToast('Staff member added — mock only')
   addDrawer.value = false
   addForm.value = { name: '', role: 'staff', locationIds: [] }
@@ -229,7 +241,12 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
       subtitle="Edit role, locations, and access"
     >
       <MpFormGrid>
-        <v-text-field v-model="editForm.name" label="Full name" />
+        <v-text-field
+          v-model="editForm.name"
+          label="Full name *"
+          :error="editSubmitted && !editNameValid"
+          :error-messages="editSubmitted && !editNameValid ? ['Full name is required'] : []"
+        />
         <v-select
           v-model="editForm.role"
           label="Role"
@@ -280,7 +297,13 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
     <!-- Add staff member drawer -->
     <MpDrawerWrapper v-model="addDrawer" title="Add staff member" subtitle="Grant POS access to a new team member">
       <MpFormGrid>
-        <v-text-field v-model="addForm.name" label="Full name" placeholder="e.g. Sam Reid" />
+        <v-text-field
+          v-model="addForm.name"
+          label="Full name *"
+          placeholder="e.g. Sam Reid"
+          :error="addSubmitted && !addNameValid"
+          :error-messages="addSubmitted && !addNameValid ? ['Full name is required'] : []"
+        />
         <v-select
           v-model="addForm.role"
           label="Role"

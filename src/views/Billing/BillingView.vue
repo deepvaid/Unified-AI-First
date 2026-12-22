@@ -294,14 +294,19 @@ const cancelReason = ref('')
 const cancelComment = ref('')
 const cancelReasons = ['Too expensive', 'Missing features', 'Switching provider', 'Just exploring', 'Other']
 
+const cancelSubmitted = ref(false)
+
 function openCancelDrawer() {
   cancelReason.value = ''
   cancelComment.value = ''
+  cancelSubmitted.value = false
   cancelDrawerOpen.value = true
 }
 
 function confirmCancel() {
-  plg.cancelSubscription({ reason: cancelReason.value || 'Other', comment: cancelComment.value || undefined })
+  cancelSubmitted.value = true
+  if (!cancelReason.value) return
+  plg.cancelSubscription({ reason: cancelReason.value, comment: cancelComment.value || undefined })
   notify('Subscription cancelled')
   cancelDrawerOpen.value = false
 }
@@ -586,7 +591,11 @@ const usageRows = computed(() => {
 
     <!-- Cancel subscription drawer (exit survey) -->
     <MpDrawerWrapper v-model="cancelDrawerOpen" title="Cancel subscription" subtitle="We're sorry to see you go.">
-      <MpFormField label="Why are you cancelling?">
+      <MpFormField
+        label="Why are you cancelling?"
+        required
+        :error="cancelSubmitted && !cancelReason ? 'Choose a reason so we know how to improve' : undefined"
+      >
         <template #default="{ labelId }">
           <v-radio-group v-model="cancelReason" :aria-labelledby="labelId">
             <v-radio v-for="r in cancelReasons" :key="r" :label="r" :value="r" />

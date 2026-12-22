@@ -302,8 +302,19 @@ const {
   message: 'You have unsaved changes. Leaving now will discard them.',
 })
 
-function saveDraft() { persist(); markClean(); toast.success('Saved') }
+// A form is saved with a name and at least one list — the gate step 1's Continue already uses. Any
+// other save path sends the user back to Details with the reasons showing.
+const detailsSubmitted = ref(false)
+function requireDetails(): boolean {
+  if (step1Valid.value) return true
+  detailsSubmitted.value = true
+  step.value = 1
+  return false
+}
+
+function saveDraft() { if (!requireDetails()) return; persist(); markClean(); toast.success('Saved') }
 function saveAndExit() {
+  if (!requireDetails()) return
   persist()
   markClean()
   allowNextLeave()
@@ -316,6 +327,7 @@ function exitBuilder() {
   router.push(backRoute())
 }
 function publishForm() {
+  if (!requireDetails()) return
   const id = persist()
   formsStore.publish(id)
   markClean()
@@ -351,9 +363,19 @@ function publishForm() {
           <div class="text-body-2 text-medium-emphasis mb-6">Name your form and choose which lists subscribers will be added to.</div>
 
           <MpFormGrid>
-            <v-text-field v-model="formName" label="Form Name *" placeholder="e.g. Homepage Exit-Intent Popup" />
+            <v-text-field
+              v-model="formName"
+              label="Form Name *"
+              placeholder="e.g. Homepage Exit-Intent Popup"
+              :error="detailsSubmitted && !formName.trim()"
+              :error-messages="detailsSubmitted && !formName.trim() ? ['Name the form so you can find it later'] : []"
+            />
 
-            <MpFormField label="Subscription Lists" required>
+            <MpFormField
+              label="Subscription Lists"
+              required
+              :error="detailsSubmitted && !selectedListIds.length ? 'Choose at least one list' : undefined"
+            >
               <div class="d-flex justify-end">
                 <v-checkbox v-model="selectAllLists" label="Select All" class="fb-select-all" />
               </div>

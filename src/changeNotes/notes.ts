@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'forms-say-what-is-missing',
+    date: '2026-12-22',
+    title: 'Forms say what is missing instead of saving it',
+    body: 'A promotion can’t be more than 100% off or end before it starts. Pairing a register, adding staff, editing a contact, adding a tax category or a redirect, saving a sign-up form and applying a journey step now point at the empty field; most of them used to report success. Cancelling a plan needs a reason, paying needs the card details, and a ticket reply can’t be sent with only the signature in it.',
+    area: 'Platform',
+    to: { name: 'Promotions' },
+  },
+  {
     id: 'unsaved-edits-ask-first',
     date: '2026-12-22',
     title: 'Unsaved edits are no longer lost without a word',

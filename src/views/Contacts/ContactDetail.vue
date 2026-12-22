@@ -93,8 +93,24 @@ const campaignSubTab = ref('email')
 // Edit drawer
 const editDrawer = ref(false)
 const editForm = ref({ firstName: '', lastName: '', email: '', phone: '', company: '' })
+
+// A contact is identified by email or phone — the New contact rule: at least one has to stay.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const editSubmitted = ref(false)
+const editHasIdentifier = computed(() => editForm.value.email.trim() !== '' || editForm.value.phone.trim() !== '')
+const editEmailError = computed(() => {
+  const email = editForm.value.email.trim()
+  return email && !EMAIL_RE.test(email) ? 'Enter a valid email address, for example name@company.com' : ''
+})
+const editEmailMessages = computed(() => {
+  if (!editSubmitted.value) return []
+  if (!editHasIdentifier.value) return ['Add an email address or a phone number']
+  return editEmailError.value ? [editEmailError.value] : []
+})
+
 function openEditDrawer() {
   if (!contact.value) return
+  editSubmitted.value = false
   editForm.value = {
     firstName: contact.value.firstName ?? '',
     lastName: contact.value.lastName ?? '',
@@ -106,6 +122,8 @@ function openEditDrawer() {
 }
 function saveEdit() {
   if (!contact.value) return
+  editSubmitted.value = true
+  if (!editHasIdentifier.value || editEmailError.value) return
   store.updateContact(contact.value.id, {
     firstName: editForm.value.firstName,
     lastName: editForm.value.lastName,
@@ -118,7 +136,12 @@ function saveEdit() {
 }
 
 // Computed helpers
-const fullName = computed(() => contact.value ? `${contact.value.firstName} ${contact.value.lastName}` : '')
+// A contact may have no name (New contact only needs an email or phone), so the heading falls back to how they are identified.
+const fullName = computed(() => {
+  const c = contact.value
+  if (!c) return ''
+  return `${c.firstName} ${c.lastName}`.trim() || c.email || c.phone || 'Unnamed contact'
+})
 const initials = computed(() => {
   if (!contact.value) return ''
   const ln = contact.value.lastName ?? ''
@@ -691,8 +714,20 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
       <MpFormGrid :cols="2">
         <v-text-field v-model="editForm.firstName" label="First Name" />
         <v-text-field v-model="editForm.lastName" label="Last Name" />
-        <v-text-field v-model="editForm.email" label="Email" type="email" class="mp-form-grid__full" />
-        <v-text-field v-model="editForm.phone" label="Phone" class="mp-form-grid__full" />
+        <v-text-field
+          v-model="editForm.email"
+          label="Email"
+          type="email"
+          class="mp-form-grid__full"
+          :error="editEmailMessages.length > 0"
+          :error-messages="editEmailMessages"
+        />
+        <v-text-field
+          v-model="editForm.phone"
+          label="Phone"
+          class="mp-form-grid__full"
+          :error="editSubmitted && !editHasIdentifier"
+        />
         <v-text-field v-model="editForm.company" label="Company" class="mp-form-grid__full" />
       </MpFormGrid>
       <template #footer>

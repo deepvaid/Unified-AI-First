@@ -71,20 +71,27 @@ const drawer = ref(false)
 const editingId = ref<string | null>(null)
 const form = ref<{ name: string; type: TaxCategoryType; description: string }>({ name: '', type: 'Physical', description: '' })
 
+const submitted = ref(false)
+const nameValid = computed(() => form.value.name.trim().length > 0)
+
 function openCreate() {
   editingId.value = null
   form.value = { name: '', type: 'Physical', description: '' }
+  submitted.value = false
   drawer.value = true
 }
 
 function openEdit(category: TaxCategory) {
   editingId.value = category.id
   form.value = { name: category.name, type: category.type, description: category.description }
+  submitted.value = false
   drawer.value = true
 }
 
 function saveCategory() {
-  const payload = { name: form.value.name.trim() || 'Untitled category', type: form.value.type, description: form.value.description.trim() }
+  submitted.value = true
+  if (!nameValid.value) return
+  const payload = { name: form.value.name.trim(), type: form.value.type, description: form.value.description.trim() }
   if (editingId.value !== null) {
     store.updateTaxCategory(editingId.value, payload)
     toast.success('Tax category updated')
@@ -196,7 +203,12 @@ function exportCategories() {
       subtitle="Controls how matching products are taxed"
     >
       <MpFormGrid>
-        <v-text-field v-model="form.name" label="Category name" />
+        <v-text-field
+          v-model="form.name"
+          label="Category name *"
+          :error="submitted && !nameValid"
+          :error-messages="submitted && !nameValid ? ['Category name is required'] : []"
+        />
         <v-select v-model="form.type" :items="TYPES" label="Type" />
         <v-textarea v-model="form.description" label="Description" rows="3" placeholder="How this category is taxed…" />
       </MpFormGrid>

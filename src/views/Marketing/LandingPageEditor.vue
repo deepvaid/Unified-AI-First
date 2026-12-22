@@ -263,10 +263,22 @@ const urlPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9]
 const urlValid = computed(() => urlPattern.test(pageUrl.value.trim()))
 const canPublish = computed(() => urlValid.value && pageUrl.value.trim().length > 0)
 
+// The URL is what a published page is served from, so it says what is wrong with it: always for a
+// published page, after the field has been touched for a draft (an empty draft URL is not an error on arrival).
+const isPublished = computed(() => page.value?.publishStatus === 'published')
+const urlTouched = ref(false)
+const urlError = computed(() => {
+  if (!urlTouched.value && !isPublished.value) return ''
+  if (!pageUrl.value.trim()) return 'Add a page URL — a page cannot be published without one'
+  return urlValid.value ? '' : 'Enter a valid URL, for example promo.mystore.com/spring'
+})
+
 // The page saves itself, and these fields write straight onto it, so Cancel puts back what the drawer opened with.
 let settingsAtOpen = { url: '', seo: { ...seo.value } }
 watch(settingsOpen, (open) => {
-  if (open) settingsAtOpen = { url: pageUrl.value, seo: { ...seo.value } }
+  if (!open) return
+  urlTouched.value = false
+  settingsAtOpen = { url: pageUrl.value, seo: { ...seo.value } }
 })
 function cancelSettings() {
   pageUrl.value = settingsAtOpen.url
@@ -495,7 +507,13 @@ function saveAndClose() {
       <MpDrawerWrapper v-model="settingsOpen" title="Page Settings" subtitle="SEO, URL, and tracking for this page">
         <MpFormSection title="URL">
           <MpFormGrid>
-            <v-text-field v-model="pageUrl" label="Page URL" />
+            <v-text-field
+              v-model="pageUrl"
+              label="Page URL *"
+              :error="urlError !== ''"
+              :error-messages="urlError ? [urlError] : []"
+              @blur="urlTouched = true"
+            />
             <v-text-field v-model="seo.redirectAfterExpiry" label="Redirect after expiry" placeholder="https://mystore.com" />
           </MpFormGrid>
         </MpFormSection>
@@ -513,7 +531,13 @@ function saveAndClose() {
         </MpFormSection>
         <template #footer>
           <v-btn variant="text" class="text-none" @click="cancelSettings">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" class="text-none" @click="settingsOpen = false">Done</v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            class="text-none"
+            :disabled="isPublished && !canPublish"
+            @click="settingsOpen = false"
+          >Done</v-btn>
         </template>
       </MpDrawerWrapper>
 
