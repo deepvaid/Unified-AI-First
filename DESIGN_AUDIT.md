@@ -5733,3 +5733,9 @@ off-screen content, screenshots. No story threw or warned. Fixed:
   lists, unnamed button and field loaders.
 - [ ] Heatmap mid-blues: neither ink reaches 4.5:1 on `#1381CC` (4.25:1). A chart ramp decision.
 - [ ] The Size control sits inside the widget kebab's `role="menu"`, which only allows menu items.
+
+After the merge (PR 120):
+
+- [x] **The trailing-edge shade on tables that scroll sideways was as dark as the dialog scrim** and
+  covered the last visible column. New token `color.{light,dark}.scrollShade` (8% / 24%), aliased as
+  `--scroll-shade`; `--scrim-overlay` is only the dialog and drawer backdrop again.
