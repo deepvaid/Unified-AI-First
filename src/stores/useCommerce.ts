@@ -17,7 +17,7 @@ import { afterRefund, cancelState, fulfillState, refundState } from '@/commerce/
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
 import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
-import { applyChange, changeOf, isRegisterBooks, nextReceipt, orderTotal, taxIn } from '@/commerce/registerSales'
+import { applyChange, changeOf, isRegisterBooks, nextReceipt, orderTotal, refundGoes, taxIn } from '@/commerce/registerSales'
 import type { RegisterBook, RegisterBooks, RegisterTotals } from '@/commerce/registerSales'
 import { locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
@@ -507,6 +507,9 @@ export const TENDER_LABELS: Record<TenderType, string> = {
   split: 'Split',
 }
 
+/** How a sale was paid, by name: "Card", or "Cash + Card" for a split one. */
+const paidWith = (tenders: OrderTender[]): string => [...new Set(tenders.map((tender) => TENDER_LABELS[tender.type]))].join(' + ')
+
 /** BORIS = bought online, returned in store. */
 export type OrderOrigin = 'in_store' | 'boris'
 
@@ -851,12 +854,17 @@ function buildPosOrders(): Order[] {
     const money = (amount: number): string => formatMoneyParts(amount, store.currency).formatted
     const shelf = cents(t.lines.reduce((sum, l) => sum + l.price * l.qty, 0))
     const markdown = cents(subtotalNum - shelf)
+    // A split sale took about half in cash, in whole fives, and the rest by card.
+    const inCash = Math.round(gross / 10) * 5
+    const tenders: OrderTender[] = t.tender === 'split'
+      ? [{ type: 'cash', amount: inCash }, { type: 'card', amount: cents(gross - inCash) }]
+      : [{ type: t.tender, amount: gross }]
 
     const timeline: OrderTimelineEvent[] = [
       { id: 1, kind: 'event', text: `Sold in store — ${store.name}`, date },
     ]
     if (map.paymentStatus === 'Paid') {
-      timeline.push({ id: 2, kind: 'event', text: `Payment of ${money(gross)} taken (${TENDER_LABELS[t.tender]})`, date })
+      timeline.push({ id: 2, kind: 'event', text: `Payment of ${money(gross)} taken (${paidWith(tenders)})`, date })
     }
     if (t.status === 'refunded') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(gross)} issued`, date })
     if (t.status === 'partial_refund') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(Number(refunded))} issued`, date })
@@ -876,7 +884,7 @@ function buildPosOrders(): Order[] {
       fulfillmentStatus: map.fulfillmentStatus,
       paymentStatus: map.paymentStatus,
       ...(t.status === 'partial_refund' ? { refunded } : {}),
-      paymentMethod: TENDER_LABELS[t.tender],
+      paymentMethod: paidWith(tenders),
       paymentReference: `pos_${String(910000 + i * 731)}`,
       paymentCapturedAt: map.paymentStatus === 'Pending' ? null : date,
       trackingNumber: null,
@@ -922,7 +930,7 @@ function buildPosOrders(): Order[] {
           rounding: 0,
         },
       },
-      tenders: [{ type: t.tender, amount: totalNum }],
+      tenders,
     }
   })
   // One timed later than now has not happened yet.
@@ -1502,7 +1510,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       status: 'Completed',
       fulfillmentStatus: 'Shipped',
       paymentStatus: 'Paid',
-      paymentMethod: TENDER_LABELS[payload.tender],
+      paymentMethod: paidWith(tenders),
       paymentReference: `pos_${Date.now()}`,
       paymentCapturedAt: date,
       trackingNumber: null,
@@ -1530,7 +1538,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfilledFromLocation: store.name,
       timeline: [
         { id: 1, kind: 'event', text: `Sold in store — ${[store.name, payload.registerName].filter(Boolean).join(', ')}`, date },
-        { id: 2, kind: 'event', text: `Payment of ${formatMoneyParts(payload.total, store.currency).formatted} taken (${TENDER_LABELS[payload.tender]})`, date },
+        ...tenders.map((tender, i): OrderTimelineEvent => ({ id: i + 2, kind: 'event', text: `Payment of ${formatMoneyParts(tender.amount, store.currency).formatted} taken (${TENDER_LABELS[tender.type]})`, date })),
       ],
       channelType: 'offline_store',
       channelId: 'pos-store',
@@ -1567,10 +1575,12 @@ export const useCommerceStore = defineStore('commerce', () => {
   function refundPosOrder(id: number): void {
     const order = getOrderById(id)
     if (!order?.pos || order.status !== 'Completed' || order.paymentStatus !== 'Paid') return
+    const money = (amount: number): string => formatMoneyParts(amount, order.currency).formatted
+    const back = refundGoes(order, orderTotal(order), money)
     order.status = 'Refunded'
     order.paymentStatus = 'Refunded'
     order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(orderTotal(order), order.currency).formatted} issued at the register`)
+    logOrderEvent(order, `Refund of ${money(orderTotal(order))} issued at the register${back ? `: ${back}` : ''}`)
     keepRegisterSale(order)
   }
 
@@ -1718,12 +1728,13 @@ export const useCommerceStore = defineStore('commerce', () => {
       return refund.status === 'failed' ? { ok: false, message: refund.failureReason ?? 'The refund didn’t go through.' } : { ok: true }
     }
     const next = afterRefund(order, amount)
+    const back = refundGoes(order, Number(amount), (part) => formatMoneyParts(part, order.currency).formatted)
     if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this order.' }
     Object.assign(order, next)
     // A register sale with all its money given back is no longer a sale.
     if (order.pos && next.paymentStatus === 'Refunded') order.status = 'Refunded'
     syncQueue(order)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
+    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${back ? `: ${back}` : ''}${reason ? ` — ${reason}` : ''}`)
     if (order.pos) keepRegisterSale(order)
     return { ok: true }
   }

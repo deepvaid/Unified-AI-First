@@ -21,7 +21,7 @@ import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
-import { useCommerceStore, type Order } from '@/stores/useCommerce'
+import { TENDER_LABELS, useCommerceStore, type Order } from '@/stores/useCommerce'
 import { browserStorage } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
 
@@ -103,6 +103,8 @@ export const useProfitStore = defineStore('profit', () => {
           })
         : [],
       payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
+      // A split sale: each part under its own way of paying.
+      ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
       shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
       paidSource: isPaidSource(source) ? source : null,
       daysAgo,

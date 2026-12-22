@@ -6,7 +6,7 @@ import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
+import { useCommerceStore, FULFILLMENT_STAGES, TENDER_LABELS, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -31,7 +31,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
 import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
-import { orderTotal, taxRows, totalRows } from '@/commerce/registerSales'
+import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
@@ -131,6 +131,8 @@ const refundValid = computed(() => {
   const amt = parseFloat(refundAmount.value)
   return !Number.isNaN(amt) && amt > 0 && amt <= refundable.value
 })
+/** A sale paid in more than one way: where the amount typed goes back. */
+const refundSplit = computed(() => (order.value && refundValid.value ? refundGoes(order.value, parseFloat(refundAmount.value), (n) => money(String(n)).formatted) : ''))
 function submitRefund() {
   if (!order.value || !refundValid.value) return
   const amount = parseFloat(refundAmount.value).toFixed(2)
@@ -455,7 +457,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Method</dt>
-              <dd>{{ order.paymentMethod }}</dd>
+              <dd v-if="order.tenders && order.tenders.length > 1">
+                <div v-for="(t, i) in order.tenders" :key="i">{{ TENDER_LABELS[t.type] }} {{ money(String(t.amount)).formatted }}</div>
+              </dd>
+              <dd v-else>{{ order.paymentMethod }}</dd>
             </div>
             <div v-if="paymentProviderLabel">
               <dt>Provider</dt>
@@ -662,6 +667,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
       <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}, back to {{ order.paymentMethod }}.<template v-if="refunded"> {{ money(String(refunded)).formatted }} has been refunded already.</template></div>
+      <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />
         <v-text-field v-model="refundReason" label="Reason (optional)" />

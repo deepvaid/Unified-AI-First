@@ -3,7 +3,9 @@
 // note). Sample sales are made again on every start (src/business/storeSales.ts) and are never kept.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:pos` runs them in Node.
 
+import { amountRefunded } from './orderRules.ts'
 import type { SaleTotals } from '../views/Retail/pos/saleModel.ts'
+import { refundRoute } from '../views/Retail/pos/splitPayment.ts'
 import type { Order, OrderTimelineEvent } from '../stores/useCommerce'
 
 // ── What it came to ──────────────────────────────────────────────────────────
@@ -51,6 +53,16 @@ export function totalRows(order: TotalledOrder): { label: string; amount: number
 /** Tax by rate: "GST 5%". */
 export function taxRows(totals: SaleTotals): { label: string; amount: number }[] {
   return totals.taxes.map((tax) => ({ label: `${tax.label} ${+(tax.rate * 100).toFixed(3)}%`, amount: tax.amount }))
+}
+
+/** How each way of paying gets its money back. */
+const GOES_BACK: Record<string, string> = { card: 'to the card', tap_to_pay: 'to the card that was tapped', gift_card: 'to the gift card', cash: 'in cash' }
+
+/** Where `amount` more of a refund goes, for a sale paid in more than one way: "$154.00 to the card and $100.00 in cash". Empty for any other order. */
+export function refundGoes(order: Pick<Order, 'tenders' | 'paymentStatus' | 'total' | 'refunded'>, amount: number, money: (amount: number) => string): string {
+  if ((order.tenders?.length ?? 0) < 2) return ''
+  const parts = refundRoute(order.tenders!, amountRefunded(order), amount).map((part) => `${money(part.amount)} ${GOES_BACK[part.type] ?? ''}`)
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? ''
 }
 
 // ── What the browser keeps ───────────────────────────────────────────────────

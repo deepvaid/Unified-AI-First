@@ -39,6 +39,7 @@ const { useContactsStore } = await import('@/stores/useContacts')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useRetailStore } = await import('@/stores/useRetail')
 const { useProfitStore } = await import('@/stores/useProfit')
+const { useRegisterStore } = await import('@/stores/useRegister')
 const { orderTotal, totalRows, taxIn } = await import('@/commerce/registerSales')
 const { POS_PROMOTIONS, lineShares, saleTotals, taxRuleFor } = await import('@/views/Retail/pos/saleModel')
 
@@ -250,4 +251,63 @@ test('a member keeps the points of a sale, and one who joined at the till is sti
   await nextTick()
   assert.equal(again.getContactById(henry.id)!.loyalty!.points, 8930, 'another account has not seen the sale')
   assert.equal(again.getContactById(joined.id), undefined)
+})
+
+test('a split sale keeps each payment under its own way of paying, and a refund says where the money goes', () => {
+  openBrowser()
+  const commerce = openTab()
+  const profit = useProfitStore()
+  const fees = () => Object.fromEntries(profit.statementFor(0).detail.paymentFees.map((f) => [f.label, [f.payments, Math.round(f.charged * 100)]]))
+  const before = fees()
+  const sale = () => commerce.addPosOrder({
+    locationId: 'loc-bondi', registerId: 'reg-bondi-1', staffId: 'assoc-1', total: 254, tender: 'split', itemCount: 1,
+    tenders: [{ type: 'cash', amount: 100, tendered: 120 }, { type: 'card', amount: 154 }],
+    lines: [{ sku: 'BAG-LTH-BLK', name: 'Tote', qty: 1, price: 254 }],
+  })
+  const full = sale()
+  const after = fees()
+  assert.deepEqual([after['Cash and gift cards']![0]! - before['Cash and gift cards']![0]!, after['Cash and gift cards']![1]! - before['Cash and gift cards']![1]!], [1, 10000])
+  assert.deepEqual([after['Cards and wallets']![0]! - before['Cards and wallets']![0]!, after['Cards and wallets']![1]! - before['Cards and wallets']![1]!], [1, 15400])
+  assert.equal(full.paymentMethod, 'Cash + Card')
+  assert.deepEqual(full.timeline.slice(1).map((e) => e.text), ['Payment of A$100.00 taken (Cash)', 'Payment of A$154.00 taken (Card)'])
+  commerce.refundPosOrder(full.id)
+  assert.match(commerce.getOrderById(full.id)!.timeline.at(-1)!.text, /: A\$154\.00 to the card and A\$100\.00 in cash$/)
+
+  const part = sale()
+  commerce.refundOrder(part.id, '150.00', '')
+  commerce.refundOrder(part.id, '10.00', 'Late')
+  assert.deepEqual(commerce.getOrderById(part.id)!.timeline.slice(-2).map((e) => e.text), [
+    'Refund of A$150.00 issued: A$150.00 to the card',
+    'Refund of A$10.00 issued: A$4.00 to the card and A$6.00 in cash — Late',
+  ])
+  // No sale on record is paid by "Split": each part has its own way.
+  assert.equal(commerce.posOrders.some((o) => /split/i.test(o.paymentMethod) || o.tenders!.some((t) => t.type === 'split')), false)
+  for (const o of commerce.posOrders) assert.equal(Math.round(o.tenders!.reduce((s, t) => s + t.amount, 0) * 100), Math.round(orderTotal(o) * 100), o.orderNumber)
+})
+
+test('the open sale and the parked ones survive a reload, take no stock, and belong to the account', async () => {
+  openBrowser()
+  const commerce = openTab()
+  const register = useRegisterStore()
+  const had = totes(commerce)
+  const tote = { id: 'L1', sku: 'BAG-LTH-BLK', name: 'Leather tote', variant: 'Black', originalPrice: 249, price: 249, qty: 1, note: 'gift wrap', discount: null }
+  register.desk.locationId = 'loc-bondi'
+  register.desk.open.lines.push(tote)
+  register.desk.open.customerId = 54008
+  const parked = register.park('Blue jacket ')
+  assert.deepEqual([parked.name, parked.locationId, register.desk.open.lines.length], ['Blue jacket', 'loc-bondi', 0])
+  register.desk.open.lines.push({ ...tote, id: 'L2', qty: 2 })
+  register.desk.open.payments.push({ type: 'cash', amount: 50 })
+  await nextTick()
+
+  assert.equal(totes(openTab()), had)
+  const again = useRegisterStore()
+  assert.deepEqual(again.desk.open.lines.map((l) => [l.name, l.qty]), [['Leather tote', 2]])
+  assert.deepEqual(again.desk.open.payments, [{ type: 'cash', amount: 50 }])
+  assert.equal(again.takeParked(parked.id)!.sale.lines[0]!.note, 'gift wrap')
+  assert.equal(again.takeParked(parked.id), undefined, 'resumed once')
+
+  const accounts = useAccountsStore()
+  accounts.switchTo(accounts.accounts.find((a) => a.id !== accounts.activeId)!.id)
+  assert.deepEqual([again.desk.open.lines.length, again.desk.parked.length], [0, 0])
 })
