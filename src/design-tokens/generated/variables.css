@@ -1977,6 +1977,7 @@
   --mp-component-widget-actionSize: var(--mp-space-32);
   --mp-component-widget-actionGap: var(--mp-space-2);
   --mp-component-widget-actionInset: var(--mp-space-12);
+  --mp-component-widget-listMinHeight: 160px;
   --mp-component-chart-height: 320px;
   --mp-component-pos-touchTarget: 44px;
   --mp-component-pos-touchTargetLarge: 52px;

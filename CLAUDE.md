@@ -414,7 +414,7 @@ Reach for a role token when the system has already made the decision, a primitiv
   `columnMinWidth` 96). Consumed only by `src/components/transitional/`; they go when those components do
 - **Nav** `component.nav.*` → `itemRadius` 8 · `groupGap` 16 · `activeBarInset` 6. Item height,
   padding and gap come from `component.listItem.*` — there is no second nav sizing scale
-- **Widget actions** `component.widget.*` → `actionSize` 32 · `actionGap` 2 · `actionInset` 12.
+- **Widget actions** `component.widget.*` → `actionSize` 32 · `actionGap` 2 · `actionInset` 12. `listMinHeight` 160 is the least a list widget's scrolling list shows: the list takes what its row leaves it and never sets the row's height (`DashScroll.vue` on the `/current` dashboards).
   Widget *insets* come from `component.card.*`; this group is only the floating action overlay
 - Colors: light theme primary `#0071A8`, secondary `#1a1814`, background `#f4f6fa` (dark theme
   under `color.dark.*`). **Every surface token has a declared foreground — see below**

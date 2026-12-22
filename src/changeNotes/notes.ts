@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-lists-scroll',
+    date: '2026-12-22',
+    title: 'Long lists on the current app’s dashboards scroll inside their card',
+    body: 'At /current, Contact Search and Recent Updated Lists made their whole row as tall as their list, so a small widget beside them was mostly empty space. Their lists now scroll and the row keeps a normal height. On a phone, where cards are stacked, the lists show in full.',
+    area: 'Platform',
+  },
+  {
     id: 'dashboard-date-calendar',
     date: '2026-12-22',
     title: 'The dashboard’s date menu opens our own calendar',
