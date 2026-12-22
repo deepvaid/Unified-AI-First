@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'theme-drafts-are-private',
+    date: '2026-12-22',
+    title: 'Theme edits stay private until you publish',
+    body: 'Shoppers used to see a change in the theme builder as it was typed. They now get the last published theme, and the builder shows your draft. Pages and menus you edit in the store editor are kept, and the shop’s header, footer and pages follow them.',
+    area: 'Themes',
+  },
+  {
+    id: 'apply-and-restore-say-everything',
+    date: '2026-12-22',
+    title: 'Applying a theme or restoring a store lists all it changes',
+    body: 'The question now names business account settings, price lists, the checkout, launch steps and saved addresses where they change. The checkout builder warns when shoppers would have no payment method, and an order keeps its store and warehouse after a refresh.',
+    area: 'Themes',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
