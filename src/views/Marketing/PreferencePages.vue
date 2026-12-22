@@ -11,6 +11,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
 // UAT parity: /accounts/:id/preference_pages — "Preference Management".
 // Editor-type + page-type filters, kebab = Preview / Edit / Delete Permanently,
@@ -94,6 +95,9 @@ const name = ref('')
 const pageType = ref<PreferencePageType>('Manage Subscriptions')
 const editorType = ref<PreferenceEditorType>('Drag & Drop')
 const redirect = ref('Default')
+
+const { dirty: formDirty, confirmDiscard, requestClose, discard } = useDrawerGuard(formOpen, () =>
+  [name.value, pageType.value, editorType.value, redirect.value])
 
 const canSave = computed(() => name.value.trim() !== '')
 
@@ -228,7 +232,8 @@ const toast = useToast()
       v-model="formOpen"
       :title="editingId !== null ? 'Edit Preference Page' : 'New Page'"
       size="sm"
-      guarded
+      :guarded="formDirty"
+      @close="requestClose"
     >
       <v-text-field
         v-model="name"
@@ -264,12 +269,21 @@ const toast = useToast()
       </MpFormField>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="formOpen = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="savePage">
           {{ editingId !== null ? 'Save Changes' : 'Create' }}
         </v-btn>
       </template>
     </MpDialog>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard unsaved changes?"
+      message="This page has changes that are not saved. Closing now discards them."
+      confirm-label="Discard changes"
+      @confirm="discard"
+    />
 
     <!-- Preview (mock render; production shows the live hosted page) -->
     <MpDialog v-model="previewOpen" :title="previewPage?.name ?? 'Preview'" :subtitle="previewPage?.pageType" size="lg">

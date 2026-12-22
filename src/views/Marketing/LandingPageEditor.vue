@@ -219,10 +219,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 // ─── Autosave (debounced) ──────────────────────────────────────────────────
 const dirty = ref(false)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+// The page these edits belong to. The address already names somewhere else by the time the last ones are saved on leaving.
+const editedId = page.value?.id
 function flushSave() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
-  if (!page.value) return
-  lpStore.update(page.value.id, {
+  if (editedId === undefined) return
+  lpStore.update(editedId, {
     name: pageName.value,
     url: pageUrl.value,
     seo: { ...seo.value },
@@ -250,11 +252,13 @@ function verifyDomainAction() {
 }
 function saveAsTemplateAction() {
   if (!page.value) return
+  if (dirty.value) flushSave()
   lpStore.saveAsTemplate(page.value.id)
   notify('Saved as template')
 }
 function duplicatePageAction() {
   if (!page.value) return
+  if (dirty.value) flushSave()
   lpStore.duplicate(page.value.id)
   notify('Page duplicated')
 }

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const toast = useToast()
 
@@ -32,14 +34,16 @@ function copyId() {
 }
 
 // Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
-let savedCompany = { ...company.value }
+const savedCompany = ref({ ...company.value })
 function save() {
-  savedCompany = { ...company.value }
+  savedCompany.value = { ...company.value }
   toast.success('Account details saved')
 }
 function discard() {
-  company.value = { ...savedCompany }
+  company.value = { ...savedCompany.value }
 }
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => JSON.stringify(company.value) !== JSON.stringify(savedCompany.value)), { beforeUnload: true })
 </script>
 
 <template>
@@ -180,6 +184,15 @@ function discard() {
       <v-btn variant="text" class="text-none" @click="discard">Discard changes</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
     </div>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 
