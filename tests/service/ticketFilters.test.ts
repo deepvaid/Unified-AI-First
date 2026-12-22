@@ -12,6 +12,7 @@ import {
   withoutChip,
   UNASSIGNED,
   moveView,
+  viewConsequences,
   viewPosition,
 } from '../../src/service/ticketFilters.ts'
 import type { Ticket, TicketFilters } from '../../src/stores/useTickets.ts'
@@ -126,4 +127,15 @@ test('a saved view moves only among its own inbox\'s views', () => {
   assert.deepEqual(viewPosition(views, 'all', 'C'), { index: 2, total: 3 })
   assert.deepEqual(viewPosition(views, 'orders', 'X'), { index: 0, total: 1 })
   assert.equal(viewPosition(views, 'all', 'Nope').index, -1)
+})
+
+test('a delete dialog names the saved views it changes', () => {
+  const view = (name: string, tags: string[]) => ({ name, filters: filters({ tags }) })
+  const views = [view('High value', ['VIP']), view('Money', ['VIP', 'Refund']), view('Rest', [])]
+  assert.deepEqual(viewConsequences(views, 'tag', 'VIP'), [
+    'The saved view “High value” is deleted too, as it looks for no other tag',
+    'The saved view “Money” stops looking for this tag',
+  ])
+  assert.deepEqual(viewConsequences([...views, view('Best', ['VIP'])], 'tag', 'VIP')[0], 'The saved views “High value” and “Best” are deleted too, as they look for no other tag')
+  assert.deepEqual(viewConsequences(views, 'tag', 'Loyalty'), [])
 })

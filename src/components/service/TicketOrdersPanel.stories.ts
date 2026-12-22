@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/vue3'
 import { ref } from 'vue'
 import TicketOrdersPanel from './TicketOrdersPanel.vue'
-import { surfaceFrame } from '@/stories/decorators'
+import { isolateStorage, surfaceFrame } from '@/stories/decorators'
 
 const meta = {
   title: 'Product/Service/TicketOrdersPanel',
   component: TicketOrdersPanel,
   tags: ['autodocs'],
-  decorators: [surfaceFrame({ width: 'var(--mp-layout-inboxRailPanelWidth)', height: '640px' })],
+  // Linking an order is kept in the browser (`mp.service.v1`); put it back on unmount.
+  decorators: [surfaceFrame({ width: 'var(--mp-layout-inboxRailPanelWidth)', height: '640px' }), isolateStorage],
   parameters: {
     docs: {
       description: {
