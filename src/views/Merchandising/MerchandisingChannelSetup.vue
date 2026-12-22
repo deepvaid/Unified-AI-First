@@ -5,13 +5,15 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { catalogFor } from '@/storefront/catalog'
-import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { channelDomain, formatSyncTime, merchandisingHealth, merchandisingStatus, MERCHANDISING_HEALTH_LABELS, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
 const route = useRoute()
 const salesChannels = useSalesChannelsStore()
+const toast = useToast()
 const notice = ref('')
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 const channelId = computed(() => String(route.params.channelId ?? ''))
@@ -46,9 +48,13 @@ const jsTag = computed(() => {
   return `<scr` + `ipt src="//assets.example/${domain}.min.js" async defer></scr` + `ipt>`
 })
 
-function copyJsTag() {
-  navigator.clipboard?.writeText(jsTag.value)
-  notice.value = 'JavaScript tag copied to clipboard.'
+async function copyJsTag() {
+  try {
+    await navigator.clipboard.writeText(jsTag.value)
+    notice.value = 'JavaScript tag copied to clipboard.'
+  } catch {
+    toast.error('Could not copy the tag. Select it and copy it yourself.')
+  }
 }
 </script>
 
@@ -69,7 +75,7 @@ function copyJsTag() {
       <div class="setup-grid">
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Provider</span><strong>{{ providerLabel(channel) }}</strong></div>
         <div class="setup-row"><span class="text-caption text-medium-emphasis">Sync health</span><strong>{{ MERCHANDISING_HEALTH_LABELS[merchandisingHealth(channel)] }}</strong></div>
-        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ channel.merchandising?.lastSyncAt?.slice(0, 10) ?? 'Not connected' }}</strong></div>
+        <div class="setup-row"><span class="text-caption text-medium-emphasis">Last sync</span><strong>{{ channel.merchandising?.lastSyncAt ? formatSyncTime(channel.merchandising.lastSyncAt) : 'Not connected' }}</strong></div>
       </div>
       <div class="d-flex flex-wrap ga-3 mt-6">
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" @click="reviewConnection">Review connection</v-btn>

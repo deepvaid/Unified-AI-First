@@ -7,9 +7,11 @@ import 'leaflet/dist/leaflet.css'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import { useToast } from '@/composables/useToast'
 import { chartLegendOptions, useChartTheme } from '@/plugins/chartPalette'
 
 const { palette, theme, applyChartTheme } = useChartTheme()
+const toast = useToast()
 
 const ApexChart = defineAsyncComponent({
   loader: async () => (await import('vue3-apexcharts')).default,
@@ -149,11 +151,12 @@ const formattedSales = computed(() => `$${totalSales.value.toLocaleString()}`)
 const rootRef = ref<HTMLElement | null>(null)
 const isFullscreen = ref(false)
 
-function toggleFullscreen(): void {
-  if (document.fullscreenElement) {
-    void document.exitFullscreen()
-  } else {
-    void rootRef.value?.requestFullscreen?.()
+async function toggleFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await rootRef.value?.requestFullscreen()
+  } catch {
+    toast.error('Full screen is not available in this browser')
   }
 }
 
