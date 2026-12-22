@@ -161,7 +161,7 @@ const errors = computed(() => (attempted.value ? optionPlanErrors(form.value, ot
 // What the product page shows for this plan, on one of its products. An option whose
 // numbers are not valid yet is left out, so the preview never shows a wrong price.
 /** The store's purchase options block: what its product page opens on, and the line under the options. */
-const buyBox = computed(() => purchaseOptionsSettings(themes.themeForChannel(storeId.value)))
+const buyBox = computed(() => purchaseOptionsSettings(themes.publishedThemeFor(storeId.value)))
 /**
  * The page opens on the plan's default option only when the theme's Default selection
  * is Subscription (Daybloom's). Otherwise it opens on One-time purchase (Vitaheal's), and

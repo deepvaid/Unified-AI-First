@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, shallowReactive } from 'vue'
 import { defineStore } from 'pinia'
 import {
   createBlock,
@@ -192,10 +192,12 @@ function isThemeList(value: unknown): value is StoreTheme[] {
   })
 }
 
-/** A store's themes as the browser keeps them, with each one's last published state (what Discard goes back to). */
+/** A store's themes as the browser keeps them, with each one's last published state (what shoppers get, and what Discard goes back to). */
 interface KeptThemes {
   themes: StoreTheme[]
   published: StoreTheme[]
+  /** Absent on themes saved before 22 December 2026, when shoppers saw an edit as it was made. */
+  draftsPrivate?: boolean
 }
 
 function isKeptThemes(value: unknown): value is KeptThemes {
@@ -235,11 +237,12 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
   /** The id of the theme each demo store was seeded with: what reseedDemo replaces. */
   const seededThemeIds = new Map<string, string>()
 
-  // Last published (or seeded) snapshot per theme id — what discardDraft
-  // restores. Non-reactive on purpose; only read inside actions.
-  const baselines = new Map<string, StoreTheme>(
+  // Last published (or seeded) snapshot per theme id: what shoppers see
+  // (publishedThemeFor) and what discardDraft restores. A snapshot is replaced
+  // whole, never changed, so the storefront follows a Publish and no draft.
+  const baselines = shallowReactive(new Map<string, StoreTheme>(
     themes.value.map((theme) => [theme.id, cloneTheme(theme)]),
-  )
+  ))
 
   /** The stores whose theme is seeded (attachStore): each only once. */
   const attached = new Set<string>()
@@ -275,7 +278,7 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
   const keptThemes = keepPerChannel('themes', 2, isKeptThemes, {
     read: (channelId) => {
       const list = themesForChannel(channelId)
-      return { themes: list, published: list.map((theme) => baselines.get(theme.id)).filter((theme): theme is StoreTheme => !!theme) }
+      return { themes: list, published: list.map((theme) => baselines.get(theme.id)).filter((theme): theme is StoreTheme => !!theme), draftsPrivate: true }
     },
     take: (channelId, saved) => {
       const channel = demoChannelRecord(channelId)
@@ -283,6 +286,11 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
       const seeded = seededTheme(channel)
       if (saved && seeded && currentBlueprintId(channel, browserStorage()) === 'torqline') {
         for (const theme of [...saved.themes, ...saved.published]) refreshTorqlineFinder(theme, seeded)
+      }
+      if (saved && !saved.draftsPrivate) {
+        // Shoppers saw the edits of the theme the store runs as they were made, so those edits are what is published.
+        for (const theme of saved.themes) if (theme.status === 'Published') theme.publishedAt = theme.updatedAt
+        saved.published = saved.published.filter((theme) => theme.status !== 'Published')
       }
       if (saved) setStoreThemes(channelId, saved.themes.filter((theme) => theme.channelId === channelId), saved.published)
       else setStoreThemes(channelId, seeded ? [seeded] : [])
@@ -314,7 +322,7 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
   function demote(theme: StoreTheme) {
     theme.status = 'Draft'
     const baseline = baselines.get(theme.id)
-    if (baseline) baseline.status = 'Draft'
+    if (baseline) baselines.set(theme.id, { ...baseline, status: 'Draft' })
   }
 
   function getTheme(themeId: string) {
@@ -326,10 +334,16 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     return themes.value.filter((theme) => theme.channelId === channelId)
   }
 
-  /** The channel's current theme: the published one, else the first installed. */
+  /** The channel's current theme as the builder edits it, unpublished changes included: the published one, else the first installed. */
   function themeForChannel(channelId: string) {
     const installed = themesForChannel(channelId)
     return installed.find((theme) => theme.status === 'Published') ?? installed[0]
+  }
+
+  /** The channel's current theme as shoppers get it: as it was last published, without the edits made since. */
+  function publishedThemeFor(channelId: string): StoreTheme | undefined {
+    const current = themeForChannel(channelId)
+    return current && (baselines.get(current.id) ?? current)
   }
 
   /**
@@ -668,6 +682,7 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     getTheme,
     themesForChannel,
     themeForChannel,
+    publishedThemeFor,
     earlierLookOf,
     updateStyles,
     updateSection,

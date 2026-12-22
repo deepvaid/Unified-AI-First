@@ -221,7 +221,7 @@ const swatchProblem = computed(() => {
 const themes = useStoreThemesStore()
 const swatchBackground = computed(() => {
   const storeId = productStores.channelIds(salesChannels.value)[0]
-  return storeId ? themes.themeForChannel(storeId)?.styles.background : undefined
+  return storeId ? themes.publishedThemeFor(storeId)?.styles.background : undefined
 })
 
 /** One variant per combination of option values; a combination that was already there keeps its variant. */

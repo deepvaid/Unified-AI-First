@@ -500,7 +500,9 @@ writes nothing and keeps following its seed.
 | `installed.v1` | [install.ts](../../src/storefront/demoStores/install.ts) | The theme applied: `{ blueprintId, seedVersion, appliedAt }`. Absent: the store runs what it started with. On Vitaheal it is there from the first start and names Vitaheal itself: it records the seed the store holds (4). | Written first | Cleared first (on Vitaheal, written again at once) |
 | `products.v4` | [useCommerce.ts](../../src/stores/useCommerce.ts) | The store's products, with a supplement's facts, ingredients, directions, warnings, questions, claim badges, rating and reviews where it has them, and how each is sold (on a plan only, or hidden from the storefront). | Replaced | Replaced |
 | `size-charts.v1` | [useSizeCharts.ts](../../src/stores/useSizeCharts.ts) | Size charts. | Replaced | Replaced |
-| `themes.v2` | [useStoreThemes.ts](../../src/stores/useStoreThemes.ts) | The store's themes: edits, copies and drafts. | Theme replaced, drafts kept | Drafts and copies removed |
+| `themes.v2` | [useStoreThemes.ts](../../src/stores/useStoreThemes.ts) | The store's themes (`themes`: what the builder shows, edits, copies and drafts) and each one as last published (`published`: what shoppers get, and what Discard goes back to). An edit stays private until **Publish**. `draftsPrivate` says so: a value saved without it, before 22 December 2026, is from when shoppers saw an edit as it was made, so the edits of the theme the store runs are taken as published. | Theme replaced, drafts kept | Drafts and copies removed |
+| `content.v1` | [useStoreContent.ts](../../src/stores/useStoreContent.ts) | Pages, blog posts, policies and blog settings. The shop serves the active ones. | Replaced | Replaced |
+| `menus.v1` | [useStoreNavigation.ts](../../src/stores/useStoreNavigation.ts) | Menus. The shop's header and phone menu follow the **Main menu**, its footer the **Footer menu**, and a mega-menu column the menu that carries its name ([storeMenus.ts](../../src/storefront/storeMenus.ts)); an inactive menu's links leave the shop. | Replaced | Replaced |
 | `campaigns.v2` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |
 | `merchandising.v1` | [useMerchandising.ts](../../src/stores/useMerchandising.ts) | Synonyms, redirects, pinned results, recommendation engines. | Replaced | Replaced |
 | `merchandise.v1` | [useSalesChannels.ts](../../src/stores/useSalesChannels.ts) | The Merchandise Cloud connection (`connectedAt`). | Kept | Back as seeded |
@@ -516,11 +518,9 @@ writes nothing and keeps following its seed.
 | `launch.v1` | [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts) | A created store's launch steps marked done by hand: `["shipping", "taxes"]`. | Kept | Removed |
 | `checkout.v1` | [useCheckoutSettings.ts](../../src/stores/useCheckoutSettings.ts) | The checkout builder's settings: what shoppers get (`published`), the merchant's unpublished `draft`, and `publishedAt`. Absent: the usual checkout. | Kept | Removed |
 
-Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)), pages and
-blog settings ([useStoreContent.ts](../../src/stores/useStoreContent.ts)), menus
-([useStoreNavigation.ts](../../src/stores/useStoreNavigation.ts)) and the header and footer
-([useStorefront.ts](../../src/stores/useStorefront.ts)). Each load builds them from the theme the
-store runs, so edits to them last for the tab only.
+Not kept at all: collections ([useProductExtras.ts](../../src/stores/useProductExtras.ts)) and the
+rest of the header and footer ([useStorefront.ts](../../src/stores/useStorefront.ts)). Each load
+builds them from the theme the store runs, so edits to collections last for the tab only.
 
 ### Shared keys
 
@@ -528,7 +528,7 @@ store runs, so edits to them last for the tab only.
 |---|---|---|
 | `mp.vitaheal-demo.emails.v1` | [useCampaigns.ts](../../src/stores/useCampaigns.ts) | Every store's campaign announcement emails, in one slot (the key it always had). Each email names its store (`storeChannelId`), so a restore removes only that store's emails. |
 | `mp.store-builder.created-stores.v1` | [createdStores.ts](../../src/storefront/createdStores.ts) | `{ stores, retired }`: the stores made with Create sales channel, as made, and the id and slot of each one deleted, which are never used again (what the app keeps by store id, such as Maropay sessions and orders, stays with the deleted store). |
-| `mp.maropay.v2:<accountId>` | [useMaropay.ts](../../src/stores/useMaropay.ts) | Payments and checkout sessions. Orders placed on a storefront are rebuilt from it after a reload, so they survive Apply and Delete store. Restore removes only the selected store’s B2B checkouts and related payments. |
+| `mp.maropay.v2:<accountId>` | [useMaropay.ts](../../src/stores/useMaropay.ts) | Payments and checkout sessions. Orders placed on a storefront are rebuilt from it after a reload, so they survive Apply and Delete store, each with the sales channel and the location it was placed with (`placed`). Restore removes only the selected store’s B2B checkouts and related payments. |
 
 ### Per tab, in sessionStorage
 
@@ -597,24 +597,32 @@ Hallonvik, which sells to the trade only; a store that takes Hallonvik as its th
 (`applySummary`). Applying Northfold to Vitaheal reads:
 
 - 20 products replace the 19 in this store.
-- Northfold’s look, 6 collections, 8 pages and menus replace this store’s.
+- Northfold’s look, 6 collections, 5 pages and menus replace this store’s.
 - 3 campaigns, 9 search rules and 5 size charts replace this store’s.
 - The chatbot answers as a clothing store.
+- Business accounts are switched off, with their minimum order and bank transfer. Applications and approved buyers stay.
+- This store’s price list is removed, so approved buyers pay the usual prices.
 - Search works once this store connects to Merchandise Cloud.
 - This store’s two subscription plans are paused, so no one new can subscribe; its nine subscribers keep their subscriptions.
-- Changes you made to this store’s products and campaigns are not kept: a restore brings back the original store, not your changes.
+- Changes you made to this store’s theme, products, pages, menus and campaigns are not kept: a restore brings back the original store, not your changes.
 - Orders already placed stay. The cart is emptied.
 - Restore original store puts this store back as it started.
 
 On a store that runs no theme (made blank) the lines say what is added instead. They also say when
 the store's size charts go, when plans an earlier theme brought are removed, and when search needs
-Merchandise Cloud (part numbers included, on a parts theme). Applying Hallonvik to a store that shows
+Merchandise Cloud (part numbers included, on a parts theme), and when what subscribers can change
+themselves goes back to the usual settings. A theme's page count is the Pages list's: policies and blog
+posts are not in it. Business accounts and price lists are named whenever the store or the theme has
+them. A copied campaign starts at no orders and no revenue: what it sold is its own store's.
+Applying Hallonvik to a store that shows
 its prices to everyone also says that only approved trade buyers who are signed in will see prices
 and order and, since business applications stay with the store, whether the store has an approved buyer
 yet; a theme that shows prices to everyone, applied to a trade-only store, says every shopper will
 see them. Restore's dialog (`restorePreview`, `restoreSummary` and `restoreMessage`) names the theme
 it goes back to, a currency that changes back, who sees prices when that changes back, plans an
-applied theme brought, and a Merchandise Cloud connection that goes back. Create sales channel's
+applied theme brought, and a Merchandise Cloud connection that goes back. It names business accounts, the
+checkout, launch steps marked done, changed saved addresses and self-service settings only where the store
+has something to reset. Create sales channel's
 summary of a Hallonvik copy (`startSummary`) says its prices are for approved trade buyers only.
 
 ## Restore
@@ -626,6 +634,8 @@ record, reseeds every part, then puts back what only a restore touches (`restore
   connected, a created store as it was made);
 - the theme as seeded, with its drafts and copies removed;
 - the chatbot's settings, with its storefront chats removed;
+- the checkout as it was before the checkout builder, and the launch steps marked done;
+- the sample account's saved addresses;
 - the subscribers and the business account applications as seeded;
 - the store's campaign announcement emails removed.
 
@@ -673,7 +683,7 @@ bottom:
 Create sales channel ([CreateSalesChannel.vue](../../src/views/SalesChannels/CreateSalesChannel.vue))
 adds a **Theme** step when the type is Web Store and **Enable Store Builder** is on: Blank
 (preselected) or one card per theme. The Review step says what the store starts with
-(`startSummary`), for example "A copy of Torqline: 21 products, 9 collections, 7 pages and 3
+(`startSummary`), for example "A copy of Torqline: 21 products, 9 collections, 4 pages and 3
 campaigns, priced in US dollars".
 
 `useDemoStores().create(accountId, payload)` calls `createChannel` in
@@ -681,7 +691,8 @@ campaigns, priced in US dollars".
 part is seeded before its page opens. For a web store with Store Builder on:
 
 - the id comes from the name (`Test Garage` → `test-garage`, with `-2` and so on when taken), and
-  the domain is `<id>.maropost.store` unless one was typed;
+  the domain is `<id>.maropost.store` unless one was typed (a host name: `domainProblem`), and Review
+  shows it;
 - it takes the next slot (`nextStoreSlot`) and gets `webStore.demo = true` and
   `webStore.blueprint = { original: payload.theme ?? null, slot }`;
 - from a theme it comes up published, with the status Connected, priced in the theme's currency;
@@ -712,8 +723,8 @@ A store made here opens on its own page in two stages
 2. **Launch your store.** The overview has the launch checklist where other stores have "Finish
    setup" ([StoreLaunchChecklist.vue](../../src/components/saleschannels/StoreLaunchChecklist.vue)):
    eight steps (`launchChecklist`). Five are read from the store (a stock location, a product, a
-   published theme, a way to pay, its address). Three have nothing to read (name and logo, shipping,
-   taxes): the merchant marks them done, and [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts)
+   published theme, a way to pay that shows on the checkout, its address). Three have nothing to read
+   (name and logo, shipping, taxes): the merchant marks them done, can take that back, and [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts)
    keeps that under the store's `launch.v1` key. Restore and Delete store forget it.
 
 The seeded demo stores are not "made here": they never show the setup steps, and keep "Finish setup".
@@ -771,6 +782,7 @@ thumbnail and that the file exists.
 | [themeSwap.test.ts](../../tests/storefront/themeSwap.test.ts) | Apply, Restore, created stores, Delete store, theme copies, plans and the cart, across tabs and reloads. |
 | [themeSummary.test.ts](../../tests/storefront/themeSummary.test.ts) | The words of the Apply and Restore dialogs and the Review step. |
 | [createdStores.test.ts](../../tests/storefront/createdStores.test.ts) | The created-stores key, slots and `storeKeys`. |
+| [storeDrafts.test.ts](../../tests/storefront/storeDrafts.test.ts) | What shoppers get and when: theme drafts private until Publish on every store, themes saved before that, pages and menus kept and shown by the shop, an order's sales channel and location, and what Apply and Restore say. |
 | [storeLaunch.test.ts](../../tests/storefront/storeLaunch.test.ts), [storeLaunchApp.test.ts](../../tests/storefront/storeLaunchApp.test.ts) | A new store's setup steps and launch checklist; marked steps kept, and forgotten on restore and delete. |
 | [northfoldDemo.test.ts](../../tests/storefront/northfoldDemo.test.ts), [torqlineDemo.test.ts](../../tests/storefront/torqlineDemo.test.ts), [lumosDemo.test.ts](../../tests/storefront/lumosDemo.test.ts), [auroraDemo.test.ts](../../tests/storefront/auroraDemo.test.ts), [daybloomDemo.test.ts](../../tests/storefront/daybloomDemo.test.ts), [hallonvikDemo.test.ts](../../tests/storefront/hallonvikDemo.test.ts) | Each store's reference tables: prices, sold-out sizes, size charts, fitment; Daybloom's plan with delivery options, supplement facts and mega menu; for Hallonvik its GTINs and their check digits, case packs, and the same allergen facts in every row, description and chat. |
 
