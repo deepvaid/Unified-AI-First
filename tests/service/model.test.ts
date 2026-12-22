@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   SLA_MIN_MINUTES,
+  fillHtmlTags,
   fillTags,
   formatSla,
   fromMinutes,
@@ -85,4 +86,10 @@ test('template tags fill known keys and leave typos visible', () => {
   const values = { CONTACT_FIRST_NAME: 'Sofia', TICKET_NUMBER: '#1512' }
   assert.equal(fillTags('Hi {{CONTACT_FIRST_NAME}}, re {{ TICKET_NUMBER }}', values), 'Hi Sofia, re #1512')
   assert.equal(fillTags('Hi {{CONTACT_FRIST_NAME}}', values), 'Hi {{CONTACT_FRIST_NAME}}')
+})
+
+test('a value put into an HTML signature is text, never markup', () => {
+  const name = '<img src=x onerror="alert(1)">'
+  assert.equal(fillHtmlTags('<p>{{AGENT_NAME}}</p>', { AGENT_NAME: name }), '<p>&lt;img src=x onerror=&quot;alert(1)&quot;&gt;</p>')
+  assert.equal(fillHtmlTags('<b>{{ AGENT_NAME }}</b> {{OTHER}}', { AGENT_NAME: "Ann O'Neil" }), '<b>Ann O&#39;Neil</b> {{OTHER}}')
 })

@@ -7,6 +7,8 @@
  * (`npm run test:service`). Keep imports relative with explicit `.ts`.
  */
 
+import { escapeHtml } from '../utils/escapeHtml.ts'
+
 // ── Types ────────────────────────────────────────────────────────────────────
 
 /** Where a ticket lives. Spam is system-detected; agents never move a ticket into it. */
@@ -238,4 +240,9 @@ export const TEMPLATE_TAG_GROUPS: { title: string; tags: TemplateTag[] }[] = [
 /** Replaces `{{KEY}}` with its value; unknown keys stay visible so a preview never hides a typo. */
 export function fillTags(text: string, values: Readonly<Record<string, string>>): string {
   return text.replace(/\{\{\s*([A-Z_]+)\s*\}\}/g, (match, key: string) => values[key] ?? match)
+}
+
+/** `fillTags` for text that is drawn as HTML: a value (an agent's name, say) is escaped, so what someone typed can never run as markup. */
+export function fillHtmlTags(html: string, values: Readonly<Record<string, string>>): string {
+  return fillTags(html, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escapeHtml(value)])))
 }

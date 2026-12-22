@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'order-dates-in-every-time-zone',
+    date: '2026-12-22',
+    title: 'Orders show the right day in the US',
+    body: 'Viewers in the US saw every order, in-store sale and contact’s last activity dated a day early. Orders, order details, Transactions and Contacts now show the same day to everyone. An agent’s name is always shown as plain text in an inbox’s signature preview.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'dashboard-cards-fill',
     date: '2026-12-22',
     title: 'Charts on the current app’s dashboards fill their card',
