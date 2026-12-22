@@ -35,6 +35,17 @@ function requestClose() {
   else model.value = false
 }
 
+/** The drawer closing itself: a click on the scrim, or a change of route. The click has left the focus on the
+ *  page behind; back in the panel, Escape still works if the host keeps the drawer open. */
+function onDrawerModel(open: boolean) {
+  if (open) {
+    model.value = true
+    return
+  }
+  panel.value?.focus()
+  requestClose()
+}
+
 // VNavigationDrawer feeds `width` into its own layout arithmetic, so it has to be
 // a number — a `var()` string silently breaks the closed-state translate. Reading
 // the generated constants keeps the ramp token-sourced anyway.
@@ -78,13 +89,12 @@ const { atTop, atBottom } = useScrollEdges(body)
   <Teleport to="body">
     <!-- A div, not Vuetify's nav: a dialog role is not allowed on a nav landmark. -->
     <v-navigation-drawer
-      v-model="model"
+      :model-value="model"
       tag="div"
       :width="drawerWidth"
       location="right"
       temporary
       scrim
-      :persistent="guarded"
       class="mp-drawer-wrapper mp-float-drawer"
       role="dialog"
       aria-modal="true"
@@ -92,6 +102,7 @@ const { atTop, atBottom } = useScrollEdges(body)
       :aria-describedby="bodyId"
       @keydown.esc.capture="rememberPickerEscape"
       @keydown="onDrawerKeydown"
+      @update:model-value="onDrawerModel"
     >
       <div ref="panel" tabindex="-1" class="mp-drawer-wrapper__panel d-flex flex-column h-100">
       <div class="mp-drawer-wrapper__header" :class="{ 'mp-drawer-wrapper__header--stuck': !atTop }">
