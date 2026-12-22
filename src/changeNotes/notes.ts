@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'cancel-and-part-refund',
+    date: '2026-12-22',
+    title: 'Refund part of an order, and cancel one for good',
+    body: 'Refunding $5 of an order used to mark all of it refunded. The rest now stays refundable, and the order and the shopper’s page both show what went back. Cancelling a store’s order lasts through a refresh and voids its unpaid invoice, so the company gets its credit back. Orders that have shipped can be refunded but no longer cancelled.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'bulk-actions-say-what-they-skipped',
+    date: '2026-12-22',
+    title: 'Bulk actions on orders say what they left out',
+    body: 'Marking orders fulfilled or shipped no longer sends cancelled and refunded ones, and the message names those it left out. Mark fulfilled asks for the carrier and tracking number, and ticking an order selects it instead of opening it.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
