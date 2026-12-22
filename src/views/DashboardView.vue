@@ -4,6 +4,7 @@ import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useProfitStore } from '@/stores/useProfit'
 import type { GoalPeriod } from '@/profit/goals'
 import BusinessGoals from '@/components/profit/BusinessGoals.vue'
+import DashboardDateField from '@/components/dashboards/DashboardDateField.vue'
 import DashboardGrid from '@/components/dashboards/DashboardGrid.vue'
 import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue'
 import WidgetWizardDrawer from '@/components/dashboards/WidgetWizardDrawer.vue'
@@ -320,7 +321,7 @@ function updateDateDraftPreset(nextPreset: DashboardDatePreset) {
   dateDraft.value = withPresetDates({ ...dateDraft.value, rangePreset: nextPreset })
 }
 
-/** Typing a date makes the range a custom one. */
+/** Picking a date makes the range a custom one. */
 function updateDraftDate(field: 'startDate' | 'endDate', value: string) {
   dateDraft.value = { ...dateDraft.value, [field]: value, rangePreset: 'custom' }
 }
@@ -707,17 +708,15 @@ function toggleFavoriteActive() {
               </div>
               <div class="dashboard-date-menu__body">
                 <MpFormGrid :cols="2">
-                  <v-text-field
+                  <DashboardDateField
                     :model-value="dateDraft.startDate"
                     label="Start date"
-                    type="date"
                     :max="dateDraft.endDate"
                     @update:model-value="updateDraftDate('startDate', $event)"
                   />
-                  <v-text-field
+                  <DashboardDateField
                     :model-value="dateDraft.endDate"
                     label="End date"
-                    type="date"
                     :min="dateDraft.startDate"
                     @update:model-value="updateDraftDate('endDate', $event)"
                   />

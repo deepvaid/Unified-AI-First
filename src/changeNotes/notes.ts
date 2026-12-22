@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-date-calendar',
+    date: '2026-12-22',
+    title: 'The dashboard’s date menu opens our own calendar',
+    body: 'Start date and End date opened the browser’s calendar, which looks different in every browser and ignores the design and dark mode. Both dashboards now open the calendar the rest of the app uses. You pick the date from it; it is no longer typed.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'storybook-bug-pass',
     date: '2026-12-22',
     title: 'Progress bars show real progress again',
