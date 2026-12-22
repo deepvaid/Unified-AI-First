@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'cart-stops-at-stock',
+    date: '2026-12-22',
+    title: 'A shopper can’t buy more than is in stock',
+    body: 'Product pages, quick add, the cart, Quick order, Order again and the store chat stop at what is in stock and say so (“Only 5 in stock”), unless the product allows backorders. A quantity over 99 is no longer cut without a word.',
+    area: 'Storefront',
+  },
+  {
+    id: 'checkout-is-yours',
+    date: '2026-12-22',
+    title: 'Checkout belongs to whoever is signed in, and keeps what they typed',
+    body: 'A shopper who signed in on the account page was checked out as the sample shopper. They now see their own email, and a refresh or a look at the cart keeps what they typed. A US address needs a state and a real ZIP code. Express buttons step aside where the store requires terms or delivery instructions, and those instructions show on the merchant’s order and its fulfillment.',
+    area: 'Storefront',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
