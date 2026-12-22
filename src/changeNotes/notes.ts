@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'plans-open-what-was-paid-for',
+    date: '2026-12-22',
+    title: 'A cloud you buy opens at once, and Billing is your own',
+    body: 'Buying, moving to annual, cancelling and the end of a trial open and close the right clouds. A new customer sees their own company, plans, limits and payments in Billing, each cloud has its own billing cycle, and the checkout keeps its coupon after a refresh.',
+    area: 'Platform',
+  },
+  {
+    id: 'search-finds-everything',
+    date: '2026-12-22',
+    title: 'Search finds every page, product, contact and order',
+    body: 'Type a page, a product, a name or an order number in the search at the top. Quick create opens the form itself, read notifications stay read, and your language and account settings are still there after a refresh.',
+    area: 'Platform',
+  },
+  {
     id: 'theme-drafts-are-private',
     date: '2026-12-22',
     title: 'Theme edits stay private until you publish',

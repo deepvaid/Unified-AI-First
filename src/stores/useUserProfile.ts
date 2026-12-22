@@ -24,11 +24,40 @@ export const LANGUAGES = [
 
 export type LanguageCode = (typeof LANGUAGES)[number]['code']
 
+/** Said wherever a language is chosen. */
+export const LANGUAGE_NOTE = 'The text stays in English in this prototype.'
+
+const LANGUAGE_KEY = 'mp_demo_language'
+const PHOTO_KEY = 'mp_demo_visitor_photo'
+
+/** What the browser kept, or null. Storage can be blocked. */
+function kept(key: string): string | null {
+  try {
+    return browserStorage()?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Keeps a value, or forgets it when empty. Blocked or full: it lives in memory for this page. */
+function keep(key: string, value: string): void {
+  try {
+    if (value) browserStorage()?.setItem(key, value)
+    else browserStorage()?.removeItem(key)
+  } catch {
+    // Nothing to do: the choice still holds until the page is closed.
+  }
+}
+
+const keptPhoto = (): string => {
+  const photo = kept(PHOTO_KEY)
+  return photo?.startsWith('data:image/') ? photo : ''
+}
+
 export const useUserProfile = defineStore('userProfile', () => {
   // No photo until one is uploaded: the avatar is the visitor's initials, or a person icon for a guest.
-  const avatarUrl = ref<string>('')
+  const avatarUrl = ref<string>(keptPhoto())
   const hasAvatar = computed(() => avatarUrl.value.length > 0)
-  const objectUrl = ref<string | null>(null)
 
   // The visitor: whoever is using this browser. The prototype is shared as a link, so the person signed
   // in is the person who opened it. Their name is asked on the link's first screen (or arrives on a
@@ -47,19 +76,21 @@ export const useUserProfile = defineStore('userProfile', () => {
   const initials = computed(() => (visitorName.value ? initialsOf(visitorName.value) : ''))
 
   // The signed-in user's own language (mock). One value behind the user-menu switch and the
-  // profile setting, so the two cannot disagree. The prototype stores the choice; it does not
-  // translate its copy.
-  const language = ref<LanguageCode>('en-US')
+  // profile setting, so the two cannot disagree. The browser keeps the choice; the prototype does
+  // not translate its copy, and says so (LANGUAGE_NOTE).
+  const savedLanguage = kept(LANGUAGE_KEY)
+  const language = ref<LanguageCode>(LANGUAGES.find((entry) => entry.code === savedLanguage)?.code ?? 'en-US')
   const currentLanguage = computed(() => LANGUAGES.find((entry) => entry.code === language.value) ?? LANGUAGES[0])
 
   function setLanguage(code: LanguageCode) {
     language.value = code
+    keep(LANGUAGE_KEY, code)
   }
 
+  /** Takes a photo as a small `data:` picture, so the browser can keep it. */
   function setAvatar(url: string) {
-    if (objectUrl.value) URL.revokeObjectURL(objectUrl.value)
-    objectUrl.value = url.startsWith('blob:') ? url : null
     avatarUrl.value = url
+    keep(PHOTO_KEY, url)
   }
 
   /** Takes a name if it is one (see `normalizeVisitorName`). Says whether it did. */
@@ -71,16 +102,15 @@ export const useUserProfile = defineStore('userProfile', () => {
     return true
   }
 
-  /** "Not you?": forget the name, and ask again. */
+  /** "Not you?": forget the name, and ask again. The photo goes with it: it is the same person's. */
   function clearName() {
+    clearAvatar()
     visitorName.value = null
     writeVisitorName(browserStorage(), null)
   }
 
   function clearAvatar() {
-    if (objectUrl.value) URL.revokeObjectURL(objectUrl.value)
-    objectUrl.value = null
-    avatarUrl.value = ''
+    setAvatar('')
   }
 
   return {

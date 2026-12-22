@@ -4,7 +4,11 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
-import { LANGUAGES, useUserProfile } from '@/stores/useUserProfile'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage } from '@/stores/demoKeep'
+import { LANGUAGES, LANGUAGE_NOTE, useUserProfile } from '@/stores/useUserProfile'
+import { formKey, keepForm, readForm } from '@/utils/accountForm'
+import { GUEST_DISPLAY_NAME, firstNameOf, visitorNameError } from '@/visitor/visitorName'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
@@ -13,46 +17,76 @@ const toast = useToast()
 const profileStore = useUserProfile()
 const fileInput = ref<HTMLInputElement | null>(null)
 
-// Whoever is signed in is the visitor (see useUserProfile): "Sarah Connor" fills First and Last name, a
-// guest reads "Guest". No email is known for a visitor, and none is made up.
+// Whoever is signed in is the owner of an account made by signing up, and the visitor on a demo account
+// (see useUserProfile): "Sarah Connor" fills First and Last name, a guest reads "Guest". No email is known
+// for a visitor, and none is made up. The name is kept where every greeting reads it, the rest per account.
+const accountsStore = useAccountsStore()
+const owner = accountsStore.activeAccount.owner
+const profileKey = formKey('general', accountsStore.activeId)
+const nameNow = owner ? (owner.name ?? '') : profileStore.displayName
 const profile = ref({
-  firstName: profileStore.isGuest ? profileStore.displayName : profileStore.firstName,
-  lastName: profileStore.isGuest ? '' : profileStore.displayName.slice(profileStore.firstName.length).trim(),
-  email: '',
-  phone: '+1 (555) 000-0000',
-  timezone: 'America/New_York',
+  firstName: firstNameOf(nameNow),
+  lastName: nameNow.slice(firstNameOf(nameNow).length).trim(),
+  ...readForm(browserStorage(), profileKey, {
+    email: owner?.email ?? '',
+    phone: owner ? '' : '+1 (555) 000-0000',
+    timezone: 'America/New_York',
+  }),
 })
 
-const security = ref({
-  current: '',
-  next: '',
-  confirm: '',
-})
+const fullName = computed(() => `${profile.value.firstName} ${profile.value.lastName}`.trim())
+const nameError = computed(() => (fullName.value === nameNow ? null : visitorNameError(fullName.value)))
 
+function keepProfile() {
+  const { email, phone, timezone } = profile.value
+  if (fullName.value !== GUEST_DISPLAY_NAME) {
+    if (fullName.value) profileStore.setName(fullName.value)
+    else profileStore.clearName()
+  }
+  if (owner) accountsStore.updateAccount(accountsStore.activeId, { owner: { ...owner, name: fullName.value || null, email: email.trim() || owner.email } })
+  if (!keepForm(browserStorage(), profileKey, { email, phone, timezone })) {
+    toast.warning('This browser is not letting us keep it, so it lasts until you leave this page.', { title: 'Not kept' })
+  }
+}
 
 // Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
 let savedProfile = { ...profile.value }
-const formState = () => JSON.stringify([profile.value, security.value])
+const formState = () => JSON.stringify(profile.value)
 const savedState = ref(formState())
 function save() {
+  if (nameError.value) return
   savedProfile = { ...profile.value }
   savedState.value = formState()
   toast.success('Profile saved')
+  keepProfile()
 }
 function discard() {
   profile.value = { ...savedProfile }
-  security.value = { current: '', next: '', confirm: '' }
   savedState.value = formState()
 }
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
   useDirtyLeaveGuard(computed(() => formState() !== savedState.value), { beforeUnload: true })
 
-function onFile(e: Event) {
+/** The middle square of a picture at twice the size it is shown, so the browser has room to keep it. */
+async function smallPhoto(file: File): Promise<string> {
+  const picture = await createImageBitmap(file)
+  const side = Math.min(picture.width, picture.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 112
+  canvas.getContext('2d')?.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 112, 112)
+  return canvas.toDataURL()
+}
+
+async function onFile(e: Event) {
   const target = e.target as HTMLInputElement
   const file = target.files?.[0]
   if (!file) return
-  profileStore.setAvatar(URL.createObjectURL(file))
   target.value = ''
+  try {
+    profileStore.setAvatar(await smallPhoto(file))
+  } catch {
+    toast.error('That file could not be read as a picture. Choose a JPG or PNG.')
+  }
 }
 </script>
 
@@ -115,7 +149,7 @@ function onFile(e: Event) {
 
     <SettingsSection title="Personal Info">
       <MpFormGrid :cols="2">
-        <v-text-field label="First Name" v-model="profile.firstName" />
+        <v-text-field label="First Name" v-model="profile.firstName" :error-messages="nameError ?? undefined" />
         <v-text-field label="Last Name" v-model="profile.lastName" />
         <v-text-field label="Email" v-model="profile.email" placeholder="name@company.com" />
         <v-text-field label="Phone" v-model="profile.phone" prepend-inner-icon="phone" />
@@ -127,21 +161,14 @@ function onFile(e: Event) {
         <!-- Same setting as the user menu's Language switch: both read and write the store. -->
         <v-select
           label="Preferred Language"
-          v-model="profileStore.language"
+          :model-value="profileStore.language"
           :items="LANGUAGES"
           item-title="label"
           item-value="code"
-          hint="You can also switch from the user menu at the top right."
+          :hint="`You can also switch from the user menu at the top right. ${LANGUAGE_NOTE}`"
           persistent-hint
+          @update:model-value="profileStore.setLanguage"
         />
-      </MpFormGrid>
-    </SettingsSection>
-
-    <SettingsSection title="Change Password" description="Pick a strong password you don't use anywhere else.">
-      <MpFormGrid :cols="2">
-        <v-text-field label="Current Password" v-model="security.current" type="password" class="mp-form-grid__full" />
-        <v-text-field label="New Password" v-model="security.next" type="password" />
-        <v-text-field label="Confirm Password" v-model="security.confirm" type="password" />
       </MpFormGrid>
     </SettingsSection>
 

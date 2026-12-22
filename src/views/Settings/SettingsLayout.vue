@@ -33,7 +33,8 @@ const groups = computed(() => settingsRailGroups(accountId.value))
     />
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
     <div class="settings-shell__content">
-      <router-view />
+      <!-- Keyed by account: a settings form is filled for one account. -->
+      <router-view :key="accountId" />
     </div>
   </div>
 </template>

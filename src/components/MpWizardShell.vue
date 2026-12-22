@@ -71,10 +71,21 @@ const composedSubtitle = computed(() => {
   }
   return undefined
 })
+
+// The button that changed the step can go with it, which left the keyboard at the top of the page.
+// It goes on from the new step's heading, or from the body when the step has none.
+const shell = ref<HTMLElement | null>(null)
+watch(() => props.current, () => {
+  const step = shell.value?.querySelector<HTMLElement>('.mp-wizard-shell__body')
+  const heading = step?.querySelector<HTMLElement>('h2, h3')
+  if (heading) heading.tabIndex = -1
+  ;(heading ?? step)?.focus({ preventScroll: true })
+}, { flush: 'post' })
 </script>
 
 <template>
   <div
+    ref="shell"
     class="mp-wizard-shell d-flex flex-column"
     :class="standalone ? 'mp-wizard-shell--contain' : 'mp-frame-fill'"
   >
