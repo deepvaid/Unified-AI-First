@@ -14,6 +14,7 @@ import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChart
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import CommerceDateFilter from './CommerceDateFilter.vue'
 import DashCard from './DashCard.vue'
+import DashFill from './DashFill.vue'
 import DashboardFrame from './DashboardFrame.vue'
 import { storefrontUrl } from '../../../paths'
 import { COMMERCE_STORES, commerceCards, commerceFilters, commerceWindow, filtersTitle, spanText, type CommerceStore } from './commerceData'
@@ -76,9 +77,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
     <v-row v-else>
       <v-col cols="12" md="4">
         <DashCard title="Net Revenue" :headline="cards.netRevenue.headline" :change="cards.netRevenue.change" :change-against="against" :footer-stats="cards.netRevenue.footer">
-          <template #headline-aside>
-            <v-sparkline :model-value="cards.netRevenue.spark" color="primary" :line-width="2" :height="48" smooth aria-hidden="true" />
-          </template>
+          <DashFill v-slot="{ width, height }" :basis="48">
+            <v-sparkline v-if="width" :model-value="cards.netRevenue.spark" color="primary" :line-width="2" :width="width" :height="height" smooth aria-hidden="true" />
+          </DashFill>
         </DashCard>
       </v-col>
       <v-col cols="12" md="4">
@@ -88,15 +89,17 @@ const cards = computed(() => commerceCards(store.value, filters.value))
       </v-col>
       <v-col cols="12" md="4">
         <DashCard title="Avg Order Value" :headline="cards.averageOrder.headline" :change="cards.averageOrder.change" :change-against="against" :footer-stats="cards.averageOrder.footer">
-          <template #headline-aside>
-            <v-sparkline :model-value="cards.averageOrder.spark" color="primary" :line-width="2" :height="48" smooth aria-hidden="true" />
-          </template>
+          <DashFill v-slot="{ width, height }" :basis="48">
+            <v-sparkline v-if="width" :model-value="cards.averageOrder.spark" color="primary" :line-width="2" :width="width" :height="height" smooth aria-hidden="true" />
+          </DashFill>
         </DashCard>
       </v-col>
 
       <v-col cols="12" md="8">
         <DashCard title="Sales Trend" :subtitle="cards.salesTrend.subtitle" :footer-stats="cards.salesTrend.footer">
-          <DashboardChartWidget :data="cards.salesTrend.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.salesTrend.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
       <v-col cols="12" md="4">
@@ -116,12 +119,16 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.orderSummary.footer"
         >
-          <DashboardChartWidget :data="cards.orderSummary.chart" widget-type="timeseries" chart-variant="area" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.orderSummary.chart" widget-type="timeseries" chart-variant="area" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
       <v-col cols="12" md="6">
         <DashCard title="Sales Breakdown" subtitle="Gross vs. discounts vs. refunds" :footer-stats="cards.salesBreakdown.footer">
-          <DashboardChartWidget :data="cards.salesBreakdown.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.salesBreakdown.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
 
@@ -135,7 +142,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.grossProfit.footer"
         >
-          <DashboardChartWidget :data="cards.grossProfit.chart" widget-type="timeseries" chart-variant="area" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.grossProfit.chart" widget-type="timeseries" chart-variant="area" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
       <v-col cols="12" md="6">
@@ -148,7 +157,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.grossMargin.footer"
         >
-          <DashboardChartWidget :data="cards.grossMargin.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.grossMargin.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
 
@@ -162,7 +173,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.newCustomers.footer"
         >
-          <DashboardChartWidget :data="cards.newCustomers.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.newCustomers.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
       <v-col cols="12" md="6">
@@ -175,7 +188,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.returningCustomers.footer"
         >
-          <DashboardChartWidget :data="cards.returningCustomers.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.returningCustomers.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
 
@@ -189,7 +204,9 @@ const cards = computed(() => commerceCards(store.value, filters.value))
           :change-against="against"
           :footer-stats="cards.refunds.footer"
         >
-          <DashboardChartWidget :data="cards.refunds.chart" widget-type="timeseries" chart-variant="area" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="cards.refunds.chart" widget-type="timeseries" chart-variant="area" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
     </v-row>

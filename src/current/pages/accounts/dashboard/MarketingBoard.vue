@@ -21,6 +21,7 @@ import { cur } from '../../../paths'
 import { listRows } from '../lists/data'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
+import DashFill from './DashFill.vue'
 import DashScroll from './DashScroll.vue'
 import DashboardFrame from './DashboardFrame.vue'
 import DateRangeField from './DateRangeField.vue'
@@ -297,7 +298,9 @@ const campaignTable = computed(() => ({
                 </div>
               </div>
             </template>
-            <DashboardChartWidget :data="revenue.chart" widget-type="timeseries" chart-variant="line" />
+            <DashFill v-slot="{ height }">
+              <DashboardChartWidget :data="revenue.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+            </DashFill>
           </DashCard>
         </v-col>
 
@@ -323,7 +326,9 @@ const campaignTable = computed(() => ({
                 <dd>{{ total.value }} <span class="text-caption text-medium-emphasis">{{ total.share }}</span></dd>
               </div>
             </dl>
-            <DashboardChartWidget :data="perf.chart" widget-type="bar" />
+            <DashFill v-slot="{ height }">
+              <DashboardChartWidget :data="perf.chart" widget-type="bar" :height="height" />
+            </DashFill>
           </DashCard>
         </v-col>
 
@@ -333,7 +338,9 @@ const campaignTable = computed(() => ({
               <RangeSelect v-model="range.isp" :items="RANGES" ariaLabel="ISP Report date range" />
               <RangeSelect v-model="ispDomain" :items="DOMAINS" icon="at-sign" ariaLabel="ISP Report domain" />
             </template>
-            <DashboardChartWidget :data="ispReport(range.isp, ispDomain)" widget-type="timeseries" chart-variant="line" />
+            <DashFill v-slot="{ height }">
+              <DashboardChartWidget :data="ispReport(range.isp, ispDomain)" widget-type="timeseries" chart-variant="line" :height="height" />
+            </DashFill>
           </DashCard>
         </v-col>
 
@@ -357,7 +364,9 @@ const campaignTable = computed(() => ({
             <template #controls>
               <RangeSelect v-model="range.emailVolume" :items="RANGES" ariaLabel="Email Volume date range" />
             </template>
-            <DashboardChartWidget :data="emailVolume(range.emailVolume)" widget-type="timeseries" chart-variant="line" />
+            <DashFill v-slot="{ height }">
+              <DashboardChartWidget :data="emailVolume(range.emailVolume)" widget-type="timeseries" chart-variant="line" :height="height" />
+            </DashFill>
           </DashCard>
         </v-col>
 
@@ -370,7 +379,9 @@ const campaignTable = computed(() => ({
               <div><dt>Outbound</dt><dd>{{ sms.totals.outbound }}</dd></div>
               <div><dt>Inbound</dt><dd>{{ sms.totals.inbound }}</dd></div>
             </dl>
-            <DashboardChartWidget :data="sms.chart" widget-type="timeseries" chart-variant="line" />
+            <DashFill v-slot="{ height }">
+              <DashboardChartWidget :data="sms.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+            </DashFill>
           </DashCard>
         </v-col>
 
