@@ -66,6 +66,8 @@ const labels = computed(() => props.data.segments.map((segment) => segment.label
 // into their space. The pie variant shares its row with the legend beside it.
 // When the legend and footer leave the ring block less than that, the ring
 // shrinks to the block instead of spilling over the card's top edge.
+// The block asks for this height itself (its flex-basis): it is measured before the ring is
+// drawn, so in a card as tall as its content the ring was given what a short neighbour left it.
 const RING_HEIGHT = 200
 // Below this the centre figure is wider than the ring's hole, so it is left to the legend.
 const CENTRE_LABEL_MIN_HEIGHT = 160
@@ -200,7 +202,7 @@ const options = computed<ApexOptions>(() => {
       <DtLegendList :rows="legendRows" :gap="10" class="donut-widget__pie-legend" />
     </div>
     <template v-else>
-      <div ref="ringBlockEl" class="donut-widget__ring-block" role="group" :aria-label="chartAriaLabel">
+      <div ref="ringBlockEl" class="donut-widget__ring-block" :style="{ flexBasis: `${RING_HEIGHT}px` }" role="group" :aria-label="chartAriaLabel">
         <ApexChart
           v-if="chartReady"
           :height="chartHeight"
