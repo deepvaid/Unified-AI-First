@@ -554,7 +554,6 @@ function notify(text: string) { toast.success(text) }
 
 <style scoped>
 .font-mono { font-family: var(--mp-fontFamily-mono); white-space: nowrap; }
-.min-width-0 { min-width: 0; }
 /* Keeps the balance bar a readable length even for small amounts. */
 .gift-balance { min-width: var(--mp-space-80); }
 .gift-preview {

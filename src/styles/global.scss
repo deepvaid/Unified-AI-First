@@ -508,6 +508,11 @@ a {
 .gap-5 { gap: 20px; }
 .gap-6 { gap: 24px; }
 
+/* A flex or grid child may shrink below its content. Used on ~50 columns and rows; it was only defined
+   locally in 8 components, so everywhere else min-width stayed auto and a wide table pushed its grid
+   track past the viewport (Order detail and the draft-order editor at 375px). */
+.min-width-0 { min-width: 0; }
+
 /* ─── Sidebar Nav States ────────────────────────────────────── */
 /* Active styling is owned by AppSidebar.vue tokens (--sidebar-active-bg/text).
    Only suppress the Vuetify overlay ripple to avoid double highlight. */

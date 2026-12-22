@@ -428,11 +428,11 @@ onMounted(() => {
                 </v-avatar>
 
                 <template v-if="li.custom">
-                  <v-text-field v-model="li.name" label="Item name *" hide-details class="flex-grow-1" />
+                  <v-text-field v-model="li.name" label="Item name *" hide-details class="cdo-line-grow" />
                   <v-text-field v-model.number="li.price" label="Price" prefix="$" type="number" hide-details class="cdo-price" />
                 </template>
                 <template v-else>
-                  <div class="flex-grow-1 min-width-0">
+                  <div class="cdo-line-grow min-width-0">
                     <div class="text-body-2 font-weight-medium text-truncate">{{ li.name }}</div>
                     <div class="text-caption text-medium-emphasis">{{ li.sku }} · ${{ li.price.toFixed(2) }} each</div>
                   </div>
@@ -623,16 +623,25 @@ onMounted(() => {
 
 .cdo-empty { background: var(--surface-secondary); }
 
+/* The row wraps: at phone width the name keeps a readable basis and the stepper, total and remove
+   drop to a second line, instead of the name collapsing to 0 and Remove sliding past the card. */
 .cdo-line {
+  flex-wrap: wrap;
   padding: var(--mp-space-10) var(--mp-space-12);
   border: 1px solid var(--border-subtle);
   border-radius: var(--mp-radius-12);
 }
+.cdo-line-grow { flex: 1 1 calc(var(--mp-space-80) + var(--mp-space-64)); min-width: 0; }
 
 /* Control widths — token sums until a field-width ramp exists. */
 .cdo-channel { max-width: var(--mp-component-toolbar-searchWidth); }
 .cdo-price { max-width: calc(var(--mp-space-80) + var(--mp-space-40)); }
 .cdo-discount-type { max-width: calc(var(--mp-space-80) + var(--mp-space-48)); }
 .cdo-qty { min-width: var(--mp-space-24); font-variant-numeric: tabular-nums; }
-.cdo-line-total { min-width: var(--mp-space-80); font-variant-numeric: tabular-nums; }
+.cdo-line-total { min-width: var(--mp-space-80); margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+/* The 80px column keeps totals aligned down the desktop list; on a phone it sizes to its text so the
+   stepper, total and remove share one line instead of Remove dropping to a third. */
+@media (max-width: $mp-layout-breakpointCompact) {
+  .cdo-line-total { min-width: 0; }
+}
 </style>

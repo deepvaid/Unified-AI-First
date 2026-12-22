@@ -173,8 +173,12 @@ const composedSubtitle = computed(() => {
 /* On a phone the last step's two buttons ran past the edge: a tighter inset, no counter (the
    steps above are numbered), and the buttons wrap when they still do not fit. */
 @media (max-width: #{$mp-layout-breakpointCompact}) {
+  .mp-wizard-shell__head,
   .mp-wizard-shell__foot {
-    padding-inline: var(--mp-space-16);
+    padding-inline: var(--mp-component-dialog-paddingCompact);
+  }
+  .mp-wizard-shell__body {
+    padding: var(--mp-component-dialog-paddingCompact);
   }
   .mp-wizard-shell__counter {
     display: none;

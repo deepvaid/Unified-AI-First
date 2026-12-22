@@ -209,7 +209,4 @@ const deleteMessage = computed(() => {
   cursor: pointer;
 }
 
-.min-width-0 {
-  min-width: 0;
-}
 </style>

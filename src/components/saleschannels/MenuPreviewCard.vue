@@ -196,7 +196,4 @@ const previewItems = computed(() =>
   opacity: 0.45;
 }
 
-.min-width-0 {
-  min-width: 0;
-}
 </style>

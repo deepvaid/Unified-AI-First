@@ -611,10 +611,6 @@ const paletteItems = computed<PaletteItem[]>(() => {
  * is the search field itself, not a title bar, so the shell's header contract
  * does not fit it. Every other dialog in the app composes MpDialog. */
 
-.min-width-0 {
-  min-width: 0;
-}
-
 .um-plg-demo {
   display: flex;
   align-items: center;
