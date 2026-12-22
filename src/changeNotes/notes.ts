@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'cards-follow-the-dates',
+    date: '2026-12-22',
+    title: 'Dashboard cards follow the dates you pick',
+    body: 'Every card reads the same dates and compares with the period you choose, or says there is nothing to compare. Previous year is really last year, Group by draws weeks and months, and rates such as open rate change in points. A card that always covers the last 30 days says so.',
+    area: 'Platform',
+  },
+  {
+    id: 'reports-count-what-happened',
+    date: '2026-12-22',
+    title: 'Dispatched Orders and Live View add up',
+    body: 'Dispatched Orders counts only orders that were sent, not sales in a store, and the numbers on Live View agree with each other.',
+    area: 'Platform',
+  },
+  {
     id: 'register-keeps-its-sales',
     date: '2026-12-22',
     title: 'The register keeps its sales, and they add up everywhere',
