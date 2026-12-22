@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'revenue-by-sales-channel',
+    date: '2026-12-22',
+    title: 'Revenue by sales channel shows how you sell',
+    body: 'The dashboard’s channel chart mixed up two things: it listed email, search and referral, which is where shoppers came from. It now shows online store (DTC), marketplaces, in store and business accounts (B2B), each with its total and share, for the dates you pick. The old chart is still in Add widget, named Online revenue by source.',
+    area: 'Commerce',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'apps-are-partners',
     date: '2026-12-22',
     title: 'Apps lists partners for what Maropost doesn’t do',
