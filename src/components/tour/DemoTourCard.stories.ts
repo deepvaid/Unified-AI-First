@@ -67,7 +67,7 @@ export const WithNote: Story = {
     side: B2B_TOUR.steps[3]!.side,
     title: B2B_TOUR.steps[3]!.title,
     body: B2B_TOUR.steps[3]!.body,
-    note: 'You are signed in as Northside Tire & Brake, an approved trade account.',
+    note: 'You are signed in as Northside Tire & Brake, an approved business account.',
   },
 }
 

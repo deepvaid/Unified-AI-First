@@ -72,7 +72,7 @@ export interface AssistantProfile {
   parts?: PartsKnowledge
   /** Furniture and home: a piece's size and whether it fits a space, materials and care, assembly, warranty, and delivery from the store's pages. */
   home?: HomeKnowledge
-  /** A candy wholesaler: a product's allergens, ingredients, nutrition, case pack and shelf life, the minimum order and how to open a trade account. */
+  /** A candy wholesaler: a product's allergens, ingredients, nutrition, case pack and shelf life, the minimum order and how to open a business account. */
   confectionery?: ConfectioneryKnowledge
   /** Wellness: which products come in a refill, read from the products themselves. */
   refills?: RefillKnowledge
@@ -257,7 +257,7 @@ export interface ConfectioneryKnowledge {
   askProduct: string
   /** Asked a price while the store shows prices to approved trade buyers only and the shopper isn't one. */
   pricesHidden: string
-  /** How to open a trade account, while the store takes applications. */
+  /** How to open a business account, while the store takes applications. */
   apply: string
   /** Asked how to open one by a shopper who is an approved trade buyer already. */
   approved: string
@@ -662,7 +662,7 @@ const HOME: AssistantProfile = {
 /**
  * A candy wholesaler that sells to the trade: it reads a product's allergens, ingredients,
  * dietary facts, nutrition, case pack and shelf life from its specification rows, says the
- * store's minimum order and how to open a trade account from its trade settings, and suggests
+ * store's minimum order and how to open a business account from its trade settings, and suggests
  * candy by type, dietary need and format. Every allergen answer ends by sending the shopper
  * to the label on the case. It never names a price to someone the store hides prices from
  * (the chat hands it no prices then), and gives no health answers.
@@ -672,7 +672,7 @@ const HOME: AssistantProfile = {
  */
 const CONFECTIONERY: AssistantProfile = {
   id: 'confectionery',
-  help: 'I can tell you what is in our candy, its allergens, case packs and shelf life, suggest candy by type or dietary need, explain the minimum order and how to open a trade account, look up your order, and answer questions about delivery.',
+  help: 'I can tell you what is in our candy, its allergens, case packs and shelf life, suggest candy by type or dietary need, explain the minimum order and how to open a business account, look up your order, and answer questions about delivery.',
   needs: [
     { label: 'sour candy', says: /\bsour\w*\b/, means: ['sour'] },
     { label: 'licorice', says: /\b(licorice|liquorice|salmiak)\b/, means: ['licorice'] },
@@ -706,9 +706,9 @@ const CONFECTIONERY: AssistantProfile = {
     labelNote: 'Always check the label on the case: it is the one that counts, and recipes can change.',
     askProduct: 'Which candy is it? Tell me its name, or ask me on its page, and I’ll read you its label.',
     pricesHidden: 'Our prices show only to approved trade buyers, once they sign in.',
-    apply: 'Apply on our trade account page: tell us about your business, and we answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.',
-    approved: 'You already have an approved trade account here: your prices show while you’re signed in, and Quick order lists everything you can order.',
-    closed: 'We aren’t taking new trade accounts right now. Write to us and we’ll tell you when we are.',
+    apply: 'Apply on our business account page: tell us about your business, and we answer within 2 business days. Once you are approved, sign in with the same email to see prices and order.',
+    approved: 'You already have an approved business account here: your prices show while you’re signed in, and Quick order lists everything you can order.',
+    closed: 'We aren’t taking new business accounts right now. Write to us and we’ll tell you when we are.',
     status: 'Your account page shows where your application stands, once you sign in with the email you applied with.',
   },
 }

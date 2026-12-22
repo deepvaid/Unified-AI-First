@@ -350,7 +350,7 @@ function onMenuClosed(): void {
           <StorefrontAnchor v-if="torqline && storefront.trade.settings.value.enabled"
             class="sfh__trade" :href="storefront.trade.buyer.value ? '/quick-order' : '/trade/apply'">
             <v-icon size="18" aria-hidden="true">briefcase-business</v-icon>
-            {{ storefront.trade.buyer.value ? 'Quick order' : 'Trade accounts' }}
+            {{ storefront.trade.buyer.value ? 'Quick order' : 'Business accounts' }}
           </StorefrontAnchor>
           <button
             v-if="sellsParts"

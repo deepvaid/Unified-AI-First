@@ -85,13 +85,13 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     const trade = useTradeAccountsStore()
     const mine = trade.buyerFor(channelId(), shopper.emailFor(channelId()))
     if (mine) {
-      if (say) note.value = `You are signed in as ${mine.company.name}, an approved trade account.`
+      if (say) note.value = `You are signed in as ${mine.company.name}, an approved business account.`
       return
     }
     const seeded = trade.applicationsFor(channelId()).find((app) => trade.buyerFor(channelId(), app.applicant.email))
     if (!seeded) return
     shopper.signIn(channelId(), seeded.applicant.email)
-    note.value = `You are signed in as ${businessName(seeded)}, an approved trade account.`
+    note.value = `You are signed in as ${businessName(seeded)}, an approved business account.`
   }
 
   /** An empty cart gets a sample order past the store's minimum, so the checkout has something to show. */

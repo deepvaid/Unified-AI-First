@@ -46,6 +46,7 @@
     "qa:compare": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/qa-compare.mjs",
     "audit:ui": "node scripts/ui-visibility-audit.mjs",
     "demo:sweep": "node scripts/demo-sweep.mjs",
+    "b2b:shots": "node scripts/b2b-walkthrough-shots.mjs",
     "audit:ui:json": "node scripts/ui-visibility-audit.mjs --json",
     "design-kit:dev": "cd design-kit && npm run dev",
     "design-kit:build": "cd design-kit && npm run build",

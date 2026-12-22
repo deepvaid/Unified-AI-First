@@ -89,7 +89,7 @@ const context = {
   fitOf: () => 'unknown',
   chooseVehicle: () => {},
   wishlist: computed(() => false),
-  // As the layout reads them: the store's trade accounts, and nobody signed in unless the story signs someone in.
+  // As the layout reads them: the store's business accounts, and nobody signed in unless the story signs someone in.
   trade: storefrontTrade(() => CHANNEL.id),
 } as unknown as StorefrontContext
 

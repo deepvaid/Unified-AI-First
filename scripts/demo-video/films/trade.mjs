@@ -1,6 +1,6 @@
 /**
- * Trade accounts on Vitaheal: a business applies on the store, the team approves it in
- * Commerce › B2B › Trade Applications, and the buyer orders at trade prices with Quick order, a
+ * Business accounts on Vitaheal: a business applies on the store, the team approves it in
+ * Commerce › B2B › Business Applications, and the buyer orders at trade prices with Quick order, a
  * PO number and bank transfer. Steps T1 to T7 of docs/store-builder/vitaheal-demo-script.md,
  * in one tab: the store's sign-in is kept per tab, so the applicant stays signed in while
  * the film moves to the admin and back.
@@ -115,18 +115,18 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
         profile.setName('Maja Lindqvist')
         profile.clearAvatar()
       })
-      await card('Trade accounts', 'A business applies, is approved, and orders at trade prices', 'Maropost prototype')
+      await card('Business accounts', 'A business applies, is approved, and orders at trade prices', 'Maropost prototype')
       await startFilming()
       await pause(3000)
     }],
 
     ['A business applies', async () => {
-      await caption('Shopper', 'A business applies for a trade account from the store’s footer')
+      await caption('Shopper', 'A business applies for a business account from the store’s footer')
       await page.mouse.move(800, 450)
       await pause(1600)
       await toFooter()
-      await click(tradeLink('Trade accounts'), 300)
-      await page.getByRole('heading', { name: 'Apply for a trade account' }).waitFor()
+      await click(tradeLink('Business accounts'), 300)
+      await page.getByRole('heading', { name: 'Apply for a business account' }).waitFor()
       await pause(1800)
       await caption('Shopper', 'No password to choose: the buyer signs in with a code')
       await type(field('email'), APPLICANT.email, 300)
@@ -183,7 +183,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await go(`/accounts/${ACCOUNT}/wholesale_applications`, 300)
       const row = page.getByRole('link', { name: `${APPLICANT.firstName} ${APPLICANT.lastName}` })
       await row.waitFor()
-      await caption('Merchant', 'In Commerce › B2B › Trade Applications, it waits under Pending')
+      await caption('Merchant', 'In Commerce › B2B › Business Applications, it waits under Pending')
       await pause(1200)
       await pointAt(row)
       await pause(2200)
@@ -205,7 +205,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
       await click(dialog.getByRole('button', { name: 'Approve', exact: true }), 300)
       const approved = text('Approved', true).first()
       await approved.waitFor()
-      await caption('Merchant', 'Approved: the buyer is now a trade account')
+      await caption('Merchant', 'Approved: the buyer is now a business account')
       await pointAt(approved)
       await pause(2800)
     }],
@@ -315,7 +315,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, pause, caption, card, cl
     }],
 
     ['Close', async () => {
-      await card('Where to find it', 'The store’s footer, and Commerce › B2B › Trade Applications', 'Maropost prototype')
+      await card('Where to find it', 'The store’s footer, and Commerce › B2B › Business Applications', 'Maropost prototype')
       await pause(3000)
     }],
   ]

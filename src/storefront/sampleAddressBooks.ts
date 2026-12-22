@@ -19,15 +19,15 @@ export interface OwnerAddress {
 /** Whose address book it is. */
 export interface AddressBookOwner {
   email: string
-  /** A business buying on a trade account, or a shopper buying for themselves. */
+  /** A business buying on a business account, or a shopper buying for themselves. */
   kind: 'trade' | 'shopper'
   /** The person: "Hannah Whitfield". */
   name: string
-  /** The business, for a trade account. */
+  /** The business, for a business account. */
   company?: string
   /** The business address, or the shopper's home. */
   home: OwnerAddress
-  /** A trade account's billing address when it is not the business address. */
+  /** A business account's billing address when it is not the business address. */
   billing?: OwnerAddress
 }
 

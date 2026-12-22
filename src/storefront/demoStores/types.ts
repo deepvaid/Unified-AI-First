@@ -152,9 +152,9 @@ export interface StoreSnapshot {
   sizeCharts: SizeChart[]
   checkout: SnapshotCheckout
   /**
-   * Trade accounts, for a store that takes them: its settings, and the price lists
+   * Business accounts, for a store that takes them: its settings, and the price lists
    * that give a customer group its prices (each names this store, and takes its id
-   * from the store's product block). Absent: trade accounts are off.
+   * from the store's product block). Absent: business accounts are off.
    */
   trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
 }
@@ -163,7 +163,7 @@ export interface StoreSnapshot {
 export interface StoreHistory {
   subscriptions: SubscriptionContract[]
   conversations: Omit<ChatbotConversation, 'id' | 'chatbotId'>[]
-  /** The trade account applications the store had received. Absent: none. */
+  /** The business account applications the store had received. Absent: none. */
   tradeApplications?: TradeApplication[]
   tradeCompanies?: import('../../b2b/accounts.ts').CompanyRecords
   tradeOrders?: import('../../stores/useCommerce.ts').Order[]

@@ -103,7 +103,7 @@ function save() {
   if (editor.value === 'Add user') problem.value = trade.addUser(c, name, email) ?? ''
   if (editor.value === 'Appoint admin' && !trade.appoint(c, adminId)) problem.value = 'Select an active buyer.'
   if (editor.value === 'Add sub-company' && !trade.addShop(c, name, address.value, taxId)) {
-    problem.value = 'Enter the shop name, street address, city and country.'
+    problem.value = 'Enter the sub-company name, street address, city and country.'
   }
   if (editor.value === 'Edit credit and payment terms') {
     if (!/^\d*$/.test(limit) || !Number.isSafeInteger(Number(limit) * 100)) problem.value = 'Use a whole number of zero or more.'
@@ -284,14 +284,14 @@ const history = computed(() => {
           <p>They can sign in with this email straight away. No email will be sent.</p>
         </template>
         <template v-if="editor === 'Add sub-company'">
-          <v-text-field v-model="form.name" label="Shop name *" />
+          <v-text-field v-model="form.name" label="Sub-company name *" />
           <v-text-field v-model="address.line1" label="Street address *" />
           <v-text-field v-model="address.city" label="City *" />
           <v-text-field v-model="address.region" label="State or province" />
           <v-text-field v-model="address.postalCode" label="Postal code" />
           <v-text-field v-model="address.country" label="Country *" />
           <v-text-field v-model="form.taxId" label="Tax ID" />
-          <p>The shop starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
+          <p>The sub-company starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
         </template>
         <template v-if="editor === 'Edit credit and payment terms'">
           <v-text-field v-model="form.limit" :label="'Credit limit (' + credit?.limit.currency + ')'" inputmode="numeric"

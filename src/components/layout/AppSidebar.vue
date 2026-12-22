@@ -125,7 +125,7 @@ const resolvedAccountId = computed(() => {
   const isRealAccount = routeAccountId && accountsStore.accounts.some((a) => a.id === routeAccountId)
   return isRealAccount ? routeAccountId : accountsStore.activeId
 })
-// Reading the count also starts the trade accounts store in the admin tab, which is what
+// Reading the count also starts the business accounts store in the admin tab, which is what
 // raises the bell's notification when a business applies in the storefront tab.
 const tradeAccounts = useTradeAccountsStore()
 // An account without Commerce has no store to take applications: its item is locked, with no count.

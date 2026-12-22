@@ -32,7 +32,7 @@ function toItem(item: (typeof STORE_EDITOR_ITEMS)[number]) {
 }
 
 // Theme is the primary storefront job — surface it under Customize first, with the checkout's look and layout;
-// Payments, the Chatbot and Trade accounts are how the store sells, so they share a Selling group.
+// Payments, the Chatbot and Business accounts are how the store sells, so they share a Selling group.
 const groups = computed<MpSectionRailGroup[]>(() => {
   const overview = STORE_EDITOR_ITEMS.find((i) => i.slug === 'overview')
   const theme = STORE_EDITOR_ITEMS.find((i) => i.slug === 'themes')

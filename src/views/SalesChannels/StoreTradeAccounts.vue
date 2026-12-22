@@ -13,10 +13,10 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 
-// Store editor › Trade accounts: whether businesses can apply to buy from this
+// Store editor › Business accounts: whether businesses can apply to buy from this
 // store at trade prices, what the application asks, and what an approved buyer
 // gets. The applications themselves are reviewed in Commerce › B2B ›
-// Trade Applications; the prices come from a price list that targets the customer group.
+// Business Applications; the prices come from a price list that targets the customer group.
 // "Who can see prices and order" makes a wholesale-only store: everyone else sees the
 // catalogue without prices and is asked to sign in or apply. The rules are in
 // src/b2b/settings.ts.
@@ -52,7 +52,7 @@ watch(channelId, (id) => {
 const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.defaultGroup])])
 /** What shoppers see with the choice made. */
 const accessHint = computed(() => (form.value.access === 'approved'
-  ? 'Shoppers see your products, pictures and descriptions without prices, and are asked to sign in or apply for a trade account. Only approved trade buyers who are signed in see prices and can order.'
+  ? 'Shoppers see your products, pictures and descriptions without prices, and are asked to sign in or apply for a business account. Only approved trade buyers who are signed in see prices and can order.'
   : 'Every shopper sees prices and can order. Approved trade buyers who are signed in see their trade prices.'))
 
 const wholeNumber = (value: unknown, least: number): boolean => Number.isInteger(Number(value)) && String(value).trim() !== '' && Number(value) >= least
@@ -80,13 +80,13 @@ function save(): void {
     reviewDays: Number(form.value.reviewDays),
   })
   tried.value = false
-  toast.success(`Trade account settings for ${channel.value?.name ?? 'the store'} are saved.`)
+  toast.success(`Business account settings for ${channel.value?.name ?? 'the store'} are saved.`)
 }
 </script>
 
 <template>
   <div v-if="channel" class="d-flex flex-column ga-5">
-    <MpPageHeader title="Trade accounts" :subtitle="`Let businesses apply to buy from ${channel.name} at trade prices`">
+    <MpPageHeader title="Business accounts" :subtitle="`Let businesses apply to buy from ${channel.name} at trade prices`">
       <template #actions>
         <v-btn variant="outlined" prepend-icon="inbox" class="text-none" :to="{ name: 'WholesaleApplications', params: { accountId } }">View applications</v-btn>
         <v-btn v-if="supported" color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
@@ -96,7 +96,7 @@ function save(): void {
     <v-card v-if="!supported" flat border rounded="lg">
       <MpEmptyState
         icon="briefcase-business"
-        title="Trade accounts are not available on this store"
+        title="Business accounts are not available on this store"
         description="In this prototype they work on the demo stores and on stores made from a theme."
       />
     </v-card>
@@ -106,7 +106,7 @@ function save(): void {
         <MpFormSection title="Applications" :heading-level="2" />
         <v-switch
           v-model="form.enabled"
-          label="Take trade account applications"
+          label="Take business account applications"
           hint="Adds a link to the application form in the storefront’s footer and under its sign-in form."
           persistent-hint
           class="mp-form-grid__full"
@@ -177,7 +177,7 @@ function save(): void {
           v-model="form.terms.text"
           :label="form.enabled ? 'Trade terms *' : 'Trade terms'"
           rows="5"
-          placeholder="Trade accounts are for businesses that resell our products."
+          placeholder="Business accounts are for companies that resell our products."
           hint="An applicant has to accept these before sending the form."
           persistent-hint
           class="mp-form-grid__full"
