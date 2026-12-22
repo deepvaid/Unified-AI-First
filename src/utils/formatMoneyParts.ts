@@ -15,7 +15,8 @@ export const formatMoneyParts = (value: number, currency = 'USD', locale = 'en-U
   let cents = ''
 
   for (const part of parts) {
-    if (part.type === 'currency') symbol += part.value
+    // The minus stands before the currency: "-$42.90", not "$-42.90".
+    if (part.type === 'currency' || part.type === 'minusSign') symbol += part.value
     else if (part.type === 'fraction') cents += part.value
     else if (part.type !== 'literal' && part.type !== 'decimal') integer += part.value
   }

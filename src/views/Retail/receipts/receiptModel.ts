@@ -7,8 +7,10 @@
  * printer prints them. The preview draws those same lines, so what the designer
  * shows is what the printer gets.
  */
-import { formatDate, formatMoney, lineBreakdown, saleTotals, taxRuleFor, cashRound, changeDue, POS_PROMOTIONS } from '../pos/saleModel.ts'
+import { formatDate, formatMoney, lineBreakdown, saleTotals, taxRuleFor, cashRound, changeDue, roundsCash, POS_PROMOTIONS } from '../pos/saleModel.ts'
 import type { Country, Coupon, LineDiscount, PosPromotion } from '../pos/saleModel.ts'
+import { changeOf, totalPaid } from '../pos/splitPayment.ts'
+import type { Payment } from '../pos/splitPayment.ts'
 
 /* ── Paper ─────────────────────────────────────────────────────── */
 
@@ -253,6 +255,8 @@ export interface ReceiptSale {
   coupon?: Coupon | null
   tender: ReceiptTender
   cashTendered?: number | null
+  /** What each way of paying took. Absent: `tender` paid it all. */
+  payments?: Payment[] | null
   cardLast4?: string
 }
 
@@ -348,8 +352,9 @@ export function renderReceipt(
   const taxRule = taxRuleFor(country, location.region)
   const saleLines = sale.lines.map((l) => ({ sku: l.sku, price: l.price, qty: l.qty, discount: l.discount ?? null }))
   const totals = saleTotals(saleLines, { promos, orderDiscount: sale.orderDiscount, coupon: sale.coupon, taxRule })
-  const rounds = sale.tender === 'cash' && (country === 'AU' || country === 'CA')
-  const amountPaid = rounds ? cashRound(totals.total) : totals.total
+  const rounds = sale.tender === 'cash' && roundsCash(country)
+  const split = sale.payments?.length ? sale.payments : null
+  const amountPaid = split ? totalPaid(split) : rounds ? cashRound(totals.total) : totals.total
   const fill = (text: string) => fillPlaceholders(text, {
     store: location.name,
     firstName: sale.customer?.name.split(/\s+/)[0],
@@ -442,11 +447,14 @@ export function renderReceipt(
         break
       case 'payment':
         if (gift) break
-        if (rounds && amountPaid !== totals.total) {
+        if (amountPaid !== totals.total) {
           const r = Math.round((amountPaid - totals.total) * 100) / 100
           rows.push({ type: 'pair', left: 'Rounding', right: r < 0 ? neg(-r, country) : money(r) })
         }
-        if (sale.tender === 'cash') {
+        if (split) {
+          split.forEach((p) => rows.push({ type: 'pair', left: p.type === 'card' && sale.cardLast4 ? `Card ****${sale.cardLast4}` : TENDER_LABEL[p.type], right: money(p.tendered ?? p.amount) }))
+          if (split.some((p) => p.type === 'cash')) rows.push({ type: 'pair', left: 'Change', right: money(changeOf(split)), strong: true })
+        } else if (sale.tender === 'cash') {
           const tendered = sale.cashTendered ?? amountPaid
           rows.push({ type: 'pair', left: 'Cash', right: money(tendered) })
           rows.push({ type: 'pair', left: 'Change', right: money(changeDue(tendered, amountPaid)), strong: true })
