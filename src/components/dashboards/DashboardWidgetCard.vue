@@ -7,7 +7,8 @@ import { useStaggeredValue } from '@/composables/useStaggeredValue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useLiveAgo } from '@/composables/useRelativeTime'
 import { DASHBOARD_SOURCE_META, getMetricDescriptor } from '@/stores/dashboards/metricCatalog'
-import { DASHBOARD_RANGE_LABELS } from '@/stores/dashboards/rangeLabels'
+import { comparedWith, getDateWindow } from '@/stores/dashboards/period'
+import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '@/stores/dashboards/rangeLabels'
 import type { DashboardAttentionItem, DashboardFilterState, DashboardInsightItem, DashboardWidget } from '@/stores/dashboards/types'
 import MpSourceCloudChip from '@/components/MpSourceCloudChip.vue'
 import MpWidgetCard from '@/components/MpWidgetCard.vue'
@@ -93,48 +94,38 @@ const bespokeHeader = computed(() => ['metric_explorer', 'tabs', 'attention'].in
 const hasFloatingActions = computed(() => !props.preview && props.showActions)
 const metricDescriptor = computed(() => getMetricDescriptor(props.widget.metricId))
 const metricIcon = computed(() => metricDescriptor.value?.icon ?? '')
-const rangeLabels = DASHBOARD_RANGE_LABELS
-const grainLabels: Record<DashboardFilterState['grain'], string> = {
-  daily: 'Daily',
-  weekly: 'Weekly',
-  monthly: 'Monthly',
-}
-const comparisonLabels: Record<DashboardFilterState['comparison'], string> = {
-  none: 'No comparison',
-  previous_period: 'Compared to previous period',
-  previous_year: 'Compared to previous year',
-  custom: 'Compared to custom range',
-}
-const comparisonContextLabel = computed(() => comparisonLabels[filters.value.comparison])
+const GRAIN_LABELS = { hourly: 'Hourly', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 const kpiComparisonLabel = computed(() => {
-  if (filters.value.comparison === 'none') return ''
-  if (filters.value.comparison === 'previous_year') return 'vs previous year'
-  if (filters.value.comparison === 'custom') return 'vs custom range'
-
-  const range = filters.value.rangePreset
-  if (range === 'last_7_days') return 'vs prev 7d'
-  if (range === 'last_30_days') return 'vs prev 30d'
-  if (range === 'last_90_days') return 'vs prev 90d'
-  if (range === 'today') return 'vs yesterday'
-  if (range === 'year_to_date') return 'vs prev YTD'
-  return 'vs previous period'
+  const { short } = comparedWith(filters.value, getDateWindow(filters.value))
+  return short && `vs ${short}`
 })
-// What the card claims to span. Widgets whose data ignores the dashboard's date range say what they
-// really cover — "Last 30 days" over an all-time list, or over the last 7 campaign sends, was a lie.
-const widgetSubtitle = computed(() => {
-  const widget = props.widget
-  if (widget.subtitle) return widget.subtitle
+// What the card covers instead of the dashboard's dates, for a widget that does not follow them —
+// "Last 30 days" over an all-time list, or over the last 7 campaign sends, was a lie.
+const basisLabel = computed(() => {
   const basis = metricDescriptor.value?.timeBasis
+  if (!basis) return ''
   if (basis === 'sends' && data.value.kind === 'series') return `Last ${data.value.labels.length} sends`
-  if (basis === 'latest') return 'Most recent'
-  if (basis === 'month') return 'This month so far'
-  if (basis === 'all_time') return widget.metricId === 'marketing_top_campaigns' ? 'All time · by revenue' : 'All time'
-
-  // Only a time series is grain-driven; KPIs, bars, tables and the dotted v2 widgets follow the range.
-  if (isKpiWidget.value || widget.type !== 'timeseries') return rangeLabels[filters.value.rangePreset]
-
-  if (filters.value.comparison === 'none') return grainLabels[filters.value.grain]
-  return `${grainLabels[filters.value.grain]} - ${comparisonContextLabel.value.toLowerCase()}`
+  if (props.widget.metricId === 'marketing_top_campaigns') return 'All time · by revenue'
+  return TIME_BASIS_LABELS[basis]
+})
+// The card's line under its title: what it covers, then what a point stands for and what it is
+// compared with, both as the data has them and not as the date menu asked.
+const widgetSubtitle = computed(() => {
+  const grain = data.value.kind === 'series' && data.value.grain ? GRAIN_LABELS[data.value.grain] : ''
+  const against = 'comparedWith' in data.value && data.value.comparedWith ? `compared to ${data.value.comparedWith}` : ''
+  const note = [grain, against].filter(Boolean).join(', ')
+  const covers = props.widget.subtitle || basisLabel.value || (grain ? '' : DASHBOARD_RANGE_LABELS[filters.value.rangePreset])
+  if (!covers || !note) return covers || note
+  return `${covers} · ${note.charAt(0).toLowerCase()}${note.slice(1)}`
+})
+// A KPI card has no line under its title: it names what it covers only when that is not the dates on
+// screen, and its title does not say so already ("Sales Today").
+const kpiBasis = computed(() => {
+  const label = basisLabel.value
+  // "Yesterday $2,527" under a figure says it is today's.
+  if (metricDescriptor.value?.timeBasis === 'today' && data.value.kind === 'kpi' && data.value.delta !== null) return ''
+  const said = label === DASHBOARD_RANGE_LABELS[filters.value.rangePreset] || props.widget.title.toLowerCase().includes(label.toLowerCase())
+  return said ? '' : label
 })
 const isDataEmpty = computed(() => {
   if (data.value.kind === 'table') return data.value.rows.length === 0
@@ -279,8 +270,9 @@ function handleAttentionCollapse(collapsed: boolean) {
         :data="data"
         :compact="isCompactHeight"
         :title="widget.title"
-        :subtitle="widgetSubtitle"
+        :subtitle="kpiBasis"
         :comparison-label="data.comparisonLabel ?? kpiComparisonLabel"
+        :lower-is-better="metricDescriptor?.lowerIsBetter"
         :icon="metricIcon"
         :ai-generated="!!widget.aiProvenance"
         :data-source="widget.dataSource"

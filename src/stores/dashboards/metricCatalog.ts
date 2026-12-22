@@ -32,13 +32,20 @@ export interface DashboardMetricDescriptor {
   aiKeywords: string[]
   /**
    * What the widget's data actually spans when it does NOT follow the dashboard's
-   * date range: the latest `sends` (per-campaign points), the `latest` records,
-   * `all_time`, or the calendar `month` so far (the owner view's profit widgets).
-   * Absent = follows the dashboard range. Drives honest card subtitles and Da Vinci's
-   * "this widget ignores a date range" note.
+   * date range (labels: TIME_BASIS_LABELS). Absent = follows the dashboard range. Drives
+   * honest card subtitles and Da Vinci's "this widget ignores a date range" note.
    */
-  timeBasis?: 'sends' | 'latest' | 'all_time' | 'month'
+  timeBasis?: DashboardTimeBasis
+  /** Going down is the good direction (open tickets, discounts, returns). Colors the change. */
+  lowerIsBetter?: boolean
 }
+
+/**
+ * The latest `sends` (per-campaign points), the `latest` records, `all_time`, the calendar `month` so
+ * far (the owner view's profit widgets), how things stand `now`, the register's `today`, and the fixed
+ * stretches Merchandise Cloud and the monthly totals are kept for.
+ */
+export type DashboardTimeBasis = 'sends' | 'latest' | 'all_time' | 'month' | 'now' | 'today' | 'last_30_days' | 'last_12_months'
 
 export const DASHBOARD_SOURCE_META: Record<DashboardDataSource, DashboardSourceMeta> = {
   commerce: {
@@ -467,6 +474,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'commerce_fulfillment_queue',
+      timeBasis: 'now',
       dataSource: 'commerce',
       label: 'Fulfillment Queue',
       description: 'Orders in the fulfillment pipeline by stage.',
@@ -599,6 +607,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'marketing_deliverability_score',
+      timeBasis: 'now',
       dataSource: 'marketing',
       label: 'Deliverability Score',
       description: 'Overall email deliverability health score.',
@@ -636,6 +645,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'marketing_live_activity',
+      timeBasis: 'latest',
       dataSource: 'marketing',
       label: 'Live Activity',
       description: 'Real-time activity feed of recent events.',
@@ -662,6 +672,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'marketing_deliverability_breakdown',
+      timeBasis: 'all_time',
       dataSource: 'marketing',
       label: 'Email Deliverability',
       description: 'Delivered share with bounce, complaint, and unsubscribe rates.',
@@ -675,6 +686,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'marketing_journeys_in_flight',
+      timeBasis: 'now',
       dataSource: 'marketing',
       label: 'Journeys in Flight',
       description: 'Contacts currently moving through automations.',
@@ -690,6 +702,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
   analytics: [
     {
       id: 'analytics_rfm_engagement',
+      timeBasis: 'all_time',
       dataSource: 'analytics',
       label: 'RFM Engagement Matrix',
       description: 'Customer base bucketed by how recently they bought against how often — the eRFM segments as a grid.',
@@ -742,6 +755,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'overview_attention',
+      timeBasis: 'now',
       dataSource: 'analytics',
       label: 'Needs Your Attention',
       description: 'Prioritized cross-cloud items that need action.',
@@ -755,6 +769,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'davinci_insights',
+      timeBasis: 'last_30_days',
       dataSource: 'analytics',
       label: 'Da Vinci Insights',
       description: 'AI-generated observations with suggested next steps.',
@@ -807,6 +822,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'analytics_sends_over_time',
+      timeBasis: 'last_12_months',
       dataSource: 'analytics',
       label: 'Sends Over Time',
       description: 'Sends trend for the analytics period.',
@@ -821,7 +837,6 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
   contacts: [
     {
       id: 'contacts_total',
-      timeBasis: 'all_time',
       dataSource: 'contacts',
       label: 'Total Contacts',
       description: 'All audience records in the workspace.',
@@ -915,6 +930,8 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
   service: [
     {
       id: 'service_open_tickets',
+      lowerIsBetter: true,
+      timeBasis: 'now',
       dataSource: 'service',
       label: 'Open Tickets',
       description: 'Current unresolved support tickets.',
@@ -928,6 +945,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_resolution_rate',
+      timeBasis: 'all_time',
       dataSource: 'service',
       label: 'Resolution Rate',
       description: 'Resolved tickets as a share of total tickets.',
@@ -966,6 +984,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_new_tickets',
+      lowerIsBetter: true,
       dataSource: 'service',
       label: 'New Tickets',
       description: 'Tickets created in the selected period.',
@@ -979,6 +998,8 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_pending_tickets',
+      lowerIsBetter: true,
+      timeBasis: 'now',
       dataSource: 'service',
       label: 'Pending & On-Hold',
       description: 'Tickets waiting for a response or on hold.',
@@ -992,6 +1013,8 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_unresolved_tickets',
+      lowerIsBetter: true,
+      timeBasis: 'now',
       dataSource: 'service',
       label: 'Unresolved Tickets',
       description: 'All tickets not yet marked as resolved.',
@@ -1005,6 +1028,8 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_support_health',
+      lowerIsBetter: true,
+      timeBasis: 'now',
       dataSource: 'service',
       label: 'Support Health',
       description: 'Open tickets with unresolved backlog and oldest ticket age.',
@@ -1044,6 +1069,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'service_tickets_breakdown',
+      timeBasis: 'now',
       dataSource: 'service',
       label: 'Service Tickets',
       description: 'Open ticket count with reply, SLA, and resolution breakdown.',
@@ -1112,6 +1138,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_discounted',
+      lowerIsBetter: true,
       dataSource: 'retail',
       label: 'Discounted',
       description: 'Total discount value applied across sales.',
@@ -1125,6 +1152,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_discounted_pct',
+      lowerIsBetter: true,
       dataSource: 'retail',
       label: 'Discounted (%)',
       description: 'Share of revenue lost to discounts.',
@@ -1164,6 +1192,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_sales_today',
+      timeBasis: 'today',
       dataSource: 'retail',
       label: 'Sales Today',
       description: 'Total sales revenue for today across all stores.',
@@ -1177,6 +1206,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_avg_basket',
+      timeBasis: 'today',
       dataSource: 'retail',
       label: 'Average Basket',
       description: 'Average basket value per transaction.',
@@ -1190,6 +1220,8 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_returns_today',
+      lowerIsBetter: true,
+      timeBasis: 'today',
       dataSource: 'retail',
       label: 'Returns Today',
       description: 'Refunds and partial refunds processed today.',
@@ -1239,6 +1271,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'retail_today_breakdown',
+      timeBasis: 'today',
       dataSource: 'retail',
       label: 'Retail Today',
       description: 'POS takings today with a per-location breakdown.',
@@ -1254,6 +1287,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
   merchandising: [
     {
       id: 'merch_total_revenue',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'Total Revenue',
       description: 'Total storefront revenue across all channels.',
@@ -1267,6 +1301,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'merch_cloud_revenue',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'MerchCloud-driven Revenue',
       description: 'Revenue attributed to MerchCloud recommendations and search.',
@@ -1280,6 +1315,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'merch_cloud_share',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'MerchCloud Share',
       description: 'Percentage of total revenue driven by MerchCloud.',
@@ -1293,6 +1329,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'merch_aov',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'Avg. Order Value',
       description: 'Average order value across merchandised sessions.',
@@ -1306,6 +1343,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'merch_revenue_trend',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'Revenue Trend',
       description: 'Daily total revenue vs MerchCloud-driven revenue.',
@@ -1318,6 +1356,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
     },
     {
       id: 'merch_contribution',
+      timeBasis: 'last_30_days',
       dataSource: 'merchandising',
       label: 'MerchCloud Contribution',
       description: 'Share of total revenue from MerchCloud vs other channels.',

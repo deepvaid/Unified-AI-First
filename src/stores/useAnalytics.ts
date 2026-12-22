@@ -89,7 +89,7 @@ const RANGE_LABEL_FMT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 
 
 function fmtBound(iso?: string): string {
   if (!iso) return '…'
-  const d = new Date(iso)
+  const d = parseLocalDateKey(iso)
   return Number.isNaN(d.getTime()) ? '…' : RANGE_LABEL_FMT.format(d)
 }
 
