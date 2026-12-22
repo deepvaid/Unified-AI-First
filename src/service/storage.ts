@@ -68,6 +68,7 @@ const isTicket = shape<Ticket>({
 })
 const isDraft = shape<TicketDraft>({
   mode: oneOf(COMPOSER_MODES), from: text, to: text, cc: text, bcc: text, body: text, attachments: listOf(text), signature: text,
+  waiting: optional(shape({ mode: oneOf(COMPOSER_MODES), body: text, attachments: listOf(text) })),
 })
 
 const isAcknowledgement = shape<InboxAcknowledgement>({ enabled: flag, fromEmailId: orNull(text), templateId: orNull(text) })

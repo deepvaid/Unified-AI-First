@@ -24,7 +24,7 @@ import {
   mp_space_48,
 } from '@/design-tokens/generated/tokens'
 import {
-  COMPOSER_MODES, addressError, draftText, hasDraftContent, newDraft, withMode, withSignature, type ComposerMode,
+  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, newDraft, withMode, withSignature, type ComposerMode,
 } from '@/service/drafts'
 import { isEmailAddress } from '@/service/model'
 import { canManageNote, pinnedNotes } from '@/service/notes'
@@ -428,14 +428,18 @@ async function openComposer(mode: ComposerMode) {
   messageBox()?.focus()
   messageBox()?.setSelectionRange(0, 0)
 }
+/** Sent or discarded: a reply that waited behind a note (or the other way round) comes back. */
 async function closeComposer() {
-  delete store.drafts[props.ticketId]
+  const left = draft.value && afterClosing(draft.value, customerEmail.value)
+  if (left) store.drafts[props.ticketId] = left
+  else delete store.drafts[props.ticketId]
+  resumeDraft()
   await nextTick()
-  inThread('.tw-actions .v-btn')?.focus()
+  ;(messageBox() ?? inThread('.tw-actions .v-btn'))?.focus()
 }
 const confirmDiscardDraft = ref(false)
 function cancelDraft() {
-  if (draft.value && hasDraftContent(draft.value, customerEmail.value)) confirmDiscardDraft.value = true
+  if (draft.value && hasOpenContent(draft.value, customerEmail.value)) confirmDiscardDraft.value = true
   else void closeComposer()
 }
 const canSend = computed(() => {

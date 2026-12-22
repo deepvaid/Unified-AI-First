@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'service-remembers',
+    date: '2026-12-22',
+    title: 'Service remembers your work',
+    body: 'Tickets, replies, notes, saved views and Service settings are still there after a refresh, and a half-written reply waits on its ticket until you send or discard it. An internal note is kept apart from the reply. New ticket finds anyone in Contacts or adds a new one on the spot, closing several tickets can be undone, and Settings › Service › Inboxes can restore the sample data.',
+    area: 'Platform',
+    to: { name: 'Tickets' },
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',

@@ -36,7 +36,8 @@ function requestClose() {
 }
 
 /** The drawer closing itself: a click on the scrim, or a change of route. The click has left the focus on the
- *  page behind; back in the panel, Escape still works if the host keeps the drawer open. */
+ *  page behind; back in the panel, Escape still works if the host keeps the drawer open. A guarded drawer with
+ *  nobody to ask stays open on the scrim (`persistent`): a stray click must not cost what was typed. */
 function onDrawerModel(open: boolean) {
   if (open) {
     model.value = true
@@ -95,6 +96,7 @@ const { atTop, atBottom } = useScrollEdges(body)
       location="right"
       temporary
       scrim
+      :persistent="guarded && !hasCloseListener"
       class="mp-drawer-wrapper mp-float-drawer"
       role="dialog"
       aria-modal="true"
