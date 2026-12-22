@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'tickets-by-priority-ring',
+    date: '2026-12-22',
+    title: 'Tickets by Priority shows its ring again',
+    body: 'At /current, on the Service dashboard, the Tickets by Priority chart was squeezed to nothing on a wide screen and only its legend was left. The ring is now its full size.',
+    area: 'Platform',
+  },
+  {
     id: 'dashboard-lists-scroll',
     date: '2026-12-22',
     title: 'Long lists on the current app’s dashboards scroll inside their card',
