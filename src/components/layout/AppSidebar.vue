@@ -11,6 +11,7 @@ import { Crown } from 'lucide-vue-next'
 import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { writeStored } from '@/utils/browserStorage'
 import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tokens/generated/tokens'
 
 // P4-7. VNavigationDrawer takes numeric widths, so the shell can't read a CSS
@@ -349,7 +350,7 @@ function toggleSidebarRail() {
   // Persist only deliberate choices — auto-collapse (narrow viewport,
   // rail-shell routes) arrives via the `rail` prop and is never stored. A given menu belongs to
   // another app, which keeps its own state: it must not change this app's stored choice.
-  if (!props.menu) localStorage.setItem('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
+  if (!props.menu) writeStored('app-sidebar-rail', localRail.value ? 'rail' : 'expanded')
 }
 
 // "[" toggles the sidebar (ignored while typing or when the drawer is a
