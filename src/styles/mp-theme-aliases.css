@@ -33,6 +33,7 @@
   --button-disabled: var(--mp-color-light-buttonDisabled);
   --on-button-disabled: var(--mp-color-light-onButtonDisabled);
   --scrim-overlay: var(--mp-color-light-scrim);
+  --scroll-shade: var(--mp-color-light-scrollShade);
 
   /* Text and icons.
      P5.5: these now map 1:1 onto light-theme tokens that exist by name, matching
@@ -194,6 +195,7 @@
   --button-disabled: var(--mp-color-dark-buttonDisabled);
   --on-button-disabled: var(--mp-color-dark-onButtonDisabled);
   --scrim-overlay: var(--mp-color-dark-scrim);
+  --scroll-shade: var(--mp-color-dark-scrollShade);
 
   /* Text and icons */
   --text-primary: var(--mp-color-dark-textPrimary);
