@@ -156,10 +156,6 @@ function openChannel(channel: SalesChannel) {
 </template>
 
 <style scoped>
-.min-width-0 {
-  min-width: 0;
-}
-
 .row-clickable :deep(tbody tr) {
   cursor: pointer;
 }

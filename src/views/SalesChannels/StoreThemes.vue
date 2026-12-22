@@ -459,8 +459,4 @@ function foldedMeta(theme: StoreTheme): string {
   flex-direction: column;
   gap: var(--mp-component-card-gap);
 }
-
-.min-width-0 {
-  min-width: 0;
-}
 </style>

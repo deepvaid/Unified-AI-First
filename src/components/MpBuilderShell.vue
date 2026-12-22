@@ -106,7 +106,7 @@ const chipLabel = () => {
           @click="$emit('back')"
         />
 
-        <div class="min-width-0 flex-grow-1 d-flex align-center ga-3">
+        <div class="mp-builder__title min-width-0 flex-grow-1 d-flex align-center ga-3">
           <slot name="title">
             <div class="min-width-0">
               <!-- The builder's page heading (WCAG best practice — W-18): an h1 at the toolbar's size. -->
@@ -274,6 +274,17 @@ const chipLabel = () => {
   .mp-builder__actions {
     flex: 1 0 100%;
     justify-content: flex-end;
+  }
+  /* Each cluster wraps in turn: a row of seven actions or a name field beside two chips
+     cannot fit 357px, and clipped (Save, Publish) or squeezed (a 20px name input) is worse. */
+  .mp-builder__title,
+  .mp-builder__center,
+  .mp-builder__actions {
+    flex-wrap: wrap;
+    row-gap: var(--mp-space-4);
+  }
+  .mp-builder__center {
+    flex: 1 0 100%;
   }
 }
 </style>

@@ -593,6 +593,9 @@ function saveAndClose() {
 }
 .lpe-name {
   max-width: 220px;
+  /* A real floor: its flex basis is the ~20px an empty plain input measures, so beside the two chips
+     the row "fit" at 375 and the name collapsed instead of the chips wrapping. */
+  min-width: calc(var(--mp-space-80) * 2);
   flex-shrink: 0;
   font-weight: 700;
 }

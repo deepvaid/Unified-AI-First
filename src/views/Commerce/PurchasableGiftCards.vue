@@ -541,7 +541,6 @@ function notify(text: string) { toast.success(text) }
 </template>
 
 <style scoped>
-.min-width-0 { min-width: 0; }
 .font-mono-field :deep(input) { font-family: var(--mp-fontFamily-mono); }
 /* Card-root inset on the card token (B1). `.media-placeholder.v-card` out-specifies
    v-card's own border rule, so the dashed hairline needs no !important. The old

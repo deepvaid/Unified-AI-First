@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'narrow-screens',
+    date: '2026-12-22',
+    title: 'Draft orders and builders fit a phone',
+    body: 'On a phone, the draft order editor’s cards ran off the side of the screen, and Save in the journey builder and Unpublish in the landing page editor could not be reached. They fit now, and wizards leave more room for their fields.',
+    area: 'Platform',
+    to: { name: 'DraftOrders' },
+  },
+  {
     id: 'menu-and-keyboard',
     date: '2026-12-22',
     title: 'The menu opens at every width, and lists work from the keyboard',
