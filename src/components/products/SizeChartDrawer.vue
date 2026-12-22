@@ -307,6 +307,9 @@ function discard(): void {
   text-align: start;
   cursor: pointer;
   font: inherit;
+  /* The alert's own ink, underlined: the link blue is under 4.5:1 on the error fill. */
+  color: inherit;
+  text-decoration: underline;
 }
 
 .size-chart-drawer__more {

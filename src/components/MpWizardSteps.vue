@@ -34,26 +34,28 @@ function onSelect(oneBased: number) {
   <div class="d-flex align-center gap-2" role="list" aria-label="Wizard steps">
     <template v-for="(label, index) in steps" :key="index">
       <div v-if="index > 0" class="mp-wizard-step__rail"></div>
-      <component
-        :is="canJump(index + 1) ? 'button' : 'div'"
-        type="button"
-        class="mp-wizard-step"
-        :class="{
-          'mp-wizard-step--active': current === index + 1,
-          'mp-wizard-step--done': current > index + 1,
-          'mp-wizard-step--jumpable': canJump(index + 1),
-        }"
-        role="listitem"
-        :aria-current="current === index + 1 ? 'step' : undefined"
-        @click="onSelect(index + 1)"
-      >
-        <span class="mp-wizard-step__num">
-          <v-icon v-if="current > index + 1" size="12">check</v-icon>
-          <template v-else>{{ index + 1 }}</template>
-        </span>
-        {{ label }}
-        <span v-if="current > index + 1" class="d-sr-only">(completed)</span>
-      </component>
+      <!-- The list item wraps the step: on the button itself the role would hide that it is a button. -->
+      <div role="listitem">
+        <component
+          :is="canJump(index + 1) ? 'button' : 'div'"
+          type="button"
+          class="mp-wizard-step"
+          :class="{
+            'mp-wizard-step--active': current === index + 1,
+            'mp-wizard-step--done': current > index + 1,
+            'mp-wizard-step--jumpable': canJump(index + 1),
+          }"
+          :aria-current="current === index + 1 ? 'step' : undefined"
+          @click="onSelect(index + 1)"
+        >
+          <span class="mp-wizard-step__num">
+            <v-icon v-if="current > index + 1" size="12">check</v-icon>
+            <template v-else>{{ index + 1 }}</template>
+          </span>
+          {{ label }}
+          <span v-if="current > index + 1" class="d-sr-only">(completed)</span>
+        </component>
+      </div>
     </template>
   </div>
 </template>

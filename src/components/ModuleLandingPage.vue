@@ -354,7 +354,7 @@ withDefaults(defineProps<{
 
 .quick-action:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--tile-accent, var(--accent)) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .quick-action__icon {
@@ -418,7 +418,7 @@ withDefaults(defineProps<{
 
 .child-card:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--tile-accent, var(--accent)) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .child-card__top {

@@ -558,8 +558,8 @@ function openStub(label: string) {
 }
 
 .um-switch-search:focus-within {
-  border-color: color-mix(in oklch, rgb(var(--v-theme-primary)) 40%, transparent);
-  box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.08);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), 0.15);
 }
 
 .um-account-search__icon {

@@ -154,13 +154,14 @@ and **{count('no-reference')}** have none yet.
 
 ## Theme settings to copy
 
-Four settings make Vuetify's own drawing match the tokens. Without them a LiquidSky build differs from
+Five settings make Vuetify's own drawing match the tokens. Without them a LiquidSky build differs from
 this reference even when every token is copied, and design review lists the difference.
 
 | Setting | Value | What it changes |
 |---|---|---|
 | Theme `variables.high-emphasis-opacity`, light | `1` | Vuetify's own text (card titles, list items, table cells) is `textPrimary` at full strength, as in dark |
 | Theme `variables.border-color` and `border-opacity`, both themes | `color.light.border` / `color.dark.border`, `1` | Bordered cards, table rows and the `border` utilities are the border token, not black or white at 12% |
+| `--v-border-opacity` on `.v-progress-linear`, `.v-skeleton-loader` and `.v-pagination` | `0.12` (`src/styles/global.scss`) | Goes with the row above. Vuetify uses the same variable for a progress bar's track, so at `1` every bar looks full |
 | `.text-medium-emphasis` | `color: textMuted` (`src/styles/global.scss`) | Muted text in a template is the same colour as muted text in a component's CSS |
 | Accent, focus ring and `info` | the same value as `primary` | One blue for buttons, links, selected cards and focus rings |
 

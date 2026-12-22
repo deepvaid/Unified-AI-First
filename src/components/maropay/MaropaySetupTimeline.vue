@@ -71,7 +71,7 @@ function actionable(state: StoreActivationState): boolean {
                   {{ store.since ? `Live since ${formatDay(store.since)}` : 'Live' }} · {{ store.paymentsThisMonth }} {{ store.paymentsThisMonth === 1 ? 'payment' : 'payments' }} this month
                 </template>
                 <span v-else class="setup-timeline__progress">
-                  <v-progress-linear :model-value="(store.done / store.total) * 100" color="primary" bg-color="surface-variant" height="6" rounded aria-hidden="true" class="setup-timeline__bar" />
+                  <v-progress-linear :model-value="(store.done / store.total) * 100" color="primary" height="6" rounded aria-hidden="true" class="setup-timeline__bar" />
                   <span>{{ store.done }} of {{ store.total }} steps{{ store.gateway ? ` · still on ${store.gateway}` : '' }}</span>
                   <!-- On a phone the action sits under the progress instead of beside the text (the wide one hides). -->
                   <v-btn v-if="actionable(store.state)" color="primary" variant="flat" size="small" class="text-none d-sm-none setup-timeline__phone-action" append-icon="arrow-right" :to="storeTo(store.channelId)">

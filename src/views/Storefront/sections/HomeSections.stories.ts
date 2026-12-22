@@ -141,6 +141,7 @@ export const NewsletterBand: Story = {
 // soft shadow, a pale indigo tint, a 1328px measure with 56px gutters.
 const lumosFrame = {
   ...storefrontThemeVars(LUMOS_STYLES),
+  colorScheme: 'light',
   background: 'var(--sf-bg)',
   color: 'var(--sf-text)',
   fontFamily: 'var(--sf-body-font)',

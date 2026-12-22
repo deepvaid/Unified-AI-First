@@ -61,7 +61,7 @@ const selectedName = computed(() => {
           </template>
         </v-list-item>
 
-        <v-divider class="my-1" />
+        <v-divider role="presentation" class="my-1" />
 
         <v-list-item
           v-for="folder in folders"
@@ -82,7 +82,7 @@ const selectedName = computed(() => {
           </template>
         </v-list-item>
 
-        <v-divider class="my-1" />
+        <v-divider role="presentation" class="my-1" />
 
         <v-list-item rounded="lg" class="mx-1" @click="$emit('manage')">
           <template #prepend>

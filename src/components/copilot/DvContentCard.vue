@@ -35,7 +35,8 @@ const typeConfig: Record<string, { icon: string; color: string; label: string; u
 
       <div class="text-subtitle-2 font-weight-bold mb-2">{{ title }}</div>
 
-      <div class="content-preview pa-3 text-body-2 bg-surface-variant" style="border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); white-space: pre-line; line-height: var(--mp-lineHeight-loose); max-height: 160px; overflow-y: auto;">
+      <!-- Focusable, so a long draft can be scrolled from the keyboard. -->
+      <div tabindex="0" role="group" :aria-label="title" class="content-preview pa-3 text-body-2 bg-surface-variant" style="border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); white-space: pre-line; line-height: var(--mp-lineHeight-loose); max-height: 160px; overflow-y: auto;">
         {{ content }}
       </div>
 

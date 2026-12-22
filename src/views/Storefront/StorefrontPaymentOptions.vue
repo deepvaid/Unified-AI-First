@@ -53,7 +53,8 @@ function manualNote(method: ShopperMethod, total: Money): string {
       <slot v-if="methodId === m.id && m.category === 'cards'" name="card" :method="m" />
       <div v-else-if="methodId === m.id" class="sf-co__panel sf-muted">
         <template v-if="m.category === 'manual'">
-          <span v-if="m.description" class="sf-co__panel-line">{{ m.description }}</span>
+          <!-- The caption above is often the description itself: say it once. -->
+          <span v-if="m.description && m.description !== m.caption" class="sf-co__panel-line">{{ m.description }}</span>
           <span v-if="m.id !== 'on_account'" class="sf-co__panel-line">{{ manualNote(m, total) }}</span>
         </template>
         <template v-else-if="m.redirects">After you press <strong>{{ payButtonText(m, payButton, total, formatMoney) }}</strong>, you’ll approve the payment on {{ m.label }}’s page and come straight back here.</template>

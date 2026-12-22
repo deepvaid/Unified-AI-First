@@ -29,7 +29,7 @@ const detail = computed(() => `${remaining.value === 1 ? 'One step' : `${remaini
       <p class="store-nag__detail">{{ detail }}</p>
     </div>
     <div class="store-nag__progress" :aria-label="`${done} of ${total} steps done`" role="group">
-      <v-progress-linear :model-value="(done / total) * 100" color="primary" bg-color="surface-variant" height="6" rounded aria-hidden="true" />
+      <v-progress-linear :model-value="(done / total) * 100" color="primary" height="6" rounded aria-hidden="true" />
       <span class="store-nag__count" aria-hidden="true">{{ done }}/{{ total }}</span>
     </div>
     <v-btn color="primary" variant="flat" class="text-none" append-icon="arrow-right" :to="to">Finish setup</v-btn>

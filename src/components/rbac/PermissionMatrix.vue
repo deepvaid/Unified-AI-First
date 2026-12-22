@@ -270,9 +270,6 @@ function grantedInProduct(key: ProductKey): number {
   color: var(--text-primary);
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .matrix-row__label:disabled {

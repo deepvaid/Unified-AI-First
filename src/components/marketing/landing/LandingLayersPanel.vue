@@ -62,7 +62,7 @@ function onDragEnd() {
 </script>
 
 <template>
-  <div class="llp-list" role="list" aria-label="Page layers">
+  <div class="llp-list" :role="blocks.length ? 'list' : undefined" :aria-label="blocks.length ? 'Page layers' : undefined">
     <div v-if="!blocks.length" class="text-caption text-medium-emphasis pa-3 text-center">
       No blocks yet — add one from the Blocks tab.
     </div>

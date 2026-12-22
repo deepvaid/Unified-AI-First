@@ -46,6 +46,7 @@ export function storefrontFrame(width = '480px', padding = '24px'): Decorator {
     boxSizing: 'border-box',
     maxWidth: width,
     padding,
+    colorScheme: 'light',
     background: 'var(--sf-bg)',
     color: 'var(--sf-text)',
     fontFamily: 'var(--sf-body-font), system-ui, sans-serif',

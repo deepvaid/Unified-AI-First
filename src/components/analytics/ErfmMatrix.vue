@@ -373,7 +373,8 @@ button.erfm-matrix__cell:hover {
 }
 
 .erfm-matrix__cell--grand {
-  background: var(--surface-tertiary) !important;
+  /* A step past the row and column totals. */
+  background: color-mix(in srgb, var(--text-primary) 16%, var(--surface-primary)) !important;
 }
 
 .erfm-matrix__cell--total {

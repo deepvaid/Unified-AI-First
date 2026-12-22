@@ -113,6 +113,7 @@ export function withStorefront(options: StorefrontStoryOptions = {}): Decorator 
             '--sf-measure': '1200px',
             ...storefrontThemeVars(theme.value?.styles),
             ...storefrontControlVars(theme.value?.styles),
+            colorScheme: 'light',
             background: 'var(--sf-bg)',
             color: 'var(--sf-text)',
             fontFamily: 'var(--sf-body-font), system-ui, sans-serif',

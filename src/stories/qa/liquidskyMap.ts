@@ -386,7 +386,7 @@ export const QA_COMPONENTS: QaComponent[] = [
         id: 'molecules-mpdrawerwrapper--filter-drawer',
         label: 'Drawer',
         parts: [
-          { part: 'drawer', selector: 'nav.v-navigation-drawer', props: ['width', 'background-color'], tokens: { width: 'component.drawer.width.md' } },
+          { part: 'drawer', selector: '.v-navigation-drawer', props: ['width', 'background-color'], tokens: { width: 'component.drawer.width.md' } },
           { part: 'header', selector: '.mp-drawer-wrapper__header', props: ['padding', 'height'], tokens: { padding: 'component.dialog.padding' } },
           { part: 'title', selector: '.mp-drawer-wrapper__title', props: TEXT },
           { part: 'subtitle', selector: '.mp-drawer-wrapper__subtitle', props: TEXT },

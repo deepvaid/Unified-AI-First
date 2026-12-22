@@ -42,19 +42,21 @@ const tab = ref<Tab>('orders')
 
 <template>
   <div class="tabs-widget">
-    <div class="tabs-widget__bar" role="tablist">
-      <button
-        v-for="t in TABS"
-        :key="t.key"
-        type="button"
-        role="tab"
-        class="tabs-widget__tab"
-        :aria-selected="tab === t.key"
-        @click="tab = t.key"
-      >
-        {{ t.label }}
-        <span class="tabs-widget__underline" :style="{ opacity: tab === t.key ? 1 : 0 }" aria-hidden="true" />
-      </button>
+    <div class="tabs-widget__bar">
+      <div class="tabs-widget__tabs" role="tablist" aria-label="Activity">
+        <button
+          v-for="t in TABS"
+          :key="t.key"
+          type="button"
+          role="tab"
+          class="tabs-widget__tab"
+          :aria-selected="tab === t.key"
+          @click="tab = t.key"
+        >
+          {{ t.label }}
+          <span class="tabs-widget__underline" :style="{ opacity: tab === t.key ? 1 : 0 }" aria-hidden="true" />
+        </button>
+      </div>
       <span class="tabs-widget__spacer" />
       <a href="#" class="tabs-widget__view-all" @click.prevent="emit('drilldown')">View all</a>
     </div>
@@ -143,6 +145,12 @@ const tab = ref<Tab>('orders')
   top: 0;
   background: var(--surface-primary);
   z-index: 1;
+}
+
+.tabs-widget__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--mp-space-4);
 }
 
 .tabs-widget__tab {

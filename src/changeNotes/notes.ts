@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'storybook-bug-pass',
+    date: '2026-12-22',
+    title: 'Progress bars show real progress again',
+    body: 'Since 21 December every progress bar and usage meter looked full, whatever its value. They fill to their value again. In dark, a field you can’t change yet keeps its outline inside a drawer or dialog, and the ring that shows keyboard focus is easy to see. On a phone, the last step of a wizard and a payment provider that still needs setup fit the screen. A store’s checkboxes and radios stay light when the admin is in dark.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
     id: 'one-value-per-role',
     date: '2026-12-21',
     title: 'One blue, one text colour, one border',

@@ -5692,3 +5692,44 @@ two values, because Vuetify draws some of them itself; two other things were wro
 - [ ] Chip type: status chip 12px 600, tag chip 12px 500, source chip 11/12/13px by size.
 - [ ] `#0073AB` is still in the chart ramps (out of the contrast scope by rule), three mock-data
   stores and the Figma kit's accent variable.
+
+## Storybook bug pass — 2026-12-22
+
+All 1,218 stories opened in light, dark and at 375px: axe, console errors, Vue warnings, clipped and
+off-screen content, screenshots. No story threw or warned. Fixed:
+
+- [x] **Every progress bar looked full (regression from 21 Dec, `0ca2dbde`).** Vuetify reuses
+  `--v-border-opacity` for the track of a progress bar, skeleton bones and the active page button, so
+  the theme's `border-opacity: 1` painted the track at full colour. `global.scss` sets those three back
+  to 0.12. Seven bars whose `bg-color="surface-variant"` track disappears at 12% dropped the prop.
+- [x] **Disabled fields had no outline in dark drawers and dialogs**: `borderSubtle` is the overlay
+  surface's own colour. They draw `border`.
+- [x] **Focus rings at 18–60% of the focus colour** (page header, landing cards, section rail, sidebar
+  flyout, Da Vinci, dashboard table, trial chip, account search) are at full strength; the sidebar's
+  own ring token goes from 22% to 55%.
+- [x] **Roles that hid controls from a screen reader:** a jumpable `MpWizardSteps` step was announced
+  as a list item, not a button (the list item wraps it now); the heatmap was an image around its cell
+  buttons; `DashboardTabsWidget`'s tablist held a link; `MpDrawerWrapper` was a dialog on a `nav`.
+- [x] **A drawer or dialog that mounts already open** never took focus, so Escape and Tab did not
+  work in it (`useFocusTrap` only watched for the change).
+- [x] **Text under 4.5:1:** Add section dialog, the selected row of the user menu (dark), journey
+  preview branch labels, size chart problem links, the voice echo (dark).
+- [x] **A store's radios, checkboxes and selects were drawn dark** on its light pages when the admin was
+  in dark. `StorefrontLayout` (and the story frames) set `color-scheme: light`.
+- [x] **Phones:** `MpWizardShell`'s last-step buttons ran off the edge; `StoreProviderRow` crushed the
+  provider's name to one letter a line.
+- [x] **Wording:** `MpStatusChip` starts every status with a capital ("active" in Users); a permission
+  label wraps instead of being cut; invoice dates read "Dec 18, 2026", not 2026-12-18; the checkout
+  said a payment method's description twice.
+- [x] `ErfmMatrix`'s total cell used an undefined variable; `DvContentCard`'s scrolling draft takes
+  keyboard focus; the B2B payment options stories sit on the store's theme (unreadable in dark).
+
+**Breaking:** the drawer's root element is a `div`, not a `nav`; `.mp-wizard-step` sits inside a
+`role="listitem"` element.
+
+**Found, not fixed:**
+
+- [ ] Vuetify's own markup: closed tooltips with no name, separators and checkboxes inside select
+  lists, unnamed button and field loaders.
+- [ ] Heatmap mid-blues: neither ink reaches 4.5:1 on `#1381CC` (4.25:1). A chart ramp decision.
+- [ ] The Size control sits inside the widget kebab's `role="menu"`, which only allows menu items.

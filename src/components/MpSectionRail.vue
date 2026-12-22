@@ -378,7 +378,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
 }
 
 .mp-section-rail__item:focus-visible {
-  outline: 2px solid color-mix(in oklch, rgb(var(--v-theme-primary)) 42%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -439,7 +439,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
 }
 .mp-section-rail__toggle:hover { background: var(--surface-secondary); }
 .mp-section-rail__toggle:focus-visible {
-  outline: 2px solid color-mix(in oklch, rgb(var(--v-theme-primary)) 42%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .mp-section-rail__toggle-copy { flex: 1 1 auto; min-width: 0; }

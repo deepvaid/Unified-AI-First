@@ -182,6 +182,11 @@ function onDragStart(event: DragEvent): void {
     text-align: left;
   }
 
+  /* A long status chip leaves less than the rate's own width: it wraps rather than runs under the chip. */
+  .lineup-row__money--narrow .lineup-row__rate {
+    white-space: normal;
+  }
+
   .lineup-row__controls {
     flex-wrap: nowrap;
     gap: var(--mp-space-4);

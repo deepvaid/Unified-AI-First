@@ -1586,7 +1586,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 .dv-panel__icon-btn:focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--dv-accent) 40%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -2036,7 +2036,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 }
 
 .dv-composer__send:focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--dv-accent) 40%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
