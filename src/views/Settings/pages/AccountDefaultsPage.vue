@@ -3,31 +3,38 @@ import { ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage } from '@/stores/demoKeep'
+import { formKey, keepForm, readForm } from '@/utils/accountForm'
 import { useToast } from '@/composables/useToast'
 
 const toast = useToast()
 
-const company = ref({
-  accountId: '2000290',
-  name: 'MMC-MSC-MCC Scooter Village',
-  clientName: 'Scooter Village',
+const account = useAccountsStore().activeAccount
+const defaultsKey = formKey('account-defaults', account.id)
+// The sample details are the demo business's; an account made by signing up starts with its own name only.
+const sample = !account.owner
+
+const company = ref(readForm(browserStorage(), defaultsKey, {
+  name: account.id === '2000290' ? 'MMC-MSC-MCC Scooter Village' : account.name,
+  clientName: sample ? 'Scooter Village' : (account.owner?.name ?? ''),
   industry: 'E-Commerce',
   language: 'English (US)',
-  website: 'https://scootervillage.com',
-  address1: '123 Commerce St',
+  website: sample ? 'https://scootervillage.com' : '',
+  address1: sample ? '123 Commerce St' : '',
   address2: '',
   country: 'United States',
-  state: 'New York',
-  city: 'New York',
-  zip: '10001',
+  state: sample ? 'New York' : '',
+  city: sample ? 'New York' : '',
+  zip: sample ? '10001' : '',
   timezone: 'America/New_York',
   currency: 'USD',
   dateFormat: 'MM/DD/YYYY',
-})
+}))
 
 function copyId() {
   if (typeof navigator !== 'undefined' && navigator.clipboard) {
-    navigator.clipboard.writeText(company.value.accountId).catch(() => {})
+    navigator.clipboard.writeText(account.id).catch(() => {})
   }
 }
 
@@ -36,6 +43,9 @@ let savedCompany = { ...company.value }
 function save() {
   savedCompany = { ...company.value }
   toast.success('Account details saved')
+  if (!keepForm(browserStorage(), defaultsKey, company.value)) {
+    toast.warning('This browser is not letting us keep it, so it lasts until you leave this page.', { title: 'Not kept' })
+  }
 }
 function discard() {
   company.value = { ...savedCompany }
@@ -62,7 +72,7 @@ function discard() {
 
         <v-text-field
           label="Account ID"
-          :model-value="company.accountId"
+          :model-value="account.id"
           readonly
           class="mp-field-readonly"
         >

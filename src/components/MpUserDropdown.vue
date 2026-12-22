@@ -9,7 +9,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccountsStore, type Account } from '@/stores/useAccounts'
-import { LANGUAGES, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
+import { LANGUAGES, LANGUAGE_NOTE, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
 import { forgetStartChoice } from '@/visitor/startChoice'
 import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { useToast } from '@/composables/useToast'
@@ -121,7 +121,7 @@ function activateOnEnter(event: KeyboardEvent) {
 function chooseLanguage(code: LanguageCode) {
   profileStore.setLanguage(code)
   sidePanel.value = null
-  toast.success(`Language changed to ${profileStore.currentLanguage.label}`)
+  toast.success(`Language set to ${profileStore.currentLanguage.label}. ${LANGUAGE_NOTE}`)
 }
 
 function switchAccount(id: string) {
