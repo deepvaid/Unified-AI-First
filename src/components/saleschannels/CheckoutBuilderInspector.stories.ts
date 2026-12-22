@@ -28,10 +28,12 @@ under **Addresses**. Every change goes to the store's draft at once (\`useChecko
 builder's preview follows it; shoppers get it after a Publish.
 
 ### Behaviour
-- **Background**: the checkout's own colours, pictures and fonts. Empty is the store theme's. A text
-  colour hard to read on its fill says so under the field, as advice.
+- **Background**: the checkout's own colours, pictures and fonts. Empty is the store theme's. Text
+  hard to read says so under the colour the merchant set, as advice, the theme's colours counting for
+  every field left empty.
 - **Express checkout** and **Payment methods**: the store's own methods, in an order the merchant sets,
-  each shown or hidden. With none offered, the panel says where to set payments up.
+  each shown or hidden. With none offered, the panel says where to set payments up; with every payment
+  method hidden, a warning says shoppers can't pay by filling in the checkout.
 - A section with blocks (Customer details, Delivery methods) lists its blocks to open.
 
 ### A11y

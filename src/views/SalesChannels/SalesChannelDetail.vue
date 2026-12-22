@@ -45,8 +45,11 @@ import { earlierLookMessage } from '@/storefront/demoStores/summary'
 import { launchChecklist, setupProgress as storeSetupProgress, setupSteps } from '@/storefront/storeLaunch'
 import type { LaunchStepId, LaunchTarget } from '@/storefront/storeLaunch'
 import { useStoreLaunchStore } from '@/stores/useStoreLaunch'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
+import { noMethodShows } from '@/storefront/checkoutSettings'
 import { formatStorePrice } from '@/storefront/price'
 import { money, parseDecimal, sum } from '@/maropay/money'
+import { storefrontOffer } from '@/maropay/storefront'
 
 type MetricColor = 'primary' | 'retail' | 'commerce' | 'analytics' | 'contacts' | 'success' | 'warning'
 type DetailTab = 'overview' | 'settings' | 'apps' | 'ai' | 'activity'
@@ -234,7 +237,7 @@ const paymentProviderNames = computed(() => [...(maropayLive.value ? ['Maropay']
 
 // Published theme for this channel drives the preview dialog; falls back to the
 // default static storefront mock when no theme exists.
-const channelTheme = computed(() => (channelId.value ? storeThemesStore.themeForChannel(channelId.value) : undefined))
+const channelTheme = computed(() => (channelId.value ? storeThemesStore.publishedThemeFor(channelId.value) : undefined))
 /** The published theme as the activity names it: a library theme with its version ("Vitaheal 1.0"), any other by its name. */
 const publishedThemeName = computed(() => {
   const theme = channelTheme.value
@@ -516,7 +519,12 @@ const paymentsItem = computed(() => (isWebStore.value ? setupChecklist.value.fin
 // While it is being set up the page shows the steps and nothing else; after that its
 // overview has the "Launch your store" checklist where other stores have "Finish setup".
 const launchStore = useStoreLaunchStore()
-watch(channelId, (id) => { if (id) launchStore.load(id) }, { immediate: true })
+const checkoutSettings = useCheckoutSettingsStore()
+watch(channelId, (id) => {
+  if (!id) return
+  launchStore.load(id)
+  checkoutSettings.attach(id)
+}, { immediate: true })
 
 const storeSetupSteps = computed(() => {
   const web = channel.value?.webStore
@@ -560,11 +568,12 @@ const launchSteps = computed(() => {
     theme: noTheme.value ? null : publishedThemeName.value || 'Your theme',
     countries: checkout.countries.length,
     paymentMethods: paymentProviderNames.value,
+    paymentsHidden: noMethodShows(storefrontOffer(maropay.state, current.id, money(10000, current.webStore.currency ?? 'USD')).methods, checkoutSettings.published(current.id).payment),
     domain: current.webStore.domain,
     confirmed: launchStore.confirmed(current.id),
   })
 })
-function runLaunch(target: Exclude<LaunchTarget, 'confirm'>): void {
+function runLaunch(target: Exclude<LaunchTarget, 'confirm' | 'unconfirm'>): void {
   if (target === 'preview') viewStore()
   else if (target === 'taxes') void router.push({ name: 'ProductTaxCategory', params: { accountId: accountId.value } })
   else if (target === 'themes') void router.push(themesRoute.value)
@@ -1085,6 +1094,7 @@ function locationRoleText(locationId: string) {
             :can-view="!noTheme"
             @run="runLaunch"
             @confirm="confirmLaunchStep"
+            @unconfirm="(id) => launchStore.unconfirm(channelId, id)"
           />
           <v-card v-else flat border rounded="lg" class="retail-widget-card sc-setup-card">
             <div class="retail-widget-header">

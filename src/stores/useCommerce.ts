@@ -593,6 +593,8 @@ export interface CheckoutOrderInput {
   channelId: string
   /** The store's own name, for a store with products of its own. Absent: "Online Store", the shared catalogue's channel. */
   salesChannel?: string
+  /** Where it ships from, once known. Absent: where its first line's product is stocked now. */
+  shipsFrom?: string
   /** A renewal: the subscription's number. The order is tagged Renewal and starts no subscription. */
   renewalOf?: string
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
@@ -1751,7 +1753,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       billingAddress: input.customer.billingAddress ? { name: input.customer.name, ...input.customer.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
-      fulfilledFromLocation: shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),

@@ -9,6 +9,7 @@
 
 import { fromDecimal, isZero, zero } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
+import { MIN_TEXT_CONTRAST, contrastRatio } from '../utils/brandContrast.ts'
 
 // ── The settings ─────────────────────────────────────────────────────
 
@@ -267,6 +268,11 @@ export function switched(off: readonly string[], id: string, on: boolean): strin
   return on ? off.filter((o) => o !== id) : off.includes(id) ? [...off] : [...off, id]
 }
 
+/** The store has ways to pay, and the merchant switched every one off: shoppers cannot pay by filling in the checkout. */
+export function noMethodShows(methods: readonly { id: string }[], list: MethodList): boolean {
+  return methods.length > 0 && methods.every((m) => list.off.includes(m.id))
+}
+
 // ── Delivery ─────────────────────────────────────────────────────────
 
 export type DeliveryMethodId = 'standard' | 'express' | 'pickup'
@@ -403,4 +409,39 @@ export function checkoutLookVars(look: CheckoutLook): Record<string, string> {
   set('--sf-co-secondary-ink', look.secondary.text)
   set('--sf-co-link', look.linkColor)
   return vars
+}
+
+/** Where the look makes words hard to read, by the field that shows the warning. */
+export interface LookWarnings {
+  page: string | null
+  heading: string | null
+  body: string | null
+  link: string | null
+  primary: string | null
+  secondary: string | null
+}
+
+/**
+ * The look read against what it sits on: a colour the merchant set with the theme's own for
+ * every one left empty (`theme`: storefrontThemeVars of the store's theme). A warning goes
+ * under a field that was set, so a dark page under the theme's dark text says so at the page
+ * colour. The theme's own pairs say nothing.
+ */
+export function lookWarnings(look: CheckoutLook, theme: Record<string, string>): LookWarnings {
+  const vars = { ...theme, ...checkoutLookVars(look) }
+  const page = vars['--sf-bg'] ?? '#ffffff'
+  const text = vars['--sf-text'] ?? '#121011'
+  const low = (set: string, ink: string, fill: string, what: string, where = 'it'): string | null => {
+    // An outlined button has no fill of its own.
+    const ratio = set ? contrastRatio(ink, fill === 'transparent' ? page : fill) : null
+    return ratio !== null && ratio < MIN_TEXT_CONTRAST ? `${what} is hard to read on ${where} (${ratio.toFixed(1)}:1). Aim for ${MIN_TEXT_CONTRAST}:1.` : null
+  }
+  return {
+    page: look.bodyColor ? null : low(look.pageColor, text, page, 'The theme’s text'),
+    heading: low(look.headingColor, look.headingColor, page, 'A heading', 'the page'),
+    body: low(look.bodyColor, text, page, 'Text', 'the page'),
+    link: low(look.linkColor, look.linkColor, page, 'A link', 'the page'),
+    primary: low(look.primary.text || look.primary.fill, vars['--sf-button-ink'] ?? page, vars['--sf-button-bg'] ?? vars['--sf-brand'] ?? '#121011', 'The button’s text'),
+    secondary: low(look.secondary.text || look.secondary.fill, vars['--sf-co-secondary-ink'] ?? text, vars['--sf-co-secondary-bg'] ?? page, 'The button’s text'),
+  }
 }

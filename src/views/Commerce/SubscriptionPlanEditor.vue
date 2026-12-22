@@ -161,7 +161,7 @@ const errors = computed(() => (attempted.value ? optionPlanErrors(form.value, ot
 // What the product page shows for this plan, on one of its products. An option whose
 // numbers are not valid yet is left out, so the preview never shows a wrong price.
 /** The store's purchase options block: what its product page opens on, and the line under the options. */
-const buyBox = computed(() => purchaseOptionsSettings(themes.themeForChannel(storeId.value)))
+const buyBox = computed(() => purchaseOptionsSettings(themes.publishedThemeFor(storeId.value)))
 
 const preview = computed(() => {
   const product = products.value.find((p) => form.value.productIds.includes(p.id)) ?? products.value[0]
