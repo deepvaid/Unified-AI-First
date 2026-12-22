@@ -5753,8 +5753,14 @@ From a product review of the B2B demo. Screens, not design-system components, bu
   replaces `rejectionForApplicant`. `savedApplication` brings a browser's saved applications up to date.
 - [x] `npm run b2b:shots` takes the walkthrough's pictures again.
 
-**Found, not fixed** (both in `MpDrawerWrapper`, both older than this change):
+**Found then, fixed after** (both in `MpDrawerWrapper`, both older than this change):
 
-- [ ] With the system's Reduce Motion on, a select inside a drawer opens its list at twice the field's
-  distance from the corner, outside the window.
-- [ ] On a page that is scrolled, a drawer's scrim covers only the first window's height of the page.
+- [x] With the system's Reduce Motion on, a select inside a drawer opened its list at twice the field's
+  distance from the corner, outside the window. So did every list in `MpDialog` and every menu in the
+  app bar. `global.scss` gave `*` a `transition-duration` of 0.01ms, and any duration switches the
+  default `transition: all` on for every element: Vuetify placed a list, measured it before the move
+  had happened, and added the offset again. It is 0s.
+- [x] On a page that is scrolled, a drawer's scrim covered only the first window's height of the page:
+  Vuetify's is absolute and the drawer is teleported to `body`. It is fixed. `MpDialog`'s always was.
+
+`Molecules/MpDrawerWrapper › On Scrolled Page` guards both (the smoke check runs with Reduce Motion on).

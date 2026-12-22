@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'side-panel-lists-and-shade',
+    date: '2026-12-22',
+    title: 'Lists open under their field with Reduce Motion on, and side panels dim the whole page',
+    body: 'On a computer set to reduce motion, lists in side panels and dialogs, and the menus in the top bar, opened far from their button, often outside the window. They open in the right place now. A side panel opened on a scrolled page dims all of it, not only the top.',
+    area: 'Platform',
+    to: { name: 'Companies' },
+  },
+  {
     id: 'dashboard-cards-fill',
     date: '2026-12-22',
     title: 'Charts on the current app’s dashboards fill their card',
