@@ -25,7 +25,7 @@ export const LANGUAGES = [
 export type LanguageCode = (typeof LANGUAGES)[number]['code']
 
 /** Said wherever a language is chosen. */
-export const LANGUAGE_NOTE = 'The text stays in English in this prototype.'
+export const LANGUAGE_NOTE = 'The app’s text stays in English for now.'
 
 const LANGUAGE_KEY = 'mp_demo_language'
 const PHOTO_KEY = 'mp_demo_visitor_photo'
