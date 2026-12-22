@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'more-forms-ask-first',
+    date: '2026-12-22',
+    title: 'More forms ask before you lose your changes',
+    body: 'New tickets, footers, dynamic content, collection campaigns, account settings, subscription settings, a store’s business account settings, content feeds and preference pages now ask before dropping changes that are not saved. The landing page editor keeps your last edits even if you leave the moment you make them.',
+    area: 'Platform',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
