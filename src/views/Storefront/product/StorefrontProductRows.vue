@@ -35,7 +35,9 @@ const props = withDefaults(defineProps<{
   photo?: string
   /** The plans offered on this product, for the subscription row in the rich style. */
   plans?: RowPlan[]
-}>(), { rich: false, photo: '', plans: () => [] })
+  /** What subscribers do from their account page, the last of the three steps in the rich style (manageText). */
+  manage?: string
+}>(), { rich: false, photo: '', plans: () => [], manage: 'Skip, pause or change it from your account' })
 const uid = useId()
 
 /** What the subscription row says while closed: the saving across the plans offered. */
@@ -49,11 +51,11 @@ const plansSummary = computed(() => {
 const summaryOf = (row: ProductRow) => (row.plans && plansSummary.value ? plansSummary.value : rowSummary(row))
 /** How to use it, as steps: its sentences, numbered. */
 const stepsOf = (row: ProductRow) => row.paragraphs.flatMap(sentencesOf)
-const SUBSCRIPTION_STEPS = [
+const subscriptionSteps = computed(() => [
   { icon: 'mouse-pointer-click', text: 'Choose a plan above' },
   { icon: 'package', text: 'It arrives on schedule, with the saving on every delivery' },
-  { icon: 'calendar-clock', text: 'Skip, pause or change it from your account' },
-]
+  { icon: 'calendar-clock', text: props.manage },
+])
 const emit = defineEmits<{
   /** "Open the size guide" in the fit row. */
   'size-guide': []
@@ -102,7 +104,7 @@ const emit = defineEmits<{
             </li>
           </ul>
           <ol class="sf-row__how">
-            <li v-for="step in SUBSCRIPTION_STEPS" :key="step.text">
+            <li v-for="step in subscriptionSteps" :key="step.text">
               <v-icon size="18" aria-hidden="true">{{ step.icon }}</v-icon>
               <span>{{ step.text }}</span>
             </li>

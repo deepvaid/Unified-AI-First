@@ -48,6 +48,9 @@ watch(storeId, (id) => {
 
 const errors = computed(() => (tried.value ? selfServiceErrors(form.value) : {}))
 
+/** What the store's own words may still offer: "skipping and pausing". */
+const switchedOff = computed(() => [form.value.skip ? '' : 'skipping', form.value.pause ? '' : 'pausing'].filter(Boolean).join(' and '))
+
 /** The longest pause, typed: empty is until the subscriber resumes it. */
 const maxPause = computed({
   get: () => form.value.maxPauseDeliveries ?? '',
@@ -125,6 +128,10 @@ function save(): void {
           persistent-hint
           class="mp-form-grid__full"
         />
+        <MpAlert v-if="switchedOff" tone="info" class="mp-form-grid__full">
+          With {{ switchedOff }} off, the purchase options, the Subscription collection and the checkout do not offer it.
+          Text written for the theme’s own sections, the store’s pages and the chatbot stays as it is, so check what it says.
+        </MpAlert>
 
         <MpFormSection title="Timing" :heading-level="2" />
         <v-text-field

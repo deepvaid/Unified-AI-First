@@ -24,8 +24,9 @@ import StorefrontRating from './StorefrontRating.vue'
 import StorefrontVariantPicker from './StorefrontVariantPicker.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, inStock, priceOf, productFromHandle, relatedProducts, storefrontProducts } from './storefrontCatalog'
-import { plansOfferedTo } from './storefrontTrade'
+import { plansOfferedTo, rowsAsOffered } from './storefrontTrade'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { recommendFor, recommendationHeading } from '@/storefront/search'
 import StorefrontProductPage from './product/StorefrontProductPage.vue'
 import StorefrontProductRows from './product/StorefrontProductRows.vue'
@@ -70,6 +71,7 @@ const router = useRouter()
 const storefront = inject(STOREFRONT)!
 const { sectionsDrawing } = storefront
 const commerce = useCommerceStore()
+const subscriptions = useSubscriptionsStore()
 const cart = useStorefrontCartStore()
 
 const channelId = computed(() => storefront.channel.value.id)
@@ -185,7 +187,7 @@ const description = computed(() => {
 /** The theme's product-detail section: its rows and its "Show reviews" setting. */
 const detailSection = computed(() => (storefront.theme.value?.templates.product ?? []).find((s) => s.kind === 'product-detail' && !s.hidden))
 const rows = computed(() => (product.value
-  ? productRows(detailSection.value?.blocks, product.value, { sizeGuide: false, hasPlans: plansOfferedTo(channelId.value, product.value.id).length > 0 })
+  ? rowsAsOffered(channelId.value, product.value.id, productRows(detailSection.value?.blocks, product.value, { sizeGuide: false, hasPlans: plansOfferedTo(channelId.value, product.value.id).length > 0 }))
   : []))
 /** A product with more to say than its description gets the rows; any other keeps its Description as before. */
 const showsRows = computed(() => rows.value.some((row) => row.source !== 'description'))
@@ -358,7 +360,7 @@ function buyNow(methodId: string): void {
             :format-money="formatMoney"
             :renewals="renewals"
             :variant="optionsVariant"
-            :policy-text="buyBox?.policyText"
+            :policy-text="subscriptions.promiseOn(channelId, buyBox?.policyText ?? '')"
             :terms-href="buyBox?.termsLink"
             :account-href="buyBox ? '/account' : ''"
           />
