@@ -142,7 +142,7 @@ const layoutEntries = Object.entries(tokens.layout)
 
 <style scoped>
 .design-kit-section-title {
-  font-size: 28px;
+  font-size: var(--mp-fontSize-28);
   font-weight: 700;
   letter-spacing: -0.03em;
   color: rgb(var(--v-theme-on-surface));

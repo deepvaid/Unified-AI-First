@@ -332,7 +332,7 @@ function confirmDiscard() {
 
 .editor-rail {
   position: sticky;
-  top: 16px;
+  top: var(--mp-space-16);
 }
 
 @media (max-width: 960px) {

@@ -16,6 +16,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 
 /**
  * Feed template editor — live block preview on the left, configuration rail on
@@ -89,6 +90,11 @@ const feedOptions = computed(() => store.productFeeds.map((f) => ({ title: f.nam
 // ── Preview ─────────────────────────────────────────────────────────
 const previewProducts = ref(false)
 const previewDevice = ref<'desktop' | 'mobile'>('desktop')
+
+const DEVICE_ITEMS = [
+  { value: 'desktop', icon: 'monitor', label: 'Desktop preview', tooltip: 'Desktop preview' },
+  { value: 'mobile', icon: 'smartphone', label: 'Mobile preview', tooltip: 'Mobile preview' },
+]
 
 const selectedProducts = computed<CatalogProduct[]>(() =>
   form.value.productItemIds
@@ -236,10 +242,12 @@ function stepColumns(delta: number) {
               </template>
             </v-tooltip>
             <v-spacer />
-            <v-btn-toggle v-model="previewDevice" mandatory density="comfortable" variant="outlined" divided>
-              <v-btn value="desktop" icon="monitor" aria-label="Desktop preview" size="small" />
-              <v-btn value="mobile" icon="smartphone" aria-label="Mobile preview" size="small" />
-            </v-btn-toggle>
+            <MpSegmentedControl
+              :model-value="previewDevice"
+              :items="DEVICE_ITEMS"
+              ariaLabel="Preview device"
+              @update:model-value="(v) => { if (v) previewDevice = v as typeof previewDevice }"
+            />
           </div>
 
           <div class="tpl-stage flex-grow-1">

@@ -211,11 +211,10 @@ function confirmBulkDelete() {
         </template>
 
         <template v-slot:item.name="{ item }">
-          <a
-            href="#"
-            class="text-primary font-weight-medium text-decoration-none"
-            @click.prevent="openBuilder(item.id)"
-          >{{ item.name }}</a>
+          <router-link
+            :to="{ name: 'DataJourneyBuilder', params: { accountId, id: String(item.id) } }"
+            class="mp-link"
+          >{{ item.name }}</router-link>
         </template>
 
         <template v-slot:item.status="{ item }">

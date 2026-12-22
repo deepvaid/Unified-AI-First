@@ -9,6 +9,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { shortDate } from '@/utils/displayDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,6 +75,8 @@ function confirmDelete() {
         <template v-slot:item.sends="{ item }">
           <span class="num">{{ item.sends.toLocaleString() }}</span>
         </template>
+        <template v-slot:item.updatedAt="{ item }">{{ shortDate(item.updatedAt) }}</template>
+
         <template v-slot:item.actions="{ item }">
           <div class="d-flex justify-end pr-2">
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">

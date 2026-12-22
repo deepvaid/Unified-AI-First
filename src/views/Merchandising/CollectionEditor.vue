@@ -10,6 +10,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
@@ -109,7 +110,7 @@ function save() {
     <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Collection configuration tabs" />
 
     <!-- Tab 1: Shopify Filters -->
-    <v-card v-if="activeTab === 'shopify'" flat border rounded="lg" class="pa-6">
+    <v-card v-if="activeTab === 'shopify'" flat border rounded="lg" class="mp-card-inset">
       <div class="text-subtitle-1 font-weight-bold mb-1">Shopify filters</div>
       <p class="text-body-2 text-medium-emphasis mb-4">
         Import this collection's membership rules directly from Shopify. Turn off to configure filters manually below.
@@ -120,18 +121,14 @@ function save() {
           color="success"
           label="Use Shopify filters for this collection"
         />
-        <v-alert
-          v-if="draft.useShopifyFilters"
-          type="info"
-          variant="tonal"
-          density="compact"
-          text="Membership mirrors the Shopify collection. Changes made in Shopify sync automatically."
-        />
+        <MpAlert v-if="draft.useShopifyFilters" tone="info">
+          Membership mirrors the Shopify collection. Changes made in Shopify sync automatically.
+        </MpAlert>
       </MpFormGrid>
     </v-card>
 
     <!-- Tab 2: Activation -->
-    <v-card v-else-if="activeTab === 'activation'" flat border rounded="lg" class="pa-6">
+    <v-card v-else-if="activeTab === 'activation'" flat border rounded="lg" class="mp-card-inset">
       <div class="text-subtitle-1 font-weight-bold mb-1">Activation</div>
       <p class="text-body-2 text-medium-emphasis mb-4">
         Map this smart collection to the storefront page where it should appear.
@@ -148,7 +145,7 @@ function save() {
     </v-card>
 
     <!-- Tab 3: Configured Filters & Sorting -->
-    <v-card v-else flat border rounded="lg" class="pa-6">
+    <v-card v-else flat border rounded="lg" class="mp-card-inset">
       <div class="d-flex align-center justify-space-between mb-1">
         <div class="text-subtitle-1 font-weight-bold">Configured filters &amp; sorting</div>
         <span class="text-caption text-medium-emphasis">{{ COLLECTION_FILTER_LABELS[collection.filterType] }}</span>

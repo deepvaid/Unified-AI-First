@@ -87,10 +87,10 @@ const statusTiles = computed(() => [
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--mp-space-10);
+  padding: var(--mp-space-14);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.10);
-  border-radius: 8px;
+  border-radius: var(--mp-radius-8);
 }
 
 @media (max-width: 900px) {

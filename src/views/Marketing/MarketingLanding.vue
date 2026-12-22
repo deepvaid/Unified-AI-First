@@ -18,6 +18,7 @@ import { useDataJourneysStore } from '@/stores/useDataJourneys'
 import { formatRate, openRate } from '@/marketing/campaignRates'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useContactsStore } from '@/stores/useContacts'
+import { shortDate } from '@/utils/displayDate'
 
 const route = useRoute()
 const accountId = computed(() => (route.params.accountId as string) ?? '1')
@@ -94,24 +95,11 @@ const childPages = computed<ChildPage[]>(() => [
   },
 ])
 
-function fmtShortDate(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
 /** Parses the mixed date formats seeded across stores ("2026-03-07", "Mar 5, 2026", "Just now") into a sortable timestamp. */
 function looseDateValue(s: string): number {
   if (s === 'Just now') return Date.now()
   const t = Date.parse(s)
   return Number.isNaN(t) ? 0 : t
-}
-
-/** Stores mix ISO timestamps with already-formatted strings; render either readably. */
-function formatLooseDate(s: string): string {
-  const t = Date.parse(s)
-  if (Number.isNaN(t)) return s
-  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const recentActivity = computed<ActivityItem[]>(() => {
@@ -124,7 +112,7 @@ const recentActivity = computed<ActivityItem[]>(() => {
   for (const c of sentCampaigns) {
     entries.push({
       icon: 'mail', tag: 'email',
-      eyebrow: fmtShortDate(c.sentDate!),
+      eyebrow: shortDate(c.sentDate!),
       title: `${c.name} sent to ${c.listName}`,
       meta: `${formatRate(openRate(c.metrics))} open`,
       to: `${base.value}/campaigns/${c.id}/report`,
@@ -139,7 +127,7 @@ const recentActivity = computed<ActivityItem[]>(() => {
   for (const j of recentJourneys) {
     entries.push({
       icon: 'route', tag: 'automation',
-      eyebrow: fmtShortDate(j.created),
+      eyebrow: shortDate(j.created),
       title: `${j.name} · ${j.enrolled.toLocaleString()} enrolled`,
       meta: `${j.completed.toLocaleString()} completed`,
       to: `${base.value}/journeys/${j.id}/builder`,
@@ -151,7 +139,7 @@ const recentActivity = computed<ActivityItem[]>(() => {
   if (recentForm) {
     entries.push({
       icon: 'clipboard-list', tag: 'audience',
-      eyebrow: formatLooseDate(recentForm.createdAt),
+      eyebrow: shortDate(recentForm.createdAt),
       title: `${recentForm.name} — ${recentForm.status.toLowerCase()}`,
       meta: `${recentForm.type} form`,
       to: `${base.value}/acquisition/forms`,
@@ -163,7 +151,7 @@ const recentActivity = computed<ActivityItem[]>(() => {
   if (recentPage) {
     entries.push({
       icon: 'clipboard-list', tag: 'audience',
-      eyebrow: recentPage.updatedAt,
+      eyebrow: shortDate(recentPage.updatedAt),
       title: `${recentPage.name} — ${recentPage.publishStatus}`,
       meta: recentPage.status,
       to: `${base.value}/landing_pages`,

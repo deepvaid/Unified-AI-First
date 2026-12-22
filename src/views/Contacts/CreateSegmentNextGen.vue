@@ -11,6 +11,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpAlert from '@/components/MpAlert.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import {
@@ -66,6 +67,11 @@ const nameTouched = ref(false)
 const matchAll = ref((editing?.matchLogic ?? 'all') !== 'any')
 const includeAllActive = ref(editing?.nextGen?.includeAllActive ?? false)
 const rules = ref<Rule[]>([newRule()])
+
+const CONNECTOR_ITEMS = [
+  { value: 'AND', label: 'AND' },
+  { value: 'OR', label: 'OR' },
+]
 
 // ── Field catalog ─────────────────────────────────────────────────────────────
 /** Standard fields plus every custom field on the account. */
@@ -330,7 +336,7 @@ function save() {
     <div class="flex-grow-1 overflow-y-auto px-8 py-6 bg-background">
       <div class="sg-body mx-auto d-flex flex-column ga-6">
         <!-- Segment details -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection title="Segment details" :heading-level="2" />
           <MpFormGrid :cols="1">
             <v-text-field
@@ -393,7 +399,7 @@ function save() {
             <v-divider />
           </div>
 
-          <v-card flat border rounded="lg" class="pa-6">
+          <v-card flat border rounded="lg" class="mp-card-inset">
             <div class="d-flex align-center justify-space-between ga-3 mb-4">
               <!-- The source renders "Rule 1" as a span, so rules are invisible
                    to screen-reader heading navigation. -->
@@ -429,17 +435,13 @@ function save() {
                      The source renders two chips that swap position when
                      clicked, so the chip under the cursor changes meaning. -->
                 <div v-if="ci > 0" class="d-flex align-center ga-2">
-                  <v-btn-toggle
-                    v-model="rule.connector"
-                    mandatory
-                    density="compact"
-                    variant="outlined"
-                    divided
-                    :aria-label="`How criterion ${ci + 1} combines with the one above`"
-                  >
-                    <v-btn value="AND" size="small" class="text-none">AND</v-btn>
-                    <v-btn value="OR" size="small" class="text-none">OR</v-btn>
-                  </v-btn-toggle>
+                  <MpSegmentedControl
+                    :model-value="rule.connector"
+                    :items="CONNECTOR_ITEMS"
+                    size="sm"
+                    :ariaLabel="`How criterion ${ci + 1} combines with the one above`"
+                    @update:model-value="(v) => { if (v) rule.connector = v as typeof rule.connector }"
+                  />
                   <v-divider />
                 </div>
 
@@ -821,7 +823,7 @@ function save() {
   width: 100%;
   /* Wider than the 880px form measure — a criterion row carries up to four
      controls side by side. */
-  max-width: 1040px;
+  max-width: var(--mp-component-wizard-measure-lg);
 }
 
 /* GAP: no MpFormPage shell exists, so the sticky head/foot rules are copied from

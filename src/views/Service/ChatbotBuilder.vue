@@ -461,7 +461,7 @@ function restartPreview() {
 
             <!-- GENERAL -->
             <template v-else-if="section === 'general'">
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <MpFormSection title="General" description="Configure your store details shown in the chat widget.">
                   <MpFormGrid>
                     <v-text-field v-model="cfg.storeName" label="Store name" />
@@ -471,7 +471,7 @@ function restartPreview() {
                   </MpFormGrid>
                 </MpFormSection>
               </v-card>
-              <v-card flat border rounded="lg" class="pa-6">
+              <v-card flat border rounded="lg" class="mp-card-inset">
                 <MpFormSection title="Storefront">
                   <MpFormGrid>
                     <v-select
@@ -492,7 +492,7 @@ function restartPreview() {
 
             <!-- APPEARANCE -->
             <template v-else-if="section === 'appearance'">
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <MpFormSection title="Brand logo" description="Shown in the chat header and on the launcher.">
                   <div>
                     <button type="button" class="cb-upload d-flex align-center justify-center ga-3 mb-2 w-100" @click="cfg.logoName = 'logo.png'">
@@ -536,7 +536,7 @@ function restartPreview() {
                 </MpFormSection>
               </v-card>
 
-              <v-card flat border rounded="lg" class="pa-6">
+              <v-card flat border rounded="lg" class="mp-card-inset">
                 <MpFormSection title="Widget configuration">
                   <MpFormField label="Launcher position">
                     <MpFormGrid :cols="2">
@@ -567,7 +567,7 @@ function restartPreview() {
 
             <!-- BUSINESS HOURS -->
             <template v-else-if="section === 'hours'">
-              <v-card flat border rounded="lg" class="pa-6">
+              <v-card flat border rounded="lg" class="mp-card-inset">
                 <MpFormSection title="Business hours" description="Set when live support is available. Outside these hours the bot handles chats.">
                   <div>
                     <div v-for="h in cfg.businessHours" :key="h.day" class="cb-hour d-flex align-center ga-3">
@@ -587,7 +587,7 @@ function restartPreview() {
 
             <!-- QUICK PROMPTS -->
             <template v-else-if="section === 'prompts'">
-              <v-card flat border rounded="lg" class="pa-6">
+              <v-card flat border rounded="lg" class="mp-card-inset">
                 <MpSectionHeader title="Quick prompts" description="Shortcuts shown when a customer starts a chat. The chatbot works out what each one means, so there is nothing to categorise.">
                   <template #actions>
                     <span class="text-caption text-medium-emphasis">{{ cfg.quickPrompts.length }} of {{ MAX_QUICK_PROMPTS }} prompts</span>
@@ -622,7 +622,7 @@ function restartPreview() {
 
             <!-- SHOPPING ASSISTANT -->
             <template v-else-if="section === 'shopping'">
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <div class="d-flex align-start justify-space-between ga-4">
                   <div>
                     <div class="mp-section-title mb-1">Shopping assistant</div>
@@ -631,7 +631,7 @@ function restartPreview() {
                   <v-switch v-model="cfg.shopping.enabled" density="compact" hide-details inset class="flex-shrink-0 mt-n1" aria-label="Enable shopping assistant" />
                 </div>
               </v-card>
-              <v-card flat border rounded="lg" class="pa-6" :class="{ 'cb-dim': !cfg.shopping.enabled }">
+              <v-card flat border rounded="lg" class="mp-card-inset" :class="{ 'cb-dim': !cfg.shopping.enabled }">
                 <MpFormSection title="Assistant behaviour">
                   <MpFormGrid>
                     <v-select v-model="cfg.shopping.source" :items="catalogSources" label="Product source" :disabled="!cfg.shopping.enabled" />
@@ -645,7 +645,7 @@ function restartPreview() {
 
             <!-- ORDER TRACKING -->
             <template v-else-if="section === 'tracking'">
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <div class="d-flex align-start justify-space-between ga-4">
                   <div>
                     <div class="mp-section-title mb-1">Order tracking</div>
@@ -654,7 +654,7 @@ function restartPreview() {
                   <v-switch v-model="cfg.orderTracking.enabled" density="compact" hide-details inset class="flex-shrink-0 mt-n1" aria-label="Enable order tracking" />
                 </div>
               </v-card>
-              <v-card flat border rounded="lg" class="pa-6" :class="{ 'cb-dim': !cfg.orderTracking.enabled }">
+              <v-card flat border rounded="lg" class="mp-card-inset" :class="{ 'cb-dim': !cfg.orderTracking.enabled }">
                 <MpFormSection title="Tracking options">
                   <MpFormGrid>
                     <v-switch v-model="cfg.orderTracking.allowGuest" label="Allow guest order tracking (no account required)" :disabled="!cfg.orderTracking.enabled" />
@@ -668,7 +668,7 @@ function restartPreview() {
 
             <!-- KNOWLEDGE BASE -->
             <template v-else-if="section === 'knowledge'">
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <MpSectionHeader title="Knowledge base" description="Connect and manage the sources that power your AI responses.">
                   <template v-if="cfg.knowledgeSources.length" #actions>
                     <span class="text-caption text-medium-emphasis">
@@ -727,7 +727,7 @@ function restartPreview() {
                 />
               </v-card>
 
-              <v-card flat border rounded="lg" class="pa-6">
+              <v-card flat border rounded="lg" class="mp-card-inset">
                 <MpFormSection title="Add a source">
                   <MpSegmentedControl
                     v-model="addSourceTab"
@@ -811,7 +811,7 @@ function restartPreview() {
 
             <!-- PRE-CHAT FORM -->
             <template v-else>
-              <v-card flat border rounded="lg" class="pa-6 mb-5">
+              <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <MpFormSection title="Form settings">
                   <MpFormGrid>
                     <v-switch v-model="cfg.preChatEnabled" label="Show a pre-chat form before starting a conversation" />
@@ -820,7 +820,7 @@ function restartPreview() {
                 </MpFormSection>
               </v-card>
 
-              <v-card flat border rounded="lg" class="pa-6" :class="{ 'cb-dim': !cfg.preChatEnabled }">
+              <v-card flat border rounded="lg" class="mp-card-inset" :class="{ 'cb-dim': !cfg.preChatEnabled }">
                 <MpSectionHeader title="Form fields">
                   <template #actions>
                     <v-btn size="small" variant="tonal" color="primary" prepend-icon="plus" class="text-none" :disabled="!cfg.preChatEnabled" @click="addField">Add field</v-btn>
@@ -1177,7 +1177,7 @@ function restartPreview() {
 }
 
 /* Live widget preview */
-.cb__preview { width: 380px; }
+.cb__preview { width: var(--mp-component-builder-panelWidth); }
 
 @media (max-width: 1024px) {
   /* Stacked: the body scrolls as one and each pane takes its natural height. */
@@ -1200,6 +1200,15 @@ function restartPreview() {
   .cb__nav-heading { width: 100%; }
 }
 .cb-widget {
+  /* The widget previews the merchant's storefront chat, which never follows the admin's dark
+     theme, and --brand was picked against a light widget. Re-pointing the aliases at the light
+     primitives keeps every rule below on them and holds the preview light in both themes. */
+  --surface-primary: var(--mp-color-light-surface);
+  --surface-secondary: var(--mp-color-light-surfaceVariant);
+  --on-surface: var(--mp-color-light-onSurface);
+  --on-surface-muted: var(--mp-color-light-onSurfaceMuted);
+  --text-secondary: var(--mp-color-light-textSecondary);
+  --border-subtle: var(--mp-color-light-borderSubtle);
   width: 320px;
   background: var(--surface-primary);
   border: 1px solid var(--border-subtle);
@@ -1228,7 +1237,7 @@ function restartPreview() {
   display: inline-flex; align-items: center; justify-content: center;
 }
 .cb-widget__name { font-weight: 700; font-size: 0.875rem; }
-.cb-widget__sub { font-size: 0.6875rem; opacity: 0.85; }
+.cb-widget__sub { font-size: 0.6875rem; }
 .cb-widget__x { margin-left: auto; opacity: 0.9; }
 .cb-widget__body {
   padding: 16px;

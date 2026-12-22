@@ -126,7 +126,7 @@ function reportLink(campaignId: number) {
         </template>
 
         <template #item.name="{ item }">
-          <router-link :to="reportLink(item.campaignId)" class="report-link">{{ item.name }}</router-link>
+          <router-link :to="reportLink(item.campaignId)" class="mp-link">{{ item.name }}</router-link>
         </template>
         <template #item.sent="{ item }">{{ item.sent.toLocaleString() }}</template>
         <template #item.delivered="{ item }">{{ item.delivered.toLocaleString() }}</template>
@@ -145,7 +145,7 @@ function reportLink(campaignId: number) {
             <td v-for="h in visibleHeaders" :key="h.key" :class="{ 'text-end': h.align === 'end' }">
               <template v-if="h.key === 'name'">
                 <span class="occurrence-marker" aria-hidden="true">↳</span>
-                <router-link :to="reportLink(occ.campaignId)" class="report-link">
+                <router-link :to="reportLink(occ.campaignId)" class="mp-link">
                   {{ occurrenceLabel(occ.sentAt) }}
                 </router-link>
               </template>
@@ -167,16 +167,6 @@ function reportLink(campaignId: number) {
 </template>
 
 <style scoped>
-.report-link {
-  color: rgb(var(--v-theme-primary));
-  text-decoration: none;
-}
-
-.report-link:hover,
-.report-link:focus-visible {
-  text-decoration: underline;
-}
-
 .occurrence-row td {
   background: rgb(var(--v-theme-surface));
 }

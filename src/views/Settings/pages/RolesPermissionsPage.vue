@@ -12,6 +12,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import { useRbacStore } from '@/stores/useRbac'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
@@ -323,9 +324,9 @@ function confirmDelete() {
           :items="startFromItems"
         />
       </MpFormGrid>
-      <v-alert type="info" variant="tonal" density="compact" rounded="lg" class="text-body-2">
+      <MpAlert tone="info" live="off">
         You’ll pick permissions on the next screen. Dependencies are applied automatically — granting Edit always includes View.
-      </v-alert>
+      </MpAlert>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="createDrawer = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!newRole.name.trim()" @click="createCustomRole">

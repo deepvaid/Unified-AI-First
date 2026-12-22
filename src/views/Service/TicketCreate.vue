@@ -105,7 +105,7 @@ function addNewContact() {
 </script>
 
 <template>
-  <div class="pa-6">
+  <div>
     <MpPageHeader
       :backTo="links.tickets(accountId)"
       eyebrow="All Tickets"
@@ -118,7 +118,7 @@ function addNewContact() {
       </template>
     </MpPageHeader>
 
-    <v-card flat border rounded="lg" class="mt-4 pa-6" style="max-width: 960px;">
+    <v-card flat border rounded="lg" class="mt-4 mp-card-inset" style="max-width: 960px;">
       <MpFormGrid :cols="2">
         <v-select v-model="form.inboxId" :items="inboxOptions" label="Inbox *"></v-select>
         <v-select v-model="form.contact" :items="contactOptions" label="Contacts *"></v-select>

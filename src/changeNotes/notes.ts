@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'one-date-style',
+    date: '2026-12-22',
+    title: 'Dates read the same, and are right in every time zone',
+    body: 'Dynamic content, transactional email and transactional SMS print dates as “Jul 08, 2026”, like the lists beside them. On Marketing home, viewers in the US saw recent activity a day early; they see the right day now. Archived chatbots show their status as a chip, and a data journey’s name is a link you can open in a new tab.',
+    area: 'Platform',
+    to: { name: 'MarketingHome' },
+  },
+  {
     id: 'narrow-screens',
     date: '2026-12-22',
     title: 'Draft orders and builders fit a phone',

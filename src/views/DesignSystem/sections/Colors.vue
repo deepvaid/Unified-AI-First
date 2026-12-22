@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useTheme } from 'vuetify'
 import tokens from '@/design-tokens/tokens.json'
 
 interface ColorEntry {
   name: string
+  /** As written in tokens.json — an alias such as `{color.neutral.400}` stays visible as the label. */
   value: string
+  /** The literal CSS colour the alias resolves to; what the swatch paints. */
+  paint: string
   token: string
 }
 
@@ -13,6 +17,16 @@ interface ColorGroup {
 }
 
 const colorData = tokens.color as Record<string, Record<string, { $value: string }> | { $description?: string }>
+
+// CSS cannot read the braces of an alias, so follow it through tokens.json to its literal.
+function resolve(value: string, depth = 0): string {
+  const ref = /^\{(.+)\}$/.exec(value)
+  if (!ref || depth > 5) return value
+  let node: unknown = tokens
+  for (const part of (ref[1] ?? '').split('.')) node = (node as Record<string, unknown> | undefined)?.[part]
+  const next = (node as { $value?: string } | undefined)?.$value
+  return next ? resolve(next, depth + 1) : value
+}
 
 function buildGroups(): ColorGroup[] {
   const groups: ColorGroup[] = []
@@ -24,9 +38,11 @@ function buildGroups(): ColorGroup[] {
     for (const [colorKey, colorVal] of Object.entries(groupVal)) {
       if (colorKey === '$description') continue
       if (typeof colorVal === 'object' && '$value' in colorVal) {
+        const value = (colorVal as { $value: string }).$value
         colors.push({
           name: colorKey,
-          value: (colorVal as { $value: string }).$value,
+          value,
+          paint: resolve(value),
           token: `color.${groupKey}.${colorKey}`,
         })
       }
@@ -45,15 +61,41 @@ function buildGroups(): ColorGroup[] {
 
 const groups = buildGroups()
 
-function textColor(hex: string): string {
-  // Return black or white based on luminance
-  const clean = hex.replace('#', '')
-  if (clean.startsWith('rgba') || clean.length < 6) return '#111928'
-  const r = parseInt(clean.slice(0, 2), 16)
-  const g = parseInt(clean.slice(2, 4), 16)
-  const b = parseInt(clean.slice(4, 6), 16)
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return luminance > 0.5 ? '#111928' : '#FFFFFF'
+const theme = useTheme()
+
+function channels(css: string): { rgb: number[]; alpha: number } | null {
+  const fn = /^rgba?\(([^)]+)\)$/.exec(css.trim())
+  if (fn) {
+    const [r = 0, g = 0, b = 0, alpha = 1] = (fn[1] ?? '').split(',').map(Number)
+    return { rgb: [r, g, b], alpha }
+  }
+  const hex = css.replace('#', '')
+  if (hex.length < 6) return null
+  return { rgb: [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)), alpha: 1 }
+}
+
+// True black: with the off-black this used to be, a mid-grey swatch tops out at 4.3-4.5:1 on either ink.
+const DARK_INK = '#000000'
+
+function relativeLuminance([r = 0, g = 0, b = 0]: number[]): number {
+  const linear = (channel: number) => {
+    const v = channel / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+function textColor(css: string): string {
+  // Return whichever of the two inks reads better on the swatch
+  const swatch = channels(css)
+  if (!swatch) return DARK_INK
+  // A translucent swatch shows the card behind it, so judge the label against the composite.
+  const surface = channels(theme.current.value.colors.surface)?.rgb ?? [255, 255, 255]
+  const shown = swatch.rgb.map((c, i) => c * swatch.alpha + (surface[i] ?? 255) * (1 - swatch.alpha))
+  const bg = relativeLuminance(shown) + 0.05
+  const onDark = bg / (relativeLuminance(channels(DARK_INK)?.rgb ?? []) + 0.05)
+  const onWhite = 1.05 / bg
+  return onDark >= onWhite ? DARK_INK : '#FFFFFF'
 }
 </script>
 
@@ -85,11 +127,11 @@ function textColor(hex: string): string {
           <!-- Color swatch -->
           <div
             class="design-kit-swatch"
-            :style="{ background: color.value }"
+            :style="{ background: color.paint }"
           >
             <span
               class="design-kit-mono design-kit-swatch-text"
-              :style="{ color: textColor(color.value) }"
+              :style="{ color: textColor(color.paint) }"
             >
               {{ color.value }}
             </span>
@@ -112,7 +154,7 @@ function textColor(hex: string): string {
 
 <style scoped>
 .design-kit-section-title {
-  font-size: 28px;
+  font-size: var(--mp-fontSize-28);
   font-weight: 700;
   letter-spacing: -0.03em;
   color: rgb(var(--v-theme-on-surface));
@@ -147,7 +189,6 @@ function textColor(hex: string): string {
 .design-kit-swatch-text {
   font-size: 11px;
   font-weight: 500;
-  opacity: 0.95;
 }
 
 .design-kit-card-meta {
