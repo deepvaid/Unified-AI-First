@@ -1134,6 +1134,7 @@ export const mp_component_preview_widgetHeight_lg = `480px`
 export const mp_component_widget_actionSize = `32px`
 export const mp_component_widget_actionGap = `2px`
 export const mp_component_widget_actionInset = `12px`
+export const mp_component_widget_listMinHeight = `160px`
 export const mp_component_chart_height = `320px`
 export const mp_component_pos_touchTarget = `44px`
 export const mp_component_pos_touchTargetLarge = `52px`

@@ -4,6 +4,7 @@
 // with), read back in dates before Apply. Nothing changes on the dashboard until Apply.
 import { computed, ref } from 'vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import DashboardDateField from '@/components/dashboards/DashboardDateField.vue'
 import {
   COMMERCE_COMPARISONS, COMMERCE_GRAINS, COMMERCE_PRESETS, EARLIEST_DAY, LATEST_DAY, commerceWindow, filtersTitle, presetDates, spanText,
   type CommerceFilters, type CommercePreset,
@@ -24,7 +25,7 @@ function choose(preset: CommercePreset) {
   draft.value = { ...draft.value, preset, ...(preset === 'custom' ? {} : presetDates(preset)) }
 }
 
-/** Typing a date makes the range a custom one. */
+/** Picking a date makes the range a custom one. */
 function setDate(field: 'start' | 'end', value: string) {
   draft.value = { ...draft.value, [field]: value, preset: 'custom' }
 }
@@ -64,8 +65,8 @@ function apply() {
       </div>
       <div class="dash-date__body">
         <MpFormGrid :cols="2">
-          <v-text-field :model-value="draft.start" label="Start date" type="date" :min="EARLIEST_DAY" :max="draft.end || LATEST_DAY" @update:model-value="setDate('start', $event)" />
-          <v-text-field :model-value="draft.end" label="End date" type="date" :min="draft.start || EARLIEST_DAY" :max="LATEST_DAY" @update:model-value="setDate('end', $event)" />
+          <DashboardDateField :model-value="draft.start" label="Start date" :min="EARLIEST_DAY" :max="draft.end || LATEST_DAY" @update:model-value="setDate('start', $event)" />
+          <DashboardDateField :model-value="draft.end" label="End date" :min="draft.start || EARLIEST_DAY" :max="LATEST_DAY" @update:model-value="setDate('end', $event)" />
           <v-select v-model="draft.grain" :items="COMMERCE_GRAINS" label="Group by" />
           <v-select v-model="draft.comparison" :items="COMMERCE_COMPARISONS" label="Compare with" />
         </MpFormGrid>

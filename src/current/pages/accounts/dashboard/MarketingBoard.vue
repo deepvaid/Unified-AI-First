@@ -21,6 +21,7 @@ import { cur } from '../../../paths'
 import { listRows } from '../lists/data'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
+import DashScroll from './DashScroll.vue'
 import DashboardFrame from './DashboardFrame.vue'
 import DateRangeField from './DateRangeField.vue'
 import MarketingCalendar from './MarketingCalendar.vue'
@@ -173,22 +174,24 @@ const campaignTable = computed(() => ({
             <div>
               <DateRangeField v-model:from="listsFrom" v-model:to="listsTo" ariaLabel="Recent Updated Lists dates" />
             </div>
-            <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
-              <MpListRow
-                v-for="list in updatedLists"
-                :key="list.id"
-                role="listitem"
-                variant="divided"
-                :title="list.name"
-                :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
-                :to="cur(`/accounts/${accountId}/lists`)"
-              >
-                <template #trailing>
-                  <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
-                </template>
-              </MpListRow>
-            </div>
-            <MpEmptyState v-else title="No data is available" :heading-level="3" />
+            <DashScroll>
+              <div v-if="updatedLists.length" role="list" aria-label="Recently updated lists">
+                <MpListRow
+                  v-for="list in updatedLists"
+                  :key="list.id"
+                  role="listitem"
+                  variant="divided"
+                  :title="list.name"
+                  :subtitle="`Updated ${monD(dateAgo(list.updatedDaysAgo))}`"
+                  :to="cur(`/accounts/${accountId}/lists`)"
+                >
+                  <template #trailing>
+                    <span class="d-inline-flex align-center ga-1 text-body-2"><v-icon icon="mail" size="14" aria-hidden="true" />{{ list.emailSubscribers.toLocaleString('en-US') }}</span>
+                  </template>
+                </MpListRow>
+              </div>
+              <MpEmptyState v-else title="No data is available" :heading-level="3" />
+            </DashScroll>
           </DashCard>
         </v-col>
 
