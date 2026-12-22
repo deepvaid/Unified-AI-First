@@ -23,7 +23,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
 import type { TradeBuyer } from '@/b2b/accounts'
-import { invoiceDate, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
+import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 
@@ -249,9 +249,9 @@ const history = computed(() => {
             <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
-            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + ' · Due ' + invoiceDate(bill.due)">
+            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (bill.voidedOn ? '' : ' · Due ' + invoiceDate(bill.due))">
             <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
-            <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : 'Record payment' }}</v-btn></template>
+            <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : isUnpaid(bill) ? 'Record payment' : 'View invoice' }}</v-btn></template>
           </MpListRow>
           <MpEmptyState v-if="!bills.length" title="No invoices for this location" icon="receipt" />
         </v-card>

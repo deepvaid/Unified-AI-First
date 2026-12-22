@@ -22,6 +22,12 @@ import { useToast } from '@/composables/useToast'
 import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
 import type { OrderKind } from '@/subscriptions/orders'
 import { calendarDay } from '@/utils/displayDate'
+import { inControlCell } from '@/utils/rowClick'
+import { leftToRefund, skippedText, splitByState } from '@/commerce/orderRules'
+import { isUnpaid } from '@/b2b/invoices'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { cancelConsequences } from './cancelOrder'
+import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -90,13 +96,16 @@ const posHeaders = [
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
 
+/** What the order's own page shows: its fulfillment's status, where it has one. */
+const fulfillmentStatusOf = (o: Order): string => store.shownFulfillmentOf(o).status
+
 const headers = [
   { title: 'Order', key: 'orderNumber', sortable: true, width: 110 },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
   { title: 'Customer', key: 'customer.name' },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
-  { title: 'Fulfillment', key: 'fulfillmentStatus', hideBelow: 'md' as const },
+  { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
   { title: 'Status', key: 'status' },
   { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
@@ -115,7 +124,11 @@ const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value :
 
 // Quiet dot+label treatment for secondary statuses (order status keeps the chip)
 const fulfillmentDots: Record<string, string> = {
+  'Delivered': 'var(--pos)',
   'Shipped': 'var(--pos)',
+  'Label Created': 'var(--accent-default)',
+  'Packed': 'var(--accent-default)',
+  'Picked': 'var(--warn)',
   'Ready For Fulfillment': 'var(--accent-default)',
   'Not Ready': 'var(--warn)',
   'Return Requested': 'var(--warn)',
@@ -144,7 +157,7 @@ function matchesTab(o: Order, key: string): boolean {
   switch (key) {
     case 'completed':     return o.status === 'Completed'
     case 'processing':    return o.status === 'Processing'
-    case 'not_fulfilled': return !['Shipped', 'Cancelled'].includes(o.fulfillmentStatus ?? '')
+    case 'not_fulfilled': return !['Shipped', 'Delivered', 'Cancelled'].includes(fulfillmentStatusOf(o))
     case 'sales':         return o.status === 'Completed' && o.paymentStatus === 'Paid'
     case 'returns':       return o.paymentStatus === 'Refunded' || o.paymentStatus === 'Partially Refunded'
     case 'voided':        return o.status === 'Cancelled'
@@ -158,7 +171,7 @@ const filteredOrders = computed(() => {
 
   // Drawer-level filters (aligned to store enum values)
   if (statusFilter.value.length) orders = orders.filter(o => statusFilter.value.includes(o.status))
-  if (filters.value.fulfillment) orders = orders.filter(o => o.fulfillmentStatus === filters.value.fulfillment)
+  if (filters.value.fulfillment) orders = orders.filter(o => fulfillmentStatusOf(o) === filters.value.fulfillment)
   if (filters.value.payment) orders = orders.filter(o => o.paymentStatus === filters.value.payment)
   if (filters.value.channel) orders = orders.filter(o => o.salesChannel === filters.value.channel)
   if (filters.value.orderType) orders = orders.filter(o => orderKind(o.tags) === filters.value.orderType)
@@ -193,8 +206,8 @@ const filters = ref({
 })
 
 const filterOptions = {
-  // Aligned to useCommerce.ts `fulfillmentStatuses`
-  fulfillment: ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved'],
+  // A fulfillment's own steps, and the words of an order without one.
+  fulfillment: ['Not Ready', 'Picked', 'Packed', 'Label Created', 'Ready For Fulfillment', 'Shipped', 'Delivered', 'Return Requested', 'Cancelled', 'Unapproved'],
   // Aligned to useCommerce.ts paymentStatus logic
   payment: ['Paid', 'Partially Refunded', 'Pending', 'Refunded', 'Voided'],
   channel: SALES_CHANNELS,
@@ -237,45 +250,82 @@ function selectAll() {
 }
 
 // ─── Row / bulk actions ───────────────────────────────────────────────────────
+const trade = useTradeAccountsStore()
+const ordersText = (count: number) => `${count} order${count === 1 ? '' : 's'}`
+
+const fulfillDialog = ref(false)
+const fulfillOrder = ref<Order | null>(null)
 function markFulfilled(order: Order) {
-  store.markOrderFulfilled(order.id)
-  notify(`${order.orderNumber} marked fulfilled`)
+  fulfillOrder.value = order
+  fulfillDialog.value = true
+}
+
+/** The selected orders an action applies to; the others are named, with the reason, before and after it. */
+const skippedNote = ref('')
+const skippedNotes = computed(() => (skippedNote.value ? [skippedNote.value] : []))
+function pickSelected(stateOf: (order: Order) => ReturnType<typeof store.cancelStateOf>): Order[] {
+  const ids = new Set(selected.value)
+  const { allowed, skipped } = splitByState(baseOrders.value.filter((o) => ids.has(o.id)), stateOf, (o) => o.orderNumber)
+  skippedNote.value = skippedText(skipped)
+  return allowed
 }
 
 const cancelDialog = ref(false)
-const pendingCancel = ref<Order | null>(null)
-const bulkCancel = ref(false)
+const cancelling = ref<Order[]>([])
 function askCancelRow(order: Order) {
-  pendingCancel.value = order
-  bulkCancel.value = false
+  cancelling.value = [order]
+  skippedNote.value = ''
   cancelDialog.value = true
 }
 function askCancelBulk() {
-  pendingCancel.value = null
-  bulkCancel.value = true
-  cancelDialog.value = true
+  cancelling.value = pickSelected(store.cancelStateOf)
+  if (cancelling.value.length) cancelDialog.value = true
+  else toast.warning(`None of the selected orders can be cancelled. ${skippedNote.value}`)
 }
-const cancelMessage = computed(() =>
-  bulkCancel.value
-    ? `Cancel ${selected.value.length} selected order${selected.value.length === 1 ? '' : 's'}? Customers will be notified and fulfillment will stop. This cannot be undone.`
-    : `Cancel ${pendingCancel.value?.orderNumber ?? ''} for ${pendingCancel.value?.customer.name ?? ''}? The customer will be notified and fulfillment will stop. This cannot be undone.`,
-)
+const cancelMessage = computed(() => {
+  const [first] = cancelling.value
+  return cancelling.value.length === 1 && first
+    ? `Cancel ${first.orderNumber} for ${first.customer.name}? Nothing more is sent for it. This cannot be undone.`
+    : 'Nothing more is sent for them. This cannot be undone.'
+})
+const cancelNotes = computed(() => {
+  const [first] = cancelling.value
+  if (cancelling.value.length === 1 && first) return [...cancelConsequences(first, trade.invoiceFor(first.channelId, first.id)), ...skippedNotes.value]
+  const paid = cancelling.value.filter((o) => !o.pos && leftToRefund(o) > 0).length
+  const billed = cancelling.value.filter((o) => {
+    const invoice = trade.invoiceFor(o.channelId, o.id)
+    return invoice && isUnpaid(invoice)
+  }).length
+  return [
+    ...(paid ? [`Cancelling does not refund the ${paid} paid order${paid === 1 ? ': refund it' : 's: refund each'} from its page.`] : []),
+    ...(billed ? [`${billed} unpaid invoice${billed === 1 ? ' is' : 's are'} voided.`] : []),
+    ...skippedNotes.value,
+  ]
+})
 function confirmCancel() {
-  if (bulkCancel.value) {
-    store.cancelOrders([...selected.value])
-    notify(`${selected.value.length} order${selected.value.length === 1 ? '' : 's'} cancelled`)
-    selected.value = []
-  } else if (pendingCancel.value) {
-    store.cancelOrder(pendingCancel.value.id)
-    notify(`${pendingCancel.value.orderNumber} cancelled`)
-  }
+  const ids = cancelling.value.map((o) => o.id)
+  const done = new Set(store.cancelOrders(ids))
+  selected.value = selected.value.filter((id) => !done.has(id))
+  notify([`${ids.length === 1 ? cancelling.value[0]!.orderNumber : ordersText(done.size)} cancelled.`, skippedNote.value].filter(Boolean).join(' '))
 }
 
 const bulkFulfillDialog = ref(false)
+const fulfilling = ref<Order[]>([])
+function askFulfillBulk() {
+  fulfilling.value = pickSelected(store.fulfillStateOf)
+  if (fulfilling.value.length) bulkFulfillDialog.value = true
+  else toast.warning(`None of the selected orders can be marked fulfilled. ${skippedNote.value}`)
+}
+const fulfillMessage = computed(() => {
+  const unlabelled = fulfilling.value.filter((o) => !store.shownFulfillmentOf(o).tracking).length
+  if (!unlabelled) return 'Each one leaves with the label it has.'
+  const which = unlabelled === fulfilling.value.length ? (unlabelled === 1 ? 'It has' : 'They have') : `${unlabelled} of them ${unlabelled === 1 ? 'has' : 'have'}`
+  return `${which} no tracking number yet, so ${unlabelled === 1 ? 'it gets' : 'each gets'} its country’s usual carrier and a sample number. To enter a real one, mark that order fulfilled from its own menu.`
+})
 function confirmBulkFulfill() {
-  store.markOrdersFulfilled([...selected.value])
-  notify(`${selected.value.length} order${selected.value.length === 1 ? '' : 's'} marked fulfilled`)
-  selected.value = []
+  const done = new Set(store.markOrdersFulfilled(fulfilling.value.map((o) => o.id)))
+  selected.value = selected.value.filter((id) => !done.has(id))
+  notify([`${ordersText(done.size)} marked fulfilled.`, skippedNote.value].filter(Boolean).join(' '))
 }
 
 function printInvoice(order: Order) {
@@ -291,7 +341,7 @@ function exportOrders() {
     { title: 'Email', value: (o) => o.customer.email },
     { title: 'Items', value: 'itemCount' },
     { title: 'Total', value: 'total' },
-    { title: 'Fulfillment Status', value: 'fulfillmentStatus' },
+    { title: 'Fulfillment Status', value: fulfillmentStatusOf },
     { title: 'Payment Status', value: 'paymentStatus' },
     { title: 'Status', value: 'status' },
     { title: 'Sales Channel', value: 'salesChannel' },
@@ -379,7 +429,7 @@ function exportOrders() {
         :items-per-page="15"
         fixed-header
         class="flex-grow-1 orders-table"
-        @click:row="(_e: unknown, { item }: { item: Order }) => goToOrder(item.id)"
+        @click:row="(e: Event, { item }: { item: Order }) => { if (!inControlCell(e)) goToOrder(item.id) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">
@@ -435,8 +485,8 @@ function exportOrders() {
         <!-- Fulfillment — quiet dot + label (order status keeps the chip) -->
         <template v-slot:item.fulfillmentStatus="{ item }">
           <span class="ord-dot-label text-no-wrap">
-            <span class="ord-dot" :style="{ background: fulfillmentDots[item.fulfillmentStatus ?? ''] ?? 'var(--text-disabled)' }" />
-            {{ item.fulfillmentStatus }}
+            <span class="ord-dot" :style="{ background: fulfillmentDots[fulfillmentStatusOf(item)] ?? 'var(--text-disabled)' }" />
+            {{ fulfillmentStatusOf(item) }}
           </span>
         </template>
 
@@ -479,10 +529,10 @@ function exportOrders() {
           <div @click.stop>
             <MpRowActionsMenu ariaLabel="Order actions" :itemLabel="item.orderNumber">
               <MpMenuItem icon="eye" title="View order" @click="goToOrder(item.id)"></MpMenuItem>
-              <MpMenuItem icon="package-check" title="Mark fulfilled" :disabled="item.fulfillmentStatus === 'Shipped' || item.status === 'Cancelled'" @click="markFulfilled(item)"></MpMenuItem>
+              <MpMenuItem icon="package-check" title="Mark fulfilled…" :disabled="!store.fulfillStateOf(item).allowed" @click="markFulfilled(item)"></MpMenuItem>
               <MpMenuItem icon="printer" title="Print invoice" @click="printInvoice(item)"></MpMenuItem>
               <v-divider class="my-1" />
-              <MpMenuItem icon="ban" title="Cancel order" danger :disabled="item.status === 'Cancelled'" @click="askCancelRow(item)"></MpMenuItem>
+              <MpMenuItem icon="ban" title="Cancel order" danger :disabled="!store.cancelStateOf(item).allowed" @click="askCancelRow(item)"></MpMenuItem>
             </MpRowActionsMenu>
           </div>
         </template>
@@ -523,14 +573,14 @@ function exportOrders() {
                     <div class="ord-exp__meta-block">
                       <span class="mp-meta-label">Fulfillment</span>
                       <span class="ord-exp__meta-val">
-                        <span class="ord-dot" :style="{ background: fulfillmentDots[item.fulfillmentStatus ?? ''] ?? 'var(--text-disabled)' }" />
-                        {{ item.fulfillmentStatus }}
+                        <span class="ord-dot" :style="{ background: fulfillmentDots[fulfillmentStatusOf(item)] ?? 'var(--text-disabled)' }" />
+                        {{ fulfillmentStatusOf(item) }}
                       </span>
                     </div>
                   </div>
                   <v-spacer />
                   <div class="d-flex gap-2 flex-shrink-0">
-                    <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="package-check" :disabled="item.fulfillmentStatus === 'Shipped' || item.status === 'Cancelled'" @click="markFulfilled(item)">Mark Fulfilled</v-btn>
+                    <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="package-check" :disabled="!store.fulfillStateOf(item).allowed" @click="markFulfilled(item)">Mark Fulfilled</v-btn>
                     <v-btn variant="flat" color="surface" size="small" class="text-none" prepend-icon="printer" @click="printInvoice(item)">Print Invoice</v-btn>
                     <v-btn variant="text" color="primary" size="small" class="text-none" append-icon="arrow-right" @click="goToOrder(item.id)">Open</v-btn>
                   </div>
@@ -607,16 +657,18 @@ function exportOrders() {
       @clear="selected = []"
       @select-all="selectAll"
     >
-      <v-btn size="small" variant="flat" color="surface" prepend-icon="package-check" class="text-none" rounded="lg" @click="bulkFulfillDialog = true">Mark Fulfilled</v-btn>
+      <v-btn size="small" variant="flat" color="surface" prepend-icon="package-check" class="text-none" rounded="lg" @click="askFulfillBulk">Mark Fulfilled</v-btn>
       <v-btn size="small" variant="flat" color="surface" prepend-icon="ban" class="text-none text-error" rounded="lg" @click="askCancelBulk">Cancel Orders</v-btn>
     </MpFloatingBulkBar>
 
     <!-- Cancel confirmation (row + bulk) -->
     <MpConfirmDialog
       v-model="cancelDialog"
-      title="Cancel order?"
+      :title="cancelling.length === 1 ? 'Cancel this order?' : `Cancel ${cancelling.length} orders?`"
       :message="cancelMessage"
-      confirm-label="Cancel Order"
+      :consequences="cancelNotes"
+      :confirm-label="cancelling.length === 1 ? 'Cancel order' : 'Cancel orders'"
+      :cancel-label="cancelling.length === 1 ? 'Keep order' : 'Keep orders'"
       danger
       @confirm="confirmCancel"
     />
@@ -624,11 +676,15 @@ function exportOrders() {
     <!-- Bulk fulfill confirmation -->
     <MpConfirmDialog
       v-model="bulkFulfillDialog"
-      title="Mark orders fulfilled?"
-      :message="`Mark ${selected.length} selected order${selected.length === 1 ? '' : 's'} as fulfilled? Tracking numbers will be generated where missing.`"
+      :title="`Mark ${ordersText(fulfilling.length)} fulfilled?`"
+      :message="fulfillMessage"
+      :consequences="skippedNotes"
       confirm-label="Mark Fulfilled"
       @confirm="confirmBulkFulfill"
     />
+
+    <!-- One order: which carrier took it, and its tracking number -->
+    <MarkFulfilledDialog v-model="fulfillDialog" :order="fulfillOrder" />
   </div>
 </template>
 
