@@ -5,6 +5,7 @@ import { useServiceLinks } from '@/composables/useServiceLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpTagChip from '@/components/MpTagChip.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import {
   useTicketsStore,
   TICKET_CHANNELS,
@@ -18,6 +19,7 @@ import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { formatOrderDate, money, productsLabel } from '@/service/orderSummary'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const store = useTicketsStore()
 const settings = useServiceSettingsStore()
@@ -73,6 +75,13 @@ const canCreate = computed(() =>
   !!form.inboxId && !!form.contact && !!form.subject.trim() && !!form.description.trim(),
 )
 
+const formState = () => JSON.stringify([form, attachments.value])
+const blankForm = formState()
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => formState() !== blankForm), {
+    title: 'Discard this ticket?', message: 'The ticket has not been created. Leaving now discards what you entered.', beforeUnload: true,
+  })
+
 function cancel() {
   router.push(links.tickets(accountId.value))
 }
@@ -96,6 +105,7 @@ function create() {
   const order = contactOrders.value.find(o => o.id === form.orderId)
   if (order) store.linkOrder(id, order)
   toast.success(`Ticket #${id} created`)
+  allowNextLeave()
   router.push(links.tickets(accountId.value, { selected: String(id) }))
 }
 
@@ -117,6 +127,14 @@ function addNewContact() {
         </v-btn>
       </template>
     </MpPageHeader>
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
 
     <v-card flat border rounded="lg" class="mt-4 mp-card-inset" style="max-width: 960px;">
       <MpFormGrid :cols="2">
