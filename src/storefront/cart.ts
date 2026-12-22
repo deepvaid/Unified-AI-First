@@ -24,6 +24,13 @@ export interface CartLine {
 /** The most of one line a cart holds. */
 export const MAX_QTY = 99
 
+/** A quantity as the cart keeps it: a whole number from 1 to MAX_QTY. 2.5 is 2; a blank or anything that is not a number is `fallback`. */
+export function wholeQty(raw: unknown, fallback = 1): number {
+  const n = Number(raw)
+  if (raw === null || raw === '' || !Number.isFinite(n)) return fallback
+  return Math.min(MAX_QTY, Math.max(1, Math.floor(n)))
+}
+
 /**
  * What tells two lines apart: `productId[/variantId][:planId]`. Two sizes of a
  * shirt are separate lines. So are the same product bought once and on a plan, or
@@ -42,7 +49,7 @@ export function lineKey(line: Pick<CartLine, 'productId' | 'variantId' | 'plan'>
  */
 export function addLine(lines: CartLine[], added: CartLine): CartLine[] {
   const key = lineKey(added)
-  const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(added.qty)))
+  const qty = wholeQty(added.qty)
   if (!lines.some((l) => lineKey(l) === key)) return [...lines, { ...added, qty }]
   return lines.map((l) => {
     if (lineKey(l) !== key) return l

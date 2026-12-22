@@ -137,6 +137,12 @@ function setQty(line: CartLine, value: number): void {
   if (Number.isFinite(value)) cart.setQty(channelId.value, lineKey(line), value)
 }
 
+/** A typed quantity. A blank box goes back to what the line holds (`Number('')` is 0, which took the line out), and the box shows what was kept. */
+function typedQty(line: CartLine, box: HTMLInputElement): void {
+  if (box.value.trim()) setQty(line, Number(box.value))
+  box.value = String(line.qty)
+}
+
 function checkout(express?: string): void {
   void router.push({ path: storefront.link('/checkout'), query: express ? { express } : {} })
 }
@@ -196,7 +202,7 @@ function checkout(express?: string): void {
                 min="1"
                 :max="MAX_QTY"
                 aria-label="Quantity"
-                @change="setQty(line, Number(($event.target as HTMLInputElement).value))"
+                @change="typedQty(line, $event.target as HTMLInputElement)"
               >
               <button type="button" :aria-label="`Increase quantity of ${nameOf(line)}`" :disabled="line.qty >= MAX_QTY" @click="setQty(line, line.qty + 1)">
                 <v-icon size="14">plus</v-icon>

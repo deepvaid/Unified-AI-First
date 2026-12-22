@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MAX_QTY, addLine, boughtOnce, lineKey, lineProduct, pruneLines, repriceLines } from '../../src/storefront/cart.ts'
+import { MAX_QTY, addLine, boughtOnce, lineKey, lineProduct, pruneLines, repriceLines, wholeQty } from '../../src/storefront/cart.ts'
 import type { CartLine } from '../../src/storefront/cart.ts'
 import { VITAHEAL_PLANS } from '../../src/storefront/vitahealDemo.ts'
 import { linePlan } from '../../src/subscriptions/plans.ts'
@@ -11,6 +11,11 @@ const onPlan = (plan: CartLine['plan'], price: string, qty = 1): CartLine => ({ 
 
 test('a cart saved before plans existed still reads: a line without a plan is bought once', () => {
   assert.equal(lineKey(once), '2005')
+})
+
+test('a quantity is a whole number from 1 to 99, and a blank or a word falls back', () => {
+  assert.deepEqual([2.5, 3.7, 0, -4, 500, '6'].map((n) => wholeQty(n)), [2, 3, 1, 1, MAX_QTY, 6])
+  assert.deepEqual(['', 'abc', null, undefined, NaN].map((n) => wholeQty(n, 4)), [4, 4, 4, 4, 4])
 })
 
 test('the same product bought once and on each plan are separate lines', () => {
