@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
@@ -50,6 +51,12 @@ const dirty = computed(() => {
 })
 
 const canSave = computed(() => Boolean(role.value && !role.value.system && dirty.value && localName.value.trim()))
+
+// Sidebar links and the header Back used to drop unsaved role edits without a word.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
+  title: 'Discard your role changes?',
+  message: 'Your changes to this role haven\'t been saved. Leaving now discards them.',
+})
 
 /** Products the matrix should render: full catalog for global roles, product + any cross-product grants otherwise. */
 function matrixProducts(permissionIds: string[]): ProductKey[] {
@@ -261,6 +268,15 @@ function statusLabel(status: string): string {
         confirm-label="Delete"
         danger
         @confirm="confirmDelete"
+      />
+
+      <MpConfirmDialog
+        v-model="confirmLeave"
+        danger
+        :title="leaveTitle"
+        :message="leaveMessage"
+        :confirm-label="leaveConfirmLabel"
+        @confirm="discardAndLeave"
       />
     </template>
   </div>

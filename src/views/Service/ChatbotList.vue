@@ -21,6 +21,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
 const route = useRoute()
 const links = useChatbotLinks()
@@ -93,6 +94,7 @@ function doArchive() { if (archiveTarget.value) cb.archive(archiveTarget.value.i
 // Create dialog
 const createOpen = ref(false)
 const form = ref({ store: '', storeUrl: '' })
+const { dirty: createDirty, confirmDiscard, requestClose: requestCreateClose, discard: discardCreate } = useDrawerGuard(createOpen, () => form.value)
 const canCreate = computed(() => form.value.store.trim() !== '')
 function openCreate() { form.value = { store: '', storeUrl: '' }; createOpen.value = true }
 function doCreate() {
@@ -266,17 +268,26 @@ function doCreate() {
       @confirm="doArchive"
     />
 
-    <MpDrawerWrapper v-model="createOpen" title="Create new chatbot" size="sm">
+    <MpDrawerWrapper v-model="createOpen" title="Create new chatbot" size="sm" :guarded="createDirty" @close="requestCreateClose">
       <div class="text-body-2 text-medium-emphasis">Each chatbot powers one store. Add the store details to get started.</div>
       <MpFormGrid>
         <v-text-field v-model="form.store" label="Store name *" placeholder="e.g. Johny Style Store" autofocus />
         <v-text-field v-model="form.storeUrl" label="Store URL" placeholder="https://mystore.com" prepend-inner-icon="link" />
       </MpFormGrid>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="createOpen = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestCreateClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" :disabled="!canCreate" @click="doCreate">Create &amp; customize</v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard this chatbot?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discardCreate"
+    />
   </div>
 </template>
 

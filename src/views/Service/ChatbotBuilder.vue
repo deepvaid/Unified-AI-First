@@ -25,6 +25,7 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import ChatbotSiteCrawl from '@/components/chatbot/ChatbotSiteCrawl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
 const route = useRoute()
 const links = useChatbotLinks()
@@ -142,6 +143,12 @@ const {
   message: 'You have unsaved changes. Leaving now will discard them.',
 })
 
+// Edits reach the store as they are typed, so discarding them puts back what was there at load or the last publish.
+function discardChanges() {
+  if (chatbot.value && savedSnapshot.value) chatbot.value.config = JSON.parse(savedSnapshot.value)
+  discardAndLeave()
+}
+
 onMounted(() => {
   if (!chatbot.value) {
     router.replace(links.list(accountId.value))
@@ -227,6 +234,7 @@ const kbQuestions = [
 const emptyAnswers = (): Record<string, string> =>
   Object.fromEntries(kbQuestions.map(q => [q.key, '']))
 const kbAnswers = ref<Record<string, string>>(emptyAnswers())
+const { dirty: kbDirty, confirmDiscard: confirmKbDiscard, requestClose: requestKbClose, discard: discardKb } = useDrawerGuard(kbDrawer, () => kbAnswers.value)
 const kbAnsweredCount = computed(() => Object.values(kbAnswers.value).filter(v => v.trim()).length)
 
 function submitQuestionnaire() {
@@ -753,6 +761,8 @@ function restartPreview() {
                 v-model="kbDrawer"
                 title="Knowledge base questionnaire"
                 subtitle="Answer what you can — we'll turn it into a knowledge source. You can update it later."
+                :guarded="kbDirty"
+                @close="requestKbClose"
               >
                 <MpFormGrid>
                   <v-textarea
@@ -767,7 +777,7 @@ function restartPreview() {
                 </MpFormGrid>
                 <template #footer>
                   <span class="text-caption text-medium-emphasis me-auto">{{ kbAnsweredCount }} of {{ kbQuestions.length }} answered</span>
-                  <v-btn variant="text" class="text-none" @click="kbDrawer = false">Cancel</v-btn>
+                  <v-btn variant="text" class="text-none" @click="requestKbClose">Cancel</v-btn>
                   <v-btn
                     color="primary"
                     variant="flat"
@@ -778,6 +788,15 @@ function restartPreview() {
                   >Create knowledge base</v-btn>
                 </template>
               </MpDrawerWrapper>
+
+              <MpConfirmDialog
+                v-model="confirmKbDiscard"
+                danger
+                title="Discard your answers?"
+                message="You have unsaved answers. Closing now will discard them."
+                confirm-label="Discard answers"
+                @confirm="discardKb"
+              />
             </template>
 
             <!-- PRE-CHAT FORM -->
@@ -990,7 +1009,7 @@ function restartPreview() {
         :title="leaveTitle"
         :message="leaveMessage"
         :confirm-label="leaveConfirmLabel"
-        @confirm="discardAndLeave"
+        @confirm="discardChanges"
       />
   </MpBuilderShell>
 </template>

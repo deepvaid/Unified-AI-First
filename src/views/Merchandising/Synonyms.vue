@@ -11,6 +11,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import {
   useMerchandisingStore,
   SYNONYM_TYPE_LABELS,
@@ -90,6 +91,10 @@ const editQueries = ref<string[]>([])
 const editQueryInput = ref('')
 const editLeadsTo = ref<string[]>([])
 const editLeadsToInput = ref('')
+const { dirty: editDirty, confirmDiscard, requestClose: requestEditClose, discard: discardEdit } = useDrawerGuard(
+  editDrawer,
+  () => [editType.value, editQueries.value, editLeadsTo.value, editQueryInput.value, editLeadsToInput.value],
+)
 
 function openEdit(item: Synonym) {
   editTarget.value = item
@@ -366,7 +371,7 @@ function doDelete() {
     </MpFloatingBulkBar>
 
     <!-- Edit synonym drawer -->
-    <MpDrawerWrapper v-model="editDrawer" :title="editTarget ? 'Edit synonym' : 'Add synonym'" :subtitle="editTarget ? 'Update this synonym mapping' : 'Words shoppers type, and the words your products use'">
+    <MpDrawerWrapper v-model="editDrawer" :title="editTarget ? 'Edit synonym' : 'Add synonym'" :subtitle="editTarget ? 'Update this synonym mapping' : 'Words shoppers type, and the words your products use'" :guarded="editDirty" @close="requestEditClose">
       <MpFormGrid>
         <v-select
           v-model="editType"
@@ -426,7 +431,7 @@ function doDelete() {
       </MpFormGrid>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="editDrawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestEditClose">Cancel</v-btn>
         <v-btn
           color="primary"
           variant="flat"
@@ -438,6 +443,15 @@ function doDelete() {
         </v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard synonym changes?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discardEdit"
+    />
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

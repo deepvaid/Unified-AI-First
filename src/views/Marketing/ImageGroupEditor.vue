@@ -9,6 +9,8 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 
 // UAT parity: /accounts/:id/image_groups/new and /:id/edit — "Edit Group":
 // a Default Image card, optional timed slots (the ➕ between cards), and the
@@ -40,6 +42,15 @@ const slots = ref<ImageGroupSlot[]>(
 )
 
 const notFound = computed(() => editingId.value !== null && !existing.value)
+
+// Cancel, the header Back and the sidebar used to drop a half-built group without a word.
+const formState = () => JSON.stringify({ n: name.value, f: folderId.value, s: slots.value })
+const savedState = ref(formState())
+const dirty = computed(() => formState() !== savedState.value)
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
+  title: 'Discard this image group?',
+  message: 'Your changes haven\'t been saved. Leaving now discards them.',
+})
 
 const groupFolders = computed(() => foldersStore.foldersByScope('image_groups'))
 
@@ -108,6 +119,7 @@ function save() {
     store.addImageGroup(payload)
     toast.success('Image group created')
   }
+  allowNextLeave()
   cancel()
 }
 </script>
@@ -231,6 +243,15 @@ function save() {
           </button>
         </div>
       </MpDialog>
+
+      <MpConfirmDialog
+        v-model="confirmLeave"
+        danger
+        :title="leaveTitle"
+        :message="leaveMessage"
+        :confirm-label="leaveConfirmLabel"
+        @confirm="discardAndLeave"
+      />
     </template>
 
     <MpEmptyState

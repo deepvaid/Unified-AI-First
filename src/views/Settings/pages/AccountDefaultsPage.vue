@@ -31,8 +31,15 @@ function copyId() {
   }
 }
 
-function save() { toast.success('Account details saved') }
-function discard() {}
+// Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
+let savedCompany = { ...company.value }
+function save() {
+  savedCompany = { ...company.value }
+  toast.success('Account details saved')
+}
+function discard() {
+  company.value = { ...savedCompany }
+}
 </script>
 
 <template>

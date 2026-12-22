@@ -8,6 +8,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type MerchPromoScope, type PromoCard } from '@/stores/useMerchandising'
 import { blankPromoItem, promoCardItems, promoFormError, type PromoCardItem } from '@/merchandising/promoCards'
 
@@ -38,6 +39,7 @@ const drawer = ref(false)
 const editingId = ref<string | null>(null)
 const form = ref<{ title: string; terms: string[]; cards: PromoCardItem[] }>({ title: '', terms: [], cards: [] })
 const formError = computed(() => promoFormError(form.value))
+const { dirty: drawerDirty, confirmDiscard, requestClose, discard } = useDrawerGuard(drawer, () => form.value)
 
 let itemSeq = 0
 const newItem = (position: number) => blankPromoItem(`item${Date.now()}-${++itemSeq}`, position)
@@ -185,6 +187,8 @@ defineExpose({ create: openCreate })
       :title="editingId ? 'Edit promo card' : 'Create promo card'"
       :subtitle="`Shown in ${scopeLabel.toLowerCase()}`"
       size="lg"
+      :guarded="drawerDirty"
+      @close="requestClose"
     >
       <MpFormSection title="Campaign" />
       <MpFormGrid>
@@ -268,10 +272,19 @@ defineExpose({ create: openCreate })
         <span v-if="formError" class="text-caption text-medium-emphasis">{{ formError }}</span>
       </template>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!!formError" @click="save">Save</v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard this promo card?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discard"
+    />
 
     <MpConfirmDialog
       v-model="confirmDelete"

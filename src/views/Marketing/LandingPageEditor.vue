@@ -263,6 +263,17 @@ const urlPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9]
 const urlValid = computed(() => urlPattern.test(pageUrl.value.trim()))
 const canPublish = computed(() => urlValid.value && pageUrl.value.trim().length > 0)
 
+// The page saves itself, and these fields write straight onto it, so Cancel puts back what the drawer opened with.
+let settingsAtOpen = { url: '', seo: { ...seo.value } }
+watch(settingsOpen, (open) => {
+  if (open) settingsAtOpen = { url: pageUrl.value, seo: { ...seo.value } }
+})
+function cancelSettings() {
+  pageUrl.value = settingsAtOpen.url
+  seo.value = { ...settingsAtOpen.seo }
+  settingsOpen.value = false
+}
+
 const confirmPublishOpen = ref(false)
 const confirmUnpublishOpen = ref(false)
 function requestPublishToggle() {
@@ -501,7 +512,7 @@ function saveAndClose() {
           </MpFormGrid>
         </MpFormSection>
         <template #footer>
-          <v-btn variant="text" class="text-none" @click="settingsOpen = false">Cancel</v-btn>
+          <v-btn variant="text" class="text-none" @click="cancelSettings">Cancel</v-btn>
           <v-btn color="primary" variant="flat" class="text-none" @click="settingsOpen = false">Done</v-btn>
         </template>
       </MpDrawerWrapper>

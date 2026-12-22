@@ -13,6 +13,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   useMerchandisingStore,
   applyRuleToProducts,
@@ -46,6 +47,10 @@ const draft = ref({
 const savedSnapshot = ref(JSON.stringify(draft.value))
 const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && draft.value.name.trim().length > 0 && draft.value.collectionIds.length > 0)
+
+// Sidebar links and the header Back used to drop unsaved rule edits without a word.
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { title: 'Discard this rule?', message: 'Your rule changes are not saved. Leaving now discards them.' })
 
 const collectionOptions = computed(() => store.collectionList.map((c) => ({ title: c.name, value: c.id })))
 
@@ -172,6 +177,7 @@ function save() {
 }
 
 function performDelete() {
+  allowNextLeave()
   if (sourceRule.value) store.deleteMerchRule(sourceRule.value.id)
   confirmDelete.value = false
   router.push(listRoute.value)
@@ -429,6 +435,15 @@ function performDelete() {
       danger
       @update:model-value="confirmDelete = false"
       @confirm="performDelete"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
 
   </div>

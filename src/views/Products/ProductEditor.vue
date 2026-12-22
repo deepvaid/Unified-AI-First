@@ -15,6 +15,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDisplay } from 'vuetify'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
 import ProductMediaField from '@/components/products/ProductMediaField.vue'
@@ -378,11 +379,16 @@ const dirty = computed(() => JSON.stringify(form.value) !== snapshot.value)
 const valid = computed(() => form.value.name.trim().length > 0)
 
 const saving = ref(false)
-const cancelGuard = ref(false)
+// One guard for the Cancel button and for every other way out — sidebar links and the header Back used to drop
+// unsaved edits without a word while only Cancel asked. `snapshot` is empty until a record has loaded, so an
+// unknown id redirecting away is not mistaken for unsaved work.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(
+  computed(() => snapshot.value !== '' && dirty.value),
+  { title: 'Discard your changes?', message: 'This product has unsaved edits. Leaving now discards them.' },
+)
 
 function requestCancel() {
-  if (dirty.value) cancelGuard.value = true
-  else router.push(listRoute.value)
+  router.push(listRoute.value)
 }
 
 async function save() {
@@ -876,12 +882,12 @@ function openVariantsWizard() {
     </v-row>
 
     <MpConfirmDialog
-      v-model="cancelGuard"
-      title="Discard your changes?"
-      message="This product has unsaved edits. Leaving now discards them."
-      confirm-label="Discard changes"
+      v-model="confirmLeave"
       danger
-      @confirm="router.push(listRoute)"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
   </div>
 </template>
