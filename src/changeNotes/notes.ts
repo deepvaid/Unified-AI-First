@@ -23,6 +23,13 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-cards-fill',
+    date: '2026-12-22',
+    title: 'Charts on the current app’s dashboards fill their card',
+    body: 'At /current, a chart beside a taller card kept its own height and left a blank band under it (Sales Breakdown, Email Volume, Net Revenue, Avg Order Value). It now takes the height its card has. On the Service dashboard, the four ticket tiles line up: each has its date range beside the number.',
+    area: 'Platform',
+  },
+  {
     id: 'business-accounts',
     date: '2026-12-22',
     title: 'Trade accounts are now Business accounts',
