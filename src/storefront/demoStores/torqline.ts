@@ -1,5 +1,5 @@
 // The Torqline Auto Parts (demo) store as a blueprint: an auto parts store in US
-// dollars, with vehicle fitment, part numbers, specifications, trade accounts for
+// dollars, with vehicle fitment, part numbers, specifications, business accounts for
 // repair shops and fleets, and no subscriptions.
 // Its data is in src/storefront/torqlineDemo.ts, built from the install context, so on
 // its home channel it has ids 4001-4021 and installed in another store it has that
@@ -78,7 +78,7 @@ export const TORQLINE_BLUEPRINT: DemoStoreBlueprint = {
         priceLists: [{
           id: ctx.ids.product(1),
           title: 'Wholesale pricing',
-          description: `What approved trade accounts pay: ${TORQLINE_TRADE_DISCOUNT_PCT}% less than the store price.`,
+          description: `What approved business accounts pay: ${TORQLINE_TRADE_DISCOUNT_PCT}% less than the store price.`,
           salesChannel: ctx.channelName,
           channelId: ctx.channelId,
           audienceAttribute: 'Customer Group',

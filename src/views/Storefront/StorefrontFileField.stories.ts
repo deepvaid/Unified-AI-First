@@ -12,9 +12,8 @@ const meta = {
       description: {
         component: `
 ### Overview
-A file to attach, in a store's own controls: the documents a trade account application asks for
-(\`/trade/apply\`), and a new one sent with a reply to the store's question
-(\`StorefrontTradeStatus\`). Shown on Vitaheal's theme.
+A file to attach, in a store's own controls: the documents a business account application asks for
+(\`/trade/apply\`). Shown on Vitaheal's theme.
 
 ### Behaviour
 - Until a file is chosen it is the browser's own file input, so the keyboard, a screen reader and

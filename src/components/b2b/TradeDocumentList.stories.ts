@@ -15,7 +15,7 @@ const meta = {
       description: {
         component: `
 ### Overview
-The documents a business sent with its **trade account application** (a resale or tax-exemption
+The documents a business sent with its **business account application** (a resale or tax-exemption
 certificate, a business licence), on the application's page and on the company's page. Each row is an
 \`MpListRow\`: what the document is, then the file's name, type, size and when it was sent.
 

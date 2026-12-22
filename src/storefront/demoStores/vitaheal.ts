@@ -88,7 +88,7 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
       priceLists: [{
         id: ctx.ids.product(1),
         title: 'Wholesale pricing',
-        description: `What approved trade accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
+        description: `What approved business accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
         salesChannel: ctx.channelName,
         channelId: ctx.channelId,
         audienceAttribute: 'Customer Group',

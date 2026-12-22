@@ -44,7 +44,7 @@ to a part, and the store follows at once.
 | 15 | Admin, Merchandising | Open **Merchandising** for the store: **Synonyms**, **Redirects**, **Pinning**. | "The rules behind search: 'disc' finds the rotors, 'returns' opens the refund policy, and an oil change search leads with oil and filters." |
 | 16 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Northfold**, read the list, press **Apply theme**. Press **Show store** in the message. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store. Apply Northfold and this store sells clothing, with sizes and a size guide; orders stay. Restore puts everything back for the next demo: Torqline's look, the battery's fitment, the campaign, the rules. The shopper's vehicle is forgotten too." |
 
-## Trade accounts (B2B)
+## Business accounts (B2B)
 
 The store also sells to repair shops and fleets. The quickest way to show it is the guided tour: open
 `/?tour=b2b` (add `&name=Sam` for a personal link), give a name, and follow the card through seven
@@ -52,14 +52,14 @@ steps. By hand, the same story:
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| T1 | Store, footer | Press **Trade accounts**. | "A business applies here: who they are, their tax ID, where to ship." |
-| T2 | Admin, Commerce › B2B › Trade Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
+| T1 | Store, footer | Press **Business accounts**. | "A business applies here: who they are, their tax ID, where to ship." |
+| T2 | Admin, Commerce › B2B › Business Applications | Open **Vargas Auto Repair** and press **Approve**. | "Approving puts them in the Wholesale group. Its price list gives 25% off on this store." |
 | T3 | Store, account | Sign in as `nina.kowalski@example.com` (any six digits as the code), an approved account. | "Every page now shows the trade price beside the usual one." |
 | T4 | Store, **Quick order** | Type `tq brk` in the field, then quantities. | "A whole order on one page, found by part number. Trade orders start at $300." |
 | T5 | Store, checkout | Under Delivery press **Change**, type `gahanna` and pick an address. Type a PO number, choose **Bank transfer**, place the order. | "Northside keeps 240 delivery addresses: its shops and the fleets it ships to. One card and a search, not a page of them. The invoice still goes to their own billing address." |
 | T6 | Admin, Commerce › Orders | Open the new order. | "It arrives tagged Wholesale with the PO number, beside every other channel's orders." |
 
-Seeded: two applications waiting (a repair shop, a fleet), one asked a question, one approved
+Seeded: three applications waiting (a repair shop, a fleet, a mobile mechanic), one approved
 (Northside Tire & Brake), one rejected. Northside also has an address book of 240 delivery
 addresses (three at a depot in Mexico, which the store doesn't deliver to) and three billing
 addresses (one in Mexico, which it doesn't bill). **Restore original store** puts all of it back,
@@ -110,22 +110,23 @@ These are not part of this demo. If asked, say so.
 ## Company accounts and invoices
 
 Open [the screen walkthrough](https://future.maropost.com/b2b-demo.html) to present without changing data.
-For the [24-step live tour](https://future.maropost.com/accounts/2000290/companies/co-ta-4004?tour=company), use a fresh private window. The tour switches between the merchant, Nina and the buyer in one tab. Save the changes on each screen before choosing Next. If you skip adding Sam, the tour uses Luis. If you skip checkout, it can use a Westerville sample invoice.
+Its slides are in `public/b2b-demo.html`; after changing a B2B screen run `npx vite build` and `npm run b2b:shots` to take its pictures again.
+For the [23-step live tour](https://future.maropost.com/accounts/2000290/companies/co-ta-4004?tour=company), use a fresh private window. The tour switches between the merchant, Nina and the buyer in one tab. Save the changes on each screen before choosing Next. If you skip adding Sam, the tour uses Luis. If you skip checkout, it can use a Westerville sample invoice.
 
 ### Application review
 
 1. Start as Nina. Submit without accepting the terms, correct the highlighted field and send again. Enter six digits and choose **Verify and submit**. The demo creates TA-4004 in this tab only.
-2. Show **In review**. In **Commerce → B2B → Trade Applications**, point out the badge, age, store filter and status tabs. Select two rows to show bulk actions, then clear the selection.
-3. Open TA-4004. Choose **Request info** and ask which shops will order. As Nina, respond with Dublin and Westerville. Find the same application back in Pending.
-4. Read the answer, select **Approve**, create Northside with Wholesale pricing and confirm. Nina is the company admin.
-5. Use Greg’s separate TA-4005 for **Reject**. Leave the reason private. Greg sees the shared message and next eligible application date. The review replay ends here. The next steps use the established company and save real changes in the demo browser.
+2. Show **In review**. In **Commerce → B2B → Business Applications**, point out the badge, age, store filter and status tabs. Select two rows to show bulk actions, then clear the selection.
+3. Open TA-4004. Read Nina’s details and open the resale certificate.
+4. Select **Approve**, create Northside with Wholesale pricing and confirm. Nina is the company admin. In the product she gets an email with the decision; the demo sends none.
+5. Use Greg’s separate TA-4005 for **Reject**. Add an internal note and leave the reason private. Greg sees that he was not approved, and can apply again. The review replay ends here. The next steps use the established company and save real changes in the demo browser.
 
 ### Ordering on credit
 
 For a manual demo, use separate tabs for the merchant, Nina and Sam in the same browser. Demo sign-in accepts any six digits.
 
 1. Open **Commerce → B2B → Companies → Northside Tire & Brake**. Show the two shops and the parent’s $10,000 limit. The $960 overdue invoice leaves $9,040 available. Record the full amount and show $10,000 available again.
-2. Open **Add sub-company** to show the editable tax ID. A new shop starts with the parent’s group and Net 30. Set its own credit limit before buying on account.
+2. Open **Add sub-company** to show the editable tax ID. A new sub-company starts with the parent’s group and Net 30. Set its own credit limit before buying on account.
 3. On Torqline, sign in as **nina.kowalski@example.com**. Open **Your account → Company**, choose **Add user** and give Sam Patel, **sam.patel@example.com**, access at Northside Dublin.
 4. Sign in as Sam in the third tab. In Quick order add ten front ceramic brake pads. Point out the sticky total and **Add to cart** while scrolling. At $48.74 each, the $487.40 order clears the $300 minimum. Enter **DUB-1048** and select **Pay on account (Net 30)**. To show a shortfall, first lower Dublin’s limit to $400 in the merchant tab, then restore it to $5,000.
 5. Nina can find the order by PO under **Company orders**. The merchant can open it from **B2B → Invoices** and record payment. Dublin’s available credit returns to $5,000. Nina can remove Sam and still see the order.

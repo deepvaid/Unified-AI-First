@@ -136,7 +136,7 @@ export function applySummary(store: StoreFacts, theme: ThemeFacts): string[] {
   if (!store.blank && store.sizeCharts && !theme.sizeCharts) lines.push('This store’s size charts are removed.')
   lines.push(`The chatbot answers as ${ASSISTANT_KINDS[theme.assistant]}.`)
   if (theme.currency !== store.currency) lines.push(`Prices change to ${currencyName(theme.currency)}.`)
-  // Trade applications stay with the store, so a store with no approved buyer has no one who can order.
+  // Business applications stay with the store, so a store with no approved buyer has no one who can order.
   if (theme.tradeOnly && !store.tradeOnly) {
     lines.push('Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.')
     if (!store.tradeBuyers) lines.push('This store has no approved trade buyer yet, so no one can order until it approves an application.')

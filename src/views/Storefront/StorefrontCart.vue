@@ -162,7 +162,7 @@ function checkout(express?: string): void {
     </p>
     <p v-if="pricesShown && planOnly.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
-      <span>{{ planOnly.join(', ') }} {{ planOnly.length === 1 ? 'is' : 'are' }} sold on a subscription only, so {{ planOnly.length === 1 ? 'it' : 'they' }} can’t be bought with a trade account; we took {{ planOnly.length === 1 ? 'it' : 'them' }} out of your cart.</span>
+      <span>{{ planOnly.join(', ') }} {{ planOnly.length === 1 ? 'is' : 'are' }} sold on a subscription only, so {{ planOnly.length === 1 ? 'it' : 'they' }} can’t be bought with a business account; we took {{ planOnly.length === 1 ? 'it' : 'them' }} out of your cart.</span>
     </p>
 
     <div v-if="pricesShown && !lines.length" class="sf-cart__empty">

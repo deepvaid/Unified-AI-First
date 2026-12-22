@@ -2,7 +2,7 @@
  * A candy wholesaler's answers (the confectionery profile): what a product's label says
  * about its allergens, ingredients, dietary needs, nutrition, case pack and shelf life,
  * read from its own specification rows; the store's minimum trade order and how to open
- * a trade account, from the store's trade settings (`AssistantContext.trade`); and, on a
+ * a business account, from the store's trade settings (`AssistantContext.trade`); and, on a
  * store that shows prices to approved trade buyers only, that prices are theirs alone.
  * Every allergen answer ends by sending the shopper to the label on the case. Nothing here
  * names a price: a question about one is left to the rest of the assistant while the
@@ -24,8 +24,8 @@ export interface CandyTurn {
 // ── What a message asks ──────────────────────────────────────────────────────
 
 const MINIMUM = /\b(minimum|min\.? order|smallest order|order minimum|least (i|we|you) (can|must|need to|have to) (order|spend|buy)|how much (do|must|should) (i|we) (need to |have to )?(order|spend|buy))\b/
-const TRADE_ACCOUNT = /\b(trade accounts?|wholesale accounts?|open (an|a) account|apply\w*|applications?|become a (stockist|retailer|reseller|customer)|stock your (candy|products)|buy wholesale|set up an account)\b/
-/** Within a question about a trade account: where an application stands. */
+const TRADE_ACCOUNT = /\b(business accounts?|trade accounts?|wholesale accounts?|open (an|a) account|apply\w*|applications?|become a (stockist|retailer|reseller|customer)|stock your (candy|products)|buy wholesale|set up an account)\b/
+/** Within a question about a business account: where an application stands. */
 const STATUS = /\b(status|approved|heard back|hear back|waiting|pending|decision|still open)\b/
 const PRICE = /\b(prices?|pricing|cost\w*|how much (is|are|does|do|for)|price list|cheap\w*|expensive)\b/
 
@@ -208,7 +208,7 @@ const ENTRY_WORDS: Partial<Record<Fact, string>> = {
 
 /**
  * What a candy wholesaler's assistant says to a message, or null when it is not about
- * the minimum order, a trade account, a hidden price or what a product's label says
+ * the minimum order, a business account, a hidden price or what a product's label says
  * (and a dietary need without a product is a request for suggestions, left to the rest).
  */
 export function candyAnswer(message: string, ctx: AssistantContext, state: AssistantState, knowledge: ConfectioneryKnowledge): CandyTurn | null {
@@ -221,12 +221,12 @@ export function candyAnswer(message: string, ctx: AssistantContext, state: Assis
 
   if (trade && TRADE_ACCOUNT.test(text)) {
     const reply: AssistantReply = trade.approved
-      ? { kind: 'text', topic: 'Trade accounts', text: knowledge.approved, link: { label: 'Quick order', href: '/quick-order' } }
+      ? { kind: 'text', topic: 'Business accounts', text: knowledge.approved, link: { label: 'Quick order', href: '/quick-order' } }
       : STATUS.test(text)
-        ? { kind: 'text', topic: 'Trade accounts', text: knowledge.status, link: { label: 'Your account', href: '/account' } }
+        ? { kind: 'text', topic: 'Business accounts', text: knowledge.status, link: { label: 'Your account', href: '/account' } }
         : trade.applying
-          ? { kind: 'text', topic: 'Trade accounts', text: knowledge.apply, link: { label: 'Apply for a trade account', href: '/trade/apply' } }
-          : { kind: 'text', topic: 'Trade accounts', text: knowledge.closed, link: { label: 'Contact us', href: '/page/contact' } }
+          ? { kind: 'text', topic: 'Business accounts', text: knowledge.apply, link: { label: 'Apply for a business account', href: '/trade/apply' } }
+          : { kind: 'text', topic: 'Business accounts', text: knowledge.closed, link: { label: 'Contact us', href: '/page/contact' } }
     return { replies: [reply] }
   }
 
@@ -271,7 +271,7 @@ export function candyAnswer(message: string, ctx: AssistantContext, state: Assis
         kind: 'text',
         topic: 'Prices',
         text: knowledge.pricesHidden,
-        link: trade.applying ? { label: 'Apply for a trade account', href: '/trade/apply' } : { label: 'Sign in', href: '/account' },
+        link: trade.applying ? { label: 'Apply for a business account', href: '/trade/apply' } : { label: 'Sign in', href: '/account' },
       }],
     }
   }

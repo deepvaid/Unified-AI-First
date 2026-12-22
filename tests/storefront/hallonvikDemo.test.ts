@@ -316,6 +316,7 @@ test('the search rules change what a search finds, as the catalogue tables say',
   assert.equal(searchStore('export', home.products, rules).redirectTo, `${store}/page/export`)
   assert.equal(searchStore('shelf life', home.products, rules).redirectTo, `${store}/page/faq`)
   assert.equal(searchStore('trade account', home.products, rules).redirectTo, `${store}/trade/apply`)
+  assert.equal(searchStore('business account', home.products, rules).redirectTo, `${store}/trade/apply`)
 })
 
 test('"Goes well with" puts a candy beside the others of its kind first', () => {
@@ -384,9 +385,9 @@ test('the header, the banner and the announcement sell to the trade, never to th
   ].join(' | ')
   assert.equal(shopperFacing.match(/\b(shop now|shop|buy now|add to cart|free shipping|order online|sale)\b/i)?.[0], undefined, shopperFacing)
   assert.match(String(t.home.find((s) => s.kind === 'announcement-bar')!.settings.text), /retailers only/i)
-  assert.deepEqual(hero.blocks!.map((b) => [b.settings.label, b.settings.link]), [['Apply for a trade account', '/trade/apply'], ['Browse the catalogue', '/collections/all']])
+  assert.deepEqual(hero.blocks!.map((b) => [b.settings.label, b.settings.link]), [['Apply for a business account', '/trade/apply'], ['Browse the catalogue', '/collections/all']])
   assert.deepEqual(home.chrome.headerTools, ['account'])
-  // The footer's own columns name the trade terms; "Trade accounts" is added by the storefront from the settings.
+  // The footer's own columns name the trade terms; "Business accounts" is added by the storefront from the settings.
   assert.ok(home.chrome.footerColumns.some((c) => c.items.some((i) => i.href === '/policies/trade-terms')))
 })
 
@@ -529,7 +530,7 @@ test('the chatbot answers on the confectionery profile, its knowledge agrees wit
   const pages = new Map(home.content.map((e) => [`/${e.kind === 'page' ? 'page' : 'policies'}/${e.handle}`, e.body]))
   for (const e of entries) assert.ok(pages.has(e.url!), `${e.title} → ${e.url}`)
   assert.deepEqual(history.subscriptions, [])
-  assert.deepEqual(history.conversations.map((c) => c.topic), ['Allergens', 'Minimum order', 'Trade accounts'])
+  assert.deepEqual(history.conversations.map((c) => c.topic), ['Allergens', 'Minimum order', 'Business accounts'])
   // The minimum a chat quoted is the store's.
   assert.ok(history.conversations[1]!.messages[1]!.text.startsWith('Trade orders start at $500.00'))
 })

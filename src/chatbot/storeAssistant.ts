@@ -18,7 +18,7 @@
  * A product whose page lists supplement facts and directions is also asked what is in
  * it and how to take it (supplementAnswers.ts). A candy wholesaler's adds a product's
  * allergens, ingredients, case pack and shelf life, the minimum order and how to open a
- * trade account (candyAnswers.ts).
+ * business account (candyAnswers.ts).
  *
  * Pure, with relative `.ts` imports only, so `npm run test:chatbot` runs a whole
  * conversation in Node. The builder's preview keeps its own stand-in
@@ -281,10 +281,10 @@ export interface AssistantContext {
   /** How the store writes a price (54.99 → "$54.99"). Unset: US dollars. */
   formatPrice?: (amount: number) => string
   /**
-   * The store's trade accounts, as a candy wholesaler's assistant answers about them: the
+   * The store's business accounts, as a candy wholesaler's assistant answers about them: the
    * least a trade order must come to, as the store writes it ("$500.00"; null: no minimum),
    * whether it takes applications, whether the shopper is an approved trade buyer, and
-   * whether they see the store's prices. Unset: the store says nothing about trade accounts.
+   * whether they see the store's prices. Unset: the store says nothing about business accounts.
    */
   trade?: { minOrder: string | null; applying: boolean; approved: boolean; pricesShown: boolean }
 }
@@ -749,7 +749,7 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
     if (answer) return fitted(answer)
   }
 
-  // ── A candy wholesaler: the minimum order, a trade account, a hidden price, and what a product's label says ──
+  // ── A candy wholesaler: the minimum order, a business account, a hidden price, and what a product's label says ──
   // Delivery, returns and payment are the store's pages' to answer.
   if (profile.confectionery && !POLICY.test(text)) {
     const answer = candyAnswer(message, ctx, state, profile.confectionery)

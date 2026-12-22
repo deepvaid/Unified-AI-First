@@ -50,7 +50,7 @@
 // their facts as a table. It sells an Unwind starter kit, only on the 3-month supply, that
 // renews as refills (two refills, hidden from the storefront, are what renewals send); the
 // 3-month supply asks for three deliveries before a shopper can cancel; and businesses can
-// apply for a trade account. Shipping is free on every order, as the checkout charges none
+// apply for a business account. Shipping is free on every order, as the checkout charges none
 // (the copy said "free shipping over $50", a threshold the checkout never had).
 //
 // Everything a visitor can see or click must read like a real store: no internal
@@ -84,7 +84,7 @@ import { linePlan, nextChargeDate, planForProduct, pricePerDelivery, renewalStep
 import type { PurchaseOptionSetting, SubscriptionPlan } from '../subscriptions/plans.ts'
 import { recordFailure, renewalLine } from '../subscriptions/contracts.ts'
 import type { ContractEvent, ContractOrder, ContractStatus, FailureReason, SubscriptionContract } from '../subscriptions/contracts.ts'
-import { approve, reject, requestInfo, sampleDocument, submit } from '../b2b/applications.ts'
+import { approve, reject, sampleDocument, submit } from '../b2b/applications.ts'
 import type { ApplicationInput, TradeApplication } from '../b2b/applications.ts'
 import { WHOLESALE_GROUP } from '../b2b/settings.ts'
 import type { TradeSettings } from '../b2b/settings.ts'
@@ -1587,13 +1587,12 @@ export function vitahealSubscriptionOrders(today: string): Order[] {
     }))
 }
 
-// ── Trade accounts ───────────────────────────────────────────────────────────
+// ── Business accounts ───────────────────────────────────────────────────────────
 // Vitaheal also sells to gyms, clinics, pharmacies and shops. A business applies on
 // the storefront; once approved it is in the Wholesale customer group and pays 30%
 // less (its price list is built in demoStores/vitaheal.ts, which knows the store it
-// is installed in). Six made-up applications: three waiting (one from a second
-// clinic of the business already approved), one waiting on the applicant, one
-// approved and one rejected. Each sent its resale certificate, which the store
+// is installed in). Six made-up applications: four waiting (one from a second
+// clinic of the business already approved), one approved and one rejected. Each sent its resale certificate, which the store
 // requires. The rules are in src/b2b/.
 
 export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
@@ -1604,10 +1603,10 @@ export const VITAHEAL_TRADE_SETTINGS: TradeSettings = {
   requiredFields: ['phone', 'taxId'],
   terms: {
     version: '2026-12',
-    text: 'Trade accounts are for businesses that resell Vitaheal products or use them with their own clients. Trade prices apply to orders placed while signed in to an approved account. Orders ship once payment has arrived. Products are resold in their original packaging, at a price you choose. We may close a trade account that is no longer used for a business.',
+    text: 'Business accounts are for companies that resell Vitaheal products or use them with their own clients. Trade prices apply to orders placed while signed in to an approved account. Orders ship once payment has arrived. Products are resold in their original packaging, at a price you choose. We may close a business account that is no longer used for a business.',
   },
   notify: true,
-  reapply: { when: 'after-days', days: 30 },
+  reapply: { when: 'now', days: 30 },
   minOrder: 250,
   bankTransfer: true,
   documents: { 'resale-certificate': 'required', 'business-licence': 'off' },
@@ -1690,9 +1689,9 @@ const TRADE_CERTIFICATES: Record<keyof typeof TRADE_APPLICANTS, [name: string, s
 }
 
 /**
- * The store's seeded trade account applications, as of `today` ("YYYY-MM-DD"),
- * newest first: three waiting (the third is from another clinic of the approved
- * business), one waiting on the applicant, one approved, one rejected without
+ * The store's seeded business account applications, as of `today` ("YYYY-MM-DD"),
+ * newest first: four waiting (the third is from another clinic of the approved
+ * business), one approved, one rejected without
  * sharing why. Each is made with the rules themselves, so its timeline reads as if
  * it had happened.
  */
@@ -1707,15 +1706,13 @@ export function vitahealTradeApplications(today: string): TradeApplication[] {
     applied(1, 'gym', 1, '15:42'),
     applied(2, 'pharmacy', 3, '10:05'),
     applied(6, 'clinicBoulder', 4, '09:20'),
-    requestInfo(applied(3, 'shop', 6, '18:20'), 'Thanks for applying. Do you sell online as well as in the shop? If you do, please send us the web address.', TRADE_REVIEWER, at(5, '09:30')),
+    applied(3, 'shop', 6, '18:20'),
     approve(applied(4, 'clinic', 24, '11:15'), {
       group: WHOLESALE_GROUP,
-      message: 'Welcome to Vitaheal trade. Your trade prices show as soon as you sign in.',
       note: 'Clinic checked against the state register.',
     }, TRADE_REVIEWER, at(22, '08:50')),
     reject(applied(5, 'spa', 15, '13:10'), {
       reason: 'Could not verify the business',
-      message: 'Thank you for applying. We can’t offer you a trade account at the moment.',
       shareReason: false,
     }, TRADE_REVIEWER, at(13, '16:05')),
   ]

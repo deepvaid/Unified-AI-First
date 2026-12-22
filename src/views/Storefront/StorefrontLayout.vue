@@ -47,7 +47,7 @@ import { announce } from './storefrontAnnouncer'
 // payment — methods, express buttons, instalments — is the store's Maropay setup
 // (Store › Payments), shared with every page as `offerFor`. Checkout gets a
 // distraction-free header (logo only) and no footer, as hosted checkouts do.
-// A store with trade accounts shares them as `trade`: an approved trade buyer who
+// A store with business accounts shares them as `trade`: an approved trade buyer who
 // is signed in sees trade prices (storefrontProducts), may be offered bank
 // transfer, and has their cart kept at those prices.
 
@@ -91,7 +91,7 @@ const checkout = computed(() => {
 })
 const demo = computed(() => found.value?.webStore?.demo === true)
 
-// Trade accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
+// Business accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
 const trade = storefrontTrade(() => channelId.value)
 
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.

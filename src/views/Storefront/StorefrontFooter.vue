@@ -26,7 +26,7 @@ import { chromeSettings, flag, num, templateForRoute, text } from './sections/se
 // A store with a disclaimer (Vitaheal's FDA statement, which its product pages print
 // under a supplement's facts) prints it above the copyright, on the classic drawing and
 // on the sections drawing's columns footer (Vitaheal).
-// A store that takes trade accounts adds "Trade accounts" (the apply page) beside the
+// A store that takes business accounts adds "Business accounts" (the apply page) beside the
 // copyright in every drawing, and "Quick order" for an approved trade buyer. They come
 // from the store's trade settings, not its chrome, so a store without them shows nothing.
 // A store that shows prices to approved trade buyers only shows everyone else no ways to pay.
@@ -37,9 +37,9 @@ const route = useRoute()
 const chrome = computed(() => storefront.chrome.value)
 const minimal = computed(() => route.meta.minimalChrome === true)
 const footerMarks = computed(() => (storefront.trade.pricesShown.value ? storefront.offerFor(money(0, storefront.currency.value)).acceptedMarks : []))
-/** The store's trade links: the apply page while trade accounts are on, and quick order for an approved buyer. */
+/** The store's trade links: the apply page while business accounts are on, and quick order for an approved buyer. */
 const tradeLinks = computed(() => [
-  ...(storefront.trade.settings.value.enabled ? [{ label: 'Trade accounts', href: '/trade/apply' }] : []),
+  ...(storefront.trade.settings.value.enabled ? [{ label: 'Business accounts', href: '/trade/apply' }] : []),
   ...(storefront.trade.buyer.value ? [{ label: 'Quick order', href: '/quick-order' }] : []),
 ])
 

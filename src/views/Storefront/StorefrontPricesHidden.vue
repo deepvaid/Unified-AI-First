@@ -8,7 +8,7 @@ import { STOREFRONT } from './storefrontContext'
 // storefront.trade.pricesShown) shows everyone else where a price and Add to cart would be:
 // in the product page's buy box, and in place of the cart and the checkout. One line on who
 // can order, then "Sign in to see prices" (the account page) and, while the store takes
-// applications, "Apply for a trade account". A shopper who is signed in without an approved
+// applications, "Apply for a business account". A shopper who is signed in without an approved
 // account is told so, and goes to their account, where their application stands.
 
 withDefaults(defineProps<{
@@ -30,10 +30,10 @@ const applies = computed(() => storefront.trade.settings.value.enabled)
       <v-icon size="18" aria-hidden="true">lock</v-icon>
       <span>Prices and ordering are for approved trade buyers.</span>
     </p>
-    <p v-if="signedIn" class="sf-hidden-prices__note sf-muted">You’re signed in as {{ signedIn }}, which has no approved trade account with this store.</p>
+    <p v-if="signedIn" class="sf-hidden-prices__note sf-muted">You’re signed in as {{ signedIn }}, which has no approved business account with this store.</p>
     <div class="sf-hidden-prices__actions">
       <StorefrontAnchor href="/account" class="sf-button">{{ signedIn ? 'Go to your account' : 'Sign in to see prices' }}</StorefrontAnchor>
-      <StorefrontAnchor v-if="applies" href="/trade/apply" class="sf-button sf-button--secondary">Apply for a trade account</StorefrontAnchor>
+      <StorefrontAnchor v-if="applies" href="/trade/apply" class="sf-button sf-button--secondary">Apply for a business account</StorefrontAnchor>
     </div>
   </div>
 </template>

@@ -5,7 +5,7 @@ import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import StorefrontPricesHidden from './StorefrontPricesHidden.vue'
 import { withStorefront } from './sections/storyContext'
 
-/** A shopper signed in on the store with no approved trade account; signed out again when the story closes. */
+/** A shopper signed in on the store with no approved business account; signed out again when the story closes. */
 function signedIn(channelId: string, email: string): Decorator {
   return (story) => ({
     components: { story },
@@ -29,7 +29,7 @@ const meta = {
         component: `
 ### Overview
 What a store that shows its prices to **approved trade buyers only** shows everyone else, where a
-price and Add to cart would be. The merchant chooses this on the store's Trade accounts page
+price and Add to cart would be. The merchant chooses this on the store's Business accounts page
 ("Who can see prices and order"), for a store that sells wholesale only. Hallonvik Candy (demo)
 sells this way; every other demo store shows its prices to everyone. Shown here on Vitaheal (demo)
 unless a story names another store.
@@ -41,8 +41,8 @@ unless a story names another store.
 
 ### Behaviour
 - One line on who can order, then **Sign in to see prices** (the account page) and, while the
-  store takes applications, **Apply for a trade account** (the apply page).
-- A shopper who is signed in without an approved trade account is told so, and the first link
+  store takes applications, **Apply for a business account** (the apply page).
+- A shopper who is signed in without an approved business account is told so, and the first link
   reads **Go to your account**, where their application stands.
 - It shows nothing on its own: pages draw it while \`storefront.trade.pricesShown\` is false
   (\`pricesShownTo\` in \`src/b2b/settings.ts\`). The moment an approved buyer signs in, or is
@@ -65,11 +65,11 @@ Out of system on purpose (P4-8): it draws with the store's theme variables, not 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** In a product page's buy box: nobody signed in, on a store that takes trade account applications. */
+/** In a product page's buy box: nobody signed in, on a store that takes business account applications. */
 export const Default: Story = {}
 
 /**
- * Signed in on Hallonvik Candy (demo), but without an approved trade account: it says so, and
+ * Signed in on Hallonvik Candy (demo), but without an approved business account: it says so, and
  * leads to the account page. The sign-in is kept for the browser tab, so it happens on a store
  * no other story here shows: one left behind by a reload cannot reach them.
  */

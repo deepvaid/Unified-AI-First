@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   applicationErrors, applicationNumber, approve, documentProblem, fileSizeLabel, isApplicationList, nextApplicationNumber, ownCompanyId,
-  reject, reopen, reply, requestInfo, revoke, submit,
+  reject, reopen, revoke, submit,
 } from '../../src/b2b/applications.ts'
 import type { ApplicationDocument, ApplicationInput, TradeApplication } from '../../src/b2b/applications.ts'
 import {
@@ -78,24 +78,6 @@ test('an application keeps one document of each kind, and what it keeps reads ba
   assert.ok(isApplicationList(JSON.parse(JSON.stringify([app]))))
   assert.equal(isApplicationList([{ ...app, documents: [{ id: 'x', name: 'x.pdf', size: 1, kind: 'passport' }] }]), false)
   assert.equal('documents' in applied('ta-2', form(HANNAH, { documents: [] })), false)
-})
-
-test('the applicant can answer a question with a new document, which takes the place of the one sent before', () => {
-  const asked = requestInfo(applied('ta-1', form(HANNAH)), 'This certificate has expired. Please send the current one.', MERCHANT, DAY2)
-  const replaced = reply(asked, '', DAY3, [certificate('resale-2027.pdf', { addedAt: DAY3 })])
-  assert.equal(replaced.status, 'Pending')
-  assert.deepEqual(replaced.documents?.map((document) => document.name), ['resale-2027.pdf'])
-  assert.equal(replaced.infoRequests[0]?.reply, 'Sent a new resale or tax-exemption certificate: resale-2027.pdf')
-  assert.equal(replaced.timeline[0]?.text, 'Sent a new resale or tax-exemption certificate: resale-2027.pdf')
-  // With words as well, both are in the timeline; the answer is the words.
-  const both = reply(asked, 'Here it is.', DAY3, [certificate('resale-2027.pdf')])
-  assert.equal(both.infoRequests[0]?.reply, 'Here it is.')
-  assert.equal(both.timeline[0]?.text, 'Sent a new resale or tax-exemption certificate: resale-2027.pdf. Replied: Here it is.')
-  // Neither words nor a usable file: nothing is sent.
-  assert.equal(reply(asked, ' ', DAY3, [certificate('notes.zip', { type: 'application/zip' })]), asked)
-  // A licence sent later is added beside the certificate.
-  const added = reply(asked, '', DAY3, [certificate('licence.png', { kind: 'business-licence', type: 'image/png' })])
-  assert.deepEqual(added.documents?.map((document) => document.kind), ['resale-certificate', 'business-licence'])
 })
 
 test('settings saved before a store could ask for documents ask for what the store is seeded with', () => {

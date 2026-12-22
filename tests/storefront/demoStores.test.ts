@@ -72,7 +72,7 @@ function servedPaths(snapshot: StoreSnapshot): Set<string> {
     ...snapshot.products.map((p) => `/products/${productHandle(p)}`),
     ...snapshot.content.filter((e) => e.kind === 'page').map((e) => `/page/${e.handle}`),
     ...snapshot.content.filter((e) => e.kind === 'policy').map((e) => `/policies/${e.handle}`),
-    // A store that takes trade accounts has its apply page and, for an approved buyer, Quick order.
+    // A store that takes business accounts has its apply page and, for an approved buyer, Quick order.
     ...(snapshot.trade?.settings.enabled ? ['/trade/apply', '/quick-order'] : []),
   ])
 }

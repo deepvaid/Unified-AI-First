@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'business-accounts',
+    date: '2026-12-22',
+    title: 'Trade accounts are now Business accounts',
+    body: 'Commerce › B2B has Business Applications, and stores say Business account. Applications no longer hold messages: the merchant approves or rejects with an internal note, the applicant gets an email with the decision (the demo sends none), and a business that was turned down can apply again right away. The B2B walkthrough is retaken in 37 screens.',
+    area: 'Commerce',
+    to: { name: 'WholesaleApplications' },
+  },
+  {
     id: 'one-date-style',
     date: '2026-12-22',
     title: 'Dates read the same, and are right in every time zone',
@@ -196,8 +204,8 @@ export const CHANGE_NOTES: ChangeNote[] = [
   {
     id: 'trade-application-review-tour',
     date: '2026-12-19',
-    title: 'Follow Nina from trade application to paid invoice',
-    body: 'Verify an application with any six digits, then open Trade Applications to request information and review the reply. See both approval and rejection before managing Northside’s buyers, orders and credit.',
+    title: 'Follow Nina from application to paid invoice',
+    body: 'Verify an application with any six digits, then open Business Applications to review it. See both approval and rejection before managing Northside’s buyers, orders and credit.',
     area: 'Commerce',
     to: { name: 'CompanyDetail', params: { id: 'co-ta-4004' }, query: { tour: 'company' } },
   },

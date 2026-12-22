@@ -1,4 +1,4 @@
-// Companies: the businesses a store has given a trade account, and the buyers each
+// Companies: the businesses a store has given a business account, and the buyers each
 // one has. Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:b2b` runs
 // them in Node.
 //

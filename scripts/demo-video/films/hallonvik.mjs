@@ -1,7 +1,7 @@
 /**
  * Hallonvik Candy (demo), a candy wholesaler that sells to the trade: anyone browses the
  * range and its spec sheets without prices, a shop applies, the team approves it in
- * Commerce › B2B › Trade Applications, and the buyer sees prices, orders tubs and cases with
+ * Commerce › B2B › Business Applications, and the buyer sees prices, orders tubs and cases with
  * Quick order above the $500 minimum, with a PO number and bank transfer. The "Steps" of
  * docs/store-builder/hallonvik-demo-script.md, in one tab: the store's sign-in is kept per
  * tab, so the applicant stays signed in while the film moves to the admin and back.
@@ -178,10 +178,10 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
     }],
 
     ['A shop applies', async () => {
-      await caption('Shopper', 'A shop applies for a trade account from the product page')
+      await caption('Shopper', 'A shop applies for a business account from the product page')
       await scrollWindow(0, 300)
-      await click(page.locator('.sf-pm__hidden').getByRole('link', { name: 'Apply for a trade account' }), 300)
-      await page.getByRole('heading', { name: 'Apply for a trade account' }).waitFor()
+      await click(page.locator('.sf-pm__hidden').getByRole('link', { name: 'Apply for a business account' }), 300)
+      await page.getByRole('heading', { name: 'Apply for a business account' }).waitFor()
       await pause(1600)
       await caption('Shopper', 'No password to choose: the buyer signs in with a code')
       await type(field('email'), APPLICANT.email, 300)
@@ -226,7 +226,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       await go(`/accounts/${ACCOUNT}/wholesale_applications`, 0)
       const storeFilter = page.getByRole('button', { name: 'Filter by Store' })
       await storeFilter.waitFor()
-      await caption('Merchant', 'Commerce › B2B › Trade Applications covers every store')
+      await caption('Merchant', 'Commerce › B2B › Business Applications covers every store')
       await pause(1600)
       await click(storeFilter, 500)
       await click(page.locator('.mp-toolbar-panel').getByLabel('Hallonvik Candy (demo)'), 600)
@@ -251,7 +251,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
       // The approved application names its approver: the team member signed in for the film.
       const approved = text('Approved').first()
       await approved.waitFor()
-      await caption('Merchant', 'Approved: the shop is now a trade account')
+      await caption('Merchant', 'Approved: the shop is now a business account')
       await pointAt(approved)
       await pause(2800)
       // Its message is closed here, so it does not follow onto the store.
@@ -357,7 +357,7 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, ca
     }],
 
     ['Close', async () => {
-      await card('Where to find it', 'Sales channels › Hallonvik Candy (demo), and Commerce › B2B › Trade Applications', 'Maropost prototype')
+      await card('Where to find it', 'Sales channels › Hallonvik Candy (demo), and Commerce › B2B › Business Applications', 'Maropost prototype')
       await pause(3000)
     }],
   ]

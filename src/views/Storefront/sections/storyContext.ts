@@ -104,7 +104,7 @@ export function withStorefront(options: StorefrontStoryOptions = {}): Decorator 
             chooseVehicle: () => {},
             // As the layout decides it: the sections drawing, with the wishlist among the header's tools.
             wishlist: computed(() => theme.value?.styles.drawing === 'sections' && chrome.value.headerTools.includes('wishlist')),
-            // As the layout reads them: the store's trade accounts, and nobody signed in unless the story signs someone in.
+            // As the layout reads them: the store's business accounts, and nobody signed in unless the story signs someone in.
             trade: storefrontTrade(() => channelId),
           })
           const style = computed(() => ({

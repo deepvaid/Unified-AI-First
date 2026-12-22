@@ -373,7 +373,7 @@ seed (not of the showcase store as it is now):
 - its campaigns, search rules (synonyms, redirects, pinned results) and recommendation engines;
 - its chatbot settings and the assistant profile the chatbot answers with;
 - its subscription plans, size charts and checkout profile;
-- its trade account settings and the price lists that give a customer group its prices (Vitaheal,
+- its business account settings and the price lists that give a customer group its prices (Vitaheal,
   Torqline, and Hallonvik, which has settings and no price list: `StoreSnapshot.trade`);
 - its currency and locale.
 
@@ -416,8 +416,8 @@ Everything under `src/storefront/` is pure TypeScript with relative `.ts` import
 | `industry` | The industry the theme library's filter files it under (`ThemeIndustry`: `health`, `apparel`, `automotive`, `home`, `outdoor`, `food`; `THEME_INDUSTRY_LABELS` in index.ts names each). `card.kind` stays the line the card prints. |
 | `packShot` | The drawing a product saved without photos gets (`garment`, `box`, `furniture`, `bag`). Absent: a can. Hallonvik's own products are drawn pack shots too: a `tub` for pick and mix, a `bag` for a case of bags. |
 | `legacyHomeIds` | Vitaheal only: the variant and collection ids it had before the id blocks existed. |
-| `build(ctx)` | Returns the `StoreSnapshot` for one store: theme, market, products, collections, chrome, menus, content, blog settings, campaigns, merchandising, chatbot, plans, size charts and checkout, and `trade` (trade account settings and price lists) for a store that takes trade accounts. |
-| `history(ctx)` | What happened before the demo: subscriptions, earlier chats and trade account applications. Seeded on the home channel only, never cloned. |
+| `build(ctx)` | Returns the `StoreSnapshot` for one store: theme, market, products, collections, chrome, menus, content, blog settings, campaigns, merchandising, chatbot, plans, size charts and checkout, and `trade` (business account settings and price lists) for a store that takes business accounts. |
+| `history(ctx)` | What happened before the demo: subscriptions, earlier chats and business account applications. Seeded on the home channel only, never cloned. |
 
 `snapshotFor(channel, blueprintId, today)` builds a snapshot once per store, blueprint and day and
 hands every caller its own deep copy, so a caller may put it straight into reactive state.
@@ -511,8 +511,8 @@ writes nothing and keeps following its seed.
 | `subscriptions.v3` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscriptions shoppers hold, each with the renewal step and minimum it was bought with, deliveries skipped ahead, and why a renewal failed. | Kept | Back as seeded |
 | `subscription-settings.v1` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | What the store lets subscribers do themselves: skip, pause (and for how many deliveries), change plan or quantity, the cutoff before a charge, the cancel reasons. Starts as the defaults. | Back to the defaults | Back to the defaults |
 | `price-lists.v1` | [useProductExtras.ts](../../src/stores/useProductExtras.ts) | The store's price lists (Products › Price lists): the ones the theme seeds, which name the store by id, and any made for its sales channel by name. Other channels' price lists are not kept. | Replaced | Replaced |
-| `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account settings: on or off, who can see prices and order (`access`; settings saved without it read as everyone), default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
-| `trade-applications.v2` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Trade account applications sent on the storefront, with every decision made on them, the name, type and size of each document sent (never the file), and the company an approval put the buyer in. Companies are read from these, so they have no slot of their own. Applications saved as `v1` are not read again. | Kept | Back as seeded |
+| `trade-settings.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Business account settings: on or off, who can see prices and order (`access`; settings saved without it read as everyone), default customer group, required fields, terms, re-apply policy, minimum order, bank transfer. | Replaced | Back as seeded |
+| `trade-applications.v2` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Business account applications sent on the storefront, with every decision made on them, the name, type and size of each document sent (never the file), and the company an approval put the buyer in. Companies are read from these, so they have no slot of their own. Applications saved as `v1` are not read again; ones saved before 22 December 2026 lose the messages a store and an applicant could then send (`savedApplication`). | Kept | Back as seeded |
 | `launch.v1` | [useStoreLaunch.ts](../../src/stores/useStoreLaunch.ts) | A created store's launch steps marked done by hand: `["shipping", "taxes"]`. | Kept | Removed |
 | `checkout.v1` | [useCheckoutSettings.ts](../../src/stores/useCheckoutSettings.ts) | The checkout builder's settings: what shoppers get (`published`), the merchant's unpublished `draft`, and `publishedAt`. Absent: the usual checkout. | Kept | Removed |
 
@@ -575,13 +575,13 @@ store.
 
 | Replaced | Kept | Cleared |
 |---|---|---|
-| The published theme (the merchant's other themes stay, as drafts). Currency and locale. Products, collections, menus, pages, header and footer. Campaigns, search rules and recommendation engines. Chatbot settings and assistant profile. Size charts. Trade account settings and the store's price lists. Plans: the theme's come in, plans an earlier theme brought go, and the store's own plans (seeded or made in it) stay listed, paused and no longer preselected. | Orders. Subscribers. Trade account applications. Chats. The chatbot's id and whether it is on. The Merchandise Cloud connection. Theme drafts and copies. Campaign announcement emails. | The cart, with a notice naming what was taken out. The shopper's vehicle. |
+| The published theme (the merchant's other themes stay, as drafts). Currency and locale. Products, collections, menus, pages, header and footer. Campaigns, search rules and recommendation engines. Chatbot settings and assistant profile. Size charts. Business account settings and the store's price lists. Plans: the theme's come in, plans an earlier theme brought go, and the store's own plans (seeded or made in it) stay listed, paused and no longer preselected. | Orders. Subscribers. Business account applications. Chats. The chatbot's id and whether it is on. The Merchandise Cloud connection. Theme drafts and copies. Campaign announcement emails. | The cart, with a notice naming what was taken out. The shopper's vehicle. |
 
-An approved trade buyer stays one when a theme without trade accounts is applied (Northfold on
+An approved trade buyer stays one when a theme without business accounts is applied (Northfold on
 Vitaheal, say), because applications are kept. They still have Quick order, checkout still names
 their business, and their orders are tagged Wholesale. But the theme brings no price list, no
 minimum order and no bank transfer, so they pay the usual prices, and Quick order and checkout say
-plain prices, not trade prices. The same holds on a store that switches "Take trade account
+plain prices, not trade prices. The same holds on a store that switches "Take business account
 applications" off: that switch stops new applications and removes the apply links, not the access
 of buyers already approved. Restore brings everything back.
 
@@ -610,7 +610,7 @@ On a store that runs no theme (made blank) the lines say what is added instead. 
 the store's size charts go, when plans an earlier theme brought are removed, and when search needs
 Merchandise Cloud (part numbers included, on a parts theme). Applying Hallonvik to a store that shows
 its prices to everyone also says that only approved trade buyers who are signed in will see prices
-and order and, since trade applications stay with the store, whether the store has an approved buyer
+and order and, since business applications stay with the store, whether the store has an approved buyer
 yet; a theme that shows prices to everyone, applied to a trade-only store, says every shopper will
 see them. Restore's dialog (`restorePreview`, `restoreSummary` and `restoreMessage`) names the theme
 it goes back to, a currency that changes back, who sees prices when that changes back, plans an
@@ -626,7 +626,7 @@ record, reseeds every part, then puts back what only a restore touches (`restore
   connected, a created store as it was made);
 - the theme as seeded, with its drafts and copies removed;
 - the chatbot's settings, with its storefront chats removed;
-- the subscribers and the trade account applications as seeded;
+- the subscribers and the business account applications as seeded;
 - the store's campaign announcement emails removed.
 
 The cart is emptied and the vehicle forgotten. Retail orders stay, even when a shopper has
@@ -774,7 +774,7 @@ thumbnail and that the file exists.
 | [storeLaunch.test.ts](../../tests/storefront/storeLaunch.test.ts), [storeLaunchApp.test.ts](../../tests/storefront/storeLaunchApp.test.ts) | A new store's setup steps and launch checklist; marked steps kept, and forgotten on restore and delete. |
 | [northfoldDemo.test.ts](../../tests/storefront/northfoldDemo.test.ts), [torqlineDemo.test.ts](../../tests/storefront/torqlineDemo.test.ts), [lumosDemo.test.ts](../../tests/storefront/lumosDemo.test.ts), [auroraDemo.test.ts](../../tests/storefront/auroraDemo.test.ts), [daybloomDemo.test.ts](../../tests/storefront/daybloomDemo.test.ts), [hallonvikDemo.test.ts](../../tests/storefront/hallonvikDemo.test.ts) | Each store's reference tables: prices, sold-out sizes, size charts, fitment; Daybloom's plan with delivery options, supplement facts and mega menu; for Hallonvik its GTINs and their check digits, case packs, and the same allergen facts in every row, description and chat. |
 
-Trade accounts have their own suite, `npm run test:b2b`:
+Business accounts have their own suite, `npm run test:b2b`:
 [tradeAccountsApp.test.ts](../../tests/b2b/tradeAccountsApp.test.ts) checks the three keys above
 across tabs, Apply and Restore, [vitahealTrade.test.ts](../../tests/b2b/vitahealTrade.test.ts)
 and [hallonvikTrade.test.ts](../../tests/b2b/hallonvikTrade.test.ts) check Vitaheal's and
@@ -814,7 +814,7 @@ order, in the tab that placed it and after a reload.
    add a new chatbot profile's id to the list in
    [assistantProfiles.test.ts](../../tests/chatbot/assistantProfiles.test.ts), add the home channel
    to `STORES` in [themeSwap.test.ts](../../tests/storefront/themeSwap.test.ts), and its industry to
-   the list in [demoStores.test.ts](../../tests/storefront/demoStores.test.ts). A store with trade
+   the list in [demoStores.test.ts](../../tests/storefront/demoStores.test.ts). A store with business
    accounts also changes the counts in [tradeAccountsApp.test.ts](../../tests/b2b/tradeAccountsApp.test.ts).
    Add the store to `STORES` in [theme-thumbnails.mjs](../../scripts/theme-thumbnails.mjs), then `npm run build` and
    `npm run themes:thumbnails -- --only=<slug>`, and look at the picture.
@@ -890,9 +890,9 @@ US, and the two names are too close.
 - **Trade only:** its trade settings say `access: 'approved'`, so the catalogue and spec sheets are
   public and prices, Add to cart and checkout are for its approved trade buyers alone. The catalogue
   prices are the trade prices, so `trade.priceLists` is empty, no discount applies and no card or page
-  says "Trade price". Minimum order $500, bank transfer, a phone number and tax ID asked for, 30 days
-  before a turned-down business can apply again. Five applications: a grocery chain's central
-  warehouse and a convenience store group waiting, a cinema chain asked a question, a pick and mix
+  says "Trade price". Minimum order $500, bank transfer, a phone number and tax ID asked for, and
+  a turned-down business can apply again right away. Five applications: a grocery chain's central
+  warehouse, a convenience store group and a cinema chain waiting, a pick and mix
   shop approved (`clara.holm@example.com`) and an importer sent to the export team.
 - **Products:** 18, each one pack with one variant: nine pick and mix tubs (2 to 3 kg, sold loose by
   weight) and nine cases of bags (16 to 24 bags of 80 to 120 g). Each has `detail.specs` rows for
@@ -918,7 +918,7 @@ US, and the two names are too close.
 - **Ids and keys:** channel `hallonvik-demo`, store #18 (domain `2000290-18.uat.maropost.store`),
   blueprint `hallonvik` in slot 8 (it was slot 7, store #17, list 907 and content 9006 on the fast-track
   branch; Daybloom took those on master). On its home channel the products are 8001-8018 (variants
-  `productId * 100 + 1`), the collections 8901-8911 and the trade applications `ta-8001` to
+  `productId * 100 + 1`), the collections 8901-8911 and the business applications `ta-8001` to
   `ta-8005`; its CDP list is 908 and its campaign email content 9007. The browser keeps its parts under `mp.demo-store.hallonvik-demo.` (the table above), its trade
   settings and applications included.
 - **Pictures:** the products are drawn pack shots, made from their names in the store's colours: a
@@ -929,6 +929,6 @@ US, and the two names are too close.
 - **Chat:** the `confectionery` profile ([candyAnswers.ts](../../src/chatbot/candyAnswers.ts)) reads a
   product's rows for its allergens, ingredients, dietary facts, nutrition, case pack, shelf life and
   article number, and the store's trade settings (handed in as `AssistantContext.trade`) for the
-  minimum order and how to open a trade account. Every allergen answer ends with "Always check the
+  minimum order and how to open a business account. Every allergen answer ends with "Always check the
   label on the case". A visitor who cannot see prices is told that prices are for approved trade
   buyers, never a price.
