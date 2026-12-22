@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'menus-from-the-keyboard',
+    date: '2026-12-22',
+    title: 'Menus work from the keyboard, and closing one takes you back',
+    body: 'Enter now works in every menu, Tab goes into Quick create and Notifications, and closing a menu, dialog or drawer puts you back where you were. A field’s hint always shows, so a button no longer moves away as you press it. Messages no longer cover the buttons of drawers and wizards.',
+    area: 'Platform',
+  },
+  {
+    id: 'builders-need-room',
+    date: '2026-12-22',
+    title: 'Builders say when the window is too small',
+    body: 'On a window 768 wide or less, the checkout, receipt, landing page, email and form builders hid their panels and left nothing to work with. They now ask for a larger screen and offer the way back.',
+    area: 'Platform',
+  },
+  {
     id: 'cancel-and-part-refund',
     date: '2026-12-22',
     title: 'Refund part of an order, and cancel one for good',
