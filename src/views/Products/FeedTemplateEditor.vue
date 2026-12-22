@@ -15,6 +15,7 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 /**
  * Feed template editor — live block preview on the left, configuration rail on
@@ -154,11 +155,16 @@ function removeProduct(itemId: string) {
 
 // ── Save / cancel ───────────────────────────────────────────────────
 const saving = ref(false)
-const cancelGuard = ref(false)
+// One guard for the Cancel button and every other way out — sidebar links and the header Back used to drop
+// unsaved edits without a word while only Cancel asked. `snapshot` is empty until a record has loaded, so an
+// unknown id redirecting away is not mistaken for unsaved work.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(
+  computed(() => snapshot.value !== '' && dirty.value),
+  { title: 'Discard this template?', message: 'Your changes to this feed template haven\'t been saved. Leaving now discards them.' },
+)
 
 function requestCancel() {
-  if (dirty.value) cancelGuard.value = true
-  else router.push(listPath.value)
+  router.push(listPath.value)
 }
 
 async function save() {
@@ -469,12 +475,12 @@ function stepColumns(delta: number) {
     </MpDialog>
 
     <MpConfirmDialog
-      v-model="cancelGuard"
-      title="Discard this template?"
-      message="Your changes to this feed template haven't been saved. Leaving now discards them."
-      confirm-label="Discard changes"
+      v-model="confirmLeave"
       danger
-      @confirm="router.push(listPath)"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
   </div>
 </template>

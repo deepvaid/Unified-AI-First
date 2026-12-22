@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, getCurrentInstance, ref, useId } from 'vue'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 import {
@@ -16,7 +16,8 @@ const props = withDefaults(defineProps<{
   /** Width ramp: sm 440 · md 480 · lg 640 (`component.drawer.width.*`). */
   size?: 'sm' | 'md' | 'lg'
   /** When true, Esc/X/scrim route through the `close` emit instead of closing directly,
-   *  so hosts can confirm before discarding unsaved work. */
+   *  so hosts can confirm before discarding unsaved work. With no `@close` listener there
+   *  is nobody to confirm, so it closes directly. */
   guarded?: boolean
 }>(), {
   size: 'md',
@@ -25,8 +26,12 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
+// A declared emit's listener is not in $attrs, so ask the vnode: `guarded` without `@close`
+// would otherwise leave the X, Esc and scrim with nothing to call.
+const hasCloseListener = Boolean(getCurrentInstance()?.vnode.props?.onClose)
+
 function requestClose() {
-  if (props.guarded) emit('close')
+  if (props.guarded && hasCloseListener) emit('close')
   else model.value = false
 }
 

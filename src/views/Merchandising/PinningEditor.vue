@@ -10,6 +10,7 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MerchProductCard from '@/components/merchandising/MerchProductCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   useMerchandisingStore,
   MERCH_SORT_OPTIONS,
@@ -42,6 +43,10 @@ const savedSnapshot = ref(JSON.stringify({ c: collectionId.value, p: pinnedIds.v
 
 const dirty = computed(() => JSON.stringify({ c: collectionId.value, p: pinnedIds.value }) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && !!collectionId.value)
+
+// Sidebar links and the header Back used to drop unsaved pinning edits without a word.
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
 
 const collectionOptions = computed(() =>
   store.collectionList.map((c) => ({ title: c.name, value: c.id })),
@@ -134,6 +139,7 @@ const confirmDelete = ref(false)
 
 function save() {
   if (!canSave.value) return
+  savedSnapshot.value = JSON.stringify({ c: collectionId.value, p: pinnedIds.value })
   if (isNew.value) {
     const created = store.createPinningRule(collectionId.value)
     store.savePinningRule(created.id, { collectionId: collectionId.value, pinnedProductIds: pinnedIds.value })
@@ -141,11 +147,11 @@ function save() {
   } else if (rule.value) {
     store.savePinningRule(rule.value.id, { collectionId: collectionId.value, pinnedProductIds: pinnedIds.value })
   }
-  savedSnapshot.value = JSON.stringify({ c: collectionId.value, p: pinnedIds.value })
   toast.success('Pinning rule saved')
 }
 
 function performDelete() {
+  allowNextLeave()
   if (rule.value) store.deletePinningRule(rule.value.id)
   confirmDelete.value = false
   router.push(listRoute.value)
@@ -319,6 +325,15 @@ function performDelete() {
       danger
       @update:model-value="confirmDelete = false"
       @confirm="performDelete"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
 
   </div>

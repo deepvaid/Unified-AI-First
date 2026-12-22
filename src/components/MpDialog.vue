@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
+import { getCurrentInstance, ref, useId, watch } from 'vue'
 import { useScrollEdges } from '@/composables/useScrollEdges'
 
 // The one modal shell (P4-6). Before this, eight components built dialogs from a
@@ -37,7 +37,8 @@ const props = withDefaults(defineProps<{
    */
   flush?: boolean
   /** Esc/X/scrim route through the `close` emit instead of closing directly, so a
-   *  host can confirm before discarding unsaved work. Mirrors MpDrawerWrapper. */
+   *  host can confirm before discarding unsaved work. Mirrors MpDrawerWrapper. With no
+   *  `@close` listener there is nobody to confirm, so it closes directly. */
   guarded?: boolean
 }>(), {
   tone: 'neutral',
@@ -50,8 +51,12 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
+// A declared emit's listener is not in $attrs, so ask the vnode: `guarded` without `@close`
+// would otherwise leave the X, Esc and scrim with nothing to call.
+const hasCloseListener = Boolean(getCurrentInstance()?.vnode.props?.onClose)
+
 function requestClose() {
-  if (props.guarded) emit('close')
+  if (props.guarded && hasCloseListener) emit('close')
   else model.value = false
 }
 

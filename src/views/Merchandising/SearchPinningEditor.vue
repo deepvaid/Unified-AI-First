@@ -13,6 +13,7 @@ import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
 import { searchStore } from '@/storefront/search'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import {
   useMerchandisingStore,
   MERCH_SORT_OPTIONS,
@@ -45,6 +46,10 @@ const savedSnapshot = ref(JSON.stringify({ q: query.value, p: pinnedIds.value })
 
 const dirty = computed(() => JSON.stringify({ q: query.value, p: pinnedIds.value }) !== savedSnapshot.value)
 const canSave = computed(() => dirty.value && !!query.value.trim())
+
+// Sidebar links and the header Back used to drop unsaved pin edits without a word.
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
 
 /* ── Product panes ────────────────────────────────────────────── */
 // The unpinned pane mocks the query's search results: products matching the
@@ -152,17 +157,18 @@ const confirmDelete = ref(false)
 function save() {
   if (!canSave.value) return
   const payload = { query: query.value.trim(), pinnedProductIds: [...pinnedIds.value] }
+  savedSnapshot.value = JSON.stringify({ q: query.value, p: pinnedIds.value })
   if (isNew.value) {
     const created = store.createSearchPin(payload)
     router.replace(links.to('MerchandisingChannelSearchPinEdit', { pinId: created.id }))
   } else if (pin.value) {
     store.saveSearchPin(pin.value.id, payload)
   }
-  savedSnapshot.value = JSON.stringify({ q: query.value, p: pinnedIds.value })
   toast.success('Pin saved')
 }
 
 function performDelete() {
+  allowNextLeave()
   if (pin.value) store.deleteSearchPin(pin.value.id)
   router.push(listRoute.value)
 }
@@ -338,6 +344,15 @@ function performDelete() {
       confirm-label="Delete pin"
       danger
       @confirm="performDelete"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
 
   </div>

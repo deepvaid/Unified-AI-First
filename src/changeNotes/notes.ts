@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'unsaved-edits-ask-first',
+    date: '2026-12-22',
+    title: 'Unsaved edits are no longer lost without a word',
+    body: 'Leaving a product, collection, price list, feed template, image group, role or merchandising rule with unsaved edits now asks first, whichever way you leave. So do the drawers for promo cards, redirects, synonyms and new chatbots when you press Escape or Cancel. “Discard changes” in Settings and the chatbot builder, and Cancel in a landing page’s settings, put back what was there.',
+    area: 'Platform',
+    to: { name: 'PriceLists' },
+  },
+  {
     id: 'search-and-quantity-fixes',
     date: '2026-12-22',
     title: 'Searches and quantities that no longer trip up',

@@ -28,8 +28,16 @@ const security = ref({
 })
 
 
-function save() { toast.success('Profile saved') }
-function discard() {}
+// Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
+let savedProfile = { ...profile.value }
+function save() {
+  savedProfile = { ...profile.value }
+  toast.success('Profile saved')
+}
+function discard() {
+  profile.value = { ...savedProfile }
+  security.value = { current: '', next: '', confirm: '' }
+}
 
 function onFile(e: Event) {
   const target = e.target as HTMLInputElement

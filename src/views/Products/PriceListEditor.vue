@@ -9,6 +9,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useContactsStore } from '@/stores/useContacts'
 import { useToast } from '@/composables/useToast'
 import { CUSTOMER_GROUPS } from '@/b2b/settings'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
@@ -125,11 +126,16 @@ const example = computed(() => {
 })
 
 const saving = ref(false)
-const cancelGuard = ref(false)
+// One guard for the Cancel button and for every other way out — sidebar links and the header Back used to drop
+// unsaved edits without a word while only Cancel asked. `snapshot` is empty until a record has loaded, so an
+// unknown id redirecting away is not mistaken for unsaved work.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(
+  computed(() => snapshot.value !== '' && dirty.value),
+  { title: 'Discard this price list?', message: 'Your changes haven\'t been saved. Leaving now discards them.' },
+)
 
 function requestCancel() {
-  if (dirty.value) cancelGuard.value = true
-  else router.push(listPath.value)
+  router.push(listPath.value)
 }
 
 async function save(status: 'Draft' | 'Active') {
@@ -279,12 +285,12 @@ async function save(status: 'Draft' | 'Active') {
     </v-row>
 
     <MpConfirmDialog
-      v-model="cancelGuard"
-      title="Discard this price list?"
-      message="Your changes haven't been saved. Leaving now discards them."
-      confirm-label="Discard changes"
+      v-model="confirmLeave"
       danger
-      @confirm="router.push(listPath)"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
   </div>
 </template>

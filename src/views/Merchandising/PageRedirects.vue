@@ -11,6 +11,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type PageRedirect } from '@/stores/useMerchandising'
 
 const store = useMerchandisingStore()
@@ -95,6 +96,10 @@ const editTarget = ref<PageRedirect | null>(null)
 const editQueries = ref<string[]>([])
 const editQueryInput = ref('')
 const editUrl = ref('')
+const { dirty: editDirty, confirmDiscard, requestClose: requestEditClose, discard: discardEdit } = useDrawerGuard(
+  editDrawer,
+  () => [editQueries.value, editUrl.value, editQueryInput.value],
+)
 
 function openEdit(item: PageRedirect) {
   editTarget.value = item
@@ -275,7 +280,7 @@ function submitEdit() {
     </v-card>
 
     <!-- Edit redirect drawer -->
-    <MpDrawerWrapper v-model="editDrawer" title="Edit page redirect" subtitle="Update the queries and destination URL">
+    <MpDrawerWrapper v-model="editDrawer" title="Edit page redirect" subtitle="Update the queries and destination URL" :guarded="editDirty" @close="requestEditClose">
       <MpFormGrid>
         <v-text-field
           v-model="editQueryInput"
@@ -306,7 +311,7 @@ function submitEdit() {
         />
       </MpFormGrid>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="editDrawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestEditClose">Cancel</v-btn>
         <v-btn
           color="primary"
           variant="flat"
@@ -318,6 +323,15 @@ function submitEdit() {
         </v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard redirect changes?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discardEdit"
+    />
 
   </div>
 </template>
