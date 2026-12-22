@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'campaigns-and-journeys-kept',
+    date: '2026-12-22',
+    title: 'Campaigns and journeys are still there after a refresh',
+    body: 'Email and SMS campaigns, journeys and data journeys you create, change or pause are kept in this browser. A scheduled campaign can be edited or paused from its menu, and a campaign’s report names its own sender, subject and audience.',
+    area: 'Platform',
+    to: { name: 'EmailCampaigns' },
+  },
+  {
+    id: 'nothing-goes-out-by-accident',
+    date: '2026-12-22',
+    title: 'Nothing goes out by accident',
+    body: 'A campaign with no audience or content, or a date that has passed, can’t be sent or scheduled, and Review says what is missing. SMS asks before sending and counts the text the app adds. Leaving the journey builder without saving puts everything back, and an unfinished journey can’t be made active.',
+    area: 'Platform',
+    to: { name: 'EmailCampaigns' },
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
