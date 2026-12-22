@@ -3,7 +3,7 @@ import { companyCredit } from '@/b2b/invoices'
 import { emptyState } from '@/maropay/model'
 import { money } from '@/maropay/money'
 import { storefrontOffer } from '@/maropay/storefront'
-import { constrain } from '@/stories/decorators'
+import { torqlineFrame } from './listingStoryFixtures'
 import StorefrontPaymentOptions from './StorefrontPaymentOptions.vue'
 
 function example(amount: number) {
@@ -23,7 +23,8 @@ const meta = {
   title: 'Product/B2B/StorefrontPaymentOptions',
   component: StorefrontPaymentOptions,
   tags: ['autodocs'],
-  decorators: [constrain('section')],
+  // Checkout is drawn on the store's own theme, always light: on the admin's dark surface it was unreadable.
+  decorators: [torqlineFrame()],
   parameters: { docs: { description: { component: '### Overview\nCompany credit at checkout. The payment choices reflect the total and the purchasing location’s available balance.' } } },
   args: example(200000),
 } satisfies Meta<typeof StorefrontPaymentOptions>

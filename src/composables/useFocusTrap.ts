@@ -26,7 +26,8 @@ export function useFocusTrap(
   const enabled = options.enabled ?? (() => true)
   let lastFocused: HTMLElement | null = null
 
-  // Move focus into the panel on open, restore it to the trigger on close.
+  // Move focus into the panel on open, restore it to the trigger on close. Immediate, so a
+  // panel that mounts already open takes focus too; without it Escape and Tab never reached it.
   watch(isOpen, async (open) => {
     if (!enabled()) return
     if (open) {
@@ -38,7 +39,7 @@ export function useFocusTrap(
       lastFocused.focus?.()
       lastFocused = null
     }
-  })
+  }, { immediate: true })
 
   function onKeydown(e: KeyboardEvent) {
     if (!enabled()) return

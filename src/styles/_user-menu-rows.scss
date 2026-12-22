@@ -73,6 +73,11 @@
   font-weight: var(--mp-fontWeight-semibold);
 }
 
+/* Muted text falls under 4.5:1 on the selected fill in dark. */
+.um-item--active .um-item__sub {
+  color: var(--text-secondary);
+}
+
 .um-item__icon {
   color: var(--muted);
   flex-shrink: 0;

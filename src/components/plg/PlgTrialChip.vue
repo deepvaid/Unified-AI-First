@@ -112,7 +112,6 @@ function openTalkToSales() {
             height="6"
             rounded
             color="secondary"
-            bg-color="surface-variant"
           />
         </div>
 
@@ -156,7 +155,7 @@ function openTalkToSales() {
 
 .plg-trial-pill:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklch, currentColor 20%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .plg-trial-pill--primary {

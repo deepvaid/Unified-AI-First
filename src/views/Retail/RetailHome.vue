@@ -247,7 +247,6 @@ function statusIcon(status: string): string {
               color="primary"
               height="4"
               rounded
-              bg-color="surface-variant"
             />
           </div>
           <v-list :border="false" density="compact" class="retail-list flex-grow-1">

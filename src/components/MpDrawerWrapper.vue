@@ -71,8 +71,10 @@ const { atTop, atBottom } = useScrollEdges(body)
        transform, and overflow:hidden clips). Provide/inject (theme, layout) follows
        the component tree, not the DOM, so this stays theme- and layout-correct. -->
   <Teleport to="body">
+    <!-- A div, not Vuetify's nav: a dialog role is not allowed on a nav landmark. -->
     <v-navigation-drawer
       v-model="model"
+      tag="div"
       :width="drawerWidth"
       location="right"
       temporary

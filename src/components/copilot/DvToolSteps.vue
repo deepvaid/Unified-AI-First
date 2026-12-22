@@ -84,7 +84,7 @@ const anyRunning = computed(() => props.steps.some((s) => s.status === 'running'
 }
 
 .dv-toolsteps__toggle:focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--dv-accent) 40%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

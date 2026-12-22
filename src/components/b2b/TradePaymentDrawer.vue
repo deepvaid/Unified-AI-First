@@ -4,7 +4,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
 import { formatMoney } from '@/maropay/money'
-import { paymentMethods, validReceipt, termsLabels, type Invoice, type Receipt } from '@/b2b/invoices'
+import { invoiceDate, paymentMethods, validReceipt, termsLabels, type Invoice, type Receipt } from '@/b2b/invoices'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -38,10 +38,10 @@ async function save() {
         <div><dt>Company</dt><dd>{{ trade.companyById(invoice.companyId)?.name }}</dd></div>
         <div><dt>Order</dt><dd>{{ invoice.orderNumber ?? '#' + invoice.orderId }}</dd></div>
         <div><dt>Amount</dt><dd>{{ formatMoney(invoice.amount) }}</dd></div>
-        <div><dt>Due</dt><dd>{{ invoice.due }} · {{ termsLabels[invoice.terms] }}</dd></div>
+        <div><dt>Due</dt><dd>{{ invoiceDate(invoice.due) }} · {{ termsLabels[invoice.terms] }}</dd></div>
       </dl>
       <MpAlert v-if="invoice.receipt" tone="success" title="Paid">
-        {{ invoice.receipt.method }} · {{ invoice.receipt.date }}
+        {{ invoice.receipt.method }} · {{ invoiceDate(invoice.receipt.date) }}
       </MpAlert>
       <template v-else>
         <v-select v-model="receipt.method" label="Payment method *" :items="paymentMethods" />

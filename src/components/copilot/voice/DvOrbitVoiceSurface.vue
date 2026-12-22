@@ -360,7 +360,7 @@ function onGhost() {
 .dv-orbit__echo {
   margin-top: var(--mp-space-20);
   font-size: var(--mp-fontSize-13);
-  color: var(--dv-orbit-mist);
+  color: var(--dv-orbit-slate);
   background: var(--dv-orbit-echo-bg);
   border-radius: var(--mp-radius-full);
   padding: var(--mp-space-8) var(--mp-space-14);

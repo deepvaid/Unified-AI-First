@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { invoiceStatus } from '@/b2b/invoices'
+import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
@@ -397,7 +397,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
-            {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoice.due }}
+            {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoiceDate(invoice.due) }}
             <template #actions>
               <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : 'Record payment' }}</v-btn>
             </template>

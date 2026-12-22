@@ -32,6 +32,11 @@ export function invoiceStatus(invoice: Invoice, today: string): 'Paid' | 'Overdu
   return invoice.due < today ? 'Overdue' : 'Open'
 }
 
+/** An invoice's day as people read it: "Dec 18, 2026" for 2026-12-18. */
+export function invoiceDate(date: string): string {
+  return new Date(date.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+}
+
 export function shiftDay(date: string, days: number): string {
   const day = new Date(date.slice(0, 10) + 'T00:00:00Z')
   day.setUTCDate(day.getUTCDate() + days)

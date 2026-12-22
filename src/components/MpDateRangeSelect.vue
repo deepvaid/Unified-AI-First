@@ -63,7 +63,7 @@ function applyCustom() {
           rounded="md"
           @click="selectPreset(preset)"
         />
-        <v-divider class="my-1" />
+        <v-divider role="presentation" class="my-1" />
         <!-- @click.stop keeps the menu open so the custom panel can be filled -->
         <v-list-item
           :active="modelValue.preset === 'Custom'"

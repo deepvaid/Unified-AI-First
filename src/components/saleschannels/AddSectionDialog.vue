@@ -340,7 +340,8 @@ watch(open, (value) => {
   display: flex;
   flex-direction: column;
   gap: var(--mp-component-field-groupGap);
-  background: rgba(var(--v-theme-on-surface), 0.02);
+  /* Sunk towards the page colour in both themes: a lighter tint in dark took muted text under 4.5:1. */
+  background: rgba(var(--v-theme-background), 0.5);
 }
 
 /* ── Generate-with-AI row ─────────────────────────────────────────────── */
@@ -367,7 +368,7 @@ watch(open, (value) => {
 }
 .tb-generate-row__sub {
   font-size: var(--mp-fontSize-11);
-  color: rgba(var(--v-theme-on-surface), 0.6);
+  color: var(--text-secondary);
   line-height: 1.3;
 }
 .tb-generate-row__chev { color: rgb(var(--v-theme-primary)); flex-shrink: 0; }

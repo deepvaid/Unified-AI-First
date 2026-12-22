@@ -219,7 +219,7 @@ const campaignRows = computed(() => {
 
 .dashboard-campaign-list__link:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .dashboard-table-widget__table {

@@ -227,6 +227,8 @@ const themeVars = computed(() => ({
   --sf-search-border: #9e9e9e;
   --sf-gutter: 24px;
   --sf-measure: 1200px;
+  /* The store is light whatever the admin's theme: its radios, checkboxes and selects too. */
+  color-scheme: light;
   min-height: 100vh;
   display: flex;
   flex-direction: column;

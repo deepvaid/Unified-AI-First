@@ -173,11 +173,13 @@
   opacity: 1;
 }
 
+/* The default hairline, not the subtle one: in dark the subtle border is the colour of
+   the drawer and dialog surface, so a disabled field there had no edge at all. */
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-field__outline__start,
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-field__outline__end,
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-field__outline__notch::before,
 :is(.v-application, .v-overlay-container, [class*='v-theme--']) .v-field--disabled .v-field__outline__notch::after {
-  border-color: var(--border-subtle) !important;
+  border-color: var(--border-default) !important;
 }
 
 /* ── Readonly — opt-in class, paired with the `readonly` prop ──────────────

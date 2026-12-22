@@ -112,8 +112,8 @@
               "dark": "1px"
             },
             "border-top-color": {
-              "light": "rgb(226, 232, 240)",
-              "dark": "rgb(51, 55, 61)"
+              "light": "rgb(229, 229, 229)",
+              "dark": "rgb(61, 66, 73)"
             }
           }
         },

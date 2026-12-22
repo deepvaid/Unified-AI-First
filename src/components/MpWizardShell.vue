@@ -123,7 +123,7 @@ const composedSubtitle = computed(() => {
         </v-btn>
         <div v-else></div>
       </slot>
-      <div class="d-flex align-center ga-3">
+      <div class="d-flex align-center justify-end flex-wrap ga-3">
         <span v-if="hint" class="text-caption text-medium-emphasis">{{ hint }}</span>
         <span
           v-if="counter && steps?.length && current"
@@ -135,7 +135,7 @@ const composedSubtitle = computed(() => {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .mp-wizard-shell--contain {
   height: 100%;
 }
@@ -169,5 +169,15 @@ const composedSubtitle = computed(() => {
   font-variant-numeric: tabular-nums;
   /* "4 / 4" stays on one line beside a long primary label on a phone. */
   white-space: nowrap;
+}
+/* On a phone the last step's two buttons ran past the edge: a tighter inset, no counter (the
+   steps above are numbered), and the buttons wrap when they still do not fit. */
+@media (max-width: #{$mp-layout-breakpointCompact}) {
+  .mp-wizard-shell__foot {
+    padding-inline: var(--mp-space-16);
+  }
+  .mp-wizard-shell__counter {
+    display: none;
+  }
 }
 </style>

@@ -208,6 +208,9 @@ const tone = computed<Tone>(() => {
   return toneMap[props.type]?.[key] ?? toneMap.general?.[key] ?? 'neutral'
 })
 
+/* Stores hold some statuses in lower case ('active', 'invited'); every chip reads the same. */
+const label = computed(() => props.status.charAt(0).toUpperCase() + props.status.slice(1))
+
 const chipColor = computed(() => TONE_TO_COLOR[tone.value])
 
 const chipIcon = computed(() => {
@@ -234,7 +237,7 @@ const vuetifySize = computed(() => ({ sm: 'x-small', md: 'small', lg: 'default' 
     label
   >
     <v-icon v-if="chipIcon" :size="iconPx" class="me-1 mp-status-chip__icon">{{ chipIcon }}</v-icon>
-    {{ status }}
+    {{ label }}
   </v-chip>
 </template>
 

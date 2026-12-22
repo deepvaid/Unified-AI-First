@@ -32,7 +32,8 @@ const labelStyle = (label: string) => {
   const color = branchChipColor(label)
   return {
     backgroundColor: `rgba(var(--v-theme-${color}), 0.12)`,
-    color: `rgb(var(--v-theme-${color}))`,
+    // Pulled towards the ink: the plain hue on its own tint is about 4.2:1 at this size.
+    color: `color-mix(in srgb, rgb(var(--v-theme-${color})) 80%, var(--text-primary))`,
   }
 }
 </script>

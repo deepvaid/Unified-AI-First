@@ -98,7 +98,7 @@ const feeLine = computed(() => {
     @dragend="emit('dragend')"
   >
     <template #status>
-      <v-btn v-if="incomplete && canManage" size="small" variant="outlined" class="text-none" @click="emit('configure')">Finish setup</v-btn>
+      <v-btn v-if="incomplete && canManage" size="small" variant="outlined" class="text-none store-provider__finish" @click="emit('configure')">Finish setup</v-btn>
       <MpStatusChip :status="STATUS_LABELS[connection.status]" type="connection" size="sm" show-icon />
     </template>
     <template #actions>
@@ -138,8 +138,15 @@ const feeLine = computed(() => {
   </StoreLineupRow>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .store-provider__nag {
   margin-block: var(--mp-space-12);
+}
+
+/* On a phone the button left the name one letter wide; the alert under the row has the same button. */
+@media (max-width: #{$mp-layout-breakpointCompact}) {
+  .store-provider__finish {
+    display: none;
+  }
 }
 </style>

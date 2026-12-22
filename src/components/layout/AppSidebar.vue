@@ -920,7 +920,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   --sidebar-hover-bg: color-mix(in oklch, var(--sidebar-text) 5%, transparent);
   --sidebar-active-bg: color-mix(in oklch, var(--sidebar-text) 7%, transparent);
   --sidebar-active-text: var(--sidebar-text);
-  --sidebar-focus-ring: color-mix(in oklch, var(--sidebar-text) 22%, transparent);
+  --sidebar-focus-ring: color-mix(in oklch, var(--sidebar-text) 55%, transparent);
   /* 8 is the chips-and-menu-items step, 10 the controls step, of the one
      concentric radius system (P2-6). */
   --sidebar-radius: var(--mp-component-nav-itemRadius);
@@ -1464,7 +1464,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
 }
 
 .rail-flyout-item:focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--sidebar-text) 45%, transparent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 

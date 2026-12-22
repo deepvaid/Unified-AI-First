@@ -205,7 +205,7 @@ function toggle() {
 
 .setup-guide-widget__toggle:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .setup-guide-widget__body {
@@ -296,7 +296,7 @@ function toggle() {
 
 .setup-guide-task__btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
   border-radius: var(--mp-component-chip-radius);
 }
 

@@ -211,6 +211,6 @@ watchEffect(() => {
 .mp-page-header__back:focus-visible {
   outline: none;
   border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 40%, transparent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 </style>

@@ -82,7 +82,8 @@ const ariaLabel = computed(() => {
 </script>
 
 <template>
-  <div class="heatmap-widget" role="img" :aria-label="ariaLabel">
+  <!-- A group, not an image: an image hides its cells, and each cell is a button with its own value. -->
+  <div class="heatmap-widget" role="group" :aria-label="ariaLabel">
     <div class="heatmap-widget__scroll">
       <div
         class="heatmap-widget__grid"
