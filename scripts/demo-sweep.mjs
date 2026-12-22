@@ -2,38 +2,61 @@
  * Demo sweep: `npm run demo:sweep` (the dev server must be running; `-- --base=http://localhost:5173`
  * names it, `-- --only=campaigns` keeps the pages whose path has that text).
  *
- * Use --details for only the seeded pages (output/demo-details, ignores --only). Returns a nonzero status if a sample fails.
- * Opens every page of the app a presenter can reach on the demo account and writes down what a
- * prospect would notice: a link that lands somewhere else, an error, "NaN" or "prototype" on
- * screen, content cut off at a laptop width, a figure that is different after a refresh. It does
- * not judge design. Run it before a demo and after any change to the sample data.
+ *   --build                   builds the app with Vue's warnings on and sweeps that copy, so no server
+ *                             is needed and editing the source cannot disturb the run
+ *   --full                    light and dark at 375, 768 and 1440 wide (one run is light at 1280)
+ *   --themes= --widths=       the same, picked by hand: --themes=dark --widths=375,768
+ *   --at-once=8               how many pages are open at a time
+ *   --out=output/x            where the report goes (default output/demo-sweep)
+ *   --compare=x/report.json   lists only what that saved run did not have; exits 1 if there is any
+ *   --details                 only the seeded detail pages (output/demo-details, ignores --only);
+ *                             exits 1 if a sample fails
+ *
+ * Opens every page of the app a presenter can reach on the demo account, and every demo store's
+ * storefront, and writes down what a prospect would notice: a link that lands somewhere else, an
+ * error, "NaN" or "prototype" on screen, content cut off, a figure that is different after a refresh.
+ * It does not judge design. Run it before a demo and after any change to the sample data.
  *
  * Pages come from the app's own router (so a new page is covered the day it is added), with the
  * sample ids below, plus one detail page for every list whose rows are links. Internal pages
- * (templates gallery, chart lab, deck, trial lab) are left out.
+ * (templates gallery, chart lab, deck, trial lab) are left out. Every page starts with empty browser
+ * storage, so what one page saves cannot change what the next one shows.
  *
- * Output: output/demo-sweep/report.json, one screenshot per page, and a summary on the console.
+ * Output: report.json, one screenshot per page, and a summary on the console.
  * Needs: Google Chrome (QA_BROWSER_CHANNEL picks another browser).
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { detailSamples } from './detail-samples.mjs'
 import { launchPage } from './qa-lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DETAILS = process.argv.includes('--details')
-const OUT = path.join(ROOT, DETAILS ? 'output/demo-details' : 'output/demo-sweep')
+const flagged = (name) => process.argv.includes(`--${name}`)
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
-const BASE = arg('base') ?? 'http://localhost:5173'
+const DETAILS = flagged('details')
+const OUT = path.resolve(ROOT, arg('out') ?? (DETAILS ? 'output/demo-details' : 'output/demo-sweep'))
+// The folder is emptied before a run: never one outside output/.
+if (!OUT.startsWith(path.join(ROOT, 'output') + path.sep)) throw new Error('--out must be a folder inside output/')
+const COMPARE = arg('compare') && JSON.parse(fs.readFileSync(path.resolve(ROOT, arg('compare')), 'utf8'))
 const ONLY = arg('only')
+const AT_ONCE = Number(arg('at-once') ?? 8)
+const THEMES = (arg('themes') ?? (flagged('full') ? 'light,dark' : 'light')).split(',')
+const WIDTHS = (arg('widths') ?? (flagged('full') ? '1440,768,375' : '1280')).split(',').map(Number)
+const HEIGHTS = { 375: 812, 768: 1024, 1440: 900 }
 const ACCOUNT = '2000290'
 const HOME = `/accounts/${ACCOUNT}/dashboard`
 
 /** Pages a prospect is never shown. */
 const INTERNAL = /\/(design-system|showcase|wow|deck|reel|chart-lab|dashboard-lab|dashboard-shadcn|dashboard-evil|dashboard-gradient|templates|trial-lab|signup-legacy|current)(\/|$)/
-/** Random or clock-driven on purpose, so a refresh is allowed to change them. */
-const LIVE = /\/(live_view|da-vinci\/experience)(\/|$)/
+/** Random or clock-driven on purpose (Vitaheal's home page counts down to its campaign's end), so a refresh is allowed to change them. */
+const LIVE = /\/(live_view|da-vinci\/experience)(\/|$)|vitaheal-demo\/storefront$/
+
+/** Every store with a storefront, and the pages each one has. Collections, products and content pages are found by their links. */
+const STORES = ['neelam-store', 'vitaheal-demo', 'northfold-demo', 'torqline-demo', 'lumos-demo', 'aurora-demo', 'daybloom-demo', 'hallonvik-demo']
+const STORE_PAGES = { StorefrontHome: '', StorefrontCart: '/cart-page', StorefrontAccount: '/account', StorefrontCompany: '/account/company', StorefrontCheckout: '/checkout?account=sample', StorefrontSearch: '/search', StorefrontWishlist: '/wishlist', StorefrontQuickOrder: '/quick-order', StorefrontTradeApply: '/trade/apply' }
+const storeOf = (url) => url.match(/\/sales_channels\/([^/]+)\/storefront/)?.[1]
 
 /** A record that exists in the sample data, per route parameter. `null`: wait for a list to link to one. */
 function sampleParam(name, routePath) {
@@ -51,21 +74,51 @@ function sampleParam(name, routePath) {
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true })
 
-const { browser, page } = await launchPage()
-page.setDefaultTimeout(20000)
+let server = null
+let BASE = arg('base') ?? 'http://localhost:5173'
+if (flagged('build')) {
+  const built = spawnSync('npx', ['vite', 'build', '--mode', 'development', '--outDir', 'dist-sweep', '--logLevel', 'error'], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'development' } })
+  if (built.status !== 0) process.exit(built.status ?? 1)
+  const { preview } = await import('vite')
+  server = await preview({ root: ROOT, build: { outDir: 'dist-sweep' }, preview: { port: 5290, host: '127.0.0.1' }, logLevel: 'error' })
+  BASE = `http://127.0.0.1:${server.httpServer.address().port}`
+}
 
-/** What the browser reported while the current page was open. */
-let heard = []
-page.on('console', (message) => {
-  const text = message.text()
-  if (message.type() === 'error' || text.includes('[Vue warn]')) heard.push(text.slice(0, 300))
-})
-page.on('pageerror', (error) => heard.push(`uncaught: ${String(error.message).slice(0, 300)}`))
-page.on('response', (response) => {
-  if (response.status() >= 400 && response.url().startsWith(BASE)) heard.push(`${response.status()} ${response.url().slice(BASE.length)}`)
-})
+const { browser, page: firstPage } = await launchPage()
+await firstPage.context().close()
 
-async function open(url, sample) {
+/** A browser window of one width and theme. Its pages open one after the other, each with empty storage. */
+async function openWindow({ width, theme }) {
+  const context = await browser.newContext({ viewport: { width, height: HEIGHTS[width] ?? 800 }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
+  await context.addInitScript((mode) => {
+    try { if (!localStorage.getItem('app-theme-mode')) localStorage.setItem('app-theme-mode', mode) } catch { /* about:blank has no storage */ }
+  }, theme)
+  // Da Vinci's answers and voice cost quota and differ every time; the app has its own answers without them.
+  await context.route('**/api/{gemini,tts}', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+  const keeper = await context.newPage()
+  const cdp = await context.newCDPSession(keeper)
+  return {
+    async tab() {
+      await cdp.send('Storage.clearDataForOrigin', { origin: BASE, storageTypes: 'local_storage,indexeddb,service_workers' })
+      const page = await context.newPage()
+      page.setDefaultTimeout(20000)
+      /** What the browser reported while the page was open. */
+      const heard = []
+      page.on('console', (message) => {
+        const text = message.text()
+        if (message.type() === 'error' || text.includes('[Vue warn]')) heard.push(text.slice(0, 300))
+      })
+      page.on('pageerror', (error) => heard.push(`uncaught: ${String(error.message).slice(0, 300)}`))
+      page.on('response', (response) => {
+        if (response.status() >= 400 && response.url().startsWith(BASE)) heard.push(`${response.status()} ${response.url().slice(BASE.length)}`)
+      })
+      return { page, heard }
+    },
+    close: () => context.close(),
+  }
+}
+
+async function open(page, url, sample) {
   if (sample) {
     await page.goto(BASE + url, { waitUntil: 'domcontentloaded' })
     // Editors often show the record name only inside an input. A heading
@@ -136,7 +189,7 @@ function inspect() {
     heading: (main.querySelector('h1, h2')?.textContent ?? '').trim().slice(0, 80),
     empty: text.trim().length < 40,
     said,
-    testNames: [...new Set([...text.matchAll(/[^\n]*\b(test\w*|lorem|tmp|asdf|qwerty)\b[^\n]*/gi)].map((m) => m[0].trim().slice(0, 70)))].slice(0, 8),
+    testNames: [...new Set([...text.matchAll(/[^\n]*\b(test\d*|lorem|tmp|asdf|qwerty)\b[^\n]*/gi)].map((m) => m[0].trim().slice(0, 70)))].slice(0, 8),
     // "Updated 37m ago" is a clock: it ticks between two loads without any figure having changed.
     figures: (text.replace(/\b\d+\s?(?:s|sec|m|min|h|hr|d)\s+ago\b/g, '').match(/[$€£]?\d[\d,]*(\.\d+)?%?/g) ?? []).join(' '),
     lines: text.split('\n').filter((line) => /\d/.test(line) && !/\b\d+\s?(?:s|sec|m|min|h|hr|d)\s+ago\b/.test(line)),
@@ -148,13 +201,19 @@ function inspect() {
   }
 }
 
-await open(HOME)
-const routes = await page.evaluate(listRoutes)
+const routes = await (async () => {
+  const window = await openWindow({ width: 1280, theme: 'light' })
+  const { page } = await window.tab()
+  await open(page, HOME)
+  const list = await page.evaluate(listRoutes)
+  await window.close()
+  return list
+})()
 const queue = []
 const needsRecord = []
 const seenNames = new Set()
 for (const route of routes) {
-  if (INTERNAL.test(route.path) || route.path.includes('/storefront/')) continue
+  if (INTERNAL.test(route.path) || route.path.includes('/storefront')) continue
   let missing = null
   const url = route.path.replace(/\/:(\w+)(\([^)]*\))?([?*+]?)/g, (_, name, _pattern, modifier) => {
     const value = detailSamples[route.name]?.params[name] ?? sampleParam(name, route.path)
@@ -166,69 +225,110 @@ for (const route of routes) {
   if (missing) needsRecord.push(route)
   else if (!queue.some((entry) => entry.url === url)) { queue.push({ url, name: route.name, from: 'router' }); seenNames.add(route.name) }
 }
+for (const store of STORES) {
+  for (const [name, tail] of Object.entries(STORE_PAGES)) {
+    queue.push({ url: `/accounts/${ACCOUNT}/sales_channels/${store}/storefront${tail}`, name, from: 'router' })
+    seenNames.add(`${store} ${name}`)
+  }
+}
 
-// Seed only this test browser. M11 supplies a transaction, payout and dispute
-// from one ledger. Load it once, never on the refresh being checked.
-const pages = []
-let ledgerReady = false
-for (let i = 0; i < queue.length; i++) {
-  const entry = queue[i]
+/** Opens one page and says what is on it. `reload`: also open it a second time and compare its figures. */
+async function visit(window, entry, { width, theme, reload }) {
   const sample = detailSamples[entry.name]
-  if (DETAILS && !sample) continue
-  if (!DETAILS && ONLY && !entry.url.includes(ONLY)) continue
-  heard = []
-  let seen
+  const { page, heard } = await window.tab()
   try {
-    if (sample && entry.name.startsWith('Maropay') && !ledgerReady) {
+    if (sample && entry.name.startsWith('Maropay')) {
+      // M11 supplies a transaction, payout and dispute from one ledger. Load it once, never on the refresh being checked.
       await page.goto(BASE + '/accounts/' + ACCOUNT + '/maropay/transactions?maropay=m11', { waitUntil: 'domcontentloaded' })
       await page.waitForURL(url => !url.searchParams.has('maropay'), { waitUntil: 'domcontentloaded' })
-      ledgerReady = true
+      heard.length = 0
     }
-    await open(entry.url, sample)
-    seen = await page.evaluate(inspect)
+    await open(page, entry.url, sample)
+    const seen = await page.evaluate(inspect)
+    const shot = `${entry.url.replace(/[^a-z0-9]+/gi, '-').replace(`-accounts-${ACCOUNT}-`, '').slice(0, 90)}-${width}-${theme}.jpg`
+    await page.screenshot({ path: path.join(OUT, 'shots', shot), type: 'jpeg', quality: 60 }).catch(() => {})
+    let changedOnReload = false
+    if (reload && !LIVE.test(entry.url)) {
+      try {
+        await open(page, entry.url, sample)
+        const again = await page.evaluate(inspect)
+        if (again.figures !== seen.figures) {
+          // Say what changed: the first few lines with a figure that read differently on the two loads.
+          const was = seen.lines, now = again.lines
+          const pairs = []
+          for (let k = 0; k < Math.max(was.length, now.length) && pairs.length < 3; k++) {
+            if (was[k] !== now[k]) pairs.push(`“${(was[k] ?? '').slice(0, 50)}” → “${(now[k] ?? '').slice(0, 50)}”`)
+          }
+          changedOnReload = pairs.join(' · ') || true
+        }
+      } catch (error) {
+        if (sample) heard.push('Sample failed to reload: ' + error.message.slice(0, 150))
+      }
+    }
+    const { links, figures, lines, ...rest } = seen
+    return {
+      links,
+      result: {
+        ...entry, width, theme, ...rest, shot,
+        landedElsewhere: seen.path !== entry.url.split('?')[0] ? seen.path : null,
+        deadLinks: links.filter((link) => link.dead).map((link) => link.href),
+        changedOnReload,
+        errors: [...new Set(heard)].slice(0, 8),
+      },
+    }
   } catch (error) {
     if (sample) console.error(`Sample ${entry.name} expected “${sample.expected}” at ${entry.url}, reached ${page.url()}`)
-    pages.push({ ...entry, failed: String(error.message).slice(0, 200) })
-    continue
+    return { links: [], result: { ...entry, width, theme, failed: String(error.message).slice(0, 200) } }
+  } finally {
+    await page.close().catch(() => {})
   }
-  const noise = heard
-  const shot = `${String(i).padStart(3, '0')}-${(entry.name || 'page').replace(/[^a-z0-9]+/gi, '-')}.jpg`
-  await page.screenshot({ path: path.join(OUT, 'shots', shot), type: 'jpeg', quality: 60 }).catch(() => {})
-  let changedOnReload = false
-  if (!LIVE.test(entry.url)) {
-    try {
-      await open(entry.url, sample)
-      const again = await page.evaluate(inspect)
-      if (again.figures !== seen.figures) {
-        // Say what changed: the first few lines with a figure that read differently on the two loads.
-        const was = seen.lines, now = again.lines
-        const pairs = []
-        for (let k = 0; k < Math.max(was.length, now.length) && pairs.length < 3; k++) {
-          if (was[k] !== now[k]) pairs.push(`“${(was[k] ?? '').slice(0, 50)}” → “${(now[k] ?? '').slice(0, 50)}”`)
-        }
-        changedOnReload = pairs.join(' · ') || true
-      }
-    } catch (error) {
-      if (sample) noise.push('Sample failed to reload: ' + error.message.slice(0, 150))
-    }
-  }
-  // A list's rows lead to detail pages the router could not name an id for.
-  for (const link of seen.links) {
-    if (link.dead || !link.route || seenNames.has(link.route) || INTERNAL.test(link.href) || link.href.includes('/storefront/')) continue
-    seenNames.add(link.route)
-    queue.push({ url: link.href.split('#')[0], name: link.route, from: entry.url })
-  }
-  const { links, figures, lines, ...rest } = seen
-  pages.push({
-    ...entry, ...rest, shot,
-    landedElsewhere: seen.path !== entry.url.split('?')[0] ? seen.path : null,
-    deadLinks: links.filter((link) => link.dead).map((link) => link.href),
-    changedOnReload,
-    errors: [...new Set(noise)].slice(0, 8),
-  })
-  process.stdout.write(`\r${pages.length} pages`)
 }
+
+/** Opens the entries `AT_ONCE` at a time; the answers come back in the entries' own order. */
+async function visitAll(entries, look) {
+  const answers = new Array(entries.length)
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, entries.length) }, async () => {
+    const window = await openWindow(look)
+    while (next < entries.length) {
+      const i = next++
+      answers[i] = await visit(window, entries[i], look)
+      process.stdout.write(`\r${++opened} pages`)
+    }
+    await window.close()
+  }))
+  return answers
+}
+
+const pages = []
+let opened = 0
+const started = Date.now()
+const wanted = (entry) => (DETAILS ? Boolean(detailSamples[entry.name]) : !ONLY || entry.url.includes(ONLY))
+const looks = THEMES.flatMap((theme) => WIDTHS.map((width) => ({ theme, width })))
+const all = []
+// The first look finds the detail pages: a list's rows lead to pages the router could not name an id for. Links are
+// taken a round at a time and in the queue's order, so every run opens the same pages.
+for (let round = queue.filter(wanted); round.length;) {
+  const answers = await visitAll(round, { ...looks[0], reload: true })
+  all.push(...round)
+  pages.push(...answers.map((answer) => answer.result))
+  const found = []
+  answers.forEach(({ links }, i) => {
+    for (const link of links) {
+      const store = storeOf(link.href)
+      const key = store ? `${store} ${link.route}` : link.route
+      if (link.dead || !link.route || seenNames.has(key) || INTERNAL.test(link.href)) continue
+      // An admin page links to its store's front, which has its own pages above; a store's front is followed from itself.
+      if (store && !storeOf(round[i].url)) continue
+      seenNames.add(key)
+      found.push({ url: link.href.split('#')[0], name: link.route, from: round[i].url })
+    }
+  })
+  round = found.filter(wanted)
+}
+for (const look of looks.slice(1)) pages.push(...(await visitAll(all, { ...look, reload: false })).map((answer) => answer.result))
 await browser.close()
+await server?.close()
 
 if (DETAILS) {
   const missing = Object.keys(detailSamples).filter(name => !pages.some(p => p.name === name))
@@ -238,23 +338,45 @@ if (DETAILS) {
       p.errors?.length)) process.exitCode = 1
 }
 const notVisited = DETAILS ? [] : needsRecord.filter((route) => !seenNames.has(route.name)).map((route) => route.path)
-fs.writeFileSync(path.join(OUT, 'report.json'), `${JSON.stringify({ base: BASE, when: new Date().toISOString(), pages, notVisited }, null, 2)}\n`)
 
-const flag = (label, test, detail = () => '') => {
-  const hits = pages.filter(test)
-  console.log(`\n${label}: ${hits.length}`)
-  for (const hit of hits) console.log(`  ${hit.url}${detail(hit) ? `  ${detail(hit)}` : ''}`)
+/** What is wrong with a page, one line per kind of problem. */
+const CHECKS = {
+  'Did not load': (p) => p.failed,
+  'Landed on another page': (p) => p.landedElsewhere && `→ ${p.landedElsewhere}`,
+  'Errors or Vue warnings': (p) => p.errors?.join(' | '),
+  'Nothing on the page': (p) => p.empty && 'blank',
+  'Words that should not be on screen': (p) => p.said && Object.entries(p.said).map(([k, v]) => `${k}: “${v}”`).join(' | '),
+  'Names that read as test data': (p) => p.testNames?.join(' · '),
+  'Content past the right edge': (p) => (p.past?.length ? p.past.join(' | ') : p.pageScrollsSideways && 'the page scrolls sideways'),
+  'A small grey ".00"': (p) => p.greyCents && `${p.greyCents}`,
+  'Figures differ after a refresh': (p) => p.changedOnReload && (p.changedOnReload === true ? 'yes' : p.changedOnReload),
+  'Links to pages that do not exist': (p) => p.deadLinks?.join(', '),
 }
-console.log(`\n\n${pages.length} pages opened on ${BASE}`)
-flag('Did not load', (p) => p.failed, (p) => p.failed)
-flag('Landed on another page', (p) => p.landedElsewhere, (p) => `→ ${p.landedElsewhere}`)
-flag('Errors or Vue warnings', (p) => p.errors?.length, (p) => p.errors[0])
-flag('Nothing on the page', (p) => p.empty)
-flag('Words that should not be on screen', (p) => p.said && Object.keys(p.said).length, (p) => Object.entries(p.said).map(([k, v]) => `${k}: “${v}”`).join(' | '))
-flag('Names that read as test data', (p) => p.testNames?.length, (p) => p.testNames.join(' · '))
-flag('Content past the right edge at 1280 wide', (p) => p.past?.length || p.pageScrollsSideways, (p) => (p.past ?? []).join(' | '))
-flag('A small grey ".00"', (p) => p.greyCents, (p) => `${p.greyCents}`)
-flag('Figures differ after a refresh', (p) => p.changedOnReload, (p) => (p.changedOnReload === true ? '' : p.changedOnReload))
-flag('Links to pages that do not exist', (p) => p.deadLinks?.length, (p) => p.deadLinks.join(', '))
-if (!DETAILS) console.log(`\nNot opened (no sample record and no list links to one): ${notVisited.length}`)
-for (const route of notVisited) console.log(`  ${route}`)
+const problems = pages.flatMap((p) => Object.entries(CHECKS)
+  .map(([kind, test]) => ({ kind, url: p.url, width: p.width, theme: p.theme, detail: test(p) }))
+  .filter((problem) => problem.detail))
+fs.writeFileSync(path.join(OUT, 'report.json'), `${JSON.stringify({ base: BASE, when: new Date().toISOString(), looks, problems, pages, notVisited }, null, 2)}\n`)
+
+/** The same problem in two runs: its figures may move, its page, look and kind may not. */
+const same = (problem) => [problem.kind, problem.url, problem.width, problem.theme, problem.kind.startsWith('Figures') ? '' : problem.detail.replace(/\d+/g, '#')].join('|')
+const known = new Set((COMPARE?.problems ?? []).map(same))
+const shown = COMPARE ? problems.filter((problem) => !known.has(same(problem))) : problems
+
+console.log(`\n\n${pages.length} pages opened on ${BASE} in ${Math.round((Date.now() - started) / 1000)} seconds`)
+if (COMPARE) {
+  const now = new Set(problems.map(same))
+  const opened = new Set(pages.map((p) => `${p.url}|${p.width}|${p.theme}`))
+  const gone = COMPARE.problems.filter((problem) => opened.has(`${problem.url}|${problem.width}|${problem.theme}`) && !now.has(same(problem)))
+  console.log(`Against ${arg('compare')}: ${shown.length} new, ${gone.length} gone, ${problems.length - shown.length} as before`)
+  if (shown.length) process.exitCode = 1
+}
+for (const kind of Object.keys(CHECKS)) {
+  const hits = shown.filter((problem) => problem.kind === kind)
+  if (COMPARE && !hits.length) continue
+  console.log(`\n${kind}: ${hits.length}`)
+  for (const hit of hits) console.log(`  ${hit.url}${looks.length > 1 ? `  [${hit.width} ${hit.theme}]` : ''}  ${hit.detail.slice(0, 300)}`)
+}
+if (!DETAILS && !COMPARE) {
+  console.log(`\nNot opened (no sample record and no list links to one): ${notVisited.length}`)
+  for (const route of notVisited) console.log(`  ${route}`)
+}

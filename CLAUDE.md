@@ -502,12 +502,15 @@ changelog in `DESIGN_AUDIT.md`.
 | `npm run demo:video` | The sales film of the Vitaheal (demo) store: builds the app, then records the film `vitaheal-demo` (below) to `output/demo-video/vitaheal-demo.mp4`. Scenes are in `scripts/demo-video/films/vitaheal-demo.mjs`, on the sections drawing since 2026-12-11 (the home page's campaign countdown, Unwind's storytelling sections, the plan added from the bar at the foot of the window; master's later scenes, a plan with delivery options, fulfilment and the theme library with Aurora, are not in it); the live script is `docs/store-builder/vitaheal-demo-script.md` |
 | `npm run demo:film -- --film=<name>` | A film of the demo, one per feature (`scripts/demo-video/record-film.mjs`): scenes in `scripts/demo-video/films/<name>.mjs` (copy `themes.mjs`), writes `output/demo-video/<name>.mp4` and `<name>.scenes.json` (git-ignored; each scene's start second and captions). Does not build: run `npm run build` first. `--fast` and `--only=2,3` for checking; `--offline` draws the web fonts with this Mac's own. A film that exports `narration` is spoken in Da Vinci's voice (`say` and `said` in a scene; `scripts/demo-video/narrate.mjs`; needs `GEMINI_API_KEY`, clips are kept in `output/demo-video/narration/`): `--silent` films it without, `--revoice=2,5` voices those lines again, `--remix` rebuilds the sound without filming. `whats-new` is the narrated film of what changed last, each part shown end to end in about seven minutes (the link, Profit, marketplaces, subscriptions, the B2B tour) |
 | `npm run tokens:watch` | Watch tokens.json and regenerate on save |
+| `npm run demo:sweep` | Opens every page and every demo store's storefront, each with empty browser storage, and lists errors, Vue warnings, dead links, cut-off content and figures that change on a refresh. `-- --build` serves its own copy (no dev server needed); `-- --full` covers light and dark at 375, 768 and 1440; `-- --compare=<report.json>` lists only what is new (`scripts/demo-sweep.mjs`) |
 | `npm run type-check` | Run vue-tsc type checking |
 | `npm run preview` | Preview production build locally |
 
 ---
 
 ## Git Conventions
+
+**PR checks** (`.github/workflows/pr-checks.yml`): the type check, every suite in `tests/` and the four static checks run on each pull request. Vercel's build runs neither the type check nor the tests.
 
 **Branch naming:** `feature/`, `fix/`, `docs/`, `refactor/`
 **Commit format:** `[type]: description`
