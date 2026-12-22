@@ -223,7 +223,7 @@ function performDelete() {
             <v-select
               v-model="draft.collectionIds"
               :items="collectionOptions"
-              label="Collections"
+              label="Collections *"
               multiple
               chips
               closable-chips

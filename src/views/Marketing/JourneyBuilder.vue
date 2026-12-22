@@ -275,6 +275,18 @@ const selectedFields = computed(() => selectedItem.value?.fields ?? [])
 /** Read-only field kinds never write config. */
 const isStaticField = (f: ConfigField) => f.type === 'note' || f.type === 'link' || f.type === 'action'
 
+// A field is required when its label carries the system's trailing ' *'. Apply is blocked while any
+// required field in the open step is empty, and the empty ones say so.
+const isRequiredField = (f: ConfigField) => f.label.trim().endsWith('*')
+const applyAttempted = ref(false)
+const missingFields = computed(() => selectedFields.value.filter((f) => {
+  if (isStaticField(f) || !isRequiredField(f)) return false
+  const v = draftConfig.value[f.key]
+  return v == null || v === '' || (Array.isArray(v) && v.length === 0)
+}))
+const fieldInvalid = (f: ConfigField) => applyAttempted.value && missingFields.value.some((m) => m.key === f.key)
+const fieldErrors = (f: ConfigField) => (fieldInvalid(f) ? [`${f.label.replace(/\s*\*$/, '')} is required`] : [])
+
 // Adjacent fields sharing a `section` render under one sub-heading — this is
 // how production's tabbed drawers (Send Email / Send Test Email, Message /
 // Compliance, General / Brand DNM, Product / Order status) are flattened.
@@ -306,6 +318,7 @@ watch(selectedNodeId, () => {
       : ''
   }
   draftConfig.value = config
+  applyAttempted.value = false
 })
 
 // Keep the selected card in view — the config panel narrows the canvas and can
@@ -346,6 +359,8 @@ function runFieldAction(f: ConfigField) {
 
 function saveNode() {
   const n = selectedNode.value
+  applyAttempted.value = true
+  if (missingFields.value.length) return
   if (n) {
     n.title = draft.title.trim() || n.title
     n.subtitle = draft.subtitle
@@ -933,21 +948,21 @@ onBeforeUnmount(() => {
                 <MpFormSection v-if="g.section" :title="g.section" />
                 <template v-for="f in g.fields" :key="f.key">
                   <v-select v-if="f.type === 'select'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="f.options"
-                    :hint="f.hint" :persistent-hint="!!f.hint"
+                    :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
                   <v-select v-else-if="f.type === 'content-picker'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="contentNames"
-                    prepend-inner-icon="file-text"
+                    prepend-inner-icon="file-text" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
                   <v-select v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="f.options"
-                    multiple chips closable-chips
+                    multiple chips closable-chips :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-select>
                   <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number"
-                    :hint="f.hint" :persistent-hint="!!f.hint"
+                    :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-text-field>
                   <v-switch v-else-if="f.type === 'switch'" v-model="draftConfig[f.key]" :label="f.label"
                     :hint="f.hint" :persistent-hint="!!f.hint"></v-switch>
                   <v-textarea v-else-if="f.type === 'textarea'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" rows="3"
-                    :hint="f.hint" :persistent-hint="!!f.hint"
+                    :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-textarea>
                   <MpFormField v-else-if="f.type === 'radio'" :label="f.label" :hint="f.hint">
                     <template #default="{ labelId }">
@@ -972,7 +987,7 @@ onBeforeUnmount(() => {
                     <v-icon size="16" class="ml-1">arrow-up-right</v-icon>
                   </router-link>
                   <v-text-field v-else :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :placeholder="f.placeholder"
-                    :hint="f.hint" :persistent-hint="!!f.hint"
+                    :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-text-field>
                 </template>
                 </template>

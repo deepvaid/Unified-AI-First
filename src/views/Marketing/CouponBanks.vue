@@ -164,7 +164,7 @@ function notify(text: string) { toast.success(text) }
         <v-text-field
           v-model="name"
           class="mp-form-grid__full"
-          label="Name"
+          label="Name *"
           placeholder="e.g. Spring Sale 20% Off"
           :rules="[v => !!v || 'Name is required']"
         />
@@ -193,7 +193,7 @@ function notify(text: string) { toast.success(text) }
         <v-textarea
           v-model="codesText"
           class="mp-form-grid__full"
-          label="Default Coupon Codes"
+          label="Default Coupon Codes *"
           placeholder="One code per line"
           hint="The number of lines becomes the unused code count"
           persistent-hint

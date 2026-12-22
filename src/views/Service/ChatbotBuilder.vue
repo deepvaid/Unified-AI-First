@@ -269,6 +269,10 @@ function confirmRemoveSource() {
 
 function goBack() { router.push(links.list(accountId.value)) }
 
+// Edits apply live in this builder, so the welcome message is checked as it is typed — an empty one
+// would publish a widget that greets shoppers with a blank bubble.
+const welcomeValid = computed(() => cfg.value.welcomeMessage.trim().length > 0)
+
 // Publish modal
 const publishOpen = ref(false)
 const copied = ref(false)
@@ -405,7 +409,7 @@ function restartPreview() {
     @back="goBack"
   >
     <template #actions>
-      <v-btn color="primary" variant="flat" size="small" class="text-none" prepend-icon="rocket" @click="publishOpen = true">Publish Chatbot</v-btn>
+      <v-btn color="primary" variant="flat" size="small" class="text-none" prepend-icon="rocket" :disabled="!welcomeValid" @click="publishOpen = true">Publish Chatbot</v-btn>
     </template>
 
       <div class="cb__body d-flex h-100">
@@ -550,7 +554,12 @@ function restartPreview() {
                     :hint="cfg.launcherTextEnabled ? undefined : 'Off — the launcher shows your logo on its own.'"
                     persistent-hint
                   />
-                  <v-text-field v-model="cfg.welcomeMessage" label="Welcome message *" />
+                  <v-text-field
+                    v-model="cfg.welcomeMessage"
+                    label="Welcome message *"
+                    :error="!welcomeValid"
+                    :error-messages="welcomeValid ? [] : ['Add a welcome message — it is the first thing shoppers see']"
+                  />
                 </MpFormSection>
               </v-card>
             </template>

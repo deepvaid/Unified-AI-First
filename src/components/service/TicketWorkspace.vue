@@ -395,7 +395,8 @@ function closeComposer() {
 }
 const canSend = computed(() => {
   if (!composerMode.value) return false
-  if (!composer.body.trim()) return false
+  // The signature is pre-filled; a message that is only the signature has nothing to send.
+  if (!composer.body.replace(SIGNATURE, '').trim()) return false
   if (composerMode.value !== 'Note' && !composer.to.trim()) return false
   return true
 })

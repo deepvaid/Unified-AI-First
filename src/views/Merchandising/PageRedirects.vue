@@ -63,19 +63,23 @@ function removeQuery(q: string) {
   draftQueries.value = draftQueries.value.filter((x) => x !== q)
 }
 
+// A redirect needs at least one query and a destination; the empty one says so on the field itself.
+const createSubmitted = ref(false)
+const createQueriesMissing = computed(() => draftQueries.value.length === 0)
+const createUrlMissing = computed(() => !draftUrl.value.trim())
+
 function resetDraft() {
   draftQueries.value = []
   draftQueryInput.value = ''
   draftUrl.value = ''
+  createSubmitted.value = false
 }
 
 function createRedirect() {
   // A query typed and not yet entered counts.
   addQuery()
-  if (draftQueries.value.length === 0 || !draftUrl.value.trim()) {
-    toast.error('Add at least one query and a destination URL.')
-    return
-  }
+  createSubmitted.value = true
+  if (createQueriesMissing.value || createUrlMissing.value) return
   store.createRedirect({ queries: [...draftQueries.value], leadsTo: draftUrl.value.trim() })
   toast.info('Page redirect created')
   resetDraft()
@@ -101,12 +105,16 @@ const { dirty: editDirty, confirmDiscard, requestClose: requestEditClose, discar
   editDrawer,
   () => [editQueries.value, editUrl.value, editQueryInput.value],
 )
+const editSubmitted = ref(false)
+const editQueriesMissing = computed(() => editQueries.value.length === 0)
+const editUrlMissing = computed(() => !editUrl.value.trim())
 
 function openEdit(item: PageRedirect) {
   editTarget.value = item
   editQueries.value = [...item.queries]
   editUrl.value = item.leadsTo
   editQueryInput.value = ''
+  editSubmitted.value = false
   editDrawer.value = true
 }
 
@@ -127,10 +135,8 @@ function removeEditQuery(q: string) {
 function submitEdit() {
   if (!editTarget.value) return
   addEditQuery()
-  if (editQueries.value.length === 0 || !editUrl.value.trim()) {
-    toast.error('Add at least one query and a destination URL.')
-    return
-  }
+  editSubmitted.value = true
+  if (editQueriesMissing.value || editUrlMissing.value) return
   store.saveRedirect(editTarget.value.id, { queries: [...editQueries.value], leadsTo: editUrl.value.trim() })
   editDrawer.value = false
   toast.info('Page redirect updated')
@@ -178,6 +184,8 @@ function submitEdit() {
               hint="Type a query, then press Enter"
               persistent-hint
               prepend-inner-icon="search"
+              :error="createSubmitted && createQueriesMissing"
+              :error-messages="createSubmitted && createQueriesMissing ? ['Add at least one query — type one and press Enter'] : []"
               @keydown.enter.prevent="addQuery"
             />
             <v-text-field
@@ -185,6 +193,8 @@ function submitEdit() {
               label="Lead to URL *"
               placeholder="https://your-store.com/page"
               prepend-inner-icon="link"
+              :error="createSubmitted && createUrlMissing"
+              :error-messages="createSubmitted && createUrlMissing ? ['Enter the page shoppers should land on'] : []"
             />
             <div v-if="draftQueries.length > 0" class="mp-form-grid__full d-flex flex-wrap gap-1">
               <v-chip
@@ -289,6 +299,8 @@ function submitEdit() {
           hint="Type a query, then press Enter"
           persistent-hint
           prepend-inner-icon="search"
+          :error="editSubmitted && editQueriesMissing"
+          :error-messages="editSubmitted && editQueriesMissing ? ['Add at least one query — type one and press Enter'] : []"
           @keydown.enter.prevent="addEditQuery"
         />
         <div v-if="editQueries.length > 0" class="d-flex flex-wrap gap-1">
@@ -309,6 +321,8 @@ function submitEdit() {
           label="Lead to URL *"
           placeholder="https://your-store.com/page"
           prepend-inner-icon="link"
+          :error="editSubmitted && editUrlMissing"
+          :error-messages="editSubmitted && editUrlMissing ? ['Enter the page shoppers should land on'] : []"
         />
       </MpFormGrid>
       <template #footer>

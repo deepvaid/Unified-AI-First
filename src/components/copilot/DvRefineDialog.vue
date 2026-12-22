@@ -71,7 +71,11 @@ const previewWidget = computed(() =>
   ),
 )
 
+// The widget needs a name: an emptied field used to be accepted and silently swapped for the draft's title.
+const nameValid = computed(() => name.value.trim().length > 0)
+
 function handleApply() {
+  if (!nameValid.value) return
   emit('apply', { title: draftName.value, type: selected.value.type, chartVariant: selected.value.chartVariant })
 }
 
@@ -94,7 +98,9 @@ function close() {
         <v-text-field
           id="dv-refine-name"
           v-model="name"
-          label="Widget name"
+          label="Widget name *"
+          :error="!nameValid"
+          :error-messages="nameValid ? [] : ['Give the widget a name']"
         />
 
         <MpFormField label="Visualisation">
@@ -147,7 +153,7 @@ function close() {
 
     <template #footer>
       <v-btn variant="flat" class="text-none" @click="close" color="surface">Cancel</v-btn>
-      <v-btn color="primary" variant="flat" class="text-none" :disabled="!!error" @click="handleApply">
+      <v-btn color="primary" variant="flat" class="text-none" :disabled="!!error || !nameValid" @click="handleApply">
         <v-icon size="16" start>plus</v-icon>
         Add to dashboard
       </v-btn>

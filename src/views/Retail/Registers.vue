@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -82,9 +82,17 @@ function openDetail(item: Register) {
 const pairDrawer = ref(false)
 const pairForm = ref({ name: '', location: '', deviceType: 'iPad', terminal: '', printer: '' })
 
+const pairSubmitted = ref(false)
+const pairNameValid = computed(() => pairForm.value.name.trim().length > 0)
+const pairLocationValid = computed(() => pairForm.value.location !== '')
+watch(pairDrawer, (open) => { if (open) pairSubmitted.value = false })
+
 function savePair() {
+  pairSubmitted.value = true
+  if (!pairNameValid.value || !pairLocationValid.value) return
   showToast('Register paired — mock only')
   pairDrawer.value = false
+  pairForm.value = { name: '', location: '', deviceType: 'iPad', terminal: '', printer: '' }
 }
 
 /* ── Bulk actions ──────────────────────────────────────────────── */
@@ -360,11 +368,19 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III', 'None']
     <!-- Pair register drawer -->
     <MpDrawerWrapper v-model="pairDrawer" title="Pair new register" subtitle="Connect a device to your POS network">
       <MpFormGrid>
-        <v-text-field v-model="pairForm.name" label="Register name" placeholder="e.g. Front counter" />
+        <v-text-field
+          v-model="pairForm.name"
+          label="Register name *"
+          placeholder="e.g. Front counter"
+          :error="pairSubmitted && !pairNameValid"
+          :error-messages="pairSubmitted && !pairNameValid ? ['Register name is required'] : []"
+        />
         <v-select
           v-model="pairForm.location"
-          label="Location"
+          label="Location *"
           :items="store.locationList.map((l) => ({ title: l.name, value: l.id }))"
+          :error="pairSubmitted && !pairLocationValid"
+          :error-messages="pairSubmitted && !pairLocationValid ? ['Choose the location this register belongs to'] : []"
         />
         <v-select
           v-model="pairForm.deviceType"

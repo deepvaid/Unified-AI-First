@@ -130,13 +130,13 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional Ema
             <MpFormGrid>
               <v-text-field
                 v-model="name"
-                label="Transactional event name"
+                label="Transactional event name *"
                 placeholder="e.g. Order Confirmation"
                 :rules="[v => !!v || 'Name is required']"
               />
               <v-text-field
                 v-model="subject"
-                label="Subject line"
+                label="Subject line *"
                 placeholder="Your order is confirmed 🎉"
                 counter
               />

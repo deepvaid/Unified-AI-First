@@ -147,8 +147,22 @@ const provisioningSteps = [
   'Unlocking your new limits',
 ]
 
+// Every payment field is required; the checks are presence only (this form is display-only).
+const paySubmitted = ref(false)
+const payFieldMissing = computed(() => ({
+  cardholderName: cardholderName.value.trim() === '',
+  cardNumber: cardNumber.value.trim() === '',
+  expiry: expiry.value.trim() === '',
+  cvv: cvv.value.trim() === '',
+  billingEmail: billingEmail.value.trim() === '',
+}))
+const payFormValid = computed(() => !Object.values(payFieldMissing.value).some(Boolean))
+const payInvalid = (key: keyof typeof payFieldMissing.value) => paySubmitted.value && payFieldMissing.value[key]
+
 function pay() {
   if (!hasValidSelections.value) return
+  paySubmitted.value = true
+  if (!payFormValid.value) return
   dialogOpen.value = true
 }
 
@@ -200,17 +214,40 @@ async function onApproved() {
           <div class="text-body-1 font-weight-bold mb-4">Payment details</div>
 
           <MpFormGrid :cols="2">
-            <v-text-field v-model="cardholderName" label="Cardholder name" class="mp-form-grid__full" />
+            <v-text-field
+              v-model="cardholderName"
+              label="Cardholder name *"
+              class="mp-form-grid__full"
+              :error="payInvalid('cardholderName')"
+              :error-messages="payInvalid('cardholderName') ? ['Enter the name on the card'] : []"
+            />
             <v-text-field
               v-model="cardNumber"
-              label="Card number"
+              label="Card number *"
               prepend-inner-icon="credit-card"
               class="mp-form-grid__full"
+              :error="payInvalid('cardNumber')"
+              :error-messages="payInvalid('cardNumber') ? ['Enter the card number'] : []"
             />
-            <v-text-field v-model="expiry" label="Expiry" />
-            <v-text-field v-model="cvv" label="CVV" />
+            <v-text-field
+              v-model="expiry"
+              label="Expiry *"
+              :error="payInvalid('expiry')"
+              :error-messages="payInvalid('expiry') ? ['Enter the expiry date'] : []"
+            />
+            <v-text-field
+              v-model="cvv"
+              label="CVV *"
+              :error="payInvalid('cvv')"
+              :error-messages="payInvalid('cvv') ? ['Enter the security code'] : []"
+            />
             <v-select v-model="country" :items="['United States']" label="Country" />
-            <v-text-field v-model="billingEmail" label="Billing email" />
+            <v-text-field
+              v-model="billingEmail"
+              label="Billing email *"
+              :error="payInvalid('billingEmail')"
+              :error-messages="payInvalid('billingEmail') ? ['Enter an email for the receipt'] : []"
+            />
           </MpFormGrid>
 
           <div class="plg-checkout__secure-note text-caption text-medium-emphasis d-flex align-center ga-2">
