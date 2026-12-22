@@ -289,9 +289,11 @@ async function visitAll(entries, look) {
   const answers = new Array(entries.length)
   let next = 0
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, entries.length) }, async () => {
-    const window = await openWindow(look)
-    while (next < entries.length) {
+    let window = await openWindow(look)
+    for (let done = 1; next < entries.length; done++) {
       const i = next++
+      // A window's memory only grows (1.6 GB after 30 pages), so it is renewed every 20.
+      if (done % 20 === 0) { await window.close(); window = await openWindow(look) }
       answers[i] = await visit(window, entries[i], look)
       process.stdout.write(`\r${++opened} pages`)
     }
