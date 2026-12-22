@@ -23,6 +23,21 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'variants-keep-their-data',
+    date: '2026-12-22',
+    title: 'Editing a product’s options no longer empties its variants',
+    body: 'Rename an option, or remove a value and add it back before saving, and every variant keeps its SKU, price, cost and stock. Prices and stock can’t go below zero, and the form says so before you publish something shoppers couldn’t buy. Inventory shows the product’s own picture.',
+    area: 'Commerce',
+    to: { name: 'Products' },
+  },
+  {
+    id: 'handle-is-the-address',
+    date: '2026-12-22',
+    title: 'The URL handle you type is the product’s address',
+    body: 'The preview under a product’s SEO fields shows its real address in the store, two products can’t share one, and links to its earlier address still open it.',
+    area: 'Storefront',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
