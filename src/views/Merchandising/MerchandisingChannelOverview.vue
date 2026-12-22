@@ -127,11 +127,11 @@ function go(name: string) {
 .workspace-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--mp-space-16);
 }
 
 .workspace-card {
-  padding: 20px;
+  padding: var(--mp-component-card-padding);
   cursor: pointer;
   transition: border-color 0.16s ease, transform 0.16s ease;
 }

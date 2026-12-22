@@ -327,8 +327,8 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional Ema
 .cte-preview__note {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 14px;
+  gap: var(--mp-space-6);
+  margin-top: var(--mp-space-14);
   font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), 0.6);
 }

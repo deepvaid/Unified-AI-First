@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { itemLinkLabel, type StoreMenu } from '@/stores/useStoreNavigation'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -15,6 +16,11 @@ const props = withDefaults(
 type PreviewVariant = 'header' | 'footer'
 
 const variant = ref<PreviewVariant>('header')
+
+const VARIANT_ITEMS = [
+  { value: 'header', label: 'Header' },
+  { value: 'footer', label: 'Footer' },
+]
 
 // Menus named/handled like a footer menu preview as a footer by default.
 watch(
@@ -40,10 +46,13 @@ const previewItems = computed(() =>
   <v-card variant="flat" border rounded="lg">
     <div class="d-flex align-center justify-space-between px-4 pt-3">
       <div class="text-subtitle-2 font-weight-bold">Storefront preview</div>
-      <v-btn-toggle v-model="variant" density="compact" variant="outlined" divided mandatory rounded="lg">
-        <v-btn value="header" size="x-small" class="text-none px-3">Header</v-btn>
-        <v-btn value="footer" size="x-small" class="text-none px-3">Footer</v-btn>
-      </v-btn-toggle>
+      <MpSegmentedControl
+        :model-value="variant"
+        :items="VARIANT_ITEMS"
+        size="sm"
+        ariaLabel="Preview placement"
+        @update:model-value="(v) => { if (v) variant = v as PreviewVariant }"
+      />
     </div>
 
     <div class="pa-4">
@@ -144,12 +153,12 @@ const previewItems = computed(() =>
 }
 
 .mpv-link--placeholder {
-  opacity: 0.45;
+  color: var(--text-muted);
   font-style: italic;
 }
 
 .mpv-muted {
-  opacity: 0.55;
+  color: var(--text-muted);
 }
 
 .mpv-hero {

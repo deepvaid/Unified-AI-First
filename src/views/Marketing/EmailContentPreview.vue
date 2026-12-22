@@ -5,6 +5,7 @@ import { useContentStore } from '@/stores/useContent'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 
 /**
  * Content preview. Rebuilt from UAT `/contents/:id/preview`;
@@ -22,6 +23,11 @@ const listPath = computed(() => `/accounts/${accountId.value}/contents`)
 const item = computed(() => store.getItem(Number(route.params.id)))
 
 const device = ref<'desktop' | 'mobile'>('desktop')
+
+const DEVICE_ITEMS = [
+  { value: 'desktop', icon: 'monitor', label: 'Preview at desktop width', tooltip: 'Desktop width' },
+  { value: 'mobile', icon: 'smartphone', label: 'Preview at mobile width', tooltip: 'Mobile width' },
+]
 
 /** A merge tag, shown unresolved as it would appear before a send. Held here
  *  rather than inline because Vue's template parser reads `{{` as interpolation. */
@@ -59,14 +65,12 @@ function createCampaign() {
       :back-to="listPath"
     >
       <template v-if="item" #actions>
-        <v-btn-toggle v-model="device" mandatory density="compact" variant="outlined" divided>
-          <v-btn value="desktop" class="text-none" aria-label="Preview at desktop width">
-            <v-icon size="18">monitor</v-icon>
-          </v-btn>
-          <v-btn value="mobile" class="text-none" aria-label="Preview at mobile width">
-            <v-icon size="18">smartphone</v-icon>
-          </v-btn>
-        </v-btn-toggle>
+        <MpSegmentedControl
+          :model-value="device"
+          :items="DEVICE_ITEMS"
+          ariaLabel="Preview device"
+          @update:model-value="(v) => { if (v) device = v as typeof device }"
+        />
         <v-btn variant="outlined" class="text-none" prepend-icon="send" @click="createCampaign">
           Create a campaign
         </v-btn>

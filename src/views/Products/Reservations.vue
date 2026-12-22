@@ -214,7 +214,7 @@ function doDelete() {
           <span class="res-mono text-body-2">{{ item.sku }}</span>
         </template>
         <template #item.orderNumber="{ item }">
-          <RouterLink v-if="item.orderNumber !== '—'" :to="ordersPath" class="res-link">{{ item.orderNumber }}</RouterLink>
+          <RouterLink v-if="item.orderNumber !== '—'" :to="ordersPath" class="mp-link">{{ item.orderNumber }}</RouterLink>
           <span v-else class="text-body-2 text-medium-emphasis">Manual hold</span>
         </template>
         <template #item.location="{ item }">
@@ -350,10 +350,5 @@ function doDelete() {
 <style scoped>
 .res-mono {
   font-family: var(--mp-fontFamily-mono);
-}
-
-.res-link {
-  color: rgb(var(--v-theme-primary));
-  font-weight: var(--mp-fontWeight-medium);
 }
 </style>

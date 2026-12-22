@@ -305,14 +305,14 @@ function confirmDiscard() {
 .ce-toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 8px;
+  gap: var(--mp-space-2);
+  padding: var(--mp-space-4) var(--mp-space-8);
   flex-wrap: wrap;
 }
 
 .ce-surface {
   min-height: 280px;
-  padding: 16px;
+  padding: var(--mp-space-16);
   outline: none;
   font-size: 0.875rem;
   line-height: 1.6;
@@ -320,7 +320,7 @@ function confirmDiscard() {
 
 .ce-surface:empty::before {
   content: attr(data-placeholder);
-  color: rgba(var(--v-theme-on-surface), 0.4);
+  color: var(--text-muted);
   pointer-events: none;
 }
 
@@ -342,10 +342,10 @@ function confirmDiscard() {
 .ce-image-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--mp-space-8);
+  padding: var(--mp-space-8) var(--mp-space-10);
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 8px;
+  border-radius: var(--mp-radius-8);
 }
 
 .ce-image-placeholder {
@@ -354,13 +354,13 @@ function confirmDiscard() {
   justify-content: center;
   height: 96px;
   border: 1px dashed rgba(var(--v-border-color), calc(var(--v-border-opacity) * 2.5));
-  border-radius: 8px;
+  border-radius: var(--mp-radius-8);
   background: rgba(var(--v-border-color), calc(var(--v-border-opacity) * 0.4));
 }
 
 .editor-rail {
   position: sticky;
-  top: 16px;
+  top: var(--mp-space-16);
 }
 
 @media (max-width: 960px) {

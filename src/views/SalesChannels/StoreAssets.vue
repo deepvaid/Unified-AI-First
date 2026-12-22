@@ -189,13 +189,13 @@ function onFilesPicked(event: Event) {
 
 .asset-card__ext {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  font-size: 10px;
+  top: var(--mp-space-8);
+  right: var(--mp-space-8);
+  font-size: var(--mp-fontSize-10);
   font-weight: 700;
   letter-spacing: 0.04em;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: var(--mp-space-2) var(--mp-space-6);
+  border-radius: var(--mp-radius-4);
   background: rgb(var(--v-theme-surface));
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   color: rgba(var(--v-theme-on-surface), 0.65);

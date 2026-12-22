@@ -172,7 +172,7 @@ function save() {
         <!-- List details.
              The source leaves this section untitled and unbounded — seven fields
              floating above two titled cards. Given a name and a card here. -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="List details"
             description="Name the list and choose how it behaves."
@@ -209,7 +209,7 @@ function save() {
              their shared purpose is buried in hover-only tooltips. Grouped here
              so the relationship is structural, and the tooltip copy is promoted
              to always-visible, programmatically-associated hints. -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Manage Subscription page"
             description="How this list appears on the hosted page where contacts choose what they receive."
@@ -262,7 +262,7 @@ function save() {
         </v-card>
 
         <!-- Email campaign fields -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Sender identity"
             description="Used on every email campaign sent to this list. The postal address is a legal requirement in campaign footers."
@@ -287,7 +287,7 @@ function save() {
         </v-card>
 
         <!-- Carts -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Cart integrations"
             description="Bind this list to a connected cart. Each cart's field is enabled once you select it."

@@ -31,7 +31,7 @@ function formatAt(iso: string | null): string {
 </script>
 
 <template>
-  <div class="pa-6">
+  <div>
     <MpPageHeader
       :backTo="{ name: 'DataJourneys', params: { accountId } }"
       eyebrow="Data Journeys"

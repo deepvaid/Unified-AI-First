@@ -675,10 +675,12 @@ function enterMaropost() {
   --plg-ink: #1c1f24;
   --plg-ink-contrast: #ffffff;
   --plg-ink-hover: #000000;
-  --plg-dim: #8b929c;
+  /* The theme's muted ink and accent: both follow light/dark, and clear 4.5:1 on this page's surfaces
+     (the old #8b929c was 3.14:1 on white; #1877f2 was 4.16:1 on the dark surface and had no dark override). */
+  --plg-dim: var(--text-muted);
   --plg-line: rgba(24, 27, 33, 0.14);
   --plg-field: #fcfcfd;
-  --plg-accent: #1877f2;
+  --plg-accent: var(--accent-default);
   --plg-text-shadow: rgba(24, 27, 33, 0.05);
 }
 

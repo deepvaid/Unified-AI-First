@@ -11,6 +11,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { shortDate } from '@/utils/displayDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -102,7 +103,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
           <MpStatusChip :status="item.status" type="general" />
         </template>
         <template #item.sentDate="{ item }">
-          <span :class="item.sentDate ? '' : 'text-medium-emphasis'">{{ item.sentDate ?? '—' }}</span>
+          <span :class="item.sentDate ? '' : 'text-medium-emphasis'">{{ item.sentDate ? shortDate(item.sentDate) : '—' }}</span>
         </template>
         <template #item.delivered="{ item }">
           <span class="num">{{ item.delivered ? item.delivered.toLocaleString() : '—' }}</span>

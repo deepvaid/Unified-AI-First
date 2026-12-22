@@ -203,7 +203,7 @@ function save() {
     <div class="flex-grow-1 overflow-y-auto px-8 py-6 bg-background">
       <div class="nc-body mx-auto d-flex flex-column ga-6">
         <!-- Contact details -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Contact details"
             description="Enter an email address or a phone number — at least one is needed to identify this contact."
@@ -236,7 +236,7 @@ function save() {
         </v-card>
 
         <!-- List subscription -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="List subscription"
             :description="hasIdentifier
@@ -276,7 +276,7 @@ function save() {
         </v-card>
 
         <!-- Tags -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormSection
             title="Tags"
             description="Tags group contacts for segments and campaign targeting."
@@ -295,7 +295,7 @@ function save() {
         </v-card>
 
         <!-- Custom fields -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <div class="d-flex align-start justify-space-between ga-4 flex-wrap">
             <MpFormSection
               title="Custom fields"
@@ -356,7 +356,7 @@ function save() {
         </v-card>
 
         <!-- Journey trigger -->
-        <v-card flat border rounded="lg" class="pa-6">
+        <v-card flat border rounded="lg" class="mp-card-inset">
           <MpFormField
             label="Trigger journey campaigns"
             hint="When on, contacts added to the list above enter any journey whose New Subscription trigger uses that list. This does not affect other journey triggers."

@@ -5,6 +5,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
@@ -61,7 +62,7 @@ async function copyJsTag() {
 <template>
   <div v-if="channel" class="d-flex flex-column gap-5">
     <MpPageHeader title="Connection & sync" :subtitle="`${providerLabel(channel)} · ${channelDomain(channel)}`" />
-    <v-alert v-if="notice" type="success" variant="tonal" closable>{{ notice }}</v-alert>
+    <MpAlert v-if="notice" tone="success" dismissible @dismiss="notice = ''">{{ notice }}</MpAlert>
     <v-card flat border rounded="lg" class="pa-6">
       <div class="d-flex align-start justify-space-between ga-4 flex-wrap">
         <div>
@@ -134,8 +135,8 @@ async function copyJsTag() {
 </template>
 
 <style scoped lang="scss">
-.setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.setup-row { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--mp-border-subtle); border-radius: 8px; }
+.setup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mp-space-16); }
+.setup-row { display: grid; gap: var(--mp-space-4); padding: var(--mp-space-14); border: 1px solid var(--mp-border-subtle); border-radius: var(--mp-radius-8); }
 @media (max-width: 720px) { .setup-grid { grid-template-columns: 1fr; } }
 
 .code-chip {

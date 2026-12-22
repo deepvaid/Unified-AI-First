@@ -371,7 +371,7 @@ function performDelete() {
 
 <style scoped>
 .spin-query {
-  width: 300px;
+  width: var(--mp-component-toolbar-searchWidth);
   flex: 0 0 auto;
 }
 

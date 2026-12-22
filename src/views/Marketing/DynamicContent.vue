@@ -9,6 +9,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { shortDate } from '@/utils/displayDate'
 
 // UAT parity: /accounts/:id/dynamic_contents — the dynamic content list.
 // VIEW ARCHIVES beside the title, NEW DYNAMIC CONTENT as the primary CTA,
@@ -85,6 +86,9 @@ function doArchive() {
         <template v-slot:item.name="{ item }">
           <button type="button" class="dc-name" @click="openEditor(item)">{{ item.name }}</button>
         </template>
+        <template v-slot:item.createdAt="{ item }">{{ shortDate(item.createdAt) }}</template>
+        <template v-slot:item.updatedAt="{ item }">{{ shortDate(item.updatedAt) }}</template>
+
         <template v-slot:item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Dynamic content actions" :itemLabel="item.name">
             <MpMenuItem icon="archive" title="Archive Dynamic Content" @click="askArchive(item)" />

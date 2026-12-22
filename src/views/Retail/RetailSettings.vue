@@ -5,7 +5,7 @@ import MpComingSoonTiles, { type ComingSoonTile } from '@/components/MpComingSoo
 const groups: ComingSoonTile[] = [
   { icon: 'cloud-off',   title: 'Offline mode',   desc: 'Per-store offline limits, sync cadence, and post-sync reconciliation defaults.' },
   { icon: 'shield',      title: 'Security',       desc: 'Inactivity lock window, PIN policy, manager-override approvals.' },
-  { icon: 'tag',         title: 'Tax & rounding', desc: 'Per-region tax tables, rounding rules, surcharging (Phase 2).' },
+  { icon: 'tag',         title: 'Regional tax',   desc: 'Per-region tax tables. Surcharging and rounding are already set under Payments.' },
   { icon: 'flag',        title: 'Market settings',desc: 'Enable Retail per country (US / CA / AU / NZ).' },
 ]
 </script>

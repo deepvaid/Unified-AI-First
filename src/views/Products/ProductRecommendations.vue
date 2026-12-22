@@ -380,7 +380,7 @@ function restore(template: FeedTemplate) {
         <MpAlert tone="info" live="off">
           Importing a catalog creates or updates products. Products missing an Item ID, name, price,
           image URL or store URL are left out of recommendations.
-          <a class="rec-alert__link" href="https://galaxy.maropost.com/s/article/Product-Catalog" target="_blank" rel="noopener">
+          <a class="mp-link" href="https://galaxy.maropost.com/s/article/Product-Catalog" target="_blank" rel="noopener">
             Learn more about Product Catalog
           </a>
           <template v-if="incompleteCount > 0">
@@ -852,11 +852,6 @@ function restore(template: FeedTemplate) {
 </template>
 
 <style scoped>
-.rec-alert__link {
-  color: inherit;
-  font-weight: var(--mp-fontWeight-semibold);
-}
-
 .rec-thumb-fallback {
   width: 100%;
   height: 100%;

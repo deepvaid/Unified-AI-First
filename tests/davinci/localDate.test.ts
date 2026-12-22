@@ -4,6 +4,7 @@ process.env.TZ = 'America/Los_Angeles'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { localDateKey, parseLocalDateKey } from '../../src/utils/localDate.ts'
+import { shortDate } from '../../src/utils/displayDate.ts'
 import { escapeHtml } from '../../src/utils/escapeHtml.ts'
 
 test('a date-only key is local midnight of that day, not the previous evening', () => {
@@ -30,4 +31,10 @@ test('escapeHtml neutralises markup that chart tooltips build from user-authored
   assert.equal(escapeHtml(`Bob's "Q3" & co`), 'Bob&#39;s &quot;Q3&quot; &amp; co')
   assert.equal(escapeHtml(undefined), '')
   assert.equal(escapeHtml(42), '42')
+})
+
+test('a short date is the day as written, in every time zone', () => {
+  assert.equal(shortDate('2026-12-22'), 'Dec 22, 2026')
+  assert.equal(shortDate('2026-01-05T12:00:00'), 'Jan 05, 2026')
+  assert.equal(shortDate('not sent'), 'not sent')
 })

@@ -155,7 +155,7 @@ const metrics = computed(() => [
         <h2 class="text-h3 font-weight-bold mb-4 dv-hero__headline">
           The complete AI solution<br />that's easy to use.
         </h2>
-        <p class="text-body-1 text-medium-emphasis mb-0 mx-auto dv-hero__lede">
+        <p class="text-body-1 mb-0 mx-auto dv-hero__lede">
           Unify your marketing, commerce, and service teams with AI built for merchants — predictive send times, content generation, and intelligent routing, all in one place.
         </p>
       </v-card>
@@ -213,7 +213,6 @@ const metrics = computed(() => [
             border
             rounded="lg"
             class="dv-card dv-included-card h-100 d-flex flex-column"
-            :class="{ 'dv-included-card--locked': !s.included }"
             :to="s.included ? s.to : undefined"
           >
             <div class="d-flex align-center justify-space-between mb-3">
@@ -315,6 +314,8 @@ const metrics = computed(() => [
 
 .dv-hero__lede {
   max-width: var(--mp-component-state-measureWide);
+  /* Solid ink, not text-medium-emphasis: 60% alpha over the hero gradient measured 4.34:1. */
+  color: var(--text-secondary);
 }
 
 .dv-feature-media {
@@ -359,9 +360,5 @@ const metrics = computed(() => [
    full contrast against a dark surface instead. */
 .v-theme--maropostDark .dv-feature-play {
   background: var(--scrim-overlay);
-}
-
-.dv-included-card--locked {
-  opacity: 0.85;
 }
 </style>

@@ -8,6 +8,7 @@ import type { Chatbot } from '@/stores/useChatbot'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpStatusChip from '@/components/MpStatusChip.vue'
 
 const route = useRoute()
 const links = useChatbotLinks()
@@ -72,7 +73,7 @@ function restore(c: Chatbot) { cb.restore(c.id) }
           <span class="text-medium-emphasis">{{ item.storeUrl }}</span>
         </template>
         <template #item.status>
-          <v-chip size="x-small" variant="tonal" color="default">Archived</v-chip>
+          <MpStatusChip status="Archived" size="sm" />
         </template>
         <template #item.conversations="{ item }">
           <span class="num">{{ item.conversations.toLocaleString() }}</span>
