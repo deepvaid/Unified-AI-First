@@ -11,6 +11,7 @@ import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type MerchPromoScope, type PromoCard } from '@/stores/useMerchandising'
 import { blankPromoItem, promoCardItems, promoFormError, type PromoCardItem } from '@/merchandising/promoCards'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const store = useMerchandisingStore()
@@ -114,6 +115,8 @@ defineExpose({ create: openCreate })
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="promo cards" />
 
     <v-card v-if="cards.length === 0" flat border rounded="lg" class="pa-6">
       <MpEmptyState

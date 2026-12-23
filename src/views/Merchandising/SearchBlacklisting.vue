@@ -9,6 +9,7 @@ import {
   type BlacklistLogic,
   type BlacklistTerm,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const store = useMerchandisingStore()
 
@@ -98,6 +99,7 @@ function addProduct(id: string | null) {
         aria-label="Blacklisting sections"
         controls-id="blacklisting-content"
       />
+      <MerchNotUsedNote v-if="activeTab === 'terms'" what="blacklisted terms" class="mt-4" />
 
       <div id="blacklisting-content" class="flex-grow-1 d-flex flex-column">
         <!-- Search suggestions -->

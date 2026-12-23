@@ -9,6 +9,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import { useMerchandisingStore, type FieldTransformation } from '@/stores/useMerchandising'
 
 const store = useMerchandisingStore()
@@ -142,6 +143,8 @@ function doDelete() {
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="field transformations" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar

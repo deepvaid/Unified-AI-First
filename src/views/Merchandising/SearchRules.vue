@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useToast } from '@/composables/useToast'
 import { byDisplayDate } from '@/utils/displayDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -19,10 +20,12 @@ import {
   type MerchConditionApplyTo,
   type SearchRule,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 // As a tab of Default merchandising the page's own header is left out; the host's "Add new rule" calls create().
 defineProps<{ embedded?: boolean }>()
 const store = useMerchandisingStore()
+const toast = useToast()
 const search = ref('')
 
 const headers = [
@@ -154,6 +157,7 @@ function saveRule() {
     store.createSearchRule(payload)
   }
   drawer.value = false
+  toast.success(editing.value ? 'Merchandising rule saved' : 'Merchandising rule added')
 }
 
 // ── Delete flow ──────────────────────────────────────────────────
@@ -186,6 +190,8 @@ defineExpose({ create: openCreate })
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="merchandising rules" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar

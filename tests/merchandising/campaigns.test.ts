@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   bookedCollections, campaignCounts, campaignProblems, campaignStatus, dayLabel, duplicateCampaign, isExpired,
-  rangeLabel, ruleCoverage, ruleFitsCampaign, ruleStatus, runsLabel, sortCampaigns, timeZoneLabel,
+  rangeLabel, ruleCoverage, ruleFitsCampaign, ruleSpan, ruleStatus, runsLabel, sortCampaigns, spanLabel, timeZoneLabel,
 } from '../../src/merchandising/campaigns.ts'
 import type { Campaign, CampaignRule } from '../../src/merchandising/campaigns.ts'
 
 const TODAY = '2026-12-17'
+/** A moment of that day, as the rules compare it. */
+const NOW = `${TODAY}T15:00`
 const rule = (over: Partial<CampaignRule> = {}): CampaignRule =>
   ({ id: 'r1', kind: 'pinning', name: 'Scooters', collectionIds: ['scooters'], start: '2026-12-01', end: '2026-12-26', active: true, ...over })
 const campaign = (over: Partial<Campaign> = {}): Campaign =>
@@ -14,29 +16,79 @@ const campaign = (over: Partial<Campaign> = {}): Campaign =>
 
 describe('where a campaign stands', () => {
   it('is Live inside its dates, switched on, with a rule', () => {
-    assert.equal(campaignStatus(campaign(), TODAY), 'Live')
-    assert.equal(campaignStatus(campaign({ start: TODAY, end: TODAY }), TODAY), 'Live')
+    assert.equal(campaignStatus(campaign(), NOW), 'Live')
+    assert.equal(campaignStatus(campaign({ start: TODAY, end: TODAY }), NOW), 'Live')
   })
   it('is Scheduled before its start', () => {
-    assert.equal(campaignStatus(campaign({ start: '2026-12-20', end: '2027-01-05', rules: [rule({ start: '2026-12-20', end: '2027-01-05' })] }), TODAY), 'Scheduled')
+    assert.equal(campaignStatus(campaign({ start: '2026-12-20', end: '2027-01-05', rules: [rule({ start: '2026-12-20', end: '2027-01-05' })] }), NOW), 'Scheduled')
   })
   it('is a Draft with no rules, switched on or not', () => {
-    assert.equal(campaignStatus(campaign({ rules: [] }), TODAY), 'Draft')
-    assert.equal(campaignStatus(campaign({ rules: [], enabled: false }), TODAY), 'Draft')
+    assert.equal(campaignStatus(campaign({ rules: [] }), NOW), 'Draft')
+    assert.equal(campaignStatus(campaign({ rules: [], enabled: false }), NOW), 'Draft')
   })
   it('is Disabled when switched off with rules', () => {
-    assert.equal(campaignStatus(campaign({ enabled: false }), TODAY), 'Disabled')
+    assert.equal(campaignStatus(campaign({ enabled: false }), NOW), 'Disabled')
   })
   it('is Expired the day after its end, whatever else is true', () => {
-    assert.equal(campaignStatus(campaign({ end: '2026-12-16' }), TODAY), 'Expired')
-    assert.equal(campaignStatus(campaign({ end: '2026-12-16', rules: [] }), TODAY), 'Expired')
-    assert.equal(isExpired(campaign({ end: '2026-12-16' }), TODAY), true)
-    assert.equal(isExpired(campaign({ end: TODAY }), TODAY), false)
+    assert.equal(campaignStatus(campaign({ end: '2026-12-16' }), NOW), 'Expired')
+    assert.equal(campaignStatus(campaign({ end: '2026-12-16', rules: [] }), NOW), 'Expired')
+    assert.equal(isExpired(campaign({ end: '2026-12-16' }), NOW), true)
+    assert.equal(isExpired(campaign({ end: TODAY }), NOW), false)
   })
   it('gives a rule its own status from its own dates', () => {
-    assert.equal(ruleStatus(rule({ end: '2026-12-12' }), TODAY), 'Expired')
-    assert.equal(ruleStatus(rule(), TODAY), 'Live')
-    assert.equal(ruleStatus(rule({ start: '2026-12-20' }), TODAY), 'Scheduled')
+    assert.equal(ruleStatus(rule({ end: '2026-12-12' }), campaign(), NOW), 'Expired')
+    assert.equal(ruleStatus(rule(), campaign(), NOW), 'Live')
+    assert.equal(ruleStatus(rule({ start: '2026-12-20' }), campaign(), NOW), 'Scheduled')
+  })
+})
+
+describe('the times a campaign starts and ends at', () => {
+  const evening = campaign({ start: TODAY, end: '2026-12-23', startTime: '23:30', endTime: '23:45', rules: [rule({ start: TODAY, end: '2026-12-23' })] })
+  it('is Scheduled until its start time, Live from it, and Expired from its end time', () => {
+    assert.equal(campaignStatus(evening, NOW), 'Scheduled')
+    assert.equal(campaignStatus(evening, `${TODAY}T23:29`), 'Scheduled')
+    assert.equal(campaignStatus(evening, `${TODAY}T23:30`), 'Live')
+    assert.equal(campaignStatus(evening, '2026-12-23T23:44'), 'Live')
+    assert.equal(campaignStatus(evening, '2026-12-23T23:45'), 'Expired')
+    const morning = campaign({ end: TODAY, endTime: '09:00' })
+    assert.equal(campaignStatus(morning, NOW), 'Expired')
+    assert.equal(isExpired(morning, NOW), true)
+  })
+  it('gives its rules the same start and end: a rule never runs outside its campaign', () => {
+    // A rule saved without times runs for the campaign's own on the days they share.
+    assert.deepEqual(ruleSpan(evening.rules[0]!, evening), { start: TODAY, end: '2026-12-23', startTime: '23:30', endTime: '23:45' })
+    assert.equal(ruleStatus(evening.rules[0]!, evening, NOW), 'Scheduled')
+    assert.equal(ruleStatus(evening.rules[0]!, evening, `${TODAY}T23:30`), 'Live')
+    // On another day it is all day.
+    assert.deepEqual(ruleSpan(rule({ start: '2026-12-19', end: '2026-12-20' }), evening), { start: '2026-12-19', end: '2026-12-20', startTime: undefined, endTime: undefined })
+  })
+  it('refuses a rule that starts before the campaign does on its first day', () => {
+    assert.equal(ruleFitsCampaign({ start: TODAY, end: '2026-12-20', startTime: '00:00', endTime: '23:59' }, evening), false)
+    assert.equal(ruleFitsCampaign({ start: TODAY, end: '2026-12-20', startTime: '23:30', endTime: '23:59' }, evening), true)
+    assert.equal(ruleFitsCampaign({ start: TODAY, end: '2026-12-23' }, evening), true, 'one saved without times follows the campaign')
+    assert.equal(ruleFitsCampaign({ start: TODAY, end: TODAY, startTime: '23:50', endTime: '23:40' }, evening), false)
+  })
+  it('names the times when a campaign no longer covers its rules', () => {
+    const rules = [rule({ start: '2026-12-01', end: '2026-12-20', startTime: '08:00', endTime: '18:00' })]
+    assert.deepEqual(campaignProblems({ name: 'x', start: '2026-12-01', end: '2026-12-20', startTime: '08:00', endTime: '18:00' }, rules, TODAY), {})
+    assert.equal(campaignProblems({ name: 'x', start: '2026-12-01', end: '2026-12-20', startTime: '09:00', endTime: '18:00' }, rules, TODAY).dates,
+      'Campaign must at least cover the dates of existing rules (Dec 1, 2026, 08:00 - Dec 20, 2026, 18:00).')
+  })
+  it('asks for an end time after the start time on one day', () => {
+    assert.equal(campaignProblems({ name: 'x', start: '2026-12-20', end: '2026-12-20', startTime: '18:00', endTime: '09:00' }, [], TODAY).dates, 'End time must be after the start time')
+  })
+  it('shows the times beside the dates, unless it runs all day', () => {
+    assert.equal(spanLabel(evening), 'Dec 17, 2026, 23:30 - Dec 23, 2026, 23:45')
+    assert.equal(spanLabel({ start: TODAY, end: TODAY, startTime: '00:00', endTime: '23:59' }), 'Dec 17, 2026 - Dec 17, 2026')
+  })
+})
+
+describe('the rules of a switched-off campaign', () => {
+  it('are Disabled while they would run or wait, and Expired once over', () => {
+    const off = campaign({ enabled: false })
+    assert.equal(ruleStatus(rule(), off, NOW), 'Disabled')
+    assert.equal(ruleStatus(rule({ start: '2026-12-20' }), off, NOW), 'Disabled')
+    assert.equal(ruleStatus(rule({ end: '2026-12-12' }), off, NOW), 'Expired')
   })
 })
 
@@ -95,10 +147,10 @@ describe('the list', () => {
     campaign({ id: 'e', name: 'Paused', enabled: false }),
   ]
   it('counts the Overview tiles, a switched-off campaign with the drafts', () => {
-    assert.deepEqual(campaignCounts(list, TODAY), { total: 5, live: 1, scheduled: 1, draft: 2, expired: 1 })
+    assert.deepEqual(campaignCounts(list, NOW), { total: 5, live: 1, scheduled: 1, draft: 2, expired: 1 })
   })
   it('lists what runs first and what ended last', () => {
-    assert.deepEqual(sortCampaigns(list, TODAY).map((c) => c.id), ['c', 'd', 'b', 'e', 'a'])
+    assert.deepEqual(sortCampaigns(list, NOW).map((c) => c.id), ['c', 'd', 'b', 'e', 'a'])
     assert.equal(list[0]!.id, 'a', 'the list given is left as it was')
   })
   it('duplicates to a switched-off copy with its own rule ids and an unused name', () => {

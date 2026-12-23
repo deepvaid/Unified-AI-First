@@ -2,12 +2,13 @@
 // cards) on a store's collections between two dates. Pure rules, shared by the target app's page and
 // the replica of the current app; the wording is the new Merchandising UI's own.
 //
-// Days are ISO dates ("2026-12-01"), which compare as text. A campaign runs from 00:00 on its start
-// day to 23:59 on its end day.
+// Days are ISO dates ("2026-12-01") and moments ISO minutes ("2026-12-01T09:30"), which compare as
+// text. A campaign runs from 00:00 on its start day to 23:59 on its end day, or between the times it
+// has, read in the browser's own time zone, which the pages name.
 
 export type CampaignRuleKind = 'pinning' | 'merchandising' | 'promo'
 export type CampaignStatus = 'Live' | 'Scheduled' | 'Draft' | 'Disabled' | 'Expired'
-export type RuleStatus = 'Live' | 'Scheduled' | 'Expired'
+export type RuleStatus = 'Live' | 'Scheduled' | 'Disabled' | 'Expired'
 
 export interface CampaignRule {
   id: string
@@ -38,31 +39,62 @@ export interface Campaign<R extends CampaignRule = CampaignRule> {
 
 export const NAME_MAX = 255
 
+/** The dates a campaign or a rule runs between, with the times on its first and last day. */
+export interface CampaignSpan {
+  start: string
+  end: string
+  startTime?: string
+  endTime?: string
+}
+/** All day: from the first minute of the start day to the last of the end day. */
+export const ALL_DAY = { startTime: '00:00', endTime: '23:59' }
+
+/** The moment a span starts, and the one it ends at: "2026-12-22T23:30". */
+const startsAt = (span: CampaignSpan) => `${span.start}T${span.startTime ?? ALL_DAY.startTime}`
+const endsAt = (span: CampaignSpan) => `${span.end}T${span.endTime ?? ALL_DAY.endTime}`
+
 /**
- * Where a campaign stands today. One past its end is Expired whatever its switch says; one with no
- * rules has nothing to run and is a Draft; then the switch, then the dates.
+ * Where a campaign stands at the moment `now`. One past its end is Expired whatever its switch says;
+ * one with no rules has nothing to run and is a Draft; then the switch, then the dates and times.
  */
-export function campaignStatus(campaign: Campaign, today: string): CampaignStatus {
-  if (campaign.end < today) return 'Expired'
+export function campaignStatus(campaign: Campaign, now: string): CampaignStatus {
+  if (isExpired(campaign, now)) return 'Expired'
   if (!campaign.rules.length) return 'Draft'
   if (!campaign.enabled) return 'Disabled'
-  return campaign.start > today ? 'Scheduled' : 'Live'
+  return startsAt(campaign) > now ? 'Scheduled' : 'Live'
 }
 
-export function ruleStatus(rule: Pick<CampaignRule, 'start' | 'end'>, today: string): RuleStatus {
-  if (rule.end < today) return 'Expired'
-  return rule.start > today ? 'Scheduled' : 'Live'
+/** When a rule runs. One saved without times starts and ends with its campaign on the days they share. */
+export function ruleSpan(rule: CampaignSpan, campaign: CampaignSpan): CampaignSpan {
+  return {
+    start: rule.start,
+    end: rule.end,
+    startTime: rule.startTime ?? (rule.start === campaign.start ? campaign.startTime : undefined),
+    endTime: rule.endTime ?? (rule.end === campaign.end ? campaign.endTime : undefined),
+  }
+}
+
+/** Where a rule stands: a switched-off campaign runs none of its rules. */
+export function ruleStatus(rule: CampaignSpan, campaign: CampaignSpan & Pick<Campaign, 'enabled'>, now: string): RuleStatus {
+  const span = ruleSpan(rule, campaign)
+  if (endsAt(span) <= now) return 'Expired'
+  if (!campaign.enabled) return 'Disabled'
+  return startsAt(span) > now ? 'Scheduled' : 'Live'
 }
 
 /** An expired campaign can't be switched on, and its rules can't be added to or edited, until its dates are extended. */
-export const isExpired = (campaign: Campaign, today: string) => campaign.end < today
+export const isExpired = (campaign: CampaignSpan, now: string) => endsAt(campaign) <= now
 
-/** The dates the campaign's rules span, or null with no rules. */
-export function ruleCoverage(rules: Pick<CampaignRule, 'start' | 'end'>[]): { start: string; end: string } | null {
+/** The dates the campaign's rules span, with the times of the first and the last, or null with no rules. */
+export function ruleCoverage(rules: CampaignSpan[]): CampaignSpan | null {
   if (!rules.length) return null
+  const first = rules.reduce((a, b) => (startsAt(b) < startsAt(a) ? b : a))
+  const last = rules.reduce((a, b) => (endsAt(b) > endsAt(a) ? b : a))
   return {
-    start: rules.reduce((first, rule) => (rule.start < first ? rule.start : first), rules[0]!.start),
-    end: rules.reduce((last, rule) => (rule.end > last ? rule.end : last), rules[0]!.end),
+    start: first.start,
+    end: last.end,
+    ...(first.startTime ? { startTime: first.startTime } : {}),
+    ...(last.endTime ? { endTime: last.endTime } : {}),
   }
 }
 
@@ -74,15 +106,12 @@ export function dayLabel(day: string): string {
 }
 export const rangeLabel = (start: string, end: string) => `${dayLabel(start)} - ${dayLabel(end)}`
 
-/** The dates a campaign or a rule runs between, with the times on its first and last day. */
-export interface CampaignSpan {
-  start: string
-  end: string
-  startTime?: string
-  endTime?: string
+/** "Dec 1, 2026 - Dec 26, 2026", with the times when it does not run all day: "Dec 1, 2026, 10:30 - Dec 26, 2026, 10:29". */
+export function spanLabel(span: CampaignSpan): string {
+  const { startTime = ALL_DAY.startTime, endTime = ALL_DAY.endTime } = span
+  if (startTime === ALL_DAY.startTime && endTime === ALL_DAY.endTime) return rangeLabel(span.start, span.end)
+  return `${dayLabel(span.start)}, ${startTime} - ${dayLabel(span.end)}, ${endTime}`
 }
-/** All day: from the first minute of the start day to the last of the end day. */
-export const ALL_DAY = { startTime: '00:00', endTime: '23:59' }
 
 /** "Dec 1, 2026, 00:00 – Dec 26, 2026, 23:59": the moments a span runs between. */
 export const runsLabel = (span: CampaignSpan) =>
@@ -97,8 +126,8 @@ export function timeZoneLabel(zone = Intl.DateTimeFormat().resolvedOptions().tim
 
 /** What stops a campaign's details from being saved, in the UI's words. Empty when it can be saved. */
 export function campaignProblems(
-  draft: { name: string; start: string; end: string },
-  rules: Pick<CampaignRule, 'start' | 'end'>[],
+  draft: { name: string } & CampaignSpan,
+  rules: CampaignSpan[],
   today: string,
 ): { name?: string; dates?: string } {
   const problems: { name?: string; dates?: string } = {}
@@ -110,15 +139,18 @@ export function campaignProblems(
   if (!draft.start || !draft.end) problems.dates = 'A date range is required'
   else if (draft.end < draft.start) problems.dates = 'End date must be on or after the start date'
   else if (draft.end <= today) problems.dates = 'End date can’t be in the past or today. Please select a future date.'
-  else if (covered && (draft.start > covered.start || draft.end < covered.end)) {
-    problems.dates = `Campaign must at least cover the dates of existing rules (${rangeLabel(covered.start, covered.end)}).`
+  else if (endsAt(draft) <= startsAt(draft)) problems.dates = 'End time must be after the start time'
+  else if (covered && !rules.every((rule) => ruleFitsCampaign(rule, draft))) {
+    problems.dates = `Campaign must at least cover the dates of existing rules (${spanLabel(covered)}).`
   }
   return problems
 }
 
-/** A rule runs inside its campaign's dates. */
-export const ruleFitsCampaign = (rule: Pick<CampaignRule, 'start' | 'end'>, campaign: Pick<Campaign, 'start' | 'end'>) =>
-  !!rule.start && !!rule.end && rule.start <= rule.end && rule.start >= campaign.start && rule.end <= campaign.end
+/** A rule runs inside its campaign's dates and times. */
+export function ruleFitsCampaign(rule: CampaignSpan, campaign: CampaignSpan): boolean {
+  const span = ruleSpan(rule, campaign)
+  return !!rule.start && !!rule.end && startsAt(span) < endsAt(span) && startsAt(span) >= startsAt(campaign) && endsAt(span) <= endsAt(campaign)
+}
 
 /**
  * Collections a new rule of this kind can't take for these dates: another rule of the kind already
@@ -138,10 +170,10 @@ export function duplicateCampaign<R extends CampaignRule>(campaign: Campaign<R>,
 }
 
 /** The Overview's five tiles. A switched-off campaign is counted with the drafts: neither is scheduled to run. */
-export function campaignCounts(campaigns: Campaign[], today: string) {
+export function campaignCounts(campaigns: Campaign[], now: string) {
   const counts = { total: campaigns.length, live: 0, scheduled: 0, draft: 0, expired: 0 }
   for (const campaign of campaigns) {
-    const status = campaignStatus(campaign, today)
+    const status = campaignStatus(campaign, now)
     if (status === 'Live') counts.live += 1
     else if (status === 'Scheduled') counts.scheduled += 1
     else if (status === 'Expired') counts.expired += 1
@@ -152,7 +184,7 @@ export function campaignCounts(campaigns: Campaign[], today: string) {
 
 const ORDER: CampaignStatus[] = ['Live', 'Scheduled', 'Draft', 'Disabled', 'Expired']
 /** The list's order: what is running first, what has ended last, and within a status the latest start first. */
-export function sortCampaigns<C extends Campaign>(campaigns: C[], today: string): C[] {
+export function sortCampaigns<C extends Campaign>(campaigns: C[], now: string): C[] {
   return [...campaigns].sort((a, b) =>
-    ORDER.indexOf(campaignStatus(a, today)) - ORDER.indexOf(campaignStatus(b, today)) || b.start.localeCompare(a.start) || a.name.localeCompare(b.name))
+    ORDER.indexOf(campaignStatus(a, now)) - ORDER.indexOf(campaignStatus(b, now)) || b.start.localeCompare(a.start) || a.name.localeCompare(b.name))
 }

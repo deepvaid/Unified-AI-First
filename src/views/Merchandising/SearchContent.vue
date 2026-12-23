@@ -17,6 +17,7 @@ import {
   CONTENT_CONNECTIONS, connectionOf, defaultFields, searchableFields, unusedConnections,
   type ContentField, type ContentKind, type ContentSource,
 } from '@/merchandising/contentSearch'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import SearchContentFields from './SearchContentFields.vue'
 import SearchContentPreview from './SearchContentPreview.vue'
 
@@ -119,6 +120,8 @@ function doRemove() {
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="content sources" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
