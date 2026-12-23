@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { OrbAudioFrame } from '@/lib/davinci-orb/types'
+import { readStored, writeStored } from '@/utils/browserStorage'
 
 // Da Vinci voice engine — module singleton (same pattern as useDaVinciToasts).
 // Owns SpeechRecognition (STT), speechSynthesis (TTS + voice ranking + chunking)
@@ -80,7 +81,7 @@ const ownerRef = ref<string | null>(null)
 const interimRef = ref('')
 const micActiveRef = ref(false)
 const micLevelRef = ref(0)
-const mutedRef = ref(hasWindow && window.localStorage.getItem(MUTED_KEY) === '1')
+const mutedRef = ref(readStored(MUTED_KEY) === '1')
 
 const state = computed<VoiceState>(() => {
   if (speakingRef.value) return 'speaking'
@@ -1089,7 +1090,7 @@ function cancelSpeech() {
 
 function setMuted(muted: boolean) {
   mutedRef.value = muted
-  if (hasWindow) window.localStorage.setItem(MUTED_KEY, muted ? '1' : '0')
+  writeStored(MUTED_KEY, muted ? '1' : '0')
 }
 
 // ── Mic analyser (feeds the orb; the orb never touches Web Audio) ────────────

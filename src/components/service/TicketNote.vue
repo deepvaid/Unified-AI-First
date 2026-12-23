@@ -120,6 +120,7 @@ const deleteOpen = ref(false)
         <span class="d-inline-flex align-center flex-wrap ga-1">
           <v-icon size="16">lock</v-icon>
           <span>Only visible to your team</span>
+          <v-chip v-for="file in message.attachments" :key="file" size="small" prepend-icon="paperclip">{{ file }}</v-chip>
           <span v-if="message.editedAt">· Edited</span>
           <span v-if="message.pinned" class="d-inline-flex align-center ga-1">· <v-icon size="14">pin</v-icon> Pinned</span>
         </span>

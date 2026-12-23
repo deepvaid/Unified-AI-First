@@ -65,6 +65,7 @@ import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import { isStartedCampaignStage, useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { isStartedSetupStage, useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { readStored, writeStored } from '@/utils/browserStorage'
 
 interface MpDaVinciBotProps {
   initialChatMode?: boolean
@@ -214,7 +215,7 @@ function scrollToBottom(smooth = true) {
 }
 
 // ─── Voice dictation + TTS + text↔voice mode (drawer surface) ──────────
-const ttsEnabled = ref(typeof window !== 'undefined' && window.localStorage.getItem('davinci-drawer-tts') === '1')
+const ttsEnabled = ref(readStored('davinci-drawer-tts') === '1')
 
 // Text is always the default experience — voice mode is an explicit per-session opt-in
 const uiMode = ref<'text' | 'voice'>('text')
@@ -369,7 +370,7 @@ function setUiMode(mode: 'text' | 'voice') {
 function toggleTts() {
   const next = !readAloudOn.value
   ttsEnabled.value = next
-  window.localStorage.setItem('davinci-drawer-tts', next ? '1' : '0')
+  writeStored('davinci-drawer-tts', next ? '1' : '0')
   if (!next) copilot.setReadAloud(false)
   if (!next && !isVoiceMode.value) voice.cancelSpeech()
 }
