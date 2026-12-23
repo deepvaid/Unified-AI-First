@@ -9,6 +9,7 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { usePlgStore } from '@/stores/usePlg'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import type { CreateSalesChannelPayload, SalesChannel } from '@/stores/useSalesChannels'
@@ -403,6 +404,11 @@ export const useDemoStores = defineStore('demoStores', () => {
   queueMicrotask(() => {
     for (const channel of salesChannels.channels) if (salesChannels.isCreatedStore(channel.id)) attach(channel.id)
     reseedStale()
+    // A trial signed up for before trials came with a store gets its store now.
+    const plg = usePlgStore()
+    for (const { id, name } of useAccountsStore().accounts) {
+      if (plg.signedUp(id) && plg.stateFor(id).mode === 'trial' && !salesChannels.webStoreChannels(id).length) createTrialStore(id, name)
+    }
   })
 
   // Another tab applied a theme or restored a store. Each part also follows its own

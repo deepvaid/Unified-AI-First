@@ -233,6 +233,19 @@ test('the demo company’s stores have everything, whatever its plan is shown as
   for (let i = 0; i < 12; i++) assert.ok(app.merch.createSearchPin({ query: `p${i}`, pinnedProductIds: [] }))
 })
 
+test('a trial from before trials came with a store has one the next time the app opens, once', async () => {
+  memory.clear()
+  const app = await startApp()
+  const id = app.plg.createTrialAccount({ firstName: 'Sam', lastName: 'Birch', email: 'sam@example.com', companyName: 'Birch Supply' })
+  await nextTick()
+  const later = await startApp()
+  await nextTick()
+  assert.deepEqual(later.channels.channelsForAccount(id).map((c) => c.name), ['Birch Supply'])
+  const again = await startApp()
+  await nextTick()
+  assert.equal(again.channels.channelsForAccount(id).length, 1)
+})
+
 test('ending a trial takes its store away, so the next one, given the same number, starts empty', async () => {
   memory.clear()
   const app = await signUp()
