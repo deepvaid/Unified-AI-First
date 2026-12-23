@@ -1,6 +1,7 @@
 // What the store on screen may use in Merchandising: the rules are src/plg/merchandising.ts, the counts
 // are the store's own (useMerchandising). The pages ask here, so none of them reads a package's name.
 import { computed } from 'vue'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 import {
   ENGINE_FEATURES, firstWith, includes, limitOf, limitSentence, MERCH_PLAN_NAMES, MERCH_SESSIONS, sessionState,
   type MerchFeature, type MerchLimit,
@@ -11,12 +12,18 @@ import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandisin
 export function useMerchPackage() {
   const { accountId, channelId } = useMerchLinks()
   const merch = useMerchandisingStore()
+  const route = useRoute()
 
   const plan = computed(() => merch.planFor(channelId.value))
   const planName = computed(() => MERCH_PLAN_NAMES[plan.value])
   /** A store with every feature and no meter on it says nothing about packages. */
   const metered = computed(() => plan.value !== 'enterprise')
-  const plansLink = computed(() => ({ name: 'Plans', params: { accountId: accountId.value } }))
+  /** The packages for this store. Paying comes back to this page; `feature` is what the merchant came for, which the suggestion goes by. */
+  const plansFor = (feature?: MerchFeature): RouteLocationRaw => ({
+    name: 'Plans',
+    params: { accountId: accountId.value },
+    query: { tab: 'merchandising', store: channelId.value, ...(feature && { feature }), return: route.fullPath },
+  })
 
   const has = (key: MerchFeature): boolean => includes(plan.value, key)
 
@@ -44,5 +51,5 @@ export function useMerchPackage() {
     return { used, allowed: MERCH_SESSIONS[plan.value], state: sessionState(plan.value, used) }
   })
 
-  return { plan, planName, metered, plansLink, has, lockText, limitFor, engineNote, sessions }
+  return { plan, planName, metered, plansFor, has, lockText, limitFor, engineNote, sessions }
 }

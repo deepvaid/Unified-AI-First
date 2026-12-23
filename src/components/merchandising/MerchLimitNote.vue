@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<{
   makeRoom?: string
 }>(), { makeRoom: 'Delete one to make room' })
 
-const { limitFor, plansLink } = useMerchPackage()
+const { limitFor, plansFor } = useMerchPackage()
 const state = computed(() => limitFor(props.limit))
 const things = computed(() => (state.value.max === 1 ? TRIAL_LIMITS[props.limit].one : TRIAL_LIMITS[props.limit].many))
 </script>
@@ -22,7 +22,7 @@ const things = computed(() => (state.value.max === 1 ? TRIAL_LIMITS[props.limit]
     {{ state.max === 1 ? `You have used the one ${things} in your free trial.` : `You have used all ${state.max} ${things} in your free trial.` }}
     {{ makeRoom }}, or choose a package to add more.
     <template #actions>
-      <v-btn variant="text" size="small" class="text-none" :to="plansLink">See packages</v-btn>
+      <v-btn variant="text" size="small" class="text-none" :to="plansFor(TRIAL_LIMITS[limit].feature)">See packages</v-btn>
     </template>
   </MpAlert>
   <p v-else-if="state.max !== -1" class="text-body-2 text-medium-emphasis">

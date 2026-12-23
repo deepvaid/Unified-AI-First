@@ -6,9 +6,10 @@ import { browserStorage, keepPerChannel } from '@/stores/demoKeep'
 import { promoCardItems } from '@/merchandising/promoCards'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { usePlgStore } from '@/stores/usePlg'
-import { atLimit, ENGINE_FEATURES, includes, isPaused, limitOf, TRIAL_LIMITS, type MerchFeature, type MerchLimit, type MerchPlan } from '@/plg/merchandising'
+import { atLimit, ENGINE_FEATURES, includes, isPaused, limitOf, MERCH_FEATURES, TRIAL_LIMITS, type MerchFeature, type MerchLimit, type MerchPlan } from '@/plg/merchandising'
 import { listed } from '@/plg/plan'
 import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
+import type { InUse } from '@/plg/merchPlans'
 import { demoChannelRecord, demoSnapshotOf, useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
@@ -899,6 +900,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     if (!accountId || !usePlgStore().signedUp(accountId)) return
     setSessions(channelId, sessionsUsed(channelId) + 1)
   }
+  /** The store used up its trial's sessions, asked after the trial too: a package with more of them suits it. */
+  const trialRanOut = (channelId: string): boolean => {
+    const kept = sessionsByChannel.value[channelId]
+    return kept?.period === 'trial' && isPaused('trial', kept.used)
+  }
   function setSessions(channelId: string, used: number): void {
     sessionsByChannel.value = { ...sessionsByChannel.value, [channelId]: { period: sessionPeriod(channelId), used } }
   }
@@ -933,6 +939,17 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
       .filter((made) => made.count > 0)
       .map((made) => `${made.count} ${made.count === 1 ? made.one : made.many}`)
     return parts.length ? listed(parts) : undefined
+  }
+
+  /** Everything the store has made that a package decides, engines included: what a suggestion goes by and a lower package pauses. */
+  function inUseOf(channelId: string): InUse[] {
+    const made = (Object.keys(TRIAL_LIMITS) as MerchLimit[])
+      .filter((key) => key !== 'engines')
+      .map((key) => ({ count: madeOf(key, channelId), ...TRIAL_LIMITS[key] }))
+      .filter(({ count }) => count > 0)
+      .map(({ count, one, many, feature }) => ({ feature, text: `${count} ${count === 1 ? one : many}` }))
+    const types = new Set(allEngines.value.filter((engine) => engine.channelId === channelId).map((engine) => ENGINE_FEATURES[engine.type]))
+    return [...made, ...[...types].map((feature) => ({ feature, text: `${MERCH_FEATURES[feature].label} engine` }))]
   }
 
   /** Whether the store's plan has room for one more. Every way to add one asks here, so a copy or an upload cannot pass a limit. */
@@ -1994,7 +2011,9 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     setSessions,
     madeOf,
     keptOf,
+    trialRanOut,
     hasRows,
+    inUseOf,
     serves,
     promoRoom,
     roomFor,

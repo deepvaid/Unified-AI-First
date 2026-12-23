@@ -21,7 +21,7 @@ const props = withDefaults(defineProps<{
 
 const router = useRouter()
 const heading = computed(() => props.title ?? MERCH_FEATURES[props.feature].label)
-const { lockText, plansLink } = useMerchPackage()
+const { lockText, plansFor } = useMerchPackage()
 const salesOpen = ref(false)
 // In place of a page it names the document, as the page's header would have.
 const nameDocument = () => { if (props.headingLevel === 1) setPageTitle(heading.value) }
@@ -41,7 +41,7 @@ const description = computed(() => [
       :description="description"
       :heading-level="headingLevel"
       action-label="See packages"
-      @action="router.push(plansLink)"
+      @action="router.push(plansFor(feature))"
     />
     <v-btn variant="text" class="text-none" @click="salesOpen = true">Talk to sales</v-btn>
     <PlgTalkToSalesDialog v-model="salesOpen" />

@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import MpBanner from '@/components/MpBanner.vue'
 import { useMerchPackage } from '@/composables/useMerchPackage'
 
-const { plan, plansLink, sessions } = useMerchPackage()
+const { plan, plansFor, sessions } = useMerchPackage()
 const amount = new Intl.NumberFormat('en-US')
 const over = computed(() => sessions.value.state === 'over')
 const message = computed(() => {
@@ -19,7 +19,7 @@ const message = computed(() => {
 <template>
   <MpBanner v-if="sessions.state !== 'ok'" :tone="over && plan === 'trial' ? 'error' : 'warning'" :message="message">
     <template #actions>
-      <v-btn size="small" color="primary" variant="flat" class="text-none" :to="plansLink">See packages</v-btn>
+      <v-btn size="small" color="primary" variant="flat" class="text-none" :to="plansFor()">See packages</v-btn>
     </template>
   </MpBanner>
 </template>

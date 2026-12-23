@@ -27,7 +27,13 @@ import {
   type AddOnDef,
   type AddOnKey,
 } from '@/stores/usePlg'
-import { TRIAL_CLOUDS, paidClouds, renewals, termOf } from '@/plg/plan'
+import { TRIAL_CLOUDS, listed, paidClouds, renewals, termOf } from '@/plg/plan'
+import { MERCH_PLAN_NAMES, MERCH_SESSIONS, includes, type MerchTier } from '@/plg/merchandising'
+import { PACKAGE_LINES, PACKAGE_TIERS, packageDef, pausesOn } from '@/plg/merchPlans'
+import { merchandisingChannels } from '@/utils/merchandisingChannels'
+import MpUsageMeter from '@/components/MpUsageMeter.vue'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { cardFrom, cardProblems } from '@/plg/card'
 import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
@@ -200,24 +206,7 @@ const statusStrip = computed(() => {
       action: resumeSubscription,
     }
   }
-  if (plg.isExpired) {
-    return {
-      tone: 'warning' as const,
-      icon: 'triangle-alert',
-      text: 'Your free trial has ended. Choose a plan to carry on.',
-      actionLabel: 'Choose a plan',
-      action: goToPlans,
-    }
-  }
-  if (s.status === 'trialing') {
-    return {
-      tone: 'info' as const,
-      icon: 'sparkles',
-      text: `You're on a free trial — ${plg.daysLeft} days left.`,
-      actionLabel: 'Upgrade',
-      action: goToPlans,
-    }
-  }
+  // A trial, running or ended, is what the plan banner below says.
   return null
 })
 
@@ -235,6 +224,7 @@ const totals = computed(() => {
     const cycle = addOnCycle(key)
     if (s.addOns.includes(key)) sums[cycle] += addOnPrice(monthly ?? 0, cycle)
   }
+  for (const { tier, cycle } of Object.values(s.merchandising ?? {})) sums[cycle] += planPrice(packageDef(tier), cycle)
   return (['monthly', 'annual'] as const).filter(cycle => sums[cycle]).map(cycle => ({ cycle, amount: sums[cycle] }))
 })
 
@@ -243,13 +233,13 @@ function addOnCycle(key: AddOnKey): BillingCycle {
 }
 
 const bannerChipText = computed(() => {
-  if (plg.isTrial) return 'FREE TRIAL'
+  if (plg.isTrial) return plg.isExpired ? 'NO PLAN' : 'FREE TRIAL'
   return totals.value.length ? `${totals.value.map(t => t.cycle).join(' and ').toUpperCase()} BILLING` : 'NO PLAN'
 })
 
 const bannerHeadline = computed(() => {
   const s = plg.active
-  if (plg.isTrial) return plg.isExpired ? 'Trial expired' : `${plg.daysLeft} days left in trial`
+  if (plg.isTrial) return plg.isExpired ? 'Your free trial has ended' : `${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left in your free trial`
   if (s.status === 'grace') return 'Payment failed'
   if (s.status === 'cancelled_pending') return openClouds.value.length ? 'Subscription cancelled' : 'Subscription ended'
   return 'Active subscription'
@@ -258,8 +248,10 @@ const bannerHeadline = computed(() => {
 const bannerMeta = computed(() => {
   const s = plg.active
   const cloudCount = Object.keys(s.tiers).length
-  if (plg.isTrial) return 'Marketing · Commerce · Service'
+  if (plg.isTrial) return plg.isExpired ? 'Choose a plan to carry on. What you made is kept.' : 'Marketing · Commerce · Merchandising · Service'
+  const packageCount = Object.keys(s.merchandising ?? {}).length
   const parts = [`${cloudCount} cloud${cloudCount === 1 ? '' : 's'} subscribed`]
+  if (packageCount) parts.push(`${packageCount} Merchandising package${packageCount === 1 ? '' : 's'}`)
   if (totals.value.length) parts.push(totals.value.map(t => priceLabel(t.amount, t.cycle)).join(' and '))
   if (s.status === 'active' && s.renewsAt) {
     parts.push(`${new Set(renewals(s)).size > 1 ? 'Next renewal' : 'Renews'} ${formatDate(s.renewsAt)}`)
@@ -287,15 +279,15 @@ const subscriptionCards = computed(() => {
       chipText = `Ends ${formatDate((plg.isTrial ? undefined : term.renewsAt) ?? s.cancelAt ?? s.trialEndsAt)}`
       chipColor = 'warning'
     } else if (plg.isTrial) {
-      chipText = plg.isExpired ? 'Trial ended' : `${plg.daysLeft} days left`
-      chipColor = plg.isExpired ? 'warning' : 'primary'
+      // The banner above says how long the trial has.
+      chipText = ''
     }
 
     return {
       cloud,
       name: catalog.name,
       icon: catalog.icon,
-      planLabel: plg.isTrial ? 'Free Trial' : (planDef?.name ?? 'Free Trial'),
+      planLabel: plg.isTrial ? (plg.isExpired ? 'Free trial, ended' : 'Free trial') : (planDef?.name ?? 'Free trial'),
       price: planDef ? priceLabel(planPrice(planDef, term.cycle), term.cycle) : null,
       startDate: formatDate(term.startedAt),
       cycleLabel: term.cycle === 'annual' ? 'Annual' : 'Monthly',
@@ -306,6 +298,80 @@ const subscriptionCards = computed(() => {
     }
   })
 })
+
+// ─── Overview: Merchandising, a store at a time ──────────────────────────────
+
+const merch = useMerchandisingStore()
+const salesChannels = useSalesChannelsStore()
+
+/**
+ * The stores of an account someone signed up for, and any store a package was bought for. The stores
+ * that came with the prototype have every feature and no price, so they are not listed.
+ */
+const storePackages = computed(() => {
+  const s = plg.active
+  if (plg.isTrial ? plg.isExpired : !s.tiers.commerce) return []
+  return merchandisingChannels(salesChannels.channels, accountId.value)
+    .filter((store) => plg.signedUp(accountId.value) || s.merchandising?.[store.id])
+    .map((store) => {
+      const plan = merch.planFor(store.id)
+      const bought = s.merchandising?.[store.id]
+      const parts = plan === 'trial'
+        ? ['In your free trial']
+        : bought
+          ? [
+              priceLabel(planPrice(packageDef(bought.tier), bought.cycle), bought.cycle),
+              s.status === 'cancelled_pending'
+                ? `Ends ${formatDate(bought.renewsAt ?? s.cancelAt ?? s.trialEndsAt)}`
+                : `Renews ${formatDate(bought.renewsAt ?? s.renewsAt ?? s.trialEndsAt)}`,
+            ]
+          : [`Included with your store, ${formatMoney(0, s.currency)}`]
+      return {
+        id: store.id,
+        name: store.name,
+        plan: MERCH_PLAN_NAMES[plan],
+        meta: parts.join(' · '),
+        used: merch.sessionsUsed(store.id),
+        allowed: MERCH_SESSIONS[plan],
+        meter: plan === 'trial' ? 'Sessions in your trial' : 'Sessions this month',
+        change: bought ? 'Change package' : 'See packages',
+        canDowngrade: !!bought && s.status !== 'cancelled_pending',
+      }
+    })
+})
+
+const packagesRoute = (storeId: string) => ({
+  name: 'Plans',
+  params: { accountId: accountId.value },
+  query: { tab: 'merchandising', store: storeId, return: route.fullPath },
+})
+
+const packageDowngrade = ref<{ storeId: string; store: string; to: MerchTier; loses: string[]; message: string } | null>(null)
+const packageDowngradeOpen = ref(false)
+
+/** One package down, or to the Basic every store has: what goes, and what the store made that would pause. */
+function openPackageDowngrade(storeId: string, store: string) {
+  const from = plg.active.merchandising?.[storeId]?.tier
+  if (!from) return
+  const to: MerchTier = PACKAGE_TIERS[PACKAGE_TIERS.indexOf(from) - 1] ?? 'basic'
+  const paused = pausesOn(to, merch.inUseOf(storeId)).map(({ text }) => text)
+  packageDowngrade.value = {
+    storeId,
+    store,
+    to,
+    // The package's own lines, which are what the merchant chose it by.
+    loses: PACKAGE_LINES[from].filter((line) => line.features.some((key) => includes(from, key) && !includes(to, key))).map((line) => line.label),
+    message: `${paused.length ? `Paused, and kept for when you move back up: ${listed(paused)}.` : 'Nothing you have set up on this store stops.'} ${MERCH_PLAN_NAMES[to]} leaves out:`,
+  }
+  packageDowngradeOpen.value = true
+}
+
+function confirmPackageDowngrade() {
+  const target = packageDowngrade.value
+  if (!target) return
+  plg.changePackage(target.storeId, target.to)
+  toast.success(`${target.store} is on Merchandising ${MERCH_PLAN_NAMES[target.to]}`)
+}
 
 // ─── Overview: downgrade flow ─────────────────────────────────────────────────
 
@@ -462,7 +528,7 @@ const usageRows = computed(() => {
           <v-btn
             variant="flat"
             size="small"
-            :color="statusStrip.tone === 'info' ? 'primary' : statusStrip.tone"
+            :color="statusStrip.tone"
             @click="statusStrip.action"
           >
             {{ statusStrip.actionLabel }}
@@ -494,7 +560,7 @@ const usageRows = computed(() => {
             <div class="subscription-card__body">
               <div class="subscription-card__top">
                 <span class="subscription-card__name">{{ card.name }}</span>
-                <v-chip :color="card.chipColor" size="small" variant="tonal">{{ card.chipText }}</v-chip>
+                <v-chip v-if="card.chipText" :color="card.chipColor" size="small" variant="tonal">{{ card.chipText }}</v-chip>
               </div>
               <div class="subscription-card__meta">Plan: {{ card.planLabel }}</div>
               <div v-if="card.price" class="subscription-card__meta">Price: {{ card.price }}</div>
@@ -507,6 +573,31 @@ const usageRows = computed(() => {
               </div>
             </div>
           </div>
+        </div>
+      </v-card>
+
+      <v-card v-if="storePackages.length" flat border rounded="lg" class="billing-card">
+        <div class="billing-card__head">
+          <h2 class="mp-section-title">Merchandising</h2>
+          <span class="billing-row__meta">Each store has its own package</span>
+        </div>
+        <div class="d-flex flex-column">
+          <MpListRow v-for="store in storePackages" :key="store.id" variant="divided" class="store-package">
+            <template #lead>
+              <v-icon size="16" color="primary">store</v-icon>
+            </template>
+            <div class="store-package__body">
+              <div class="store-package__name">
+                <span class="billing-row__name">{{ store.name }} · {{ store.plan }}</span>
+                <span class="billing-row__meta">{{ store.meta }}</span>
+              </div>
+              <MpUsageMeter class="store-package__meter" :label="store.meter" :used="store.used" :limit="store.allowed" density="compact" />
+              <div class="store-package__actions">
+              <v-btn variant="text" size="small" color="primary" :aria-label="`${store.change} for ${store.name}`" :to="packagesRoute(store.id)">{{ store.change }}</v-btn>
+              <v-btn v-if="store.canDowngrade" variant="text" size="small" :aria-label="`Downgrade ${store.name}`" @click="openPackageDowngrade(store.id, store.name)">Downgrade</v-btn>
+              </div>
+            </div>
+          </MpListRow>
         </div>
       </v-card>
 
@@ -749,10 +840,45 @@ const usageRows = computed(() => {
       @confirm="confirmDowngrade"
     />
 
+    <MpConfirmDialog
+      v-model="packageDowngradeOpen"
+      :title="`Move ${packageDowngrade?.store ?? 'this store'} to ${packageDowngrade ? MERCH_PLAN_NAMES[packageDowngrade.to] : ''}?`"
+      :message="packageDowngrade?.message ?? ''"
+      :consequences="packageDowngrade?.loses"
+      confirm-label="Downgrade"
+      cancel-label="Keep the package"
+      danger
+      @confirm="confirmPackageDowngrade"
+    />
+
   </div>
 </template>
 
 <style scoped lang="scss">
+.store-package__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-8) var(--mp-space-32);
+}
+
+.store-package__name {
+  display: flex;
+  flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
+  flex-direction: column;
+  min-width: 0;
+}
+
+.store-package__actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.store-package__meter {
+  flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
+  min-width: 0;
+}
+
 .billing-card {
   padding: var(--mp-component-card-padding);
 }

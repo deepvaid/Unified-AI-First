@@ -23,6 +23,21 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'merchandising-packages-on-plans',
+    date: '2026-12-24',
+    title: 'Merchandising packages can be bought, a store at a time',
+    body: 'Subscription plans has a Merchandising tab with four packages. For a store that has set things up it suggests the lowest package that keeps them, and says what a cheaper one would pause. Every Commerce plan says its stores come with Merchandising Basic. Paying from a locked page brings you back to it, open.',
+    area: 'Platform',
+    to: { name: 'Plans', query: { tab: 'merchandising' } },
+  },
+  {
+    id: 'trial-ended-page',
+    date: '2026-12-24',
+    title: 'When a trial ends, one page says what is kept and what stopped',
+    body: 'Open it from the banner or the trial button in the top bar. It lists what is kept and until when, what has stopped on the store, and the plan that brings it back. Account & Billing lists each store’s Merchandising package, its sessions and its price.',
+    area: 'Platform',
+  },
+  {
     id: 'free-trial-has-merchandising',
     date: '2026-12-23',
     title: 'A free trial includes Merchandising, with its limits',

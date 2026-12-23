@@ -134,7 +134,7 @@ function blankRule(kind: CampaignRuleKind): CollectionCampaignRule {
   return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', startTime: campaign.value?.startTime, endTime: campaign.value?.endTime, active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
 }
 
-const { plansLink } = useMerchPackage()
+const { plansFor } = useMerchPackage()
 /** A kind the trial's campaign has all its rules of, for the Add rule menu and its tab. */
 const ruleLimit = (kind: CampaignRuleKind): { disabled?: true; subtitle?: string } =>
   (!campaign.value || store.campaignRoom(campaign.value, kind) ? {} : { disabled: true, subtitle: limitSentence(kind === 'promo' ? 'campaign_promos' : 'campaign_rules') })
@@ -247,7 +247,7 @@ function deleteRule() {
     <MpAlert v-if="ruleLimit(kindOf(activeTab).key).subtitle" tone="warning">
       {{ ruleLimit(kindOf(activeTab).key).subtitle }} This campaign has them all. Delete one to make room, or choose a package to add more.
       <template #actions>
-        <v-btn variant="text" size="small" class="text-none" :to="plansLink">See packages</v-btn>
+        <v-btn variant="text" size="small" class="text-none" :to="plansFor('collection_campaigns')">See packages</v-btn>
       </template>
     </MpAlert>
 

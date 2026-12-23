@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import Plg3dsDialog from '@/components/plg/Plg3dsDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
-import { cartNotes } from '@/plg/plan'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useToast } from '@/composables/useToast'
+import { merchandisingChannels } from '@/utils/merchandisingChannels'
+import { includes, MERCH_FEATURES, MERCH_PLAN_NAMES, type MerchFeature } from '@/plg/merchandising'
+import { packageLines, readPackageCart, type PackageCart } from '@/plg/merchPlans'
+import { canBuy, canBuyPackage, cartNotes, listed, needsCommerce } from '@/plg/plan'
 import { activePromo, promoSaving, validateCoupon } from '@/plg/promo'
 import { formatMoney, resolveCurrency } from '@/plg/currency'
 import {
@@ -25,6 +30,8 @@ const route = useRoute()
 const router = useRouter()
 const plg = usePlgStore()
 const accountsStore = useAccountsStore()
+const salesChannels = useSalesChannelsStore()
+const toast = useToast()
 
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
@@ -48,7 +55,13 @@ function money(n: number) {
 // service) whose value is a PlanTier; addons: comma-separated AddOnKey list.
 const cycleParam = computed<BillingCycle>(() => (route.query.cycle === 'annual' ? 'annual' : 'monthly'))
 
-const selections = computed<Partial<Record<PlgCloud, PlanTier>>>(() => {
+const paid = ref(false)
+const queryText = (key: string) => {
+  const raw = route.query[key]
+  return (Array.isArray(raw) ? raw[0] : raw) ?? undefined
+}
+// A plan the account has is left out, so a refresh or Back after paying cannot buy it again.
+const asked = computed<Partial<Record<PlgCloud, PlanTier>>>(() => {
   const out: Partial<Record<PlgCloud, PlanTier>> = {}
   for (const catalog of PLAN_CATALOG) {
     const raw = route.query[catalog.cloud]
@@ -59,6 +72,16 @@ const selections = computed<Partial<Record<PlgCloud, PlanTier>>>(() => {
   }
   return out
 })
+const selections = computed<Partial<Record<PlgCloud, PlanTier>>>(() =>
+  paid.value ? asked.value : Object.fromEntries((Object.entries(asked.value) as [PlgCloud, PlanTier][]).filter(([cloud, tier]) => canBuy(plg.active, cloud, tier, cycleParam.value))))
+
+// Merchandising packages, one per store: `merchandising=<channel>:<tier>,…`.
+const stores = computed(() => merchandisingChannels(salesChannels.channels, accountId.value))
+const storeName = (id: string) => stores.value.find((store) => store.id === id)?.name ?? 'your store'
+const askedPackages = computed(() => readPackageCart(queryText('merchandising'), stores.value.map((store) => store.id)))
+const packages = computed<PackageCart>(() =>
+  paid.value ? askedPackages.value : Object.fromEntries(Object.entries(askedPackages.value).filter(([id, tier]) => canBuyPackage(plg.active, id, tier, cycleParam.value))))
+const packageItems = computed(() => packageLines(packages.value, cycleParam.value, storeName))
 
 const addOns = computed<AddOnKey[]>(() => {
   const raw = route.query.addons
@@ -69,7 +92,14 @@ const addOns = computed<AddOnKey[]>(() => {
     .filter((k): k is AddOnKey => ADD_ON_CATALOG.some(a => a.key === k && a.monthly !== null))
 })
 
-const hasValidSelections = computed(() => Object.keys(selections.value).length > 0)
+const cartSize = computed(() => Object.keys(selections.value).length + packageItems.value.length)
+const hasValidSelections = computed(() => cartSize.value > 0 && !needsCommerce(plg.active, selections.value, packages.value))
+/** Why there is nothing to pay for, and where to go instead. */
+const nothingToPay = computed(() => {
+  if (cartSize.value > 0) return { title: 'Add a Commerce plan', description: 'A Merchandising package runs on a Commerce store. Go back and add a Commerce plan.', held: false }
+  if (Object.keys(asked.value).length + Object.keys(askedPackages.value).length) return { title: 'You already have this plan', description: 'There is nothing left to pay. Your plan and payments are in Account & Billing.', held: true }
+  return { title: 'No plan selected', description: 'Choose a plan to continue to checkout.', held: false }
+})
 
 const cloudLineItems = computed(() =>
   (Object.entries(selections.value) as [PlgCloud, PlanTier][]).map(([cloud, tier]) => {
@@ -94,6 +124,7 @@ const addOnLineItems = computed(() =>
 const total = computed(
   () =>
     cloudLineItems.value.reduce((sum, i) => sum + i.price, 0) +
+    packageItems.value.reduce((sum, i) => sum + i.price, 0) +
     addOnLineItems.value.reduce((sum, i) => sum + i.price, 0),
 )
 
@@ -139,7 +170,7 @@ const discount = computed(() =>
 )
 const totalDue = computed(() => total.value - discount.value)
 /** For a paying customer: what this order changes, and what it leaves alone. */
-const changeNotes = computed(() => cartNotes(plg.active, selections.value, cycleParam.value))
+const changeNotes = computed(() => (paid.value ? [] : cartNotes(plg.active, selections.value, cycleParam.value, packages.value, storeName)))
 
 // ── Mock payment fields (display only — nothing is submitted anywhere) ────
 const owner = accountsStore.activeAccount.owner
@@ -179,6 +210,29 @@ function pay() {
   dialogOpen.value = true
 }
 
+// ── Where paying leads ─────────────────────────────────────────────────────
+/** The page the customer came from, when the address names one of this account's own. */
+const returnTo = computed(() => {
+  const path = queryText('return')
+  if (!path?.startsWith('/') || path.startsWith('//')) return null
+  const page = router.resolve(path)
+  return page.matched.length && page.params.accountId === accountId.value ? path : null
+})
+
+/** Back to what was locked, now open; to the store's Merchandising for a package bought on its own; else null, for the usual welcome. */
+function landingAfter(bought: PackageCart, withCloud: boolean): { to: RouteLocationRaw; message: string } | null {
+  const [store, tier] = Object.entries(bought)[0] ?? []
+  const message = store && tier
+    ? `${listed(Object.entries(bought).map(([id, name]) => `${storeName(id)} is on ${MERCH_PLAN_NAMES[name]}`))}.`
+    : 'Your plan is active.'
+  const feature = queryText('feature')
+  const wanted = feature && feature in MERCH_FEATURES ? (feature as MerchFeature) : null
+  const opened = !wanted || !tier || includes(tier, wanted)
+  if (returnTo.value && opened) return { to: returnTo.value, message: `${message} You’re back where you left off.` }
+  if (store && (returnTo.value || !withCloud)) return { to: { name: 'MerchandisingChannelOverview', params: { accountId: accountId.value, channelId: store } }, message }
+  return null
+}
+
 async function onApproved() {
   provisioning.value = true
   provisioningDone.value = 0
@@ -186,18 +240,31 @@ async function onApproved() {
     await new Promise(resolve => setTimeout(resolve, 700))
     provisioningDone.value = i + 1
   }
+  const order = { selections: selections.value, packages: packages.value }
+  // The page keeps showing what was bought until it is left.
+  paid.value = true
   plg.activatePaidPlan({
-    selections: selections.value,
+    ...order,
     cycle: cycleParam.value,
     addOns: addOns.value,
     payment: {
-      description: [...cloudLineItems.value, ...addOnLineItems.value].map((item) => item.label).join(', '),
+      description: [
+        ...cloudLineItems.value.map((item) => item.label),
+        ...packageItems.value.map((item) => `${item.label} (${item.store})`),
+        ...addOnLineItems.value.map((item) => item.label),
+      ].join(', '),
       amount: totalDue.value,
       currency: resolveCurrency(currencyCode.value).code,
       card: { last4: cardNumber.value.replace(/\D/g, '').slice(-4), expiry: expiry.value },
       billingEmail: billingEmail.value.trim(),
     },
   })
+  const landing = landingAfter(order.packages, Object.keys(order.selections).length > 0)
+  if (landing) {
+    toast.success(landing.message)
+    router.replace(landing.to)
+    return
+  }
   // Hand the fresh plan to Da Vinci guided setup — the plan derives from the
   // purchased clouds, so there is no goal question on this path.
   const setup = useDaVinciSetupStore()
@@ -227,10 +294,10 @@ async function onApproved() {
       <MpEmptyState
         v-if="!hasValidSelections"
         icon="shopping-cart"
-        title="No plan selected"
-        description="Choose a plan to continue to checkout."
-        action-label="Back to plans"
-        @action="router.push(plansRoute)"
+        :title="nothingToPay.title"
+        :description="nothingToPay.description"
+        :action-label="nothingToPay.held ? 'Go to Account & Billing' : 'Back to plans'"
+        @action="router.push(nothingToPay.held ? { name: 'Billing', params: { accountId } } : plansRoute)"
       />
 
       <div v-else class="plg-checkout__grid">
@@ -289,6 +356,13 @@ async function onApproved() {
 
           <div v-for="item in cloudLineItems" :key="item.cloud" class="summary-line">
             <span>{{ item.label }}</span>
+            <span class="num">{{ money(item.price) }}</span>
+          </div>
+          <div v-for="item in packageItems" :key="item.channelId" class="summary-line">
+            <span class="summary-line__label">
+              <span>{{ item.label }}</span>
+              <span class="text-caption text-medium-emphasis">{{ item.store }}</span>
+            </span>
             <span class="num">{{ money(item.price) }}</span>
           </div>
           <div v-for="item in addOnLineItems" :key="item.key" class="summary-line">

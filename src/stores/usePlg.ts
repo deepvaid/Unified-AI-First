@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
-import { cloudsHeld, endCancelled, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
-import { merchPlanOf, type MerchPlan } from '@/plg/merchandising'
+import { cloudsHeld, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
+import { merchPlanOf, type MerchPlan, type MerchTier } from '@/plg/merchandising'
+import type { PackageCart } from '@/plg/merchPlans'
+
+export { ANNUAL_DISCOUNT, addOnPrice, monthlyOn, planPrice } from '@/plg/price'
 
 /**
  * PLG (Product-Led Growth) subscription state — trial lifecycle, per-cloud
@@ -80,6 +83,8 @@ export interface PlgAccountState {
   cancelAt?: string
   renewsAt?: string
   gracePaymentFailedAt?: string
+  /** When two-step sign-in was turned on: a paid account has to have it (PlgTwoStepGate). */
+  twoStepAt?: string
 }
 
 export interface TrialSignupPayload {
@@ -118,8 +123,10 @@ export interface PlanFeature {
 export interface PlanDef {
   tier: PlanTier
   name: string
-  /** USD per month, monthly billing. Annual = monthly × 12 × (1 − ANNUAL_DISCOUNT). */
+  /** USD per month, monthly billing. */
   monthly: number
+  /** USD per month when billed annually; without one, the monthly price less ANNUAL_DISCOUNT (src/plg/price.ts). */
+  annualMonthly?: number
   badge: string
   features: PlanFeature[]
 }
@@ -130,16 +137,6 @@ export interface CloudCatalog {
   tagline: string
   icon: string
   plans: PlanDef[]
-}
-
-export const ANNUAL_DISCOUNT = 0.2
-
-export function planPrice(def: PlanDef, cycle: BillingCycle): number {
-  return cycle === 'annual' ? Math.round(def.monthly * 12 * (1 - ANNUAL_DISCOUNT)) : def.monthly
-}
-
-export function addOnPrice(monthly: number, cycle: BillingCycle): number {
-  return cycle === 'annual' ? Math.round(monthly * 12 * (1 - ANNUAL_DISCOUNT)) : monthly
 }
 
 const TIER_ORDER: PlanTier[] = ['build', 'essential', 'professional', 'enterprise']
@@ -223,11 +220,14 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         tier: 'build',
         name: 'Build',
         monthly: 29,
+        annualMonthly: 29,
         badge: 'Start here',
         features: [
+          { label: 'Up to $50K in sales a month', included: true },
           { label: '10K products', included: true },
           { label: '2 inventory locations', included: true },
           { label: '1 storefront', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: '5 customer groups', included: true },
           { label: 'Da Vinci AI', included: false },
         ],
@@ -238,9 +238,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 199,
         badge: 'Grow faster',
         features: [
+          { label: 'Up to $500K in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '2 inventory locations', included: true },
+          { label: '5 inventory locations', included: true },
           { label: '2 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (sized allocation)', included: true },
         ],
@@ -251,9 +253,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 789,
         badge: 'Most popular',
         features: [
+          { label: 'Up to $2M in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '5 inventory locations', included: true },
+          { label: '10 inventory locations', included: true },
           { label: '5 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (large allocation)', included: true },
         ],
@@ -264,9 +268,11 @@ export const PLAN_CATALOG: CloudCatalog[] = [
         monthly: 1999,
         badge: 'For scaling',
         features: [
+          { label: 'Up to $10M in sales a month', included: true },
           { label: 'Unlimited products', included: true },
-          { label: '10 inventory locations', included: true },
+          { label: 'Unlimited inventory locations', included: true },
           { label: '20 storefronts', included: true },
+          { label: 'Merchandising Basic on every store', included: true },
           { label: 'Unlimited customer groups', included: true },
           { label: 'Da Vinci AI (custom)', included: true },
         ],
@@ -520,6 +526,9 @@ const TIER_STORES: Record<PlanTier, number> = {
   professional: 5,
   enterprise: 20,
 }
+
+/** How many web stores a Commerce plan has room for. */
+export const storesIn = (tier: PlanTier): number => TIER_STORES[tier]
 
 /** MRC register allowance; extra registers are sold as the `register` add-on. */
 const TIER_REGISTERS: Record<PlanTier, number> = {
@@ -825,11 +834,14 @@ export const usePlgStore = defineStore('plg', () => {
     selections: Partial<Record<PlgCloud, PlanTier>>
     cycle: BillingCycle
     addOns?: AddOnKey[]
+    /** Merchandising packages, by store. */
+    packages?: PackageCart
     payment?: Omit<PlgPayment, 'date'> & { card?: PlgCard; billingEmail?: string }
   }) {
     const s = ensureActiveState()
     const bought = Object.keys(options.selections) as PlgCloud[]
     s.terms = termsAfterPurchase(s, bought, options.cycle)
+    if (options.packages && Object.keys(options.packages).length) s.merchandising = packagesAfterPurchase(s, options.packages, options.cycle)
     if (s.mode === 'trial') s.startedAt = isoIn(0)
     s.mode = 'paid'
     s.status = 'active'
@@ -859,6 +871,25 @@ export const usePlgStore = defineStore('plg', () => {
     const s = ensureActiveState()
     s.tiers = { ...s.tiers, [cloud]: tier }
     if (s.mode === 'paid') s.usage = paidUsage(s.tiers, s.usage)
+  }
+
+  /** Moves a store to a lower package, or to the Basic it has anyway. What the store made is kept. */
+  function changePackage(channelId: string, tier: MerchTier) {
+    const s = ensureActiveState()
+    const has = s.merchandising?.[channelId]
+    if (!has) return
+    const { [channelId]: _was, ...others } = s.merchandising!
+    s.merchandising = tier === 'basic' ? others : { ...others, [channelId]: { ...has, tier } }
+    s.renewsAt = renewals(s)[0]
+  }
+
+  /**
+   * A paid account has to have two-step sign-in. Asked of the account once it has paid here: the
+   * accounts that came with the prototype, and a plan put on from the demo menu, are left alone.
+   */
+  const needsTwoStep = computed(() => signedUp(accounts.activeId) && active.value.mode === 'paid' && !!active.value.payments?.length && !active.value.twoStepAt)
+  function turnOnTwoStep() {
+    ensureActiveState().twoStepAt = isoIn(0)
   }
 
   function purchaseAddOn(key: AddOnKey) {
@@ -992,6 +1023,9 @@ export const usePlgStore = defineStore('plg', () => {
     createTrialAccount,
     activatePaidPlan,
     changeTier,
+    changePackage,
+    needsTwoStep,
+    turnOnTwoStep,
     resumeSubscription,
     updateCard,
     purchaseAddOn,

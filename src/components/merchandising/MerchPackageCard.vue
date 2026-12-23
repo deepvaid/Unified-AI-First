@@ -5,7 +5,7 @@ import { useMerchPackage } from '@/composables/useMerchPackage'
 import { usePlgStore } from '@/stores/usePlg'
 
 const plg = usePlgStore()
-const { plan, planName, plansLink, sessions } = useMerchPackage()
+const { plan, planName, plansFor, sessions } = useMerchPackage()
 </script>
 
 <template>
@@ -24,7 +24,7 @@ const { plan, planName, plansLink, sessions } = useMerchPackage()
       :limit="sessions.allowed"
       hint="A session is one shopper’s visit to the store."
     />
-    <v-btn variant="outlined" color="primary" class="text-none" :to="plansLink">See packages</v-btn>
+    <v-btn variant="outlined" color="primary" class="text-none" :to="plansFor()">See packages</v-btn>
   </v-card>
 </template>
 

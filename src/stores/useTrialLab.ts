@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { PLAN_CATALOG, usePlgStore, type BillingCycle, type PlanTier, type PlgCloud } from './usePlg'
 import { useAccountsStore } from './useAccounts'
+import { makeRecoveryCodes } from '@/plg/twoStep'
 import { useCommerceStore } from './useCommerce'
 import { useContactsStore } from './useContacts'
 import { useDemoStores } from './useDemoStores'
@@ -803,12 +804,6 @@ export const useTrialLabStore = defineStore('trialLab', () => {
 
   function completeUpgradeStep(variant: TrialVariant, key: UpgradeStepKey) {
     recordEvent(variant, 'upgrade_step_completed', { step: key })
-  }
-
-  function makeRecoveryCodes(): string[] {
-    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
-    const chunk = () => Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')
-    return Array.from({ length: 8 }, () => `${chunk()}-${chunk()}`)
   }
 
   function enableMfa(variant: TrialVariant) {

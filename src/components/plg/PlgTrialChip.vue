@@ -36,7 +36,7 @@ const pillLabel = computed(() => (plg.isExpired ? 'Trial ended' : `Trial · ${pl
 const pillName = computed(() => (plg.isExpired ? 'Trial ended' : `Trial: ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`))
 
 const headerTitle = computed(() =>
-  plg.isExpired ? 'Your trial has ended — your data is safe.' : 'Free trial',
+  plg.isExpired ? 'Your free trial has ended. What you made is kept.' : 'Free trial',
 )
 
 const elapsedPct = computed(() => {
@@ -83,7 +83,8 @@ function openTalkToSales() {
         >
           <v-icon size="16" class="plg-trial-pill__icon">rocket</v-icon>
           <span class="plg-trial-pill__label">{{ pillLabel }}</span>
-          <span class="plg-trial-pill__short" aria-hidden="true">{{ plg.isExpired ? 'Ended' : `${plg.daysLeft}d` }}</span>
+          <v-icon v-if="plg.isExpired" size="16" class="plg-trial-pill__short">clock-alert</v-icon>
+          <span v-else class="plg-trial-pill__short" aria-hidden="true">{{ plg.daysLeft }}d</span>
         </button>
       </template>
 
@@ -125,7 +126,8 @@ function openTalkToSales() {
         </div>
 
         <div class="plg-trial-menu__actions">
-          <v-btn block color="primary" variant="flat" class="text-none" @click="goToUpgrade">Upgrade now</v-btn>
+          <v-btn block color="primary" variant="flat" class="text-none" @click="goToUpgrade">{{ plg.isExpired ? 'Choose a plan' : 'Upgrade now' }}</v-btn>
+          <v-btn v-if="plg.isExpired" block variant="outlined" class="text-none" :to="{ name: 'TrialEnded', params: { accountId: accounts.activeId } }" @click="menuOpen = false">See what is kept</v-btn>
           <v-btn block variant="text" class="text-none" @click="openTalkToSales">Talk to sales</v-btn>
         </div>
       </v-card>
@@ -153,7 +155,7 @@ function openTalkToSales() {
   transition: filter 120ms ease;
 }
 
-/* A phone's app bar has no room for the words: the pill says the days and its menu the rest. */
+/* A phone's app bar has no room for the words: the pill says the days, or shows a clock once they are over, and its menu the rest. */
 .plg-trial-pill__short {
   display: none;
 }
