@@ -2,9 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useContentStore, type ContentItem } from '@/stores/useContent'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
+import { contentDeletionNote } from '@/marketing/campaignRules'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
@@ -26,6 +28,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  * That is the defining problem of the page and the first thing fixed here.
  */
 const store = useContentStore()
+const campaignsStore = useCampaignsStore()
 const foldersStore = useFoldersStore()
 const { activeItems } = storeToRefs(store)
 const route = useRoute()
@@ -170,6 +173,7 @@ function archive(ids: number[]) {
 // ── Delete ───────────────────────────────────────────────────────────
 const confirmDelete = ref(false)
 const pendingDeleteIds = ref<number[]>([])
+const deletionNote = computed(() => contentDeletionNote(campaignsStore.waitingWithContent(pendingDeleteIds.value).map(c => c.name)))
 
 function askDelete(ids: number[]) {
   pendingDeleteIds.value = ids
@@ -366,6 +370,7 @@ function doMove(folderId: string | null) {
       v-model="confirmDelete"
       :title="pendingDeleteIds.length === 1 ? 'Delete this content?' : `Delete ${pendingDeleteIds.length} items?`"
       :message="deleteMessage"
+      :consequences="deletionNote"
       confirm-label="Delete permanently"
       danger
       @confirm="doDelete"

@@ -4,18 +4,21 @@ import { browserStorage } from '@/stores/demoKeep'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { changedRows, marketingKey, readKept, withKeptRows, writeKept, type MarketingKind, type Row } from '@/marketing/storage'
 
-// How the campaign and journey stores keep what they hold in the browser, per account (what is kept is
-// pure, in src/marketing/storage.ts). A change is saved, another tab's change is taken over, and
-// switching account brings up that account's own campaigns and journeys.
+// How the campaign, journey, email content and folder stores keep what they hold in the browser, per
+// account (what is kept is pure, in src/marketing/storage.ts). A change is saved, another tab's change
+// is taken over, and switching account brings up that account's own.
 
 /** One warning for the page, however many saves fail after it. */
 let warned = false
+
+/** The number an id ends in: 107, or 1000 of "campaigns-1000". */
+const numberOf = (row: Row): number => Number(String(row.id).match(/\d+$/)?.[0] ?? 0)
 
 /**
  * - `samples` makes the sample rows afresh, dated from today.
  * - `read` gives the rows as they are now, `take` puts rows in place.
  *
- * Returns `nextId`, a number no row, sample or other account's row of this kind has.
+ * Returns `nextId`, a number no row, sample or other account's row of this kind has, or had.
  */
 export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
   samples: () => T[]
@@ -26,12 +29,18 @@ export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
   const accounts = useAccountsStore()
   let samples: T[] = []
   let known = ''
-  const changes = () => changedRows(part.read(), samples)
+  let last = 0
+  const changes = () => {
+    last = Math.max(last, ...part.read().map(numberOf))
+    return { ...changedRows(part.read(), samples), last }
+  }
 
   const load = (accountId: string) => {
     // Kept apart from the rows in use, which are changed in place.
     samples = part.samples()
-    part.take(withKeptRows(part.samples(), readKept(browserStorage(), kind, accountId), part.isRow))
+    const kept = readKept(browserStorage(), kind, accountId)
+    last = Math.max(last, kept.last ?? 0)
+    part.take(withKeptRows(part.samples(), kept, part.isRow))
     known = JSON.stringify(changes())
   }
   const keep = (accountId: string) => {
@@ -41,7 +50,7 @@ export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
     known = current
     if (writeKept(browserStorage(), kind, accountId, kept) || warned) return
     warned = true
-    useToast().warning('This browser can’t store any more, so campaigns and journeys you make or change will be gone after a refresh.', { title: 'Changes not kept' })
+    useToast().warning('This browser can’t store any more, so what you make or change here will be gone after a refresh.', { title: 'Changes not kept' })
   }
 
   load(accounts.activeId)
@@ -59,10 +68,13 @@ export function keepPerAccount<T extends Row>(kind: MarketingKind, part: {
 
   return {
     nextId: () => 1 + Math.max(
-      0,
-      ...samples.map((row) => row.id),
-      ...part.read().map((row) => row.id),
-      ...accounts.accounts.flatMap((account) => readKept(browserStorage(), kind, account.id).rows.map((row) => row.id)),
+      last,
+      ...samples.map(numberOf),
+      ...part.read().map(numberOf),
+      ...accounts.accounts.flatMap((account) => {
+        const kept = readKept(browserStorage(), kind, account.id)
+        return [kept.last ?? 0, ...kept.rows.map(numberOf)]
+      }),
     ),
   }
 }

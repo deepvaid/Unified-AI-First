@@ -8,6 +8,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import SmsPhonePreview from '@/components/marketing/SmsPhonePreview.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -16,7 +17,7 @@ import { useSmsStore, type SmsCampaign } from '@/stores/useSms'
 import { usePlgStore } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
 import { useContactsStore } from '@/stores/useContacts'
-import { PAST_SEND, reachText, smsCampaignGaps } from '@/marketing/campaignRules'
+import { isEditable, isWaiting, PAST_SEND, reachText, smsCampaignGaps } from '@/marketing/campaignRules'
 import { smsSize, smsText } from '@/marketing/smsLength'
 import { localDateKey } from '@/utils/localDate'
 
@@ -118,24 +119,31 @@ const {
 
 const draftSaved = ref(false)
 
-/** Saves what is filled in as a draft (or, on the final action, sends or schedules it). With nothing changed there is nothing to save. */
-function saveProgress(finalize = false) {
-  if (!finalize && !isDirty.value) return
+/**
+ * Saves what is filled in as a draft (or, on the final action, sends or schedules it). With nothing changed there is nothing to save.
+ * False when the campaign has started sending meanwhile: it stays as it went out, and the list opens.
+ */
+function saveProgress(finalize = false): boolean {
+  if (!finalize && !isDirty.value) return true
   const input = { ...buildInput(), name: name.value.trim() || 'Untitled SMS campaign' }
   // Also when another tab deleted it meanwhile.
   if (draftId.value == null || !store.getSmsCampaign(draftId.value)) {
     draftId.value = store.createSmsCampaign(input, finalize)
-  } else {
-    store.updateSmsCampaign(draftId.value, input, finalize)
+  } else if (!store.updateSmsCampaign(draftId.value, input, finalize)) {
+    allowNextLeave()
+    toast.error('Your changes weren’t saved.', { title: 'This campaign has already started sending' })
+    void router.replace(backTo.value)
+    return false
   }
   savedSnapshot.value = JSON.stringify(buildInput())
   draftSaved.value = true
+  return true
 }
 
 const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll } = useWizardSteps(stepTitles.length, {
   canAdvance: () => stepValid.value,
   onNavigate: () => {
-    saveProgress()
+    if (!saveProgress()) return
     // The address names the draft, so a refresh comes back to it.
     if (draftId.value != null && Number(route.query.id) !== draftId.value) {
       void router.replace({ query: { ...route.query, id: String(draftId.value) } })
@@ -144,9 +152,9 @@ const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll
 })
 
 function exitWizard() {
-  saveProgress(false)
+  if (!saveProgress(false)) return
   allowNextLeave()
-  if (draftSaved.value) toast.success('Draft saved')
+  if (draftSaved.value) toast.success(wasScheduled.value ? 'Draft saved. It won’t send until you schedule it again.' : 'Draft saved')
   router.push(backTo.value)
 }
 
@@ -178,7 +186,7 @@ function requestFinalize() {
 }
 function finalizeCampaign() {
   if (refuseIncomplete()) return
-  saveProgress(true)
+  if (!saveProgress(true)) return
   allowNextLeave()
   toast.success(scheduleType.value === 'now' ? 'SMS campaign is sending' : 'SMS campaign scheduled')
   router.push(backTo.value)
@@ -189,11 +197,21 @@ const requestedId = computed(() => route.query.id ?? route.params.id)
 const notFound = computed(() => !!requestedId.value && !store.getSmsCampaign(Number(requestedId.value)))
 
 // ── Edit hydration ────────────────────────────────────────────────────────────
+const wasScheduled = ref(false)
+/** Its time came while this page was open. */
+const hasStarted = computed(() => draftId.value !== null && !isEditable(store.getSmsCampaign(draftId.value)?.status ?? 'Draft'))
+
 onMounted(() => {
   const idParam = route.query.id ?? route.params.id
   if (!idParam) return
   const existing = store.getSmsCampaign(Number(idParam))
   if (!existing) return
+  if (!isEditable(existing.status)) {
+    toast.info('It can’t be changed any more.', { title: `“${existing.name}” has already gone out` })
+    void router.replace(backTo.value)
+    return
+  }
+  wasScheduled.value = isWaiting(existing.status)
   draftId.value = existing.id
   name.value = existing.name
   message.value = existing.message ?? existing.messagePreview
@@ -254,6 +272,12 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
     </template>
 
     <template v-else>
+      <MpAlert v-if="hasStarted && !draftSaved" tone="warning" class="mb-6">
+        This campaign has started sending, so your changes can’t be saved.
+      </MpAlert>
+      <MpAlert v-else-if="wasScheduled && !draftSaved" tone="info" live="off" class="mb-6">
+        This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.
+      </MpAlert>
       <div class="cs-grid">
         <!-- Step 1: Message -->
         <MpWizardStepCard v-if="step === 1" title="Message" description="Write the SMS your audience will receive.">

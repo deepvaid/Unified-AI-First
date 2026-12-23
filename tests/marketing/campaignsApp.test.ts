@@ -27,6 +27,8 @@ const { nextTick } = await import('vue')
 const { useCampaignsStore } = await import('@/stores/useCampaigns')
 const { useDataJourneysStore } = await import('@/stores/useDataJourneys')
 const { useSmsStore } = await import('@/stores/useSms')
+const { useContentStore } = await import('@/stores/useContent')
+const { useFoldersStore } = await import('@/stores/useFolders')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { useToast } = await import('@/composables/useToast')
 const { templateById } = await import('@/stores/journeyFlowData')
@@ -45,7 +47,7 @@ const input = (over: Partial<Input> = {}): Input => ({
 /** The app after a refresh: new stores over the same storage. */
 const open = () => {
   setActivePinia(createPinia())
-  return { campaigns: useCampaignsStore(), data: useDataJourneysStore(), sms: useSmsStore(), accounts: useAccountsStore() }
+  return { campaigns: useCampaignsStore(), data: useDataJourneysStore(), sms: useSmsStore(), content: useContentStore(), folders: useFoldersStore(), accounts: useAccountsStore() }
 }
 
 test('nothing is kept until something changes', async () => {
@@ -54,7 +56,7 @@ test('nothing is kept until something changes', async () => {
   await nextTick()
   assert.equal(app.campaigns.campaigns.length, 42)
   assert.equal(app.campaigns.journeys.length, 8)
-  assert.deepEqual([...memory.keys()].filter((k) => /campaigns|journeys/.test(k)), [])
+  assert.deepEqual([...memory.keys()].filter((k) => /campaigns|journeys|contents|folders/.test(k)), [])
 })
 
 test('campaigns, journeys and their changes are there after a refresh', async () => {
@@ -205,4 +207,129 @@ test('a scheduled campaign whose date has passed is Sent when the app is opened 
   await nextTick()
   const again = open().campaigns.getCampaign(id)!
   assert.deepEqual([again.status, again.sentDate], ['Sent', '2026-01-04'])
+})
+
+const text = { name: 'Text', messagePreview: 'Hi', message: 'Hi', audience: 'SMS Opted-In', sentDate: null, scheduleType: 'scheduled' as const, scheduleDate: '2099-01-04', scheduleTime: '09:00' }
+
+test('a scheduled text campaign saved without scheduling it again is a draft, and does not go out', () => {
+  memory.clear()
+  const { sms } = open()
+  const id = sms.createSmsCampaign(text, true)
+  assert.equal(sms.updateSmsCampaign(id, { ...text, scheduleDate: '2026-01-04' }), true)
+  sms.catchUp()
+  assert.equal(sms.getSmsCampaign(id)!.status, 'Draft')
+  // The sample that is scheduled, too.
+  assert.equal(sms.updateSmsCampaign(3, text), true)
+  assert.equal(sms.getSmsCampaign(3)!.status, 'Draft')
+  assert.equal(sms.updateSmsCampaign(id, text, true), true)
+  assert.equal(sms.getSmsCampaign(id)!.status, 'Scheduled')
+})
+
+test('a campaign whose time has come can’t be changed or sent again', () => {
+  memory.clear()
+  const { campaigns, sms } = open()
+  // Nothing has looked at the clock since the time passed.
+  const id = campaigns.createCampaign(input({ scheduleDate: '2026-01-04' }), true)
+  assert.equal(campaigns.updateCampaignDraft(id, input({ subject: 'Another offer' })), false)
+  assert.equal(campaigns.updateCampaignDraft(id, input({ subject: 'Another offer' }), true), false)
+  const sent = campaigns.getCampaign(id)!
+  assert.deepEqual([sent.status, sent.config!.subject, sent.config!.scheduleDate], ['Sent', '20% off', '2026-01-04'])
+
+  const message = sms.createSmsCampaign({ ...text, scheduleDate: '2026-01-04' }, true)
+  assert.equal(sms.updateSmsCampaign(message, { ...text, message: 'Another' }, true), false)
+  assert.deepEqual([sms.getSmsCampaign(message)!.status, sms.getSmsCampaign(message)!.message], ['Sent', 'Hi'])
+})
+
+test('an A/B campaign waits for its groups; one sent now does not', () => {
+  memory.clear()
+  const { campaigns } = open()
+  const group = (id: number, date: string, time: string) =>
+    ({ id, name: `Group ${id}`, contentId: 200, subject: 'Hi', preheader: '', fromName: 'Store', sizePercent: 20, date, time })
+  const ab = input({ kind: 'ab_email', scheduleDate: '2099-01-04', scheduleTime: '09:00', splitGroups: [group(1, '2099-01-06', '09:00'), group(2, '2099-01-04', '23:30')] })
+  const id = campaigns.createCampaign(ab, true)
+  const now = campaigns.createCampaign({ ...ab, scheduleType: 'now', scheduleMethod: 'send_now' }, true)
+  const at = (when: string) => {
+    campaigns.catchUp(new Date(when))
+    return [campaigns.getCampaign(id)!.status, campaigns.getCampaign(now)!.status]
+  }
+  assert.deepEqual(at('2099-01-04T12:00'), ['Scheduled', 'Sent'])
+  assert.deepEqual(at('2099-01-05T12:00'), ['Sending', 'Sent'])
+  assert.deepEqual(at('2099-01-06T09:05'), ['Sent', 'Sent'])
+})
+
+test('contents and folders are there after a refresh, each account with its own', async () => {
+  memory.clear()
+  const app = open()
+  const [first, second] = app.accounts.accounts.map((a) => a.id) as [string, string]
+  const folder = app.folders.createFolder('campaigns', 'Holiday')
+  app.folders.renameFolder('cmp-promotions', 'Offers')
+  app.folders.deleteFolder('cmp-newsletter')
+  const content = app.content.createContent('Winter email', 'WYSIWYG', null)
+  app.content.removeContent([200])
+  app.campaigns.moveToFolder(30, folder.id)
+  await nextTick()
+
+  const again = open()
+  assert.equal(again.folders.getFolder(again.campaigns.getCampaign(30)!.folderId)!.name, 'Holiday')
+  assert.equal(again.folders.getFolder('cmp-promotions')!.name, 'Offers')
+  assert.equal(again.folders.getFolder('cmp-newsletter'), undefined)
+  // New folders stay at the end of the list, where they were made.
+  assert.deepEqual(again.folders.foldersByScope('campaigns').map((f) => f.name), app.folders.foldersByScope('campaigns').map((f) => f.name))
+  assert.equal(again.content.getItem(content.id)!.name, 'Winter email')
+  assert.equal(again.content.getItem(200), undefined)
+  assert.equal(again.content.items.length, app.content.items.length)
+
+  again.accounts.switchTo(second)
+  assert.equal(again.folders.getFolder(folder.id), undefined)
+  assert.equal(again.folders.getFolder('cmp-newsletter')!.name, 'Newsletter')
+  assert.equal(again.content.getItem(content.id), undefined)
+  assert.notEqual(again.folders.createFolder('campaigns', 'Other').id, folder.id)
+  assert.notEqual(again.content.createContent('Other', 'WYSIWYG').id, content.id)
+  again.accounts.switchTo(first)
+  assert.equal(again.folders.getFolder(folder.id)!.name, 'Holiday')
+})
+
+test('the number of something deleted is never given out again', async () => {
+  memory.clear()
+  const app = open()
+  // Numbers a campaign saved before folders and contents were kept may still hold.
+  const folder = app.folders.createFolder('campaigns', 'Holiday').id
+  const content = app.content.createContent('Winter email', 'WYSIWYG').id
+  assert.ok(Number(folder.split('-').at(-1)) >= 1000 && content >= 10_000)
+  const campaign = app.campaigns.createCampaign(input())
+  await nextTick()
+  app.folders.deleteFolder(folder)
+  app.content.removeContent([content])
+  app.campaigns.deleteCampaigns([campaign])
+  await nextTick()
+  const none = (a: ReturnType<typeof open>) => {
+    assert.notEqual(a.folders.createFolder('campaigns', 'Loyalty').id, folder)
+    assert.notEqual(a.content.createContent('Spring email', 'WYSIWYG').id, content)
+    assert.notEqual(a.campaigns.createCampaign(input()), campaign)
+  }
+  none(open())
+  none(app)
+})
+
+test('a scheduled campaign whose content is deleted goes back to a draft', async () => {
+  memory.clear()
+  const app = open()
+  const content = app.content.createContent('Winter email', 'WYSIWYG').id
+  const other = app.content.createContent('Other email', 'WYSIWYG').id
+  const group = (id: number, contentId: number) =>
+    ({ id, name: `Group ${id}`, contentId, subject: 'Hi', preheader: '', fromName: 'Store', sizePercent: 20, date: '2099-01-04', time: '09:00' })
+  const using = [
+    app.campaigns.createCampaign(input({ contentId: content }), true),
+    app.campaigns.createCampaign(input({ contentId: content, scheduleMethod: 'recurring' }), true),
+    app.campaigns.createCampaign(input({ kind: 'ab_email', contentId: other, splitGroups: [group(1, other), group(2, content)] }), true),
+  ]
+  const elsewhere = app.campaigns.createCampaign(input({ contentId: other }), true)
+  // Its time has come, though nothing has looked at the clock since: it went out with its content.
+  const gone = app.campaigns.createCampaign(input({ contentId: content, scheduleDate: '2026-01-04' }), true)
+  app.content.removeContent([content])
+  await nextTick()
+  const again = open()
+  again.campaigns.catchUp(new Date('2099-02-01T12:00'))
+  assert.deepEqual(using.map((id) => again.campaigns.getCampaign(id)!.status), ['Draft', 'Draft', 'Draft'])
+  assert.deepEqual([elsewhere, gone].map((id) => again.campaigns.getCampaign(id)!.status), ['Sent', 'Sent'])
 })

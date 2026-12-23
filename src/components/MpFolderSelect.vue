@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import type { Folder } from '@/stores/useFolders'
 
 const model = defineModel<string | null>({ default: null })
@@ -26,6 +26,12 @@ const selectedName = computed(() => {
   if (!model.value) return props.label
   return props.folders.find(f => f.id === model.value)?.name ?? props.label
 })
+
+// The chosen folder can go while the list is open (deleted in another tab, or an old address names it).
+// The button reads "All folders" then, so the list must show all of them.
+watch(() => !!model.value && !props.folders.some(f => f.id === model.value), (gone) => {
+  if (gone) model.value = null
+}, { immediate: true })
 </script>
 
 <template>
