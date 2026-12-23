@@ -30,6 +30,7 @@ import { savedCounts } from '@/commerce/webOrderStock'
 import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
+import { usePlgStore } from '@/stores/usePlg'
 import { useProductStores } from '@/composables/useProductStores'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
@@ -620,7 +621,8 @@ onMounted(() => {
     }
   } else {
     // Opened from a store ("Add product"): the product starts in that store.
-    const preset = productStores.stores.value.find(s => s.id === route.query.store)
+    // An account someone signed up for sells in its own store, so a product starts there.
+    const preset = productStores.stores.value.find(s => s.id === route.query.store) ?? (usePlgStore().signedUp(accountId.value) ? productStores.stores.value[0] : undefined)
     if (preset) salesChannels.value = [preset.name]
   }
   savedSnapshot.value = formSnapshot()

@@ -3,6 +3,7 @@ import { countLabel } from '@/merchandising/countLabel'
 import { moveFilter } from '@/merchandising/filters'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -153,9 +154,13 @@ const confirmDelete = ref(false)
 
 function save() {
   if (!canSave.value) return
+  const created = isNew.value ? store.createPinningRule(collectionId.value) : undefined
+  if (isNew.value && !created) {
+    toast.error(limitSentence('collection_pins'))
+    return
+  }
   savedSnapshot.value = JSON.stringify({ c: collectionId.value, p: pinnedIds.value })
-  if (isNew.value) {
-    const created = store.createPinningRule(collectionId.value)
+  if (created) {
     store.savePinningRule(created.id, { collectionId: collectionId.value, pinnedProductIds: pinnedIds.value })
     router.replace(links.to('MerchandisingChannelPinning', { ruleId: created.id }))
   } else if (rule.value) {

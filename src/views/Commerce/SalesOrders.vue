@@ -19,6 +19,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
@@ -60,9 +61,10 @@ const channelOptions = computed(() => [
 const linkedChannel = Object.entries(ORDER_SOURCE_CHANNELS).find(([, id]) => id === route.query.channel)?.[0] ?? route.query.channel
 const channelFromRoute = channelOptions.value.find((option) => option.value === linkedChannel)?.value ?? null
 
+const { orders: accountOrders } = useAccountRecords(accountId)
 /** The order set this page works over. */
 const baseOrders = computed(() => {
-  if (!posMode.value) return store.orders
+  if (!posMode.value) return accountOrders.value
   return store.posOrders.filter((o) => retail.scopedLocationIds.includes(o.pos?.locationId ?? ''))
 })
 function goCreateDraft() {
@@ -376,7 +378,7 @@ function exportOrders() {
       :title="posMode ? 'Transactions' : 'Sales Orders'"
       :subtitle="posMode
         ? `${baseOrders.length} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
-        : `${store.orders.length.toLocaleString('en-US')} orders on record · Gross sales $${Math.round(store.orders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
+        : `${accountOrders.length.toLocaleString('en-US')} orders on record · Gross sales $${Math.round(accountOrders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportOrders">Export</v-btn>

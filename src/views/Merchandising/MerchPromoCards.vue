@@ -7,6 +7,9 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
+import { limitSentence } from '@/plg/merchandising'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type MerchPromoScope, type PromoCard } from '@/stores/useMerchandising'
@@ -23,6 +26,7 @@ const props = defineProps<{ embedded?: boolean; scope?: MerchPromoScope }>()
 const scope = computed<MerchPromoScope>(() =>
   props.scope ?? (route.meta.merchScope === 'collections' ? 'collections' : 'search'),
 )
+const limit = computed(() => (scope.value === 'search' ? 'search_promos' as const : 'collection_promos' as const))
 const scopeLabel = computed(() => (scope.value === 'collections' ? 'Smart collections' : 'Search results'))
 const termsLabel = computed(() => (scope.value === 'collections' ? 'Collections' : 'Search terms'))
 const termsHint = computed(() =>
@@ -77,7 +81,10 @@ function save() {
     store.savePromoCard(editingId.value, payload)
     toast.info('Promo card saved')
   } else {
-    store.createPromoCard({ scope: scope.value, ...payload })
+    if (!store.createPromoCard({ scope: scope.value, ...payload })) {
+      toast.error(limitSentence(limit.value))
+      return
+    }
     toast.info('Promo card created')
   }
   drawer.value = false
@@ -110,13 +117,12 @@ defineExpose({ create: openCreate })
       :subtitle="`Promotional cards injected into ${scopeLabel.toLowerCase()} for ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="openCreate">
-          Create promo card
-        </v-btn>
+        <MerchAddButton :limit="limit" label="Create promo card" @click="openCreate" />
       </template>
     </MpPageHeader>
 
     <MerchNotUsedNote what="promo cards" />
+    <MerchLimitNote :limit="limit" />
 
     <v-card v-if="cards.length === 0" flat border rounded="lg" class="pa-6">
       <MpEmptyState

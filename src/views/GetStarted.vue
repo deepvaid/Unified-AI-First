@@ -9,6 +9,8 @@ import MpChecklist, { type ChecklistGroup } from '@/components/MpChecklist.vue'
 import MpProgressCard from '@/components/MpProgressCard.vue'
 import WelcomeDialog from '@/components/onboarding/WelcomeDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useToast } from '@/composables/useToast'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 
@@ -68,6 +70,21 @@ function skipTask(id: string) {
 function unskipTask(id: string) {
   store.unskip(id)
   refocusRow(id)
+}
+
+// An empty store can be filled in one go, to see search and the shop work before the merchant's own products are in.
+const demoStores = useDemoStores()
+const toast = useToast()
+const emptyStore = computed(() => demoStores.emptyStoreOf(accountId.value))
+function addSampleProducts() {
+  const channel = emptyStore.value
+  if (!channel) return
+  if (!demoStores.useSampleProducts(channel.id)) {
+    toast.error('Your browser has no room to keep the sample products.')
+    return
+  }
+  toast.success(`20 clothing products and a matching theme are in ${channel.name}. Search is on.`)
+  refocusRow('first-product')
 }
 
 function taskState(id: string): 'done' | 'skipped' | 'todo' {
@@ -153,8 +170,15 @@ function doReset() {
           variant="flat"
           size="small"
           class="text-none"
-          :to="taskRoute(taskById[task.id]!.routeName)"
+          :to="store.taskTo(taskById[task.id]!)"
         >{{ taskById[task.id]!.cta }}</v-btn>
+        <v-btn
+          v-if="task.id === 'first-product' && emptyStore"
+          variant="outlined"
+          size="small"
+          class="text-none"
+          @click="addSampleProducts"
+        >Use sample products</v-btn>
         <v-btn
           v-if="task.state !== 'done'"
           variant="text"

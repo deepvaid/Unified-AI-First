@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'free-trial-has-merchandising',
+    date: '2026-12-23',
+    title: 'A free trial includes Merchandising, with its limits',
+    body: 'Sign up at /signup with an email, country and company. The account opens with one empty store; “Use sample products” on Get started fills it and turns search on. Merchandising counts what a trial has used, says when a limit is reached, and shows what needs a package. The demo stores you already know are unchanged.',
+    area: 'Platform',
+  },
+  {
+    id: 'new-accounts-start-empty',
+    date: '2026-12-23',
+    title: 'A new account starts empty',
+    body: 'Products, orders, contacts and the dashboard of an account you sign up for show only what was made in it. Before, they showed the demo company’s 168 products and 38,000 orders.',
+    area: 'Platform',
+  },
+  {
     id: 'menu-by-keyboard',
     date: '2026-12-23',
     title: 'The side menu works by keyboard, and pages open at their top',

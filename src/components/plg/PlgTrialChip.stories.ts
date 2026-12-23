@@ -47,7 +47,7 @@ wrap it in your own \`v-if\`; don't duplicate it elsewhere per page.
 - **Don't** gate its visibility yourself — \`v-if="plg.isTrial"\` is already built in.
 
 ### A11y
-- **Provides:** the pill is a real \`<button>\` with \`aria-label="Trial status"\`,
+- **Provides:** the pill is a real \`<button>\` with an \`aria-label\` that says how long is left,
   \`aria-haspopup="menu"\`, and \`aria-expanded\` bound to the popover state; Vuetify's \`v-menu\`
   traps focus, closes on Escape, and restores focus to the pill on close; urgency is conveyed by
   the label text ("Expiring soon", "Trial ended"), not color alone.
@@ -112,7 +112,7 @@ export const OpenPopover: Story = {
   }),
   play: async ({ canvasElement }) => {
     await new Promise(resolve => setTimeout(resolve, 300))
-    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label="Trial status"]')
+    const trigger = canvasElement.querySelector<HTMLElement>('[aria-label^="Trial status"]')
     trigger?.click()
   },
 }

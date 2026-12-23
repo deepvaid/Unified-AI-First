@@ -10,6 +10,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import { useMerchPackage } from '@/composables/useMerchPackage'
+import { limitOf, limitSentence } from '@/plg/merchandising'
 import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
@@ -36,6 +38,8 @@ function openEngine(id: string) {
 }
 
 const confirmDelete = ref<RecommendationEngine | null>(null)
+
+const { plan, engineNote } = useMerchPackage()
 
 function performDelete() {
   if (confirmDelete.value) {
@@ -145,6 +149,8 @@ function onToggle(engine: RecommendationEngine) {
       On this store, the engine for the <strong>Product</strong> page fills the row under each product. When more than one is on, the first in the list is used.
     </MpAlert>
 
+    <p v-if="limitOf(plan, 'engines') !== -1" class="text-body-2 text-medium-emphasis">{{ limitSentence('engines') }}</p>
+
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:quick-filter-value="filterType"
@@ -228,7 +234,7 @@ function onToggle(engine: RecommendationEngine) {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Engine actions" :item-label="item.name">
             <MpMenuItem icon="pencil" title="Edit engine" @click="openEngine(item.id)" />
-            <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
+            <MpMenuItem icon="copy" title="Duplicate" :disabled="!!engineNote(item.type)" @click="duplicate(item)" />
             <MpMenuItem
               :icon="item.status === 'active' ? 'circle-pause' : 'circle-play'"
               :title="item.status === 'active' ? 'Disable' : 'Enable'"

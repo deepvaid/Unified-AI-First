@@ -11,13 +11,15 @@ import { useTrialRun } from './useTrialRun'
  * the user what happened; the original tab advances on its own.
  */
 const route = useRoute()
-const { store, variant, base, run } = useTrialRun()
+const { store, variant, config, base, run, advanceFrom } = useTrialRun()
 
 const result = ref<LinkResult | null>(null)
 
 onMounted(() => {
   const raw = Array.isArray(route.params.token) ? route.params.token[0] : route.params.token
   result.value = store.consumeLink(variant.value, String(raw ?? ''))
+  // The live flow goes straight on to the password: the link has said all it has to.
+  if (config.value.signupForm === 'live' && (result.value === 'ok' || result.value === 'used')) void advanceFrom('verify', true)
 })
 
 const continueTo = computed(() => store.entryRouteFor(variant.value, base.value))

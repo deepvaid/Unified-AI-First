@@ -74,12 +74,13 @@ function openTalkToSales() {
           type="button"
           class="plg-trial-pill"
           :class="[`plg-trial-pill--${statusColor}`]"
-          aria-label="Trial status"
+          :aria-label="`Trial status: ${statusLabel}`"
           aria-haspopup="menu"
           :aria-expanded="menuOpen"
         >
-          <v-icon size="16">rocket</v-icon>
+          <v-icon size="16" class="plg-trial-pill__icon">rocket</v-icon>
           <span class="plg-trial-pill__label">{{ pillLabel }}</span>
+          <span class="plg-trial-pill__short" aria-hidden="true">{{ plg.isExpired ? 'Ended' : `${plg.daysLeft}d` }}</span>
         </button>
       </template>
 
@@ -131,7 +132,7 @@ function openTalkToSales() {
   </template>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .plg-trial-pill {
   display: inline-flex;
   align-items: center;
@@ -147,6 +148,22 @@ function openTalkToSales() {
   cursor: pointer;
   flex-shrink: 0;
   transition: filter 120ms ease;
+}
+
+/* A phone's app bar has no room for the words: the pill says the days and its menu the rest. */
+.plg-trial-pill__short {
+  display: none;
+}
+
+@media (max-width: ($mp-layout-breakpointCompact - 0.02px)) {
+  .plg-trial-pill__label,
+  .plg-trial-pill__icon {
+    display: none;
+  }
+
+  .plg-trial-pill__short {
+    display: inline;
+  }
 }
 
 .plg-trial-pill:hover {

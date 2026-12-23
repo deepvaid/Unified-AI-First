@@ -4,6 +4,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import {
   useMerchandisingStore,
   type BlacklistLogic,
@@ -100,6 +101,7 @@ function addProduct(id: string | null) {
         controls-id="blacklisting-content"
       />
       <MerchNotUsedNote v-if="activeTab === 'terms'" what="blacklisted terms" class="mt-4" />
+      <MerchLimitNote v-else limit="blocked_products" make-room="Switch one off to make room" class="mt-4" />
 
       <div id="blacklisting-content" class="flex-grow-1 d-flex flex-column">
         <!-- Search suggestions -->
@@ -203,6 +205,7 @@ function addProduct(id: string | null) {
               prepend-inner-icon="search"
               hide-details
               clearable
+              :disabled="!store.roomFor('blocked_products')"
               @update:model-value="addProduct"
             />
           </div>

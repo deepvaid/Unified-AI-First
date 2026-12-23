@@ -8,6 +8,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import type { CreateSalesChannelPayload, SalesChannel } from '@/stores/useSalesChannels'
@@ -93,7 +94,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     useStoreContentStore().reseedDemo(channelId)
     useStoreNavigationStore().reseedDemo(channelId)
     useStoreCampaignsStore().reseedDemo(channelId)
-    useMerchandisingStore().reseedDemo(channelId)
+    if (!readInstalled(channelId, browserStorage())?.ownRules) useMerchandisingStore().reseedDemo(channelId)
     useChatbotStore().reseedDemo(channelId)
     useSubscriptionsStore().reseedDemo(channelId)
     useTradeAccountsStore().reseedDemo(channelId)
@@ -146,13 +147,14 @@ export const useDemoStores = defineStore('demoStores', () => {
    * shopper's vehicle forgotten.
    * Applying the theme the store started from is a restore. False when the store
    * cannot take a theme, or the browser refused to remember it.
+   * `ownRules`: the store keeps the search rules and engines it has, and gets none of the theme's.
    */
-  function apply(channelId: string, blueprintId: DemoStoreId): boolean {
+  function apply(channelId: string, blueprintId: DemoStoreId, { ownRules = false } = {}): boolean {
     const channel = channelOf(channelId)
     if (!channel || !canApplyTheme(channel)) return false
     if (blueprintId === channel.webStore?.blueprint?.original) return restore(channelId)
     // First, so a tab that sees a part cleared already reseeds it from this theme.
-    const recorded = writeInstalled(channelId, { blueprintId, seedVersion: demoStoreFor(blueprintId).seedVersion, appliedAt: new Date().toISOString() }, browserStorage())
+    const recorded = writeInstalled(channelId, { blueprintId, seedVersion: demoStoreFor(blueprintId).seedVersion, appliedAt: new Date().toISOString(), ...(ownRules ? { ownRules } : {}) }, browserStorage())
     if (!recorded) return false
     reseed(channelId)
     useStorefrontCartStore().storeChanged(channelId)
@@ -215,6 +217,26 @@ export const useDemoStores = defineStore('demoStores', () => {
     markSeeded(made)
     revision.value++
     return made
+  }
+
+  /** The store a free trial comes with: empty, and connected to Merchandise Cloud, so search starts with its first product. */
+  function createTrialStore(accountId: string, company: string): SalesChannel {
+    return create(accountId, { name: company.trim() || 'My store', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: true, theme: null })
+  }
+
+  /** The account's store that has no products yet and can take the sample ones, or undefined. */
+  function emptyStoreOf(accountId: string): SalesChannel | undefined {
+    return salesChannels.webStoreChannels(accountId).find((channel) => canApplyTheme(channel) && !blueprintOf(channel.id)
+      && !useCommerceStore().products.some((product) => product.channelIds?.includes(channel.id)))
+  }
+
+  /** Puts sample products on an empty store, with the theme made for them. The rules and engines the merchant made stay. */
+  function useSampleProducts(channelId: string): boolean {
+    if (!apply(channelId, 'northfold', { ownRules: true })) return false
+    const onboarding = useOnboardingStore()
+    onboarding.complete('first-product')
+    onboarding.complete('theme')
+    return true
   }
 
   /**
@@ -353,7 +375,8 @@ export const useDemoStores = defineStore('demoStores', () => {
     const storage = browserStorage()
     if (!isSeedStale(channel, storage)) return
     const id = currentBlueprintId(channel, storage)!
-    writeInstalled(channel.id, { blueprintId: id, seedVersion: demoStoreFor(id).seedVersion, appliedAt: readInstalled(channel.id, storage)?.appliedAt ?? new Date().toISOString() }, storage)
+    const record = readInstalled(channel.id, storage)
+    writeInstalled(channel.id, { ...record, blueprintId: id, seedVersion: demoStoreFor(id).seedVersion, appliedAt: record?.appliedAt ?? new Date().toISOString() }, storage)
   }
 
   /** A seed fix reaches a browser that saved the old seed: such a store is seeded again (src/storefront/demoStores/install.ts, isSeedStale). */
@@ -411,5 +434,5 @@ export const useDemoStores = defineStore('demoStores', () => {
     })
   }
 
-  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, remove, applyPreview, restoreFacts, restorePreview }
+  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
 })

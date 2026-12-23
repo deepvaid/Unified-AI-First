@@ -13,6 +13,9 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 import { pageKey } from '@/router/pageKey'
+import { includes, PAGE_FEATURES } from '@/plg/merchandising'
+import MerchLocked from '@/components/merchandising/MerchLocked.vue'
+import MerchSessionBanner from '@/components/merchandising/MerchSessionBanner.vue'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
 
 const route = useRoute()
@@ -34,6 +37,12 @@ watch(channelId, () => { syncBannerDismissed.value = false })
 // Wizard routes (route meta `wizardFlush`) bring their own MpWizardShell bands,
 // so the content pane hands them its full box: no padding, no scroll of its own.
 const flushChild = computed(() => !!route.meta.wizardFlush && !needsSetup.value)
+
+// The feature this page is, when the store's package leaves it out: the page gives way to what has it.
+const locked = computed(() => {
+  const feature = PAGE_FEATURES[String(route.name)]
+  return feature && !includes(merchandising.planFor(channelId.value), feature) ? feature : null
+})
 
 function backToSelector() {
   router.push({ name: 'MerchandisingHome', params: { accountId: accountId.value } })
@@ -105,6 +114,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
         </template>
       </MpBanner>
 
+      <MerchSessionBanner v-if="!needsSetup && !flushChild" class="mb-5" />
+
       <div v-if="needsSetup" class="merch-shell__setup d-flex align-center justify-center">
         <v-card flat border rounded="lg" class="merch-shell__setup-card" max-width="620">
           <div class="d-flex align-start ga-4">
@@ -129,6 +140,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
           </div>
         </v-card>
       </div>
+
+      <MerchLocked v-else-if="locked" :feature="locked" :kept="merchandising.keptOf(locked, channelId)" :heading-level="1" class="h-100" />
 
       <!-- A page's own state (a selection, an open editor) never carries to another store or rule. -->
       <router-view v-else :key="pageKey" />

@@ -5,6 +5,7 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { usePlgStore } from '@/stores/usePlg'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { slotAt } from '@/storefront/demoStorage'
 import type { Segment } from '@/segments/model'
@@ -94,6 +95,8 @@ export interface Contact {
   createdAt: string
   avatarUrl: string
   loyalty?: ContactLoyalty
+  /** The account it was made in, when someone signed up for that account; absent on the demo company's. */
+  accountId?: string
   // Set by the New Contact form; absent on seeded contacts.
   listId?: number
   optedInEmail?: boolean
@@ -575,6 +578,8 @@ export const useContactsStore = defineStore('contacts', () => {
       optedInSms: input.optedInSms,
       customFields: input.customFields,
       triggerJourneys: input.triggerJourneys,
+      // One the merchant added. A shopper made by an order is told by the order's store (useAccountRecords).
+      ...(options.onboarding !== false && usePlgStore().signedUp(useAccountsStore().activeId) ? { accountId: useAccountsStore().activeId } : {}),
     }
     contacts.value.unshift(contact)
     if (options.onboarding !== false) useOnboardingStore().complete('add-contacts')

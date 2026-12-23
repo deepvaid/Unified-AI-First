@@ -11,6 +11,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useMerchandisingStore, type PageRedirect } from '@/stores/useMerchandising'
@@ -86,7 +87,7 @@ function createRedirect() {
   addQuery()
   createSubmitted.value = true
   if (createQueriesMissing.value || createUrlError.value) return
-  store.createRedirect({ queries: [...draftQueries.value], leadsTo: redirectAddress(draftUrl.value)! })
+  if (!store.createRedirect({ queries: [...draftQueries.value], leadsTo: redirectAddress(draftUrl.value)! })) return
   toast.info('Page redirect created')
   resetDraft()
 }
@@ -166,6 +167,8 @@ function submitEdit() {
       :subtitle="`Send shoppers to specific pages when they search for known queries on ${store.activeStore.domain}`"
     />
 
+    <MerchLimitNote limit="redirects" />
+
     <!-- Create panel (a proper card, not a raw form) -->
     <v-card flat border rounded="lg">
       <div class="merch-create__header">
@@ -228,7 +231,7 @@ function submitEdit() {
 
           <div class="d-flex justify-end gap-2 mt-5">
             <v-btn variant="outlined" class="text-none" @click="resetDraft">Clear</v-btn>
-            <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" @click="createRedirect">
+            <v-btn color="primary" variant="flat" class="text-none" prepend-icon="plus" :disabled="!store.roomFor('redirects')" @click="createRedirect">
               Create
             </v-btn>
           </div>
@@ -289,7 +292,7 @@ function submitEdit() {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Page redirect actions">
             <MpMenuItem icon="pencil" title="Edit" @click="openEdit(item)" />
-            <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
+            <MpMenuItem icon="copy" title="Duplicate" :disabled="!store.roomFor('redirects')" @click="duplicate(item)" />
             <v-divider class="my-1" />
             <MpMenuItem icon="trash-2" title="Delete" danger @click="askDelete(item)" />
           </MpRowActionsMenu>

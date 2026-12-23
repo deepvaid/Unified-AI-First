@@ -1,5 +1,6 @@
 import { useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
 import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
@@ -46,6 +47,11 @@ export function useEnterWorkspace() {
       })
       accounts.switchTo(id)
       onboarding.reset()
+      const company = store.activeWorkspace(variant)?.name ?? ''
+      useDemoStores().createTrialStore(id, company)
+      // The live form asks for the company, so the welcome dialog has nothing left to ask.
+      const owner = accounts.activeAccount.owner
+      if (store.config(variant).signupForm === 'live' && owner) accounts.updateAccount(id, { owner: { ...owner, welcomedAt: new Date().toISOString() } })
       if (fromLab && run.goal) onboarding.setGoal(GOAL_MAP[run.goal])
     } else {
       accounts.switchTo(id)

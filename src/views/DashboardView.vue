@@ -7,6 +7,8 @@ import BusinessGoals from '@/components/profit/BusinessGoals.vue'
 import DashboardDateField from '@/components/dashboards/DashboardDateField.vue'
 import DashboardGrid from '@/components/dashboards/DashboardGrid.vue'
 import DashboardWidgetCard from '@/components/dashboards/DashboardWidgetCard.vue'
+import StarterDashboard from '@/components/dashboards/StarterDashboard.vue'
+import { usePlgStore } from '@/stores/usePlg'
 import WidgetWizardDrawer from '@/components/dashboards/WidgetWizardDrawer.vue'
 import DashboardFormDialog from '@/components/dashboards/DashboardFormDialog.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -35,6 +37,7 @@ import { getDateWindow } from '@/composables/useWidgetData'
 const route = useRoute()
 const router = useRouter()
 const accountsStore = useAccountsStore()
+const plg = usePlgStore()
 const dashboardsStore = useDashboardsStore()
 const toast = useToast()
 
@@ -526,7 +529,8 @@ function toggleFavoriteActive() {
 </script>
 
 <template>
-  <div class="dashboard-hub">
+  <StarterDashboard v-if="plg.signedUp(accountId ?? '')" :account-id="accountId!" />
+  <div v-else class="dashboard-hub">
     <MpAlert
       v-if="renderError"
       tone="error"

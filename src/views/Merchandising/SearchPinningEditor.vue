@@ -3,6 +3,7 @@ import { countLabel } from '@/merchandising/countLabel'
 import { moveFilter } from '@/merchandising/filters'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -177,9 +178,13 @@ const confirmDelete = ref(false)
 function save() {
   if (!canSave.value) return
   const payload = { query: query.value.trim(), pinnedProductIds: [...pinnedIds.value] }
+  const created = isNew.value ? store.createSearchPin(payload) : undefined
+  if (isNew.value && !created) {
+    toast.error(limitSentence('search_pins'))
+    return
+  }
   savedSnapshot.value = JSON.stringify({ q: query.value, p: pinnedIds.value })
-  if (isNew.value) {
-    const created = store.createSearchPin(payload)
+  if (created) {
     router.replace(links.to('MerchandisingChannelSearchPinEdit', { pinId: created.id }))
   } else if (pin.value) {
     store.saveSearchPin(pin.value.id, payload)

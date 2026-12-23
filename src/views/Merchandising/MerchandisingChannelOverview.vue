@@ -8,6 +8,10 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import MerchLocked from '@/components/merchandising/MerchLocked.vue'
+import MerchPackageCard from '@/components/merchandising/MerchPackageCard.vue'
+import { useMerchPackage } from '@/composables/useMerchPackage'
+import { REPORT_FEATURES } from '@/plg/merchandising'
 import MerchandisingAnalytics, { type ReportKind } from './MerchandisingAnalytics.vue'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
@@ -40,6 +44,17 @@ const activeTab = computed<string>({
 })
 const reportKind = computed<ReportKind>(() => (activeTab.value === 'general' ? 'snapshot' : (activeTab.value as ReportKind)))
 
+const { has, metered } = useMerchPackage()
+/** What shoppers have of it now. A store someone signed up for starts with neither products nor engines. */
+const live = computed(() => {
+  if (!channel.value?.webStore?.demo) return 'Channel-scoped workspace'
+  if (!metered.value) return 'Search and recommendations are live on this store'
+  if (!merchandising.ownShop) return 'Search starts with your first product'
+  return merchandising.productEngineFor(channelId.value) ? 'Search and recommendations are live on this store' : 'Search is live on this store'
+})
+/** The report the open tab is, when the store's package leaves it out. */
+const lockedReport = computed(() => (has(REPORT_FEATURES[reportKind.value]) ? null : REPORT_FEATURES[reportKind.value]))
+
 function go(name: string) {
   router.push(links.to(name))
 }
@@ -67,9 +82,11 @@ function go(name: string) {
 
     <template v-if="activeTab === 'general'">
     <div class="d-flex align-center ga-2">
-      <MpStatusChip :status="MERCHANDISING_STATUS_LABELS[merchandisingStatus(channel)]" type="general" size="md" show-icon />
-      <span class="text-body-2 text-medium-emphasis">{{ channel.webStore?.demo ? 'Search and recommendations are live on this store' : 'Channel-scoped workspace' }}</span>
+      <MpStatusChip :status="MERCHANDISING_STATUS_LABELS[merchandisingStatus(channel)]" type="general" size="md" show-icon class="flex-shrink-0" />
+      <span class="text-body-2 text-medium-emphasis">{{ live }}</span>
     </div>
+
+    <MerchPackageCard v-if="metered" />
 
     <v-row dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="12" sm="6" md="3">
@@ -80,9 +97,10 @@ function go(name: string) {
     <section aria-labelledby="overview-performance-title" class="d-flex flex-column gap-5">
       <div class="d-flex align-baseline ga-3">
         <h2 id="overview-performance-title" class="text-h6 font-weight-bold">Performance</h2>
-        <span v-if="!merchandising.noReport" class="text-caption text-medium-emphasis">Last 30 days</span>
+        <span v-if="!merchandising.noReport && !lockedReport" class="text-caption text-medium-emphasis">Last 30 days</span>
       </div>
-      <MerchandisingAnalytics kind="snapshot" />
+      <MerchLocked v-if="lockedReport" :feature="lockedReport" :heading-level="3" />
+      <MerchandisingAnalytics v-else kind="snapshot" />
     </section>
 
     <section aria-labelledby="workspace-start-title">
@@ -104,6 +122,7 @@ function go(name: string) {
     </section>
     </template>
 
+    <MerchLocked v-else-if="lockedReport" :feature="lockedReport" />
     <MerchandisingAnalytics v-else :kind="reportKind" />
   </div>
 </template>

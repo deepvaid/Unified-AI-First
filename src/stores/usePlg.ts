@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
 import { cloudsHeld, endCancelled, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
+import { merchPlanOf, type MerchPlan } from '@/plg/merchandising'
 
 /**
  * PLG (Product-Led Growth) subscription state — trial lifecycle, per-cloud
@@ -62,6 +63,8 @@ export interface PlgAccountState {
   tiers: Partial<Record<PlgCloud, PlanTier>>
   /** How each cloud is billed (`termOf` in src/plg/plan.ts); without one, a cloud follows the account's cycle and dates. */
   terms?: Partial<Record<PlgCloud, PlanTerm>>
+  /** The Merchandising package bought for a store, by its sales channel. A store without one: `merchPlanOf` in src/plg/merchandising.ts. */
+  merchandising?: Record<string, PlanTerm & { tier: PlanTier }>
   addOns: AddOnKey[]
   /** The add-ons paid for a year at a time; the others are monthly. */
   annualAddOns?: AddOnKey[]
@@ -665,6 +668,16 @@ export const usePlgStore = defineStore('plg', () => {
 
   const active = computed<PlgAccountState>(() => stateFor(accounts.activeId))
 
+  /** What a store's Merchandising runs on: its package, the account's trial, or the Basic every store has. */
+  function merchPlanFor(accountId: string, channelId: string): MerchPlan {
+    return merchPlanOf(states.value[accountId], signedUp(accountId), channelId)
+  }
+
+  /** Someone signed up for the account here; the others came with the prototype. */
+  function signedUp(accountId: string): boolean {
+    return !!accounts.accounts.find(a => a.id === accountId)?.owner
+  }
+
   const daysLeft = computed(() => {
     const ms = new Date(active.value.trialEndsAt).getTime() - Date.now()
     return Math.max(0, Math.ceil(ms / DAY_MS))
@@ -935,6 +948,8 @@ export const usePlgStore = defineStore('plg', () => {
   return {
     states,
     stateFor,
+    merchPlanFor,
+    signedUp,
     active,
     daysLeft,
     isTrial,

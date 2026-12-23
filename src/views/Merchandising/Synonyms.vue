@@ -11,6 +11,9 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import MerchAddButton from '@/components/merchandising/MerchAddButton.vue'
+import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
+import { limitSentence } from '@/plg/merchandising'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { synonymsFromRows } from '@/merchandising/synonymFile'
@@ -199,7 +202,10 @@ function submitEdit() {
     leadsTo: editType.value === 'two_way' ? [] : [...editLeadsTo.value],
   }
   if (editTarget.value) store.saveSynonym(editTarget.value.id, payload)
-  else store.createSynonym(payload)
+  else if (!store.createSynonym(payload)) {
+    toast.error(limitSentence('synonyms'))
+    return
+  }
   editDrawer.value = false
   toast.info(editTarget.value ? 'Synonym updated' : 'Synonym added')
 }
@@ -229,8 +235,10 @@ function downloadSample() {
   ])
 }
 function submitUpload() {
-  for (const found of [...uploadFound.value].reverse()) store.createSynonym(found)
-  toast.info(`${uploadFound.value.length} synonym(s) added`)
+  // As many as the store has room for, from the top of the file; the first ends up first in the list.
+  const added = [...uploadFound.value].reverse().slice(-store.roomLeft('synonyms')).filter((found) => store.createSynonym(found)).length
+  if (added < uploadFound.value.length) toast.warning(`${added} of ${uploadFound.value.length} synonyms added. ${limitSentence('synonyms')}`)
+  else toast.info(`${added} synonym(s) added`)
   uploadOpen.value = false
 }
 
@@ -262,17 +270,11 @@ function doDelete() {
         <v-btn v-if="!store.ownData" variant="outlined" class="text-none" prepend-icon="upload" @click="openUpload">
           Upload
         </v-btn>
-        <v-btn
-          color="primary"
-          variant="flat"
-          class="text-none"
-          prepend-icon="plus"
-          @click="openCreate"
-        >
-          Add new
-        </v-btn>
+        <MerchAddButton limit="synonyms" label="Add new" @click="openCreate" />
       </template>
     </MpPageHeader>
+
+    <MerchLimitNote limit="synonyms" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
@@ -404,7 +406,7 @@ function doDelete() {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Synonym actions" :item-label="item.queries.join(', ')">
             <MpMenuItem icon="pencil" title="Edit" @click="openEdit(item)" />
-            <MpMenuItem icon="copy" title="Duplicate" @click="duplicate(item)" />
+            <MpMenuItem icon="copy" title="Duplicate" :disabled="!store.roomFor('synonyms')" @click="duplicate(item)" />
             <MpMenuItem
               :icon="item.status === 'active' ? 'circle-pause' : 'circle-play'"
               :title="item.status === 'active' ? 'Disable' : 'Enable'"

@@ -8,6 +8,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { IMPORT_FIELDS, SKIP_COLUMN, guessMapping, mappingProblem, planImport } from '@/commerce/productImport'
 import type { ColumnMapping } from '@/commerce/productImport'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -120,10 +121,12 @@ const {
   confirmLabel: 'Cancel Import',
 })
 
+const productStores = useProductStores(accountId)
 function finishImport() {
   const { products, skipped } = plan.value
   // Newest first in the list, so the file's first product is added last and leads.
-  for (const product of [...products].reverse()) commerce.createProduct({ ...product, variants: 1, type: 'product', publishStatus: 'Draft' })
+  const channelIds = productStores.channelIds([])
+  for (const product of [...products].reverse()) commerce.createProduct({ ...product, variants: 1, type: 'product', publishStatus: 'Draft', channelIds })
   imports.addRun(fileName.value, skipped)
   toast.success(`${productCount(products.length)} imported as drafts`)
   allowNextLeave()

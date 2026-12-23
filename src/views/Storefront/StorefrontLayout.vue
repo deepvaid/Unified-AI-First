@@ -37,6 +37,7 @@ import { STOREFRONT, storefrontControlVars } from './storefrontContext'
 import { useCheckoutSettings } from './storefrontCheckoutSettings'
 import { storefrontTrade } from './storefrontTrade'
 import { announce } from './storefrontAnnouncer'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
 // from Themes › Show store and the store editor's View store. It draws the store's
@@ -108,6 +109,19 @@ function offerFor(amount: Money) {
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
 const campaignMessage = computed(() => activeCampaign(useStoreCampaignsStore().campaigns, channelId.value)?.offer?.message.trim() ?? '')
+
+// A visit is one session on the store's Merchandising package, however many pages it opens: once per tab.
+const merchandising = useMerchandisingStore()
+watch(channelId, (id) => {
+  const key = `mp.storefront.session.${id}`
+  try {
+    if (!id || sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+  } catch {
+    return
+  }
+  merchandising.countSession(id)
+}, { immediate: true })
 
 // Search is Merchandise Cloud's: a store has it once it is connected (canSearch, the rule the admin's previews share).
 const searchable = computed(() => canSearch(found.value, useCommerceStore().products))

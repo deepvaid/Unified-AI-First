@@ -5,6 +5,8 @@ import MpSectionRail, { type MpSectionRailSwitchOption } from '@/components/MpSe
 import type { SalesChannel } from '@/stores/useSalesChannels'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingChannels, providerLabel } from '@/utils/merchandisingChannels'
+import { includes, PAGE_FEATURES } from '@/plg/merchandising'
+import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { merchandisingMenu } from './merchandisingMenu'
 
 const props = defineProps<{ accountId: string; channel: SalesChannel }>()
@@ -12,7 +14,17 @@ const route = useRoute()
 const router = useRouter()
 const salesChannels = useSalesChannelsStore()
 
-const groups = computed(() => merchandisingMenu(props.accountId, props.channel.id, props.channel.webStore?.demo === true))
+const merchandising = useMerchandisingStore()
+const groups = computed(() => {
+  const plan = merchandising.planFor(props.channel.id)
+  return merchandisingMenu(props.accountId, props.channel.id, props.channel.webStore?.demo === true).map((group) => ({
+    ...group,
+    items: group.items.map((item) => {
+      const feature = PAGE_FEATURES[item.match?.[0] ?? '']
+      return { ...item, locked: !!feature && !includes(plan, feature) }
+    }),
+  }))
+})
 const switcherOptions = computed<MpSectionRailSwitchOption[]>(() =>
   merchandisingChannels(salesChannels.channels, props.accountId).map((channel) => ({
     id: channel.id,

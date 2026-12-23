@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 import TrialVerifyForm from '@/components/triallab/TrialVerifyForm.vue'
+import TrialWelcomeEmail from '@/components/triallab/TrialWelcomeEmail.vue'
 import { useToast } from '@/composables/useToast'
 import type { CodeResult } from '@/stores/useTrialLab'
 import { useTrialRun } from './useTrialRun'
@@ -14,7 +15,7 @@ import { stepIndexFor, stepLabelsFor } from './trialLabSteps'
  * advances this one.
  */
 const toast = useToast()
-const { store, variant, run, config, family, isVerified, arrive, advanceFrom } = useTrialRun()
+const { store, variant, base, run, config, family, isVerified, arrive, advanceFrom } = useTrialRun()
 
 const lastResult = ref<CodeResult | null>(null)
 const submitting = ref(false)
@@ -49,6 +50,15 @@ function explore() {
 
     <v-card v-if="run" flat border rounded="lg" class="tl-stage__card">
       <h1 class="tl-stage__title">Check your email</h1>
+      <TrialWelcomeEmail
+        v-if="config.signupForm === 'live'"
+        :email="run.account.email ?? ''"
+        :link="run.challenge ? `${base}/verify-link/${run.challenge.token}` : null"
+        :expired="store.challengeState(variant) === 'expired'"
+        @resend="store.resend(variant)"
+        @change-email="store.changeEmail(variant, $event)"
+      />
+      <template v-else>
       <p class="tl-stage__lede">
         {{ config.verifyBeforeEntry ? 'One quick step and your workspace is ready.' : 'Verify whenever it arrives — you can start exploring now.' }}
       </p>
@@ -76,6 +86,7 @@ function explore() {
           <v-btn variant="outlined" class="text-none" append-icon="arrow-right" @click="explore">Explore</v-btn>
         </div>
       </div>
+      </template>
     </v-card>
   </div>
 </template>

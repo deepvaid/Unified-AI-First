@@ -12,6 +12,7 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import { useMerchPackage } from '@/composables/useMerchPackage'
 import MerchProductCard from '@/components/merchandising/MerchProductCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -88,6 +89,13 @@ const availableTypes = computed(() => (draft.value.page ? engineTypesForPage(dra
 watch(() => draft.value.page, () => {
   if (draft.value.type && !availableTypes.value.includes(draft.value.type)) draft.value.type = null
 })
+
+// A type the store's package leaves out, or that a trial already has one of, can be read and not picked.
+const { engineNote } = useMerchPackage()
+const noteOf = (type: EngineType) => engineNote(type, isNew.value ? undefined : engineId.value)
+function pickType(type: EngineType) {
+  if (!noteOf(type) || type === sourceEngine.value?.type) draft.value.type = type
+}
 
 const countsValid = computed(() =>
   draft.value.minProducts >= 1 && draft.value.maxProducts >= draft.value.minProducts && draft.value.maxProducts <= 24,
@@ -232,6 +240,10 @@ function save() {
   }
   if (isNew.value) {
     const created = store.createEngine(payload)
+    if (!created) {
+      toast.error(noteOf(payload.type))
+      return
+    }
     savedSnapshot.value = JSON.stringify(draft.value)
     allowNextLeave()
     toast.success('Engine saved')
@@ -335,9 +347,14 @@ function performDelete() {
               :description="ENGINE_TYPE_DESCRIPTIONS[type]"
               :icon="ENGINE_TYPE_ICONS[type]"
               class="h-100"
-              @click="draft.type = type"
+              :aria-disabled="noteOf(type) && type !== sourceEngine?.type ? true : undefined"
+              @click="pickType(type)"
             >
-              <div v-if="type === 'personalized'" class="mt-2">
+              <div v-if="noteOf(type)" class="mt-2 d-flex align-center ga-1 text-caption text-medium-emphasis">
+                <v-icon size="14">crown</v-icon>
+                {{ noteOf(type) }}
+              </div>
+              <div v-else-if="type === 'personalized'" class="mt-2">
                 <v-chip size="x-small" color="primary" variant="flat">AI powered</v-chip>
               </div>
             </MpOptionCard>

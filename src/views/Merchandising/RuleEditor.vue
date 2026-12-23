@@ -2,6 +2,7 @@
 import { countLabel } from '@/merchandising/countLabel'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { limitSentence } from '@/plg/merchandising'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -169,7 +170,12 @@ function save() {
   if (!canSave.value) return
   let id = ruleId.value
   if (isNew.value) {
-    id = store.createMerchRule().id
+    const created = store.createMerchRule()
+    if (!created) {
+      toast.error(limitSentence('collection_rules'))
+      return
+    }
+    id = created.id
   }
   store.saveMerchRule({ id, ...draft.value, updatedAt: '' })
   savedSnapshot.value = JSON.stringify(draft.value)

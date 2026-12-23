@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
+import { useAccountsStore } from '@/stores/useAccounts'
 import { useContactsStore, type Contact } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
@@ -208,10 +210,12 @@ const activeFilterEntries = computed(() => {
   return entries
 })
 
+const { contacts } = useAccountRecords(() => useAccountsStore().activeId)
+
 // Searched here, not through the table's `search`, so the toolbar's record count follows it.
 const filteredContacts = computed(() => {
   const term = search.value.trim().toLowerCase()
-  return store.contacts.filter(c => {
+  return contacts.value.filter(c => {
     if (term && ![`${c.firstName} ${c.lastName}`, c.email, c.company ?? '', c.status, ...c.tags]
       .some(v => v.toLowerCase().includes(term))) return false
     if (statusFilter.value.length && !statusFilter.value.includes(c.status)) return false
@@ -272,7 +276,7 @@ function selectAll() {
 
 // Bulk export selected contacts
 function exportSelected() {
-  const rows = store.contacts.filter(c => selected.value.includes(c.id))
+  const rows = contacts.value.filter(c => selected.value.includes(c.id))
   downloadCsv('contacts-selected', rows, contactCsvColumns)
   toast.success('Contacts exported')
 }
@@ -337,7 +341,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
     <MpPageHeader
       eyebrow="Audiences · Contacts"
       title="Contacts"
-      :subtitle="`${store.contacts.length.toLocaleString()} total contacts · ${store.contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed`"
+      :subtitle="`${contacts.length.toLocaleString()} total contacts · ${contacts.filter(c => c.status === 'Subscribed').length.toLocaleString()} subscribed`"
     >
       <template #actions>
         <v-btn variant="flat" prepend-icon="upload" class="text-none" @click="startImport" color="surface">Import</v-btn>

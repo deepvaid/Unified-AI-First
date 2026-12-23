@@ -212,6 +212,7 @@ export const AllElements: Story = {
           { slug: 'campaigns', label: 'Campaigns', icon: 'megaphone', to: '/store/campaigns', count: 3 },
           { slug: 'assets', label: 'Assets', icon: 'image', to: '/store/assets', count: 28 },
           { slug: 'help', label: 'Help center', icon: 'circle-help', to: '/help', external: true },
+          { slug: 'reports', label: 'Reports', icon: 'chart-column', to: '/store/reports', locked: true },
         ],
       },
     ],

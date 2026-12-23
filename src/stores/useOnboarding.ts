@@ -10,7 +10,9 @@
 // the Da Vinci guided setup (goal ∩ subscribed clouds).
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import type { RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { usePlgStore, type PlgCloud } from '@/stores/usePlg'
 
 /** What the merchant wants to get working first (chosen in Da Vinci guided setup). */
@@ -104,6 +106,19 @@ export const ONBOARDING_PHASES: OnboardingPhase[] = [
         routeName: 'ProductNew',
         cta: 'Add product',
         cloud: 'commerce',
+      },
+      {
+        id: 'store-search',
+        title: 'Get search working',
+        description: 'Search your store as a shopper would, and see which products come first and why.',
+        why: 'Shoppers who search know what they want. Merchandising puts it in front of them.',
+        minutes: 2,
+        icon: 'search',
+        // The store's Search preview; the list of stores for an account with none connected (taskTo).
+        routeName: 'MerchandisingHome',
+        cta: 'Try search',
+        cloud: 'commerce',
+        prerequisites: ['first-product'],
       },
       {
         id: 'store-branding',
@@ -444,6 +459,16 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     totalCount.value ? Math.round((doneCount.value / totalCount.value) * 100) : 0
   )
   const allDone = computed(() => totalCount.value > 0 && doneCount.value === totalCount.value)
+  /** Where a task's button goes. Search is tried on the account's own store. */
+  function taskTo(task: OnboardingTask): RouteLocationRaw {
+    const accountId = accounts.activeId
+    if (task.id === 'store-search') {
+      const store = useSalesChannelsStore().webStoreChannels(accountId).find((channel) => channel.webStore?.merchandiseConnected)
+      if (store) return { name: 'MerchandisingChannelSearchPreview', params: { accountId, channelId: store.id } }
+    }
+    return { name: task.routeName, params: { accountId } }
+  }
+
   /** Every plan task addressed (completed OR skipped) — nothing left to act on. Drives the
    *  terminal celebration and the auto-retiring of the sidebar pill. Mirrors nextTaskId. */
   const allResolved = computed(() => planTasks.value.every((t) => isResolved(t.id)))
@@ -510,6 +535,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
 
   return {
     activeAccountId,
+    taskTo,
     goal,
     statuses,
     completed,

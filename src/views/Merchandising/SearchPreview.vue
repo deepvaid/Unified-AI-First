@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -7,6 +7,7 @@ import { useMerchLinks } from '@/composables/useMerchLinks'
 import { explainStorefront, rankProducts, type RankedProduct } from '@/merchandising/searchPreview'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore, type MerchProduct } from '@/stores/useMerchandising'
+import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { catalogFor } from '@/storefront/catalog'
 import { sellsParts } from '@/storefront/fitment'
@@ -67,6 +68,10 @@ const rows = computed<RankedProduct<MerchProduct>[]>(() => {
 })
 const pinnedCount = computed(() => rows.value.filter((row) => row.pinnedTo).length)
 const tried = computed(() => [...new Set(store.searchPinList.map((pin) => pin.query).filter(Boolean))].slice(0, 4))
+
+// The Get started step "Get search working": a search that finds something.
+const onboarding = useOnboardingStore()
+watch(() => !!result.value.query && rows.value.length > 0, (found) => { if (found && onboarding.statusFor('store-search') === 'pending') onboarding.complete('store-search') })
 
 const opened = ref<RankedProduct<MerchProduct> | null>(null)
 const panel = ref(false)
