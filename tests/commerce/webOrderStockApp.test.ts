@@ -201,17 +201,79 @@ test('a refund through the store’s payment provider says why and who in the Re
   }
 })
 
-test('too few where the order ships from: the rest comes from another location, and goes back there', () => {
+test('an order leaves from the location that has the whole line; when none does it names each, after a reload too', async () => {
   openBrowser()
   const tab = openTab()
   const item = stocked(tab)
-  const variant = () => tab.commerce.products.find((p) => p.id === item.productId)!.detail!.variantsList.find((v) => v.id === item.variantId)!
-  variant().stock = { 'Oxford Warehouse': 1, 'Retail Hub - TX': 4 }
-  const order = buy([{ ...item, qty: 3 }])(tab)!
-  assert.equal(tab.commerce.getOrderById(order.id)!.fulfilledFromLocation, 'Oxford Warehouse')
-  assert.deepEqual({ ...variant().stock }, { 'Oxford Warehouse': 0, 'Retail Hub - TX': 2 })
-  tab.commerce.cancelOrder(order.id)
-  assert.deepEqual({ ...variant().stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 4 })
+  const variantIn = (t: Tab) => t.commerce.products.find((p) => p.id === item.productId)!.detail!.variantsList.find((v) => v.id === item.variantId)!
+  variantIn(tab).stock = { 'Oxford Warehouse': 1, 'Retail Hub - TX': 4 }
+  const whole = tab.commerce.getOrderById(buy([{ ...item, qty: 3 }])(tab)!.id)!
+  assert.equal(whole.fulfilledFromLocation, 'Retail Hub - TX')
+  assert.equal(tab.commerce.pickedFrom(whole), 'Retail Hub - TX')
+  assert.deepEqual({ ...variantIn(tab).stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 1 })
+
+  const split = buy([{ ...item, qty: 2 }])(tab)!
+  assert.deepEqual({ ...variantIn(tab).stock }, { 'Oxford Warehouse': 0, 'Retail Hub - TX': 0 })
+  await settle()
+  for (const t of [tab, openTab()]) {
+    const order = t.commerce.getOrderById(split.id)!
+    assert.equal(t.commerce.pickedFrom(order), 'Oxford Warehouse and Retail Hub - TX')
+    assert.equal(t.commerce.pickedFrom(order, order.lineItems[0]), 'Oxford Warehouse and Retail Hub - TX')
+    const queued = t.commerce.fulfillments.find((f) => f.orderId === split.id)!
+    assert.equal(queued.location, 'Oxford Warehouse', 'the queue files it under the one it leaves from')
+    assert.equal(queued.events[0]!.text, 'Fulfillment created, items picked at Oxford Warehouse and Retail Hub - TX')
+    await settle()
+  }
+  tab.commerce.cancelOrder(split.id)
+  assert.deepEqual({ ...variantIn(tab).stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 1 })
+})
+
+test('no location is listed twice in the fulfillment queue', () => {
+  openBrowser()
+  const tab = openTab()
+  buy([{ ...stocked(tab), qty: 1 }])(tab)
+  const names = [...new Set(tab.commerce.fulfillments.map((f) => f.location))]
+  assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, names.join(', '))
+})
+
+test('store orders are listed newest first, after a reload too', async () => {
+  openBrowser()
+  const tab = openTab()
+  const placed = [1, 2, 3].map(() => buy([{ ...stocked(tab), qty: 1 }])(tab)!.id).reverse()
+  await settle()
+  for (const t of [tab, openTab()]) assert.deepEqual(t.commerce.orders.slice(0, 3).map((o) => o.id), placed)
+})
+
+test('an order paid outside the store reads the same after a reload, its payment where it happened', async () => {
+  openBrowser()
+  const tab = openTab()
+  tab.maropay.connectProvider(NF, 'cod')
+  const order = buy([{ ...stocked(tab), qty: 1 }], NF, { methodId: 'cod', flow: 'manual' })(tab)!
+  const later = () => new Promise((resolve) => setTimeout(resolve, 5))
+  await later()
+  tab.commerce.packFulfillment(tab.commerce.fulfillments.find((f) => f.orderId === order.id)!.id)
+  await later()
+  assert.ok(tab.maropay.markManualPayment(tab.maropay.paymentForOrder(order.id)!.id, 'received', 'k1').ok)
+  await later()
+  assert.ok(tab.commerce.refundOrder(order.id, '5.00', 'Damaged').ok)
+  const texts = (t: Tab) => t.commerce.getOrderById(order.id)!.timeline.map((e) => e.text)
+  const before = texts(tab)
+  assert.deepEqual(before.map((text) => /placed via|awaiting|packed|captured|Refund/.exec(text)?.[0]), ['placed via', 'awaiting', 'packed', 'captured', 'Refund'])
+  await settle()
+  assert.deepEqual(texts(openTab()), before)
+})
+
+test('a delivery of three units counts as three items, as in the fulfillment queue, and dates read one way', () => {
+  openBrowser()
+  const tab = openTab()
+  const plan = linePlan(tab.subscriptions.plans.find((p) => p.channelId === VH && p.unitsPerDelivery === 3)!)
+  const id = buy([{ ...stocked(tab, 10, VH), qty: 2, plan }], VH)(tab)!.id
+  const order = tab.commerce.getOrderById(id)!
+  assert.equal(order.itemCount, 6)
+  assert.equal(tab.commerce.fulfillments.find((f) => f.orderId === id)!.productQty, 6)
+  const started = order.timeline.find((e) => e.text.startsWith('Subscription started'))!.text
+  assert.match(started, /\(6 units every 3 months\)/)
+  assert.match(started, /next charge [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
 })
 
 test('a backorder takes what there is, and a cancellation puts back no more than that', () => {

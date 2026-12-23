@@ -506,6 +506,9 @@ test('cancelling an order on account voids its unpaid invoice and frees the cred
     const orders = [open, paid].map((bill) => tab.commerce.getOrderById(bill.orderId)!)
     assert.deepEqual(orders.map((o) => [o.status, o.paymentStatus]), [['Cancelled', 'Voided'], ['Cancelled', 'Paid']])
     assert.ok(orders[0]!.timeline.some((e) => e.text === `Invoice ${open.number} voided`))
+    // After a reload too: placed on account, then paid by cheque. No bank had a part in either.
+    assert.deepEqual(orders.map((o) => o.timeline.filter((e) => /account|cheque/.test(e.text)).length), [1, 2])
+    assert.ok(orders.every((o) => o.timeline.every((e) => !/Bank deposit|authorisation/.test(e.text))))
   }
   check(app)
   const fresh = openTab()

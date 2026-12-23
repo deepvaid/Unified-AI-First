@@ -71,7 +71,7 @@ export const Default: Story = {}
  */
 export const BlankStore: Story = {
   args: {
-    steps: launchChecklist({ ...FROM_THEME, name: 'New store', brand: 'New store', locations: ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX'], products: 0, theme: null, domain: 'new-store.maropost.store' }),
+    steps: launchChecklist({ ...FROM_THEME, name: 'New store', brand: 'New store', locations: ['Oxford Warehouse', 'Main Warehouse - FL', 'Retail Hub - TX'], products: 0, theme: null, domain: 'new-store.maropost.store' }),
     canView: false,
   },
 }

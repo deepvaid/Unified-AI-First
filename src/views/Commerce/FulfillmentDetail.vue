@@ -186,7 +186,7 @@ async function copyTracking(): Promise<void> {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ item.location }}</dd>
+              <dd>{{ item.savedAs ? store.pickedFrom(order) : item.location }}</dd>
             </div>
             <div>
               <dt>Created</dt>
@@ -230,7 +230,7 @@ async function copyTracking(): Promise<void> {
                 </td>
                 <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
                 <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
-                <td class="text-no-wrap">{{ item.location }}</td>
+                <td>{{ item.savedAs ? store.pickedFrom(order, li) : item.location }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>
             </tbody>

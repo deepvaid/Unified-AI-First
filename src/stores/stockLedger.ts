@@ -232,6 +232,12 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     const at = row && Object.keys(pickUnits(row.stockByLocation, row.locationId, 1))[0]
     return at && locationName(at)
   }
+  /** The locations these lines of an order were taken from, by name. */
+  function takenAt(orderKey: string, lines: OrderLineItem[]) {
+    const items = orderItems(lines, products.value)
+    const taken = ledger.value.webOrders?.[orderKey]?.taken ?? []
+    return [...new Set(taken.filter(t => items.some(i => i.productId === t.productId && i.variantId === t.variantId)).map(t => locationName(t.location)))]
+  }
   /** Units past what is there (a backorder) are not taken, so a cancellation never puts them back. */
   function takeWebOrder(orderKey: string, order: Pick<Order, 'orderNumber' | 'salesChannel' | 'channelId' | 'lineItems' | 'fulfilledFromLocation'>) {
     const taken: TakenUnits[] = []
@@ -269,7 +275,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return Object.fromEntries(Object.entries(row.stockByLocation).map(([id, qty]) => [locationName(id), qty]))
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
-  const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
+  const webOrders = { stockedIn, takenAt, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
   return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

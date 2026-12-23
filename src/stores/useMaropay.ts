@@ -19,7 +19,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
-import type { OrderPaymentSummary } from '@/stores/useCommerce'
+import type { CheckoutOrderInput, OrderPaymentSummary } from '@/stores/useCommerce'
 import type { OrderEntry } from '@/commerce/orderEdits'
 import type { OrderRefund } from '@/commerce/refunds'
 import { useNotifications } from '@/stores/useNotifications'
@@ -31,7 +31,6 @@ import { formatMoney, isPositive, parseDecimal, toDecimal } from '@/maropay/mone
 import type { Money } from '@/maropay/money'
 import {
   BUSINESS_CHANGE_LABELS,
-  PROVIDER_LABELS,
   canForStore,
   emptyState,
   fail,
@@ -41,6 +40,7 @@ import {
   orderPaymentStatusLabel,
   parseState,
   storageKey,
+  takenBy,
 } from '@/maropay/model'
 import type {
   ActionTask,
@@ -206,13 +206,13 @@ export const useMaropayStore = defineStore('maropay', () => {
     return p.timeline.filter((e) => e.kind.startsWith('refund_')).map((e) => ({ kind: 'event', text: e.text, at: e.at }))
   }
 
-  function paymentLine(p: Payment): string {
+  function paymentLine(p: Payment, status = p.status): string {
     const amount = formatMoney(p.amount)
     const bill = state.value.sessions.find((s) => s.paymentId === p.id)?.invoice
-    if (bill && p.status === 'processing') return `Placed on account (${termsLabels[bill.terms]}), invoice ${bill.number}`
-    if (bill?.receipt && p.status === 'captured') return `Payment of ${amount} received by ${bill.receipt.method.toLowerCase()}, invoice ${bill.number}`
-    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]}`
-    switch (p.status) {
+    if (bill && status === 'processing') return `Placed on account (${termsLabels[bill.terms]}), invoice ${bill.number}`
+    if (bill?.receipt && status === 'captured') return `Payment of ${amount} received by ${bill.receipt.method.toLowerCase()}, invoice ${bill.number}`
+    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${takenBy(p)}`
+    switch (status) {
       case 'processing': return isManualKind(p.provider)
         ? `Order placed — awaiting ${p.methodLabel}`
         : `Payment of ${amount} processing ${via} (${p.methodLabel}) — confirmation can take a few days`
@@ -221,6 +221,19 @@ export const useMaropayStore = defineStore('maropay', () => {
       case 'voided': return `Payment authorisation cancelled ${via}`
       default: return `Payment of ${amount} captured ${via} (${p.methodLabel})`
     }
+  }
+
+  /**
+   * What an order's timeline says of its payment: how it stood when the order was placed, then what
+   * came of it later. A voided invoice is told by the cancellation that voided it.
+   */
+  function paymentLines(p: Payment, bill: Invoice | undefined, date: string): CheckoutOrderInput['timeline'] {
+    const first = p.timeline.find((e) => e.kind === 'processing' || e.kind === 'authorised')?.kind as Payment['status'] | undefined
+    const later = first && p.timeline.find((e) => e.kind === 'captured' || e.kind === 'failed' || (e.kind === 'voided' && !bill))
+    return [
+      { text: paymentLine(p, first), date },
+      ...(later ? [{ text: paymentLine(p, later.kind as Payment['status']), date: later.at.split('T')[0]!, at: later.at }] : []),
+    ]
   }
 
   /** Puts a session's order in Commerce: as it is placed (`placing`), or again after a reload. */
@@ -247,7 +260,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       timeline: [
         { text: session.renewalOf ? `Renewal of subscription ${session.renewalOf}, charged to the saved payment method` : `Order placed via ${channelName(session.channelId)} checkout`, date: session.order.date },
         ...(session.shippingMethod ? [{ text: `Delivery: ${session.shippingMethod}`, date: session.order.date }] : []),
-        { text: paymentLine(payment), date: session.order.date },
+        ...paymentLines(payment, bill, session.order.date),
       ],
     })
     if (placing) session.order.placed = { salesChannel: order.salesChannel, shipsFrom: order.fulfilledFromLocation }
@@ -258,7 +271,8 @@ export const useMaropayStore = defineStore('maropay', () => {
   }
 
   function project(): void {
-    for (const session of state.value.sessions) {
+    // The newest session is first, and each order goes on top of the list.
+    for (const session of [...state.value.sessions].reverse()) {
       const payment = session.paymentId ? paymentById(session.paymentId) : undefined
       if (payment) ensureCheckoutOrder(session, payment)
     }
