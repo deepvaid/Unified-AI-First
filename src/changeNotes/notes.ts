@@ -39,6 +39,13 @@ export const CHANGE_NOTES: ChangeNote[] = [
     to: { name: 'TemplateLoader' },
   },
   {
+    id: 'merchandising-lists-scroll',
+    date: '2026-12-24',
+    title: 'Long Merchandising lists scroll to their last row',
+    body: 'Synonyms, Collections, Recommendation engines, Redirects and the other Merchandising lists were cut off at the foot of the window; now the page scrolls. On a phone, an empty table keeps its message in view.',
+    area: 'Commerce',
+  },
+  {
     id: 'orders-and-subscriptions-agree',
     date: '2026-12-23',
     title: 'Orders and subscriptions say the same thing everywhere',
