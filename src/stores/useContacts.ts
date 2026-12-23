@@ -593,7 +593,8 @@ export const useContactsStore = defineStore('contacts', () => {
   // again on each load (useCommerce createCheckoutOrder). So a shopper's contact follows their
   // orders: made with the first one, or found by email, and gone with the last when an account
   // switch or a reset takes the orders away. `storeOrders` (above) says what each one added.
-  const madeByOrder = new Set<number>()
+  /** The contacts made here, each with the earliest order it has. */
+  const madeByOrder = new Map<number, number>()
 
   /** `subscribed`: they ticked the checkout's news and offers box. Buying alone is not consent to marketing. */
   function recordStoreOrder(order: { id: number; date: string; total: string; city: string; customer: { name: string; email: string } }, subscribed: boolean): void {
@@ -601,11 +602,15 @@ export const useContactsStore = defineStore('contacts', () => {
     if (!email || storeOrders.has(order.id)) return
     let contact = contacts.value.find((c) => c.email.toLowerCase() === email.toLowerCase())
     if (!contact) {
-      const [firstName, ...rest] = order.customer.name.trim().split(/\s+/)
-      const { id } = addContact({ firstName, lastName: rest.join(' '), email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false })
-      madeByOrder.add(id)
-      contact = getContactById(id)!
-      Object.assign(contact, { location: order.city, createdAt: order.date, lastActive: order.date })
+      contact = getContactById(addContact({ email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false }).id)!
+      contact.lastActive = order.date
+      madeByOrder.set(contact.id, Infinity)
+    }
+    // After a reload the newest order comes first: the earliest says who the shopper is, and since when.
+    if (order.id < (madeByOrder.get(contact.id) ?? 0)) {
+      madeByOrder.set(contact.id, order.id)
+      const [firstName = '', ...rest] = order.customer.name.trim().split(/\s+/)
+      Object.assign(contact, { firstName, lastName: rest.join(' '), email, location: order.city, createdAt: order.date })
     }
     const total = parseFloat(order.total)
     Object.assign(contact, {

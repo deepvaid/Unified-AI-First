@@ -98,6 +98,17 @@ test('orders that go away take back what they added, and can come again', () => 
   }
 })
 
+test('orders that come back newest first leave the contact as the first order made it', () => {
+  const { commerce, withEmail } = openTab()
+  commerce.createCheckoutOrder(checkoutOrder(900002, { name: 'A. Brown', email: 'Brett@Example.com', newsletter: true }, '18.13', '2026-12-23'))
+  commerce.createCheckoutOrder(checkoutOrder(900001, SHOPPER))
+  const [c] = withEmail(SHOPPER.email)
+  assert.deepEqual(
+    [c!.firstName, c!.email, c!.createdAt, c!.lastActive, c!.orders, c!.revenue, c!.status],
+    ['Ava', 'brett@example.com', '2026-12-22', '2026-12-23', 2, '100.00', 'Subscribed'],
+  )
+})
+
 test('a loyalty member who buys online and at a register is counted once, after a reload too', async () => {
   memory.clear()
   const order = checkoutOrder(900001, { name: 'Hannah Cole', email: 'hannah.cole@example.com' }, '100.00')
