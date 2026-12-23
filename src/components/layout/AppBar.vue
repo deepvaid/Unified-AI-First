@@ -54,12 +54,10 @@ const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
 const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
 
-// While a Trial Lab session is active the switcher shows only that trial
+// While a Trial Lab session's workspace is open the switcher shows only that
 // workspace — a brand-new user has no other accounts to switch to.
-const accounts = computed(() => {
-  const session = trialLab.session
-  return session ? accountsStore.accounts.filter(a => a.id === session.accountId) : accountsStore.accounts
-})
+const inTrialSession = computed(() => trialLab.session?.accountId === accountsStore.activeId)
+const accounts = computed(() => (inTrialSession.value ? accountsStore.accounts.filter(a => a.id === accountsStore.activeId) : accountsStore.accounts))
 function exitTrialSession(closeUserMenu: () => void) {
   trialLab.endSession({ removeAccount: true })
   closeUserMenu()
@@ -516,7 +514,7 @@ const searchGroups = computed(() => {
                 <MaropayDemoControls class="flex-grow-1" />
               </div>
               </template>
-              <template v-if="trialLab.session">
+              <template v-if="inTrialSession">
                 <div class="um-divider" />
                 <div class="um-subheader">Trial Lab</div>
                 <button type="button" class="um-item" @click="$router.push({ name: 'TrialLabIndex' }); close()">

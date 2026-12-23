@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { browserStorage } from '@/stores/demoKeep'
 import { useAddressBookStore } from '@/stores/useAddressBook'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -254,7 +254,10 @@ export const useDemoStores = defineStore('demoStores', () => {
     if (!channel || !salesChannels.isCreatedStore(channelId)) return false
     empty(channel)
     const storage = browserStorage()
-    for (const key of storeKeys(storage, channelId)) storage?.removeItem(key)
+    const forget = () => { for (const key of storeKeys(storage, channelId)) storage?.removeItem(key) }
+    forget()
+    // A part that saves its last change a moment later (the connection it was emptied to) goes too.
+    void nextTick(forget)
     usePlgStore().dropPackage(channel.accountId, channelId)
     salesChannels.deleteCreatedStore(channelId)
     revision.value++

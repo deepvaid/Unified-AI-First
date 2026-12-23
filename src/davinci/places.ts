@@ -136,7 +136,7 @@ export const PLACE_NOTES: Record<string, Note> = {
   'Maropay › Settings': { label: 'Maropay settings',  about: 'Payment settings: the business details, the bank account and which stores take Maropay.', words: ['maropay settings', 'payment settings', 'payments settings'] },
 
   // ── Merchandise, Service, Da Vinci, Apps ─────────────────────────────────
-  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'] },
+  'Merchandise › Select sales channel': { label: 'Merchandise',  about: 'Search and merchandising for a store: synonyms, pinned results, redirects and recommendations.', words: ['merchandise', 'merchandising', 'merchandise cloud', 'site search', 'search rules', 'synonyms', 'pinned results'], tour: 'merchandising' },
   'Service › Tickets': { about: 'The service inbox: customer questions from every inbox, to answer and close.', words: ['tickets', 'service', 'support', 'helpdesk', 'help desk', 'inbox', 'service desk', 'customer service'] },
   'Da Vinci AI › Overview': { label: 'Da Vinci',  about: 'What Da Vinci can do across the platform, and where to start.', words: ['da vinci', 'da vinci overview', 'ai overview'] },
   'Da Vinci AI › Chatbots': { about: 'The chatbots that answer shoppers on a store: what they know and how they sound.', words: ['chatbots', 'chatbot', 'chat bot', 'store assistant'] },

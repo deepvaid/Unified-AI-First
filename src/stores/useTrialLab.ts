@@ -901,6 +901,7 @@ export const useTrialLabStore = defineStore('trialLab', () => {
     session,
     linkAccount,
     endSession,
+    cleanupAccount,
     run,
     config,
     activeWorkspace,

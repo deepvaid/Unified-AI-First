@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'tour-merchandising',
+    date: '2026-12-24',
+    title: 'A guided tour of Merchandising, from trial to paid',
+    body: 'Open any link with ?tour=merchandising, or ask Da Vinci how merchandising works. Twelve steps follow a sample company from sign-up to a paid package, in the admin and on its store. The company is made for the tour and goes when you end it.',
+    area: 'Platform',
+    to: { name: 'Dashboard', query: { tour: 'merchandising' } },
+  },
+  {
     id: 'trial-in-the-current-app',
     date: '2026-12-24',
     title: 'The free trial works in the current app too',

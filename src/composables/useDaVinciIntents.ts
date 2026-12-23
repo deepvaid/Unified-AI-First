@@ -27,7 +27,7 @@ import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentReq
 import { PLACES, placeById, type Place } from '@/davinci/places'
 import { asksTheWay } from '@/davinci/wayfinding'
 import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
-import { useDemoTourStore } from '@/stores/useDemoTour'
+import { useDemoTourNav, useDemoTourStore } from '@/stores/useDemoTour'
 import { useMerchandisingStore, type EngineType } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { allTours, tourFor, type Tour, type TourId } from '@/tour/tour'
@@ -802,6 +802,8 @@ export function useDaVinciIntents() {
    * goes there (src/stores/useDemoTour.ts); a tour of the admin alone runs in the account in use.
    */
   function tourRef(tour: Tour): DvTourRef {
+    // A tour that signs up an account of its own is open whatever this one has.
+    if (tour.sampleTrial) return { id: tour.id, name: tour.name, steps: tour.steps.length, pitch: tour.pitch, locked: false }
     const storeAccountId = tour.channelId ? useSalesChannelsStore().channels.find((channel) => channel.id === tour.channelId)?.accountId : undefined
     const storeAccount = accounts.accounts.find((account) => account.id === storeAccountId)
     const accountId = storeAccount?.id ?? currentAccountId()
@@ -857,7 +859,7 @@ export function useDaVinciIntents() {
     return { intent: 'fallback', reply, speech: spoken(reply), cards: [{ type: 'place', props: { places: refs } }], pending: null }
   }
 
-  const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
+  const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']
 
   /** The answer to "show me around" (every tour) or "how does … work?" (the one that covers it). */
   function tourAnswer(id: TourId | null): DvIntentResult {
@@ -896,11 +898,9 @@ export function useDaVinciIntents() {
   function startTour(id: string): boolean {
     const tour = allTours().find((entry) => entry.id === id)
     if (!tour || tourRef(tour).locked) return false
-    const tours = useDemoTourStore()
-    tours.offer(tour.id)
-    const to = tours.start()
-    if (to) void router.push(to)
-    return !!to
+    useDemoTourStore().offer(tour.id)
+    void useDemoTourNav(router).start()
+    return true
   }
 
   function reset() {

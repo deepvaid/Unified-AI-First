@@ -195,6 +195,7 @@ function packageLabel(card: { plan: PlanDef; current: boolean }) {
 const storeStands = computed(() => {
   if (hasEverything.value) return 'This demo store has every Merchandising feature, so there is nothing to buy. Sign up for a free trial to choose a package.'
   if (storePlan.value === 'trial') return 'On your free trial. Choose a package to keep it running when the trial ends.'
+  if (plg.isExpired) return 'Your free trial has ended, so this store runs on Basic.'
   if (storePlan.value === 'basic') return 'On Basic, which comes with every Commerce store.'
   return `On ${MERCH_PLAN_NAMES[storePlan.value]}.`
 })

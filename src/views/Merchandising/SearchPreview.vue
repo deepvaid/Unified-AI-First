@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -33,8 +34,9 @@ const commerce = useCommerceStore()
 const themes = useStoreThemesStore()
 const links = useMerchLinks()
 
-// Clearing the field leaves it null.
-const search = ref<string | null>('')
+// A link can bring the search with it (`?q=`). Clearing the field leaves it null.
+const asked = useRoute().query.q
+const search = ref<string | null>(typeof asked === 'string' ? asked : '')
 const query = computed(() => search.value ?? '')
 
 const catalog = computed(() => (store.ownData ? catalogFor(commerce.products, store.activeChannelId) : []))
@@ -71,7 +73,7 @@ const tried = computed(() => [...new Set(store.searchPinList.map((pin) => pin.qu
 
 // The Get started step "Get search working": a search that finds something.
 const onboarding = useOnboardingStore()
-watch(() => !!result.value.query && rows.value.length > 0, (found) => { if (found && onboarding.statusFor('store-search') === 'pending') onboarding.complete('store-search') })
+watch(() => !!result.value.query && rows.value.length > 0, (found) => { if (found && onboarding.statusFor('store-search') === 'pending') onboarding.complete('store-search') }, { immediate: true })
 
 const opened = ref<RankedProduct<MerchProduct> | null>(null)
 const panel = ref(false)

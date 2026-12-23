@@ -1,21 +1,28 @@
 import { useTradeReplay } from './useTradeReplay'
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { useRouter } from 'vue-router'
-import type { RouteLocationRaw } from 'vue-router'
+import { NavigationFailureType, isNavigationFailure, useRouter } from 'vue-router'
+import type { RouteLocationRaw, Router } from 'vue-router'
 import { businessName } from '@/b2b/applications'
 import { quickOrderRows } from '@/b2b/ordering'
 import { WHOLESALE_GROUP } from '@/b2b/settings'
 import { countListings } from '@/marketplace/listings'
+import { includes } from '@/plg/merchandising'
 import { productHandle } from '@/storefront/handles'
 import {
   backward, currentStep, forward, offered, readTour, resized, started, stepCount, tourFor, writeTour,
 } from '@/tour/tour'
 import type { TourId, TourPlace, TourProgress, TourResolver, TourSetup, TourStep } from '@/tour/tour'
 import { storefrontProducts } from '@/views/Storefront/storefrontCatalog'
+import { MERCH_TOUR_SEARCH } from '@/tour/tour'
+import { readStored, writeStored } from '@/utils/browserStorage'
 import { useAccountsStore } from './useAccounts'
 import { useCommerceStore } from './useCommerce'
+import { useDemoStores } from './useDemoStores'
 import { useMarketplacesStore } from './useMarketplaces'
+import { useMerchandisingStore } from './useMerchandising'
+import { useOnboardingStore } from './useOnboarding'
+import { usePlgStore } from './usePlg'
 import type { MarketplaceChannel } from './useMarketplaces'
 import { useProfitStore } from './useProfit'
 import { useSalesChannelsStore } from './useSalesChannels'
@@ -23,6 +30,7 @@ import { useStorefrontCartStore } from './useStorefrontCart'
 import { useStorefrontShopperStore } from './useStorefrontShopper'
 import { useSubscriptionsStore } from './useSubscriptions'
 import { useTradeAccountsStore } from './useTradeAccounts'
+import { useTrialLabStore } from './useTrialLab'
 
 // A guided tour as the app runs it (the tours and their steps are data, in
 // src/tour/tour.ts): where this tab is in the tour, the route each step opens, and what
@@ -37,6 +45,32 @@ function tabStorage(): Storage | undefined {
     return undefined
   }
 }
+
+/** The account a tour made for itself, its store, and the account the visitor was in. */
+interface SampleTrial {
+  accountId: string
+  channelId: string
+  home: string
+  /** When it was made, in milliseconds since 1970. */
+  at: number
+}
+/** A sample trial older than this, in a browser with no tour running, was left by a tab that was closed. */
+const SAMPLE_DAY = 86_400_000
+const SAMPLE_KEY = 'mp_demo_tour_sample'
+function readSample(): SampleTrial | null {
+  try {
+    const kept = JSON.parse(readStored(SAMPLE_KEY) ?? 'null') as Partial<SampleTrial> | null
+    return kept && [kept.accountId, kept.channelId, kept.home].every((id) => typeof id === 'string') && typeof kept.at === 'number' ? (kept as SampleTrial) : null
+  } catch {
+    return null
+  }
+}
+
+/** Ten pairs a clothing shop would really have: as many as a trial may. */
+const SAMPLE_SYNONYMS = [
+  ['jacket', 'parka'], ['sweater', 'jumper'], ['trousers', 'pants'], ['tee', 't-shirt'], ['beanie', 'winter hat'],
+  ['tote', 'shopping bag'], ['cardigan', 'knit jacket'], ['shirt', 'button-down'], ['chino', 'khakis'], ['scarf', 'wrap'],
+] as const
 
 export const useDemoTourStore = defineStore('demoTour', () => {
   const progress = ref<TourProgress | null>(readTour(tabStorage()))
@@ -63,14 +97,110 @@ export const useDemoTourStore = defineStore('demoTour', () => {
   // ── The account and the store the tour runs on ─────────────────────
 
   /** The tour's store; '' for a tour of the admin alone, whose set-ups never ask for it. */
-  const channelId = (): string => tour.value?.channelId ?? ''
+  const channelId = (): string => (tour.value?.sampleTrial ? sample.value?.channelId : tour.value?.channelId) ?? ''
   /** The account of the tour's store; the account in use for a tour without one. */
   const accountId = (): string => useSalesChannelsStore().channels.find((c) => c.id === channelId())?.accountId ?? useAccountsStore().activeId
 
   /** A step's page as a route: the account always, the tour's store on a Storefront step. */
   function route(side: TourStep['side'], place: TourPlace): RouteLocationRaw {
-    const store = side === 'Storefront' && channelId() ? { channelId: channelId() } : {}
-    return { name: place.name, params: { accountId: accountId(), ...store, ...place.params }, ...(place.query ? { query: place.query } : {}) }
+    const store = channelId() && (side === 'Storefront' || place.name.startsWith('MerchandisingChannel')) ? { channelId: channelId() } : {}
+    const query = place.query && Object.fromEntries(Object.entries(place.query).map(([key, value]) => [key, value.replace(':store', channelId()).replace(':account', accountId())]))
+    return { name: place.name, params: { accountId: accountId(), ...store, ...place.params }, ...(query ? { query } : {}) }
+  }
+
+  // ── A tour with an account of its own ──────────────────────────────
+
+  /** The sample trial the Merchandising tour runs on. Kept in the browser, so a tour left half-way is cleared up by the next one. */
+  const sample = ref<SampleTrial | null>(readSample())
+  function keepSample(next: SampleTrial | null): void {
+    sample.value = next
+    writeStored(SAMPLE_KEY, next ? JSON.stringify(next) : null)
+  }
+
+  /** Signs the tour's company up, as /signup does. The account in use now is the one to go back to. */
+  function openSample(): SampleTrial {
+    const accounts = useAccountsStore()
+    const kept = sample.value
+    // Another tab that ended the tour took the account, its plan or its store with it: then a new one is made.
+    if (kept && usePlgStore().states[kept.accountId] && useSalesChannelsStore().channels.some((channel) => channel.id === kept.channelId)) {
+      accounts.switchTo(kept.accountId)
+      return kept
+    }
+    closeSample()
+    const { company, email } = tour.value!.sampleTrial!
+    const home = accounts.activeId
+    const accountId = usePlgStore().createTrialAccount({ firstName: '', lastName: '', email, companyName: company, ownerName: null })
+    accounts.switchTo(accountId)
+    useOnboardingStore().reset()
+    // The welcome dialog asks what the live sign-up has asked already.
+    accounts.updateAccount(accountId, { owner: { ...accounts.activeAccount.owner!, welcomedAt: new Date().toISOString() } })
+    keepSample({ accountId, channelId: useDemoStores().createTrialStore(accountId, company).id, home, at: Date.now() })
+    return sample.value!
+  }
+
+  /** Removes the sample account with everything in it. The account to go back to, when there was one. */
+  function closeSample(): string | null {
+    const was = sample.value
+    if (!was) return null
+    keepSample(null)
+    const accounts = useAccountsStore()
+    if (accounts.activeId === was.accountId) accounts.switchTo(was.home)
+    useTrialLabStore().cleanupAccount(was.accountId)
+    return was.home
+  }
+
+  /** A sample trial whose tour is over but was never ended: its tab was closed. */
+  const sampleIsOld = (): boolean => !progress.value && !!sample.value && Date.now() - sample.value.at > SAMPLE_DAY
+
+  const TRIAL_STAGES = ['trialNew', 'trialStocked', 'trialPinned', 'trialFull', 'trialUsedUp', 'trialEnded', 'trialPaid'] as const
+  type TrialStage = (typeof TRIAL_STAGES)[number]
+
+  /**
+   * Brings the sample trial to a stage: what the store has made by then, its sessions and its plan. Going
+   * back a step takes the plan and the sessions back; products and rules stay, as they would.
+   */
+  function stageTrial(stage: TrialStage): void {
+    const { accountId: id, channelId: store } = openSample()
+    const plg = usePlgStore()
+    const merch = useMerchandisingStore()
+    const demo = useDemoStores()
+    const at = TRIAL_STAGES.indexOf(stage)
+    merch.setActiveChannel(store)
+
+    if (stage === 'trialPaid') {
+      // A visitor who paid on the step before has done this, two-step sign-in included. An order without
+      // a package that opens the report is taken back, so the page these steps are about is open.
+      const paid = plg.stateFor(id).mode === 'paid'
+      if (!paid || !includes(merch.planFor(store), 'report_searches')) {
+        if (paid) plg.resetAccount(id)
+        plg.activatePaidPlan({
+          selections: { commerce: 'build' }, packages: { [store]: 'essential' }, cycle: 'annual',
+          payment: { description: 'Commerce Cloud — Build, Merchandising — Essential (Birch Supply)', amount: 3228, card: { last4: '4242', expiry: '12/28' } },
+        })
+        plg.turnOnTwoStep()
+        merch.setSessions(store, 1_240)
+        note.value = 'The sample order is paid for you.'
+      }
+      return
+    }
+
+    if (plg.stateFor(id).mode === 'paid') plg.resetAccount(id)
+    const state = plg.states[id]!
+    // Sessions are counted over the trial, so they are set while it runs.
+    state.trialEndsAt = new Date(Date.now() + 13 * 86_400_000).toISOString()
+    const jackets = () => storefrontProducts(useCommerceStore().products, store).filter((product) => new RegExp(MERCH_TOUR_SEARCH, 'i').test(product.name))
+    // Also after a visitor picked a theme or added a product by hand: the next steps search for this word.
+    if (at >= 1 && !jackets().length) {
+      demo.useSampleProducts(store)
+      note.value = 'The 20 sample products are in the store.'
+    }
+    if (at >= 2 && !merch.searchPinList.length) {
+      const jacket = jackets().pop()
+      if (jacket) merch.createSearchPin({ query: MERCH_TOUR_SEARCH, pinnedProductIds: [String(jacket.id)] })
+    }
+    if (at >= 3) for (const queries of SAMPLE_SYNONYMS) if (!merch.createSynonym({ type: 'two_way', queries: [...queries], leadsTo: [] })) break
+    merch.setSessions(store, at >= 4 ? 50_000 : 640 * (at + 1))
+    if (stage === 'trialEnded') state.trialEndsAt = new Date(Date.now() - 86_400_000).toISOString()
   }
 
   // ── Set-ups: what a step needs done first ──────────────────────────
@@ -171,6 +301,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       useStorefrontShopperStore().signIn(channelId(), who.email)
       note.value = `You are signed in as ${who.name}, a subscriber.`
     },
+    ...(Object.fromEntries(TRIAL_STAGES.map((stage) => [stage, () => stageTrial(stage)])) as Record<TrialStage, () => void>),
   }
 
   // ── Resolvers: a step whose page is a record picked now ────────────
@@ -225,13 +356,18 @@ export const useDemoTourStore = defineStore('demoTour', () => {
 
   function start(): RouteLocationRaw | null {
     if (!progress.value) return null
+    // A sample trial left behind by a tour that was not ended goes first.
+    if (tour.value?.sampleTrial) closeSample()
     keep(started(progress.value))
     return here()
   }
 
   function next(): RouteLocationRaw | null {
     if (!progress.value) return null
+    // Paid from the packages page itself: the checkout step is behind them.
+    const paid = step.value?.id === 'packages' && !!homeAccount() && usePlgStore().active.mode === 'paid'
     keep(forward(progress.value))
+    if (paid) keep(forward(progress.value))
     note.value = ''
     return here()
   }
@@ -246,31 +382,57 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     if (progress.value) keep(resized(progress.value, small))
   }
 
-  /** "Not now", End tour, or a place chosen on the closing card: the tour is forgotten. */
+  /** "Not now", End tour, or a place chosen on the closing card: the tour is forgotten, and the sample trial it ran on with it. */
   function end(): void {
     note.value = ''
+    // An offer turned down, or another tour ended, leaves the sample of a tour in another tab alone.
+    const ran = (tour.value?.sampleTrial && !isOffered.value) || !!homeAccount()
     keep(null)
+    if (ran) closeSample()
   }
+  /** The visitor's own account, to go back to while the tour's sample one is open; null when they are in an account of theirs. */
+  const homeAccount = (): string | null => (sample.value && useAccountsStore().activeId === sample.value.accountId ? sample.value.home : null)
 
-  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId }
+  return { progress, tour, step, count, note, buyerLabel, isOffered, offer, start, next, back, resize, end, accountId, homeAccount, closeSample, sampleIsOld }
 })
 
 /** The tour's moves for a component: each takes the visitor to the page the step opens. */
-export function useDemoTourNav() {
+export function useDemoTourNav(router: Router = useRouter()) {
   const tour = useDemoTourStore()
-  const router = useRouter()
   const go = (to: RouteLocationRaw | null): void => {
     if (to) void router.push(to)
   }
+  /** Leaves the page for another. False when it asked about unsaved changes and the visitor stays on it. */
+  const left = async (name: string, accountId: string): Promise<boolean> =>
+    !isNavigationFailure(await router.push({ name, params: { accountId } }), NavigationFailureType.aborted)
+  /** Out of the sample trial, onto the visitor's own dashboard: its page must not be on screen when its account goes. */
+  async function goHome(): Promise<boolean> {
+    const home = tour.homeAccount()
+    return !home || left('Dashboard', home)
+  }
   return {
-    start: () => go(tour.start()),
+    /** Starts the tour on offer. One started inside another's sample trial leaves that first. */
+    async start(): Promise<void> {
+      const inSample = !!tour.homeAccount()
+      if (!(await goHome())) return
+      if (inSample) tour.closeSample()
+      go(tour.start())
+    },
     next: () => go(tour.next()),
     back: () => go(tour.back()),
+    /** Ends the tour, or turns it down, where it is; from a sample trial, back on the visitor's own dashboard first. */
+    async end(): Promise<void> {
+      if (await goHome()) tour.end()
+    },
+    /** Once, as the app opens: removes a sample trial that a closed tab left behind. */
+    async tidy(): Promise<void> {
+      if (tour.sampleIsOld() && (await goHome())) tour.closeSample()
+    },
     /** A place to go after the tour, which ends it. */
-    explore(where: 'dashboard' | 'da-vinci' | 'whats-new'): void {
-      const accountId = tour.accountId()
-      tour.end()
-      go({ name: where === 'dashboard' ? 'Dashboard' : where === 'da-vinci' ? 'DaVinciExperience' : 'WhatsNew', params: { accountId } })
+    async explore(where: 'dashboard' | 'da-vinci' | 'whats-new'): Promise<void> {
+      // A visitor who signed up from the closing card is in an account of their own, and stays in it.
+      const accountId = tour.homeAccount() ?? (tour.tour?.sampleTrial ? useAccountsStore().activeId : tour.accountId())
+      if (await left(where === 'dashboard' ? 'Dashboard' : where === 'da-vinci' ? 'DaVinciExperience' : 'WhatsNew', accountId)) tour.end()
     },
   }
 }

@@ -1637,7 +1637,7 @@ onBeforeUnmount(() => {
             <v-btn variant="flat" size="large" prepend-icon="route" class="dvx__welcome-primary" @click="tourNav.start()">
               Start the {{ tour.tour!.name }}
             </v-btn>
-            <v-btn variant="text" size="large" @click="tour.end()">Not now</v-btn>
+            <v-btn variant="text" size="large" @click="tourNav.end()">Not now</v-btn>
           </div>
         </div>
         <div v-else-if="!hasThread" class="dvx__starters">
