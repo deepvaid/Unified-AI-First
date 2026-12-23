@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { CatalogItem, NodeCategory } from '@/stores/journeyFlowData'
 import { nodeCatalog } from '@/stores/journeyFlowData'
-import type { FlowSegment } from '@/composables/useFlowTree'
+import { canMoveStep, type FlowSegment } from '@/composables/useFlowTree'
 import JourneyAddStepMenu from './JourneyAddStepMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
@@ -28,6 +28,8 @@ const emit = defineEmits<{
   add: [afterId: string, item: CatalogItem, childIndex: number]
   duplicate: [id: string]
   remove: [id: string]
+  /** One place up (-1) or down (1) its run. */
+  move: [id: string, dir: -1 | 1]
   /** Yes/No filters: swap the two branch targets. */
   flip: [id: string]
 }>()
@@ -67,7 +69,7 @@ const endsRun = computed(() => {
 </script>
 
 <template>
-  <template v-for="seg in segments" :key="seg.node.id">
+  <template v-for="(seg, at) in segments" :key="seg.node.id">
     <!-- Node card -->
     <div class="d-flex flex-column align-center flow-node-wrap">
       <div class="flow-node"
@@ -112,6 +114,10 @@ const endsRun = computed(() => {
             <MpMenuItem icon="copy" title="Duplicate"
               :disabled="seg.node.category === 'trigger' || seg.node.category === 'filter'"
               @click="emit('duplicate', seg.node.id)" />
+            <MpMenuItem icon="arrow-up" title="Move up" :disabled="!canMoveStep(segments, at, -1)"
+              @click="emit('move', seg.node.id, -1)" />
+            <MpMenuItem icon="arrow-down" title="Move down" :disabled="!canMoveStep(segments, at, 1)"
+              @click="emit('move', seg.node.id, 1)" />
             <MpMenuItem v-if="seg.node.kind === 'yes-no'" icon="arrow-left-right" title="Flip Yes/No"
               @click="emit('flip', seg.node.id)" />
             <v-divider class="my-1" />
@@ -150,6 +156,7 @@ const endsRun = computed(() => {
             @add="(afterId, item, childIndex) => emit('add', afterId, item, childIndex)"
             @duplicate="id => emit('duplicate', id)"
             @remove="id => emit('remove', id)"
+            @move="(id, dir) => emit('move', id, dir)"
             @flip="id => emit('flip', id)" />
         </template>
         <template v-else>

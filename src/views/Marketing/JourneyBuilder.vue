@@ -19,7 +19,7 @@ import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
 import { catalogByKind, dataNodeCatalog, fieldError, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
-import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, type FlowSegment } from '@/composables/useFlowTree'
+import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, swapWithNext, type FlowSegment } from '@/composables/useFlowTree'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { addressError } from '@/service/drafts'
@@ -251,6 +251,11 @@ function duplicateNode(id: string) {
   copy.config = { ...src.config }
   copy.configured = src.configured
   void openPanel(copy.id)
+}
+
+function moveNode(id: string, dir: -1 | 1) {
+  const first = dir === 1 ? id : stepBefore(id)
+  if (first) swapWithNext(nodes.value, first)
 }
 
 // Production's "Flip Yes/No": the two branch targets swap; labels stay put.
@@ -983,6 +988,7 @@ onBeforeUnmount(() => {
                 @add="(afterId, item, childIndex) => leaveStep(() => addNodeAfter(afterId, item, childIndex))"
                 @duplicate="(id: string) => leaveStep(() => duplicateNode(id))"
                 @remove="deleteNode"
+                @move="moveNode"
                 @flip="flipYesNo" />
             </div>
           </div>
