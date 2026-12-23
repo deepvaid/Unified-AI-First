@@ -43,21 +43,22 @@
   gap: 0 var(--mp-space-24);
   padding-block: var(--mp-space-12) 0;
 }
-.sf--torqline :deep(.sfh__search--bar) {
+/* Only the header with one bar: the Stacked one keeps its own places for search, the vehicle and the menu. */
+.sf--torqline :deep(:where(.sfh__row) .sfh__search--bar) {
   display: block;
   flex: 1 1 0;
   min-width: 0;
   max-width: none;
   margin: 0;
 }
-.sf--torqline :deep(.sfh__search--row),
-.sf--torqline :deep(.sfh__vehicle-row) { display: none; }
+.sf--torqline :deep(:where(.sfh:not(.sfh--stacked)) .sfh__search--row),
+.sf--torqline :deep(:where(.sfh:not(.sfh--stacked)) .sfh__vehicle-row) { display: none; }
 .sf--torqline :deep(.sfh__vehicle--inline) {
   display: inline-flex;
   margin-inline: auto 0;
 }
 .sf--torqline :deep(.sfh__tools) { margin: 0; }
-.sf--torqline :deep(.sfh__nav) {
+.sf--torqline :deep(:where(.sfh__row) .sfh__nav) {
   flex: 1 0 100%;
   margin: var(--mp-space-12) 0 0;
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
