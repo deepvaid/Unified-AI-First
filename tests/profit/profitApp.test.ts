@@ -129,8 +129,11 @@ test('what the merchant gives is kept for the account, and brings net income', (
 
   again.profit.setShippingCost(12)
   assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'shipping')!.provenance, 'entered')
-  again.profit.clearInputs()
+  again.profit.clearCosts()
   assert.equal(again.profit.statementFor(0).netIncome, null)
+  // Only what was asked: the tax rate and the shipping cost stay.
+  assert.equal(again.profit.inputs.taxRatePct, 25)
+  assert.equal(again.profit.inputs.shippingCostPerOrder, 12)
   // A clear is kept: the sample figures do not come back on the next visit.
   assert.ok(memory.has(PROFIT_KEY))
   assert.equal(startApp().profit.statementFor(0).netIncome, null)
@@ -162,7 +165,7 @@ test('the owner view is the month so far over the same orders, and the same on e
   assert.ok(view.watch.adReturn! > 5)
 
   assert.equal(JSON.stringify(startApp().profit.ownerView), JSON.stringify(view))
-  profit.clearInputs()
+  profit.clearCosts()
   assert.equal(profit.ownerView.breakEven, null)
 })
 

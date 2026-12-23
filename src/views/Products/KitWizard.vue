@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCommerceStore, type KitComponent, type ProductDraftInput, type PublishStatus } from '@/stores/useCommerce'
+import { PRODUCT_CHANNELS, useCommerceStore, type KitComponent, type ProductDraftInput, type PublishStatus } from '@/stores/useCommerce'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -19,7 +19,6 @@ const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
 
-const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -321,7 +320,7 @@ function save(publishStatus: PublishStatus) {
           </MpAlert>
           <MpWizardStepCard title="Settings" description="Choose where this kit is available. Status is set by the action you take below.">
             <MpFormGrid>
-              <v-select v-model="salesChannels" :items="SALES_CHANNELS" label="Sales Channels" multiple chips closable-chips />
+              <v-select v-model="salesChannels" :items="PRODUCT_CHANNELS" label="Sales Channels" multiple chips closable-chips />
               <MpAlert tone="info" live="off">
                 Save as Draft keeps this kit hidden; Publish makes it available on the selected channels.
               </MpAlert>

@@ -39,10 +39,13 @@ const props = withDefaults(defineProps<{
   filters: DashboardFilterState
   /** Grid context: reveals the drag grip on hover (layout is always directly editable). */
   draggable?: boolean
+  /** Which ways the menu can still move the card in its dashboard. Leave it out where cards cannot be moved. */
+  movable?: { earlier: boolean; later: boolean }
   preview?: boolean
   showActions?: boolean
 }>(), {
   draggable: false,
+  movable: undefined,
   preview: false,
   showActions: true,
 })
@@ -52,6 +55,7 @@ const emit = defineEmits<{
   edit: [widgetId: string]
   refresh: [widgetId: string]
   remove: [widgetId: string]
+  move: [by: -1 | 1]
   resize: [payload: { widgetId: string; size: WidgetSize }]
   setHeight: [payload: { widgetId: string; h: number }]
 }>()
@@ -232,9 +236,11 @@ function handleAttentionCollapse(collapsed: boolean) {
     <template v-if="hasFloatingActions" #menu>
       <DashboardWidgetActionMenu
         :current-size="currentSize"
+        :movable="movable"
         @expand="emit('expand', widget.id)"
         @edit="emit('edit', widget.id)"
         @view-report="openDrilldown"
+        @move="emit('move', $event)"
         @resize="chooseSize"
         @remove="emit('remove', widget.id)"
       />

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  PRODUCT_CHANNELS,
   useCommerceStore,
   type Product, type ProductDetail, type ProductVariant, type PublishStatus,
 } from '@/stores/useCommerce'
@@ -25,6 +26,8 @@ import VehicleFitmentCard from '@/components/products/VehicleFitmentCard.vue'
 import VariantGrid from '@/components/products/VariantGrid.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { useProductStores } from '@/composables/useProductStores'
+import { useMarketplacesStore } from '@/stores/useMarketplaces'
+import { CONNECTOR } from '@/marketplace/catalog'
 import { parseDecimal } from '@/maropay/money'
 import { kitSellNotes, sellNotes, withPrimaryCollection } from '@/storefront/catalog'
 import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
@@ -70,13 +73,15 @@ const product = computed<Product | undefined>(() => store.products.find((p) => p
 
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
-const CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name))
 
 // Stores that sell their own products join the sales channels. A product in one
 // is priced in its currency, offered its collections, and links to its page there.
 const productStores = useProductStores(accountId)
-const channelOptions = computed(() => [...CHANNELS, ...productStores.stores.value.map((s) => s.name)])
+const channelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map((s) => s.name)])
+/** The marketplaces that list it, from their own listings. */
+const marketplaces = useMarketplacesStore()
+const listedOn = computed(() => marketplaces.channelsListing(accountId.value, productId.value))
 // A product hidden from the storefront has no page there to open.
 const storefrontLink = computed(() => (product.value && !product.value.hiddenFromStorefront ? productStores.storefrontLink(product.value) : null))
 /** The product is sold by a store with a storefront of its own: it can be kept off that storefront. */
@@ -893,6 +898,9 @@ function openVariantsWizard() {
             chips
             closable-chips
           />
+          <p v-if="listedOn.length" class="text-body-2 text-medium-emphasis mb-0">
+            Listed on <template v-for="(channel, i) in listedOn" :key="channel.id">{{ i === 0 ? '' : i === listedOn.length - 1 ? ' and ' : ', ' }}<RouterLink class="mp-link" :to="{ name: 'SalesChannelDetail', params: { accountId, channelId: channel.id }, query: { tab: 'products' } }">{{ channel.name }}</RouterLink></template>, through {{ CONNECTOR.name }}.
+          </p>
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="ped-card">

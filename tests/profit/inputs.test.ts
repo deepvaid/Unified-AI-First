@@ -4,11 +4,17 @@ import {
   OPERATING_BUCKETS,
   SAMPLE_OPERATING,
   accountingName,
+  clearOperating,
+  costOf,
+  draftChanged,
+  draftOf,
   emptyInputs,
   operatingTotal,
   profitStorageKey,
   readInputs,
+  replacedBySample,
   startingInputs,
+  withSample,
   writeInputs,
 } from '../../src/profit/inputs.ts'
 import type { InputStorage, ProfitInputs } from '../../src/profit/inputs.ts'
@@ -69,4 +75,33 @@ test('a browser that blocks storage breaks nothing', () => {
     assert.doesNotThrow(() => writeInputs(storage, 'a', given))
     assert.doesNotThrow(() => writeInputs(storage, 'a', emptyInputs()))
   }
+})
+
+test('Clear under Monthly operating costs clears those, and keeps the tax rate and the shipping cost', () => {
+  assert.deepEqual(clearOperating(given), { operating: null, taxRatePct: 25, shippingCostPerOrder: 11.4, accounting: null })
+})
+
+test('the sample figures leave the shipping cost alone, and say what of the merchant’s they replace', () => {
+  const own: ProfitInputs = { operating: { ...SAMPLE_OPERATING, rent: 10_500 }, taxRatePct: 30, shippingCostPerOrder: 12.5, accounting: null }
+  assert.deepEqual(withSample(own, 'xero'), { operating: SAMPLE_OPERATING, taxRatePct: 25, shippingCostPerOrder: 12.5, accounting: 'xero' })
+  assert.equal(withSample(own).accounting, null)
+  assert.equal(replacedBySample(own), 'operating costs and tax rate')
+  assert.equal(replacedBySample({ ...own, taxRatePct: 25 }), 'operating costs')
+  assert.equal(replacedBySample({ ...own, operating: null }), 'tax rate')
+  // Nothing of the merchant's: a first visit, a connected package, nothing given.
+  for (const none of [startingInputs(), given, emptyInputs()]) assert.equal(replacedBySample(none), '')
+  // Typed and not saved yet.
+  assert.equal(replacedBySample(startingInputs(), true), 'operating costs')
+})
+
+test('the costs form knows an unsaved change from the same amount written another way', () => {
+  assert.deepEqual([costOf('$4,000'), costOf('4000.50'), costOf(' '), costOf('4k'), costOf('-1'), costOf('99999999999')], [4000, 4000.5, 0, null, null, null])
+  const saved = draftOf(SAMPLE_OPERATING)
+  assert.equal(saved.rent, '9000')
+  assert.equal(draftChanged(saved, SAMPLE_OPERATING), false)
+  assert.equal(draftChanged({ ...saved, rent: '9,000' }, SAMPLE_OPERATING), false)
+  assert.equal(draftChanged({ ...saved, rent: '5000' }, SAMPLE_OPERATING), true)
+  assert.equal(draftChanged({ ...saved, rent: 'about 5k' }, SAMPLE_OPERATING), true)
+  assert.equal(draftChanged(draftOf(null), null), false)
+  assert.equal(draftChanged({ ...draftOf(null), rent: '0' }, null), true)
 })

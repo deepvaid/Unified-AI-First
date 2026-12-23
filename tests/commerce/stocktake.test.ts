@@ -23,7 +23,7 @@ Object.assign(globalThis, {
 const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { nextTick } = await import('vue')
-const { scan, undoScan, conflicts, progress, totalUnits } = await import('../../src/commerce/stocktake.ts')
+const { scan, splitScan, undoScan, conflicts, progress, totalUnits, MULTIPLE_MATCHES } = await import('../../src/commerce/stocktake.ts')
 
 function load() {
   setActivePinia(createPinia())
@@ -173,6 +173,61 @@ test('undoing scanner input restores blanks and explicit zeros, and protects lat
   }
   assert.equal(typeof scan([line, { ...line }], line.sku), 'string')
   assert.equal(line.counted, 3)
+})
+
+test('every product has a valid barcode, the same on each load and shared only with the same SKU', () => {
+  memory.clear()
+  const rows = load().inventory
+  const skuOf = new Map<string, string>()
+  for (const { barcode, sku } of rows) {
+    // GTIN-13 in the GS1 restricted range (20-29), so never a real product's.
+    assert.match(barcode, /^2\d{12}$/)
+    assert.equal([...barcode].reduce((sum, digit, i) => sum + Number(digit) * (i % 2 ? 3 : 1), 0) % 10, 0, barcode)
+    assert.equal(skuOf.get(barcode) ?? sku, sku, `${barcode} is on two SKUs`)
+    skuOf.set(barcode, sku)
+  }
+  assert.deepEqual(load().inventory.map(r => r.barcode), rows.map(r => r.barcode))
+  // Hallonvik's products print their GTIN on the product page.
+  assert.equal(rows.find(r => r.sku === 'HV-31101')?.barcode, '2736400031112')
+})
+
+test('a scan matches a barcode or a SKU, adds one each time and never guesses', () => {
+  const line = { id: 'a', name: 'Tote', sku: 'BAG-LTH-BLK', barcode: '2715156169867', counted: null as number | null, expected: 2 }
+  const other = { id: 'b', name: 'Cap', sku: 'CAP-001-NVY', barcode: '2701385291479', counted: null as number | null, expected: 5 }
+  for (const code of [line.barcode, ' 2715156169867 ', 'bag-lth-blk']) assert.equal(typeof scan([line, other], code), 'object')
+  assert.equal(line.counted, 3)
+  assert.equal(other.counted, null)
+  for (const code of ['', '9300000000017', '271515616986', 'undefined']) assert.equal(scan([line, { ...other, barcode: undefined }], code), 'Not in this count.')
+  // The same barcode on two rows, or one row's SKU that is another row's barcode.
+  assert.equal(scan([line, { ...other, barcode: line.barcode }], line.barcode), MULTIPLE_MATCHES)
+  assert.equal(scan([line, { ...other, sku: line.barcode }], line.barcode), MULTIPLE_MATCHES)
+  assert.equal(line.counted, 3)
+})
+
+test('a scan that lands in a quantity field is never part of the quantity', () => {
+  const lines = [{ id: 'a', name: 'Tote', sku: 'BAG-LTH-BLK', barcode: '2715156169867', counted: null, expected: 2 }]
+  assert.deepEqual(splitScan(' 12 ', lines), { typed: '12', code: '' })
+  assert.deepEqual(splitScan('', lines), { typed: '', code: '' })
+  assert.deepEqual(splitScan('1.5', lines), { typed: '1.5', code: '' })
+  assert.deepEqual(splitScan('2715156169867', lines), { typed: '', code: '2715156169867' })
+  assert.deepEqual(splitScan('122715156169867', lines), { typed: '12', code: '2715156169867' })
+  assert.deepEqual(splitScan('3bag-lth-blk', lines), { typed: '3', code: 'BAG-LTH-BLK' })
+  assert.deepEqual(splitScan('9300000000017', lines), { typed: '', code: '9300000000017' })
+})
+
+test('a count saved before products had barcodes can be scanned by barcode', async () => {
+  memory.clear()
+  let store = load()
+  const row = store.inventoryById.get(sku)!
+  store.startStocktake([row], location, 'Selected SKUs', false, 'Counter')
+  await nextTick()
+  const key = 'mp.commerce.inventory.v1'
+  memory.set(key, memory.get(key)!.replace(`"barcode":"${row.barcode}",`, ''))
+  assert.ok(!memory.get(key)!.includes(row.barcode))
+  store = load()
+  const { lines } = store.stocktakes[0]!
+  assert.equal(typeof scan(lines, row.barcode), 'object')
+  assert.equal(lines[0]!.counted, 1)
 })
 
 test('Commerce cancellation reverses a register deduction once and receipt references survive reload', async () => {

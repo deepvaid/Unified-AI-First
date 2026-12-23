@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  PRODUCT_CHANNELS,
   useCommerceStore,
   type ProductOption,
   type ProductVariant,
@@ -52,7 +53,6 @@ const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic',
 const BRANDS: string[] = [...CATALOGUE_BRANDS]
 const TAGS = ['Featured', 'New', 'Sale', 'Seasonal', 'Clearance']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
-const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 const taxCategoryOptions = computed(() => extras.taxCategories.map(c => c.name))
 
 const accountId = computed(() => {
@@ -63,7 +63,7 @@ const accountId = computed(() => {
 // Stores that sell their own products join the sales channels. Picking one puts
 // the product in that store, in its currency and among its collections.
 const productStores = useProductStores(accountId)
-const salesChannelOptions = computed(() => [...SALES_CHANNELS, ...productStores.stores.value.map(s => s.name)])
+const salesChannelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map(s => s.name)])
 const pickedStoreNames = computed(() => productStores.stores.value.filter(s => salesChannels.value.includes(s.name)).map(s => s.name))
 const priceAffix = computed(() => productStores.affixFor(salesChannels.value))
 const collectionOptions = computed(() => {

@@ -55,6 +55,46 @@ export function operatingTotal(operating: OperatingCosts): number {
   return OPERATING_BUCKETS.reduce((sum, bucket) => sum + operating[bucket.key], 0)
 }
 
+// ── Clearing and replacing what was given ────────────────────────────────────
+
+/** Whose the figures are: the merchant's own, once they differ from the sample ones a first visit starts from. */
+const ownCosts = ({ operating }: ProfitInputs) => !!operating && OPERATING_BUCKETS.some((bucket) => operating[bucket.key] !== SAMPLE_OPERATING[bucket.key])
+const ownTaxRate = ({ taxRatePct }: ProfitInputs) => taxRatePct !== null && taxRatePct !== SAMPLE_TAX_RATE
+
+/** "Clear" under Monthly operating costs: those only. The tax rate and the shipping cost are not under that heading. */
+export const clearOperating = (inputs: ProfitInputs): ProfitInputs => ({ ...inputs, operating: null, accounting: null })
+
+/** The sample running costs and tax rate, typed in or from an accounting package. The shipping cost is the merchant's. */
+export const withSample = (inputs: ProfitInputs, accounting: AccountingProvider | null = null): ProfitInputs =>
+  ({ ...inputs, operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE, accounting })
+
+/** What the merchant gave that the sample figures would replace ("operating costs and tax rate"), or '' when nothing is lost. */
+export function replacedBySample(inputs: ProfitInputs, unsavedCosts = false): string {
+  return [ownCosts(inputs) || unsavedCosts ? 'operating costs' : '', ownTaxRate(inputs) ? 'tax rate' : ''].filter(Boolean).join(' and ')
+}
+
+// ── The costs form, before it is saved ───────────────────────────────────────
+
+/** Each bucket's field as typed. */
+export type CostsDraft = Record<BucketKey, string>
+
+/** The fields for what is saved: blank before anything has been. */
+export const draftOf = (saved: OperatingCosts | null): CostsDraft =>
+  Object.fromEntries(OPERATING_BUCKETS.map((bucket) => [bucket.key, saved ? String(saved[bucket.key]) : ''])) as CostsDraft
+
+/** "4,000", "$4000" and "4000.50" are all amounts; a blank field is nothing spent. Null when it is not an amount. */
+export function costOf(typed: string): number | null {
+  const tidy = typed.replace(/[\s,$]/g, '')
+  if (!tidy) return 0
+  if (!/^\d+(\.\d{1,2})?$/.test(tidy)) return null
+  const amount = Number(tidy)
+  return amount <= MAX_MONTHLY_COST ? amount : null
+}
+
+/** Whether the fields hold something that saving would change. "9,000" over a saved 9000 is no change. */
+export const draftChanged = (draft: CostsDraft, saved: OperatingCosts | null): boolean =>
+  OPERATING_BUCKETS.some(({ key }) => (saved ? costOf(draft[key]) !== saved[key] : draft[key].trim() !== ''))
+
 // ── What the browser keeps ───────────────────────────────────────────────────
 
 export type InputStorage = Pick<Storage, 'getItem' | 'setItem'>

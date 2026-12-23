@@ -156,6 +156,9 @@ function anchorOrder(daysAgo: number): Pick<OrderFact, 'lines' | 'subtotal' | 's
   return { lines, subtotal: cents(total - left), shipping: left, total }
 }
 
+/** A refund follows a delivery: it is given back this many days after the order. */
+export const REFUNDED_AFTER_DAYS = 3
+
 /**
  * Where a generated order has got to. Nearly all are paid, packed and sent within two days; a few are
  * cancelled, sent back or held. (The anchors cycle through every state instead, so each state has an
@@ -166,8 +169,8 @@ function progress(id: number, daysAgo: number): Pick<OrderFact, 'status' | 'fulf
   next()
   const fate = next()
   if (fate < 0.025) return { status: 'Cancelled', fulfilment: 'Cancelled' }
-  // A refund follows a delivery, so nothing from the last few days has one yet.
-  if (fate < 0.055 && daysAgo >= 3) return { status: 'Refunded', fulfilment: next() < 0.4 ? 'Return Requested' : 'Shipped' }
+  // So nothing from the last few days has one yet.
+  if (fate < 0.055 && daysAgo >= REFUNDED_AFTER_DAYS) return { status: 'Refunded', fulfilment: next() < 0.4 ? 'Return Requested' : 'Shipped' }
   if (fate < 0.065 && daysAgo <= 5) return { status: 'On Hold', fulfilment: 'Unapproved' }
   const sent = daysAgo >= 3 || (daysAgo === 2 && next() < 0.85) || (daysAgo === 1 && next() < 0.5)
   if (sent) return { status: 'Completed', fulfilment: 'Shipped' }

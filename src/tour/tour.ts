@@ -43,6 +43,8 @@ export type TourSetup =
 /** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
 export type TourResolver =
   | 'companyInvoice'
+  /** eBay's rejected listings, or all of them once none is rejected. */
+  | 'rejectedListings'
   /** The first product the store sells. */
   | 'firstProduct'
   /** The newest order an approved trade buyer placed on the store. */
@@ -250,8 +252,9 @@ export const MARKETPLACES_TOUR: Tour = {
       side: 'Admin',
       title: 'Fix it and send again',
       body: 'Each rejected listing says what to fix in Maropost. Retry sends them to eBay again, and the channel goes back to Connected.',
-      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products' } },
+      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products', status: 'failed' } },
       setup: 'noteListingsRetried',
+      resolve: 'rejectedListings',
     },
     {
       id: 'orders',

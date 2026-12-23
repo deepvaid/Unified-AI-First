@@ -1002,6 +1002,7 @@ export const mp_text_metaValue_lineHeight = `1.4`
 export const mp_text_label_fontSize = `13px`
 export const mp_text_label_fontWeight = `500`
 export const mp_component_control_height = `40px`
+export const mp_component_control_touchTarget = `44px`
 export const mp_component_button_typography_fontSize = `14px`
 export const mp_component_button_typography_fontWeight = `600`
 export const mp_component_button_typography_letterSpacing = `0`

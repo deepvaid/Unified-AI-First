@@ -45,8 +45,21 @@ export function newDraft(mode: ComposerMode, start: { from: string; customerEmai
   }
 }
 
+/** The text before the sign-off and after it, or null when it is not there: an inbox without one, or the agent took it out. */
+function aroundSignature({ body, signature }: Pick<TicketDraft, 'body' | 'signature'>): [string, string] | null {
+  const at = signature ? body.lastIndexOf(signature) : -1
+  return at < 0 ? null : [body.slice(0, at), body.slice(at + signature.length)]
+}
+
 /** What the agent typed, without the sign-off. */
-export const draftText = (draft: Pick<TicketDraft, 'body' | 'signature'>): string => draft.body.replace(draft.signature, () => '').trim()
+export const draftText = (draft: Pick<TicketDraft, 'body' | 'signature'>): string => (aroundSignature(draft)?.join('') ?? draft.body).trim()
+
+/** Text put into the message (a template, an order's details): after what is written, above the sign-off. */
+export function withInserted(draft: TicketDraft, text: string): TicketDraft {
+  const [before, after] = aroundSignature(draft) ?? [draft.body, '']
+  const sign = draft.body.slice(before.length, draft.body.length - after.length)
+  return { ...draft, body: `${before.trimEnd()}${before.trim() ? '\n\n' : ''}${text}${sign}${after}` }
+}
 
 /**
  * Another kind of message. Reply and Forward share their text; only an untouched To follows the kind. A note
@@ -72,11 +85,20 @@ export function afterClosing(draft: TicketDraft, customerEmail: string): TicketD
   return hasDraftContent(left, customerEmail) ? left : null
 }
 
-/** The sign-off changed (the agent was renamed) while the draft waited. */
+/**
+ * The sign-off changed while the draft waited: the agent was renamed, the inbox's signature was edited, or the
+ * ticket is in another inbox now. The new one takes the old one's place. One the agent took out or rewrote is
+ * their text and is left alone, and a note has none.
+ */
 export function withSignature(draft: TicketDraft, signature: string): TicketDraft {
-  const signed = (body: string) => body.replace(draft.signature, () => signature)
-  const { waiting } = draft
-  return { ...draft, body: signed(draft.body), signature, ...(waiting ? { waiting: { ...waiting, body: signed(waiting.body) } } : {}) }
+  if (signature === draft.signature) return draft
+  const signed = <T extends Writing>(writing: T): T => {
+    if (writing.mode === 'Note') return writing
+    // The box started without one: it goes at the end.
+    const around = draft.signature ? aroundSignature({ body: writing.body, signature: draft.signature }) : [writing.body.trimEnd(), '']
+    return around ? { ...writing, body: around.join(signature) } : writing
+  }
+  return { ...signed(draft), signature, ...(draft.waiting ? { waiting: signed(draft.waiting) } : {}) }
 }
 
 /** Whether the open side holds anything: false for a box that was only opened, so closing it loses nothing. */

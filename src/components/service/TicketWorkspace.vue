@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
+import MpAlert from '@/components/MpAlert.vue'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -24,10 +25,11 @@ import {
   mp_space_48,
 } from '@/design-tokens/generated/tokens'
 import {
-  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, newDraft, withMode, withSignature, type ComposerMode,
+  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, newDraft, withInserted, withMode, withSignature, type ComposerMode,
 } from '@/service/drafts'
-import { isEmailAddress } from '@/service/model'
+import { inboxReplyState, isEmailAddress, verifiedEmails, type ReplyTemplate } from '@/service/model'
 import { canManageNote, pinnedNotes } from '@/service/notes'
+import { filledText, replyDue, replyFrom, signOff, tagValues, templatesFor } from '@/service/replies'
 import { UNASSIGNED } from '@/service/ticketFilters'
 import { useCommerceStore } from '@/stores/useCommerce'
 import {
@@ -141,6 +143,19 @@ async function scrollFeedToEnd(smooth = true) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? 'smooth' : 'auto' })
 }
+
+// ── First reply due, by the inbox's SLA ──────────────────────────────────────
+const now = ref(Date.now())
+const clock = setInterval(() => { now.value = Date.now() }, 30_000)
+onBeforeUnmount(() => clearInterval(clock))
+const due = computed(() => {
+  const found = ticket.value && replyDue(ticket.value, settings.findInbox(ticket.value.inboxId)?.slaMinutes ?? null, now.value)
+  if (!found) return null
+  const at = new Date(found.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  if (found.state === 'late') return { text: `Reply overdue since ${at}`, color: 'error' }
+  if (found.state === 'soon') return { text: `Reply due in ${Math.ceil((found.at - now.value) / 60_000)} min`, color: 'warning' }
+  return { text: `Reply due ${at}`, color: undefined }
+})
 
 // ── Property row (inline-editable Priority / Type / Status / Agent) ──────────
 const priorityDot: Record<TicketPriority, string> = { Low: 'primary', Medium: 'warning', High: 'error' }
@@ -273,16 +288,12 @@ async function openLinkedOrder() {
   feedEl.value?.closest('.tw-body')?.querySelector<HTMLElement>('.top__title')?.focus()
 }
 
-/** "Insert in reply": the order summary goes above the signature, in an open Reply. */
-async function insertIntoReply(text: string) {
+/** "Insert in reply" on an order, and Insert template: the text goes above the signature, in an open Reply. */
+async function insertIntoReply(text: string, done = 'Order details added to your reply') {
   if (draft.value?.mode !== 'Reply' && draft.value?.mode !== 'Forward') openComposer('Reply')
   if (!draft.value) return
-  const { body, signature } = draft.value
-  const signatureAt = body.indexOf(signature)
-  draft.value.body = signatureAt >= 0
-    ? `${body.slice(0, signatureAt).trimEnd()}${body.slice(0, signatureAt).trim() ? '\n\n' : ''}${text}${body.slice(signatureAt)}`
-    : `${body.trimEnd()}${body.trim() ? '\n\n' : ''}${text}`
-  toast.success('Order details added to your reply')
+  store.drafts[props.ticketId] = withInserted(draft.value, text)
+  toast.success(done)
   await nextTick()
   messageBox()?.focus()
 }
@@ -385,8 +396,13 @@ function expandToPage() {
 // ── Composer (Reply / Forward / Note) ────────────────────────────────────────
 // What is being written lives in the tickets store, one draft per ticket, so it is still there after
 // another ticket, the full page, Settings or a refresh. A box with nothing in it is not kept.
-const FROM_OPTIONS = ['support@maropost.com', 'sushant@maropost.com']
-const signature = computed(() => `\n\nBest Regards,\n${settings.currentAgent.name}`)
+// The sender, the sign-off and the templates are the ticket's inbox's, from Settings › Service.
+const inbox = computed(() => (ticket.value ? settings.findInbox(ticket.value.inboxId) : undefined))
+const inboxEmails = computed(() => (inbox.value ? settings.emailsFor(inbox.value.id) : []))
+const fromOptions = computed(() => verifiedEmails(inboxEmails.value).map(e => e.address))
+const tagText = computed(() => (ticket.value ? tagValues(ticket.value, settings.currentAgent) : {}))
+const signature = computed(() => signOff(inbox.value?.signature ?? '', tagText.value))
+const templates = computed(() => templatesFor(settings.replyTemplates, inbox.value?.id ?? ''))
 const customerEmail = computed(() => ticket.value?.customerEmail ?? '')
 const draft = computed(() => store.drafts[props.ticketId])
 
@@ -400,9 +416,17 @@ const addressErrors = computed(() => ({
   bcc: sendTried.value ? addressError(draft.value?.bcc ?? '') : '',
 }))
 
-/** Shows the ticket's draft as it was left, signed with today's name. */
+/** The ticket's draft in step with its inbox: today's signature, and an address that can send. */
+function followInbox() {
+  if (!draft.value) return
+  store.drafts[props.ticketId] = { ...withSignature(draft.value, signature.value), from: replyFrom(inboxEmails.value, draft.value.from) }
+}
+// Settings changed in another tab, or the ticket moved to another inbox, while it is open.
+watch([signature, fromOptions], followInbox)
+
+/** Shows the ticket's draft as it was left. */
 function resumeDraft() {
-  if (draft.value) store.drafts[props.ticketId] = withSignature(draft.value, signature.value)
+  followInbox()
   showCc.value = !!draft.value?.cc
   showBcc.value = !!draft.value?.bcc
   sendTried.value = false
@@ -419,7 +443,7 @@ function setMode(mode: ComposerMode) {
 async function openComposer(mode: ComposerMode) {
   if (draft.value) setMode(mode)
   else {
-    store.drafts[props.ticketId] = newDraft(mode, { from: FROM_OPTIONS[0]!, customerEmail: customerEmail.value, signature: signature.value })
+    store.drafts[props.ticketId] = newDraft(mode, { from: replyFrom(inboxEmails.value), customerEmail: customerEmail.value, signature: signature.value })
     resumeDraft()
   }
   void scrollFeedToEnd()
@@ -442,11 +466,23 @@ function cancelDraft() {
   if (draft.value && hasOpenContent(draft.value, customerEmail.value)) confirmDiscardDraft.value = true
   else void closeComposer()
 }
+/** Why nothing can be sent from this inbox, or ''. */
+const repliesOff = computed(() => {
+  if (inboxReplyState(inboxEmails.value).canReply) return ''
+  const waiting = inboxEmails.value.map(e => e.address)
+  return waiting.length ? `${waiting.join(', ')} ${waiting.length > 1 ? 'are' : 'is'} waiting to be verified.` : 'It has no support email address yet.'
+})
 const canSend = computed(() => {
   // The signature is pre-filled; a message that is only the signature has nothing to send.
   if (!draft.value || !draftText(draft.value)) return false
-  return draft.value.mode === 'Note' || !!draft.value.to.trim()
+  return draft.value.mode === 'Note' || (!!draft.value.to.trim() && !repliesOff.value)
 })
+
+function insertTemplate(template: ReplyTemplate) {
+  if (!draft.value) return
+  draft.value.attachments = [...new Set([...draft.value.attachments, ...template.attachments])]
+  void insertIntoReply(filledText(template.body, tagText.value), `“${template.name}” added to your reply`)
+}
 async function send(setStatus?: TicketStatus) {
   if (!draft.value || !canSend.value) return
   const { mode, to, cc, bcc, body, attachments } = draft.value
@@ -487,7 +523,8 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         <div class="tw-eyebrow mp-meta-label text-medium-emphasis">{{ eyebrow }}</div>
         <!-- A short title column (compact) gets two lines before the subject is cut. -->
         <h2 class="mp-section-title" :class="compact ? 'tw-subject--clamp' : 'text-truncate'">{{ ticket.subject }}</h2>
-        <div v-if="linkedOrder || ticket.tags.length" class="tw-head__meta d-flex align-center flex-wrap">
+        <div v-if="due || linkedOrder || ticket.tags.length" class="tw-head__meta d-flex align-center flex-wrap">
+          <v-chip v-if="due" size="small" variant="tonal" :color="due.color" prepend-icon="clock">{{ due.text }}</v-chip>
           <!-- The order this ticket is about, one click from its details. -->
           <button
             v-if="linkedOrder"
@@ -551,6 +588,17 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
           />
         </v-list>
       </v-menu>
+
+      <!-- In the title band beside the list; here on the full page, first where the row scrolls. -->
+      <v-chip
+        v-if="due && variant === 'page'"
+        size="small"
+        variant="tonal"
+        :color="due.color"
+        prepend-icon="clock"
+        class="flex-shrink-0"
+        :class="{ 'order-first': compact }"
+      >{{ due.text }}</v-chip>
 
       <TicketWorkspaceActions
         v-if="variant === 'page'"
@@ -685,17 +733,34 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
               ></v-select>
               <v-select
                 v-if="draft.mode !== 'Note'"
-                v-model="draft.from"
-                :items="FROM_OPTIONS"
+                :model-value="draft.from || null"
+                :items="fromOptions"
+                :disabled="!fromOptions.length"
+                placeholder="No address to send from"
                 aria-label="From address"
                 hide-details
                 density="compact"
                 prepend-inner-icon="at-sign"
                 class="tw-composer__from"
+                @update:model-value="from => { if (draft && from) draft.from = from }"
               ></v-select>
               <v-spacer />
+              <v-menu v-if="draft.mode !== 'Note' && templates.length" location="top end">
+                <template #activator="{ props: activator }">
+                  <v-btn v-bind="activator" icon="file-text" variant="text" size="small" aria-label="Insert template" title="Insert template"></v-btn>
+                </template>
+                <v-list role="menu" max-height="320">
+                  <MpMenuItem v-for="template in templates" :key="template.id" :title="template.name" @click="insertTemplate(template)" />
+                </v-list>
+              </v-menu>
               <v-btn icon="paperclip" variant="text" size="small" aria-label="Attach a file" @click="mockAttach(draft)"></v-btn>
             </div>
+
+            <!-- Above what scrolls: it says why Send is off. -->
+            <MpAlert v-if="draft.mode !== 'Note' && repliesOff" tone="warning" class="mx-3 mt-3 flex-shrink-0">
+              Replies are off for {{ inbox?.name ?? 'this inbox' }}. {{ repliesOff }}
+              <RouterLink :to="links.inbox(accountId, ticket.inboxId, 'emails')" class="mp-link">Open support emails</RouterLink>
+            </MpAlert>
 
             <!-- Only the middle scrolls: the head row above and the Send row below
                  stay in view however long the message or recipient list gets. -->

@@ -40,7 +40,9 @@ import { VITAHEAL_CHANNEL_ID, vitahealSubscriptionOrders } from '@/storefront/vi
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
-import { webOrderFacts } from '@/business/orders'
+import { REFUNDED_AFTER_DAYS, webOrderFacts } from '@/business/orders'
+import type { OrderLineFact } from '@/business/orders'
+import { LISTABLE_INDEXES } from '@/marketplace/catalog'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
 import { BUSINESS } from '@/business/profile'
 import { STORE_PRODUCTS, STORE_TAX, storeSaleFacts } from '@/business/storeSales'
@@ -440,8 +442,10 @@ const WEB_CHANNEL_MIX = [
   'eBay', 'Online Store', 'Online Store', 'Amazon', 'Online Store',
   'Instagram Shop', 'Online Store', 'eBay', 'Online Store', 'Amazon',
 ]
-function webChannelFor(index: number): string {
-  return WEB_CHANNEL_MIX[index % WEB_CHANNEL_MIX.length]!
+/** Amazon and eBay sell only what they list: an order with a service or a gift card in it is the online store's. */
+function webChannelFor(index: number, lines: readonly OrderLineFact[]): string {
+  const channel = WEB_CHANNEL_MIX[index % WEB_CHANNEL_MIX.length]!
+  return ORDER_SOURCE_CHANNELS[channel] && !lines.every((line) => LISTABLE_INDEXES.includes(line.product)) ? 'Online Store' : channel
 }
 
 /** Map the human channel label onto the structured channel identity. */
@@ -451,6 +455,8 @@ function channelIdentity(label: string): { channelType: OrderChannelType; channe
   // Amazon and eBay are the shop's marketplace channels (src/marketplace/seeds.ts); Instagram Shop is not a channel.
   return { channelType: 'marketplace', channelId: ORDER_SOURCE_CHANNELS[label] ?? null }
 }
+/** The channels a product form offers. What Amazon and eBay list is chosen in Marketplace Maximizer and read from there (useMarketplaces). */
+export const PRODUCT_CHANNELS = SALES_CHANNELS.filter((name) => !ORDER_SOURCE_CHANNELS[name])
 export const SHIPPING_RATES: Record<string, number> = { Standard: 9.99, Express: 24.99, Overnight: 49.99, Free: 0 }
 const ORDER_TAG_POOL = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
 const STREET_NAMES = ['Market St', 'Main St', 'Broadway', 'Oak Ave', 'Elm St', '5th Ave', 'Sunset Blvd', 'Congress Ave']
@@ -566,6 +572,10 @@ export interface Order {
   paymentStatus: string
   /** What has been given back so far, in the order's currency. Read it with `amountRefunded` (src/commerce/orderRules.ts). */
   refunded?: string
+  /** When the merchant cancelled it here. Absent on an order that came in cancelled. */
+  cancelledAt?: string
+  /** When the merchant shipped it here. Absent on an order that shipped before. */
+  shippedAt?: string
   paymentMethod: string
   paymentReference: string
   paymentCapturedAt: string | null
@@ -1343,6 +1353,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const shipping = fact.shipping.toFixed(2)
     const total = fact.total.toFixed(2)
     const subtotal = fact.subtotal.toFixed(2)
+    const salesChannel = webChannelFor(i, fact.lines)
     const status: string = fact.status
     const fulfillmentStatus: string = fact.fulfilment
     const trackingNum = `1Z${String(900000000 + i * 7919)}`
@@ -1356,12 +1367,12 @@ export const useCommerceStore = defineStore('commerce', () => {
       : fulfillmentStatus === 'Not Ready' ? 'Picked' : 'Pack'
 
     const timeline: OrderTimelineEvent[] = [
-      { id: 1, kind: 'event', text: `Order placed via ${webChannelFor(i)}`, date },
+      { id: 1, kind: 'event', text: `Order placed via ${salesChannel}`, date },
     ]
     if (paymentStatus === 'Paid') timeline.push({ id: 2, kind: 'event', text: `Payment of $${total} captured (${paymentMethods[i % paymentMethods.length]})`, date })
     if (shipped) timeline.push({ id: 3, kind: 'event', text: `Shipped via ${['UPS', 'FedEx', 'USPS', 'DHL'][i % 4]} — tracking ${trackingNum}`, date })
     if (status === 'Cancelled') timeline.push({ id: 4, kind: 'event', text: 'Order cancelled', date })
-    if (status === 'Refunded') timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued`, date })
+    if (status === 'Refunded') timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued`, date: orderDates[Math.max(0, fact.daysAgo - REFUNDED_AFTER_DAYS)]! })
 
     return {
       id: fact.id,
@@ -1392,7 +1403,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       })),
       notes: i % (fact.anchor ? 7 : 23) === 0 ? 'Customer requested gift wrapping.' : null,
       tags: pickOrderTags(i),
-      salesChannel: webChannelFor(i),
+      salesChannel,
       currency: 'USD',
       region: city.split(', ')[1] ?? '—',
       country: 'United States',
@@ -1402,7 +1413,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStage,
       fulfilledFromLocation: WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!,
       timeline,
-      ...channelIdentity(webChannelFor(i)),
+      ...channelIdentity(salesChannel),
     }
   }).concat(registerOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
@@ -1761,7 +1772,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
     showCancelled(order)
     syncQueue(order)
-    keepEdit(order, { cancelled: true }, logOrderEvent(order, 'Order cancelled'))
+    const entry = logOrderEvent(order, 'Order cancelled')
+    order.cancelledAt = entry.at
+    keepEdit(order, { cancelled: true }, entry)
     const savedAs = fulfillmentByOrder.value.get(id)?.savedAs
     if (savedAs) webOrderStock.putBack(savedAs, order.orderNumber, useRbacStore().currentUser?.name ?? 'Merchant')
     const invoice = trade.invoiceFor(order.channelId, id)
@@ -1976,7 +1989,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       order.trackingNumber = sent.trackingNumber
       order.courier = sent.carrier
     }
-    logOrderEvent(order, `Marked fulfilled — tracking ${order.trackingNumber}`)
+    order.shippedAt = logOrderEvent(order, `Marked fulfilled — tracking ${order.trackingNumber}`).at
     return true
   }
 
@@ -2136,6 +2149,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     order.fulfillmentStage = view.fulfillmentStage
     order.trackingNumber = view.trackingNumber
     order.courier = view.courier
+    order.shippedAt = progress.shippedAt ?? undefined
     order.lineItems.forEach((li) => { li.status = view.lineStatus })
     if (view.completed && order.status === 'Processing') order.status = 'Completed'
     else if (!view.completed && order.status === 'Completed') order.status = 'Processing'
