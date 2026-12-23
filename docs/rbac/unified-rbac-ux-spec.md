@@ -76,16 +76,16 @@ Primary jobs, in order of frequency: (1) invite a new teammate with the right ro
 
 ## 4. Permission & role hierarchy
 
-**Catalog** (`src/stores/rbacData.ts` → `PERMISSION_CATALOG`): 4 products → 21 modules → 62 permissions. Every permission id is `product.module.action`. Named permissions override the generic action label (e.g. `marketing.campaigns.manage` = "Manage sending & SMS settings"). The MCC branch is provisional (gap #2).
+**Catalog** (`src/stores/rbacData.ts` → `PERMISSION_CATALOG`): 4 products → 22 modules → 66 permissions. Every permission id is `product.module.action`. Named permissions override the generic action label (e.g. `marketing.campaigns.manage` = "Manage sending & SMS settings"). The MCC branch is provisional (gap #2).
 
 **Dependency rules**: explicit `requires` edges, enforced in one place (`expandWithDependencies`). Granting closes over the graph automatically; a granted permission that another grant depends on is **checked + disabled** with a "Required by {label}" tooltip. Revoking a dependency requires revoking its dependents first (the UI enforces this by locking, and the store re-expands on save as defense in depth).
 
-**Roles** (16 seeded):
+**Roles** (17 seeded):
 
 - **Global system roles** — Account Owner (everything; not assignable), Platform Admin (everything except `platform.account.manage`), Read-Only Analyst (dashboards + marketing analytics view; conflicts with admin roles).
 - **MMC system roles** (8, per PRD table) — Admin, Marketing Manager, Audience Manager, Content Manager, Acquisition Manager, Integrations Manager, API User, Campaign Manager.
 - **MSC system roles** — Account Admin, Agent (per PRD table).
-- **MCC system roles** (provisional) — Admin, Store Operations.
+- **MCC system roles** (provisional) — Admin, Store Operations, Stock Counter (counts stock; someone with "Approve stocktakes" posts it).
 - **Custom roles** — created blank or by duplicating any role; record "Based on {source}" lineage; tier-gated (gap #5).
 
 **Multi-role resolution**: union of permission sets (gap #4). The Manage-access drawer proves the union to the admin via a live "effective permissions" read-only matrix of the *pending* selection. Declared conflicts surface twice: inline on the role option ("Conflicts with X") before selection, and as a blocking warning alert if both end up selected — Save is disabled until resolved.

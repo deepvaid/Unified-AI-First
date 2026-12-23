@@ -15,5 +15,5 @@ export function filterStockRows<T>(rows: T[], search: string, fields: (row: T) =
 
 export function stocktakeImpact(site: string, { differences, gain, loss }: { differences: number; gain: number; loss: number }) {
   if (!differences) return 'The count matches expected stock. Close this stocktake without changing stock?'
-  return `Update ${stockQuantity(differences, 'SKU')} at ${site} (${gain} gained, ${loss} lost)? This will close the stocktake and record the changes in Movements.`
+  return `Update ${stockQuantity(differences, 'SKU')} at ${site} (${loss} missing, ${gain} found)? This will close the stocktake and record the changes in Movements.`
 }

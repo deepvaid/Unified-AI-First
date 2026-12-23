@@ -26,7 +26,12 @@ import { filterStockRows, stockDate, stockQuantity } from '@/commerce/stockDispl
 import { validUnits } from '@/commerce/stocktake'
 import Stocktakes from './Stocktakes.vue'
 
-const actor = computed(() => useRbacStore().currentUser?.name ?? 'Merchant')
+const rbac = useRbacStore()
+const actor = computed(() => rbac.currentUser?.name ?? 'Merchant')
+const APPROVE = 'commerce.inventory.manage'
+/** Whether this person's own count posts, and who can approve everyone else's. */
+const mayApprove = computed(() => rbac.effectivePermissions(rbac.currentUserId).has(APPROVE))
+const approvers = computed(() => rbac.users.filter(user => user.status === 'active' && rbac.effectivePermissions(user.id).has(APPROVE)).map(user => user.name))
 const counts = ref<InstanceType<typeof Stocktakes>>()
 const store = useCommerceStore()
 const route = useRoute()
@@ -186,7 +191,7 @@ watch([adjustAt, adjustMode], () => { adjustValue.value = adjustMode.value === '
 const adjustPreview = computed(() => Number.isSafeInteger(adjustValue.value)
   ? adjustValue.value + (adjustMode.value === 'delta' ? current.value : 0) : NaN)
 function saveAdjust() {
-  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value)) return
+  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value, undefined, adjustMode.value === 'set')) return
   toast.success('Stock adjusted')
   adjustDrawer.value = false
 }
@@ -287,7 +292,7 @@ function exportInventory() {
       </template>
     </MpPageHeader>
 
-    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" />
+    <Stocktakes ref="counts" :visible="view === 'stocktakes'" :locations="locationOptions" :actor="actor" :may-approve="mayApprove" :approvers="approvers" />
     <v-row v-if="view === 'list' || view === 'locations'" dense>
       <v-col v-for="kpi in kpis" :key="kpi.label" cols="6" md="3">
         <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
