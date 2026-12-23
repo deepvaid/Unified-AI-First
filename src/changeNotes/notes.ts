@@ -23,6 +23,21 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'segments-as-described',
+    date: '2026-12-23',
+    title: 'Da Vinci and Build with AI build the segment you describe',
+    body: 'Each condition keeps its own count, dates and amount, and anything they could not use is named. A segment saved from Da Vinci opens with its rules ready to edit. A segment with no rules, or with a range that can match nobody, can’t be saved.',
+    area: 'Contacts',
+    to: { name: 'Segments' },
+  },
+  {
+    id: 'davinci-revenue-dates',
+    date: '2026-12-23',
+    title: 'Da Vinci answers for the dates you ask about',
+    body: 'Ask for revenue last month, this quarter or in November and it answers for those dates. Ask for a guided tour by name and it offers it. Opening Da Vinci puts the cursor in its message box.',
+    area: 'Da Vinci AI',
+  },
+  {
     id: 'plans-open-what-was-paid-for',
     date: '2026-12-22',
     title: 'A cloud you buy opens at once, and Billing is your own',
