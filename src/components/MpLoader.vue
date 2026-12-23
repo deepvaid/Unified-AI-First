@@ -10,12 +10,16 @@ const props = withDefaults(defineProps<{
   label?: string
   /** 0–100 when progress is known: the dots fill round the ring. `lg` also shows the percentage. */
   value?: number
+  /** The page says it itself: the label is not a live region. For a button, or several loaders at once. */
+  silent?: boolean
 }>(), {
   size: 'md',
 })
 
+/** `done / total * 100` is NaN while the total is still 0: that is no value yet. */
+const known = computed(() => (Number.isFinite(props.value) ? props.value : undefined))
 const percent = computed(() =>
-  props.value === undefined ? undefined : Math.round(Math.min(100, Math.max(0, props.value))),
+  known.value === undefined ? undefined : Math.round(Math.min(100, Math.max(0, known.value))),
 )
 
 const labelId = useId()
@@ -26,7 +30,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 function draw() {
   ring?.destroy()
-  if (canvas.value) ring = new LoaderRing(canvas.value, { value: props.value, reducedMotion: reducedMotion.matches })
+  if (canvas.value) ring = new LoaderRing(canvas.value, { value: known.value, reducedMotion: reducedMotion.matches })
 }
 
 onMounted(() => {
@@ -38,7 +42,7 @@ onBeforeUnmount(() => {
   ring?.destroy()
 })
 
-watch(() => props.value, (value) => ring?.setValue(value))
+watch(known, (value) => ring?.setValue(value))
 
 const theme = useTheme()
 watch(() => theme.name.value, () => nextTick(() => ring?.refresh()))
@@ -58,7 +62,7 @@ watch(() => theme.name.value, () => nextTick(() => ring?.refresh()))
       <span v-if="percent !== undefined && size === 'lg'" class="mp-loader__percent" aria-hidden="true">{{ percent }}%</span>
     </div>
     <!-- Always text: a live region announces what it holds, not its aria-label. -->
-    <div :id="labelId" role="status" :class="label ? 'mp-loader__label' : 'd-sr-only'">{{ label || 'Loading' }}</div>
+    <div :id="labelId" :role="silent ? undefined : 'status'" :class="label ? 'mp-loader__label' : 'd-sr-only'">{{ label || 'Loading' }}</div>
   </div>
 </template>
 

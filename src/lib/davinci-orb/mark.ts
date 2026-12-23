@@ -75,7 +75,8 @@ function buildMist(): MistDot[] {
   }
   return dots
 }
-function getMist(): MistDot[] {
+/** The mist and shimmer dots, in the 512-space: loader.ts lights the same ones. */
+export function getMist(): MistDot[] {
   return mistGeom ?? (mistGeom = buildMist())
 }
 
@@ -98,7 +99,7 @@ function buildShimmer(): ShDot[] {
   }
   return arr
 }
-function getShimmer(): ShDot[] {
+export function getShimmer(): ShDot[] {
   return shimmerGeom ?? (shimmerGeom = buildShimmer())
 }
 

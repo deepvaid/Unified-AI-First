@@ -11,20 +11,22 @@ const meta = {
       description: {
         component: `
 ### Overview
-A wait, drawn as Da Vinci's ring of fine dots: the dots gather, breathe and turn slowly while a lit
-arc travels round them. Give it a \`value\` and the dots fill round the ring instead. It runs on the
+A wait, drawn as Da Vinci's mark, dot for dot: the mist gathers, breathes and turns slowly while a
+lit arc with a soft glow travels round it (\`sm\` has fewer, larger dots). Give it a \`value\` and the dots fill round the ring instead. It runs on the
 same single animation loop as Da Vinci's mark, and is one still picture when the visitor asks for
-reduced motion.
+reduced motion: the whole ring evenly half lit, or filled to the \`value\`.
 
 ### Usage
 \`\`\`html
 <MpLoader size="lg" label="Loading orders" />
 <MpLoader size="lg" label="Importing contacts" :value="42" />
-<v-btn :loading="saving">Save<template #loader><MpLoader size="sm" /></template></v-btn>
+<v-btn :loading="saving">Save<template #loader><MpLoader size="sm" silent /></template></v-btn>
 \`\`\`
 
 The label is shown under the ring and announced (\`role="status"\`; without one, a hidden "Loading"
-is); with a value the ring is also a \`progressbar\`, named by that label. The ring stops being drawn
+is). It goes with the wait, so the page announces the end: keep one \`role="status"\` there from the start,
+change its text ("Loading orders", then "Orders loaded") and set \`silent\` on the loader. A button's loader
+is \`silent\` too, since \`v-btn\` says it is busy. With a value the ring is also a \`progressbar\`, named by that label. The ring stops being drawn
 while it is out of sight. The dust takes the text colour around it and the arc the accent. In a button both take
 the button's own ink; on another filled surface set \`--mp-loader-arc: currentColor\`.
 
@@ -42,6 +44,7 @@ progress, and how it hands over to the content.
       description: 'Ring size on `component.loader.size`: sm 32 / md 80 / lg 160.',
     },
     label: { control: 'text', description: 'What is being waited for. Shown under the ring and announced.' },
+    silent: { control: 'boolean', description: 'The label is not announced: the page or the button says it.' },
     value: { control: { type: 'range', min: 0, max: 100 }, description: '0–100 when progress is known.' },
   },
 } satisfies Meta<typeof MpLoader>
@@ -79,8 +82,8 @@ export const InAButton: Story = {
     components: { MpLoader },
     template: `
       <div class="d-flex flex-wrap ga-3">
-        <v-btn color="primary" variant="flat" class="text-none" loading>Save changes<template #loader><MpLoader size="sm" /></template></v-btn>
-        <v-btn variant="outlined" class="text-none" loading>Save as draft<template #loader><MpLoader size="sm" /></template></v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" loading>Save changes<template #loader><MpLoader size="sm" silent /></template></v-btn>
+        <v-btn variant="outlined" class="text-none" loading>Save as draft<template #loader><MpLoader size="sm" silent /></template></v-btn>
       </div>
     `,
   }),

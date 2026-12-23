@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
@@ -28,6 +28,7 @@ const records = makeRecords(6)
 const WAIT = 3800
 const loading = ref(true)
 const progress = ref(0)
+const replayButton = ref<ComponentPublicInstance | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 /** Uneven on purpose: a real import does not move in equal steps. */
@@ -38,6 +39,17 @@ function advance() {
 
 function finish() {
   loading.value = false
+}
+
+/** The keyboard still reaches a button that is saving; the wait it started goes on. */
+function save() {
+  if (!loading.value) replay()
+}
+
+/** Import again goes with the content it stands in, so the focus moves to Replay. */
+function importAgain() {
+  replayButton.value?.$el.focus()
+  replay()
 }
 
 function replay() {
@@ -51,6 +63,15 @@ watch(place, replay, { immediate: true })
 onBeforeUnmount(() => clearTimeout(timer))
 
 const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
+
+/* One live region for the page, there from the start, so the end of a wait is announced as well as its beginning. */
+const announced: Record<string, [string, string]> = {
+  page: ['Loading records', 'Records loaded'],
+  card: ['Loading recent records', 'Recent records loaded'],
+  button: ['Saving', 'Saved'],
+  progress: ['Importing records', 'Records imported'],
+}
+const announcement = computed(() => announced[place.value]![loading.value ? 0 : 1])
 </script>
 
 <template>
@@ -61,17 +82,18 @@ const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
       subtitle="Da Vinci’s ring of dots while something is on its way, and how it hands over to the content"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" prepend-icon="rotate-ccw" class="text-none" @click="replay">Replay</v-btn>
+        <v-btn ref="replayButton" color="primary" variant="flat" prepend-icon="rotate-ccw" class="text-none" @click="replay">Replay</v-btn>
       </template>
       <template #tabs>
         <MpFilterTabs v-model="place" :tabs="tabs" aria-label="Choose where the loader shows" />
       </template>
     </MpPageHeader>
+    <div role="status" class="d-sr-only">{{ announcement }}</div>
 
     <!-- Whole page: lg, named, centred where the content will be -->
     <v-card v-if="place === 'page'" variant="flat" border rounded="lg" class="tpl-handover tpl-handover--page flex-grow-1">
       <Transition name="tpl-handover">
-        <div v-if="loading" key="wait" class="tpl-handover__centred"><MpLoader size="lg" label="Loading records" /></div>
+        <div v-if="loading" key="wait" class="tpl-handover__centred"><MpLoader silent size="lg" label="Loading records" /></div>
         <div v-else key="content" class="tpl-handover__content mp-card-inset">
           <MpSectionHeader title="Records" :heading-level="2" />
           <MpListRow
@@ -87,17 +109,18 @@ const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
       </Transition>
     </v-card>
 
-    <!-- In a card: md. The cards beside it are already here, and nothing moves when it arrives -->
+    <!-- In a card: md. The cards beside it are already here, and nothing moves when it arrives.
+         On a narrow screen it comes first, where it can be seen -->
     <v-row v-else-if="place === 'card'" class="flex-grow-0">
       <v-col cols="12" md="4"><MpKpiCard label="Figure A" value="Value 01" icon="chart-line" /></v-col>
       <v-col cols="12" md="4"><MpKpiCard label="Figure B" value="Value 02" icon="chart-line" /></v-col>
       <v-col cols="12" md="4"><MpKpiCard label="Figure C" value="Value 03" icon="chart-line" /></v-col>
-      <v-col cols="12">
+      <v-col cols="12" order="first" order-md="last">
         <v-card variant="flat" border rounded="lg" class="mp-card-inset">
           <MpSectionHeader title="Recent records" :heading-level="2" />
           <div class="tpl-handover tpl-handover--card">
             <Transition name="tpl-handover">
-              <div v-if="loading" key="wait" class="tpl-handover__centred"><MpLoader label="Loading recent records" /></div>
+              <div v-if="loading" key="wait" class="tpl-handover__centred"><MpLoader silent label="Loading recent records" /></div>
               <div v-else key="content" class="tpl-handover__content">
                 <MpListRow
                   v-for="record in records.slice(0, 4)"
@@ -117,16 +140,16 @@ const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
     <v-card v-else-if="place === 'button'" variant="flat" border rounded="lg" class="mp-card-inset">
       <MpSectionHeader title="Saving" :heading-level="2" />
       <div class="d-flex flex-wrap align-center gap-3">
-        <v-btn color="primary" variant="flat" class="text-none" :loading="loading" @click="replay">
+        <v-btn color="primary" variant="flat" class="text-none" :loading="loading" @click="save">
           Save changes
-          <template #loader><MpLoader size="sm" /></template>
+          <template #loader><MpLoader silent size="sm" /></template>
         </v-btn>
-        <v-btn variant="outlined" class="text-none" :loading="loading" @click="replay">
+        <v-btn variant="outlined" class="text-none" :loading="loading" @click="save">
           Save as draft
-          <template #loader><MpLoader size="sm" /></template>
+          <template #loader><MpLoader silent size="sm" /></template>
         </v-btn>
         <div class="tpl-inline-wait">
-          <MpLoader v-if="loading" size="sm" />
+          <MpLoader v-if="loading" silent size="sm" />
           <v-icon v-else color="success" :size="20">circle-check</v-icon>
           <span class="text-body-2 text-medium-emphasis">{{ buttonStatus }}</span>
         </div>
@@ -137,7 +160,7 @@ const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
     <v-card v-else variant="flat" border rounded="lg" class="tpl-handover tpl-handover--page flex-grow-1">
       <Transition name="tpl-handover">
         <div v-if="loading" key="wait" class="tpl-handover__centred">
-          <MpLoader size="lg" label="Importing records" :value="progress" />
+          <MpLoader silent size="lg" label="Importing records" :value="progress" />
         </div>
         <div v-else key="content" class="tpl-handover__centred">
           <MpEmptyState
@@ -147,7 +170,7 @@ const buttonStatus = computed(() => (loading.value ? 'Saving…' : 'Saved'))
             description="Every record is in its list and ready to use."
             action-label="Import again"
             action-icon="rotate-ccw"
-            @action="replay"
+            @action="importAgain"
           />
         </div>
       </Transition>

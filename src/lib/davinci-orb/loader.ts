@@ -1,11 +1,12 @@
-// The loader's ring: Da Vinci's mark (mark.ts) put to work. The same uneven band of fine dots and the
-// same slow turn, with a lit arc travelling round it. The dots gather into the ring when it appears,
-// breathe while it waits, and with a value the ring fills with lit dots from the top.
+// The loader's ring: Da Vinci's mark (mark.ts) put to work. The mark's own mist and shimmer, dot for
+// dot, with a lit arc travelling round it and a soft glow under the arc's head. The dots gather into
+// the ring when it appears, breathe while it waits, and with a value the ring fills with lit dots
+// from the top. At `sm` the mist would vanish, so a small ring has fewer, larger dots of its own.
 //
 // Two inks, both read from CSS: the dust is the text colour around the loader, the arc is the
-// canvas's own `color`. A few hundred small arcs a frame, on the mark's one shared ticker.
+// canvas's own `color`. All on the mark's one shared ticker.
 
-import { rng, startTicking, stopTicking, type Ticking } from './mark'
+import { getMist, getShimmer, rng, startTicking, stopTicking, type Ticking } from './mark'
 
 const TAU = Math.PI * 2
 const TOP = -Math.PI / 2
@@ -14,6 +15,9 @@ const TURN = 26000 // ms for the dust to turn once, the other way (the mark turn
 const BREATH = 3800 // ms
 const GATHER = 750 // ms for the dots to come together
 const TAIL = 0.62 // share of the ring the arc's tail covers
+const FINE_FROM = 56 // px: from here up the ring is the mark's own dots
+const REACH = 256 // the mark's half-size, in its own space
+const RIM = 0.67 // where the mark's band ends and its dust begins, as a share of the radius
 
 interface Dot {
   /** Angle, and distance from the centre as a share of the radius. */
@@ -25,34 +29,33 @@ interface Dot {
   from: number
   /** Dust outside the band: it turns with the ring but the arc does not light it fully. */
   dust: boolean
+  /** A shimmer dot: seconds of one twinkle, and where in it the dot starts. */
+  twinkle?: { dur: number; phase: number }
 }
 
-/** More dots for a larger ring, so 32px reads as a ring and 160px stays fine. */
-function buildDots(px: number): Dot[] {
+function markDots(): Dot[] {
+  const place = (x: number, y: number, i: number) => {
+    const r = Math.hypot(x - REACH, y - REACH) / REACH
+    return { a: Math.atan2(y - REACH, x - REACH), r, from: 0.1 + rng(i * 5 + 13) * 0.35, dust: r > RIM }
+  }
+  return [
+    ...getMist().map((d, i) => ({ ...place(d.x, d.y, i), o: d.o })),
+    ...getShimmer().map((d, i) => ({ ...place(d.x, d.y, i), o: 0.6 * (0.12 + 0.88 * d.rr), twinkle: d })),
+  ]
+}
+
+function smallDots(px: number): Dot[] {
   const band = Math.round(14 + px * 1.9)
-  const dust = px < 56 ? 0 : Math.round(px * 0.9)
-  const dots: Dot[] = []
-  for (let i = 0; i < band; i++) {
+  return Array.from({ length: band }, (_, i) => {
     const t = rng(i * 5 + 11)
-    dots.push({
+    return {
       a: (i / band) * TAU + (rng(i * 5 + 10) - 0.5) * 0.1,
       r: 0.62 + t * 0.2,
       o: (0.2 + rng(i * 5 + 12) * 0.3) * (0.45 + 0.55 * t),
       from: 0.15 + rng(i * 5 + 13) * 0.35,
       dust: false,
-    })
-  }
-  for (let i = 0; i < dust; i++) {
-    const t = rng(i * 7 + 51)
-    dots.push({
-      a: (i / dust) * TAU + (rng(i * 5 + 100) - 0.5) * 0.5,
-      r: 0.83 + t * 0.14,
-      o: (0.1 + rng(i * 3 + 20) * 0.16) * (1 - t * 0.6),
-      from: 0.1 + rng(i * 5 + 14) * 0.2,
-      dust: true,
-    })
-  }
-  return dots
+    }
+  })
 }
 
 export interface LoaderRingOptions {
@@ -127,7 +130,7 @@ export class LoaderRing implements Ticking {
     this.px = px
     this.dpr = dpr
     this.canvas.width = this.canvas.height = Math.round(px * dpr)
-    this.dots = buildDots(px)
+    this.dots = px < FINE_FROM ? smallDots(px) : markDots()
   }
 
   render(dt: number): void {
@@ -144,11 +147,14 @@ export class LoaderRing implements Ticking {
     const gathered = still ? 1 : 1 - Math.pow(1 - Math.min(1, elapsed / GATHER), 3)
     const breath = still ? 1 : 1 + 0.022 * Math.sin((TAU * elapsed) / BREATH)
     const turn = still ? 0 : (-TAU * elapsed) / TURN
-    const head = still ? 0.12 : elapsed / LAP
-    const dotR = 0.74 + px * 0.0022
+    const head = elapsed / LAP
+    const fine = px >= FINE_FROM
+    const dotR = fine ? 0.42 + px * 0.0014 : 0.74 + px * 0.0022
+    const grows = fine ? 0.25 : 0.75
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
     ctx.clearRect(0, 0, px, px)
+    if (fine && !still) this.glow(ctx, this.value === undefined ? head : this.shown, gathered)
 
     for (const dot of this.dots) {
       const angle = dot.a + turn
@@ -158,7 +164,8 @@ export class LoaderRing implements Ticking {
       const behind = (((head - at) % 1) + 1) % 1
       const tail = behind < TAIL ? Math.pow(1 - behind / TAIL, 1.7) : 0
       const nose = behind > 0.96 ? (behind - 0.96) / 0.04 : 0
-      let lit = Math.max(tail, nose)
+      // Still with no value, the whole ring is evenly half lit: an arc would read as progress.
+      let lit = still ? 0.45 : Math.max(tail, nose)
 
       if (this.value !== undefined) {
         const filled = Math.min(1, Math.max(0, (this.shown - at) * 40 + (this.shown >= 0.995 ? 1 : 0)))
@@ -173,20 +180,40 @@ export class LoaderRing implements Ticking {
       const x = radius + Math.cos(angle) * r
       const y = radius + Math.sin(angle) * r
 
-      ctx.globalAlpha = dot.o * gathered * (1 - lit)
+      const { twinkle } = dot
+      const o = twinkle && !still
+        ? dot.o * (0.6 + 0.4 * Math.sin(TAU * (elapsed / 1000 / twinkle.dur + twinkle.phase)))
+        : dot.o
+
+      ctx.globalAlpha = o * gathered * (1 - lit)
       ctx.fillStyle = this.dustInk
       ctx.beginPath()
       ctx.arc(x, y, dotR, 0, TAU)
       ctx.fill()
       if (lit > 0.02) {
-        ctx.globalAlpha = Math.min(1, lit * (0.7 + dot.o)) * gathered
+        ctx.globalAlpha = Math.min(1, lit * (0.7 + o)) * gathered
         ctx.fillStyle = this.arcInk
         ctx.beginPath()
-        ctx.arc(x, y, dotR * (1 + lit * 0.75), 0, TAU)
+        ctx.arc(x, y, dotR * (1 + lit * grows), 0, TAU)
         ctx.fill()
       }
     }
     ctx.globalAlpha = 1
+  }
+
+  /** The accent's soft light under the arc's head, or under the edge of the filled part. */
+  private glow(ctx: CanvasRenderingContext2D, at: number, gathered: number): void {
+    const radius = this.px / 2
+    const strength = this.value === undefined ? 1 : Math.min(1, this.shown * 10, (1 - this.shown) * 10)
+    const x = radius + Math.cos(TOP + at * TAU) * radius * 0.6
+    const y = radius + Math.sin(TOP + at * TAU) * radius * 0.6
+    const light = ctx.createRadialGradient(x, y, 0, x, y, radius * 0.4)
+    for (const [stop, share] of [[0, 14], [0.35, 8], [0.7, 2], [1, 0]] as const) {
+      light.addColorStop(stop, `color-mix(in srgb, ${this.arcInk} ${share}%, transparent)`)
+    }
+    ctx.globalAlpha = gathered * Math.max(0, strength)
+    ctx.fillStyle = light
+    ctx.fillRect(0, 0, this.px, this.px)
   }
 
   destroy(): void {
