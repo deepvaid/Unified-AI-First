@@ -163,13 +163,14 @@ function confirmRefund() {
              chrome, not a form field — placeholder + aria-label, no details row. -->
         <div v-if="orders.length" class="top__toolbar">
           <v-text-field
-            v-model="search"
+            :model-value="search"
             placeholder="Search orders or products"
             aria-label="Search this customer's orders"
             prepend-inner-icon="search"
             density="compact"
             hide-details
             clearable
+            @update:model-value="value => { search = value ?? '' }"
           ></v-text-field>
         </div>
 

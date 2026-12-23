@@ -341,6 +341,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                 <dt>Country</dt>
                 <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).country }}</dd>
               </div>
+              <!-- The signature choice and delivery instructions the shopper gave at checkout. -->
+              <div v-if="kind === 'shipping' && order.notes">
+                <dt>Notes</dt>
+                <dd class="text-pre-line">{{ order.notes }}</dd>
+              </div>
             </dl>
           </v-card>
         </div>

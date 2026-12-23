@@ -11,6 +11,13 @@ import { escapeHtml } from '../utils/escapeHtml.ts'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+export const TICKET_STATUSES = ['New', 'Open', 'Pending', 'On Hold', 'Closed'] as const
+export type TicketStatus = (typeof TICKET_STATUSES)[number]
+export const TICKET_PRIORITIES = ['Low', 'Medium', 'High'] as const
+export type TicketPriority = (typeof TICKET_PRIORITIES)[number]
+export const TICKET_CHANNELS = ['Email', 'Webstore', 'Inbound Call', 'Walk In'] as const
+export type TicketChannel = (typeof TICKET_CHANNELS)[number]
+
 /** Where a ticket lives. Spam is system-detected; agents never move a ticket into it. */
 export type TicketFolder = 'inbox' | 'spam' | 'trash'
 
@@ -167,6 +174,8 @@ export function formatSla(minutes: number | null): string {
 }
 
 // ── Support emails & replying ────────────────────────────────────────────────
+
+export const isEmailAddress = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
 
 export function verifiedEmails(emails: readonly SupportEmail[]): SupportEmail[] {
   return emails.filter(e => e.status === 'Verified')

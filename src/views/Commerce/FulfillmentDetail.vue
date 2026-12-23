@@ -249,6 +249,14 @@ async function copyTracking(): Promise<void> {
               <dt>Shipping charged</dt>
               <dd class="fd-num">{{ money(order.shipping) }}</dd>
             </div>
+            <div v-if="order.poNumber">
+              <dt>PO number</dt>
+              <dd>{{ order.poNumber }}</dd>
+            </div>
+            <div v-if="order.notes">
+              <dt>Notes</dt>
+              <dd class="text-pre-line">{{ order.notes }}</dd>
+            </div>
           </dl>
 
           <template v-if="item.parcel">
