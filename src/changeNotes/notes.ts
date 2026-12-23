@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'till-refunds-ask',
+    date: '2026-12-23',
+    title: 'The register asks what to refund',
+    body: 'A refund at the till asks which items or what amount, whether they go back to stock, and says where the money goes. Stock and loyalty points follow, and the order page agrees.',
+    area: 'Commerce',
+  },
+  {
+    id: 'till-follows-settings',
+    date: '2026-12-23',
+    title: 'Retail settings reach the register',
+    body: 'Tap to Pay, card surcharge, tips, cash rounding and the receipt switches now work at the till and are kept. A deactivated register sells nothing, the screen is readable in dark mode, and the payment sheet can be used from the keyboard. Lock, Save as draft, Ship all items and Add note are gone: nothing was behind them.',
+    area: 'Commerce',
+  },
+  {
     id: 'web-orders-lower-stock',
     date: '2026-12-22',
     title: 'A web order lowers stock',

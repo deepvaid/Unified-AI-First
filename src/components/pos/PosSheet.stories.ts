@@ -34,7 +34,8 @@ still tap, and the body never drags, so its lists and forms scroll.
 ### A11y
 - **Provides:** \`role="dialog"\`, \`aria-modal\`, named by its title; closes on the scrim, the close
   button (32px mark, 44px hit area) and Escape; moves focus in on open (unless a field inside took it),
-  keeps Tab inside and returns focus to the trigger on close (\`useFocusTrap\`, as \`MpDialog\`); motion
+  keeps Tab inside and returns focus to the trigger on close (\`useFocusTrap\`, as \`MpDialog\`); takes the
+  focus back when a view swaps inside it and the focused button goes; motion
   drops to near-zero under \`prefers-reduced-motion\`.
 - **Consumer must:** give the close button a specific \`close-label\` ("Close line actions").
         `,

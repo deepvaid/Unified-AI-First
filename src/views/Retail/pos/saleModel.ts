@@ -138,6 +138,21 @@ export function lineBreakdown(line: SaleLine, promos: PosPromotion[]): LineBreak
   return { gross: dollars(c.gross), notes, final: dollars(c.final) }
 }
 
+/** What is wrong with a discount as typed, or '' when it can be applied. `most` is what there is to take it off. */
+export function discountProblem(kind: LineDiscount['kind'], typed: string, most: number, money: (amount: number) => string): string {
+  const n = parseFloat(typed)
+  if (!Number.isFinite(n) || n <= 0) return kind === 'percent' ? 'Enter a percentage above 0' : 'Enter an amount above $0.00'
+  if (kind === 'percent') return n > 100 ? 'A discount can’t be more than 100%' : ''
+  return cents(n) > cents(most) ? `A discount can’t be more than ${money(most)}` : ''
+}
+
+/** What is wrong with a price as typed, or ''. A price of 0 is a gift; a price below it is a slip. */
+export function priceProblem(typed: string): string {
+  const n = parseFloat(typed)
+  if (!Number.isFinite(n)) return 'Enter a price'
+  return n < 0 ? 'A price can’t be below $0.00' : ''
+}
+
 /* ── Coupons ───────────────────────────────────────────────────── */
 
 /** The subset of the commerce store's Promotion a coupon check reads. */
