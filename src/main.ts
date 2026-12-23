@@ -5,6 +5,7 @@ import router from './router'
 import './styles/app-styles'
 import { initAppTheme } from './composables/useAppTheme'
 import { useToast } from './composables/useToast'
+import { writeStored } from './utils/browserStorage'
 
 const app = createApp(App)
 
@@ -47,15 +48,11 @@ function recoverFromChunkFailure() {
     last = null
   }
   const recentlyReloaded = !!last && last.href === href && Date.now() - last.at < CHUNK_RELOAD_WINDOW_MS
-  if (recentlyReloaded) {
+  // Reload only when the browser can remember that it did: with storage blocked it would never end.
+  if (recentlyReloaded || !writeStored(CHUNK_RELOAD_KEY, JSON.stringify({ href, at: Date.now() }), 'sessionStorage')) {
     // Already tried once for this URL — the file is genuinely missing. Say so instead of looping.
     useToast().error('This page couldn’t load. Refresh to try again, or go back.', { title: 'Something went wrong' })
     return
-  }
-  try {
-    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, JSON.stringify({ href, at: Date.now() }))
-  } catch {
-    /* private mode: fall through to a single reload anyway */
   }
   window.location.reload()
 }
