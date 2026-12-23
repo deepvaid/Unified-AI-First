@@ -27,12 +27,13 @@ import MpManageFoldersDrawer from '../components/MpManageFoldersDrawer.vue'
 import MpMoveToFolderDialog from '../components/MpMoveToFolderDialog.vue'
 import MpConfirmDialog from '../components/MpConfirmDialog.vue'
 import { useFoldersStore } from '@/stores/useFolders'
-import { overlayDocs } from '@/stories/decorators'
+import { isolateStorage, overlayDocs } from '@/stories/decorators'
 import { bulkActions, liquidskyDocs } from '@/stories/storyTemplate'
 
 const meta: Meta = {
   title: 'Patterns/Data Table',
   tags: ['autodocs', 'liquidsky'],
+  decorators: [isolateStorage],
   parameters: {
     docs: {
       description: {

@@ -16,6 +16,7 @@
 
 import { fromDecimal, money, toDecimal } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
+import { addressProblems, countryName } from '../storefront/addressRules.ts'
 import { MAX_QTY } from '../storefront/cart.ts'
 import { lowestPrice, totalStock } from '../storefront/catalog.ts'
 import type { CatalogProduct, StockVariant } from '../storefront/catalog.ts'
@@ -545,13 +546,13 @@ export function setQty(contract: SubscriptionContract, qty: number, today: strin
   return withEvent(contract, { qty }, { date: today, actor, text: `Quantity changed from ${contract.qty} to ${qty}` })
 }
 
-/** Where deliveries go from now on. Street, city, postal code and country are needed; an unchanged address changes nothing. */
+/** Where deliveries go from now on: an address the checkout would take. An unchanged one changes nothing. */
 export function setAddress(contract: SubscriptionContract, address: ContractAddress, today: string, actor: ContractActor): SubscriptionContract {
   if (contract.status !== 'Active') return contract
   const clean: ContractAddress = {
-    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
+    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: countryName(address.country),
   }
-  if (!clean.line1 || !clean.city || !clean.postalCode || !clean.country) return contract
+  if (!clean.country || Object.keys(addressProblems(clean)).length) return contract
   if (JSON.stringify(clean) === JSON.stringify(contract.customer.address ?? null)) return contract
   return withEvent(contract, { customer: { ...contract.customer, address: clean } }, {
     date: today, actor, text: `Delivery address changed to ${clean.line1}, ${clean.city}`,

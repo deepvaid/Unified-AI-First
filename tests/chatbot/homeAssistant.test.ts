@@ -10,6 +10,7 @@ import { LUMOS_BLUEPRINT } from '../../src/storefront/demoStores/lumos.ts'
 import { productHandle } from '../../src/storefront/handles.ts'
 import { variantAvailable } from '../../src/storefront/variants.ts'
 import { vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
+import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 
 // The home profile (a furniture and home store), tested on a small catalogue of its
 // own, shaped like the Lumos (demo) seed: each product's `detail.specs` rows with the
@@ -97,9 +98,10 @@ const ENTRIES = [
 ]
 
 const ANA = 'ana.reyes@example.com'
+const PACKING = shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null })
 const order = (over: Partial<AssistantOrder> = {}): AssistantOrder => ({
-  id: 900015, number: '#20015', email: ANA, date: '2026-11-20', status: 'Processing', fulfillment: 'Not Ready',
-  tracking: null, items: [{ name: 'Arlo 3-Seat Sofa', qty: 1 }], total: '$1,299.00', ...over,
+  id: 900015, number: '#20015', email: ANA, date: '2026-11-20', status: PACKING,
+  items: [{ name: 'Arlo 3-Seat Sofa', qty: 1 }], total: '$1,299.00', ...over,
 })
 
 const ctx = (over: Partial<AssistantContext> = {}): AssistantContext => ({

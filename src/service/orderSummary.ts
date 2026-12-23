@@ -2,17 +2,19 @@
  * What a support agent reads about an order from a ticket — shared by the ticket's
  * Orders panel and its tests. What they may do to it is in src/commerce/orderRules.ts.
  *
- * Pure: type-only imports, so `node --test` runs it (`npm run test:service`).
+ * Pure: no Vue, no Pinia, no `@/` imports, so `node --test` runs it (`npm run test:service`).
  */
+import { orderTotal, totalRows } from '../commerce/registerSales.ts'
 import type { Order, OrderLineItem } from '../stores/useCommerce.ts'
+import { formatMoneyParts } from '../utils/formatMoneyParts.ts'
 
 export type OrderFacts = Pick<
   Order,
-  'orderNumber' | 'date' | 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'shipping' | 'total' | 'courier' | 'trackingNumber' | 'lineItems'
+  'orderNumber' | 'date' | 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'subtotal' | 'shipping' | 'total' | 'currency' | 'courier' | 'trackingNumber' | 'lineItems' | 'pos'
 >
 
-export const money = (value: string | number) =>
-  Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+/** An amount in the order's own currency: "$12.50", "A$12.50". */
+export const money = (value: string | number, currency = 'USD') => formatMoneyParts(Number(value), currency).formatted
 
 /** Order dates are local day keys (YYYY-MM-DD); read them as local midnight, not UTC. */
 export function formatOrderDate(dayKey: string): string {
@@ -43,22 +45,26 @@ export function productsLabel(order: Pick<Order, 'lineItems'>): string {
  * composer isn't rich text yet). Written for the customer, not for the agent.
  */
 export function orderSummaryText(order: OrderFacts): string {
-  const total = Number(order.total)
-  const shipping = Number(order.shipping)
-  // What the total holds beyond the lines and shipping: tax at a register, or a discount on the whole order.
-  // A voided or refunded sale's total is zero or negative and says nothing about either.
-  const rest = total > 0 && order.lineItems.length ? Math.round((total - shipping - order.lineItems.reduce((sum, item) => sum + lineTotal(item), 0)) * 100) / 100 : 0
+  const inOrder = (amount: number) => money(amount, order.currency)
   const lines = [
     `Order ${order.orderNumber} — placed ${formatOrderDate(order.date)}`,
     // What each line cost the customer, after its discount, so the lines add up to the total.
     ...order.lineItems.map(item =>
-      `• ${item.product} × ${item.qty} — ${money(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
-    ...(shipping > 0 ? [`Shipping ${money(shipping)}`] : []),
-    ...(rest < 0 ? [`Discount −${money(-rest)}`] : []),
-    ...(rest > 0 ? [`Tax ${money(rest)}`] : []),
-    // A refunded register sale carries its total as a minus.
-    `Total ${money(Math.abs(Number(order.total)))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
+      `• ${item.product} × ${item.qty} — ${inOrder(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
+    ...besideLines(order).map(({ label, amount }) => `${label} ${amount < 0 ? '−' : ''}${inOrder(Math.abs(amount))}`),
+    `Total ${inOrder(orderTotal(order))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
   ]
   if (order.trackingNumber) lines.push(`Tracking: ${[order.courier, order.trackingNumber].filter(Boolean).join(' ')}`)
   return lines.join('\n')
+}
+
+/** What the total holds beyond the lines: shipping and a discount on the whole order; tax, a card surcharge or cash rounding at a register. */
+function besideLines(order: OrderFacts): { label: string; amount: number }[] {
+  // The first rows of a register sale are its goods and their discounts, which its lines have already.
+  if (order.pos) return totalRows(order).slice(1 + order.pos.totals.discounts.length)
+  const total = Number(order.total)
+  const shipping = Number(order.shipping)
+  // A total of zero says nothing about a discount.
+  const off = total > 0 && order.lineItems.length ? Math.round((total - shipping - order.lineItems.reduce((sum, item) => sum + lineTotal(item), 0)) * 100) / 100 : 0
+  return [{ label: 'Shipping', amount: shipping }, { label: 'Discount', amount: Math.min(0, off) }].filter((row) => row.amount !== 0)
 }

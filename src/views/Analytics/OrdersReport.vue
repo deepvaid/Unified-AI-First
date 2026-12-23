@@ -13,7 +13,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,15 +71,18 @@ function orderLink(order: Order) {
   return { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.id) } }
 }
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('sales-by-order', filteredOrders.value, [
+  downloadCsv('sales-by-order', shownRows.value, [
     { title: 'Order Number', value: 'orderNumber' },
     { title: 'Customer', value: (o) => o.customer.name },
     { title: 'Total', value: 'total' },
     { title: 'Status', value: (o) => o.status ?? '' },
     { title: 'Date', value: 'date' },
   ])
-  toast.success(`Exported ${filteredOrders.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -102,7 +105,7 @@ function exportCsv() {
         v-model:search="search"
         title="Order Analytics"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredOrders, visibleHeaders, search)"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

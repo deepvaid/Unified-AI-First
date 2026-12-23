@@ -27,6 +27,7 @@
 
 import type { AssistantProfileId, SizeChart } from '../storefront/demoStores/types.ts'
 import type { Fitment, Vehicle } from '../storefront/fitment.ts'
+import type { ShopperOrderStatus } from '../storefront/orderStatus.ts'
 import type { SupplementFacts } from '../storefront/productContent.ts'
 import { optionValuesOf, variantAvailable, variantUnits } from '../storefront/variants.ts'
 import { dayLabel } from '../subscriptions/contracts.ts'
@@ -219,9 +220,8 @@ export interface AssistantOrder {
   email: string
   /** "YYYY-MM-DD" */
   date: string
-  status: string
-  fulfillment: string
-  tracking: string | null
+  /** Where it stands, as the shopper's account page says it. */
+  status: ShopperOrderStatus
   items: Array<{ name: string; qty: number }>
   /** As the store writes it: "585,90 kr". */
   total: string
@@ -430,18 +430,21 @@ function orderNumberIn(message: string): string | null {
 function orderLine(order: AssistantOrder, day: (date: string) => string): string {
   const items = order.items.map((item) => (item.qty > 1 ? `${item.qty} × ${item.name}` : item.name)).join(', ')
   const placed = `Order ${order.number}, placed ${day(order.date)}: ${items}, ${order.total}.`
-  if (/cancel/i.test(order.status)) return `${placed} It was cancelled, so nothing will be sent.`
-  if (/refund/i.test(order.status)) return `${placed} It has been refunded.`
-  if (/shipped/i.test(order.fulfillment)) return `${placed} It has shipped${order.tracking ? `, tracking number ${order.tracking}` : ''}.`
-  return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.`
+  const { key, message, tracking } = order.status
+  if (key === 'cancelled') return `${placed} It was cancelled, so nothing will be sent.`
+  if (key === 'refunded') return `${placed} It has been refunded.`
+  if (key === 'shipped') return `${placed} It has shipped${tracking ? `, tracking number ${tracking.number}` : ''}.`
+  if (key === 'preparing') return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.`
+  return `${placed} ${message}`
 }
 
 /** Whether an order can still be cancelled, by where it stands, and how to ask. The chat cancels nothing itself. */
 function cancelReply(order: AssistantOrder, ctx: AssistantContext): AssistantReply {
   const says = (text: string, link = true): AssistantReply => ({ kind: 'text', topic: 'Order cancellation', text: `Order ${order.number} ${text}`, ...(link ? { link: contactFor(ctx) } : {}) })
-  if (/cancel/i.test(order.status)) return says('is already cancelled, so nothing will be sent.', false)
-  if (/refund/i.test(order.status)) return says('has already been refunded, so there is nothing to cancel.', false)
-  if (/shipped/i.test(order.fulfillment)) return says('has already shipped, so it can’t be cancelled. Write to us if you no longer want it.')
+  const { key } = order.status
+  if (key === 'cancelled') return says('is already cancelled, so nothing will be sent.', false)
+  if (key === 'refunded') return says('has already been refunded, so there is nothing to cancel.', false)
+  if (key === 'shipped' || key === 'delivered') return says(`has already ${key === 'shipped' ? 'shipped' : 'been delivered'}, so it can’t be cancelled. Write to us if you no longer want it.`)
   return says('has not shipped yet, so it can still be cancelled. I can’t cancel it in this chat, so write to us with the order number to ask for it.')
 }
 
@@ -463,7 +466,7 @@ function answerOrder(question: string, email: string, ctx: AssistantContext): As
   const more = !number && mine.length > 1 ? ` You have ${mine.length} orders with us; this is the latest.` : ''
   const shown: AssistantReply = { kind: 'order', text: `${orderLine(order, ctx.formatDay ?? dayLabel)}${more}`, order }
   // A cancelled or refunded order's line already says so.
-  return CANCEL.test(question.toLowerCase()) && !/cancel|refund/i.test(order.status) ? [shown, cancelReply(order, ctx)] : [shown]
+  return CANCEL.test(question.toLowerCase()) && !['cancelled', 'refunded'].includes(order.status.key) ? [shown, cancelReply(order, ctx)] : [shown]
 }
 
 const SUBSCRIPTION_ORDER: Record<ContractStatus, number> = { 'Payment failed': 0, Active: 1, Paused: 2, Cancelled: 3 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
+import { useAccountsStore } from '@/stores/useAccounts'
 import type { Folder } from '@/stores/useFolders'
 
 const model = defineModel<string | null>({ default: null })
@@ -26,6 +27,15 @@ const selectedName = computed(() => {
   if (!model.value) return props.label
   return props.folders.find(f => f.id === model.value)?.name ?? props.label
 })
+
+// The chosen folder can go while the list is open (deleted in another tab, or an old address names it).
+// The button reads "All folders" then, so the list must show all of them. Not while the account is being
+// switched: the page is made again for the new one, and changing its address here would call the switch off.
+const accounts = useAccountsStore()
+const madeIn = accounts.activeId
+watch(() => !!model.value && !props.folders.some(f => f.id === model.value), (gone) => {
+  if (gone && accounts.activeId === madeIn) model.value = null
+}, { immediate: true })
 </script>
 
 <template>

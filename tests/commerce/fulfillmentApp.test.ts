@@ -29,6 +29,7 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useAccountsStore } = await import('@/stores/useAccounts')
 const { shopperOrderStatus } = await import('@/storefront/orderStatus')
+const { hasLeft } = await import('@/commerce/orderRules')
 
 const KEY = 'mp.commerce.fulfillments.v1'
 /** Lets the store's watcher save to the browser. */
@@ -102,6 +103,14 @@ test('a store order gets a fulfillment, and each step shows on the order', async
 
   await settle()
   assert.equal(saved()[`${useAccountsStore().activeId}:20001`]!.status, 'Delivered')
+})
+
+test('the queue counts the units to pack, as the fulfillment and the stock do', () => {
+  const commerce = openTab()
+  const input = checkoutOrder(20009)
+  const line = input.lineItems[0]!
+  commerce.createCheckoutOrder({ ...input, lineItems: [{ ...line, qty: 2, plan: { id: 'supply', name: '3-month supply', intervalCount: 3, intervalUnit: 'month', unitsPerDelivery: 3, freeShipping: true } }, { ...line, qty: 1 }] })
+  assert.equal(commerce.fulfillmentById(20009)!.productQty, 7)
 })
 
 test('a reload puts the order and its fulfillment back where the merchant left them', () => {
@@ -202,6 +211,18 @@ test('a Swedish store order ships from the Stockholm warehouse; another store sh
   })
   assert.equal(daybloom.fulfilledFromLocation, 'Oxford Warehouse')
   assert.equal(commerce.fulfillmentById(20006)!.location, 'Oxford Warehouse')
+})
+
+test('an order whose label is only made has not left the warehouse, whatever its own status says', () => {
+  const commerce = openTab()
+  const order = commerce.orders.find((o) => o.fulfillmentStatus === 'Shipped' && commerce.shownFulfillmentOf(o).status === 'Label Created')!
+  const item = commerce.fulfillments.find((f) => f.orderId === order.id)!
+  const left = () => hasLeft(commerce.shownFulfillmentOf(order).status)
+  assert.equal(left(), false)
+  assert.ok(commerce.markOrderFulfilled(order.id))
+  assert.equal(left(), true)
+  assert.ok(commerce.deliverFulfillment(item.id))
+  assert.equal(left(), true)
 })
 
 test('an order page reads as its fulfillment does, and the order keeps its own data', async () => {

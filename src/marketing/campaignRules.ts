@@ -24,17 +24,29 @@ export interface SendTiming {
   sentAt?: string
 }
 
+/** A picked date ("2026-12-24") and time ("09:00"). */
+interface SendAt { date?: string | null; time?: string | null }
+
+const sendTime = ({ date, time }: SendAt): number => Date.parse(`${date}T${time || '00:00'}`)
+
+/** The split group that goes out first, by its own date and time. */
+export const firstToSend = <T extends SendAt>(groups: T[]): T | undefined =>
+  groups.filter((g) => g.date).sort((a, b) => sendTime(a) - sendTime(b))[0]
+
 /**
  * Where a campaign made here stands `now`: a scheduled one starts sending at its date and time (on this
  * browser's clock, as the wizard checks it), and one that is sending is sent a few minutes later.
+ * One with split groups (`groups`) starts with the first of them and is sent after the last.
  * `null` when nothing has changed. One saved as Sending before the time was kept has long gone out.
  */
-export function sendProgress(campaign: SendTiming, schedule: { date?: string | null; time?: string | null }, now: Date): { status: 'Sending' | 'Sent'; sentAt?: string } | null {
+export function sendProgress(campaign: SendTiming, schedule: SendAt & { groups?: SendAt[] }, now: Date): { status: 'Sending' | 'Sent'; sentAt?: string } | null {
   const { status } = campaign
   if (status !== 'Scheduled' && status !== 'Sending') return null
-  const start = status === 'Scheduled' ? Date.parse(`${schedule.date}T${schedule.time || '00:00'}`) : campaign.sentAt ? Date.parse(campaign.sentAt) : 0
+  const groups = schedule.groups?.filter((g) => g.date) ?? []
+  const start = status === 'Scheduled' ? sendTime(firstToSend(groups) ?? schedule) : campaign.sentAt ? Date.parse(campaign.sentAt) : 0
   if (Number.isNaN(start) || start > now.getTime()) return null
-  const reached = now.getTime() - start < SENDING_MINUTES * 60_000 ? 'Sending' : 'Sent'
+  const last = Math.max(start, ...groups.map(sendTime))
+  const reached = now.getTime() - last < SENDING_MINUTES * 60_000 ? 'Sending' : 'Sent'
   if (reached === status) return null
   return { status: reached, ...(start ? { sentAt: new Date(start).toISOString() } : {}) }
 }
@@ -75,9 +87,23 @@ export const reachText = (reach: Pick<AudienceReach, 'contacts' | 'upTo'>): stri
 
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** The audience in one table cell: "VIP Members", "VIP Members, Repeat Buyers", "VIP Members +3 more". */
+/** The names in one line, e.g. the audience in a table cell: "VIP Members", "VIP Members, Repeat Buyers", "VIP Members +3 more". */
 export function audienceSummary(names: string[]): string {
   return names.length > 2 ? `${names[0]} +${names.length - 1} more` : names.join(', ')
+}
+
+// ── Content ──────────────────────────────────────────────────────────────────
+
+/** Whether a campaign, or one of its split groups, sends one of these contents. */
+export const usesContent = (input: Pick<CampaignDraftInput, 'contentId' | 'splitGroups'>, ids: number[]): boolean =>
+  [input.contentId, ...(input.splitGroups ?? []).map((g) => g.contentId)].some((id) => id !== null && ids.includes(id))
+
+/** What deleting content does to the scheduled campaigns that send it; empty when there are none. */
+export function contentDeletionNote(names: string[]): string[] {
+  if (names.length === 0) return []
+  return [names.length === 1
+    ? `“${names[0]}” is scheduled with content you’re deleting. It becomes a draft and won’t send until you choose other content and schedule it again.`
+    : `${names.length} campaigns are scheduled with content you’re deleting: ${audienceSummary(names)}. They become drafts and won’t send until you choose other content and schedule them again.`]
 }
 
 // ── Dates ────────────────────────────────────────────────────────────────────

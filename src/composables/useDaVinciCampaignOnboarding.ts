@@ -15,6 +15,7 @@ import type { CampaignOnboardingProps } from '@/stores/useCopilot'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
 import { campaignCopy, objectiveKey, OBJECTIVE_LABELS, readCampaignRequest } from '@/davinci/campaignBrief'
 import { isFlowExit } from '@/davinci/phrases'
+import { isEditable, isWaiting } from '@/marketing/campaignRules'
 import { classifyIntent } from '@/davinci/promptRouting'
 import { usePlgStore } from '@/stores/usePlg'
 import type {
@@ -164,7 +165,8 @@ export function useDaVinciCampaignOnboarding() {
     inputMode: DaVinciInputMode,
     options: { audienceHint?: string } = {},
   ): CampaignOnboardingResponse {
-    onboarding.begin(accountId)
+    // A new brief makes a campaign of its own, whatever became of the one before it.
+    if (onboarding.begin(accountId).draftId) onboarding.begin(accountId, { restart: true })
     onboarding.setInputMode(inputMode)
     onboarding.setStage('objective')
     onboarding.setAudienceHint(options.audienceHint ?? null)
@@ -319,7 +321,7 @@ export function useDaVinciCampaignOnboarding() {
     }
 
     let draftId = active.draftId
-    if (!draftId || !campaigns.getCampaign(draftId)) {
+    if (!draftId || campaigns.getCampaign(draftId)?.status !== 'Draft') {
       const input = buildDraftInput()
       if (!input) {
         return { intent: 'campaign', reply: 'I need a campaign objective and audience before creating the draft.' }
@@ -354,6 +356,17 @@ export function useDaVinciCampaignOnboarding() {
       speech: 'Your editable draft is ready. Nothing has been sent or scheduled.',
       cards: [card],
     }
+  }
+
+  /** What Da Vinci says as it opens the campaign of a card, which may have been scheduled or sent since. */
+  function openedText(draftId: number): string {
+    campaigns.catchUp()
+    const status = campaigns.getCampaign(draftId)?.status
+    // Made in another account, or deleted since: the wizard opens empty.
+    if (!status) return 'That draft isn’t in this account, so I opened a new campaign.'
+    if (!isEditable(status)) return 'This campaign has already started sending, so it can’t be changed. I opened its report.'
+    if (isWaiting(status)) return 'This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.'
+    return 'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.'
   }
 
   function changeBrief(): CampaignOnboardingResponse {
@@ -400,7 +413,6 @@ export function useDaVinciCampaignOnboarding() {
     }
     // A finished brief is a different campaign: begin a fresh one.
     if (active.stage === 'draft' || active.stage === 'handoff') {
-      onboarding.reset(accountId)
       return start(accountId, 'text', { audienceHint })
     }
     // Still on the first question (or before it): ask it again, now knowing the audience.
@@ -544,7 +556,11 @@ export function useDaVinciCampaignOnboarding() {
       onboarding.setReadiness(items)
       return readinessCardResponse(items)
     }
-    if (active.stage === 'draft' || active.stage === 'handoff') return createDraft()
+    if (active.stage === 'draft' || active.stage === 'handoff') {
+      const draft = active.draftId ? campaigns.getCampaign(active.draftId) : undefined
+      // Scheduled or sent from its own page meanwhile: that campaign is done.
+      return draft && draft.status !== 'Draft' ? start(active.accountId, active.inputMode ?? 'text') : createDraft()
+    }
     if (active.stage === 'complete') {
       return {
         intent: 'campaign',
@@ -564,6 +580,7 @@ export function useDaVinciCampaignOnboarding() {
     consumePauseNotice,
     requestCampaign,
     createDraft,
+    openedText,
     changeBrief,
     routeForAction,
     resume,

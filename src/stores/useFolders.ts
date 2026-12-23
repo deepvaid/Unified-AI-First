@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepPerAccount } from '@/stores/marketingKeep'
+import { isFolder } from '@/marketing/storage'
 
 export type FolderScope =
   | 'campaigns'
@@ -37,11 +39,6 @@ export const CURRENT_USER = 'Deepak Vaidya'
 /** The source caps folder names at 36 characters. */
 export const FOLDER_NAME_MAX = 36
 
-let seq = 100
-function nextId(scope: FolderScope) {
-  return `${scope}-${seq++}`
-}
-
 /** Seeds a folder owned by someone else, so the shared-folder permission states are reachable. */
 function shared(
   id: string,
@@ -64,8 +61,14 @@ function mine(
   return { id, name, parentId, scope, owner: CURRENT_USER, privacy }
 }
 
+/** A scope's folders: each top-level one followed by its children. */
+function inScope(folders: Folder[], scope: FolderScope): Folder[] {
+  const scoped = folders.filter(f => f.scope === scope)
+  return scoped.filter(f => !f.parentId).flatMap(parent => [parent, ...scoped.filter(f => f.parentId === parent.id)])
+}
+
 export const useFoldersStore = defineStore('folders', () => {
-  const folders = ref<Folder[]>([
+  const sampleFolders = (): Folder[] => [
     // Campaigns
     mine('cmp-promotions', 'Promotions', 'campaigns'),
     mine('cmp-seasonal', 'Seasonal', 'campaigns'),
@@ -130,7 +133,19 @@ export const useFoldersStore = defineStore('folders', () => {
     mine('ctpl-brand', 'Brand Templates', 'content_templates'),
     mine('ctpl-seasonal', 'Seasonal Templates', 'content_templates'),
     shared('ctpl-yash', 'yash', 'content_templates', 'Yash Patel'),
-  ])
+  ]
+  const folders = ref<Folder[]>([])
+  // Kept in the browser per account, like the campaigns filed in them.
+  const { nextId } = keepPerAccount<Folder>('folders', {
+    samples: sampleFolders,
+    isRow: isFolder,
+    read: () => folders.value,
+    // New ones after the samples, where they were made.
+    take: (rows) => {
+      const samples = new Set(sampleFolders().map(f => f.id))
+      folders.value = [...rows.filter(f => samples.has(f.id)), ...rows.filter(f => !samples.has(f.id))]
+    },
+  })
 
   /** A folder you don't own can be renamed, but only its owner may delete it. */
   function canDelete(folder: Folder | undefined): boolean {
@@ -147,16 +162,10 @@ export const useFoldersStore = defineStore('folders', () => {
     if (folder && canSetPrivacy(folder)) folder.privacy = privacy
   }
 
-  /** Flattened list for a scope: each top-level folder followed by its children. */
-  function foldersByScope(scope: FolderScope): Folder[] {
-    const scoped = folders.value.filter(f => f.scope === scope)
-    const result: Folder[] = []
-    for (const parent of scoped.filter(f => !f.parentId)) {
-      result.push(parent)
-      result.push(...scoped.filter(f => f.parentId === parent.id))
-    }
-    return result
-  }
+  const foldersByScope = (scope: FolderScope): Folder[] => inScope(folders.value, scope)
+
+  /** The folders a scope came with, whatever was added, moved or deleted since. */
+  const sampleFoldersByScope = (scope: FolderScope): Folder[] => inScope(sampleFolders(), scope)
 
   function childrenOf(id: string): Folder[] {
     return folders.value.filter(f => f.parentId === id)
@@ -170,7 +179,8 @@ export const useFoldersStore = defineStore('folders', () => {
     // Only one level of nesting: a parent must itself be top-level
     const parent = getFolder(parentId)
     const folder: Folder = {
-      id: nextId(scope),
+      // From 1000: a campaign saved before folders were kept can hold a lower number whose folder is gone.
+      id: `${scope}-${Math.max(nextId(), 1000)}`,
       name: name.slice(0, FOLDER_NAME_MAX),
       parentId: parent && !parent.parentId ? parent.id : null,
       scope,
@@ -196,6 +206,7 @@ export const useFoldersStore = defineStore('folders', () => {
   return {
     folders,
     foldersByScope,
+    sampleFoldersByScope,
     childrenOf,
     getFolder,
     createFolder,

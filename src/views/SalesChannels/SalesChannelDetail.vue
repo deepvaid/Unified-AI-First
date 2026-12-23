@@ -30,6 +30,7 @@ import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { localDateKey } from '@/utils/localDate'
+import { amountRefunded } from '@/commerce/orderRules'
 import { byThisTime } from '@/commerce/registerSales'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
@@ -291,7 +292,7 @@ function salesOn(daysAgo: number) {
   const now = new Date()
   const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
   const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed' && byThisTime(order, now))
-  const total = completed.reduce((sum, order) => sum + parseFloat(order.total), 0)
+  const total = completed.reduce((sum, order) => sum + parseFloat(order.total) - amountRefunded(order), 0)
   return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
 }
 const salesToday = computed(() => salesOn(0))

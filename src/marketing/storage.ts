@@ -1,6 +1,7 @@
 /**
- * What the browser keeps of an account's campaigns and journeys, so one that was made, changed or deleted
- * here is still that way after a refresh. Each kind has its own record: `mp.<kind>.v1:<accountId>`.
+ * What the browser keeps of an account's campaigns, journeys, email contents and folders, so one that was
+ * made, changed or deleted here is still that way after a refresh. Each kind has its own record:
+ * `mp.<kind>.v1:<accountId>`.
  *
  * Only what differs from the samples is kept: a new row whole, a changed sample as the fields that
  * changed, a deleted sample as its number. The samples are dated from today, so a sample that was only
@@ -11,11 +12,13 @@
  */
 import type { AbSplitGroup, Campaign, CampaignDraftInput, CampaignMetrics, CampaignOptimizations, CampaignRecurringSchedule, Journey } from '../stores/useCampaigns'
 import type { DataJourney } from '../stores/useDataJourneys'
+import type { ContentItem } from '../stores/useContent'
 import type { FlowNode, JourneySettings } from '../stores/journeyFlowData'
+import type { Folder } from '../stores/useFolders'
 import type { SmsCampaign } from '../stores/useSms'
 
 export type MarketingStorage = Pick<Storage, 'getItem' | 'setItem'>
-export type MarketingKind = 'campaigns' | 'journeys' | 'sms-campaigns' | 'data-journeys'
+export type MarketingKind = 'campaigns' | 'journeys' | 'sms-campaigns' | 'data-journeys' | 'contents' | 'folders'
 
 export const marketingKey = (kind: MarketingKind, accountId: string): string => `mp.${kind}.v1:${accountId}`
 
@@ -90,15 +93,27 @@ export const isSmsCampaign = shape<SmsCampaign>({
   scheduleDate: optional(orNull(text)), scheduleTime: optional(orNull(text)), sentAt: optional(text),
 })
 
+export const isContentItem = shape<ContentItem>({
+  id: number, name: text, editorType: oneOf('Drag & Drop', 'WYSIWYG', 'HTML Code Editor', 'Pull from URL'),
+  createdAt: text, updatedAt: text, folderId: orNull(text), archived: flag, usedByCampaigns: number,
+})
+
+export const isFolder = shape<Folder>({
+  id: text, name: text, parentId: orNull(text), scope: text, owner: text, privacy: oneOf('private', 'shared'),
+})
+
 // ── Rows against the samples ─────────────────────────────────────────────────
 
-export interface Row { id: number }
+/** Only folders have a text id. */
+export interface Row { id: number | string }
 
 export interface KeptRows {
   /** New rows whole; changed samples as their id and the fields that changed. */
   rows: (Row & Record<string, unknown>)[]
   /** Samples that were deleted. */
-  removed: number[]
+  removed: Row['id'][]
+  /** The highest number given out so far, so that a deleted row's number is not used again. */
+  last?: number
 }
 
 export function changedRows<T extends Row>(rows: readonly T[], samples: readonly T[]): KeptRows {
@@ -127,12 +142,14 @@ export function withKeptRows<T extends Row>(samples: readonly T[], kept: KeptRow
 // ── The record ───────────────────────────────────────────────────────────────
 
 export function readKept(storage: MarketingStorage | undefined, kind: MarketingKind, accountId: string): KeptRows {
+  const isId = kind === 'folders' ? text : number
   try {
     const saved = JSON.parse(storage?.getItem(marketingKey(kind, accountId)) ?? '{}') as unknown
     if (!isObject(saved)) return { rows: [], removed: [] }
     return {
-      rows: Array.isArray(saved.rows) ? saved.rows.filter((row) => isObject(row) && number(row.id)) : [],
-      removed: Array.isArray(saved.removed) ? saved.removed.filter((id): id is number => number(id)) : [],
+      rows: Array.isArray(saved.rows) ? saved.rows.filter((row) => isObject(row) && isId(row.id)) : [],
+      removed: Array.isArray(saved.removed) ? saved.removed.filter(isId) : [],
+      ...(number(saved.last) ? { last: saved.last as number } : {}),
     }
   } catch {
     return { rows: [], removed: [] }

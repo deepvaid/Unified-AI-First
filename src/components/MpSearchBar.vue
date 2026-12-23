@@ -50,7 +50,8 @@ onMounted(() => root.value?.querySelector('.appbar-search input')?.setAttribute(
 
 // Two things a menu does for its activator are wrong for a search field, so the field does them:
 //  · a menu toggles on click, which closed the panel that focus had just opened. The menu is told
-//    not to open on click; focus opens the panel, and a click on the field opens it again.
+//    not to open on click; a click on the field, typing and Down open the panel. Focus alone does
+//    not: a dialog that was opened from here gives focus back when it closes.
 //  · a menu takes Up and Down and moves focus into its content, so the keys never reached this
 //    field and the highlight never moved. Its keydown handler is left off the field. Focus stays
 //    in the input, as a combobox needs; Tab still moves into the panel, to the type tabs.
@@ -136,8 +137,8 @@ function onSearchKeydown(event: KeyboardEvent) {
           aria-controls="cmd-palette-list"
           :aria-expanded="open"
           :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
-          @focus="open = true"
           @click:control="open = true"
+          @update:model-value="open = true"
           @keydown="onSearchKeydown"
         >
           <template #append-inner>

@@ -66,8 +66,9 @@ export const useProfitStore = defineStore('profit', () => {
   function toFact(order: Order, daysAgo: number): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
     const booked = parseFloat(order.total)
-    // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue.
-    const counts = order.paymentStatus === 'Paid' || order.paymentStatus === 'Partially Refunded'
+    // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue, and a
+    // cancelled one says Paid until its money is given back.
+    const counts = order.status !== 'Cancelled' && (order.paymentStatus === 'Paid' || order.paymentStatus === 'Partially Refunded')
     // A register sale says its own tax; a web order's total is goods plus shipping.
     const totals = order.pos?.totals
     const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)

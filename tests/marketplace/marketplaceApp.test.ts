@@ -28,6 +28,7 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { useMarketplacesStore, isMarketplaceChannel } = await import('@/stores/useMarketplaces')
 const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useProfitStore } = await import('@/stores/useProfit')
 const { AMAZON_CHANNEL_ID, EBAY_CHANNEL_ID } = await import('@/marketplace/seeds')
 const { RETRY_SETTLE_MS, listedIndexes } = await import('@/marketplace/listings')
 const { leftToRefund } = await import('@/commerce/orderRules')
@@ -180,6 +181,26 @@ test('revenue is what was kept: no cancelled orders, and refunds taken off', () 
   const paid = recent.find((order) => order.paymentStatus === 'Paid' && !order.paymentId && Number(order.total) > 20)!
   assert.ok(app.commerce.refundOrder(paid.id, '10.00', '').ok)
   assert.ok(Math.abs(app.marketplaces.recentSales(ebay, now).revenue - (before.revenue - 10)) < 0.01)
+})
+
+test('cancelling a paid order takes it off Profit as it does off the channel', () => {
+  memory.clear()
+  const app = startApp()
+  const amazon = channelOf(app, AMAZON_CHANNEL_ID)
+  const profit = useProfitStore()
+  const now = Date.now()
+  const line = () => profit.groupsFor(0, 'channel').find((group) => group.label === 'Amazon')!.statement.detail.revenue
+  const [sales, before] = [app.marketplaces.recentSales(amazon, now).revenue, line()]
+  const paid = app.marketplaces.orders(amazon).find((order) => order.paymentStatus === 'Paid' && app.commerce.cancelStateOf(order).allowed)!
+  assert.ok(app.commerce.cancelOrder(paid.id))
+  assert.equal(paid.paymentStatus, 'Paid', 'its money still has to be given back')
+  const total = Number(paid.total)
+  assert.ok(Math.abs(sales - app.marketplaces.recentSales(amazon, now).revenue - total) < 0.01)
+  assert.ok(Math.abs(before.net - line().net - total) < 0.01)
+  assert.equal(line().ordersNotKept, before.ordersNotKept + 1)
+  // Giving the money back later changes nothing more.
+  assert.ok(app.commerce.refundOrder(paid.id, paid.total, '').ok)
+  assert.ok(Math.abs(before.net - line().net - total) < 0.01)
 })
 
 test('Sync now is still the last sync after a reload', () => {
