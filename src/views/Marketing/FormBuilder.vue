@@ -734,15 +734,15 @@ function publishForm() {
                 <div class="text-caption text-medium-emphasis">Add one from the Blocks palette on the left.</div>
               </div>
               <div
-                v-for="block in activeBlocks"
+                v-for="(block, i) in activeBlocks"
                 :key="block.id"
                 class="fb-doc-block"
                 :class="{ 'fb-doc-block--selected': block.id === selectedBlockId, 'fb-doc-block--fixed': block.type === 'email_submit' }"
                 @click="selectedBlockId = block.id"
               >
                 <div v-if="block.type !== 'email_submit'" class="fb-doc-block__controls">
-                  <v-btn size="x-small" variant="text" icon="chevron-up" aria-label="Move up" @click.stop="moveContentBlock(block.id, -1)" />
-                  <v-btn size="x-small" variant="text" icon="chevron-down" aria-label="Move down" @click.stop="moveContentBlock(block.id, 1)" />
+                  <v-btn size="x-small" variant="text" icon="chevron-up" aria-label="Move up" :disabled="i === 0" @click.stop="moveContentBlock(block.id, -1)" />
+                  <v-btn size="x-small" variant="text" icon="chevron-down" aria-label="Move down" :disabled="[undefined, 'email_submit'].includes(activeBlocks[i + 1]?.type)" @click.stop="moveContentBlock(block.id, 1)" />
                   <v-btn size="x-small" variant="text" icon="trash-2" color="error" aria-label="Delete" @click.stop="removeContentBlock(block.id)" />
                 </div>
                 <v-tooltip v-else text="Required block" location="left">

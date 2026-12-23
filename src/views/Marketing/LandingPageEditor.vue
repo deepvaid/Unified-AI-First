@@ -522,6 +522,8 @@ function saveAndClose() {
                     editable
                     :selected="block.id === selectedId"
                     :show-structure="showStructure"
+                    :first="index === 0"
+                    :last="index === blocks.length - 1"
                     :palette="PALETTE"
                     :class="{ 'lp-flash': flashId === block.id }"
                     @select="selectedId = block.id"

@@ -205,7 +205,7 @@ function confirmDiscard() {
           </MpFormGrid>
         </v-card>
 
-        <v-card variant="flat" border rounded="lg" class="pa-4">
+        <v-card variant="flat" border rounded="lg" class="mp-card-inset">
           <div class="d-flex align-center justify-space-between mb-3">
             <div>
               <div class="text-subtitle-2 font-weight-bold">Menu items</div>
@@ -282,7 +282,7 @@ function confirmDiscard() {
 
       <v-col cols="12" lg="4">
         <div class="editor-rail">
-          <v-card variant="flat" border rounded="lg" class="pa-4 mb-4">
+          <v-card variant="flat" border rounded="lg" class="mp-card-inset mb-4">
             <MpFormGrid>
               <v-select
                 v-model="draft.status"

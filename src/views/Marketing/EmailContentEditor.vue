@@ -219,12 +219,12 @@ function saveAndClose() {
               <div class="ece-block__controls">
                 <v-tooltip text="Move up" location="top">
                   <template #activator="{ props: tooltip }">
-                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-up" aria-label="Move up" @click.stop="move(block.id, -1)" />
+                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-up" aria-label="Move up" :disabled="i === 0" @click.stop="move(block.id, -1)" />
                   </template>
                 </v-tooltip>
                 <v-tooltip text="Move down" location="top">
                   <template #activator="{ props: tooltip }">
-                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-down" aria-label="Move down" @click.stop="move(block.id, 1)" />
+                    <v-btn v-bind="tooltip" size="x-small" variant="text" icon="chevron-down" aria-label="Move down" :disabled="i === blocks.length - 1" @click.stop="move(block.id, 1)" />
                   </template>
                 </v-tooltip>
                 <v-tooltip text="Delete block" location="top">

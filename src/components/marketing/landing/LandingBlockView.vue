@@ -9,6 +9,9 @@ const props = withDefaults(defineProps<{
   selected?: boolean
   showStructure?: boolean
   palette?: PaletteItem[]
+  /** The page's first block cannot move up, its last cannot move down. */
+  first?: boolean
+  last?: boolean
 }>(), {
   editable: false,
   selected: false,
@@ -48,10 +51,10 @@ function onGripDragStart(e: DragEvent) {
       <button type="button" class="lbv__ctrl" draggable="true" aria-label="Drag to reorder" @dragstart="onGripDragStart" @click.stop>
         <v-icon size="16">grip-vertical</v-icon>
       </button>
-      <button type="button" class="lbv__ctrl" aria-label="Move up" @click.stop="emit('move', -1)">
+      <button type="button" class="lbv__ctrl" aria-label="Move up" :disabled="first" @click.stop="emit('move', -1)">
         <v-icon size="16">chevron-up</v-icon>
       </button>
-      <button type="button" class="lbv__ctrl" aria-label="Move down" @click.stop="emit('move', 1)">
+      <button type="button" class="lbv__ctrl" aria-label="Move down" :disabled="last" @click.stop="emit('move', 1)">
         <v-icon size="16">chevron-down</v-icon>
       </button>
       <button type="button" class="lbv__ctrl" aria-label="Duplicate block" @click.stop="emit('duplicate')">
@@ -223,6 +226,11 @@ function onGripDragStart(e: DragEvent) {
 }
 .lbv__ctrl[draggable='true'] {
   cursor: grab;
+}
+.lbv__ctrl:disabled {
+  opacity: 0.3;
+  background: transparent;
+  cursor: default;
 }
 /* A finger needs bigger buttons, and there they would cover the block's first line: they take a row of
    their own. The grip drags with a mouse only; Move up and Move down do its work. */

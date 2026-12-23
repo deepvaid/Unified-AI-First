@@ -172,9 +172,13 @@ function onRailClick(event: UIEvent, group: NavGroup) {
   else if (tap) setRailOpen(group, !tap.open)
 }
 
-/** An item chosen with the keyboard or a screen reader, not a mouse: the focus goes back to the module. */
+/**
+ * An item chosen with the keyboard or a screen reader, not a mouse: the focus goes back to the module. A
+ * panel a tap opened has no mouse to leave it, so a page chosen in it closes it.
+ */
 function onPanelClick(event: MouseEvent, group: NavGroup) {
   if (!event.detail) leavePanel(group)
+  else if (tap && (event.target as HTMLElement).closest('.rail-flyout-item:not(.rail-flyout-item--has-sub)')) setRailOpen(group, false)
 }
 // A page chosen by keyboard can turn the menu into icons, or back (Maropay, Retail): the module is then
 // another element, which takes the focus over.
