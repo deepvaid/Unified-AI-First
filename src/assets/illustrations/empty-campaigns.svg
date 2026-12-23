@@ -1,6 +1,12 @@
-<svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M58 42 L112 30 L86 78 Z" />
-  <path d="M112 30 L80 56 L86 78" />
-  <line x1="80" y1="56" x2="58" y2="42" />
-  <path d="M34 92 C50 84 58 72 78 54" stroke="var(--accent, #0073AB)" stroke-dasharray="0.5 6" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <g fill="var(--il-shade)"><ellipse cx="84" cy="107" rx="26" ry="3"/><ellipse cx="84" cy="107" rx="21" ry="2.1"/><ellipse cx="84" cy="107" rx="16" ry="1.3"/></g>
+  <circle cx="54" cy="38" r="17" fill="var(--il-tint)"/>
+  <path d="M20 74a10 10 0 0 1 11-10 13 13 0 0 1 24-1 9 9 0 0 1 11 9 4 4 0 0 1-4 4H24a4 4 0 0 1-4-2Z" fill="var(--il-paper)" stroke="var(--il-edge)" stroke-width=".75"/>
+  <g fill="var(--il-accent)"><circle cx="20" cy="88" r="1.1" opacity="0.3"/><circle cx="26" cy="94" r="1.3" opacity="0.4"/><circle cx="34" cy="98" r="1.5" opacity="0.5"/><circle cx="43" cy="99.5" r="1.7" opacity="0.6"/><circle cx="52" cy="98" r="1.9" opacity="0.75"/><circle cx="60" cy="94" r="2.1" opacity="0.9"/><circle cx="67" cy="88" r="2.3"/></g>
+  <g stroke-linejoin="round" stroke-width="2">
+  <path d="M132 24 76 73 79 97Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
+  <path d="M132 24 79 97 90 82Z" fill="var(--il-deep)" stroke="var(--il-deep)"/>
+  <path d="M132 24 44 58 76 73Z" fill="var(--il-soft)" stroke="var(--il-soft)"/>
+  <path d="M132 24 88 79 116 92Z" fill="var(--il-accent)" stroke="var(--il-accent)"/>
+  <path d="M132 24 79 97 88 79Z" fill="var(--il-shade)" stroke="none"/></g>
 </svg>
