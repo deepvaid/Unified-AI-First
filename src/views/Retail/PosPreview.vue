@@ -9,6 +9,8 @@ import { useRegisterStore } from '@/stores/useRegister'
 import type { Order, TenderType } from '@/stores/useCommerce'
 import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
 import { itemsRefund, payableRefund, pointsBack, unitsLeft } from '@/commerce/registerRefunds'
+import type { RefundReason } from '@/commerce/refunds'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { moneyGoes, orderTotal, surchargeLabel, taxRows } from '@/commerce/registerSales'
 import { useElementSize } from '@/composables/useElementSize'
 import { useFocusTrap } from '@/composables/useFocusTrap'
@@ -1751,6 +1753,9 @@ const refundUnits = ref<number[]>([])
 const refundTyped = ref<string | number>('')
 const refundTouched = ref(false)
 const refundRestock = ref(true)
+const refundReason = ref<string | null>(null)
+/** The shop's own reasons (Analytics › Refunds). */
+const refundReasons = computed(() => useRefundsStore().reasons)
 const refundProblem = ref('')
 const refundLeft = computed(() => (detailTxn.value ? leftToRefund(detailTxn.value) : 0))
 const refundLines = computed(() => (detailTxn.value?.lineItems ?? []).map((line, i) => ({ line, i, left: unitsLeft(line) })))
@@ -1761,7 +1766,7 @@ const refundAmount = computed(() => {
   return Number.isFinite(asked) ? payableRefund(detailTxn.value, asked, roundsCash.value) : 0
 })
 const refundTypedError = computed(() => {
-  if (!refundTouched.value) return ''
+  if (!refundTouched.value || refundBy.value === 'items') return ''
   const typed = parseFloat(String(refundTyped.value))
   if (!Number.isFinite(typed) || typed <= 0) return 'Enter an amount above $0.00'
   if (typed > refundLeft.value) return `Only ${fmt(refundLeft.value)} is left to refund`
@@ -1788,6 +1793,7 @@ function openRefund() {
   refundTyped.value = ''
   refundTouched.value = false
   refundRestock.value = true
+  refundReason.value = null
   refundProblem.value = ''
   refundOpen.value = true
 }
@@ -1797,10 +1803,16 @@ function chooseRefundBy(by: 'items' | 'amount') {
   if (by === 'amount') nextTick(() => document.getElementById('pos-refund-amount')?.focus())
 }
 
+/** Something faulty does not go back on the shelf; the cashier can still say otherwise. */
+function chooseRefundReason(reason: RefundReason) {
+  refundReason.value = reason.label
+  refundRestock.value = reason.restock
+}
+
 function confirmRefund() {
   const order = detailTxn.value
   refundTouched.value = true
-  if (!order || !refundOpen.value || refundAmount.value <= 0 || (refundBy.value === 'amount' && refundTypedError.value)) return
+  if (!order || !refundOpen.value || refundAmount.value <= 0 || (refundBy.value === 'amount' && refundTypedError.value) || !refundReason.value) return
   const back = moneyGoes(order, refundAmount.value, fmt)
   const items = refundBy.value === 'items'
   const result = commerce.refundPosOrder(order.id, {
@@ -1808,6 +1820,8 @@ function confirmRefund() {
     ...(items ? { units: refundUnits.value } : {}),
     ...(items && refundRestock.value ? { restockAt: store.activeLocation.id } : {}),
     staffId: activeStaffId.value,
+    staffName: activeStaffMember.value.name,
+    reason: refundReason.value,
   })
   if (!result.ok) {
     refundProblem.value = result.message
@@ -3406,7 +3420,6 @@ const apkQrUrl = computed(() =>
                 <div class="pos-chip-row">
                   <PosChip @click="refundUnits = refundLines.map((l) => l.left)">All items</PosChip>
                 </div>
-                <v-switch v-model="refundRestock" :label="`Put back in stock at ${store.activeLocation.name}`" color="var(--mp-color-light-pos-accentInk)" hide-details />
               </template>
 
               <PosField
@@ -3422,6 +3435,14 @@ const apkQrUrl = computed(() =>
                 :error="refundTypedError || undefined"
                 hint="Nothing goes back into stock"
               />
+
+              <div id="pos-refund-reason-label" class="pos-group-label">Reason</div>
+              <div class="pos-chip-row" role="group" aria-labelledby="pos-refund-reason-label" :aria-describedby="refundTouched && !refundReason ? 'pos-refund-reason-error' : undefined">
+                <PosChip v-for="r in refundReasons" :key="r.label" :active="refundReason === r.label" @click="chooseRefundReason(r)">{{ r.label }}</PosChip>
+              </div>
+              <PosNotice v-if="refundTouched && !refundReason" id="pos-refund-reason-error" tone="warn" icon="triangle-alert" role="alert">Pick a reason. It shows in the Refunds report.</PosNotice>
+
+              <v-switch v-if="refundBy === 'items'" v-model="refundRestock" :label="`Put back in stock at ${store.activeLocation.name}`" color="var(--mp-color-light-pos-accentInk)" hide-details />
 
               <PosNotice v-if="refundProblem" tone="warn" icon="triangle-alert" role="alert">{{ refundProblem }}</PosNotice>
               <PosNotice v-else-if="refundSays" icon="rotate-ccw" role="status">{{ refundSays }}</PosNotice>

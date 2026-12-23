@@ -4,6 +4,8 @@
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:pos` runs them in Node.
 
 import { amountRefunded } from './orderRules.ts'
+import { isOrderRefund } from './refunds.ts'
+import type { OrderRefund } from './refunds.ts'
 import type { SaleTotals } from '../views/Retail/pos/saleModel.ts'
 import { refundRoute } from '../views/Retail/pos/splitPayment.ts'
 import type { Order, OrderTimelineEvent } from '../stores/useCommerce'
@@ -87,7 +89,7 @@ export interface KeptSale {
 
 /** What was done here to a sample sale. `entries` are the lines it added to the timeline. */
 export type SampleChange = Pick<Order, 'status' | 'paymentStatus' | 'fulfillmentStatus' | 'total' | 'tags'>
-  & { refunded?: string; entries: OrderTimelineEvent[]; /** Units brought back, line by line. */ returned?: number[] }
+  & { refunded?: string; refunds?: OrderRefund[]; entries: OrderTimelineEvent[]; /** Units brought back, line by line. */ returned?: number[] }
 
 export interface RegisterBook {
   /** Newest first. */
@@ -108,6 +110,7 @@ export function changeOf(order: Order): SampleChange {
     total: order.total,
     tags: [...order.tags],
     ...(order.refunded ? { refunded: order.refunded } : {}),
+    ...(order.refunds ? { refunds: order.refunds.map((refund) => ({ ...refund })) } : {}),
     ...(order.lineItems.some((line) => line.returned) ? { returned: order.lineItems.map((line) => line.returned ?? 0) } : {}),
     entries: order.timeline.filter((entry) => entry.at).map((entry) => ({ ...entry })),
   }
@@ -138,6 +141,7 @@ const has = (value: Record<string, unknown>, type: 'string' | 'number', keys: st
 const isList = (value: unknown, of: (item: Record<string, unknown>) => boolean): boolean => Array.isArray(value) && value.every((item) => isObject(item) && of(item))
 
 const isEntry = (entry: Record<string, unknown>): boolean => has(entry, 'number', ['id']) && has(entry, 'string', ['kind', 'text', 'date'])
+const areRefunds = (value: unknown): boolean => value === undefined || (Array.isArray(value) && value.every(isOrderRefund))
 const isTags = (value: unknown): boolean => Array.isArray(value) && value.every((tag) => typeof tag === 'string')
 
 const maybeNumber = (value: Record<string, unknown>, keys: string[]): boolean => keys.every((key) => value[key] === undefined || typeof value[key] === 'number')
@@ -158,12 +162,12 @@ function isKeptSale(value: Record<string, unknown>): boolean {
     && isObject(order.pos) && has(order.pos, 'string', ['rungAt', 'locationId', 'registerId', 'staffId']) && isRegisterTotals(order.pos.totals)
     && isList(order.lineItems, (line) => has(line, 'string', ['product', 'sku', 'price', 'status']) && has(line, 'number', ['qty', 'discountPct']) && maybeNumber(line, ['returned']))
     && isList(order.tenders, (tender) => has(tender, 'string', ['type']) && has(tender, 'number', ['amount']) && maybeNumber(tender, ['tip']))
-    && isList(order.timeline, isEntry) && isTags(order.tags)
+    && isList(order.timeline, isEntry) && isTags(order.tags) && areRefunds(order.refunds)
 }
 
 function isChange(value: unknown): boolean {
   return isObject(value) && has(value, 'string', ['status', 'paymentStatus', 'fulfillmentStatus', 'total'])
-    && (value.refunded === undefined || typeof value.refunded === 'string') && isTags(value.tags) && isList(value.entries, isEntry)
+    && (value.refunded === undefined || typeof value.refunded === 'string') && isTags(value.tags) && isList(value.entries, isEntry) && areRefunds(value.refunds)
     && (value.returned === undefined || (Array.isArray(value.returned) && value.returned.every((units) => typeof units === 'number')))
 }
 

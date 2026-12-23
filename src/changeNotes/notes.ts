@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'refunds-report',
+    date: '2026-12-23',
+    title: 'A Refunds report: how much, why and by whom',
+    body: 'Analytics › Refunds shows what was given back as an amount and a share of sales, the reasons, the items and whether they went back into stock, and who gave each refund. The register, orders and tickets now ask for a reason, from a list you can edit on the report.',
+    area: 'Commerce',
+    to: { name: 'RefundsReport' },
+  },
+  {
     id: 'dashboard-cards-land-where-shown',
     date: '2026-12-23',
     title: 'Dashboard cards land where the outline shows',

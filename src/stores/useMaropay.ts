@@ -97,6 +97,7 @@ import type { BankAccountInput, OnboardingPatch } from '@/maropay/onboarding'
 import { deriveRequirements, rulesForState } from '@/maropay/requirements'
 import { MAROPAY_SCENARIOS, buildScenario, eligibleStores, isMaropayScenarioKey, prefillFor } from '@/maropay/scenarios'
 import type { ScenarioChannel, ScenarioContext } from '@/maropay/scenarios'
+import { useRbacStore } from '@/stores/useRbac'
 import * as adapter from '@/services/maropay/mockAdapter'
 import type { ActivateStoreOptions, AdapterEnv, CheckoutInput, CheckoutOptionsPatch, CheckoutStep, FailurePlan, ReviewOptions, StepUpChallenge, StepUpToken, TaskAnswer } from '@/services/maropay/mockAdapter'
 
@@ -182,7 +183,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       provider: p.provider,
       paymentId: p.id,
       paymentStatus: orderPaymentStatusLabel(p.status),
-      ...(isPositive(refunded) ? { refunded: toDecimal(refunded) } : {}),
+      ...(isPositive(refunded) ? { refunded: toDecimal(refunded), refunds: p.refunds.filter((r) => r.status === 'succeeded').map((r) => ({ at: r.at, amount: toDecimal(r.amount), ...(r.reason ? { reason: r.reason } : {}), ...(r.by ? { by: r.by } : {}) })) } : {}),
       paymentMethod: p.methodLabel,
       paymentCapturedAt: p.capturedAt ? localDateKey(Date.parse(p.capturedAt)) : null,
       ...(timelineText ? { timelineText } : {}),
@@ -322,6 +323,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       failures,
       channelName,
       channelFacts,
+      by: useRbacStore().currentUser?.name,
     }
   }
 
