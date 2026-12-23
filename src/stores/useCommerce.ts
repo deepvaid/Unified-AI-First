@@ -10,6 +10,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useContactsStore } from '@/stores/useContacts'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { FULFILLMENT_STATUSES, canFulfill, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel } from '@/commerce/fulfillment'
@@ -1558,6 +1559,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillments.value = fulfillments.value.filter((f) => f.orderId !== orderId)
       fulfillmentTimelineIds.delete(orderId)
       checkoutOrderIds.delete(orderId)
+      useContactsStore().forgetStoreOrder(orderId)
       return
     }
     const order = getOrderById(orderId)
@@ -1652,6 +1654,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
+    useContactsStore().recordStoreOrder(order, input.customer.newsletter === true)
     // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
     const savedAs = `${useAccountsStore().activeId}:${order.id}`
     const progress = progressByOrder.value[savedAs] ?? startProgress(order.fulfilledFromLocation, input.date)

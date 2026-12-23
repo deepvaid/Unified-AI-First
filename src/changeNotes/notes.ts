@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'store-shoppers-in-contacts',
+    date: '2026-12-23',
+    title: 'Shoppers from your web stores are in Contacts',
+    body: 'An order placed on a store now adds its shopper to Contacts, or to the contact who already has that email, with the order and what they spent. They are subscribed only if they ticked the news and offers box at checkout. A contact’s Orders tab lists their real orders first, each with a link.',
+    area: 'Commerce',
+    to: { name: 'AllContacts' },
+  },
+  {
+    id: 'orders-by-web-store',
+    date: '2026-12-23',
+    title: 'Filter Sales Orders by web store',
+    body: 'The Sales Channel filter offered only Online Store, POS and the marketplaces. It now lists each web store with orders too, so you can look at one brand’s orders on their own.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'journeys-list-your-segments',
+    date: '2026-12-23',
+    title: 'Journeys offer the segments and lists you made',
+    body: 'Segment and list fields in the journey builder showed the same few sample names to everyone. They now list the account’s own, so a segment you just created can start a journey or split it.',
+    area: 'Platform',
+    to: { name: 'Journeys' },
+  },
+  {
     id: 'revenue-by-sales-channel',
     date: '2026-12-22',
     title: 'Revenue by sales channel shows how you sell',

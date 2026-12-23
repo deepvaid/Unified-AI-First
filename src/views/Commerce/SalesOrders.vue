@@ -192,13 +192,14 @@ const filters = ref({
   orderType: null as OrderKind | null,
 })
 
-const filterOptions = {
+const filterOptions = computed(() => ({
   // Aligned to useCommerce.ts `fulfillmentStatuses`
   fulfillment: ['Not Ready', 'Ready For Fulfillment', 'Shipped', 'Return Requested', 'Cancelled', 'Unapproved'],
   // Aligned to useCommerce.ts paymentStatus logic
   payment: ['Paid', 'Partially Refunded', 'Pending', 'Refunded', 'Voided'],
-  channel: SALES_CHANNELS,
-}
+  // The usual channels, then each web store that has orders here, by its own name
+  channel: [...new Set([...SALES_CHANNELS, ...baseOrders.value.map(o => o.salesChannel)])],
+}))
 
 const filterLabels: Record<string, string> = {
   status: 'Order Status',

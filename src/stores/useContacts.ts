@@ -521,6 +521,49 @@ export const useContactsStore = defineStore('contacts', () => {
     if (contact) Object.assign(contact, patch)
   }
 
+  // ── Shoppers of the web stores ───────────────────────────────────────────────
+  // Contacts live for the tab, while a store's checkout orders are kept in the browser and made
+  // again on each load (useCommerce createCheckoutOrder). So a shopper's contact follows their
+  // orders: made with the first one, or found by email, and gone with the last when an account
+  // switch or a reset takes the orders away.
+  const storeOrders = new Map<number, { contactId: number; total: number }>()
+  const madeByOrder = new Set<number>()
+
+  /** `subscribed`: they ticked the checkout's news and offers box. Buying alone is not consent to marketing. */
+  function recordStoreOrder(order: { id: number; date: string; total: string; city: string; customer: { name: string; email: string } }, subscribed: boolean): void {
+    const email = order.customer.email.trim()
+    if (!email || storeOrders.has(order.id)) return
+    let contact = contacts.value.find((c) => c.email.toLowerCase() === email.toLowerCase())
+    if (!contact) {
+      const [firstName, ...rest] = order.customer.name.trim().split(/\s+/)
+      const { id } = addContact({ firstName, lastName: rest.join(' '), email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false })
+      madeByOrder.add(id)
+      updateContact(id, { location: order.city, createdAt: order.date, lastActive: order.date })
+      contact = getContactById(id)!
+    }
+    const total = parseFloat(order.total)
+    updateContact(contact.id, {
+      orders: contact.orders + 1,
+      revenue: (parseFloat(contact.revenue) + total).toFixed(2),
+      ...(order.date > contact.lastActive ? { lastActive: order.date } : {}),
+      ...(subscribed && contact.status === 'Unsubscribed' ? { status: 'Subscribed' } : {}),
+    })
+    _detailCache.delete(contact.id)
+    storeOrders.set(order.id, { contactId: contact.id, total })
+  }
+
+  function forgetStoreOrder(orderId: number): void {
+    const counted = storeOrders.get(orderId)
+    if (!counted) return
+    storeOrders.delete(orderId)
+    const contact = getContactById(counted.contactId)
+    if (!contact) return
+    updateContact(contact.id, { orders: contact.orders - 1, revenue: (parseFloat(contact.revenue) - counted.total).toFixed(2) })
+    _detailCache.delete(contact.id)
+    // A tag was put there by the merchant, or by a business account: that contact stays.
+    if (contact.orders === 0 && !contact.tags.length && madeByOrder.delete(contact.id)) deleteContact(contact.id)
+  }
+
   function deleteContact(id: number): void {
     const ix = contacts.value.findIndex(c => c.id === id)
     if (ix !== -1) contacts.value.splice(ix, 1)
@@ -576,6 +619,8 @@ export const useContactsStore = defineStore('contacts', () => {
     getContactDetail,
     addContact,
     updateContact,
+    recordStoreOrder,
+    forgetStoreOrder,
     deleteContact,
     deleteContacts,
     addContactTags,
