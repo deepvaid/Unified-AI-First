@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { BUSINESS } from '@/business/profile'
 import { CATALOGUE, CATEGORIES, type Category } from '@/business/catalogue'
@@ -102,6 +103,8 @@ const canSend = computed(() => productIndexes.value.length > 0)
 // ── Send products ─────────────────────────────────────────────────────────────
 const sent = ref(0)
 const sending = computed(() => step.value === 'send' && sent.value < productIndexes.value.length)
+// Each of these takes away the button that was pressed.
+watch([step, authorized, sending], () => void keepFocusOnPage())
 const sendProgress = computed(() => (productIndexes.value.length ? Math.round((sent.value / productIndexes.value.length) * 100) : 0))
 
 function startSending() {
@@ -139,7 +142,7 @@ function returnToMaropost() {
       title: `${marketplace.value.label} is connected`,
     })
   }
-  router.replace({ name: 'SalesChannelDetail', params: { accountId: accountId.value, channelId: channel.id } })
+  router.replace({ name: 'SalesChannelDetail', params: { accountId: accountId.value, channelId: channel.id } }).then(keepFocusOnPage)
 }
 
 function cancel() {

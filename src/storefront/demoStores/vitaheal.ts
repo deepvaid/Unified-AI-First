@@ -81,7 +81,7 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
     plans: VITAHEAL_PLANS,
     sizeCharts: [],
     // The order keeps the address typed at checkout, so the shopper's order page and the admin order show it.
-    checkout: { ...checkoutProfile(market.currency), keepsAddress: true, expressDelivery: false },
+    checkout: { ...checkoutProfile(market.currency), keepsAddress: true, expressDelivery: false, standardTime: '3–7 business days' },
     trade: {
       settings: copySettings(VITAHEAL_TRADE_SETTINGS),
       // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.

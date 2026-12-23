@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useContactsStore } from '@/stores/useContacts'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useRbacStore } from '@/stores/useRbac'
@@ -105,6 +106,7 @@ const duplicates = computed(() =>
 function done(changed: boolean, message: string): void {
   if (changed) toast.success(message)
   else toast.info('Nothing changed: the application has moved on since this page opened.')
+  void keepFocusOnPage()
 }
 
 // ── Approve ──────────────────────────────────────────────────────────

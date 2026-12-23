@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { LANGUAGES, useUserProfile } from '@/stores/useUserProfile'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const toast = useToast()
 
@@ -30,14 +32,20 @@ const security = ref({
 
 // Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
 let savedProfile = { ...profile.value }
+const formState = () => JSON.stringify([profile.value, security.value])
+const savedState = ref(formState())
 function save() {
   savedProfile = { ...profile.value }
+  savedState.value = formState()
   toast.success('Profile saved')
 }
 function discard() {
   profile.value = { ...savedProfile }
   security.value = { current: '', next: '', confirm: '' }
+  savedState.value = formState()
 }
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => formState() !== savedState.value), { beforeUnload: true })
 
 function onFile(e: Event) {
   const target = e.target as HTMLInputElement
@@ -141,6 +149,15 @@ function onFile(e: Event) {
       <v-btn variant="text" class="text-none" @click="discard">Discard changes</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
     </div>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 

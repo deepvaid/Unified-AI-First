@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { toHandle } from '@/stores/useProductExtras'
-import { MAX_QTY, useStorefrontCartStore, wholeQty } from '@/stores/useStorefrontCart'
+import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import type { CartChoice } from '@/stores/useStorefrontCart'
 import { parseDecimal, toDecimal } from '@/maropay/money'
 import { claimBadgesFor, kitPartLabel, kitSaving, reviewDateLabel } from '@/storefront/productContent'
@@ -24,6 +24,7 @@ import StorefrontRating from './StorefrontRating.vue'
 import StorefrontVariantPicker from './StorefrontVariantPicker.vue'
 import { STOREFRONT } from './storefrontContext'
 import { CATEGORY_ICONS, inStock, priceOf, productFromHandle, relatedProducts, storefrontProducts } from './storefrontCatalog'
+import { useQuantityBox } from './storefrontQuantity'
 import { plansOfferedTo, rowsAsOffered } from './storefrontTrade'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
@@ -213,7 +214,7 @@ const buyBox = computed(() => purchaseOptionsSettings(storefront.theme.value))
 const optionsVariant = computed(() => (({ 'Radio buttons': 'radios', Dropdown: 'dropdown' } as const)[buyBox.value?.style as 'Radio buttons' | 'Dropdown'] ?? 'cards'))
 const firstOptionId = () => defaultOptionId(options.value, buyBox.value?.subscriptionFirst)
 
-const qty = ref(1)
+const { qty, limit } = useQuantityBox(() => ({ product: product.value, variant: hasChoice.value ? variant.value : undefined, plan: option.value?.plan }))
 const added = ref(false)
 /** Which of the product's pictures the gallery shows large. */
 const shown = ref(0)
@@ -227,11 +228,6 @@ watch(() => product.value?.id, () => {
 }, { immediate: true })
 watch([optionId, selection], () => {
   added.value = false
-})
-// What the box shows is what the cart will hold: a typed 2.5 becomes 2 there too.
-watch(qty, (value) => {
-  const whole = wholeQty(value)
-  if (whole !== value) qty.value = whole
 })
 
 /** Whether the choice can be bought; an option left unchosen says "Select a …" under it and takes focus. */
@@ -251,8 +247,10 @@ function addToCart(): void {
     ...(hasChoice.value && variant.value ? { variant: variant.value } : {}),
     ...(bought?.plan ? { plan: linePlan(bought.plan, renewals.value[bought.id]), price: toDecimal(bought.price) } : {}),
   }
-  cart.add(channelId.value, product.value, qty.value, choice)
-  added.value = true
+  const put = cart.add(channelId.value, product.value, qty.value, choice)
+  limit.value = put.why
+  if (put.why) storefront.announce(put.why)
+  added.value = put.qty > 0
 }
 
 /** Express buys just this item, in the variant chosen, without touching the cart. */
@@ -374,8 +372,8 @@ function buyNow(methodId: string): void {
               <button type="button" aria-label="Decrease quantity" :disabled="qty <= 1 || !available" @click="qty--">
                 <v-icon size="16">minus</v-icon>
               </button>
-              <input v-model.number="qty" type="number" inputmode="numeric" min="1" :max="MAX_QTY" aria-label="Quantity" :disabled="!available">
-              <button type="button" aria-label="Increase quantity" :disabled="qty >= MAX_QTY || !available" @click="qty++">
+              <input v-model.number="qty" type="number" inputmode="numeric" min="1" aria-label="Quantity" :aria-describedby="limit ? 'sf-pdp-limit' : undefined" :disabled="!available">
+              <button type="button" aria-label="Increase quantity" :disabled="!available" @click="qty++">
                 <v-icon size="16">plus</v-icon>
               </button>
             </div>
@@ -383,6 +381,7 @@ function buyNow(methodId: string): void {
               {{ !available ? 'Sold out' : option?.plan ? 'Add subscription to cart' : 'Add to cart' }}
             </button>
           </div>
+          <p v-if="limit" id="sf-pdp-limit" class="sf-field__error">{{ limit }}</p>
           <p v-if="added" class="sf-pdp__added" role="status">
             <v-icon size="18">circle-check</v-icon>
             <span>Added to your cart.</span>

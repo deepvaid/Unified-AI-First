@@ -1,5 +1,5 @@
 import { ref, type Ref, type ComputedRef } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { onMounted, onUnmounted } from 'vue'
 
 /**
@@ -14,6 +14,8 @@ export function useDirtyLeaveGuard(
     confirmLabel?: string
     /** Also register window beforeunload when dirty (code editors, etc.). */
     beforeUnload?: boolean
+    /** Also ask when the same page opens another record (a store's rail switching store). */
+    sameRoute?: boolean
   },
 ) {
   const confirmLeave = ref(false)
@@ -26,12 +28,14 @@ export function useDirtyLeaveGuard(
     options?.message ?? 'You have unsaved changes. Leaving now will discard them.'
   const leaveConfirmLabel = options?.confirmLabel ?? 'Discard changes'
 
-  onBeforeRouteLeave((to) => {
+  function guard(to: RouteLocationNormalized) {
     if (allowLeave.value || !isDirty.value) return true
     pendingTo.value = to.fullPath
     confirmLeave.value = true
     return false
-  })
+  }
+  onBeforeRouteLeave(guard)
+  if (options?.sameRoute) onBeforeRouteUpdate(guard)
 
   if (options?.beforeUnload) {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -52,7 +56,8 @@ export function useDirtyLeaveGuard(
     confirmLeave.value = false
     const target = pendingTo.value
     pendingTo.value = null
-    if (target) router.push(target)
+    // The page may stay on screen (`sameRoute`), so the next change is asked about again.
+    if (target) router.push(target).finally(() => { allowLeave.value = false })
   }
 
   return {
