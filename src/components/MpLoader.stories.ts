@@ -23,8 +23,9 @@ reduced motion.
 <v-btn :loading="saving">Save<template #loader><MpLoader size="sm" /></template></v-btn>
 \`\`\`
 
-The label is shown under the ring and announced (\`role="status"\`); with a value the ring is also a
-\`progressbar\`. The dust takes the text colour around it and the arc the accent. In a button both take
+The label is shown under the ring and announced (\`role="status"\`; without one, a hidden "Loading"
+is); with a value the ring is also a \`progressbar\`, named by that label. The ring stops being drawn
+while it is out of sight. The dust takes the text colour around it and the arc the accent. In a button both take
 the button's own ink; on another filled surface set \`--mp-loader-arc: currentColor\`.
 
 Where the shape of the content is known, keep a skeleton (\`MpTableSkeleton\`). The page template

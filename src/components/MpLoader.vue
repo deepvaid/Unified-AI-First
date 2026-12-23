@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useTheme } from 'vuetify'
 import { LoaderRing } from '@/lib/davinci-orb/loader'
 
@@ -18,17 +18,25 @@ const percent = computed(() =>
   props.value === undefined ? undefined : Math.round(Math.min(100, Math.max(0, props.value))),
 )
 
+const labelId = useId()
 const canvas = ref<HTMLCanvasElement | null>(null)
 let ring: LoaderRing | null = null
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+function draw() {
+  ring?.destroy()
+  if (canvas.value) ring = new LoaderRing(canvas.value, { value: props.value, reducedMotion: reducedMotion.matches })
+}
+
 onMounted(() => {
-  if (!canvas.value) return
-  ring = new LoaderRing(canvas.value, {
-    value: props.value,
-    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  })
+  draw()
+  reducedMotion.addEventListener('change', draw)
 })
-onBeforeUnmount(() => ring?.destroy())
+onBeforeUnmount(() => {
+  reducedMotion.removeEventListener('change', draw)
+  ring?.destroy()
+})
 
 watch(() => props.value, (value) => ring?.setValue(value))
 
@@ -37,11 +45,11 @@ watch(() => theme.name.value, () => nextTick(() => ring?.refresh()))
 </script>
 
 <template>
-  <div class="mp-loader" :class="`mp-loader--${size}`" role="status" :aria-label="label ? undefined : 'Loading'">
+  <div class="mp-loader" :class="`mp-loader--${size}`">
     <div
       class="mp-loader__ring"
       :role="percent === undefined ? undefined : 'progressbar'"
-      :aria-label="percent === undefined ? undefined : label ?? 'Loading'"
+      :aria-labelledby="percent === undefined ? undefined : labelId"
       :aria-valuenow="percent"
       :aria-valuemin="percent === undefined ? undefined : 0"
       :aria-valuemax="percent === undefined ? undefined : 100"
@@ -49,7 +57,8 @@ watch(() => theme.name.value, () => nextTick(() => ring?.refresh()))
       <canvas ref="canvas" class="mp-loader__canvas" aria-hidden="true" />
       <span v-if="percent !== undefined && size === 'lg'" class="mp-loader__percent" aria-hidden="true">{{ percent }}%</span>
     </div>
-    <div v-if="label" class="mp-loader__label">{{ label }}</div>
+    <!-- Always text: a live region announces what it holds, not its aria-label. -->
+    <div :id="labelId" role="status" :class="label ? 'mp-loader__label' : 'd-sr-only'">{{ label || 'Loading' }}</div>
   </div>
 </template>
 
@@ -57,6 +66,7 @@ watch(() => theme.name.value, () => nextTick(() => ring?.refresh()))
 /* The dust takes the text colour it stands in, the arc the accent. On a filled surface set
    `--mp-loader-arc: currentColor`, so both follow that surface's own ink; a button does it here. */
 .mp-loader {
+  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;

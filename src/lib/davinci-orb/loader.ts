@@ -77,6 +77,7 @@ export class LoaderRing implements Ticking {
   private arcInk = ''
   private dustInk = ''
   private ro: ResizeObserver
+  private io: IntersectionObserver | null = null
 
   constructor(canvas: HTMLCanvasElement, options: LoaderRingOptions = {}) {
     this.canvas = canvas
@@ -91,7 +92,13 @@ export class LoaderRing implements Ticking {
       if (this.still) this.draw()
     })
     this.ro.observe(canvas)
-    if (!this.still) startTicking(this)
+    if (this.still) return
+    // Drawn only while it can be seen: scrolled away or in a hidden panel, it stops.
+    this.io = new IntersectionObserver((entries) => {
+      if (entries[entries.length - 1]?.isIntersecting) startTicking(this)
+      else stopTicking(this)
+    })
+    this.io.observe(canvas)
   }
 
   private share(): number {
@@ -184,6 +191,7 @@ export class LoaderRing implements Ticking {
 
   destroy(): void {
     this.ro.disconnect()
+    this.io?.disconnect()
     stopTicking(this)
   }
 }
