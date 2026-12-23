@@ -43,6 +43,7 @@ const { useTradeAccountsStore } = await import('@/stores/useTradeAccounts')
 const { useCampaignsStore, STORE_CAMPAIGN_TAG } = await import('@/stores/useCampaigns')
 const { useDemoStores } = await import('@/stores/useDemoStores')
 const { homeBlueprintOf } = await import('@/storefront/demoStores')
+const { startedLabel } = await import('@/chatbot/chatbotSettings')
 const { VITAHEAL_CUSTOMERS_LIST_ID } = await import('@/stores/useCdpEntities')
 const { VITAHEAL_CAMPAIGN_CONTENT_ID } = await import('@/stores/useContent')
 const { NORTHFOLD_CUSTOMERS_LIST_ID, useCdpEntitiesStore } = await import('@/stores/useCdpEntities')
@@ -326,7 +327,10 @@ test('every store holds for Vitaheal what it held before the registry, in an emp
     assert.deepEqual(blueprint, { original: 'vitaheal', slot: 2 }, scenario)
     if (scenario === 'fresh') assert.equal(assistantProfile, 'wellness')
     const parts = { ...now, channel: { ...now.channel, webStore }, chatbot: { ...now.chatbot, config } }
-    const before = beforeRegistry[scenario]
+    // Since 22 December 2026 a chat held on the store says its real day, not "Today" for good (its id has the time).
+    const conversations = await frozen(async () => beforeRegistry[scenario].conversations.map((chat: { id: string; startedAt: string }) =>
+      (chat.id.startsWith('live-') ? { ...chat, startedAt: startedLabel(new Date(Number(chat.id.slice(5))).toISOString()) } : chat)))
+    const before = { ...beforeRegistry[scenario], conversations }
     assert.deepEqual(Object.keys(parts).sort(), Object.keys(before).sort(), scenario)
     for (const part of Object.keys(before)) assert.deepEqual(parts[part], before[part], `${scenario}: ${part}`)
   }

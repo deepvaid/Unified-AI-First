@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { sourceState } from '@/chatbot/chatbotSettings'
 import { useChatbotStore } from '@/stores/useChatbot'
-import { usePlgStore } from '@/stores/usePlg'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 
 // A store's Chatbot: the same chatbot that lives under Service › Chatbots, surfaced
@@ -16,7 +16,6 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 const route = useRoute()
 const router = useRouter()
 const cb = useChatbotStore()
-const plg = usePlgStore()
 const salesChannels = useSalesChannelsStore()
 
 function param(name: string): string {
@@ -31,8 +30,8 @@ const chatbot = computed(() => cb.getByChannel(channelId.value))
 
 // The store editor is Commerce-only, and Commerce includes Chatbot — so the only
 // plan wall a store can hit here is the number of chatbots (same check as the Chatbots list).
-const chatbotLimit = computed(() => plg.entitlements.chatbotLimit)
-const limitReached = computed(() => chatbotLimit.value !== -1 && plg.active.usage.chatbots.used >= chatbotLimit.value)
+const chatbotLimit = computed(() => cb.usage.limit)
+const limitReached = computed(() => chatbotLimit.value !== -1 && cb.usage.used >= chatbotLimit.value)
 
 type View = 'pos' | 'connected' | 'limit' | 'none'
 const view = computed<View>(() => {
@@ -43,7 +42,7 @@ const view = computed<View>(() => {
 })
 
 const activeSources = computed(() =>
-  chatbot.value?.config.knowledgeSources.filter(s => s.enabled && s.status === 'Active').length ?? 0,
+  chatbot.value?.config.knowledgeSources.filter(s => sourceState(s) === 'Active').length ?? 0,
 )
 const builderRoute = computed(() => ({
   name: 'ChatbotBuilder',
@@ -99,7 +98,7 @@ function createChatbot() {
       <dl class="mp-label-value sc-bot__facts">
         <div>
           <dt>Conversations</dt>
-          <dd><RouterLink :to="conversationsRoute" class="mp-link">{{ chatbot.conversations.toLocaleString() }}</RouterLink></dd>
+          <dd><RouterLink :to="conversationsRoute" class="mp-link">{{ cb.conversationCount(chatbot.id).toLocaleString() }}</RouterLink></dd>
         </div>
         <div>
           <dt>Knowledge sources</dt>

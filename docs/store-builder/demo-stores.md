@@ -504,7 +504,7 @@ writes nothing and keeps following its seed.
 | `campaigns.v2` | [useStoreCampaigns.ts](../../src/stores/useStoreCampaigns.ts) | Store campaigns and their codes. | Replaced | Replaced |
 | `merchandising.v1` | [useMerchandising.ts](../../src/stores/useMerchandising.ts) | Synonyms, redirects, pinned results, recommendation engines. | Replaced | Replaced |
 | `merchandise.v1` | [useSalesChannels.ts](../../src/stores/useSalesChannels.ts) | The Merchandise Cloud connection (`connectedAt`). | Kept | Back as seeded |
-| `chatbot.v3` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings and whether it is on. | Settings replaced, on/off kept | Back as seeded |
+| `chatbot.v3` | [useChatbot.ts](../../src/stores/useChatbot.ts) | The chatbot's settings as last published, the builder's unpublished draft, whether it is on and the store it serves. A chatbot that is no demo store's is under `mp.chatbots.v1:<accountId>`. | Settings and draft replaced; on/off and the store it serves kept | Back as seeded, on its own store |
 | `conversations.v2` | [useChatbot.ts](../../src/stores/useChatbot.ts) | Chats shoppers had on the storefront. | Kept | Removed |
 | `trade-companies.v1` | [useTradeAccounts.ts](../../src/stores/useTradeAccounts.ts) | Locations, users, admin appointments, activity, credit terms and invoices for this store. |
 | `plans.v2` | [useSubscriptions.ts](../../src/stores/useSubscriptions.ts) | Subscription plans, with their delivery options, their renewal rules (a product that renews as another, such as a starter kit as refills) and the orders a shopper takes before they can cancel. | The theme's come in, the store's own are paused | Back as seeded |

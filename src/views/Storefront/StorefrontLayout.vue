@@ -167,10 +167,7 @@ const minimal = computed(() => route.meta.minimalChrome === true)
 // The store's chatbot, on its pages. Only a store shown to prospects has the widget so far; other
 // stores keep their chatbot in the admin alone. It stays off the checkout, which is distraction-free.
 const chatbots = useChatbotStore()
-const chatbot = computed(() => {
-  const linked = demo.value ? chatbots.getByChannel(channelId.value) : undefined
-  return linked?.status === 'Active' ? linked : undefined
-})
+const chatbot = computed(() => (demo.value ? chatbots.onStorefront(channelId.value) : undefined))
 // The theme's variables, and its form controls' when it draws its own (storefrontControlVars).
 // On the checkout, the look the store's checkout builder gives it (its Background layer) goes
 // over the theme's: only what the merchant set there, so the rest stays the theme's.
@@ -200,7 +197,7 @@ const themeVars = computed(() => ({
     <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
 
     <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
-    <StorefrontChat v-if="chatbot" v-show="!minimal" :chatbot="chatbot" />
+    <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
   </div>
 
   <MpEmptyState

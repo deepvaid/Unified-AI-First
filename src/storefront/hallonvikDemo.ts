@@ -905,6 +905,16 @@ export const HALLONVIK_CHATBOT: Partial<ChatbotConfig> = {
   launcherText: 'Questions?',
   launcherTextEnabled: true,
   welcomeMessage: 'Hi, I’m the Hallonvik assistant. I can tell you what is in our candy, its allergens, case packs and shelf life, how to open a business account and what the minimum order is. What can I help with?',
+  // As the contact page has them.
+  businessHours: [
+    { day: 'Monday', enabled: true, open: '08:00', close: '17:00' },
+    { day: 'Tuesday', enabled: true, open: '08:00', close: '17:00' },
+    { day: 'Wednesday', enabled: true, open: '08:00', close: '17:00' },
+    { day: 'Thursday', enabled: true, open: '08:00', close: '17:00' },
+    { day: 'Friday', enabled: true, open: '08:00', close: '17:00' },
+    { day: 'Saturday', enabled: false, open: '10:00', close: '14:00' },
+    { day: 'Sunday', enabled: false, open: '10:00', close: '14:00' },
+  ],
   preChatEnabled: false,
   quickPrompts: [
     { id: 1, text: 'How do I open a business account?', enabled: true },
