@@ -132,10 +132,13 @@ export const difference = (line: CountLine) => (line.counted ?? line.expected) -
 /** Movements of real goods. A correction by hand is not one, nor is any new total typed in: either may already hold what the count found. */
 const GOODS_MOVED = new Set(['Register sale', 'Register return', 'Register void', 'Web order', 'Web order cancelled', 'Transfer', 'Received shipment', 'Customer return'])
 
+/** What happened to a submitted line's stock since. */
+const since = (line: CountLine, location: string, history: Movement[]) => history.slice(0, history.length - (line.settled ?? history.length))
+  .filter(move => move.item === line.id && move.location === location)
+
 /** What sales, returns, transfers and deliveries did to a submitted line's stock since. */
 export function movedSince(line: CountLine, location: string, history: Movement[]) {
-  return history.slice(0, history.length - (line.settled ?? history.length))
-    .filter(move => move.item === line.id && move.location === location && !move.counted && GOODS_MOVED.has(move.reason))
+  return since(line, location, history).filter(move => !move.counted && GOODS_MOVED.has(move.reason))
     .reduce((units, move) => units + move.after - move.before, 0)
 }
 
@@ -148,6 +151,8 @@ export function conflicts(take: Stocktake, rows: Rows, history: Movement[] = [])
     const now = rows.get(line.id)?.stockByLocation[take.location] ?? 0
     if (line.oversold) return true
     if (line.settled === undefined) return isGone(line, rows) || now !== line.expected
+    // Someone counted it again, even if their figures end where they began.
+    if (since(line, take.location, history).some(move => move.counted)) return true
     return now !== line.expected + movedSince(line, take.location, history) || now + difference(line) < 0
   })
 }
@@ -271,7 +276,10 @@ export function readCountSheet(text: string, lines: CountLine[]) {
     if (!raw.trim()) return
     const fields = /^(?:"((?:[^"]|"")*)"|([^",]*)),([^,]*)$/.exec(raw.trim())
     const code = (fields?.[1]?.replace(/""/g, '"') ?? fields?.[2] ?? '').trim().toLowerCase()
-    const matches = lines.filter(l => l.sku.toLowerCase() === code)
+    // A SKU can be on two lines, one of them not part of this recount.
+    const all = lines.filter(l => l.sku.toLowerCase() === code)
+    const open = all.filter(l => l.settled === undefined)
+    const matches = open.length ? open : all.slice(0, 1)
     const line = matches[0]
     if (!code || !line || matches.length !== 1) throw new Error(`Row ${i + 2} needs a unique SKU in this stocktake.`)
     const value = fields![3]!.trim()

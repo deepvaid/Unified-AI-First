@@ -107,9 +107,13 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   })
   const inventoryById = computed(() => new Map(inventory.value.map(row => [row.id, row])))
   // A count saved before products had barcodes can be scanned too, and one saved before lines had a cost has a value.
-  for (const line of ledger.value.counts.flatMap(c => c.lines)) {
-    line.barcode ??= inventoryById.value.get(line.id)?.barcode
-    line.cost ??= inventoryById.value.get(line.id)?.cost
+  for (const take of ledger.value.counts) {
+    // Kits made from their parts are no longer counted (`fromParts`).
+    if (isOpen(take)) take.lines = take.lines.filter(line => !inventoryById.value.get(line.id)?.fromParts)
+    for (const line of take.lines) {
+      line.barcode ??= inventoryById.value.get(line.id)?.barcode
+      line.cost ??= inventoryById.value.get(line.id)?.cost
+    }
   }
   /** An item's lines in the counts that are open, at one location or anywhere. */
   const countsOf = (id: string, location?: string) => ledger.value.counts
@@ -176,11 +180,21 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       const row = rows.get(line.id)!
       write(row, { ...row.stockByLocation, [take.location]: (row.stockByLocation[take.location] ?? 0) + difference(line) }, actor, take.note, take.id)
     }
-    for (const line of take.lines) if (isGone(line, rows)) line.leftOut = true
-    take.status = 'Completed'
+    close(take, 'Completed', actor)
+    return true
+  }
+  function cancelStocktake(id: string, actor: string) {
+    const take = ledger.value.counts.find(c => c.id === id)
+    if (!take || !isOpen(take)) return false
+    close(take, 'Cancelled', actor)
+    return true
+  }
+  /** A closed count keeps the figures it closed with, whatever happens to its products. */
+  function close(take: Stocktake, status: 'Completed' | 'Cancelled', actor: string) {
+    for (const line of take.lines) if (line.settled !== undefined && isGone(line, inventoryById.value)) line.leftOut = true
+    take.status = status
     take.closed = new Date().toISOString()
     take.reviewer = actor
-    return true
   }
   function submitStocktake(id: string, by: string) {
     const take = ledger.value.counts.find(c => c.id === id)
@@ -256,6 +270,6 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
   const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
-  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake,
+  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

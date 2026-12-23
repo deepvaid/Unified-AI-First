@@ -371,10 +371,7 @@ function post() {
 /** Once it has been submitted, only someone who can approve it can throw it away. */
 const mayCancel = computed(() => !!take.value && isOpen(take.value) && (props.mayApprove || !take.value.submitted))
 function cancel() {
-  if (!take.value || !mayCancel.value) return
-  take.value.status = 'Cancelled'
-  take.value.closed = new Date().toISOString()
-  take.value.reviewer = props.actor
+  if (!take.value || !mayCancel.value || !store.cancelStocktake(take.value.id, props.actor)) return
   open()
 }
 function exportReport() {
@@ -386,9 +383,9 @@ function exportReport() {
     { title: 'Location', value: () => site(t.location) }, { title: 'SKU', value: 'sku' }, { title: 'Product', value: 'name' },
     { title: 'Counted', value: 'counted' },
     { title: 'Expected', value: l => hidden.value ? null : l.expected },
-    { title: 'Difference', value: l => hidden.value || l.counted == null ? null : l.counted - l.expected },
-    ...(props.mayApprove && !hidden.value ? [{ title: 'Value at cost', value: (l: CountLine) => lineValue(l) }] : []),
-    { title: 'Status', value: () => t.status }, { title: 'Note', value: () => t.note },
+    { title: 'Difference', value: l => hidden.value || l.counted == null || l.leftOut ? null : l.counted - l.expected },
+    ...(props.mayApprove && !hidden.value ? [{ title: 'Value at cost', value: (l: CountLine) => (l.leftOut ? null : lineValue(l)) }] : []),
+    { title: 'Status', value: l => (l.leftOut ? 'Not posted' : t.status) }, { title: 'Note', value: () => t.note },
   ])
 }
 /** A finished count from another store, as a Stock Counter would send it, so approving can be tried at once. */
@@ -658,7 +655,7 @@ defineExpose({ create, exportReport })
               <div v-if="xs && !hidden" class="text-caption">
                 Expected {{ item.expected }}<span v-if="item.counted != null"> · {{ inWords(difference(item)) }}</span><span v-if="mayApprove && !editing && difference(item)"> · {{ item.cost === undefined ? 'no cost price' : money(lineValue(item) ?? 0) }}</span>
               </div>
-              <div v-if="item.leftOut" class="text-caption">No longer in the catalogue, so it was not posted.</div>
+              <div v-if="item.leftOut" class="text-caption">No longer in the catalogue{{ take.status === 'Completed' ? ', so it was not posted' : '' }}.</div>
               <div v-else-if="isOpen(take) && item.settled !== undefined && isGone(item, store.inventoryById)" class="text-caption">No longer in the catalogue, so it will not be posted.</div>
               <template v-else-if="judging">
                 <div v-for="(was, i) in item.earlier" :key="i" class="text-caption">Before the recount: {{ inWords(was.counted - was.expected) }}</div>
