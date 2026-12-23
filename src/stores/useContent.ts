@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { isContentItem } from '@/marketing/storage'
 
 /**
@@ -328,7 +329,9 @@ export const useContentStore = defineStore('content', () => {
     for (const item of items.value) if (ids.includes(item.id)) item.archived = archived
   }
 
+  /** Deletes contents; a campaign scheduled to send one goes back to a draft. */
   function removeContent(ids: number[]) {
+    useCampaignsStore().pauseWithoutContent(ids)
     items.value = items.value.filter(i => !ids.includes(i.id))
   }
 

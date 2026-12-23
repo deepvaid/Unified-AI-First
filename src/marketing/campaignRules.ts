@@ -87,9 +87,23 @@ export const reachText = (reach: Pick<AudienceReach, 'contacts' | 'upTo'>): stri
 
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** The audience in one table cell: "VIP Members", "VIP Members, Repeat Buyers", "VIP Members +3 more". */
+/** The names in one line, e.g. the audience in a table cell: "VIP Members", "VIP Members, Repeat Buyers", "VIP Members +3 more". */
 export function audienceSummary(names: string[]): string {
   return names.length > 2 ? `${names[0]} +${names.length - 1} more` : names.join(', ')
+}
+
+// ── Content ──────────────────────────────────────────────────────────────────
+
+/** Whether a campaign, or one of its split groups, sends one of these contents. */
+export const usesContent = (input: Pick<CampaignDraftInput, 'contentId' | 'splitGroups'>, ids: number[]): boolean =>
+  [input.contentId, ...(input.splitGroups ?? []).map((g) => g.contentId)].some((id) => id !== null && ids.includes(id))
+
+/** What deleting content does to the scheduled campaigns that send it; empty when there are none. */
+export function contentDeletionNote(names: string[]): string[] {
+  if (names.length === 0) return []
+  return [names.length === 1
+    ? `“${names[0]}” is scheduled with content you’re deleting. It becomes a draft and won’t send until you choose other content and schedule it again.`
+    : `${names.length} campaigns are scheduled with content you’re deleting: ${audienceSummary(names)}. They become drafts and won’t send until you choose other content and schedule them again.`]
 }
 
 // ── Dates ────────────────────────────────────────────────────────────────────

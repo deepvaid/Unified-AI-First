@@ -15,6 +15,7 @@ import type { CampaignOnboardingProps } from '@/stores/useCopilot'
 import { trackDaVinciOnboardingEvent } from '@/composables/useDaVinciOnboardingAnalytics'
 import { campaignCopy, objectiveKey, OBJECTIVE_LABELS, readCampaignRequest } from '@/davinci/campaignBrief'
 import { isFlowExit } from '@/davinci/phrases'
+import { isEditable, isWaiting } from '@/marketing/campaignRules'
 import { classifyIntent } from '@/davinci/promptRouting'
 import { usePlgStore } from '@/stores/usePlg'
 import type {
@@ -357,6 +358,15 @@ export function useDaVinciCampaignOnboarding() {
     }
   }
 
+  /** What Da Vinci says as it opens the campaign of a card, which may have been scheduled or sent since. */
+  function openedText(draftId: number): string {
+    campaigns.catchUp()
+    const status = campaigns.getCampaign(draftId)?.status ?? 'Draft'
+    if (!isEditable(status)) return 'This campaign has already started sending, so it can’t be changed. I opened its report.'
+    if (isWaiting(status)) return 'This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.'
+    return 'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.'
+  }
+
   function changeBrief(): CampaignOnboardingResponse {
     onboarding.setStage('objective')
     return {
@@ -568,6 +578,7 @@ export function useDaVinciCampaignOnboarding() {
     consumePauseNotice,
     requestCampaign,
     createDraft,
+    openedText,
     changeBrief,
     routeForAction,
     resume,

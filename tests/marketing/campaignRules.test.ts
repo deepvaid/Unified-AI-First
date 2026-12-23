@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  abCampaignGaps, audienceReach, audienceSummary, emailCampaignGaps, firstToSend, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
+  abCampaignGaps, audienceReach, audienceSummary, contentDeletionNote, emailCampaignGaps, firstToSend, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
   type AudienceSource,
 } from '../../src/marketing/campaignRules.ts'
 import type { CampaignDraftInput } from '../../src/stores/useCampaigns.ts'
@@ -138,4 +138,10 @@ test('a campaign has figures only once something was delivered', () => {
   assert.equal(hasResults({ status: 'Sent', metrics: { sent: 0 } }), false)
   assert.equal(hasResults({ status: 'Sent', metrics: { sent: 312 } }), true)
   assert.equal(hasResults({ status: 'Sending', metrics: { sent: 312 } }), false)
+})
+
+test('deleting content names the scheduled campaigns it stops', () => {
+  assert.deepEqual(contentDeletionNote([]), [])
+  assert.match(contentDeletionNote(['Winter sale'])[0]!, /^“Winter sale” is scheduled .* It becomes a draft/)
+  assert.match(contentDeletionNote(['A', 'B', 'C'])[0]!, /^3 campaigns are scheduled .*: A \+2 more\. They become drafts/)
 })

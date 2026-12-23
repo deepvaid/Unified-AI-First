@@ -69,3 +69,13 @@ test('a campaign that has gone out is never called an editable draft', () => {
   send(again, old)
   assert.notEqual(draftOf(again.daVinci.createDraft()).draftId, old)
 })
+
+test('opening the campaign of an older card says where that campaign stands', () => {
+  const app = open()
+  const id = blackFriday(app)
+  assert.match(app.daVinci.openedText(id), /Your draft is open.*Nothing has been sent/)
+  app.campaigns.updateCampaignDraft(id, { ...app.campaigns.getCampaign(id)!.config!, scheduleMethod: 'tzo', scheduleDate: '2099-01-04', scheduleTime: '09:00' }, true)
+  assert.match(app.daVinci.openedText(id), /^This campaign is scheduled/)
+  send(app, id)
+  assert.match(app.daVinci.openedText(id), /already started sending/)
+})

@@ -310,3 +310,26 @@ test('the number of something deleted is never given out again', async () => {
   none(open())
   none(app)
 })
+
+test('a scheduled campaign whose content is deleted goes back to a draft', async () => {
+  memory.clear()
+  const app = open()
+  const content = app.content.createContent('Winter email', 'WYSIWYG').id
+  const other = app.content.createContent('Other email', 'WYSIWYG').id
+  const group = (id: number, contentId: number) =>
+    ({ id, name: `Group ${id}`, contentId, subject: 'Hi', preheader: '', fromName: 'Store', sizePercent: 20, date: '2099-01-04', time: '09:00' })
+  const using = [
+    app.campaigns.createCampaign(input({ contentId: content }), true),
+    app.campaigns.createCampaign(input({ contentId: content, scheduleMethod: 'recurring' }), true),
+    app.campaigns.createCampaign(input({ kind: 'ab_email', contentId: other, splitGroups: [group(1, other), group(2, content)] }), true),
+  ]
+  const elsewhere = app.campaigns.createCampaign(input({ contentId: other }), true)
+  // Its time has come, though nothing has looked at the clock since: it went out with its content.
+  const gone = app.campaigns.createCampaign(input({ contentId: content, scheduleDate: '2026-01-04' }), true)
+  app.content.removeContent([content])
+  await nextTick()
+  const again = open()
+  again.campaigns.catchUp(new Date('2099-02-01T12:00'))
+  assert.deepEqual(using.map((id) => again.campaigns.getCampaign(id)!.status), ['Draft', 'Draft', 'Draft'])
+  assert.deepEqual([elsewhere, gone].map((id) => again.campaigns.getCampaign(id)!.status), ['Sent', 'Sent'])
+})

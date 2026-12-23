@@ -7,7 +7,7 @@ import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/marketingKeep'
-import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
+import { isEditable, isWaiting, sendProgress, usesContent } from '@/marketing/campaignRules'
 import { isCampaign, isJourney, type WithFlow } from '@/marketing/storage'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { demoSlot } from '@/storefront/demoStorage'
@@ -317,6 +317,16 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     if (campaign && isWaiting(campaign.status)) backToDraft(campaign)
   }
 
+  /** The scheduled and recurring campaigns that send one of these contents. */
+  const waitingWithContent = (contentIds: number[]): Campaign[] =>
+    campaigns.value.filter((c) => isWaiting(c.status) && !!c.config && usesContent(c.config, contentIds))
+
+  /** Stops the campaigns whose content is being deleted: they can't go out without it. */
+  function pauseWithoutContent(contentIds: number[]) {
+    catchUp()
+    waitingWithContent(contentIds).forEach(backToDraft)
+  }
+
   /** Creates a new Draft campaign from wizard state. Pass `finalize: true` on the final "Schedule/Send" action. */
   function createCampaign(input: CampaignDraftInput, finalize = false): number {
     const id = newCampaignId()
@@ -506,7 +516,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
+    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, waitingWithContent, pauseWithoutContent, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }
