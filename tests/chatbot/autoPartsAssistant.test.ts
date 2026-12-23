@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ASSISTANT_PROFILES, assistantProfile } from '../../src/chatbot/assistantProfiles.ts'
+import { ASSISTANT_PROFILES, assistantProfile, helpText } from '../../src/chatbot/assistantProfiles.ts'
 import { chatLineVehicle, kindAsked, partByNumber, partsNamed, vehiclesCovered } from '../../src/chatbot/partsAnswers.ts'
 import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '../../src/chatbot/storeAssistant.ts'
 import type { AssistantContext, AssistantOrder, AssistantReply, AssistantState, AssistantTurn } from '../../src/chatbot/storeAssistant.ts'
@@ -12,6 +12,7 @@ import { TORQLINE_BLUEPRINT } from '../../src/storefront/demoStores/torqline.ts'
 import type { Vehicle } from '../../src/storefront/fitment.ts'
 import { productHandle } from '../../src/storefront/handles.ts'
 import { TORQLINE_CHATBOT } from '../../src/storefront/torqlineDemo.ts'
+import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 
 // The Torqline assistant (the auto-parts profile), tested against the store's real
 // seed: its 21 parts with their fitment rows, part numbers, prices and stock, and
@@ -25,9 +26,10 @@ const nameOf = (id: number) => products.find((p) => p.id === id)!.name
 const F150: Vehicle = { year: 2019, make: 'Ford', model: 'F-150' }
 const CIVIC_2015: Vehicle = { year: 2015, make: 'Honda', model: 'Civic' }
 const MARCUS = 'marcus.reed@example.com'
+const PACKING = shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null })
 const order = (over: Partial<AssistantOrder> = {}): AssistantOrder => ({
-  id: 900014, number: '#20014', email: MARCUS, date: '2026-11-22', status: 'Processing', fulfillment: 'Not Ready',
-  tracking: null, items: [{ name: 'Ceramic Brake Pads, Truck & SUV', qty: 1 }], total: '$64.99', ...over,
+  id: 900014, number: '#20014', email: MARCUS, date: '2026-11-22', status: PACKING,
+  items: [{ name: 'Ceramic Brake Pads, Truck & SUV', qty: 1 }], total: '$64.99', ...over,
 })
 const usDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
@@ -68,7 +70,7 @@ test('Torqline’s chatbot is on the auto-parts profile, which reads like a part
   assert.equal(profile, ASSISTANT_PROFILES['auto-parts'])
   assert.equal(profile.subscriptions, false)
   assert.ok(profile.parts)
-  assert.match(profile.help, /part fits your vehicle.*part number/)
+  assert.match(helpText(profile.help, { tracking: true, shopping: true }), /part fits your vehicle.*part number/)
   assert.match(profile.placeholder, /part/)
   assert.match(said('Hi'), /^Hi! I can check whether a part fits your vehicle/)
   assert.match(said('How do I pause my subscription?'), /We don’t sell subscriptions/)

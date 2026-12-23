@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { finishedColour, wholeColour } from '@/storefront/checkoutSettings'
 
 /**
  * A colour for the checkout builder: its hex, typed or picked from the well, or empty for
  * the store theme's own colour ("Theme" in the field). A typed value counts once it is a
- * whole #rrggbb (or #rgb); until then the field keeps what is typed and says why on blur.
+ * whole #rrggbb, and a short #rgb once the field is left or Enter is pressed; until then the
+ * field keeps what is typed, and says why on blur when it is no colour.
  */
 const props = defineProps<{
   label: string
@@ -24,47 +26,54 @@ watch(() => props.modelValue, (value) => {
   problem.value = null
 })
 
-/** "#1a2" → "#11AA22"; null for anything that is not a colour. */
-function normalized(text: string): string | null {
-  const t = text.trim().replace(/^#?/, '#')
-  if (/^#[0-9a-f]{6}$/i.test(t)) return t.toUpperCase()
-  if (/^#[0-9a-f]{3}$/i.test(t)) return `#${t.slice(1).split('').map((c) => c + c).join('')}`.toUpperCase()
-  return null
-}
-
 function onType(text: string | null): void {
   typed.value = text ?? ''
   problem.value = null
-  if (!typed.value.trim()) return emit('update:modelValue', '')
-  const colour = normalized(typed.value)
-  if (colour) emit('update:modelValue', colour)
+  const colour = wholeColour(typed.value)
+  if (colour || !typed.value.trim()) emit('update:modelValue', colour ?? '')
 }
 
-function onBlur(): void {
-  if (typed.value.trim() && !normalized(typed.value)) problem.value = 'Enter a colour like #1A2B3C, or leave it empty for the theme’s.'
+/** The field is left, or Enter pressed. */
+function onDone(): void {
+  if (!typed.value.trim()) return
+  const colour = finishedColour(typed.value)
+  if (!colour) {
+    problem.value = 'Enter a colour like #1A2B3C, or leave it empty for the theme’s.'
+    return
+  }
+  typed.value = colour
+  if (colour !== props.modelValue) emit('update:modelValue', colour)
+}
+
+/** Back to the theme's colour. The button goes with the colour, so the keyboard goes on in the field. */
+const field = ref<{ focus: () => void } | null>(null)
+function onClear(): void {
+  emit('update:modelValue', '')
+  field.value?.focus()
 }
 
 function onPick(event: Event): void {
-  const colour = normalized((event.target as HTMLInputElement).value)
+  const colour = wholeColour((event.target as HTMLInputElement).value)
   if (colour) emit('update:modelValue', colour)
 }
 </script>
 
 <template>
   <v-text-field
+    ref="field"
     :model-value="typed"
     :label="label"
     :hint="hint"
     :persistent-hint="!!hint"
     :messages="!problem && warning ? warning : undefined"
     placeholder="Theme"
-    maxlength="7"
     spellcheck="false"
     autocomplete="off"
     :error-messages="problem ?? undefined"
     :class="{ 'cb-color--warn': !problem && !!warning }"
     @update:model-value="onType"
-    @blur="onBlur"
+    @blur="onDone"
+    @keydown.enter="onDone"
   >
     <template #prepend-inner>
       <!-- The well shows the colour; pressing it opens the browser's own colour picker. -->
@@ -73,7 +82,7 @@ function onPick(event: Event): void {
       </label>
     </template>
     <template v-if="modelValue" #append-inner>
-      <v-btn icon="x" variant="text" size="small" density="comfortable" :aria-label="`${label}: use the theme’s colour`" @click="emit('update:modelValue', '')" />
+      <v-btn icon="x" variant="text" size="small" density="comfortable" :aria-label="`${label}: use the theme’s colour`" @click="onClear" />
     </template>
   </v-text-field>
 </template>

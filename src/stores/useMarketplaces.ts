@@ -1,17 +1,19 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { browserStorage } from '@/stores/demoKeep'
-import { useSalesChannelsStore, type SalesChannel } from '@/stores/useSalesChannels'
+import { useSalesChannelsStore, type MarketplaceChoices, type SalesChannel } from '@/stores/useSalesChannels'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { marketplaceFor, type Marketplace } from '@/marketplace/catalog'
 import { channelStatusFor, connectionStateOf, type ConnectionState, type MarketplaceConnection } from '@/marketplace/connection'
-import { countListings, listingsFor, type Listing } from '@/marketplace/listings'
+import { countListings, listedIndexes, listingsFor, type Listing } from '@/marketplace/listings'
 import {
   cancellationsFor, fulfilmentUpdatesFor, placedAt, returnsFor,
   type FulfilmentUpdate, type MarketplaceCancellation, type MarketplaceReturn,
 } from '@/marketplace/afterSale'
 import { activityFor, type ActivityEntry } from '@/marketplace/activity'
 import { readMarketplaceRecord, writeMarketplaceRecord } from '@/marketplace/storage'
+import { leftToRefund } from '@/commerce/orderRules'
+import { localDateKey } from '@/maropay/model'
 
 /** A marketplace channel with what it needs: its connection and the marketplace it sells on. */
 export type MarketplaceChannel = SalesChannel & { marketplace: MarketplaceConnection }
@@ -46,6 +48,12 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
     return listingsFor({ channelId: channel.id, marketplace: marketplaceOf(channel), connection: channel.marketplace, retriedAt: retried.value[channel.id] }, now)
   }
 
+  /** The marketplaces that list a product, by its id in the shop's catalogue: what the Products filter and the product's page say. */
+  function channelsListing(accountId: string, productId: number): MarketplaceChannel[] {
+    return salesChannels.marketplaceChannels(accountId).filter((channel): channel is MarketplaceChannel =>
+      isMarketplaceChannel(channel) && listedIndexes(channel.marketplace).includes(productId - 1000))
+  }
+
   function connectionState(channel: MarketplaceChannel, now: number): ConnectionState {
     return connectionStateOf(channel.marketplace, countListings(listings(channel, now)).failed, now)
   }
@@ -53,6 +61,14 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
   /** The channel's orders, newest first (the order store keeps them newest first). */
   function orders(channel: MarketplaceChannel): Order[] {
     return commerce.orders.filter((order) => order.channelId === channel.id)
+  }
+
+  /** The channel's orders of the last 30 days, and what was kept of them: a cancelled order brings nothing, and money given back is taken off. */
+  function recentSales(channel: MarketplaceChannel, now: number): { orders: number; revenue: number } {
+    const today = new Date(now)
+    const since = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29).getTime())
+    const recent = orders(channel).filter((order) => order.date >= since)
+    return { orders: recent.length, revenue: recent.reduce((sum, order) => sum + (order.status === 'Cancelled' ? 0 : leftToRefund(order)), 0) }
   }
 
   function fulfilments(channel: MarketplaceChannel, now: number): FulfilmentUpdate[] {
@@ -97,9 +113,12 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
   function retry(channel: MarketplaceChannel, productIndexes: readonly number[]): void {
     if (!productIndexes.length) return
     const at = new Date().toISOString()
+    // The feed works rejections out from the listings that are rejected now: those of these listings are kept as they were.
+    const rejected = activity(channel, Date.parse(at)).filter((entry) => productIndexes.some((index) => entry.id === `failure:${index}`))
+    if (rejected.length) events.value = { ...events.value, [channel.id]: [...rejected, ...(events.value[channel.id] ?? [])] }
     retried.value = { ...retried.value, [channel.id]: { ...retried.value[channel.id], ...Object.fromEntries(productIndexes.map((index) => [index, at])) } }
     const count = productIndexes.length
-    addEvent(channel.id, { at, kind: 'sync', text: `Sent ${count} ${count === 1 ? 'listing' : 'listings'} to ${marketplaceOf(channel).label} again` })
+    addEvent(channel.id, { at, kind: 'products', text: `Sent ${count} ${count === 1 ? 'listing' : 'listings'} to ${marketplaceOf(channel).label} again` })
     save()
     reconcile(channel)
   }
@@ -110,6 +129,15 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
     addEvent(channel.id, { at, kind: 'sync', text: `Synced with ${marketplaceOf(channel).label} on request` })
     save()
     reconcile(channel, Date.now(), at)
+  }
+
+  /** Saves what the merchant changed in Cresco for a marketplace that is connected already. False when nothing changed. */
+  function changeListings(channel: MarketplaceChannel, choices: MarketplaceChoices): boolean {
+    if (!salesChannels.updateMarketplace(channel.id, choices)) return false
+    const count = choices.productIndexes.length
+    addEvent(channel.id, { at: new Date().toISOString(), kind: 'products', text: `Sent ${count} ${count === 1 ? 'product' : 'products'} to ${marketplaceOf(channel).label} with your changes` })
+    save()
+    return true
   }
 
   /** Clears what this browser kept for a channel that was disconnected. */
@@ -127,14 +155,17 @@ export const useMarketplacesStore = defineStore('marketplaces', () => {
   return {
     marketplaceOf,
     listings,
+    channelsListing,
     connectionState,
     orders,
+    recentSales,
     fulfilments,
     returns,
     cancellations,
     activity,
     retry,
     syncNow,
+    changeListings,
     forget,
   }
 })

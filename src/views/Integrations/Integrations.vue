@@ -4,33 +4,14 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import { useToast } from '@/composables/useToast'
+import { APPS, CONNECTED_APPS } from '@/navigation/apps'
 
-const toast = useToast()
 const search = ref('')
 
-const apps = [
-  { name: 'Shopify', category: 'Commerce', connected: true, desc: 'Sync orders, customers, and product catalogs automatically.' },
-  { name: 'Salesforce', category: 'CRM', connected: true, desc: 'Bi-directional sync for leads and engagement data.' },
-  { name: 'Zapier', category: 'Automation', connected: false, desc: 'Trigger complex workflows across 5000+ external apps.' },
-  { name: 'Google Workspace', category: 'Productivity', connected: false, desc: 'Connect calendar and document templates.' },
-  { name: 'Facebook Ads', category: 'Advertising', connected: true, desc: 'Automatically sync custom audiences and conversion events.' },
-  { name: 'Twilio', category: 'SMS', connected: true, desc: 'Enterprise SMS gateway for transactional alerts.' },
-]
-
-const categoryIcons: Record<string, string> = {
-  Commerce: 'shopping-cart',
-  CRM: 'contact',
-  Automation: 'zap',
-  Productivity: 'calendar',
-  Advertising: 'megaphone',
-  SMS: 'message-square',
-}
-
 const filteredApps = computed(() => {
-  if (!search.value) return apps
+  if (!search.value) return APPS
   const q = search.value.toLowerCase()
-  return apps.filter(a =>
+  return APPS.filter(a =>
     a.name.toLowerCase().includes(q) ||
     a.category.toLowerCase().includes(q) ||
     a.desc.toLowerCase().includes(q)
@@ -42,7 +23,7 @@ const filteredApps = computed(() => {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="App Directory"
-      :subtitle="`${apps.filter(a => a.connected).length} connected · ${apps.length} available`"
+      :subtitle="`${CONNECTED_APPS.length} connected · ${APPS.length} available`"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-shrink-0">
@@ -57,7 +38,7 @@ const filteredApps = computed(() => {
         <v-card variant="flat" border rounded="lg" class="app-card h-100">
           <div class="d-flex align-center justify-space-between">
             <div class="app-card__disc" :class="{ 'app-card__disc--connected': app.connected }">
-              <v-icon size="20">{{ categoryIcons[app.category] ?? 'puzzle' }}</v-icon>
+              <v-icon size="20">{{ app.icon }}</v-icon>
             </div>
             <MpStatusChip :status="app.connected ? 'Active' : 'Unconfigured'" size="sm" />
           </div>
@@ -67,10 +48,8 @@ const filteredApps = computed(() => {
             <p class="text-body-2 text-medium-emphasis mb-0">{{ app.desc }}</p>
           </div>
 
-          <div class="app-card__foot d-flex align-center justify-space-between">
+          <div class="app-card__foot">
             <span class="mp-meta-label text-medium-emphasis">{{ app.category }}</span>
-            <v-btn v-if="app.connected" variant="text" size="small" @click="toast.info(`Managing ${app.name} is not available yet.`)">Manage App</v-btn>
-            <v-btn v-else variant="outlined" color="primary" size="small" @click="toast.info(`Connecting ${app.name} is not available yet.`)">Connect</v-btn>
           </div>
         </v-card>
       </v-col>

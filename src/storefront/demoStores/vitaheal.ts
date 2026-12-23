@@ -81,14 +81,14 @@ function homeSnapshot(ctx: InstallContext): StoreSnapshot {
     plans: VITAHEAL_PLANS,
     sizeCharts: [],
     // The order keeps the address typed at checkout, so the shopper's order page and the admin order show it.
-    checkout: { ...checkoutProfile(market.currency), keepsAddress: true, expressDelivery: false },
+    checkout: { ...checkoutProfile(market.currency), keepsAddress: true, expressDelivery: false, standardTime: '3–7 business days' },
     trade: {
       settings: copySettings(VITAHEAL_TRADE_SETTINGS),
       // Named for the store it is installed in, so a copy of the theme prices its own trade buyers.
       priceLists: [{
         id: ctx.ids.product(1),
         title: 'Wholesale pricing',
-        description: `What approved trade accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
+        description: `What approved business accounts pay: ${VITAHEAL_TRADE_DISCOUNT_PCT}% less than the store price.`,
         salesChannel: ctx.channelName,
         channelId: ctx.channelId,
         audienceAttribute: 'Customer Group',

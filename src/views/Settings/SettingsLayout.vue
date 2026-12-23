@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import MpSectionRail from '@/components/MpSectionRail.vue'
 import { settingsRailGroups } from '@/components/settings/settingsMenu'
 import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
+import { pageKey } from '@/router/pageKey'
 
 const route = useRoute()
 
@@ -32,8 +33,8 @@ const groups = computed(() => settingsRailGroups(accountId.value))
       :groups="groups"
     />
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-    <div class="settings-shell__content">
-      <router-view />
+    <div class="settings-shell__content" data-page-scroll>
+      <router-view :key="pageKey" />
     </div>
   </div>
 </template>

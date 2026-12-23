@@ -294,7 +294,7 @@ const supportReferences = computed(() => {
             <v-btn size="small" variant="text" class="text-none" :aria-label="`Remove ${evidenceDocument.name}`" @click="evidenceDocument = null; evidenceFile = null">Remove</v-btn>
           </template>
         </MpListRow>
-        <v-file-input v-else v-model="evidenceFile" label="Document" accept="image/*,application/pdf" prepend-icon="" prepend-inner-icon="paperclip" hint="Only the file name is kept in this prototype." persistent-hint />
+        <v-file-input v-else v-model="evidenceFile" label="Document" accept="image/*,application/pdf" prepend-icon="" prepend-inner-icon="paperclip" hint="Only the file name is kept." persistent-hint />
         <v-textarea v-model="evidenceNote" label="What this shows" rows="3" placeholder="e.g. Tracking confirms delivery on 12 September." />
       </MpFormGrid>
       <template #footer>

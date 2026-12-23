@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import CampaignEmailPreview from '@/components/marketing/CampaignEmailPreview.vue'
+import type { EmailBlock } from '@/marketing/emailBlocks'
 
 /**
  * GAP (see docs/rebuild/new-campaign/GAPS.md §1): in production this surface is a
@@ -15,8 +16,10 @@ const model = defineModel<boolean>({ default: false })
 
 const props = withDefaults(defineProps<{
   contentName?: string
+  blocks?: EmailBlock[]
 }>(), {
   contentName: 'Untitled content',
+  blocks: undefined,
 })
 
 const mode = ref<'editor' | 'devices'>('editor')
@@ -87,8 +90,6 @@ watch(model, (open) => {
           <v-btn value="editor" prepend-icon="layout-template" class="text-none">Editor</v-btn>
           <v-btn value="devices" prepend-icon="monitor-smartphone" class="text-none">Device previews</v-btn>
         </v-btn-toggle>
-        <v-spacer />
-        <v-chip size="small" variant="tonal" prepend-icon="plug-zap">Third-party editor · visual mock</v-chip>
       </div>
 
       <!-- Editor mock: palette + canvas -->
@@ -104,7 +105,7 @@ watch(model, (open) => {
           </div>
         </aside>
         <div class="cce__canvas flex-grow-1">
-          <CampaignEmailPreview :content-name="props.contentName" />
+          <CampaignEmailPreview :content-name="props.contentName" :blocks="props.blocks" />
         </div>
       </div>
 
@@ -145,7 +146,7 @@ watch(model, (open) => {
             <div class="cce__device-stage" :class="{ 'cce__device-stage--dark': device.dark }">
               <v-skeleton-loader v-if="generating" type="image" class="cce__device-skeleton" />
               <div v-else class="cce__device-frame" :style="{ width: `${device.viewport}px`, transform: `scale(${260 / device.viewport})` }">
-                <CampaignEmailPreview :content-name="props.contentName" :dark="device.dark" />
+                <CampaignEmailPreview :content-name="props.contentName" :blocks="props.blocks" :dark="device.dark" />
               </div>
             </div>
           </v-card>

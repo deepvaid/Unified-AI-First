@@ -7,8 +7,8 @@ import {
 } from '../../src/storefront/vitahealDemo.ts'
 import {
   CANCEL_REASONS, FAILURE_REASON_LABELS, allowedActions, cancel, cancelOpensOn, changePlan, chargeAmount, contractFromLine, contractsFor,
-  contractsOfOrder, dayLabel, failureText, nextContractNumber, orderSequence, ordersPlaced, pause, pauseFor, recordFailure, recordRenewal, renewalLine, reschedule,
-  rescheduleError, resume, setAddress, setQty, shopperStatusLabel, skipDate, skipNext, statusCounts, swapProduct, upcomingCharges,
+  contractsOfOrder, dayLabel, deliveryName, failedChargeText, failureText, nextContractNumber, orderSequence, ordersPlaced, pause, pauseFor, recordFailure, recordRenewal, renewalLine, reschedule,
+  rescheduleError, resume, setAddress, setQty, shopperStatusLabel, skipDate, skipNext, statusCounts, swapProduct, swappedSinceFailure, upcomingCharges,
 } from '../../src/subscriptions/contracts.ts'
 import type { SubscriptionContract } from '../../src/subscriptions/contracts.ts'
 import { linePlan, planForProduct, renewalStep, renewalStepOf } from '../../src/subscriptions/plans.ts'
@@ -440,6 +440,11 @@ test('quantity and delivery address change from the next delivery; nonsense chan
   assert.equal(moved.history[0]!.text, 'Delivery address changed to 75 Beacon Street, Boston')
   assert.equal(setAddress(kit(), { ...ADDRESS, line1: ' ' }, TODAY, 'customer').history.length, 1)
   assert.equal(setAddress(kit(), { ...ADDRESS }, TODAY, 'customer').history.length, 1)
+  // The checkout's own rule: a US address needs its state and a real ZIP code.
+  for (const wrong of [{ region: ' ' }, { postalCode: 'abc' }, { country: ' ' }, { country: 'USA', region: '' }]) {
+    assert.equal(setAddress(kit(), { line1: '75 Beacon Street', city: 'Boston', region: 'MA', postalCode: '02108', country: 'United States', ...wrong }, TODAY, 'merchant').history.length, 1)
+  }
+  assert.equal(setAddress(kit(), { ...ADDRESS, line1: '75 Beacon Street', country: 'USA' }, TODAY, 'merchant').customer.address?.country, 'United States')
 })
 
 test('one of the coming deliveries can be skipped by its date; the dates around it stay', () => {
@@ -514,4 +519,26 @@ test('two subscribers’ orders are seeded, tagged by kind, and each finds its s
   // The kit's first order is the kit itself, at its first-order price.
   const kitOrder = orders.find((o) => o.lineItems[0]!.productId === VITAHEAL_STARTER_KIT_ID)!
   assert.deepEqual([kitOrder.lineItems[0]!.price, kitOrder.total, kitOrder.lineItems[0]!.plan?.unitsPerDelivery], ['69.99', '69.99', 1])
+})
+
+test('a renewal held for stock, once swapped, says what it sends now; one charged early has not failed on a day to come', () => {
+  const maya = vitahealSubscriptions(TODAY).find((c) => c.customer.name === 'Maya Reyes')!
+  assert.equal(swappedSinceFailure(maya), false)
+  const focus = products.find((p) => p.name === 'Clear Focus')!
+  const swapped = swapProduct(maya, renewalStepOf(focus, { variantId: focus.detail!.variantsList[0]!.id, qty: 3, discountPct: 30 }, 'USD')!, TODAY, 'merchant')
+  assert.equal(swappedSinceFailure(swapped), true)
+  assert.equal(swappedSinceFailure(recordFailure(swapped, 'payment', TODAY, 'merchant')), false, 'a retry since is about the new product')
+  assert.equal(swappedSinceFailure(swapProduct(bought(), renewalStepOf(focus, { qty: 3, discountPct: 30 }, 'USD')!, TODAY, 'merchant')), false)
+
+  const early = recordFailure(bought(), 'out_of_stock', TODAY, 'merchant')
+  assert.equal(failedChargeText(early, TODAY), 'On hold, due 18 Feb 2027')
+  assert.equal(failedChargeText(early, '2027-02-18'), 'Failed 18 Feb 2027')
+})
+
+test('a delivery goes by what it sends: the subscription’s product, or the one swapped in', () => {
+  assert.equal(deliveryName(bought()), 'Vitaheal Electrolytes delivery')
+  const focus = products.find((p) => p.name === 'Clear Focus')!
+  const refill = focus.detail!.variantsList.find((v) => v.title === 'Refill')!
+  const swapped = swapProduct({ ...bought(), qty: 2 }, renewalStepOf(focus, { variantId: refill.id, qty: 1, discountPct: 0 }, 'USD')!, TODAY, 'merchant')
+  assert.equal(deliveryName(swapped), 'delivery of 2 × Clear Focus (Refill)')
 })

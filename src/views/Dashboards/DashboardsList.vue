@@ -16,6 +16,7 @@ import { accentToVuetifyColor, relativeTime } from '@/components/dashboards/dash
 import type { Dashboard } from '@/stores/dashboards/types'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
+import { inControlCell } from '@/utils/rowClick'
 
 type DashboardTableItem = Dashboard & {
   widgetCount: number
@@ -61,6 +62,13 @@ const selectedIds = ref<string[]>([])
 const hiddenColumns = ref<string[]>([])
 
 const createDialogOpen = ref(false)
+// Quick create opens the form from any page (`?create=1`); a refresh then shows the list.
+watch(() => route.query.create, (create) => {
+  if (!create) return
+  createDialogOpen.value = true
+  const { create: _create, ...query } = route.query
+  void router.replace({ query })
+}, { immediate: true })
 const editingDashboard = ref<Dashboard | null>(null)
 const editDialogOpen = ref(false)
 const confirmAction = ref<{
@@ -112,7 +120,7 @@ function selectAll() {
 
 function handleDashboardRowClick(event: MouseEvent, payload: { item: DashboardTableItem }) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) {
+  if (inControlCell(event) || target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) {
     return
   }
 

@@ -20,6 +20,8 @@ import {
   type CollectionFilterType,
   type SmartCollection,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const links = useMerchLinks()
 const router = useRouter()
@@ -82,9 +84,11 @@ function duplicate(collection: SmartCollection) {
 /* ── Delete confirm ────────────────────────────────────────────── */
 const confirmDeleteOpen = ref(false)
 const pendingDelete = ref<SmartCollection | null>(null)
+const deleteUses = ref<string[]>([])
 
 function askDelete(collection: SmartCollection) {
   pendingDelete.value = collection
+  deleteUses.value = store.collectionUses(collection.id)
   confirmDeleteOpen.value = true
 }
 
@@ -133,13 +137,15 @@ function submitCreate() {
       </template>
     </MpPageHeader>
 
+    <MerchNotUsedNote what="changes made to collections here" />
+
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:quick-filter-value="filterType"
         :quick-filter="filterTypeQuickFilter"
         v-model:search="search"
         search-placeholder="Filter collections…"
-        :total-count="filteredCollections.length"
+        :total-count="matchingCount(filteredCollections, headers, search)"
       />
 
       <v-data-table
@@ -239,6 +245,7 @@ function submitCreate() {
       v-model="confirmDeleteOpen"
       title="Delete collection?"
       :message="`“${pendingDelete?.name}” will be permanently deleted. This cannot be undone.`"
+      :consequences="deleteUses"
       confirm-label="Delete"
       danger
       @confirm="doDelete"

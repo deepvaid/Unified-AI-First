@@ -80,7 +80,7 @@ const toneMap: Record<string, Record<string, Tone>> = {
     active: 'success', paused: 'warning', cancelled: 'neutral', 'payment failed': 'danger',
   },
   // A trade account application: pending waits on the merchant, info requested on the applicant.
-  invoice: { open: 'brand', overdue: 'danger', paid: 'success' },
+  invoice: { open: 'brand', overdue: 'danger', paid: 'success', refunded: 'danger', voided: 'neutral' },
   application: {
     pending: 'warning', 'info requested': 'brand', approved: 'success', rejected: 'danger',
     withdrawn: 'neutral', revoked: 'neutral',
@@ -109,12 +109,14 @@ const toneMap: Record<string, Record<string, Tone>> = {
     scheduled: 'warning', recurring: 'brand',
   },
   general: {
-    'in progress': 'brand', 'in review': 'warning', cancelled: 'neutral',
+    'in progress': 'brand', 'in review': 'warning', 'awaiting approval': 'warning', cancelled: 'neutral',
+    // A stock adjustment somebody else decided on.
+    approved: 'success', declined: 'neutral', withdrawn: 'neutral',
     // A goal against its pace (src/profit/goals.ts).
     'on track': 'success', ahead: 'success', reached: 'success', behind: 'warning', missed: 'warning',
     active: 'success', inactive: 'neutral', pending: 'warning', error: 'danger',
-    published: 'success', draft: 'neutral', archived: 'neutral',
-    enabled: 'success', disabled: 'neutral', failed: 'danger',
+    published: 'success', draft: 'neutral', archived: 'neutral', 'unpublished changes': 'warning',
+    enabled: 'success', disabled: 'neutral', failed: 'danger', resending: 'warning',
     success: 'success', required: 'brand', optional: 'neutral',
     running: 'brand', paused: 'warning', completed: 'success',
     // Knowledge-source ingestion (chatbot) and catalogue/plan availability (App Store, Billing).

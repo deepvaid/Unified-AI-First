@@ -55,14 +55,16 @@ function useOwnWidth() {
  *
  * Hidden columns simply aren't rendered, so existing `#item.<key>` cell
  * templates keep working untouched. Optionally merges a manual column-hide
- * selection (e.g. from `MpDataTableToolbar`'s column menu).
+ * selection (e.g. from `MpDataTableToolbar`'s column menu). `byOwnWidth` measures the page itself, as inside
+ * a `TABLE_FITS_CONTAINER` shell: for a page whose tables get cramped when Da Vinci is docked beside it.
  */
 export function useResponsiveTableHeaders<T extends ResponsiveHeader>(
   headers: MaybeRef<T[]>,
   hiddenColumns?: MaybeRef<string[]>,
+  byOwnWidth = false,
 ) {
   const { xs, smAndDown, mdAndDown } = useDisplay()
-  const ownWidth = inject(TABLE_FITS_CONTAINER, false) ? useOwnWidth() : null
+  const ownWidth = byOwnWidth || inject(TABLE_FITS_CONTAINER, false) ? useOwnWidth() : null
 
   // Until the table has been measured (first render) the window decides.
   const below = computed(() => {

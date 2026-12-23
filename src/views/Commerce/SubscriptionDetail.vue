@@ -2,17 +2,19 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
-import { parseDecimal } from '@/maropay/money'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { localDateKey } from '@/maropay/model'
+import { addressProblems, countryName, regionRequired } from '@/storefront/addressRules'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { lineVariantText } from '@/storefront/shopperOrders'
-import { allowedActions, cancelOpensOn, chargeAmount, contractUnitPrice, dayLabel, failureText, ordersPlaced, rescheduleError } from '@/subscriptions/contracts'
+import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, deliveryText, failedChargeText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, rescheduleError, sendsText, swappedSinceFailure } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
-import { deliverySummary, nextChargeDate, ordinal, planTitle, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
+import { ordinal, planTitle } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -38,6 +40,7 @@ const route = useRoute()
 const router = useRouter()
 const commerce = useCommerceStore()
 const subscriptions = useSubscriptionsStore()
+const demoStores = useDemoStores()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
@@ -73,10 +76,10 @@ const facts = computed(() => {
   const placed = ordersPlaced(c)
   const orders = min <= 1 ? String(placed) : placed < min ? `${placed} of ${min} before cancelling` : `${placed}: the ${min}-order minimum is met`
   return [
-    { label: 'Next charge', value: c.status === 'Active' ? dayLabel(c.nextChargeOn!) : c.status === 'Payment failed' ? `Failed ${dayLabel(c.nextChargeOn!)}` : c.status === 'Paused' ? 'Paused' : 'None' },
+    { label: 'Next charge', value: c.status === 'Active' ? dayLabel(c.nextChargeOn!) : c.status === 'Payment failed' ? failedChargeText(c, today()) : c.status === 'Paused' ? 'Paused' : 'None' },
     { label: 'Per delivery', value: price.value },
-    { label: 'Delivery', value: deliverySummary(c.plan) },
-    ...(c.plan.renewsAs ? [{ label: 'Renews as', value: stepLabel(c.plan.renewsAs) }] : []),
+    { label: 'Delivery', value: deliveryText(c) },
+    ...(c.plan.renewsAs ? [{ label: 'Renews as', value: sendsText(c) }] : []),
     { label: 'Orders', value: orders },
     { label: 'Started', value: dayLabel(c.startedOn) },
     { label: 'Store', value: store.value?.name ?? '—' },
@@ -93,6 +96,15 @@ const failure = computed(() => {
   const tries = c.failure
     ? `Tried ${c.failure.attempts} ${c.failure.attempts === 1 ? 'time' : 'times'}. ${c.failure.nextRetryOn ? `Next retry ${dayLabel(c.failure.nextRetryOn)}.` : 'No more retries are planned.'}`
     : ''
+  if (reason !== 'payment' && swappedSinceFailure(c)) {
+    const problem = subscriptions.sendProblem(c)
+    return problem
+      ? { reason, title: 'The product was changed, but this renewal still can’t be sent', text: `${problem}, so a retry would not charge or send anything. Swap the product again, or retry once it is back in stock.` }
+      : {
+          reason, title: 'The product was changed: this renewal can be retried',
+          text: `${why}, so the renewal${due} was not charged or sent. It now sends ${sendsText(c)}. Retry it to check the stock and charge ${c.paymentMethod}.`,
+        }
+  }
   switch (reason) {
     case 'payment': return {
       reason, title: 'The last renewal payment failed',
@@ -133,11 +145,15 @@ function skip(): void {
 }
 
 function pause(): void {
-  if (contract.value && subscriptions.pause(contract.value.id, 'merchant')) toast.success('Subscription paused. Nothing is charged or sent until it is resumed.')
+  if (!contract.value || !subscriptions.pause(contract.value.id, 'merchant')) return
+  toast.success('Subscription paused. Nothing is charged or sent until it is resumed.')
+  void keepFocusOnPage()
 }
 
 function resume(): void {
-  if (contract.value && subscriptions.resume(contract.value.id, 'merchant')) toast.success(`Subscription resumed. Next charge ${nextDate()}.`)
+  if (!contract.value || !subscriptions.resume(contract.value.id, 'merchant')) return
+  toast.success(`Subscription resumed. Next charge ${nextDate()}.`)
+  void keepFocusOnPage()
 }
 
 // ── Change date ──────────────────────────────────────────────────────
@@ -156,9 +172,10 @@ function openDate(): void {
 function saveDate(): void {
   dateTried.value = true
   if (!contract.value || dateError.value) return
-  subscriptions.reschedule(contract.value.id, newDate.value, 'merchant')
+  // The same date changes nothing: the drawer just closes.
+  const moved = subscriptions.reschedule(contract.value.id, newDate.value, 'merchant')
   dateDrawer.value = false
-  toast.success(`Next charge moved to ${nextDate()}.`)
+  if (moved) toast.success(`Next charge moved to ${nextDate()}.`)
 }
 
 // ── Change plan ──────────────────────────────────────────────────────
@@ -166,17 +183,26 @@ const planDrawer = ref(false)
 const newPlanId = ref('')
 const otherPlans = computed(() => (contract.value ? subscriptions.plansToChangeTo(contract.value) : []))
 const planOptions = computed(() => otherPlans.value.map((plan) => {
-  // Priced on the variant it holds, as the change itself is (a subscription saved without one, by its SKU).
-  const unit = product.value && contract.value
-    ? contract.value.variantId !== undefined
-      ? unitPriceOf(product.value, contract.value.variantId, contract.value.currency)
-      : parseDecimal(contractUnitPrice(product.value, contract.value), contract.value.currency)
-    : null
-  const each = unit ? formatStorePrice(pricePerDelivery(unit, plan), store.value?.webStore?.locale) : null
-  // A delivery option is named by how often it comes, so its second line is the price alone.
-  const parts = [plan.optionOf ? '' : deliverySummary(plan), each ? `${each} per delivery` : ''].filter(Boolean)
+  // Quoted from the subscription as the change would leave it.
+  const c = contract.value!
+  const moved = subscriptions.onPlan(c, plan.id)!
+  const more = minimumTakenOn(c, plan)
+  // The title of a delivery option already says how often it comes.
+  const parts = [
+    plan.optionOf && c.qty === 1 ? '' : deliveryText(moved),
+    moved.plan.renewsAs ? `sends ${sendsText(moved)}` : '',
+    `${formatStorePrice(chargeAmount(moved), store.value?.webStore?.locale)} per delivery`,
+    more ? `${more} more orders before the customer can cancel` : '',
+  ].filter(Boolean)
   return { title: planTitle(plan), value: plan.id, subtitle: parts.join(' · ') }
 }))
+/** Under the field: what the plan picked comes to, since the closed field shows only its name. */
+const planHint = computed(() => {
+  const c = contract.value
+  const picked = planOptions.value.find((option) => option.value === newPlanId.value)
+  if (!c?.nextChargeOn || !picked) return undefined
+  return `${picked.subtitle.charAt(0).toUpperCase()}${picked.subtitle.slice(1)}. Now on ${c.plan.name}. The new plan starts with the next charge, on ${dayLabel(c.nextChargeOn)}.`
+})
 
 function openPlan(): void {
   newPlanId.value = otherPlans.value[0]?.id ?? ''
@@ -217,6 +243,12 @@ const swapPrice = computed(() => {
   const step = swapStep.value
   return c && step ? formatStorePrice(chargeAmount({ price: step.price, qty: c.qty, currency: c.currency }), store.value?.webStore?.locale) : ''
 })
+/** Why the chosen product could not be sent now; empty when it can. */
+const swapProblem = computed(() => {
+  const c = contract.value
+  const step = swapStep.value
+  return c && step ? subscriptions.sendProblem({ ...c, plan: { ...c.plan, renewsAs: step } }) : ''
+})
 /** Renewals already send this: nothing to change. */
 const swapSame = computed(() => {
   const c = contract.value
@@ -253,8 +285,7 @@ function saveSwap(): void {
   if (!c || swapError.value || swapProductId.value === null) return
   if (!subscriptions.swapProduct(c.id, swapProductId.value, swapVariant.value, 'merchant')) return
   swapDrawer.value = false
-  const step = subscriptions.contractById(c.id)?.plan.renewsAs
-  toast.success(`Each renewal now sends ${step ? stepLabel(step) : 'the new product'}: ${price.value} per delivery.${retrying.value ? ' Retry the renewal to charge it.' : ''}`)
+  toast.success(`Each renewal now sends ${sends.value}: ${price.value} per delivery.${retrying.value ? ' Retry the renewal to charge it.' : ''}`)
 }
 
 // ── Change quantity ──────────────────────────────────────────────────
@@ -267,20 +298,13 @@ const qtyError = computed(() => {
   if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return `Enter a whole number from 1 to ${MAX_QTY}.`
   return qty === contract.value?.qty ? 'That is the quantity now.' : undefined
 })
-/** What one charge sends at a quantity: the renewal step's product, else the subscription's own. "6 × Unwind Refill". */
-function sendsAt(qty: number): string {
-  const c = contract.value
-  if (!c) return ''
-  const each = c.plan.renewsAs ?? { name: c.product, qty: c.plan.unitsPerDelivery, ...(c.variantTitle ? { variantTitle: c.variantTitle } : {}) }
-  return stepLabel({ ...each, qty: each.qty * qty })
-}
-const sends = computed(() => sendsAt(contract.value?.qty ?? 1))
+const sends = computed(() => (contract.value ? sendsText(contract.value) : ''))
 /** The quantity being typed, as each delivery would send and cost it; empty while it is not a quantity. */
 const qtyHint = computed(() => {
   const c = contract.value
   const qty = Number(newQty.value)
   if (!c || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return ''
-  return `Each delivery sends ${sendsAt(qty)} for ${formatStorePrice(chargeAmount({ ...c, qty }), store.value?.webStore?.locale)}, from the next charge.`
+  return `Each delivery sends ${sendsText({ ...c, qty })} for ${formatStorePrice(chargeAmount({ ...c, qty }), store.value?.webStore?.locale)}, from the next charge.`
 })
 
 function openQty(): void {
@@ -300,29 +324,29 @@ function saveQty(): void {
 // ── Change delivery address ──────────────────────────────────────────
 const addressDrawer = ref(false)
 const addressForm = ref<ContractAddress>({ line1: '', city: '', region: '', postalCode: '', country: '' })
+/** Where the store's checkout delivers, and where the subscription goes now when that is another. */
+const countries = computed(() => {
+  const c = contract.value
+  if (!c) return []
+  return [...new Set([...demoStores.countriesOf(c.channelId), countryName(c.customer.address?.country ?? '')])].filter(Boolean)
+})
 const addressTried = ref(false)
 const addressErrors = computed(() => {
   if (!addressTried.value) return {}
   const a = addressForm.value
-  const required = (value: string, message: string) => (value.trim() ? undefined : message)
-  return {
-    line1: required(a.line1, 'Enter the street address.'),
-    city: required(a.city, 'Enter the city.'),
-    postalCode: required(a.postalCode, 'Enter the postal code.'),
-    country: required(a.country, 'Enter the country.'),
-  }
+  return { ...addressProblems(a), ...(a.country.trim() ? {} : { country: 'Choose a country.' }) }
 })
 
 function openAddress(): void {
   const a = contract.value?.customer.address
-  addressForm.value = a ? { ...a } : { line1: '', city: '', region: '', postalCode: '', country: '' }
+  addressForm.value = a ? { ...a, country: countryName(a.country) } : { line1: '', city: '', region: '', postalCode: '', country: '' }
   addressTried.value = false
   addressDrawer.value = true
 }
 
 function saveAddress(): void {
   addressTried.value = true
-  if (!contract.value || Object.values(addressErrors.value).some(Boolean)) return
+  if (!contract.value || Object.keys(addressErrors.value).length) return
   // An unchanged address changes nothing: the drawer just closes.
   const changed = subscriptions.setAddress(contract.value.id, { ...addressForm.value }, 'merchant')
   addressDrawer.value = false
@@ -336,9 +360,7 @@ const retrying = computed(() => contract.value?.status === 'Payment failed')
 const retryingPayment = computed(() => retrying.value && (contract.value?.failure?.reason ?? 'payment') === 'payment')
 const afterCharge = computed(() => {
   const c = contract.value
-  if (!c?.nextChargeOn) return ''
-  // Charged before it is due, the following charge keeps its place; a retry counts from today.
-  return dayLabel(nextChargeDate(c.nextChargeOn > today() ? c.nextChargeOn : today(), c.plan))
+  return c?.nextChargeOn ? dayLabel(nextAfterCharge(c, today())) : ''
 })
 const chargeTitle = computed(() => {
   if (retryingPayment.value) return `Retry the payment of ${price.value}?`
@@ -347,6 +369,8 @@ const chargeTitle = computed(() => {
 const chargeMessage = computed(() => {
   const c = contract.value
   if (!c) return ''
+  const problem = subscriptions.sendProblem(c)
+  if (problem) return `${problem}, so nothing would be charged or sent and the renewal would be on hold. Swap the product renewals send, or wait until it is available.`
   const placed = `${c.paymentMethod} is charged ${price.value} and a renewal order is placed for ${c.customer.name}, sending ${sends.value}.`
   return retrying.value && !retryingPayment.value ? `The product and its stock are checked again first. If it can be sent, ${placed}` : placed
 })
@@ -465,7 +489,7 @@ function confirmCancel(): void {
                 <template v-if="choice"> · {{ choice }}</template>
               </p>
               <p class="text-caption text-medium-emphasis mb-0">
-                {{ contract.sku }}<template v-if="contract.variantTitle"> · {{ contract.variantTitle }}</template> · {{ contract.plan.name }}<template v-if="contract.qty > 1"> · {{ contract.qty }} per delivery</template>
+                {{ contract.sku }}<template v-if="contract.variantTitle"> · {{ contract.variantTitle }}</template> · {{ contract.plan.name }}
               </p>
             </div>
           </div>
@@ -476,7 +500,7 @@ function confirmCancel(): void {
             </div>
           </dl>
           <p v-if="commitment" class="text-body-2 text-medium-emphasis mt-4 mb-0">
-            The {{ contract.plan.name }} asks for {{ commitment.min }} orders before the customer can cancel: order {{ commitment.placed }} of {{ commitment.min }} is placed<template v-if="commitment.opensOn">, so they can cancel from {{ dayLabel(commitment.opensOn) }}, after their {{ ordinal(commitment.min) }} order</template>. You can cancel it for them any time.
+            The customer can cancel after {{ commitment.min }} orders: order {{ commitment.placed }} of {{ commitment.min }} is placed<template v-if="commitment.opensOn">, so they can cancel from {{ dayLabel(commitment.opensOn) }}, after their {{ ordinal(commitment.min) }} order</template>. You can cancel it for them any time.
           </p>
         </v-card>
 
@@ -526,7 +550,7 @@ function confirmCancel(): void {
           :items="planOptions"
           :item-props="(item: { subtitle: string }) => ({ subtitle: item.subtitle })"
           label="New plan *"
-          :hint="contract.nextChargeOn ? `Now on ${contract.plan.name}. The new plan starts with the next charge, on ${dayLabel(contract.nextChargeOn)}.` : undefined"
+          :hint="planHint"
           persistent-hint
         />
       </MpFormGrid>
@@ -556,9 +580,10 @@ function confirmCancel(): void {
           :error-messages="swapProductId !== null && swapVariant === undefined ? swapError : undefined"
         />
       </MpFormGrid>
-      <MpAlert v-if="swapChosen" :tone="swapSame && swapTried ? 'error' : 'info'" live="polite">
+      <MpAlert v-if="swapChosen" :tone="swapSame && swapTried ? 'error' : swapProblem ? 'warning' : 'info'" live="polite">
         <template v-if="swapStep">
-          Each renewal sends {{ stepLabel({ ...swapStep, qty: swapStep.qty * contract.qty }) }}: <strong>{{ swapPrice }}</strong> per delivery, at the plan’s discount on today’s price<template v-if="swapSame">. That is what renewals send now.</template>
+          Each renewal sends {{ sendsText({ ...contract, plan: { ...contract.plan, renewsAs: swapStep } }) }}: <strong>{{ swapPrice }}</strong> per delivery, at the plan’s discount on today’s price<template v-if="swapSame">. That is what renewals send now</template>.
+          <template v-if="swapProblem">{{ swapProblem }}, so a renewal charged now would go on hold.</template>
         </template>
         <template v-else>That product has no price in this store’s currency, so it can’t be sent.</template>
       </MpAlert>
@@ -591,9 +616,9 @@ function confirmCancel(): void {
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.line1" label="Street address *" placeholder="418 Maple Avenue" class="mp-form-grid__full" :error-messages="addressErrors.line1" />
         <v-text-field v-model="addressForm.city" label="City *" placeholder="Minneapolis" :error-messages="addressErrors.city" />
-        <v-text-field v-model="addressForm.region" label="State or region" placeholder="MN" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State or region *' : 'State or region'" placeholder="MN" :error-messages="addressErrors.region" />
         <v-text-field v-model="addressForm.postalCode" label="Postal code *" placeholder="55401" :error-messages="addressErrors.postalCode" />
-        <v-text-field v-model="addressForm.country" label="Country *" placeholder="United States" :error-messages="addressErrors.country" />
+        <v-select v-model="addressForm.country" :items="countries" label="Country *" :error-messages="addressErrors.country" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>
@@ -605,7 +630,7 @@ function confirmCancel(): void {
       v-model="chargeDialog"
       :title="chargeTitle"
       :message="chargeMessage"
-      :consequences="afterCharge ? [`The next charge moves to ${afterCharge}.`] : undefined"
+      :consequences="afterCharge && !subscriptions.sendProblem(contract) ? [`The next charge moves to ${afterCharge}.`] : undefined"
       :confirm-label="retryingPayment ? 'Retry payment' : retrying ? 'Retry renewal' : 'Charge now'"
       @confirm="charge"
     />
@@ -613,7 +638,7 @@ function confirmCancel(): void {
     <MpDialog v-model="cancelDialog" title="Cancel this subscription?" :subtitle="`${contract.customer.name} · ${contract.product}`" icon="circle-x" tone="error" size="sm">
       <p class="text-body-2 mb-0">Every future charge stops and nothing more is sent. This can’t be undone: the customer would have to subscribe again.</p>
       <p v-if="commitment" class="text-body-2 mb-0">
-        The customer has had {{ commitment.placed }} of the {{ commitment.min }} orders their plan asks for, so they can’t cancel it themselves yet. You can cancel it for them.
+        The customer has had {{ commitment.placed }} of the {{ commitment.min }} orders they need before they can cancel it themselves. You can cancel it for them.
       </p>
       <v-select v-model="reason" :items="REASONS" label="Reason *" />
       <template #footer>

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { statedAmount, storeReport, type ReportInput, type ReportProduct } from '../../src/merchandising/reports.ts'
+import { reportForSales, statedAmount, storeReport, type ReportInput, type ReportProduct, type StoreReport } from '../../src/merchandising/reports.ts'
 
 const product = (title: string, price: number, ...tags: string[]): ReportProduct => ({ title, price, category: tags[0] ?? '', tags })
 const clothing: ReportInput = {
@@ -94,4 +94,45 @@ test('a store that has sold nothing, or has nothing priced, has no report', () =
   assert.equal(storeReport({ ...clothing, revenue: 0 }), null)
   assert.equal(storeReport({ ...clothing, products: [] }), null)
   assert.equal(storeReport({ ...clothing, products: [product('Sample', 0, 'Tops')] }), null)
+})
+
+// The scooter shop's and the fashion store's reports are written rows: their sizes against each other
+// and their rates. What the store sold decides the amounts.
+const written: StoreReport = {
+  snapshot: { revenue: 486_200, mcRevenue: 214_900, avgOrderValue: 196.05, productsSold: 6470, visits: 88_400, uniqueVisitors: 61_200 },
+  searchReport: {
+    queries: [
+      { term: 'electric scooter', count: 4210, ctr: 38.2, conversion: 4.6, revenue: 38_000 },
+      { term: 'helmet', count: 2980, ctr: 41.5, conversion: 5.1, revenue: 29_800 },
+    ],
+    noResultQueries: [{ term: 'hoverboard', count: 312 }],
+  },
+  collectionsReport: { rows: [
+    { collection: 'collections/best-sellers', views: 18_400, revenue: 92_300, conversion: 4.2 },
+    { collection: 'collections/sale', views: 12_800, revenue: 154_200, conversion: 5.6 },
+  ] },
+  recommendationsReport: { rows: [{ engine: 'Popular Products', impressions: 64_200, clicks: 5140, revenue: 48_200 }] },
+}
+const sold = { revenue: 255_461, mcRevenue: 111_139, avgOrderValue: 202.27, productsSold: 2369, visits: 91_996, uniqueVisitors: 63_690 }
+
+test('a written report’s rows add up to 80 to 90% of what Merchandising brought', () => {
+  for (const snapshot of [sold, written.snapshot]) {
+    const report = reportForSales(written, snapshot)
+    assert.deepEqual(report.snapshot, snapshot)
+    const rows = sum([...report.searchReport.queries, ...report.collectionsReport.rows, ...report.recommendationsReport.rows].map((row) => row.revenue))
+    assert.ok(rows >= snapshot.mcRevenue * 0.8 && rows <= snapshot.mcRevenue * 0.9, `${rows} of ${snapshot.mcRevenue}`)
+  }
+})
+
+test('a written report agrees with itself: searches and views times conversion times the average order is the row’s revenue', () => {
+  const report = reportForSales(written, sold)
+  for (const row of report.searchReport.queries) assert.ok(Math.abs(row.count * (row.conversion / 100) * sold.avgOrderValue - row.revenue) <= sold.avgOrderValue, row.term)
+  for (const row of report.collectionsReport.rows) assert.ok(Math.abs(row.views * (row.conversion / 100) * sold.avgOrderValue - row.revenue) <= sold.avgOrderValue, row.collection)
+  const [engine] = report.recommendationsReport.rows
+  assert.ok(Math.abs(engine!.clicks / engine!.impressions - 5140 / 64_200) < 0.001, 'its click-through rate stays')
+})
+
+test('a store that sold nothing in the period has empty written rows, not a division by nothing', () => {
+  const report = reportForSales(written, { ...sold, revenue: 0, mcRevenue: 0, avgOrderValue: 0 })
+  assert.deepEqual([report.searchReport.queries, report.collectionsReport.rows, report.recommendationsReport.rows], [[], [], []])
 })

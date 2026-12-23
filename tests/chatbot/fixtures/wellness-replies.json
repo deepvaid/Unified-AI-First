@@ -81,7 +81,7 @@
   "says": [
    "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "guest · When is my next delivery?": {
   "says": [
@@ -426,22 +426,22 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "signedIn · Where is my order?": {
-  "sha": "b41d5e657305aff7"
+  "sha": "29c1d588675a422a"
  },
  "signedIn · Track order 20007": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "signedIn · order #20001": {
-  "sha": "5988e416f36f5ec9"
+  "sha": "f04711bb83d9100e"
  },
  "signedIn · #99999": {
-  "sha": "7991e085f48af055"
+  "sha": "a43e77f79c8444b9"
  },
  "signedIn · 20007": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "signedIn · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "signedIn · When is my next delivery?": {
   "sha": "3cf2268c06f36f2a"
@@ -627,22 +627,22 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "promotion · Where is my order?": {
-  "sha": "b41d5e657305aff7"
+  "sha": "29c1d588675a422a"
  },
  "promotion · Track order 20007": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "promotion · order #20001": {
-  "sha": "5988e416f36f5ec9"
+  "sha": "f04711bb83d9100e"
  },
  "promotion · #99999": {
-  "sha": "7991e085f48af055"
+  "sha": "a43e77f79c8444b9"
  },
  "promotion · 20007": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "promotion · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "promotion · When is my next delivery?": {
   "sha": "3cf2268c06f36f2a"
@@ -828,40 +828,40 @@
   "sha": "b8d5af00e8fd12ec"
  },
  "nothingYet · Where is my order?": {
-  "sha": "c88f49660048e2b8"
+  "sha": "53adf2e32aa0e82a"
  },
  "nothingYet · Track order 20007": {
-  "sha": "c93324e394069b86"
+  "sha": "e6aef957394f0be4"
  },
  "nothingYet · order #20001": {
-  "sha": "cd72112294f9e484"
+  "sha": "9a8ba84aa7de5328"
  },
  "nothingYet · #99999": {
-  "sha": "7991e085f48af055"
+  "sha": "a43e77f79c8444b9"
  },
  "nothingYet · 20007": {
-  "sha": "c93324e394069b86"
+  "sha": "3c4a203898ef445d"
  },
  "nothingYet · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "c93324e394069b86"
+  "sha": "8a283eb044498640"
  },
  "nothingYet · When is my next delivery?": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "b01c38928fa78cd1"
  },
  "nothingYet · I want to skip my next delivery": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "57698b41551a8091"
  },
  "nothingYet · How do I cancel my subscription?": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "41101d74e113c762"
  },
  "nothingYet · pause my subscription please": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "8c54db9f6aeaab9f"
  },
  "nothingYet · when does my subscription renew?": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "68f3793f133c72b7"
  },
  "nothingYet · my subscription": {
-  "sha": "6749ce6af145ff4d"
+  "sha": "84bb23fd26f875cf"
  },
  "nothingYet · How do subscriptions work?": {
   "sha": "8d3898247bdaccb8"
@@ -1005,16 +1005,16 @@
   "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · Hi": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "229c3ac562619440"
  },
  "shoppingOff · Hello there": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "229c3ac562619440"
  },
  "shoppingOff · hej": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "229c3ac562619440"
  },
  "shoppingOff · Good morning": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "229c3ac562619440"
  },
  "shoppingOff · Thanks!": {
   "sha": "675efd32302dce3d"
@@ -1023,10 +1023,10 @@
   "sha": "675efd32302dce3d"
  },
  "shoppingOff · asdf qwerty": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · ": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · Where is my order?": {
   "sha": "6fe38da04b8dac0f"
@@ -1044,7 +1044,7 @@
   "sha": "88765e16d3f12a36"
  },
  "shoppingOff · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "shoppingOff · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1074,37 +1074,37 @@
   "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I can’t sleep": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · Help me sleep better": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · I feel stressed in the evenings": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · I need more focus at work": {
   "sha": "8d3898247bdaccb8"
  },
  "shoppingOff · I get cramps when I train": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · something for my skin": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · I want to age well": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · my partner says I snore": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · something for women": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · What do you recommend?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · what should I buy?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · Which one is best for running?": {
   "sha": "b231a194246c4865"
@@ -1158,37 +1158,37 @@
   "sha": "e5a599c15f0d2ae2"
  },
  "shoppingOff · What size should I get in the merino sweater?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · does the car coat run large": {
   "sha": "212e025dbb71cb33"
  },
  "shoppingOff · I’m 5’6 and 140 lb": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · between M and L": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · Which size should I get?": {
   "sha": "b231a194246c4865"
  },
  "shoppingOff · can I wash the merino": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · is the linen see-through": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · How do I wash merino?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · I’m allergic to wool": {
   "sha": "2c50f9db9fa4442f"
  },
  "shoppingOff · a warm coat under $250": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · gift for him": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · What’s on sale?": {
   "sha": "5a4eaccb01595650"
@@ -1197,25 +1197,25 @@
   "sha": "ef7fb65c56a938f7"
  },
  "shoppingOff · bust 36 waist 30": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · I’m usually a medium. Will it fit?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "7b03a629efa5b105"
  },
  "shoppingOff · anything under 300 kr?": {
   "sha": "8d3898247bdaccb8"
  },
  "trackingOff · Hi": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "ce5c13be8c7edfcf"
  },
  "trackingOff · Hello there": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "ce5c13be8c7edfcf"
  },
  "trackingOff · hej": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "ce5c13be8c7edfcf"
  },
  "trackingOff · Good morning": {
-  "sha": "72dbd2a5f52318e5"
+  "sha": "ce5c13be8c7edfcf"
  },
  "trackingOff · Thanks!": {
   "sha": "675efd32302dce3d"
@@ -1224,10 +1224,10 @@
   "sha": "675efd32302dce3d"
  },
  "trackingOff · asdf qwerty": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · ": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · Where is my order?": {
   "sha": "b1714001d258a960"
@@ -1365,31 +1365,31 @@
   "sha": "006aa94b23cfad4c"
  },
  "trackingOff · I’m 5’6 and 140 lb": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · between M and L": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · Which size should I get?": {
   "sha": "b231a194246c4865"
  },
  "trackingOff · can I wash the merino": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · is the linen see-through": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · How do I wash merino?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · I’m allergic to wool": {
   "sha": "2c50f9db9fa4442f"
  },
  "trackingOff · a warm coat under $250": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · gift for him": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · What’s on sale?": {
   "sha": "5a4eaccb01595650"
@@ -1398,10 +1398,10 @@
   "sha": "ef7fb65c56a938f7"
  },
  "trackingOff · bust 36 waist 30": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · I’m usually a medium. Will it fit?": {
-  "sha": "b8d5af00e8fd12ec"
+  "sha": "f78fc59460df9c8f"
  },
  "trackingOff · anything under 300 kr?": {
   "sha": "8d3898247bdaccb8"
@@ -1446,7 +1446,7 @@
   "sha": "88765e16d3f12a36"
  },
  "notDemo · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "notDemo · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1647,7 +1647,7 @@
   "sha": "88765e16d3f12a36"
  },
  "wellnessNamed · Where is order #20007? My email is linnea.berg@example.com": {
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "wellnessNamed · When is my next delivery?": {
   "sha": "dfd82ee36b46db72"
@@ -1830,7 +1830,7 @@
   "says": [
    "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does. You have 2 orders with us; this is the latest."
   ],
-  "sha": "d9a7a446c48a710a"
+  "sha": "b1f2653b9b2f3db9"
  },
  "chat 0.4 · when is my next delivery?": {
   "says": [
@@ -1854,7 +1854,7 @@
   "says": [
    "I can’t find an order for nobody@example.com. If you used another email, tell me that one, or write to us and we will look into it."
   ],
-  "sha": "6189886b6aa9e4ed"
+  "sha": "0e7f6c0dcf024fd2"
  },
  "chat 2 · Track order 20007": {
   "says": [
@@ -1866,7 +1866,7 @@
   "says": [
    "Order #20007, placed 18 Nov 2026: Vitaheal Electrolytes, $58.77. We are packing it and it has not shipped yet. Your account page shows its tracking number once it does."
   ],
-  "sha": "f7dabb7498beef6d"
+  "sha": "9b3652c49f3677ef"
  },
  "chat 3 · order #99999": {
   "says": [
@@ -1876,9 +1876,9 @@
  },
  "chat 3.1 · linnea.berg@example.com": {
   "says": [
-   "I can’t find order #99999 for linnea.berg@example.com. Check the number in your confirmation email, or write to us and we will look into it."
+   "I can’t find order #99999 for linnea.berg@example.com. Check the number in your confirmation email, or tell me another email if you used one. You can also write to us and we will look into it."
   ],
-  "sha": "7991e085f48af055"
+  "sha": "f5c7dd6e0c9ec402"
  },
  "chat 4 · When is my next delivery?": {
   "says": [

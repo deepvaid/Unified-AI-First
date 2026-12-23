@@ -31,7 +31,8 @@ const editingId = computed(() => (route.name === 'ImageGroupEdit' ? Number(route
 const existing = computed(() => store.imageGroups.find(g => g.id === editingId.value))
 
 const name = ref(existing.value?.name ?? '')
-const folderId = ref<string | null>(existing.value?.folderId ?? null)
+// A folder that was deleted reads as none.
+const folderId = ref<string | null>(foldersStore.getFolder(existing.value?.folderId ?? null)?.id ?? null)
 const slots = ref<ImageGroupSlot[]>(
   existing.value
     ? existing.value.slots.map(s => ({ ...s }))
@@ -202,7 +203,7 @@ function save() {
               </MpAlert>
             </v-card>
 
-            <div v-if="slot.kind !== 'expiry' && slots[index + 1]?.kind === 'expiry'" class="slot-add">
+            <div v-if="slot.kind !== 'expiry' && slots[index + 1]?.kind === 'expiry'" class="slot-add" role="listitem">
               <v-btn
                 icon="plus"
                 variant="outlined"

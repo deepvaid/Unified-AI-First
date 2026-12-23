@@ -34,20 +34,21 @@ export interface Listing {
 /** A retried listing waits this long for the marketplace's answer. */
 export const RETRY_SETTLE_MS = 5000
 
-/** What marketplaces reject listings for, as Cresco reports it. */
-const FAILURE_REASONS: readonly ((marketplace: Marketplace) => string)[] = [
-  () => 'Missing GTIN (barcode). Add it to the product in Maropost, then retry.',
-  () => 'Main image is under 1000 px. Upload a larger image in Maropost, then retry.',
-  (marketplace) => `${marketplace.brandLabel} needs brand approval for this category. Approve it in ${marketplace.sellerPortal}, then retry.`,
-  (marketplace) => `Title is longer than ${marketplace.brandLabel} allows (150 characters). Shorten it in Maropost, then retry.`,
+/** What marketplaces reject listings for, as Cresco reports it: each can be put right on the product in Maropost. */
+const FAILURE_REASONS: readonly string[] = [
+  'The package weight is missing. Add it under Attributes on the product, then retry.',
+  'Main image is under 1000 px. Upload a larger image in Maropost, then retry.',
+  'The country of origin is missing. Add it under Attributes on the product, then retry.',
 ]
 
 export const skuOf = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
 
-/** The catalogue indexes a channel lists: those chosen in Cresco, else every listable product but a few. */
-export function listedIndexes(channelId: string, connection: Pick<MarketplaceConnection, 'productIndexes'>): number[] {
-  if (connection.productIndexes) return connection.productIndexes.filter((index) => LISTABLE_INDEXES.includes(index))
-  return LISTABLE_INDEXES.filter((index) => hashOf(`${channelId}:listed:${index}`) % 8 !== 0)
+/**
+ * The catalogue indexes a channel lists: those chosen in Cresco, else every product a marketplace takes.
+ * (The seeded Amazon and eBay list them all, because their orders hold any of them.)
+ */
+export function listedIndexes(connection: Pick<MarketplaceConnection, 'productIndexes'>): number[] {
+  return connection.productIndexes?.filter((index) => LISTABLE_INDEXES.includes(index)) ?? [...LISTABLE_INDEXES]
 }
 
 /** The `count` listings a marketplace rejects: the same ones on every load. */
@@ -67,9 +68,10 @@ export interface ListingsInput {
 /** Every listing of a channel, in catalogue order. */
 export function listingsFor(input: ListingsInput, now: number): Listing[] {
   const { channelId, marketplace, connection } = input
-  const indexes = listedIndexes(channelId, connection)
+  const indexes = listedIndexes(connection)
   const failing = failingIndexes(channelId, indexes, connection.failing)
   const firstSync = now - Date.parse(connection.connectedAt) < FIRST_SYNC_MS
+  const connectedAt = Date.parse(connection.connectedAt)
   const lastSync = Date.parse(connection.lastSyncAt)
 
   return indexes.map((index) => {
@@ -80,11 +82,11 @@ export function listingsFor(input: ListingsInput, now: number): Listing[] {
     if (firstSync || sinceRetry < RETRY_SETTLE_MS) status = 'pending'
     else if (failing.has(index) && !retried) status = 'failed'
     const reason = status === 'failed'
-      ? FAILURE_REASONS[hashOf(`${channelId}:reason:${index}`) % FAILURE_REASONS.length]!(marketplace)
+      ? FAILURE_REASONS[hashOf(`${channelId}:reason:${index}`) % FAILURE_REASONS.length]!
       : undefined
     const syncedAt = retried && sinceRetry >= RETRY_SETTLE_MS
       ? Date.parse(retried) + RETRY_SETTLE_MS
-      : lastSync - (hashOf(`${channelId}:synced:${index}`) % 50) * 60_000
+      : Math.max(connectedAt, lastSync - (hashOf(`${channelId}:synced:${index}`) % 50) * 60_000)
     return {
       productIndex: index,
       productId: 1000 + index,

@@ -164,16 +164,22 @@ const hasMinimum = (plan: Pick<SubscriptionPlan, 'minOrders'>): boolean => (plan
  * is active. A plan with a minimum number of orders adds when cancelling opens on
  * it: "On the 3-month supply, you can cancel any time after your third delivery."
  * Then the other plans, if any: "On every other plan, you can cancel at any time."
- * So nothing promises cancelling at any time above a plan that does not allow it.
+ * So nothing promises cancelling at any time above a plan that does not allow it,
+ * nor a skip or a pause the store has switched off (`can`, its self-service settings).
  * The one place this wording lives.
  */
-export function cancelTermsText(plans: Pick<SubscriptionPlan, 'status' | 'name' | 'minOrders'>[]): string {
+export function cancelTermsText(
+  plans: Pick<SubscriptionPlan, 'status' | 'name' | 'minOrders'>[],
+  can: { skip: boolean; pause: boolean } = { skip: true, pause: true },
+): string {
   const active = plans.filter((p) => p.status === 'Active')
   if (!active.length) return ''
   const bound = active.filter(hasMinimum)
-  if (!bound.length) return 'You can skip a delivery, pause or cancel at any time from your account page, before the next charge date.'
+  const may = [...(can.skip ? ['skip a delivery'] : []), ...(can.pause ? ['pause'] : []), ...(bound.length ? [] : ['cancel'])]
+  const anyTime = may.length ? `You can ${may.length > 1 ? `${may.slice(0, -1).join(', ')} or ${may[may.length - 1]}` : may[0]} at any time from your account page, before the next charge date.` : ''
+  if (!bound.length) return anyTime
   return [
-    'You can skip a delivery or pause at any time from your account page, before the next charge date.',
+    ...(anyTime ? [anyTime] : []),
     ...bound.map((p) => `On the ${p.name}, you can cancel any time after your ${ordinal(p.minOrders!)} delivery.`),
     ...(bound.length < active.length ? ['On every other plan, you can cancel at any time.'] : []),
   ].join(' ')
@@ -387,19 +393,23 @@ export interface LinePlan {
   intervalUnit: IntervalUnit
   unitsPerDelivery: number
   freeShipping: boolean
+  /** Percent off, as agreed: what a product swapped in later is priced at. Absent on a line saved before it was kept. */
+  discountPct?: number
   /** The line is a delivery option of a plan: it reads by its frequency ("every 2 months"), not by units. */
   byFrequency?: true
   /** What later deliveries send. Absent: they send the line's own product. */
   renewsAs?: RenewalStep
+  /** The merchant chose what `renewsAs` sends (a swap), not the plan's own rule: a change of plan keeps it. */
+  swapped?: true
   /** Orders before the shopper can cancel, as agreed when they bought. Absent: any time. */
   minOrders?: number
 }
 
 /** A line's plan, with the renewal step worked out for its product (renewalStep), when the plan has one for it. */
 export function linePlan(plan: SubscriptionPlan, renewal?: RenewalStep): LinePlan {
-  const { id, name, intervalCount, intervalUnit, unitsPerDelivery, freeShipping } = plan
+  const { id, name, intervalCount, intervalUnit, unitsPerDelivery, freeShipping, discountPct } = plan
   return {
-    id, name, intervalCount, intervalUnit, unitsPerDelivery, freeShipping,
+    id, name, intervalCount, intervalUnit, unitsPerDelivery, freeShipping, discountPct,
     ...(plan.optionOf ? { byFrequency: true as const } : {}),
     ...(renewal ? { renewsAs: { ...renewal } } : {}),
     ...(plan.minOrders !== undefined ? { minOrders: plan.minOrders } : {}),
@@ -472,10 +482,11 @@ export function stepLabel(step: Pick<RenewalStep, 'name' | 'qty' | 'variantTitle
 /**
  * What each later delivery sends and costs, as the shopper's pages say it under a
  * line on a plan: "Renews as 3 × Unwind Refill, $83.97 per delivery". `formatMoney`
- * writes the price as the store does.
+ * writes the price as the store does; `lineQty` is how many of the line were bought.
  */
-export function renewsAsLine(step: RenewalStep, currency: string, formatMoney: (amount: Money) => string): string {
-  return `Renews as ${stepLabel(step)}, ${formatMoney(fromDecimal(step.price, currency))} per delivery`
+export function renewsAsLine(step: RenewalStep, currency: string, formatMoney: (amount: Money) => string, lineQty = 1): string {
+  const each = fromDecimal(step.price, currency)
+  return `Renews as ${stepLabel({ ...step, qty: step.qty * lineQty })}, ${formatMoney(money(each.amount * lineQty, currency))} per delivery`
 }
 
 /** A line bought on a plan. `price` is the unit price as a decimal string: here, the price of one delivery. */

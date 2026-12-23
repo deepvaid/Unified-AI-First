@@ -20,7 +20,7 @@ const assignedStoreNames = computed(() => (maropay.assignedChannelIds ?? []).map
   <div class="maropay-shell mp-frame-fill d-flex">
     <MaropaySidebar :account-id="accountId" />
     <!-- A div, not <main>: v-main is already the page's main landmark. -->
-    <div class="maropay-shell__content">
+    <div class="maropay-shell__content" data-page-scroll>
       <MaropayActingRoleBanner
         :role="maropay.actingRole"
         :store-names="assignedStoreNames"

@@ -28,6 +28,13 @@ import { fingerprint, runCorpus } from './wellnessCorpus.ts'
 // Only the 14 turns that answer about such an order moved; every other turn is as it was.
 // Regenerated on 2026-12-08 when this work was merged with master (sixteen products, the Lumos look):
 // against master's fixture exactly the 71 turns above differ (24 delivery, 33 subscriptions, 14 orders).
+// Changed on purpose on 2026-12-22 (chatbots): 73 turns. With order tracking or the shopping assistant
+// turned off, the help no longer offers what is off (15 and 26 turns). A shown order is remembered, so
+// "Can I cancel it?" is about it, and a question that found nothing keeps waiting for another email
+// (state only); an email that has no order is not signed in. One sentence reads differently: an order
+// number that is not found now says another email can be given (chat 3.1).
+// Regenerated on 2026-12-23: a shown order carries its status as the account page says it, so the 16 turns that show
+// one have a new fingerprint. No turn's words changed.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wellness-replies.json', import.meta.url), 'utf8')) as Record<string, { says?: string[]; sha: string }>
 

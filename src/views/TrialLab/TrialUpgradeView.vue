@@ -287,7 +287,7 @@ function leave() {
               </div>
               <v-btn icon="copy" variant="text" size="small" aria-label="Copy setup key" @click="copy(secret, 'Setup key')" />
             </div>
-            <MpFormField label="Enter the 6-digit code from your app" hint="Prototype: any six digits confirm.">
+            <MpFormField label="Enter the 6-digit code from your app" hint="Any six digits confirm.">
               <v-otp-input v-model="mfaCode" length="6" type="number" :disabled="mfaConfirming" />
             </MpFormField>
             <div>
@@ -316,7 +316,7 @@ function leave() {
     </template>
 
     <template v-else-if="currentKey === 'review'">
-      <MpWizardStepCard title="Review and confirm" description="Nothing is charged in this prototype.">
+      <MpWizardStepCard title="Review and confirm" description="This is a sample checkout, so nothing is charged.">
         <v-card flat border rounded="lg" class="tl-upgrade__summary">
           <MpListRow variant="divided" eyebrow="Plan" :title="`${catalog.name} · ${selectedPlan?.name ?? '—'}`" />
           <MpListRow variant="divided" eyebrow="Billing" :title="cycle === 'annual' ? `Annual · ${selectedPlan ? money(planPrice(selectedPlan, 'annual')) : '—'} / year` : `Monthly · ${selectedPlan ? money(selectedPlan.monthly) : '—'} / month`" />

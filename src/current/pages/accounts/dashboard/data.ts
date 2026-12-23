@@ -5,7 +5,7 @@
 import { contactFacts, type ContactFact } from '@/business/contacts'
 import { BUSINESS, webRevenueTarget } from '@/business/profile'
 import { seeded } from '@/business/random'
-import { STORES, saleTotal, storeSaleFacts } from '@/business/storeSales'
+import { STORES, saleTotal, storeSalesSoFar } from '@/business/storeSales'
 import { SAMPLE_TODAY, liveDateTime } from '../../../kit/seed'
 
 // ── Marketing's widgets ─────────────────────────────────────────────────────
@@ -282,8 +282,8 @@ export function domainDonut() {
   const total = sum(list.map((d) => d.count))
   return {
     kind: 'donut' as const,
-    // A half-width card: the legend goes under the ring, where its counts have room.
-    variant: 'ring' as const,
+    // The legend goes beside the ring: six rows under it made the card taller than any it shares a row with.
+    variant: 'pie' as const,
     segments: list.map((d) => ({ label: d.label, value: d.count, formattedValue: count(d.count) })),
     centerValue: `${((list[0]!.count / total) * 100).toFixed(1)}%`,
     centerCaption: list[0]!.label,
@@ -561,7 +561,7 @@ export const REGISTER_COUNT = sum(STORES.map((store) => store.registers.length))
 export function retailDay(date: Date, locationId: string) {
   const daysAgo = daysAgoOf(date)
   const stores = STORES.filter((store) => locationId === 'all' || store.id === locationId)
-  const sales = storeSaleFacts().filter((sale) => sale.daysAgo === daysAgo && stores.some((store) => store.id === sale.locationId))
+  const sales = storeSalesSoFar(new Date()).filter((sale) => sale.daysAgo === daysAgo && stores.some((store) => store.id === sale.locationId))
   const completed = sales.filter((sale) => sale.status === 'completed')
   const returned = sales.filter((sale) => sale.status === 'refunded' || sale.status === 'partial_refund')
   const taken = sum(completed.map((sale) => saleTotal(sale)))

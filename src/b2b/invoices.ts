@@ -25,16 +25,36 @@ export interface Invoice {
   due: string
   terms: NetTerms
   receipt?: Receipt
+  /** The day its order was cancelled before it was paid: nothing is owed on it. */
+  voidedOn?: string
 }
 
-export function invoiceStatus(invoice: Invoice, today: string): 'Paid' | 'Overdue' | 'Open' {
-  if (invoice.receipt) return 'Paid'
+/** `refunded`: its order was paid and the whole amount given back. */
+export function invoiceStatus(invoice: Invoice, today: string, refunded = false): 'Paid' | 'Refunded' | 'Voided' | 'Overdue' | 'Open' {
+  if (invoice.receipt) return refunded ? 'Refunded' : 'Paid'
+  if (invoice.voidedOn) return 'Voided'
   return invoice.due < today ? 'Overdue' : 'Open'
 }
 
 /** An invoice's day as people read it: "Dec 18, 2026" for 2026-12-18. */
 export function invoiceDate(date: string): string {
   return new Date(date.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+}
+
+/** Where an invoice stands, in a few words: "Open · Due Jan 21, 2027", or "Voided" or "Refunded", when nothing is due. */
+export function invoiceStanding(invoice: Invoice, today: string, refunded = false): string {
+  const status = invoiceStatus(invoice, today, refunded)
+  return status === 'Voided' || status === 'Refunded' ? status : `${status} · Due ${invoiceDate(invoice.due)}`
+}
+
+/** How an order on account is paid, to its buyer: "On account, Net 30". */
+export function onAccount(invoice: Pick<Invoice, 'terms'>): string {
+  return 'On account, ' + termsLabels[invoice.terms]
+}
+
+/** Whether an invoice still waits for its money. */
+export function isUnpaid(invoice: Pick<Invoice, 'receipt' | 'voidedOn'>): boolean {
+  return !invoice.receipt && !invoice.voidedOn
 }
 
 export function shiftDay(date: string, days: number): string {
@@ -53,7 +73,7 @@ export function issueInvoice(invoices: readonly Invoice[], order: Omit<Invoice, 
 
 export function companyCredit(terms: TradeTerms, invoices: readonly Invoice[], currency: string) {
   const limit = fromDecimal(terms.creditLimit ?? 0, currency)
-  const unpaid = invoices.filter(i => !i.receipt && i.amount.currency === currency)
+  const unpaid = invoices.filter(i => isUnpaid(i) && i.amount.currency === currency)
   const balance = sum(unpaid.map(i => i.amount), currency)
   const available = compare(limit, balance) > 0 ? subtract(limit, balance) : zero(currency)
   return { ...terms, limit, balance, available }
@@ -78,4 +98,5 @@ export function validInvoice(i: Invoice): boolean {
     && /^[A-Z]{3}$/.test(i.amount.currency) && isDay(i.issued) && isDay(i.due)
     && ['net15', 'net30', 'net60'].includes(i.terms) && i.due === shiftDay(i.issued, Number(i.terms.slice(3)))
     && (i.receipt === undefined || (!!i.receipt && validReceipt(i, i.receipt, '9999-12-31')))
+    && (i.voidedOn === undefined || (isDay(i.voidedOn) && !i.receipt))
 }

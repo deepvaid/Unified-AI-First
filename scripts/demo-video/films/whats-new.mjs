@@ -36,7 +36,7 @@ export const narration = {
   shopper: 'On the store, shoppers manage their own subscription. They can skip a delivery, pause, or change the plan.',
   tour: 'And fifth, B2B ordering, with a guided tour you can send to a customer. Da Vinci offers it, and one click starts it.',
   store: 'The parts store sells to shoppers, and to repair shops and fleets at their own prices.',
-  apply: 'A business applies for a trade account on the store, with its tax number and delivery address.',
+  apply: 'A business applies for a business account on the store, with its tax number and delivery address.',
   applySend: 'It accepts the trade terms and sends the form. The store says the application is in review.',
   approve: 'The application lands in the admin. Approving it puts the business in a customer group, with its own price list.',
   prices: 'Back on the store, an approved account sees its trade price on every page, beside the usual one.',
@@ -422,8 +422,8 @@ export default function scenes({ page, ORIGIN, ACCOUNT, WIDTH, HEIGHT, pause, sa
     }],
 
     ['A business applies', async () => {
-      await nextStep(page.getByRole('heading', { name: 'Apply for a trade account' }))
-      await say('Buyer', L.apply, { caption: 'A repair shop applies for a trade account' })
+      await nextStep(page.getByRole('heading', { name: 'Apply for a business account' }))
+      await say('Buyer', L.apply, { caption: 'A repair shop applies for a business account' })
       await type(field('email'), APPLICANT.email, 200)
       await type(field('firstName'), APPLICANT.firstName, 150)
       await type(field('lastName'), APPLICANT.lastName, 150)

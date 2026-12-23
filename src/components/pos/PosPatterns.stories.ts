@@ -111,7 +111,7 @@ export const LineDiscountSheet: Story = {
     template: `
       <PosSheet v-model="open" title="Classic crew tee — Black" subtitle="SKU: TEE-001-BLK-M" close-label="Close line actions">
         <div style="display: flex; flex-direction: column; gap: var(--mp-space-8); padding: var(--mp-space-12) var(--mp-space-14) var(--mp-space-6); overflow-y: auto;">
-          <MpSegmentedControl v-model="kind" :items="[{ value: 'percent', label: 'Percent' }, { value: 'amount', label: 'Amount' }]" ariaLabel="Discount type" />
+          <MpSegmentedControl v-model="kind" :items="[{ value: 'percent', label: 'Percent' }, { value: 'amount', label: 'Amount' }]" ariaLabel="Discount type" style="--mp-component-segmented-itemHeight-md: var(--mp-component-pos-touchTarget);" />
           <PosField
             id="pattern-discount"
             v-model="value"

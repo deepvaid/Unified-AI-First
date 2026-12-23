@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useAnalyticsStore, dateRangeLabel, type DateRangeValue } from '@/stores/useAnalytics'
+import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { storeToRefs } from 'pinia'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
-import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { websiteReports } = storeToRefs(store)
 const toast = useToast()
 const search = ref('')
 const filterCategory = ref<string[]>([])
-const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
 
 const headers = [
   { title: 'Page Path', key: 'path', sortable: true },
@@ -56,21 +55,23 @@ function clearAllFilters() {
   filterCategory.value = []
 }
 
-// Page rows are aggregate totals (no per-row date), so the range acts as a
-// labelled reporting-window control that annotates the header.
+// Page rows are totals of the last 30 days with no dates of their own, so there is no range to choose.
 const filteredReports = computed(() =>
   websiteReports.value.filter(r => filterCategory.value.length === 0 || filterCategory.value.includes(r.category))
 )
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredReports.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('website-reports', filteredReports.value, [
+  downloadCsv('website-reports', shownRows.value, [
     { title: 'Page Path', value: 'path' },
     { title: 'Category', value: 'category' },
     { title: 'Pageviews', value: 'views' },
     { title: 'Unique Visitors', value: 'visitors' },
     { title: 'Avg. Time on Page', value: 'avgTime' },
   ])
-  toast.success(`Exported ${filteredReports.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -81,7 +82,6 @@ function exportCsv() {
       subtitle="Page-level traffic and engagement analytics"
     >
       <template #actions>
-        <MpDateRangeSelect v-model="dateRange" />
         <v-btn variant="flat" prepend-icon="download" class="text-none" color="surface" @click="exportCsv">Export CSV</v-btn>
       </template>
     </MpPageHeader>
@@ -91,9 +91,9 @@ function exportCsv() {
         v-model:quick-filter-value="filterCategory"
         :quick-filter="filterCategoryQuickFilter"
         v-model:search="search"
-        :title="`Page Analytics · ${dateRangeLabel(dateRange)}`"
+        title="Page Analytics · Last 30 days"
         :active-filters="activeFilterEntries"
-        :total-count="filteredReports.length"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

@@ -45,7 +45,7 @@ function bar(options: { tabs?: boolean; query?: string; openOnLoad?: boolean } =
             :tabs="tabs"
             placeholder="Find or Ask"
             ariaLabel="Search this workspace"
-            shortcut="⌘K"
+            shortcut="K"
             @select="(item) => { chosen = item.title; open = false }"
           >
             <template #brand><v-icon size="13" color="secondary">sparkles</v-icon> Da Vinci</template>
@@ -59,7 +59,9 @@ function bar(options: { tabs?: boolean; query?: string; openOnLoad?: boolean } =
 
 async function focusField(canvasElement: HTMLElement) {
   await new Promise(resolve => setTimeout(resolve, 400))
-  canvasElement.querySelector<HTMLElement>('.appbar-search input')?.focus()
+  const input = canvasElement.querySelector<HTMLElement>('.appbar-search input')
+  input?.focus()
+  input?.click()
 }
 
 const meta = {
@@ -72,7 +74,7 @@ const meta = {
         component: liquidskyDocs('molecules-mpsearchbar') + `
 ### Overview
 The search field of the app bar and the panel it opens. The field is a pill with a search icon, a
-placeholder and the keyboard shortcut. Focusing it opens a panel of rows under optional type tabs:
+placeholder and the keyboard shortcut. A click, typing or Down opens a panel of rows under optional type tabs:
 an "ask" row first, then results or suggestions under small headings, each with an icon, a title
 and a second line. It is the \`#start\` part of \`MpHeader\`.
 
@@ -94,7 +96,7 @@ query changes, and acts on \`select\`.
   :tabs="['All', 'Commerce', 'Marketing']"
   placeholder="Find or Ask"
   ariaLabel="Search this workspace"
-  shortcut="⌘K"
+  shortcut="K"
   @select="go"
 />
 \`\`\`
@@ -110,7 +112,7 @@ query changes, and acts on \`select\`.
 ### A11y
 - **Provides:** the input is a \`combobox\` that controls a \`listbox\` of \`option\`s, with
   \`aria-expanded\` and \`aria-activedescendant\` for the highlighted row. Focus stays in the input:
-  Down and Up move the highlight (Down also opens the panel), Enter chooses the highlighted row,
+  Down and Up move the highlight (Down and typing also open the panel; focus alone does not), Enter chooses the highlighted row,
   Escape closes the panel. Tab moves into the panel, to the type tabs, which are real buttons with
   \`aria-pressed\`. A click on the field opens the panel and never closes it.
 - **Consumer must:** pass \`ariaLabel\`, and move focus to what was chosen after \`select\`.
@@ -124,7 +126,7 @@ query changes, and acts on \`select\`.
     tabs: { control: false, description: 'Type tabs above the list. Fewer than two shows none.' },
     placeholder: { control: 'text' },
     ariaLabel: { control: 'text', description: 'Names the field: it has no visible label.' },
-    shortcut: { control: 'text', description: 'The keyboard shortcut shown in the field. Empty for none.' },
+    shortcut: { control: 'text', description: 'The letter that, with ⌘ on a Mac and Ctrl elsewhere, goes to the field. The field shows it. Empty for none.' },
     select: { control: false, description: 'Event — the row that was chosen.', table: { category: 'events' } },
     brand: { control: false, description: 'Slot — a mark at the end of the panel footer.', table: { category: 'slots' } },
   },
@@ -133,7 +135,7 @@ query changes, and acts on \`select\`.
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** The field at rest. Focus it to open the panel. */
+/** The field at rest. Click it to open the panel. */
 export const Default: Story = {
   render: bar(),
 }

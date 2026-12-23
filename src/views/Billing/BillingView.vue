@@ -4,36 +4,49 @@ import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import MpDialog from '@/components/MpDialog.vue'
+import MpFormGrid from '@/components/MpFormGrid.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import {
   usePlgStore,
   PLAN_CATALOG,
   ADD_ON_CATALOG,
+  addOnPrice,
+  planPrice,
   tierRank,
+  type BillingCycle,
   type PlgCloud,
   type PlanTier,
   type AddOnDef,
+  type AddOnKey,
 } from '@/stores/usePlg'
+import { TRIAL_CLOUDS, paidClouds, renewals, termOf } from '@/plg/plan'
+import { cardFrom, cardProblems } from '@/plg/card'
+import { formatMoney } from '@/plg/currency'
 import { useToast } from '@/composables/useToast'
 import { useContactsStore } from '@/stores/useContacts'
+import { useTicketsStore } from '@/stores/useTickets'
 
 const route = useRoute()
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const plg = usePlgStore()
 const contacts = useContactsStore()
+const tickets = useTicketsStore()
 const toast = useToast()
 const accountId = computed(() => {
   const id = Array.isArray(route.params.accountId) ? route.params.accountId[0] : route.params.accountId
   return id ?? '2000290'
 })
 
-type BillingTab = 'overview' | 'usage' | 'company' | 'transactions' | 'documents' | 'delete'
+type BillingTab = 'overview' | 'usage' | 'company' | 'transactions' | 'documents' | 'cancel'
 
 const tabs: { key: BillingTab; label: string }[] = [
   { key: 'overview',     label: 'Overview' },
@@ -41,39 +54,61 @@ const tabs: { key: BillingTab; label: string }[] = [
   { key: 'company',      label: 'Company Info' },
   { key: 'transactions', label: 'Transactions' },
   { key: 'documents',    label: 'Documents' },
-  { key: 'delete',       label: 'Delete Account' },
+  { key: 'cancel',       label: 'Cancel Subscription' },
 ]
 
 // MpFilterTabs models a string; the section keys are the BillingTab union.
 const activeTab = ref<string>('overview')
 
+// The person who signed up for this account. A demo account has none, and keeps its sample company and documents.
+const owner = computed(() => accountsStore.activeAccount.owner)
+
+/** The clouds the plan gives, as the route gate has them; a trial's while it runs. */
+const openClouds = computed<readonly PlgCloud[]>(() => {
+  if (!plg.isTrial) return paidClouds(plg.active)
+  return plg.isExpired ? [] : TRIAL_CLOUDS
+})
+
 const products = computed(() => [
-  { name: 'Marketing Cloud',  tier: 'Enterprise', icon: 'megaphone',     active: accountsStore.hasSubscription('marketing') },
-  { name: 'Commerce Cloud',   tier: 'Pro',        icon: 'shopping-cart', active: accountsStore.hasSubscription('commerce') },
-  { name: 'Service Cloud',    tier: 'Starter',    icon: 'headset',       active: accountsStore.hasSubscription('service') },
-  { name: 'Da Vinci AI',      tier: 'Add-on',     icon: 'sparkles',      active: accountsStore.hasSubscription('davinci') },
+  ...PLAN_CATALOG.map(({ cloud, name, icon, plans }) => {
+    const plan = plans.find(p => p.tier === plg.active.tiers[cloud])
+    const active = openClouds.value.includes(cloud)
+    return { name, icon, active, tier: active ? (plan?.name ?? 'Free trial') : 'Not in your plan' }
+  }),
+  { name: 'Da Vinci AI',      tier: 'Add-on',     icon: 'sparkles',      active: accountsStore.hasSubscription('davinci') && plg.entitlements.davinciAi },
   { name: 'Data Platform',    tier: 'Add-on',     icon: 'database',      active: accountsStore.hasSubscription('analytics') },
 ])
 
-const company = [
-  { label: 'Billing company', value: 'Texo Commerce Pty Ltd' },
-  { label: 'Billing email',   value: 'billing@texo.com' },
-  { label: 'Tax ID / ABN',    value: 'AU 84 142 339 071' },
-  { label: 'Billing address', value: '120 Spencer St, Melbourne VIC 3000, Australia' },
-]
+const company = computed(() => owner.value
+  ? [
+      { label: 'Billing company', value: accountsStore.activeAccount.name },
+      { label: 'Billing email',   value: plg.active.billingEmail ?? owner.value.email },
+      { label: 'Tax ID / ABN',    value: 'Not added yet' },
+      { label: 'Billing address', value: 'Not added yet' },
+    ]
+  : [
+      { label: 'Billing company', value: 'Texo Commerce Pty Ltd' },
+      { label: 'Billing email',   value: 'billing@texo.com' },
+      { label: 'Tax ID / ABN',    value: 'AU 84 142 339 071' },
+      { label: 'Billing address', value: '120 Spencer St, Melbourne VIC 3000, Australia' },
+    ])
 
-const invoices = [
-  { date: 'Mar 1, 2026', desc: 'Enterprise Plan — March',    amt: '$1,499' },
-  { date: 'Feb 1, 2026', desc: 'Enterprise Plan — February', amt: '$1,499' },
-  { date: 'Jan 1, 2026', desc: 'Enterprise Plan — January',  amt: '$1,499' },
-]
+const invoices = computed(() => (plg.active.payments ?? []).map(p => ({
+  date: formatDate(p.date),
+  desc: p.description,
+  amt: formatMoney(p.amount, p.currency),
+})))
 
-const documents = [
-  { name: 'Master Service Agreement', meta: 'PDF · Signed Jan 1, 2026' },
-  { name: 'Order Form — Enterprise',  meta: 'PDF · Jan 1, 2026' },
-  { name: 'W-9 / Tax Form',           meta: 'PDF · Updated Feb 12, 2026' },
-  { name: 'Data Processing Addendum', meta: 'PDF · Jan 1, 2026' },
-]
+const documents = computed(() => {
+  if (owner.value) return []
+  const signed = formatDate(plg.active.startedAt)
+  return [
+    { name: 'Master Service Agreement', meta: `PDF · Signed ${signed}` },
+    { name: 'Order Form',               meta: `PDF · ${signed}` },
+    { name: 'W-9 / Tax Form',           meta: `PDF · ${signed}` },
+    { name: 'Data Processing Addendum', meta: `PDF · ${signed}` },
+  ]
+})
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -84,6 +119,11 @@ function formatDate(iso: string): string {
 function formatUsageNumber(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
   return n.toLocaleString('en-US')
+}
+
+/** In the currency the plan was bought in: "$899.00/mo". */
+function priceLabel(amount: number, cycle: BillingCycle): string {
+  return `${formatMoney(amount, plg.active.currency)}/${cycle === 'annual' ? 'yr' : 'mo'}`
 }
 
 function notify(text: string) {
@@ -101,12 +141,31 @@ function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
 }
 
-function updatePayment() {
-  notify('Updating the payment method is not available yet.')
+// ─── Card on file ────────────────────────────────────────────────────────────
+
+const cardDialogOpen = ref(false)
+const cardForm = ref({ number: '', expiry: '' })
+const cardSubmitted = ref(false)
+const cardErrors = computed(() => cardProblems(cardForm.value.number, cardForm.value.expiry))
+const cardMessages = (error: string | null) => (cardSubmitted.value && error ? [error] : [])
+
+function openCardDialog() {
+  cardForm.value = { number: '', expiry: '' }
+  cardSubmitted.value = false
+  cardDialogOpen.value = true
+}
+
+function saveCard() {
+  cardSubmitted.value = true
+  if (cardErrors.value.number || cardErrors.value.expiry) return
+  plg.updateCard(cardFrom(cardForm.value.number, cardForm.value.expiry))
+  cardDialogOpen.value = false
+  toast.success(`Card ending in ${plg.active.card!.last4} is now your payment method`)
 }
 
 function resumeSubscription() {
-  notify('Resuming your subscription is not available yet.')
+  plg.resumeSubscription()
+  toast.success('Your subscription is active again')
 }
 
 const statusStrip = computed(() => {
@@ -118,16 +177,36 @@ const statusStrip = computed(() => {
       icon: 'circle-alert',
       text: `Your last payment failed. Update your payment method within ${daysLeft} days to keep access.`,
       actionLabel: 'Update payment',
-      action: updatePayment,
+      action: openCardDialog,
+    }
+  }
+  if (s.status === 'cancelled_pending' && !openClouds.value.length) {
+    return {
+      tone: 'warning' as const,
+      icon: 'triangle-alert',
+      text: `Your subscription ended on ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`,
+      actionLabel: 'Choose a plan',
+      action: goToPlans,
     }
   }
   if (s.status === 'cancelled_pending') {
     return {
       tone: 'warning' as const,
       icon: 'triangle-alert',
-      text: `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
+      text: new Set(renewals(s)).size > 1
+        ? `Your subscription is cancelled. Each cloud stays open until the date on its card, the last until ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`
+        : `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Resume subscription',
       action: resumeSubscription,
+    }
+  }
+  if (plg.isExpired) {
+    return {
+      tone: 'warning' as const,
+      icon: 'triangle-alert',
+      text: 'Your free trial has ended. Choose a plan to carry on.',
+      actionLabel: 'Choose a plan',
+      action: goToPlans,
     }
   }
   if (s.status === 'trialing') {
@@ -144,41 +223,60 @@ const statusStrip = computed(() => {
 
 // ─── Overview: plan banner (slim summary strip) ──────────────────────────────
 
-const cycleLabelText = computed(() => (plg.active.cycle === 'annual' ? 'Annual' : 'Monthly'))
+/** What the clouds and add-ons come to, per cycle: some can be billed monthly and others annually. */
+const totals = computed(() => {
+  const s = plg.active
+  const sums: Record<BillingCycle, number> = { monthly: 0, annual: 0 }
+  for (const cloud of paidClouds(s)) {
+    const { cycle } = termOf(s, cloud)
+    sums[cycle] += planPrice(PLAN_CATALOG.find(c => c.cloud === cloud)!.plans.find(p => p.tier === s.tiers[cloud])!, cycle)
+  }
+  for (const { key, monthly } of ADD_ON_CATALOG) {
+    const cycle = addOnCycle(key)
+    if (s.addOns.includes(key)) sums[cycle] += addOnPrice(monthly ?? 0, cycle)
+  }
+  return (['monthly', 'annual'] as const).filter(cycle => sums[cycle]).map(cycle => ({ cycle, amount: sums[cycle] }))
+})
 
-const bannerChipText = computed(() => (plg.isTrial ? 'FREE TRIAL' : `${cycleLabelText.value.toUpperCase()} BILLING`))
+function addOnCycle(key: AddOnKey): BillingCycle {
+  return plg.active.annualAddOns?.includes(key) ? 'annual' : 'monthly'
+}
+
+const bannerChipText = computed(() => {
+  if (plg.isTrial) return 'FREE TRIAL'
+  return totals.value.length ? `${totals.value.map(t => t.cycle).join(' and ').toUpperCase()} BILLING` : 'NO PLAN'
+})
 
 const bannerHeadline = computed(() => {
   const s = plg.active
   if (plg.isTrial) return plg.isExpired ? 'Trial expired' : `${plg.daysLeft} days left in trial`
   if (s.status === 'grace') return 'Payment failed'
-  if (s.status === 'cancelled_pending') return 'Subscription cancelled'
+  if (s.status === 'cancelled_pending') return openClouds.value.length ? 'Subscription cancelled' : 'Subscription ended'
   return 'Active subscription'
 })
 
 const bannerMeta = computed(() => {
   const s = plg.active
   const cloudCount = Object.keys(s.tiers).length
-  const cloudsText = plg.isTrial
-    ? 'Marketing · Commerce · Service'
-    : `${cloudCount} cloud${cloudCount === 1 ? '' : 's'} subscribed`
-  if (!plg.isTrial && s.status === 'active' && s.renewsAt) {
-    return `${cloudsText} · Renews ${formatDate(s.renewsAt)}`
+  if (plg.isTrial) return 'Marketing · Commerce · Service'
+  const parts = [`${cloudCount} cloud${cloudCount === 1 ? '' : 's'} subscribed`]
+  if (totals.value.length) parts.push(totals.value.map(t => priceLabel(t.amount, t.cycle)).join(' and '))
+  if (s.status === 'active' && s.renewsAt) {
+    parts.push(`${new Set(renewals(s)).size > 1 ? 'Next renewal' : 'Renews'} ${formatDate(s.renewsAt)}`)
   }
-  return cloudsText
+  return parts.join(' · ')
 })
 
 // ─── Overview: current subscriptions ─────────────────────────────────────────
 
-const CLOUD_ORDER: PlgCloud[] = ['marketing', 'commerce', 'service']
-
 const subscriptionCards = computed(() => {
   const s = plg.active
-  const clouds = plg.isTrial ? CLOUD_ORDER : CLOUD_ORDER.filter(c => s.tiers[c])
+  const clouds = plg.isTrial ? TRIAL_CLOUDS : paidClouds(s)
   return clouds.map((cloud) => {
     const catalog = PLAN_CATALOG.find(c => c.cloud === cloud)!
     const tier = s.tiers[cloud]
     const planDef = tier ? catalog.plans.find(p => p.tier === tier) : undefined
+    const term = termOf(s, cloud)
 
     let chipText = 'Active'
     let chipColor = 'success'
@@ -186,11 +284,11 @@ const subscriptionCards = computed(() => {
       chipText = 'Payment failed'
       chipColor = 'error'
     } else if (s.status === 'cancelled_pending') {
-      chipText = `Ends ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}`
+      chipText = `Ends ${formatDate((plg.isTrial ? undefined : term.renewsAt) ?? s.cancelAt ?? s.trialEndsAt)}`
       chipColor = 'warning'
     } else if (plg.isTrial) {
-      chipText = `${plg.daysLeft} days left`
-      chipColor = 'primary'
+      chipText = plg.isExpired ? 'Trial ended' : `${plg.daysLeft} days left`
+      chipColor = plg.isExpired ? 'warning' : 'primary'
     }
 
     return {
@@ -198,8 +296,10 @@ const subscriptionCards = computed(() => {
       name: catalog.name,
       icon: catalog.icon,
       planLabel: plg.isTrial ? 'Free Trial' : (planDef?.name ?? 'Free Trial'),
-      startDate: formatDate(s.startedAt),
-      cycleLabel: cycleLabelText.value,
+      price: planDef ? priceLabel(planPrice(planDef, term.cycle), term.cycle) : null,
+      startDate: formatDate(term.startedAt),
+      cycleLabel: term.cycle === 'annual' ? 'Annual' : 'Monthly',
+      renews: !plg.isTrial && s.status === 'active' && term.renewsAt ? formatDate(term.renewsAt) : null,
       chipText,
       chipColor,
       canDowngrade: !plg.isTrial && !!tier && tierRank(tier) > 0,
@@ -264,7 +364,7 @@ const addOnRows = computed(() =>
   ADD_ON_CATALOG.map(a => ({
     ...a,
     owned: plg.active.addOns.includes(a.key),
-    priceLabel: a.monthly === null ? 'Custom pricing' : `$${a.monthly}/mo`,
+    priceLabel: a.monthly === null ? 'Custom pricing' : priceLabel(addOnPrice(a.monthly, addOnCycle(a.key)), addOnCycle(a.key)),
   })),
 )
 
@@ -283,9 +383,7 @@ function confirmPurchase() {
   addonDrawerOpen.value = false
 }
 
-function talkToSales() {
-  notify('Our team will reach out.')
-}
+const salesOpen = ref(false)
 
 // ─── Overview: cancel flow ────────────────────────────────────────────────────
 
@@ -322,6 +420,7 @@ function usageRow(label: string, meter: { used: number; limit: number }) {
     limit: unlimited ? 'Unlimited' : formatUsageNumber(meter.limit),
     pct,
     unlimited,
+    included: meter.limit !== 0,
   }
 }
 
@@ -332,8 +431,13 @@ const usageRows = computed(() => {
     usageRow('SMS Sent', u.sms),
     usageRow('AI Tokens', u.aiTokens),
     usageRow('Chatbots', u.chatbots),
-    { label: 'Contacts', used: contacts.contacts.length.toLocaleString('en-US'), limit: 'Unlimited', pct: 0, unlimited: true },
-    { label: 'Support Tickets', used: '847', limit: 'Unlimited', pct: 0, unlimited: true },
+    // The contact and ticket lists are the demo business's, so a signed-up account has no count of its own here.
+    ...(owner.value
+      ? []
+      : [
+          usageRow('Contacts', { used: contacts.contacts.length, limit: -1 }),
+          usageRow('Support Tickets', { used: tickets.tickets.length, limit: -1 }),
+        ]),
   ]
 })
 </script>
@@ -393,8 +497,10 @@ const usageRows = computed(() => {
                 <v-chip :color="card.chipColor" size="small" variant="tonal">{{ card.chipText }}</v-chip>
               </div>
               <div class="subscription-card__meta">Plan: {{ card.planLabel }}</div>
+              <div v-if="card.price" class="subscription-card__meta">Price: {{ card.price }}</div>
               <div class="subscription-card__meta">Start date: {{ card.startDate }}</div>
-              <div class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
+              <div v-if="card.price" class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
+              <div v-if="card.renews" class="subscription-card__meta">Renews: {{ card.renews }}</div>
               <div class="subscription-card__actions">
                 <v-btn variant="text" size="small" color="primary" @click="goToPlans">Change plan</v-btn>
                 <v-btn v-if="card.canDowngrade" variant="text" size="small" @click="openDowngrade(card.cloud)">Downgrade</v-btn>
@@ -407,7 +513,7 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Products &amp; Add-ons</h2>
-          <v-btn variant="text" size="small" color="primary" append-icon="external-link">See all features</v-btn>
+          <v-btn variant="text" size="small" color="primary" @click="goToPlans">See all features</v-btn>
         </div>
         <div class="d-flex flex-column">
           <MpListRow v-for="p in products" :key="p.name" variant="divided">
@@ -437,7 +543,7 @@ const usageRows = computed(() => {
             <template #trailing>
               <MpStatusChip v-if="a.owned" status="Active" size="sm" />
               <v-btn v-else-if="a.monthly !== null" variant="text" size="small" color="primary" prepend-icon="plus" @click="openAddonDrawer(a)">Add</v-btn>
-              <v-btn v-else variant="outlined" size="small" color="primary" @click="talkToSales">Talk to sales</v-btn>
+              <v-btn v-else variant="outlined" size="small" color="primary" @click="salesOpen = true">Talk to sales</v-btn>
             </template>
           </MpListRow>
         </div>
@@ -451,11 +557,15 @@ const usageRows = computed(() => {
           <div class="billing-disc">
             <v-icon size="20">credit-card</v-icon>
           </div>
-          <div class="payment-row__copy">
-            <div class="billing-row__name">Visa ending in 4242</div>
-            <div class="billing-row__meta">Expires 12/2028</div>
+          <div v-if="plg.active.card" class="payment-row__copy">
+            <div class="billing-row__name">Card ending in {{ plg.active.card.last4 }}</div>
+            <div class="billing-row__meta">Expires {{ plg.active.card.expiry }}</div>
           </div>
-          <v-btn variant="outlined" size="small" color="primary" @click="notify('Changing the card is not available yet.')">Change Card</v-btn>
+          <div v-else class="payment-row__copy">
+            <div class="billing-row__name">No payment method yet</div>
+            <div class="billing-row__meta">You add a card when you choose a plan.</div>
+          </div>
+          <v-btn v-if="plg.active.card" variant="outlined" size="small" color="primary" @click="openCardDialog">Change Card</v-btn>
         </div>
       </v-card>
     </section>
@@ -470,9 +580,10 @@ const usageRows = computed(() => {
           <div v-for="u in usageRows" :key="u.label" class="usage-card">
             <div class="usage-card__head">
               <span class="billing-row__name">{{ u.label }}</span>
-              <span class="billing-row__meta tabular">{{ u.used }} / {{ u.limit }}</span>
+              <span v-if="u.included" class="billing-row__meta tabular">{{ u.used }} / {{ u.limit }}</span>
             </div>
-            <v-progress-linear v-if="!u.unlimited" :aria-label="`${u.label}: ${u.used} of ${u.limit}`" :model-value="u.pct" color="primary" rounded height="6" />
+            <div v-if="!u.included" class="billing-row__meta">Not in your plan</div>
+            <v-progress-linear v-else-if="!u.unlimited" :aria-label="`${u.label}: ${u.used} of ${u.limit}`" :model-value="u.pct" color="primary" rounded height="6" />
             <div v-else class="usage-card__unlimited">Unlimited</div>
           </div>
         </div>
@@ -484,7 +595,6 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Company Information</h2>
-          <v-btn variant="outlined" size="small" color="primary" @click="notify('Editing billing details is not available yet.')">Edit</v-btn>
         </div>
         <dl class="mp-label-value company-info">
           <div v-for="c in company" :key="c.label">
@@ -501,14 +611,19 @@ const usageRows = computed(() => {
         <div class="billing-card__head">
           <h2 class="mp-section-title">Recent Transactions</h2>
         </div>
-        <v-table density="comfortable" class="invoice-table">
+        <MpEmptyState
+          v-if="!invoices.length"
+          icon="receipt"
+          title="No transactions yet"
+          description="Your payments are listed here once you choose a plan."
+        />
+        <v-table v-else density="comfortable" class="invoice-table">
           <thead>
             <tr>
               <th>Date</th>
               <th>Description</th>
               <th class="text-right">Amount</th>
               <th>Status</th>
-              <th><span class="d-sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -517,12 +632,6 @@ const usageRows = computed(() => {
               <td>{{ inv.desc }}</td>
               <td class="text-right tabular x-strong">{{ inv.amt }}</td>
               <td><MpStatusChip status="Paid" type="payment" size="sm" /></td>
-              <td class="text-right">
-                <v-btn icon variant="text" size="small" aria-label="Download invoice">
-                  <v-icon>download</v-icon>
-                  <v-tooltip activator="parent" location="top">Download invoice</v-tooltip>
-                </v-btn>
-              </td>
             </tr>
           </tbody>
         </v-table>
@@ -535,38 +644,34 @@ const usageRows = computed(() => {
         <div class="billing-card__head">
           <h2 class="mp-section-title">Documents</h2>
         </div>
-        <div class="d-flex flex-column">
+        <MpEmptyState
+          v-if="!documents.length"
+          icon="file-text"
+          title="No documents yet"
+          description="Agreements and tax forms for this account are listed here."
+        />
+        <div v-else class="d-flex flex-column">
           <MpListRow v-for="d in documents" :key="d.name" variant="divided">
             <template #lead>
               <v-icon size="16" color="primary">file-text</v-icon>
             </template>
             <span class="billing-row__name">{{ d.name }}</span>
             <span class="billing-row__meta">{{ d.meta }}</span>
-            <template #trailing>
-              <v-btn icon variant="text" size="small" :aria-label="`Download ${d.name}`">
-                <v-icon>download</v-icon>
-                <v-tooltip activator="parent" location="top">Download</v-tooltip>
-              </v-btn>
-            </template>
           </MpListRow>
         </div>
       </v-card>
     </section>
 
-    <!-- Delete Account -->
+    <!-- Cancel subscription -->
     <section v-else id="billing-section" class="d-flex flex-column gap-5">
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
-          <h2 class="mp-section-title text-error">Cancel or delete account</h2>
+          <h2 class="mp-section-title text-error">Cancel subscription</h2>
         </div>
         <p class="danger-card__copy">
-          Cancelling stops billing at the end of your current cycle and downgrades you to read-only
-          access. Deleting permanently removes your account, data, and integrations — this cannot be undone.
+          Cancelling stops billing at the end of your current cycle and downgrades you to read-only access.
         </p>
-        <div class="d-flex flex-wrap ga-2">
-          <v-btn variant="outlined" color="error" @click="openCancelDrawer">Cancel subscription</v-btn>
-          <v-btn variant="flat" color="error" @click="notify('Deleting the account is not available yet.')">Delete account</v-btn>
-        </div>
+        <v-btn variant="outlined" color="error" @click="openCancelDrawer">Cancel subscription</v-btn>
       </v-card>
     </section>
 
@@ -580,7 +685,7 @@ const usageRows = computed(() => {
         <h3 class="mp-section-title">{{ selectedAddon.name }}</h3>
         <p class="addon-drawer__desc">{{ selectedAddon.description }}</p>
         <div class="addon-drawer__price">
-          {{ selectedAddon.monthly !== null ? `$${selectedAddon.monthly}` : 'Custom' }}<span v-if="selectedAddon.monthly !== null"> / month</span>
+          {{ selectedAddon.monthly !== null ? formatMoney(selectedAddon.monthly, plg.active.currency) : 'Custom' }}<span v-if="selectedAddon.monthly !== null"> / month</span>
         </div>
       </template>
       <template #footer>
@@ -612,6 +717,28 @@ const usageRows = computed(() => {
         <v-btn variant="flat" color="error" @click="confirmCancel">Cancel subscription</v-btn>
       </template>
     </MpDrawerWrapper>
+
+    <MpDialog v-model="cardDialogOpen" title="Change card" size="sm">
+      <MpFormGrid>
+        <v-text-field
+          v-model="cardForm.number"
+          label="Card number *"
+          placeholder="5555 5555 5555 4444"
+          hint="This is a demo: use a sample number, not your own card."
+          persistent-hint
+          inputmode="numeric"
+          autocomplete="off"
+          :error-messages="cardMessages(cardErrors.number)"
+        />
+        <v-text-field v-model="cardForm.expiry" label="Expiry *" placeholder="MM/YY" autocomplete="off" :error-messages="cardMessages(cardErrors.expiry)" />
+      </MpFormGrid>
+      <template #footer>
+        <v-btn variant="text" @click="cardDialogOpen = false">Cancel</v-btn>
+        <v-btn variant="flat" color="primary" @click="saveCard">Save card</v-btn>
+      </template>
+    </MpDialog>
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
 
     <MpConfirmDialog
       v-model="downgradeDialogOpen"

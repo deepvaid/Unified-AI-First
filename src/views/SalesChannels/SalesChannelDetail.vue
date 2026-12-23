@@ -30,6 +30,8 @@ import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { localDateKey } from '@/utils/localDate'
+import { amountRefunded } from '@/commerce/orderRules'
+import { byThisTime } from '@/commerce/registerSales'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markForProvider } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -45,8 +47,11 @@ import { earlierLookMessage } from '@/storefront/demoStores/summary'
 import { launchChecklist, setupProgress as storeSetupProgress, setupSteps } from '@/storefront/storeLaunch'
 import type { LaunchStepId, LaunchTarget } from '@/storefront/storeLaunch'
 import { useStoreLaunchStore } from '@/stores/useStoreLaunch'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
+import { noMethodShows } from '@/storefront/checkoutSettings'
 import { formatStorePrice } from '@/storefront/price'
 import { money, parseDecimal, sum } from '@/maropay/money'
+import { storefrontOffer } from '@/maropay/storefront'
 
 type MetricColor = 'primary' | 'retail' | 'commerce' | 'analytics' | 'contacts' | 'success' | 'warning'
 type DetailTab = 'overview' | 'settings' | 'apps' | 'ai' | 'activity'
@@ -234,7 +239,14 @@ const paymentProviderNames = computed(() => [...(maropayLive.value ? ['Maropay']
 
 // Published theme for this channel drives the preview dialog; falls back to the
 // default static storefront mock when no theme exists.
-const channelTheme = computed(() => (channelId.value ? storeThemesStore.themeForChannel(channelId.value) : undefined))
+const channelTheme = computed(() => (channelId.value ? storeThemesStore.publishedThemeFor(channelId.value) : undefined))
+/** When the store last got a theme or a publish: the date the Themes page gives. */
+const lastPublished = computed(() => channelTheme.value?.publishedAt ?? channel.value?.lastActivityAt ?? '')
+/** The builder holds changes shoppers don't get yet. */
+const unpublishedChanges = computed(() => {
+  const theme = storeThemesStore.themeForChannel(channelId.value)
+  return theme?.status === 'Published' && storeThemesStore.hasUnpublishedChanges(theme)
+})
 /** The published theme as the activity names it: a library theme with its version ("Vitaheal 1.0"), any other by its name. */
 const publishedThemeName = computed(() => {
   const theme = channelTheme.value
@@ -281,13 +293,13 @@ const offlineRegisterCount = computed(() => registers.value.filter((register) =>
 const pendingOfflineTransactions = computed(() => registers.value.reduce((sum, register) => sum + register.pendingOfflineTxns, 0))
 const totalRetailSalesToday = computed(() => locations.value.reduce((sum, location) => sum + location.todaysSales, 0))
 const activeStaffMemberCount = computed(() => staff.value.filter((staff) => staff.active).length)
-// Today's completed sales at these locations, and yesterday's to compare with. (The cards used to
+// Today's completed sales at these locations, and yesterday's up to the same time to compare with. (The cards used to
 // count every sale on record as "today" beside typed-in changes.)
 function salesOn(daysAgo: number) {
   const now = new Date()
   const day = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
-  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed')
-  const total = completed.reduce((sum, order) => sum + parseFloat(order.total), 0)
+  const completed = retailTransactions.value.filter((order) => order.date === day && order.status === 'Completed' && byThisTime(order, now))
+  const total = completed.reduce((sum, order) => sum + parseFloat(order.total) - amountRefunded(order), 0)
   return { total, count: completed.length, basket: completed.length ? total / completed.length : 0 }
 }
 const salesToday = computed(() => salesOn(0))
@@ -323,7 +335,7 @@ const headerMeta = computed(() => {
   if (current.type === 'web_store') {
     return [
       CHANNEL_TYPE_LABELS[current.type],
-      current.webStore?.published ? `Last published ${formatRelative(current.lastActivityAt)}` : `Last saved ${formatRelative(current.lastActivityAt)}`,
+      current.webStore?.published ? `Last published ${formatRelative(lastPublished.value)}` : `Last saved ${formatRelative(current.lastActivityAt)}`,
     ]
   }
 
@@ -516,7 +528,12 @@ const paymentsItem = computed(() => (isWebStore.value ? setupChecklist.value.fin
 // While it is being set up the page shows the steps and nothing else; after that its
 // overview has the "Launch your store" checklist where other stores have "Finish setup".
 const launchStore = useStoreLaunchStore()
-watch(channelId, (id) => { if (id) launchStore.load(id) }, { immediate: true })
+const checkoutSettings = useCheckoutSettingsStore()
+watch(channelId, (id) => {
+  if (!id) return
+  launchStore.load(id)
+  checkoutSettings.attach(id)
+}, { immediate: true })
 
 const storeSetupSteps = computed(() => {
   const web = channel.value?.webStore
@@ -560,11 +577,12 @@ const launchSteps = computed(() => {
     theme: noTheme.value ? null : publishedThemeName.value || 'Your theme',
     countries: checkout.countries.length,
     paymentMethods: paymentProviderNames.value,
+    paymentsHidden: noMethodShows(storefrontOffer(maropay.state, current.id, money(10000, current.webStore.currency ?? 'USD')).methods, checkoutSettings.published(current.id).payment),
     domain: current.webStore.domain,
     confirmed: launchStore.confirmed(current.id),
   })
 })
-function runLaunch(target: Exclude<LaunchTarget, 'confirm'>): void {
+function runLaunch(target: Exclude<LaunchTarget, 'confirm' | 'unconfirm'>): void {
   if (target === 'preview') viewStore()
   else if (target === 'taxes') void router.push({ name: 'ProductTaxCategory', params: { accountId: accountId.value } })
   else if (target === 'themes') void router.push(themesRoute.value)
@@ -590,7 +608,7 @@ const activityItems = computed<ActivityItem[]>(() => {
     const original = current.webStore?.blueprint?.original
     return [
       ...(channelTheme.value
-        ? [{ id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(channelTheme.value.publishedAt ?? current.createdAt), color: 'primary' } satisfies ActivityItem]
+        ? [{ id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' } satisfies ActivityItem]
         : []),
       { id: 'created', icon: 'store', title: 'Store created', meta: original ? `A copy of ${demoStoreFor(original).card.name}` : 'A blank store', time: formatRelative(current.createdAt), color: 'commerce' } satisfies ActivityItem,
     ]
@@ -598,7 +616,7 @@ const activityItems = computed<ActivityItem[]>(() => {
 
   if (current.type === 'web_store' && keepsChanges.value) {
     return [
-      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(current.lastActivityAt), color: 'primary' },
+      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' },
       { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${ownProductCount.value} products from Commerce Cloud`, time: '2 h ago', color: 'commerce' },
       ...(seededPlanNames.value.length
         ? [{ id: 'plans', icon: 'repeat', title: 'Subscription plans updated', meta: seededPlanNames.value.join(', '), time: 'Yesterday', color: 'analytics' } satisfies ActivityItem]
@@ -610,7 +628,7 @@ const activityItems = computed<ActivityItem[]>(() => {
 
   if (current.type === 'web_store') {
     return [
-      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(current.lastActivityAt), color: 'primary' },
+      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(lastPublished.value), color: 'primary' },
       { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: '47 SKUs from Commerce Cloud', time: '2 h ago', color: 'commerce' },
       { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' },
     ]
@@ -1020,7 +1038,7 @@ function locationRoleText(locationId: string) {
             <div class="retail-widget-header">
               <div>
                 <div class="retail-widget-header__title">{{ isWebStore ? 'Storefront preview' : 'POS overview' }}</div>
-                <div class="retail-widget-header__sub">{{ isWebStore ? (noTheme ? 'No theme yet' : 'Live storefront') : `${locations.length} locations linked` }}</div>
+                <div class="retail-widget-header__sub">{{ isWebStore ? (noTheme ? 'No theme yet' : unpublishedChanges ? 'Live storefront · unpublished changes in the theme builder' : 'Live storefront') : `${locations.length} locations linked` }}</div>
               </div>
               <!-- A store with no theme yet: the empty state below carries its one action. -->
               <div v-if="!noTheme" class="retail-widget-header__actions">
@@ -1085,6 +1103,7 @@ function locationRoleText(locationId: string) {
             :can-view="!noTheme"
             @run="runLaunch"
             @confirm="confirmLaunchStep"
+            @unconfirm="(id) => launchStore.unconfirm(channelId, id)"
           />
           <v-card v-else flat border rounded="lg" class="retail-widget-card sc-setup-card">
             <div class="retail-widget-header">
@@ -1217,9 +1236,6 @@ function locationRoleText(locationId: string) {
               <div class="retail-widget-header__title">Business information</div>
               <div class="retail-widget-header__sub">Legal, contact, and channel details</div>
             </div>
-            <v-btn v-if="!isDemoStore" size="small" variant="text" prepend-icon="pencil" class="text-none" @click="showNotice('Editing business information is not available yet.')">
-              Edit
-            </v-btn>
           </div>
           <div class="retail-widget-body">
             <dl class="mp-label-value sc-business-grid">
@@ -1228,18 +1244,6 @@ function locationRoleText(locationId: string) {
                 <dd>{{ field.value }}</dd>
               </div>
             </dl>
-            <div v-if="isWebStore && !isDemoStore" class="sc-favicon-row">
-              <div class="sc-favicon-row__thumb">
-                <v-icon size="20">image</v-icon>
-              </div>
-              <div class="min-width-0">
-                <strong>Favicon</strong>
-                <span>100 x 100 px, square · Not uploaded yet</span>
-              </div>
-              <v-btn variant="outlined" size="small" prepend-icon="upload" class="text-none" @click="showNotice('Favicon upload is not available yet.')">
-                Upload
-              </v-btn>
-            </div>
           </div>
         </v-card>
 
@@ -1718,54 +1722,11 @@ function locationRoleText(locationId: string) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.sc-favicon-row,
 .sc-cross-sell-banner,
 .sc-assistant-card {
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-section);
   background: var(--surface-primary);
-}
-
-.sc-favicon-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--mp-space-14);
-  margin-top: var(--mp-space-20);
-  padding: var(--mp-space-12);
-  border-style: dashed;
-  background: color-mix(in oklch, var(--text-primary) 2%, var(--surface-primary));
-}
-
-.sc-favicon-row__thumb {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--mp-space-48);
-  height: var(--mp-space-48);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-section);
-  background: var(--surface-secondary);
-  color: var(--muted);
-}
-
-.sc-favicon-row strong,
-.sc-favicon-row span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sc-favicon-row strong {
-  color: var(--text-primary);
-  font-size: var(--mp-fontSize-14);
-  font-weight: var(--mp-fontWeight-bold);
-}
-
-.sc-favicon-row span {
-  color: var(--muted);
-  font-size: var(--mp-fontSize-12);
 }
 
 .sc-cross-sell-banner {
@@ -1979,7 +1940,6 @@ function locationRoleText(locationId: string) {
   }
 
   .sc-cross-sell-banner,
-  .sc-favicon-row,
   .sc-feature-row {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -1990,7 +1950,6 @@ function locationRoleText(locationId: string) {
 
   .sc-assistant-card > .v-btn,
   .sc-cross-sell-banner > .v-btn,
-  .sc-favicon-row > .v-btn,
   .sc-feature-row__actions {
     grid-column: 1 / -1;
     justify-content: flex-end;

@@ -24,6 +24,7 @@ Object.assign(globalThis, {
 
 const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
 const { useAnalyticsStore } = await import('@/stores/useAnalytics')
+const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { amountOf } = await import('@/profit/statement')
 const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/profit/inputs')
@@ -129,8 +130,11 @@ test('what the merchant gives is kept for the account, and brings net income', (
 
   again.profit.setShippingCost(12)
   assert.equal(again.profit.statementFor(0).lines.find((line) => line.key === 'shipping')!.provenance, 'entered')
-  again.profit.clearInputs()
+  again.profit.clearCosts()
   assert.equal(again.profit.statementFor(0).netIncome, null)
+  // Only what was asked: the tax rate and the shipping cost stay.
+  assert.equal(again.profit.inputs.taxRatePct, 25)
+  assert.equal(again.profit.inputs.shippingCostPerOrder, 12)
   // A clear is kept: the sample figures do not come back on the next visit.
   assert.ok(memory.has(PROFIT_KEY))
   assert.equal(startApp().profit.statementFor(0).netIncome, null)
@@ -162,7 +166,7 @@ test('the owner view is the month so far over the same orders, and the same on e
   assert.ok(view.watch.adReturn! > 5)
 
   assert.equal(JSON.stringify(startApp().profit.ownerView), JSON.stringify(view))
-  profit.clearInputs()
+  profit.clearCosts()
   assert.equal(profit.ownerView.breakEven, null)
 })
 
@@ -199,4 +203,21 @@ test('goals reconcile with reports and edits follow only the active account', as
   accounts.activeId = account
   assert.deepEqual(profit.targets, targets)
   assert.equal(profit.progress.revenue.actual, annual)
+})
+
+test('a new, copied, renamed or deleted product changes nothing the shop has already earned', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const past = () => ({ categories: profit.viewFor(0, 30).categories, contribution: profit.progress.contribution.actual, statement: profit.statementFor(0) })
+  const before = structuredClone(past())
+  commerce.createProduct({ name: 'Draft', category: 'Helmets', inventory: 0, variants: 1, type: 'product', publishStatus: 'Draft' } as never)
+  assert.deepEqual(past(), before)
+  commerce.duplicateProduct(1004)
+  assert.deepEqual(past(), before)
+  const sold = commerce.products.find((p) => p.id === 1005)!
+  commerce.updateProductDraft(1005, { ...sold, sku: 'CITY-LITE' } as never)
+  assert.deepEqual(past(), before)
+  commerce.deleteProduct(1003)
+  assert.deepEqual(past(), before)
 })

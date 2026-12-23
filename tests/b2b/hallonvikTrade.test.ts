@@ -1,10 +1,10 @@
-// The Hallonvik Candy (demo) store's trade accounts as its blueprint seeds them: a
+// The Hallonvik Candy (demo) store's business accounts as its blueprint seeds them: a
 // trade-only store (prices for approved trade buyers alone), its settings, its five
 // applications and no price list (the catalogue prices are the trade prices), at home
 // and in a store that takes Hallonvik as its theme.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applicationErrors, applyProblem, isApplicationList, rejectionForApplicant, tradeBuyer } from '../../src/b2b/applications.ts'
+import { applicationErrors, applyProblem, isApplicationList, sharedReason, tradeBuyer } from '../../src/b2b/applications.ts'
 import { retailPriceFor, tradeDiscountFor, withTradePrices } from '../../src/b2b/pricing.ts'
 import { WHOLESALE_GROUP, isTradeSettings, pricesShownTo } from '../../src/b2b/settings.ts'
 import { checkoutProfile } from '../../src/storefront/checkoutProfile.ts'
@@ -34,19 +34,19 @@ test('Hallonvik sells to the trade only: prices for approved buyers, Wholesale b
   assert.match(settings.terms.text, /\$500/, 'the terms name the minimum order the settings hold')
   assert.equal(settings.minOrder, 500)
   assert.equal(settings.bankTransfer, true)
-  assert.deepEqual(settings.reapply, { when: 'after-days', days: 30 })
+  assert.deepEqual(settings.reapply, { when: 'now', days: 30 })
   // Nobody but a signed-in approved buyer sees a price.
   assert.equal(pricesShownTo(settings, false), false)
   assert.equal(pricesShownTo(settings, true), true)
 })
 
-test('its five applications: a grocery chain and a convenience group waiting, a cinema chain asked a question, a pick and mix shop approved, an importer sent to the export team', () => {
+test('its five applications: a grocery chain, a convenience group and a cinema chain waiting, a pick and mix shop approved, an importer sent to the export team', () => {
   assert.deepEqual(historyFor(HALLONVIK_CHANNEL_ID, TODAY)!.tradeApplications, apps)
   assert.ok(isApplicationList(JSON.parse(JSON.stringify(apps))))
   assert.deepEqual(apps.map((app) => [app.id, app.status, app.business.industry]), [
     ['ta-8001', 'Pending', 'Grocery chain'],
     ['ta-8002', 'Pending', 'Convenience stores'],
-    ['ta-8003', 'Info requested', 'Cinema chain'],
+    ['ta-8003', 'Pending', 'Cinema chain'],
     ['ta-8004', 'Approved', 'Candy shop'],
     ['ta-8005', 'Rejected', 'Food importer'],
   ])
@@ -63,16 +63,13 @@ test('its five applications: a grocery chain and a convenience group waiting, a 
   // The grocery chain's deliveries go to its central warehouse.
   assert.match(apps[0]!.notes ?? '', /central warehouse/)
 
-  const [, , cinema, shop, importer] = apps
-  assert.equal(cinema!.infoRequests.length, 1)
-  assert.match(cinema!.infoRequests[0]!.question, /\?/)
+  const [, , , shop, importer] = apps
   assert.equal(shop!.customerGroup, WHOLESALE_GROUP)
-  assert.match(shop!.approvalMessage ?? '', /\$500/)
-  // The importer is told why, and where to go instead.
+  // The importer is told why; that the export team has it is for the team.
   assert.equal(importer!.rejection?.shared, true)
-  assert.equal(rejectionForApplicant(importer!)!.reason, 'Not a business we supply')
-  assert.match(rejectionForApplicant(importer!)!.message ?? '', /export team/)
-  assert.match(applyProblem(apps, HALLONVIK_TRADE_SETTINGS, HALLONVIK_CHANNEL_ID, importer!.applicant.email, TODAY) ?? '', /^You can apply again from /)
+  assert.equal(sharedReason(importer!), 'Not a business we supply')
+  assert.match(importer!.internalNotes[0]?.text ?? '', /export team/)
+  assert.equal(applyProblem(apps, HALLONVIK_TRADE_SETTINGS, HALLONVIK_CHANNEL_ID, importer!.applicant.email, TODAY), null, 'it can apply again right away')
 })
 
 test('the approved buyer is a pick and mix shop, not the shopper the checkout is filled in with', () => {

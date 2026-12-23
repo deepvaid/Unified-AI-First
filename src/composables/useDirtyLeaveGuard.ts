@@ -1,10 +1,11 @@
 import { ref, type Ref, type ComputedRef } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { onMounted, onUnmounted } from 'vue'
+import { opensAnotherRecord } from '@/router/pageKey'
 
 /**
  * Shared unsaved-changes leave guard for full-page builders.
- * Blocks vue-router navigation while dirty; optionally warns on tab close.
+ * Blocks vue-router navigation while dirty, also to another record or account on the same page; optionally warns on tab close.
  */
 export function useDirtyLeaveGuard(
   isDirty: Ref<boolean> | ComputedRef<boolean>,
@@ -26,12 +27,16 @@ export function useDirtyLeaveGuard(
     options?.message ?? 'You have unsaved changes. Leaving now will discard them.'
   const leaveConfirmLabel = options?.confirmLabel ?? 'Discard changes'
 
-  onBeforeRouteLeave((to) => {
+  function guard(to: RouteLocationNormalized) {
     if (allowLeave.value || !isDirty.value) return true
     pendingTo.value = to.fullPath
     confirmLeave.value = true
     return false
-  })
+  }
+  onBeforeRouteLeave(guard)
+  onBeforeRouteUpdate((to, from) => !opensAnotherRecord(to, from) || guard(to))
+  // Once: a page that stays on screen (it only changed its own address) asks again the next time.
+  onUnmounted(router.afterEach(() => { allowLeave.value = false }))
 
   if (options?.beforeUnload) {
     function onBeforeUnload(e: BeforeUnloadEvent) {

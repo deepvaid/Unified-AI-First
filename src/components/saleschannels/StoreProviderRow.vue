@@ -60,7 +60,7 @@ const reorderable = computed(() => props.canMoveUp !== undefined || props.canMov
 /** What shoppers get from it: the manual method's display name, or the methods it offers now (every method while it's off). */
 const subtitle = computed(() => {
   const c = props.connection
-  if (manual.value) return c.manual?.displayName && c.manual.displayName !== name.value ? `Shown at checkout as “${c.manual.displayName}”` : 'Orders are approved before they’re fulfilled'
+  if (manual.value) return c.manual?.displayName && c.manual.displayName !== name.value ? `Shown at checkout as “${c.manual.displayName}”` : 'Orders stay Pending until you mark them as paid'
   const methods = c.status === 'active' ? connectionOfferedMethods(c, props.setup) : c.methods
   if (!methods.length) return `Nothing at checkout — cards and wallets go through ${providerLabel(props.setup.cardProcessor ?? 'maropay')}`
   return methods.map((m) => m.label).join(', ')

@@ -48,7 +48,8 @@ async function create() {
     templateId: 'scratch',
     settings: { endDate: v.endDate || undefined, endTime: v.endTime || undefined, enabled: v.enabled, retrigger: v.retrigger },
   })
-  toast.success('Journey created successfully')
+  if (v.enabled) toast.info('It is a draft for now. It goes live when you save it with a trigger and at least one action.', { title: 'Journey created' })
+  else toast.success('Journey created successfully')
   // Read the flag before navigating: `withAI` follows the current route's query.
   const openDaVinci = withAI.value
   allowNextLeave()
@@ -81,7 +82,7 @@ async function create() {
         Name and schedule the journey first. Once it is created, Da Vinci opens beside the builder to help you design the flow.
       </MpAlert>
 
-      <MpWizardStepCard title="Settings" description="Name it now — the schedule and switches can change later.">
+      <MpWizardStepCard title="Settings" description="Name the journey and choose how it runs. The end date and Retrigger can’t be changed later.">
         <JourneySettingsForm ref="form" v-model="value" :existing-names="existingNames" @update:valid="valid = $event" />
       </MpWizardStepCard>
     </div>

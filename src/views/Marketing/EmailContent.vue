@@ -2,9 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useContentStore, type ContentItem } from '@/stores/useContent'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
+import { contentDeletionNote } from '@/marketing/campaignRules'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFolderSelect from '@/components/MpFolderSelect.vue'
@@ -26,6 +28,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  * That is the defining problem of the page and the first thing fixed here.
  */
 const store = useContentStore()
+const campaignsStore = useCampaignsStore()
 const foldersStore = useFoldersStore()
 const { activeItems } = storeToRefs(store)
 const route = useRoute()
@@ -108,10 +111,13 @@ const loading = ref(false)
 const loadError = ref(false)
 const selected = ref<number[]>([])
 
+/** Counted once for the list; sorting and every row read it. */
+const usedBy = computed(() => new Map(activeItems.value.map(i => [i.id, store.usedBy(i)])))
+
 const headers = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '260px' },
   { title: 'Editor type', key: 'editorType', sortable: true, minWidth: '150px' },
-  { title: 'Used by', key: 'usedByCampaigns', sortable: true, minWidth: '120px' },
+  { title: 'Used by', key: 'usedBy', value: (i: ContentItem) => usedBy.value.get(i.id) ?? 0, sortable: true, minWidth: '120px' },
   { title: 'Updated at', key: 'updatedAt', sortable: true, minWidth: '150px' },
   { title: 'Created at', key: 'createdAt', sortable: true, minWidth: '150px' },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
@@ -170,6 +176,7 @@ function archive(ids: number[]) {
 // ── Delete ───────────────────────────────────────────────────────────
 const confirmDelete = ref(false)
 const pendingDeleteIds = ref<number[]>([])
+const deletionNote = computed(() => contentDeletionNote(campaignsStore.waitingWithContent(pendingDeleteIds.value).map(c => c.name)))
 
 function askDelete(ids: number[]) {
   pendingDeleteIds.value = ids
@@ -186,13 +193,13 @@ function doDelete() {
 
 const deleteMessage = computed(() => {
   const ids = pendingDeleteIds.value
-  const inUse = activeItems.value.filter(i => ids.includes(i.id) && i.usedByCampaigns > 0)
+  const inUse = activeItems.value.filter(i => ids.includes(i.id) && usedBy.value.get(i.id))
   const base = ids.length === 1
     ? 'This email body is removed permanently. Archiving keeps it out of the way but recoverable.'
     : `These ${ids.length} email bodies are removed permanently. Archiving keeps them out of the way but recoverable.`
   if (!inUse.length) return base
-  const campaigns = inUse.reduce((sum, i) => sum + i.usedByCampaigns, 0)
-  return `${base}\n\n${inUse.length === 1 ? 'One of them is' : `${inUse.length} of them are`} still used by ${campaigns} campaign${campaigns === 1 ? '' : 's'}, which will lose their content.`
+  const campaigns = inUse.reduce((sum, i) => sum + (usedBy.value.get(i.id) ?? 0), 0)
+  return `${base}\n\n${ids.length === 1 ? 'It is' : inUse.length === 1 ? 'One of them is' : `${inUse.length} of them are`} still used by ${campaigns} campaign${campaigns === 1 ? '' : 's'}, which will lose their content.`
 })
 
 // ── Folders ──────────────────────────────────────────────────────────
@@ -307,9 +314,9 @@ function doMove(folderId: string | null) {
           <MpStatusChip :status="item.editorType" type="general" size="sm" variant="tonal" />
         </template>
 
-        <template #item.usedByCampaigns="{ item }">
-          <span v-if="item.usedByCampaigns" class="text-body-2">
-            {{ item.usedByCampaigns }} campaign{{ item.usedByCampaigns === 1 ? '' : 's' }}
+        <template #item.usedBy="{ value }">
+          <span v-if="value" class="text-body-2">
+            {{ value }} campaign{{ value === 1 ? '' : 's' }}
           </span>
           <span v-else class="text-body-2 text-medium-emphasis">—</span>
         </template>
@@ -366,6 +373,7 @@ function doMove(folderId: string | null) {
       v-model="confirmDelete"
       :title="pendingDeleteIds.length === 1 ? 'Delete this content?' : `Delete ${pendingDeleteIds.length} items?`"
       :message="deleteMessage"
+      :consequences="deletionNote"
       confirm-label="Delete permanently"
       danger
       @confirm="doDelete"

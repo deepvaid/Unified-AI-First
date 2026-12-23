@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import {
   CONTENT_TEMPLATES,
@@ -10,6 +10,7 @@ import {
   type ContentKind,
   type ContentStatus,
 } from '@/stores/useStoreContent'
+import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
@@ -22,6 +23,7 @@ const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const contentStore = useStoreContentStore()
+const toast = useToast()
 
 const kind = computed<ContentKind>(() => (route.meta.contentKind === 'blog' ? 'blog' : 'page'))
 const isBlog = computed(() => kind.value === 'blog')
@@ -131,9 +133,10 @@ let leaveConfirmed = false
 
 function save() {
   if (!draft.value || !canSave.value) return
-  contentStore.saveEntry(draft.value)
+  const saved = contentStore.saveEntry(draft.value)
   savedSnapshot.value = JSON.stringify(draft.value)
   leaveConfirmed = true
+  toast.success(`${saved.title.trim()} saved`)
   router.push(listRoute.value)
 }
 
@@ -153,12 +156,14 @@ function backToList() {
 
 const pendingTarget = ref<string | null>(null)
 
-onBeforeRouteLeave((to) => {
+function guard(to: RouteLocationNormalized) {
   if (!isDirty.value || leaveConfirmed) return true
   pendingTarget.value = to.fullPath
   discardDialog.value = true
   return false
-})
+}
+onBeforeRouteLeave(guard)
+onBeforeRouteUpdate(guard)
 
 function confirmDiscard() {
   leaveConfirmed = true

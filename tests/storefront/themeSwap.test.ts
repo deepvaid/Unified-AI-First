@@ -464,7 +464,7 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   assert.equal(app.demoStores.restorePreview(VH)?.parts.card, 'Products, subscription plans and subscribers')
   app.demoStores.apply(VH, 'torqline')
   await settle()
-  assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
+  assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages, menus and search rules.')
   assert.equal(app.demoStores.restoreFacts(VH)?.applied, 'Torqline')
   // Torqline is in US dollars too, so a restore does not change the prices' currency either.
   assert.equal(app.demoStores.restoreFacts(VH)?.pricesBackTo, undefined)
@@ -480,7 +480,7 @@ test('the Apply dialog says Hallonvik shows prices to approved trade buyers only
   const app = startApp()
   const ONLY_TRADE = 'Only approved trade buyers who are signed in see prices and can order; everyone else sees the products without prices.'
   const NO_BUYER = 'This store has no approved trade buyer yet, so no one can order until it approves an application.'
-  // Trade applications stay with the store: Lumos has none, Vitaheal an approved buyer of its own.
+  // Business applications stay with the store: Lumos has none, Vitaheal an approved buyer of its own.
   assert.ok(app.demoStores.applyPreview(LM, 'hallonvik').includes(ONLY_TRADE))
   assert.ok(app.demoStores.applyPreview(LM, 'hallonvik').includes(NO_BUYER))
   assert.ok(app.demoStores.applyPreview(VH, 'hallonvik').includes(ONLY_TRADE))

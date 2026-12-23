@@ -197,8 +197,9 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
           :close-on-content-click="false"
           location="bottom end"
         >
-          <template #activator="{ props: menuProps }">
-            <v-tooltip text="Toggle visible columns" location="bottom">
+          <template #activator="{ props: menuProps, isActive }">
+            <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
+            <v-tooltip text="Toggle visible columns" location="bottom" :disabled="isActive">
               <template #activator="{ props: tooltipProps }">
                 <v-badge
                   :model-value="!!hiddenColumns.length"
@@ -492,6 +493,11 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
   /* Stacked, the main axis is vertical — the title's width basis would become a height. */
   .mp-toolbar-heading {
     flex: none;
+  }
+
+  /* With no title, count or slot it is only the controls' push to the end: nothing to stack. */
+  .mp-toolbar-heading:empty {
+    display: none;
   }
 
   .mp-toolbar-controls {

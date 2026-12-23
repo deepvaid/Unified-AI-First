@@ -8,7 +8,7 @@
 // the closest thing the catalog CAN do and say so in `note`.
 
 import { DASHBOARD_SOURCE_META, type DashboardMetricDescriptor } from '../stores/dashboards/metricCatalog.ts'
-import { DASHBOARD_RANGE_LABELS } from '../stores/dashboards/rangeLabels.ts'
+import { DASHBOARD_RANGE_LABELS, TIME_BASIS_LABELS } from '../stores/dashboards/rangeLabels.ts'
 import { WIDGET_LIBRARY } from '../stores/dashboards/widgetLibrary.ts'
 import type {
   DashboardChartVariant,
@@ -398,8 +398,8 @@ function buildNote(
   }
 
   if (req.grain && req.grain !== 'day' && isChartOption(chosen)) {
-    const unit = metric.timeBasis === 'sends' ? 'send' : 'day'
-    parts.push(`It plots one point per ${unit} — ${req.grain === 'week' ? 'weekly' : 'monthly'} buckets aren't available.`)
+    if (metric.timeBasis === 'sends') parts.push(`It plots one point per send, so it can't be grouped by ${req.grain}.`)
+    else if (isTimeOption(chosen) && metric.timeBasis !== 'last_12_months') parts.push(`To see it by ${req.grain}, set Group by in this dashboard’s date menu to ${req.grain === 'week' ? 'Weekly' : 'Monthly'}.`)
   }
 
   if (req.range) {
@@ -407,7 +407,11 @@ function buildNote(
     if (metric.timeBasis === 'sends') parts.push(`${metric.label} is plotted per send (your latest sends), so it doesn't follow a date range.`)
     else if (metric.timeBasis === 'all_time') parts.push(`${metric.label} covers all time, not ${phrase}.`)
     else if (metric.timeBasis === 'latest') parts.push(`${metric.label} lists the most recent records, whatever the date range.`)
-    else if (metric.timeBasis === 'month') parts.push(`${metric.label} covers this month so far, not ${phrase}.`)
+    else if (metric.timeBasis === 'now') parts.push(`${metric.label} shows how things stand right now, whatever the date range.`)
+    else if (metric.timeBasis) {
+      const covers = TIME_BASIS_LABELS[metric.timeBasis]
+      if (!preset || covers !== DASHBOARD_RANGE_LABELS[preset]) parts.push(`${metric.label} covers ${covers.toLowerCase()}, not ${phrase}.`)
+    }
     else if (dashboardRange && preset !== dashboardRange) {
       parts.push(`Widgets follow this dashboard’s date range (${DASHBOARD_RANGE_LABELS[dashboardRange]}), not ${phrase} — change it from the dashboard’s date picker.`)
     }
@@ -593,16 +597,12 @@ export function rationaleFor(resolution: WidgetResolution): string {
   const source = DASHBOARD_SOURCE_META[metric.dataSource].label
   const others = optionsForMetric(metric).filter((o) => o.key !== option.key).map((o) => o.label.toLowerCase())
   const base = `I matched this to ${metric.label} from ${source}.`
-  return others.length ? `${base} Use Refine to switch it to ${joinOr(others)}.` : `${base} It has one view, so there is nothing to switch in Refine.`
+  return others.length ? `${base} Select Add widget to switch it to ${joinOr(others)}.` : `${base} It has one view.`
 }
 
 /** What span a draft covers, for its subtitle — the dashboard's range unless the metric ignores it. */
 export function timeBasisLabel(metric: DashboardMetricDescriptor, range: DashboardDatePreset): string {
-  if (metric.timeBasis === 'sends') return 'Latest sends'
-  if (metric.timeBasis === 'all_time') return 'All time'
-  if (metric.timeBasis === 'latest') return 'Most recent'
-  if (metric.timeBasis === 'month') return 'This month so far'
-  return DASHBOARD_RANGE_LABELS[range]
+  return metric.timeBasis ? TIME_BASIS_LABELS[metric.timeBasis] : DASHBOARD_RANGE_LABELS[range]
 }
 
 export function addBlockerMessage(blocker: DashboardWidgetBlocker): string {

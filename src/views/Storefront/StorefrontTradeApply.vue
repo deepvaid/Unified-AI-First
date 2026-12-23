@@ -3,6 +3,7 @@ import { computed, inject, nextTick, reactive, ref, watch } from 'vue'
 import { BUSINESS_TYPES, DOCUMENT_ACCEPT, applicationErrors, applicationNumber, applyProblem, businessName, documentProblem, fileSizeLabel, taxIdLabel } from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, BusinessType, TradeAddress } from '@/b2b/applications'
 import { documentsAsked } from '@/b2b/settings'
+import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import type { OptionalTradeField, TradeDocumentKind } from '@/b2b/settings'
 import { localDateKey } from '@/maropay/model'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
@@ -12,7 +13,7 @@ import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontFileField from './StorefrontFileField.vue'
 import { STOREFRONT } from './storefrontContext'
 
-// A store's trade account application (/trade/apply): who is applying, their
+// A store's business account application (/trade/apply): who is applying, their
 // business, its addresses, the documents the store asks for (a resale certificate,
 // say) and the store's trade terms to accept. Which of the optional details and
 // documents a store insists on comes from its trade settings; the rules are
@@ -20,8 +21,8 @@ import { STOREFRONT } from './storefrontContext'
 // Sending it signs this tab in as the applicant, the way a checkout signs its
 // shopper in, and gives them the application's number and the page that always
 // shows where it stands (/trade/applications/:id). A shopper already signed in applies with that email, or signs out beside
-// it to use another. A store that takes no trade accounts says so; an email that cannot apply
-// now (an application in review, a trade account already, a re-apply date not
+// it to use another. A store that takes no business accounts says so; an email that cannot apply
+// now (an application in review, a business account already, a re-apply date not
 // reached) is told why instead of being shown the form.
 
 const storefront = inject(STOREFRONT)!
@@ -112,13 +113,12 @@ function input(): ApplicationInput {
 
 // ── What stops it being sent ─────────────────────────────────────────
 // By the id of the field it belongs to. The rules name the business address's
-// fields on their own; a billing or shipping address that was asked for needs the
-// same three.
+// fields on their own; a billing or shipping address that was asked for needs the same.
 
 const FIELD_IDS: Record<ApplicationField, string> = {
   email: 'email', firstName: 'firstName', lastName: 'lastName', phone: 'phone',
   legalName: 'legalName', tradingName: 'tradingName', businessType: 'businessType', industry: 'industry', website: 'website', taxId: 'taxId',
-  addressLine1: 'address-line1', city: 'address-city', postalCode: 'address-postalCode', country: 'address-country',
+  addressLine1: 'address-line1', city: 'address-city', region: 'address-region', postalCode: 'address-postalCode', country: 'address-country',
   terms: 'terms',
   'resale-certificate': 'doc-resale-certificate', 'business-licence': 'doc-business-licence',
 }
@@ -129,9 +129,7 @@ const errors = computed<Record<string, string>>(() => {
   for (const [field, message] of Object.entries(applicationErrors(input(), settings.value))) found[FIELD_IDS[field as ApplicationField]] = message
   for (const key of ['billingAddress', 'shippingAddress'] as const) {
     if (!asked(key)) continue
-    if (!form[key].line1.trim()) found[`${key}-line1`] = 'Enter the street address.'
-    if (!form[key].city.trim()) found[`${key}-city`] = 'Enter the city.'
-    if (!form[key].postalCode.trim()) found[`${key}-postalCode`] = 'Enter the ZIP or postal code.'
+    for (const [field, message] of Object.entries(addressProblems(form[key]))) found[`${key}-${field}`] = message
   }
   return found
 })
@@ -186,6 +184,7 @@ async function send(): Promise<void> {
   }
   verifying.value = true
   await nextTick()
+  root.value?.scrollIntoView()
   codeInput.value?.focus()
 }
 
@@ -242,6 +241,7 @@ async function confirmEmail() {
   shopper.signIn(channelId.value, application.applicant.email)
   sent.value = { business: businessName(application), email: application.applicant.email, number: applicationNumber(application), id: application.id }
   await nextTick()
+  root.value?.scrollIntoView()
   sentTitle.value?.focus()
 }
 </script>
@@ -252,27 +252,27 @@ async function confirmEmail() {
     <section v-if="sent" class="sf-ta__state" aria-labelledby="sf-ta-sent">
       <h1 id="sf-ta-sent" ref="sentTitle" class="sf-page-title" tabindex="-1">Application sent</h1>
       <p>
-        Thank you. We have the trade account application for <strong>{{ sent.business }}</strong>.
+        Thank you. We have the business account application for <strong>{{ sent.business }}</strong>.
         Its number is <strong>{{ sent.number }}</strong>.
       </p>
       <p>
-        We review applications within {{ settings.reviewDays }} working {{ settings.reviewDays === 1 ? 'day' : 'days' }}.
+        We review applications within {{ settings.reviewDays }} working {{ settings.reviewDays === 1 ? 'day' : 'days' }} and email you our answer.
         <StorefrontAnchor :href="`/trade/applications/${sent.id}`">The application’s page</StorefrontAnchor>
         always shows where it stands: keep its link. You are signed in as {{ sent.email }}, and your account page shows it too.
       </p>
       <StorefrontAnchor href="/account" class="sf-button">Go to your account</StorefrontAnchor>
     </section>
 
-    <!-- ── This store takes no trade accounts ───────────────────── -->
+    <!-- ── This store takes no business accounts ───────────────────── -->
     <section v-else-if="!settings.enabled" class="sf-ta__state" aria-labelledby="sf-ta-off">
-      <h1 id="sf-ta-off" class="sf-page-title">Trade accounts</h1>
-      <p>{{ storeName }} doesn’t offer trade accounts.</p>
+      <h1 id="sf-ta-off" class="sf-page-title">Business accounts</h1>
+      <p>{{ storeName }} doesn’t offer business accounts.</p>
       <StorefrontAnchor href="/" class="sf-button">Back to the store</StorefrontAnchor>
     </section>
 
     <!-- ── This email cannot apply now ──────────────────────────── -->
     <section v-else-if="blocked" class="sf-ta__state" aria-labelledby="sf-ta-blocked">
-      <h1 id="sf-ta-blocked" class="sf-page-title">Trade account</h1>
+      <h1 id="sf-ta-blocked" class="sf-page-title">Business account</h1>
       <p>{{ blocked }}</p>
       <p class="sf-muted">You are signed in as {{ signedIn }}. Your account page shows where your application stands.</p>
       <StorefrontAnchor href="/account" class="sf-button">Go to your account</StorefrontAnchor>
@@ -297,7 +297,7 @@ async function confirmEmail() {
     <!-- ── The form ─────────────────────────────────────────────── -->
     <template v-else>
       <div class="sf-ta__head">
-        <h1 class="sf-page-title">Apply for a trade account</h1>
+        <h1 class="sf-page-title">Apply for a business account</h1>
         <p class="sf-muted">
           For businesses that buy from {{ storeName }}. Tell us about yours and we’ll review it.
           You’ll confirm your email before the store receives your application.
@@ -436,8 +436,16 @@ async function confirmEmail() {
                 </div>
                 <div :class="{ 'sf-ta__pair': places.regionLabel }">
                   <div v-if="places.regionLabel" class="sf-field">
-                    <label :for="`sf-ta-${group.key}-region`">{{ places.regionLabel }}</label>
-                    <input :id="`sf-ta-${group.key}-region`" v-model="form[group.key].region" class="sf-input" :autocomplete="`${group.autocomplete}address-level1`">
+                    <label :for="`sf-ta-${group.key}-region`">{{ places.regionLabel }}{{ regionRequired(form[group.key].country) ? '' : ' (optional)' }}</label>
+                    <input
+                      :id="`sf-ta-${group.key}-region`"
+                      v-model="form[group.key].region"
+                      class="sf-input"
+                      :autocomplete="`${group.autocomplete}address-level1`"
+                      :aria-invalid="!!errorFor(`${group.key}-region`)"
+                      :aria-describedby="errorId(`${group.key}-region`)"
+                    >
+                    <span v-if="errorFor(`${group.key}-region`)" :id="`sf-ta-${group.key}-region-err`" class="sf-field__error">{{ errorFor(`${group.key}-region`) }}</span>
                   </div>
                   <div class="sf-field">
                     <label :for="`sf-ta-${group.key}-postalCode`">ZIP or postal code</label>
@@ -473,7 +481,7 @@ async function confirmEmail() {
 
         <section v-if="documentKinds.length" class="sf-ta__section" aria-labelledby="sf-ta-documents">
           <h2 id="sf-ta-documents" class="sf-ta__section-title">Documents</h2>
-          <p class="sf-muted sf-ta__lead">We check these before we approve a trade account. Only {{ storeName }}’s team sees them.</p>
+          <p class="sf-muted sf-ta__lead">We check these before we approve a business account. Only {{ storeName }}’s team sees them.</p>
           <StorefrontFileField
             v-for="asked in documentKinds"
             :id="`sf-ta-doc-${asked.kind}`"

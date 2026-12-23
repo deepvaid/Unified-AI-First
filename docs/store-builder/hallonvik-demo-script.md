@@ -16,7 +16,7 @@ charged and nothing leaves your browser.
 
 1. Open the store's page: **Sales channels › Hallonvik Candy (demo)**.
 2. In its **Settings** tab, press **Restore original store**, then **Restore store**. This puts back
-   the theme, the candy, the trade account settings and applications, the chatbot and the search
+   the theme, the candy, the business account settings and applications, the chatbot and the search
    rules, and reconnects Merchandise Cloud, so the demo starts the same way every time. Orders you
    placed before stay in Commerce.
 3. Press **View store**. Keep the store in one tab and the admin in another. The store tab must be
@@ -36,8 +36,8 @@ the case, paying by bank transfer.
 | 1 | Store, home | Scroll the home page: the bar at the top, the banner, **Browse the range**, **Pick and mix tubs**, **How trade works**. | "A candy maker's trade catalogue. The bar says it plainly: for retailers only. The banner asks a business to apply, not a shopper to buy, and no card has a price or an Add to cart." |
 | 2 | Store, Pick and mix | Open **Pick and mix** in the menu. In the filters choose **Sour** under **Category**, then **Vegan** under **Dietary**. Point at **Flavor**. | "Retailers buy by candy type, flavor and dietary need, so those are the filters. Sour and vegan leaves the raspberry hearts. There is no price filter and no sort by price while prices are hidden." |
 | 3 | Store, product | Clear the filters and open **Milk Chocolate Toffee Bites, 2 kg tub**. Read **Allergens and ingredients**, then **Specifications**. | "The allergens come first, straight under the description: milk and soy, may contain hazelnuts, the ingredients with the allergens in capitals. Then everything a buyer needs before listing it: article number, GTIN, case pack, net weight, nutrition per 100 g, shelf life and storage. Where the price would be, it asks you to sign in or apply." |
-| 4 | Store, apply | Press **Apply for a trade account** in the buy box. Fill it in as a new business, with an email you have not used here. Phone and tax ID are required. Tick the trade terms and press **Send application**. Enter any six digits and select **Verify and submit**. The demo sends no email. | "A shop, a chain or a cinema applies on the store, with the terms the store sets. No password: they sign in with a code." |
-| 5 | Admin, Commerce | Open **Commerce › B2B › Trade Applications** and pick **Hallonvik Candy (demo)** in the **Store** filter (the queue covers every store). Your application is first under **Pending**. Open it, press **Approve**, keep **Wholesale** as the customer group and press **Approve**. | "Five businesses applied before you: a grocery chain's central warehouse and a convenience group are waiting, a cinema chain was asked where to deliver, a pick and mix shop is approved, and an importer was sent to the export team. Approving takes one click." |
+| 4 | Store, apply | Press **Apply for a business account** in the buy box. Fill it in as a new business, with an email you have not used here. Phone and tax ID are required. Tick the trade terms and press **Send application**. Enter any six digits and select **Verify and submit**. The demo sends no email. | "A shop, a chain or a cinema applies on the store, with the terms the store sets. No password: they sign in with a code." |
+| 5 | Admin, Commerce | Open **Commerce › B2B › Business Applications** and pick **Hallonvik Candy (demo)** in the **Store** filter (the queue covers every store). Your application is first under **Pending**. Open it, press **Approve**, keep **Wholesale** as the customer group and press **Approve**. | "Five businesses applied before you: a grocery chain's central warehouse, a convenience group and a cinema chain are waiting, a pick and mix shop is approved, and an importer was sent to the export team. Approving takes one click." |
 | 6 | Store, account | Back in the store tab, open **Your account**: you are still signed in with the email you applied with, and it now says **Approved**. Open **Pick and mix** again. | "Approved and signed in, the prices appear on every card and page, with Add to cart, and the price filter and sort come back. They are the catalogue's trade prices, per tub or case." |
 | 7 | Store, Quick order | Open **Your account** and press **Quick order**. Type 10 beside **Sour Raspberry Hearts, 2.5 kg tub**: the page says $185.00 more is needed. Type 6 beside **Fruit Gummy Mix, case of 20 × 100 g**: $513.00, and the note goes. Press **Add to cart**, then **Checkout**. | "A buyer orders the whole range from one page, by the tub and the case: the pack is in each name and the article number beside it. Trade orders start at $500, checked here, in the cart and at checkout." |
 | 8 | Store, checkout | Type a **PO number**. Choose **Bank transfer** and press **Place order**. | "Their own purchase order number goes on the order. Bank transfer is offered to approved buyers only, and the order ships once the money has arrived. Delivery is to the US or Canada only; every other country buys from the export team." |
@@ -47,11 +47,11 @@ the case, paying by bank transfer.
 
 Short on time: skip steps 4 and 5. In step 6 sign in as `clara.holm@example.com` (any six digits as
 the code). She runs Saltwater Sweets, a pick and mix shop, and is already approved; her account page
-says so, with the store's welcome message and **Quick order**.
+says so, with **Quick order**.
 
 ## More to show if they ask
 
-- **The setting behind it:** in the admin open the store's **Trade accounts** page (store editor,
+- **The setting behind it:** in the admin open the store's **Business accounts** page (store editor,
   under **Selling**). **Who can see prices and order** is **Approved trade buyers only**. Switch it to
   **Everyone** and the same store shows its prices to all; switch it back for the next demo.
 - **The theme:** open **Themes** on **Torqline Auto Parts (demo)**. Choose the **Food and drink** tab,
@@ -70,7 +70,7 @@ says so, with the store's welcome message and **Quick order**.
 - **Export:** the **Export** page explains how retailers outside the US and Canada buy from the export
   team in Sweden, by the pallet, and how long it takes.
 - **Questions from retailers:** the FAQ answers the minimum order, lead times, shelf life, allergens,
-  vegan and gelatin, case packs and pallets, and how to open a trade account.
+  vegan and gelatin, case packs and pallets, and how to open a business account.
 - **Sold out:** **Sugar-Free Licorice Coins** is sold out; **Foam Bananas** has 6 cases left.
 - **Search:** search **liquorice** (a synonym finds the licorice), **marshmallow** (the foam candy),
   **export** (opens the export page).
@@ -108,7 +108,7 @@ Candy wholesalers have asked about these. None is part of this demo; if asked, s
 ## Company credit at Saltwater Sweets
 
 Open Hallonvik signed out to show that prices are restricted. Sign in with **clara.holm@example.com** and any six digits.
-Under **Your account → Company**, show Elsa Norberg and the $2,400 available against a $3,000 Net 30 limit.
-Open **Company orders** and select #68001 to see the $600 invoice. In the merchant tab filter **B2B → Invoices** by Saltwater Sweets and record payment.
+Under **Your account → Company**, show Elsa Norberg and the $2,370 available against a $3,000 Net 30 limit.
+Open **Company orders** and select #68001 to see the $630 invoice. In the merchant tab filter **B2B → Invoices** by Saltwater Sweets and record payment.
 Check that Clara sees Paid and the full $3,000 available. **elsa.norberg@example.com** can buy but cannot manage other buyers.
 Restoring Hallonvik returns this invoice to Open and leaves Northside’s records alone.

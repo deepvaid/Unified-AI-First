@@ -11,6 +11,7 @@ import {
 } from '@/stores/useLandingPages'
 import { useFoldersStore } from '@/stores/useFolders'
 import { useToast } from '@/composables/useToast'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -135,14 +136,15 @@ function clearAllFilters() {
 
 // ── Columns ──────────────────────────────────────────────────────────
 const headers = [
-  { title: 'Name', key: 'name', sortable: true, minWidth: '220px' },
-  { title: 'Editor Type', key: 'editorType', sortable: false, minWidth: '150px' },
-  { title: 'Domain Status', key: 'status', sortable: false, minWidth: '130px' },
-  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '170px' },
-  { title: 'Expire At', key: 'expireAt', sortable: true, minWidth: '170px' },
-  { title: 'Updated At', key: 'updatedAt', sortable: true, minWidth: '170px' },
+  { title: 'Name', key: 'name', sortable: true, minWidth: '200px' },
+  { title: 'Editor Type', key: 'editorType', sortable: false, minWidth: '150px', hideBelow: 'md' as const },
+  { title: 'Domain Status', key: 'status', sortable: false, minWidth: '130px', hideBelow: 'sm' as const },
+  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '170px', hideBelow: 'md' as const },
+  { title: 'Expire At', key: 'expireAt', sortable: true, minWidth: '170px', hideBelow: 'lg' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, minWidth: '170px', hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 /** UAT's own format: `Mar 26, 2026 at 02:30 PM`. */
 function formatDateTime(iso: string) {
@@ -295,7 +297,7 @@ function onBulkMove(folderId: string | null) {
       <v-data-table
         v-else
         v-model="selected"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="items"
         item-value="id"
         show-select
@@ -328,6 +330,12 @@ function onBulkMove(folderId: string | null) {
           <div v-if="item.folderId && !selectedFolderId" class="text-caption text-medium-emphasis">
             {{ folderName(item.folderId) }}
           </div>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('editorType')" class="text-caption text-medium-emphasis">{{ EDITOR_TYPE_LABEL[item.editorType as EditorType] }}</div>
+          <div v-if="!isVisible('status')" class="text-caption text-medium-emphasis">Domain <MpStatusChip :status="item.status" type="general" size="sm" /></div>
+          <div v-if="!isVisible('publishAt') && item.publishAt" class="text-caption text-medium-emphasis">Publish at {{ formatDateTime(item.publishAt) }}</div>
+          <div v-if="!isVisible('expireAt') && item.expireAt" class="text-caption text-medium-emphasis">Expire at {{ formatDateTime(item.expireAt) }}</div>
+          <div v-if="!isVisible('updatedAt')" class="text-caption text-medium-emphasis">Updated {{ formatDateTime(item.updatedAt) }}</div>
         </template>
 
         <template #item.editorType="{ item }">

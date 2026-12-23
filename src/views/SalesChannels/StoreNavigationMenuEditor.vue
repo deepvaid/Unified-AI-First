@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useStoreContentStore } from '@/stores/useStoreContent'
+import { useToast } from '@/composables/useToast'
+import { canApplyTheme } from '@/storefront/demoStores'
+import { collectionsOf, productHandle, storefrontProducts } from '@/views/Storefront/storefrontCatalog'
 import {
   LINK_RESOURCES,
   MENU_LINK_TYPES,
@@ -28,6 +33,9 @@ const route = useRoute()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const navigationStore = useStoreNavigationStore()
+const commerce = useCommerceStore()
+const contentStore = useStoreContentStore()
+const toast = useToast()
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -75,7 +83,21 @@ const statusOptions: MenuStatus[] = ['Active', 'Inactive']
 // ── Link target options per row ──────────────────────────────────
 const linkTypeItems = MENU_LINK_TYPES.map((def) => ({ value: def.value, title: def.label, props: { prependIcon: def.icon } }))
 
+/** What the store's own shop has to link to, by address: its shop follows these menus. Other stores pick from samples. */
+const ownResources = computed(() => {
+  if (!canApplyTheme(channel.value)) return null
+  const id = channelId.value
+  return {
+    collection: collectionsOf(commerce.products, id).map((c) => ({ title: c.name, url: `/collections/${c.handle}` })),
+    product: storefrontProducts(commerce.products, id).map((p) => ({ title: p.name, url: `/products/${productHandle(p)}` })),
+    page: contentStore.entriesForChannel(id, 'page').filter((page) => page.handle && page.status === 'Active').map((page) => ({ title: page.title, url: `/page/${page.handle}` })),
+  }
+})
+
 function resourceItems(type: StoreMenu['items'][number]['linkType']) {
+  if (ownResources.value && (type === 'collection' || type === 'product' || type === 'page')) {
+    return ownResources.value[type].map(({ title, url }) => ({ value: url, title, props: { subtitle: url } }))
+  }
   return (LINK_RESOURCES[type] ?? []).map((resource) => ({ value: resource.id, title: resource.label, props: { subtitle: resource.url } }))
 }
 
@@ -93,9 +115,10 @@ let leaveConfirmed = false
 
 function save() {
   if (!draft.value || !canSave.value) return
-  navigationStore.saveMenu(draft.value)
+  const saved = navigationStore.saveMenu(draft.value)
   savedSnapshot.value = JSON.stringify(draft.value)
   leaveConfirmed = true
+  toast.success(`${saved.name.trim()} saved`)
   router.push({ name: 'StoreNavigation', params: { accountId: accountId.value, channelId: channelId.value } })
 }
 
@@ -115,12 +138,14 @@ function backToList() {
 
 const pendingTarget = ref<string | null>(null)
 
-onBeforeRouteLeave((to) => {
+function guard(to: RouteLocationNormalized) {
   if (!isDirty.value || leaveConfirmed) return true
   pendingTarget.value = to.fullPath
   discardDialog.value = true
   return false
-})
+}
+onBeforeRouteLeave(guard)
+onBeforeRouteUpdate(guard)
 
 function confirmDiscard() {
   leaveConfirmed = true

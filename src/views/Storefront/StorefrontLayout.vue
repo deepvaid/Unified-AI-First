@@ -25,7 +25,7 @@ import { storefrontProducts } from './storefrontCatalog'
 import type { SizedProduct } from '@/storefront/sizeCharts'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
-import { checkoutLookVars } from '@/storefront/checkoutSettings'
+import { checkoutLookVars, shownExpress } from '@/storefront/checkoutSettings'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import StorefrontChat from './StorefrontChat.vue'
 import StorefrontFooter from './StorefrontFooter.vue'
@@ -40,14 +40,14 @@ import { announce } from './storefrontAnnouncer'
 
 // A Maropost web store as its shoppers see it — full page, no admin chrome. Opened
 // from Themes › Show store and the store editor's View store. It draws the store's
-// current theme (colours, fonts, corner radius as CSS custom properties) and the
+// theme as last published, never the builder's draft (colours, fonts, corner radius as CSS custom properties) and the
 // header and footer the storefront renders (useStorefront; drawn by StorefrontHeader
 // and StorefrontFooter). Neelam-Store's is the
 // UAT crawl (docs/rebuild/neelam-store/CRAWL-SUMMARY.md). How the store takes
 // payment — methods, express buttons, instalments — is the store's Maropay setup
 // (Store › Payments), shared with every page as `offerFor`. Checkout gets a
 // distraction-free header (logo only) and no footer, as hosted checkouts do.
-// A store with trade accounts shares them as `trade`: an approved trade buyer who
+// A store with business accounts shares them as `trade`: an approved trade buyer who
 // is signed in sees trade prices (storefrontProducts), may be offered bank
 // transfer, and has their cart kept at those prices.
 
@@ -74,7 +74,7 @@ function link(href: string): string {
 }
 
 const channel = computed(() => found.value!)
-const theme = computed(() => (found.value ? themes.themeForChannel(found.value.id) : undefined))
+const theme = computed(() => (found.value ? themes.publishedThemeFor(found.value.id) : undefined))
 const chrome = computed(() => storefronts.chromeFor(channel.value))
 const currency = computed(() => found.value?.webStore?.currency ?? maropay.account?.currency ?? 'USD')
 // Kronor are shown whole ("586 kr" for 585,90): only the display is rounded, the order keeps the exact amount.
@@ -91,15 +91,19 @@ const checkout = computed(() => {
 })
 const demo = computed(() => found.value?.webStore?.demo === true)
 
-// Trade accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
+// Business accounts: the store's settings, and whether whoever is signed in on this tab is an approved trade buyer.
 const trade = storefrontTrade(() => channelId.value)
+
+const { settings: checkoutSettings } = useCheckoutSettings(channelId)
 
 // An approved trade buyer is also offered bank transfer where the store lets them; checkout starts the payment with the same flag.
 const tradeAccounts = useTradeAccountsStore()
 function offerFor(amount: Money) {
   const company = trade.buyer.value?.company
+  // The checkout builder says which express buttons show, on every page that has them.
   return storefrontOffer(maropay.state, channelId.value, amount, { format: formatExact, tradeBankTransfer: trade.bankTransfer.value,
-    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name })
+    tradeCredit: company && tradeAccounts.creditFor(company), companyName: company?.name, order: checkoutSettings.value.payment.order, off: checkoutSettings.value.payment.off,
+    shownExpress: (methods) => shownExpress(methods, checkoutSettings.value) })
 }
 
 // A running campaign's message takes the store's announcement bar for as long as it runs.
@@ -158,7 +162,7 @@ function focusPageHeading(): void {
 
 // A store shown to prospects names itself in the browser tab, where the router's fallback reads "Storefront home · Maropost".
 // The wordmark too: a theme applied in another tab renames the store without a navigation.
-watch(() => [route.fullPath, demo.value, chrome.value.wordmark], () => {
+watch(() => [route.fullPath, demo.value, found.value && chrome.value.wordmark], () => {
   if (demo.value) document.title = chrome.value.wordmark
 }, { immediate: true, flush: 'post' })
 
@@ -167,14 +171,10 @@ const minimal = computed(() => route.meta.minimalChrome === true)
 // The store's chatbot, on its pages. Only a store shown to prospects has the widget so far; other
 // stores keep their chatbot in the admin alone. It stays off the checkout, which is distraction-free.
 const chatbots = useChatbotStore()
-const chatbot = computed(() => {
-  const linked = demo.value ? chatbots.getByChannel(channelId.value) : undefined
-  return linked?.status === 'Active' ? linked : undefined
-})
+const chatbot = computed(() => (demo.value ? chatbots.onStorefront(channelId.value) : undefined))
 // The theme's variables, and its form controls' when it draws its own (storefrontControlVars).
 // On the checkout, the look the store's checkout builder gives it (its Background layer) goes
 // over the theme's: only what the merchant set there, so the rest stays the theme's.
-const { settings: checkoutSettings } = useCheckoutSettings(channelId)
 const themeVars = computed(() => ({
   ...storefrontThemeVars(theme.value?.styles),
   ...storefrontControlVars(theme.value?.styles),
@@ -183,25 +183,29 @@ const themeVars = computed(() => ({
 </script>
 
 <template>
-  <div v-if="found" class="storefront sf-surface" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
-    <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
-    <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
-    <StorefrontHeader :torqline="torqline" />
+  <!-- A store is drawn in its theme's colours whatever the merchant's app is set to: the app's own
+       parts in it (fields, rows, drawers and dialogs) stay light too. -->
+  <v-theme-provider v-if="found" theme="maropostLight">
+    <div class="storefront sf-surface mp-force-light" :class="{ 'sf-surface--sections': sectionsDrawing, 'sf--torqline': torqline }" :style="themeVars">
+      <!-- The sections drawing's own skip link, in the theme's button colours; it stands in for the app's (same target). -->
+      <a v-if="sectionsDrawing" href="#main-content" class="sf-skip">Skip to main content</a>
+      <StorefrontHeader :torqline="torqline" />
 
-    <div class="sf-body">
-      <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
-      <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
-      <RouterView />
+      <div class="sf-body">
+        <!-- Why the cart was emptied, on whatever page the shopper is on when the store changes (the cart page places its own). -->
+        <StorefrontStoreChanged v-if="route.name !== 'StorefrontCart'" class="sf-body__changed" @dismissed="focusPageHeading" />
+        <RouterView />
+      </div>
+
+      <StorefrontFooter />
+
+      <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
+      <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
+
+      <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
+      <StorefrontChat v-if="chatbot" v-show="!minimal" :key="chatbot.id" :chatbot="chatbot" />
     </div>
-
-    <StorefrontFooter />
-
-    <!-- An auto-parts store's vehicle selector: one drawer, opened from any page by `chooseVehicle`. -->
-    <StorefrontVehicleDrawer v-if="sellsParts" v-model="vehicleDrawer" />
-
-    <!-- Hidden, not removed, on the checkout: the conversation is still there when the shopper comes back. -->
-    <StorefrontChat v-if="chatbot" v-show="!minimal" :chatbot="chatbot" />
-  </div>
+  </v-theme-provider>
 
   <MpEmptyState
     v-else

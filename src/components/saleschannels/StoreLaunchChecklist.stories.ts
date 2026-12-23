@@ -34,7 +34,8 @@ The steps come from \`launchChecklist\` in \`src/storefront/storeLaunch.ts\`:
 
 - **Five are read from the store itself** (it has a product, a published theme, a way to pay…). Each says
   what is true now and leads to where it is done.
-- **Three have nothing to read** (name and logo, shipping, taxes): the merchant presses **Mark as done**.
+- **Three have nothing to read** (name and logo, shipping, taxes): the merchant presses **Mark as done**,
+  and **Mark as not done** to take it back.
   What is marked is kept in this browser with the store's other data, and forgotten when the store is
   restored or deleted.
 
@@ -42,7 +43,8 @@ With every step done, the card says the store is ready to launch.
 
 ### Behaviour
 - A step's buttons sit **under** its words, never beside them: the card is often a narrow column.
-- \`run\` is emitted with where a button leads; \`confirm\` with the step marked done. The page does both.
+- \`run\` is emitted with where a button leads; \`confirm\` with the step marked done, and
+  \`unconfirm\` with one taken back. The page does all three.
 
 ### A11y
 - An ordered list. Each step starts with "Done:" or "To do:" for a screen reader; the icon is decoration.
@@ -69,7 +71,7 @@ export const Default: Story = {}
  */
 export const BlankStore: Story = {
   args: {
-    steps: launchChecklist({ ...FROM_THEME, name: 'New store', brand: 'New store', locations: ['Oxford warehouse', 'Main Warehouse - FL', 'Retail Hub - TX'], products: 0, theme: null, domain: 'new-store.maropost.store' }),
+    steps: launchChecklist({ ...FROM_THEME, name: 'New store', brand: 'New store', locations: ['Oxford Warehouse', 'Main Warehouse - FL', 'Retail Hub - TX'], products: 0, theme: null, domain: 'new-store.maropost.store' }),
     canView: false,
   },
 }

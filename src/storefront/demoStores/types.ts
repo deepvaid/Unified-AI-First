@@ -111,6 +111,8 @@ export interface SnapshotCheckout extends CheckoutProfile {
    * does. A demo store's pages and chatbot say delivery is free on every order, so it doesn't.
    */
   expressDelivery?: boolean
+  /** How long standard delivery takes, as the store's pages say it. Absent: the usual 3–5 business days. */
+  standardTime?: string
 }
 
 /** Everything Apply clones into a store. Plain data: snapshotFor() hands each caller its own copy. */
@@ -152,9 +154,9 @@ export interface StoreSnapshot {
   sizeCharts: SizeChart[]
   checkout: SnapshotCheckout
   /**
-   * Trade accounts, for a store that takes them: its settings, and the price lists
+   * Business accounts, for a store that takes them: its settings, and the price lists
    * that give a customer group its prices (each names this store, and takes its id
-   * from the store's product block). Absent: trade accounts are off.
+   * from the store's product block). Absent: business accounts are off.
    */
   trade?: { settings: TradeSettings; priceLists: PricingConfiguration[] }
 }
@@ -163,7 +165,7 @@ export interface StoreSnapshot {
 export interface StoreHistory {
   subscriptions: SubscriptionContract[]
   conversations: Omit<ChatbotConversation, 'id' | 'chatbotId'>[]
-  /** The trade account applications the store had received. Absent: none. */
+  /** The business account applications the store had received. Absent: none. */
   tradeApplications?: TradeApplication[]
   tradeCompanies?: import('../../b2b/accounts.ts').CompanyRecords
   tradeOrders?: import('../../stores/useCommerce.ts').Order[]

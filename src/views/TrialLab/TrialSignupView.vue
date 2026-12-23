@@ -155,7 +155,7 @@ function resumeExisting() {
       <p class="tl-stage__fine">
         Next: we’ll send a verification email. You can change the address later.
       </p>
-      <p class="tl-stage__switch">Already have an account? <a href="#" @click.prevent>Sign in</a></p>
+      <p class="tl-stage__switch">Already have an account? <a href="/main-landing/login.html">Sign in</a></p>
     </v-card>
   </div>
 </template>

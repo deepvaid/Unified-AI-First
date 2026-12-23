@@ -1,8 +1,8 @@
 // Folders on a replica table, the target app's way (the product owner's ask, 16 Dec 2026): the
 // folder menu in the table's toolbar, Manage folders, and Move to folder on a row, all from the
 // design system (MpFolderSelect, MpManageFoldersDrawer, MpMoveToFolderDialog) over the one folder
-// store. `useCurFolders(scope, () => rows)` files each row in a folder of that scope (about a third
-// stay unfiled), keeps what the merchant moves, and gives the rows the chosen folder shows.
+// store. `useCurFolders(scope, () => rows)` files each row in a sample folder of that scope (about
+// a third stay unfiled), keeps what the merchant moves, and gives the rows the chosen folder shows.
 // `<CurFolders :folders>` draws the controls; put it in CurTable's #actions.
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useFoldersStore, type Folder, type FolderScope } from '@/stores/useFolders'
@@ -19,6 +19,8 @@ function hash(id: RowId): number {
 export function useCurFolders<T extends { id: RowId }>(scope: FolderScope, rows: () => readonly T[]) {
   const store = useFoldersStore()
   const folders = computed<Folder[]>(() => store.foldersByScope(scope))
+  /** Rows are filed by these, so that a folder made or deleted later doesn't move them all. */
+  const samples = store.sampleFoldersByScope(scope)
   const selected = ref<string | null>(null)
   const moved = ref<Record<string, string | null>>({})
   const manageOpen = ref(false)
@@ -29,7 +31,7 @@ export function useCurFolders<T extends { id: RowId }>(scope: FolderScope, rows:
     const list = folders.value
     const id = key in moved.value ? moved.value[key]! : (() => {
       const h = hash(row.id)
-      return h % 3 === 0 || !list.length ? null : list[h % list.length]!.id
+      return h % 3 === 0 || !samples.length ? null : samples[h % samples.length]!.id
     })()
     // A folder that was deleted leaves its rows unfiled.
     return id && list.some((f) => f.id === id) ? id : null

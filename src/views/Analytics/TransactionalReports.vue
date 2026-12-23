@@ -11,6 +11,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const { transactionalReports } = storeToRefs(store)
@@ -64,15 +65,18 @@ const filteredReports = computed(() =>
   ),
 )
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredReports.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('transactional-reports', filteredReports.value, [
+  downloadCsv('transactional-reports', shownRows.value, [
     { title: 'Transactional Event', value: 'event' },
     { title: 'Type', value: 'type' },
     { title: 'Trigger Date', value: 'triggerDate' },
     { title: 'Sent', value: 'sent' },
     { title: 'Delivery Rate', value: (r) => `${r.deliveryRate}%` },
   ])
-  toast.success(`Exported ${filteredReports.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -95,7 +99,7 @@ function exportCsv() {
         v-model:search="search"
         title="Transactional Events"
         :active-filters="activeFilterEntries"
-        :total-count="filteredReports.length"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

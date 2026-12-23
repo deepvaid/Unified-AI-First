@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { keepPerAccount } from '@/stores/marketingKeep'
+import { useCampaignsStore } from '@/stores/useCampaigns'
+import { useDataJourneysStore } from '@/stores/useDataJourneys'
+import { usesContent } from '@/marketing/campaignRules'
+import { startingBlocks, type EmailBlock } from '@/marketing/emailBlocks'
+import { isContentItem, isEmailBlocks } from '@/marketing/storage'
 
 /**
  * Email content — the reusable email bodies a campaign later points at.
@@ -42,8 +48,10 @@ export interface ContentItem {
   updatedAt: string
   folderId: string | null
   archived: boolean
-  /** How many live campaigns point at this body — the source never surfaces this. */
+  /** The sample's campaigns that point at this body; the ones in the campaigns store are counted by `usedBy`. */
   usedByCampaigns: number
+  /** What the email says, block by block. */
+  blocks: EmailBlock[]
 }
 
 /** An account-authored template, shown on the gallery's MY TEMPLATES tab. */
@@ -141,7 +149,7 @@ function scramble(i: number, salt: number): number {
 }
 
 function seedContent(): ContentItem[] {
-  const out: ContentItem[] = []
+  const out: Omit<ContentItem, 'blocks'>[] = []
   for (let i = 0; i < 120; i += 1) {
     const prefix = NAME_PREFIX[scramble(i, 1) % NAME_PREFIX.length]
     const suffix = NAME_SUFFIX[scramble(i, 2) % NAME_SUFFIX.length]
@@ -241,7 +249,12 @@ function seedContent(): ContentItem[] {
     archived: false,
     usedByCampaigns: 0,
   })
-  return out.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+  return out
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .map((item) => ({
+      ...item,
+      blocks: startingBlocks(item.name, 'Hi {{ first_name }}, here is what is new this month, picked for you, with free delivery until the end of the week.', 'Shop the collection'),
+    }))
 }
 
 function seedTemplates(): ContentTemplate[] {
@@ -269,7 +282,16 @@ function seedTemplates(): ContentTemplate[] {
 }
 
 export const useContentStore = defineStore('content', () => {
-  const items = ref<ContentItem[]>(seedContent())
+  // Kept in the browser per account, like the campaigns that point at them. The samples are made once:
+  // some are dated by the minute, which would read as a change.
+  const samples = seedContent()
+  const items = ref<ContentItem[]>([])
+  const { nextId: nextKeptId } = keepPerAccount<ContentItem>('contents', {
+    samples: () => samples.map(item => ({ ...item })),
+    isRow: isContentItem,
+    read: () => items.value,
+    take: (rows) => { items.value = rows.map(row => (isEmailBlocks(row.blocks) ? row : { ...row, blocks: samples.find(s => s.id === row.id)?.blocks ?? startingBlocks() })) },
+  })
   const templates = ref<ContentTemplate[]>(seedTemplates())
   const library = ref<LibraryTemplate[]>(LIBRARY)
 
@@ -280,22 +302,55 @@ export const useContentStore = defineStore('content', () => {
     return items.value.find(i => i.id === id)
   }
 
+  /** How many campaigns send this content: the sample's own and every one in Email Campaigns. */
+  function usedBy(item: ContentItem): number {
+    return item.usedByCampaigns + useCampaignsStore().campaigns.filter(c => c.config && usesContent(c.config, [item.id])).length
+  }
+
+  /** What a content field offers: all but the archived ones, except those it already holds. */
+  function choices(chosen: (number | null)[]): { title: string; value: number }[] {
+    return items.value.filter(i => !i.archived || chosen.includes(i.id)).map(i => ({ title: i.name, value: i.id }))
+  }
+
   function editorSlugFor(item: ContentItem): string {
     return EDITOR_SLUGS[item.editorType]
   }
 
-  function nextId(): number {
-    return Math.max(0, ...items.value.map(i => i.id)) + 1
-  }
+  /** From 10,000: a campaign saved before contents were kept can hold a lower number whose content is gone. */
+  const nextId = (): number => Math.max(nextKeptId(), 10_000)
 
   function createContent(name: string, editorType: ContentEditorType, folderId: string | null = null): ContentItem {
     const now = new Date().toISOString()
     const item: ContentItem = {
       id: nextId(), name, editorType, createdAt: now, updatedAt: now,
-      folderId, archived: false, usedByCampaigns: 0,
+      folderId, archived: false, usedByCampaigns: 0, blocks: startingBlocks(),
     }
     items.value.unshift(item)
     return item
+  }
+
+  /** Keeps what the editor holds now: a copy, so that typing on changes nothing until the next save. */
+  function saveBlocks(id: number, blocks: readonly EmailBlock[]) {
+    const item = getItem(id)
+    if (!item) return
+    item.blocks = blocks.map(block => ({ ...block, items: [...block.items] }))
+    item.updatedAt = new Date().toISOString()
+  }
+
+  /** A journey's step holds its content by name, so it follows, unless another content has that name too. */
+  function rename(id: number, name: string) {
+    const item = getItem(id)
+    const to = name.trim()
+    if (!item || !to || to === item.name) return
+    const from = item.name
+    item.name = to
+    if (items.value.some(i => i.name === from)) return
+    const flows = [...Object.values(useCampaignsStore().journeyFlows), ...Object.values(useDataJourneysStore().flows)]
+    for (const step of flows.flat()) {
+      if (step.config.content !== from) continue
+      step.config.content = to
+      if (step.subtitle === from) step.subtitle = to
+    }
   }
 
   function moveToFolder(ids: number[], folderId: string | null) {
@@ -318,7 +373,9 @@ export const useContentStore = defineStore('content', () => {
     for (const item of items.value) if (ids.includes(item.id)) item.archived = archived
   }
 
+  /** Deletes contents; a campaign scheduled to send one goes back to a draft. */
   function removeContent(ids: number[]) {
+    useCampaignsStore().pauseWithoutContent(ids)
     items.value = items.value.filter(i => !ids.includes(i.id))
   }
 
@@ -334,7 +391,7 @@ export const useContentStore = defineStore('content', () => {
 
   return {
     items, templates, library, activeItems, archivedItems,
-    getItem, editorSlugFor, createContent, moveToFolder, cloneContent,
+    getItem, usedBy, choices, editorSlugFor, createContent, saveBlocks, rename, moveToFolder, cloneContent,
     setArchived, removeContent, reassignFolder, removeTemplate,
   }
 })

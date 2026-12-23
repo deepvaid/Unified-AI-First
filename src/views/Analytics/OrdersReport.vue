@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { orderStatusOf } from '@/commerce/orderRules'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpDateRangeSelect from '@/components/MpDateRangeSelect.vue'
@@ -13,6 +14,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,7 +39,7 @@ const headers = [
   { title: 'Order Number', key: 'orderNumber', sortable: true },
   { title: 'Customer', key: 'customerName' },
   { title: 'Total', key: 'total', align: 'end' as const, hideBelow: 'sm' as const },
-  { title: 'Status', key: 'status', hideBelow: 'md' as const },
+  { title: 'Status', key: 'status', value: orderStatusOf, hideBelow: 'md' as const },
   { title: 'Date', key: 'date', hideBelow: 'md' as const },
 ]
 
@@ -61,7 +63,7 @@ const filteredOrders = computed(() =>
   store.orders.filter(
     (o) =>
       isWithinRange(o.date, dateRange.value) &&
-      (filterStatus.value.length === 0 || (o.status != null && filterStatus.value.includes(o.status))),
+      (filterStatus.value.length === 0 || filterStatus.value.includes(orderStatusOf(o))),
   ),
 )
 
@@ -70,15 +72,18 @@ function orderLink(order: Order) {
   return { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.id) } }
 }
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('sales-by-order', filteredOrders.value, [
+  downloadCsv('sales-by-order', shownRows.value, [
     { title: 'Order Number', value: 'orderNumber' },
     { title: 'Customer', value: (o) => o.customer.name },
     { title: 'Total', value: 'total' },
-    { title: 'Status', value: (o) => o.status ?? '' },
+    { title: 'Status', value: orderStatusOf },
     { title: 'Date', value: 'date' },
   ])
-  toast.success(`Exported ${filteredOrders.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -101,7 +106,7 @@ function exportCsv() {
         v-model:search="search"
         title="Order Analytics"
         :active-filters="activeFilterEntries"
-        :total-count="filteredOrders.length"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />
@@ -125,7 +130,7 @@ function exportCsv() {
         <template v-slot:item.customerName="{ item }">{{ item.customer.name }}</template>
         <template v-slot:item.total="{ item }">${{ item.total }}</template>
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="item.status ?? ''" type="order" size="sm" />
+          <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
         </template>
         <template #no-data>
           <MpEmptyState

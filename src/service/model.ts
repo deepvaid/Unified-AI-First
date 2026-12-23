@@ -7,7 +7,16 @@
  * (`npm run test:service`). Keep imports relative with explicit `.ts`.
  */
 
+import { escapeHtml } from '../utils/escapeHtml.ts'
+
 // ── Types ────────────────────────────────────────────────────────────────────
+
+export const TICKET_STATUSES = ['New', 'Open', 'Pending', 'On Hold', 'Closed'] as const
+export type TicketStatus = (typeof TICKET_STATUSES)[number]
+export const TICKET_PRIORITIES = ['Low', 'Medium', 'High'] as const
+export type TicketPriority = (typeof TICKET_PRIORITIES)[number]
+export const TICKET_CHANNELS = ['Email', 'Webstore', 'Inbound Call', 'Walk In'] as const
+export type TicketChannel = (typeof TICKET_CHANNELS)[number]
 
 /** Where a ticket lives. Spam is system-detected; agents never move a ticket into it. */
 export type TicketFolder = 'inbox' | 'spam' | 'trash'
@@ -166,6 +175,8 @@ export function formatSla(minutes: number | null): string {
 
 // ── Support emails & replying ────────────────────────────────────────────────
 
+export const isEmailAddress = (text: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
+
 export function verifiedEmails(emails: readonly SupportEmail[]): SupportEmail[] {
   return emails.filter(e => e.status === 'Verified')
 }
@@ -238,4 +249,9 @@ export const TEMPLATE_TAG_GROUPS: { title: string; tags: TemplateTag[] }[] = [
 /** Replaces `{{KEY}}` with its value; unknown keys stay visible so a preview never hides a typo. */
 export function fillTags(text: string, values: Readonly<Record<string, string>>): string {
   return text.replace(/\{\{\s*([A-Z_]+)\s*\}\}/g, (match, key: string) => values[key] ?? match)
+}
+
+/** `fillTags` for text that is drawn as HTML: a value (an agent's name, say) is escaped, so what someone typed can never run as markup. */
+export function fillHtmlTags(html: string, values: Readonly<Record<string, string>>): string {
+  return fillTags(html, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escapeHtml(value)])))
 }

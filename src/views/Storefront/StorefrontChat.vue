@@ -3,6 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import { useRoute } from 'vue-router'
 import { minOrderAmount } from '@/b2b/ordering'
 import { assistantProfile } from '@/chatbot/assistantProfiles'
+import { hoursText, preChatDetails, preChatProblem, sourceState } from '@/chatbot/chatbotSettings'
 import { chatLineVehicle } from '@/chatbot/partsAnswers'
 import { NEW_CONVERSATION, assistantProduct, assistantReply, withoutPrice } from '@/chatbot/storeAssistant'
 import type { AssistantAction, AssistantContext, AssistantReply, AssistantState, AssistantSubscription } from '@/chatbot/storeAssistant'
@@ -14,10 +15,13 @@ import type { Product } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
+import { shopperOrderStatus } from '@/storefront/orderStatus'
+import { orderSums } from '@/storefront/shopperOrders'
 import { cheapestSelection, optionKind, variantFor } from '@/storefront/variants'
-import { cancelOpensOn, chargeAmount, dayLabel, failureText, shopperStatusLabel } from '@/subscriptions/contracts'
+import { cancelOpensOn, chargeAmount, dayLabel, deliveryName, failureText, sendsText, shopperStatusLabel, swappedSinceFailure } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import { STOREFRONT } from './storefrontContext'
@@ -26,8 +30,10 @@ import { plansOfferedTo } from './storefrontTrade'
 
 // The store's chatbot, as its shoppers meet it: a launcher in the corner and a
 // chat panel. How it looks and what it opens with come from the chatbot's own
-// settings (Service › Chatbots in the admin), so the builder controls it. What it
-// answers is src/chatbot/storeAssistant.ts: scripted rules over this store's real
+// settings (Service › Chatbots in the admin) as last published, so the builder controls
+// it. Every setting the builder offers works here: the form before a chat, prices and
+// Add to cart on product cards, tracking an order by its number and email, the hours the
+// team is there. What it answers is src/chatbot/storeAssistant.ts: scripted rules over this store's real
 // orders, subscriptions, products and pages. Nothing is sent anywhere.
 //
 // It can also act: add a suggested product to the cart, and skip a subscription's
@@ -64,6 +70,7 @@ const chatbots = useChatbotStore()
 const cart = useStorefrontCartStore()
 const shopper = useStorefrontShopperStore()
 const subscriptions = useSubscriptionsStore()
+const tradeAccounts = useTradeAccountsStore()
 
 const cfg = computed(() => props.chatbot.config)
 const channelId = computed(() => storefront.channel.value.id)
@@ -88,22 +95,25 @@ function context(): AssistantContext {
   const currency = storefront.currency.value
   return {
     email: shopper.emailFor(channelId.value),
-    orders: commerce.orders.filter((o) => o.channelId === channelId.value).map((o) => ({
-      id: o.id,
-      number: o.orderNumber,
-      email: o.customer.email,
-      date: o.date,
-      status: o.status,
-      fulfillment: o.fulfillmentStatus,
-      tracking: o.trackingNumber,
-      items: o.lineItems.map((line) => ({ name: line.product, qty: line.qty })),
-      total: storefront.formatExact(parseDecimal(o.total, o.currency) ?? money(0, currency)),
-    })),
+    orders: commerce.orders.filter((o) => o.channelId === channelId.value).map((o) => {
+      const { refunded } = orderSums(o)
+      return {
+        id: o.id,
+        number: o.orderNumber,
+        email: o.customer.email,
+        date: o.date,
+        status: shopperOrderStatus(o, tradeAccounts.invoiceFor(channelId.value, o.id)),
+        items: o.lineItems.map((line) => ({ name: line.product, qty: line.qty })),
+        total: storefront.formatExact(parseDecimal(o.total, o.currency) ?? money(0, currency)),
+        ...(refunded ? { refunded: storefront.formatExact(refunded) } : {}),
+      }
+    }),
     subscriptions: subscriptions.contracts.filter((c) => c.channelId === channelId.value).map((c) => ({
       id: c.id,
       number: c.number,
       email: c.customer.email,
       product: c.product,
+      delivery: deliveryName(c),
       // A delivery option of a plan is named by the plan's label: "your Subscribe and save plan".
       plan: c.plan.byFrequency ? `${c.plan.name} plan` : c.plan.name,
       status: c.status,
@@ -114,18 +124,21 @@ function context(): AssistantContext {
       canPause: subscriptions.shopperActions(c).includes('pause'),
       canChangePlan: subscriptions.shopperActions(c).includes('changePlan'),
       cancelOpensOn: cancelOpensOn(c),
-      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c) } } : {}),
+      ...(c.status === 'Payment failed' && c.failure ? { failure: { reason: c.failure.reason, says: failureText(c.failure, c), swapped: swappedSinceFailure(c) } } : {}),
     })),
     // A parts store hands in its sold-out parts too, so their part numbers are found (and said to be sold out).
     products: storefrontProducts(commerce.products, channelId.value).filter((p) => storefront.sellsParts.value || inStock(p)).map((p) => {
       const product = assistantProduct(p, `/products/${productHandle(p)}`)
-      return storefront.trade.pricesShown.value ? product : withoutPrice(product)
+      // A part's card line is written by the assistant, price and all, so it goes without one when cards show none.
+      return storefront.trade.pricesShown.value && (cfg.value.shopping.showPrices || !storefront.sellsParts.value) ? product : withoutPrice(product)
     }),
     entries: cfg.value.knowledgeSources
-      .filter((s) => s.enabled && s.status === 'Active')
+      .filter((s) => sourceState(s) === 'Active')
       .flatMap((s) => (s.entries ?? []).map((e) => ({ title: e.title, text: e.text, url: e.url, source: s.name }))),
     shoppingEnabled: cfg.value.shopping.enabled,
     trackingEnabled: cfg.value.orderTracking.enabled,
+    guestTracking: cfg.value.orderTracking.allowGuest,
+    hours: hoursText(cfg.value.businessHours),
     demo: storefront.demo.value,
     promotion: storefront.campaignMessage.value,
     profile: cfg.value.assistantProfile,
@@ -138,7 +151,7 @@ function context(): AssistantContext {
   }
 }
 
-/** The store's trade accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
+/** The store's business accounts as the assistant answers about them: the minimum order, applications, and who sees prices. */
 function tradeContext(): NonNullable<AssistantContext['trade']> {
   const trade = storefront.trade
   const minimum = minOrderAmount(trade.settings.value.minOrder, storefront.currency.value)
@@ -176,10 +189,51 @@ let nextId = 0
 let conversationId = ''
 let startedAt = ''
 let resolved = true
+function begin(): void {
+  if (conversationId) return
+  const now = new Date()
+  conversationId = `live-${now.getTime()}`
+  startedAt = now.toISOString()
+}
+
+// ── The form before a chat ───────────────────────────────────────────
+
+/** Who the shopper said they are on the form: a name for the merchant, never proof, so it opens no order. */
+const visitor = ref('')
+const formDone = ref(false)
+const answers = ref<Record<number, string>>({})
+const problems = ref<Record<number, string>>({})
+const formShown = computed(() => cfg.value.preChatEnabled && cfg.value.preChatFields.length > 0 && !formDone.value && !thread.value.length
+  && !(cfg.value.skipForLoggedIn && shopper.emailFor(channelId.value)))
+const FIELD_INPUTS = { Text: 'text', Email: 'email', Phone: 'tel' } as const
+
+async function startChat(): Promise<void> {
+  const wrong = cfg.value.preChatFields
+    .map((f) => [f.id, preChatProblem(f, answers.value[f.id] ?? '')] as const)
+    .filter((entry): entry is readonly [number, string] => !!entry[1])
+  problems.value = Object.fromEntries(wrong)
+  if (wrong.length) {
+    document.getElementById(`sf-chat-pre-${wrong[0]![0]}`)?.focus()
+    return
+  }
+  const given = preChatDetails(cfg.value.preChatFields, answers.value)
+  visitor.value = given.visitor
+  formDone.value = true
+  if (given.details) {
+    begin()
+    say('shopper', given.details)
+    record()
+  }
+  if (given.question) await send(given.question)
+  else {
+    await settle()
+    field.value?.focus()
+  }
+}
 
 // Signing out on the account page signs the chat out too.
 watch(() => shopper.emailFor(channelId.value), (email) => {
-  if (!email) state.value = { ...state.value, email: null }
+  if (!email) state.value = { ...state.value, email: null, order: undefined }
 })
 
 const clock = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -214,7 +268,8 @@ function record(): void {
   chatbots.recordConversation({
     id: conversationId,
     chatbotId: props.chatbot.id,
-    visitor: state.value.email ?? shopper.emailFor(channelId.value) ?? 'Guest visitor',
+    channelId: channelId.value,
+    visitor: visitor.value || (state.value.email ?? shopper.emailFor(channelId.value) ?? 'Guest visitor'),
     startedAt,
     topic,
     resolved,
@@ -225,10 +280,7 @@ function record(): void {
 async function send(text: string = draft.value): Promise<void> {
   const message = text.trim()
   if (!message || typing.value) return
-  if (!conversationId) {
-    conversationId = `live-${Date.now()}`
-    startedAt = `Today, ${clock()}`
-  }
+  begin()
   draft.value = ''
   offerPrompts.value = false
   say('shopper', message)
@@ -306,10 +358,13 @@ function productById(id: number): Product | undefined {
   return sold.value.find((p) => p.id === id)
 }
 
+/** The store shows this shopper its prices, and the chatbot shows them on its cards. */
+const showPrices = computed(() => storefront.trade.pricesShown.value && cfg.value.shopping.showPrices)
+
 /** Price as the store's product cards read it ("From 399 kr"), of that same product; none for one that is sold out, or while prices are hidden. */
 function priceText(product: Product): string {
   const store = storefront.channel.value.webStore
-  return inStock(product) && storefront.trade.pricesShown.value ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
+  return inStock(product) && showPrices.value ? cardPriceText(product, store?.currency ?? 'USD', store?.locale) : ''
 }
 
 /**
@@ -345,9 +400,9 @@ async function addToCart(product: Product): Promise<void> {
   const vehicle = storefront.sellsParts.value ? chatLineVehicle(product, storefront.vehicle.value) : undefined
   // The cheapest choice, as the product page opens on it, so the two add the same line ("Bag").
   const variant = opensOnCheapest.value && product.detail?.options.length ? variantFor(product, cheapestSelection(product)) : undefined
-  cart.add(channelId.value, product, 1, vehicle || variant ? { vehicle, variant } : undefined)
-  added.value.push(product.id)
-  say('bot', `Added ${product.name} to your cart.`, { kind: 'text', text: '', link: { label: 'View cart', href: '/cart-page' } })
+  const { why } = cart.add(channelId.value, product, 1, vehicle || variant ? { vehicle, variant } : undefined)
+  if (!why) added.value.push(product.id)
+  say('bot', why ? `I can’t add another ${product.name}. ${why}` : `Added ${product.name} to your cart.`, { kind: 'text', text: '', link: { label: 'View cart', href: '/cart-page' } })
   record()
   await settle()
 }
@@ -372,7 +427,7 @@ function statusOf(card: AssistantSubscription): string {
 async function skip(id: string): Promise<void> {
   const before = live(id)
   if (!before || !canSkip(id) || !subscriptions.skipNext(id, 'customer')) return
-  say('bot', `Done. I skipped that delivery, so your next ${before.product} delivery is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
+  say('bot', `Done. I skipped that delivery, so your next ${deliveryName(before)} is now ${day.value(live(id)!.nextChargeOn!)}. Nothing is charged before then.`)
   record()
   await settle()
 }
@@ -385,7 +440,8 @@ const launcher = ref<HTMLButtonElement | null>(null)
 async function show(): Promise<void> {
   open.value = true
   await settle()
-  field.value?.focus()
+  if (formShown.value) document.getElementById(`sf-chat-pre-${cfg.value.preChatFields[0]!.id}`)?.focus()
+  else field.value?.focus()
 }
 
 async function hide(): Promise<void> {
@@ -509,7 +565,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
   <div class="sf-chat" :class="[`sf-chat--${cfg.position}`, { 'sf-chat--touch': storefront.sectionsDrawing.value, 'sf-chat--clear': clear }]" :style="brandVars">
     <section v-if="open" id="sf-chat-panel" class="sf-chat__panel" role="dialog" :aria-label="`Chat with ${cfg.brandName}`" @keydown.esc="hide">
       <header class="sf-chat__head">
-        <span class="sf-chat__avatar" aria-hidden="true"><v-icon size="18">message-circle</v-icon></span>
+        <span class="sf-chat__avatar" aria-hidden="true"><img v-if="cfg.logoUrl" :src="cfg.logoUrl" alt="" class="sf-chat__logo"><v-icon v-else size="18">message-circle</v-icon></span>
         <div class="sf-chat__who">
           <h2 class="sf-chat__name">{{ cfg.brandName }}</h2>
           <p class="sf-chat__sub">{{ cfg.brandSubtitle }}</p>
@@ -517,7 +573,33 @@ watch(() => route.fullPath, track, { flush: 'post' })
         <button type="button" class="sf-chat__close" aria-label="Close chat" @click="hide"><v-icon size="20">x</v-icon></button>
       </header>
 
-      <div ref="body" class="sf-chat__body" role="log" aria-live="polite" aria-label="Conversation">
+      <!-- The form before a chat, when the chatbot has one: its details go to the store with the conversation. -->
+      <form v-if="formShown" class="sf-chat__body" novalidate @submit.prevent="startChat">
+        <div>
+          <p class="sf-chat__form-title">Welcome to {{ cfg.storeName }}</p>
+          <p class="sf-chat__muted">Share a few details so we can help you faster.</p>
+        </div>
+        <div v-for="f in cfg.preChatFields" :key="f.id" class="sf-chat__form-field">
+          <label :for="`sf-chat-pre-${f.id}`">{{ f.label }}<span v-if="f.required" aria-hidden="true"> *</span></label>
+          <component
+            :is="f.type === 'Text Area' ? 'textarea' : 'input'"
+            :id="`sf-chat-pre-${f.id}`"
+            :value="answers[f.id] ?? ''"
+            :type="f.type === 'Text Area' ? undefined : FIELD_INPUTS[f.type]"
+            :rows="f.type === 'Text Area' ? 3 : undefined"
+            :placeholder="f.placeholder"
+            :aria-required="f.required || undefined"
+            :aria-invalid="!!problems[f.id] || undefined"
+            :aria-describedby="problems[f.id] ? `sf-chat-pre-${f.id}-problem` : undefined"
+            class="sf-chat__form-input"
+            @input="answers[f.id] = ($event.target as HTMLInputElement).value"
+          />
+          <p v-if="problems[f.id]" :id="`sf-chat-pre-${f.id}-problem`" class="sf-chat__form-problem">{{ problems[f.id] }}</p>
+        </div>
+        <button type="submit" class="sf-chat__btn">Start chat</button>
+      </form>
+
+      <div v-else ref="body" class="sf-chat__body" role="log" aria-live="polite" aria-label="Conversation">
         <div class="sf-chat__msg sf-chat__msg--bot">
           <p class="sf-chat__bubble">{{ cfg.welcomeMessage }}</p>
         </div>
@@ -565,8 +647,9 @@ watch(() => route.fullPath, track, { flush: 'post' })
                     View<span class="sf-chat__sr"> {{ productById(id)!.name }}</span>
                   </StorefrontAnchor>
                   <!-- No way to buy here while the store shows prices to approved trade buyers only and this shopper is not one,
-                       nor for a product this shopper cannot buy (a starter kit, to a trade buyer): View only. -->
-                  <template v-if="storefront.trade.pricesShown.value && buyable(productById(id)!)">
+                       nor for a product this shopper cannot buy (a starter kit, to a trade buyer), nor when the chatbot's own
+                       "Allow add to cart" is off: View only. -->
+                  <template v-if="storefront.trade.pricesShown.value && cfg.shopping.allowAddToCart && buyable(productById(id)!)">
                     <StorefrontAnchor v-if="choiceNeeded(productById(id)!)" :href="`/products/${productHandle(productById(id)!)}`" class="sf-chat__btn" @click="followed">
                       {{ choiceNeeded(productById(id)!) }}<span class="sf-chat__sr"> for {{ productById(id)!.name }}</span>
                     </StorefrontAnchor>
@@ -582,7 +665,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
           <dl v-else-if="message.reply?.kind === 'order'" class="sf-chat__card sf-chat__facts">
             <div><dt>Order</dt><dd>{{ message.reply.order.number }}</dd></div>
             <div><dt>Placed</dt><dd>{{ day(message.reply.order.date) }}</dd></div>
-            <div><dt>Status</dt><dd>{{ /shipped/i.test(message.reply.order.fulfillment) ? 'Shipped' : /cancel|refund/i.test(message.reply.order.status) ? message.reply.order.status : 'Being packed' }}</dd></div>
+            <div><dt>Status</dt><dd>{{ message.reply.order.status.label }}</dd></div>
             <div><dt>Total</dt><dd>{{ message.reply.order.total }}</dd></div>
           </dl>
 
@@ -590,6 +673,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
             <li v-for="card in message.reply.subscriptions" :key="card.id" class="sf-chat__card">
               <dl class="sf-chat__facts">
                 <div><dt>Subscription</dt><dd>{{ card.product }}</dd></div>
+                <div v-if="live(card.id)?.plan.renewsAs"><dt>Renews as</dt><dd>{{ sendsText(live(card.id)!) }}</dd></div>
                 <div><dt>Plan</dt><dd>{{ live(card.id)?.plan.name ?? card.plan }}</dd></div>
                 <div>
                   <dt>{{ (live(card.id)?.status ?? card.status) === 'Active' ? 'Next delivery' : 'Status' }}</dt>
@@ -618,7 +702,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
         </ul>
       </div>
 
-      <form class="sf-chat__input" @submit.prevent="send()">
+      <form v-if="!formShown" class="sf-chat__input" @submit.prevent="send()">
         <label for="sf-chat-field" class="sf-chat__sr">Your message</label>
         <input id="sf-chat-field" ref="field" v-model="draft" class="sf-chat__field" :placeholder="placeholder" autocomplete="off">
         <button type="submit" class="sf-chat__send" aria-label="Send" :disabled="!draft.trim() || typing"><v-icon size="18">send</v-icon></button>
@@ -637,7 +721,8 @@ watch(() => route.fullPath, track, { flush: 'post' })
       @focus="launcherFocused = true"
       @blur="launcherFocused = false"
     >
-      <v-icon size="22" aria-hidden="true">{{ open ? 'x' : 'message-circle' }}</v-icon>
+      <img v-if="cfg.logoUrl && !open" :src="cfg.logoUrl" alt="" class="sf-chat__logo sf-chat__logo--launcher">
+      <v-icon v-else size="22" aria-hidden="true">{{ open ? 'x' : 'message-circle' }}</v-icon>
       <span v-if="!open && cfg.launcherTextEnabled && cfg.launcherText" class="sf-chat__launcher-text">{{ cfg.launcherText }}</span>
     </button>
   </div>
@@ -698,7 +783,8 @@ watch(() => route.fullPath, track, { flush: 'post' })
 .sf-chat__send:focus-visible,
 .sf-chat__btn:focus-visible,
 .sf-chat__prompt:focus-visible,
-.sf-chat__link:focus-visible {
+.sf-chat__link:focus-visible,
+.sf-chat__form-input:focus-visible {
   outline: 2px solid var(--chat-brand);
   outline-offset: 2px;
 }
@@ -734,6 +820,56 @@ watch(() => route.fullPath, track, { flush: 'post' })
   height: 36px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--chat-on-brand) 18%, transparent);
+}
+
+.sf-chat__logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sf-chat__logo--launcher {
+  width: 28px;
+  height: 28px;
+}
+
+.sf-chat__form-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sf-chat__form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sf-chat__form-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #8a8a8a;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #121011;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.sf-chat__form-input[aria-invalid] {
+  border-color: #b3261e;
+}
+
+.sf-chat__form-problem {
+  margin: 0;
+  color: #b3261e;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .sf-chat__who {
@@ -802,6 +938,8 @@ watch(() => route.fullPath, track, { flush: 'post' })
   color: #121011;
   font-size: 14px;
   line-height: 1.45;
+  /* The details from the form before a chat are one to a line. */
+  white-space: pre-line;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 

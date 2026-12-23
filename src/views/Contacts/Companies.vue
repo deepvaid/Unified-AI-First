@@ -15,9 +15,9 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 
 /**
- * Commerce › B2B › Companies: the businesses a store approved for a trade account,
+ * Commerce › B2B › Companies: the businesses a store approved for a business account,
  * one row each, with how many buyers each has. A company is made by approving an
- * application (Trade Applications), never here, so the page has no Create
+ * application (Business Applications), never here, so the page has no Create
  * button; a rejected application makes none. The rules are in src/b2b/companies.ts.
  */
 const route = useRoute()
@@ -117,7 +117,7 @@ function detailRoute(row: Row) {
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       title="Companies"
-      subtitle="The businesses you approved for a trade account, each with its buyers. Approving an application adds one."
+      subtitle="The businesses you approved for a business account, each with its buyers. Approving an application adds one."
     >
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Filter companies by status" />
@@ -192,7 +192,7 @@ function detailRoute(row: Row) {
             emphasis="prominent"
             icon="building-2"
             title="No companies yet"
-            description="A business becomes a company here when you approve its trade account application."
+            description="A business becomes a company here when you approve its business account application."
             action-label="Review applications"
             action-icon="arrow-right"
             @action="router.push(applicationsRoute)"

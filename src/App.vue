@@ -29,6 +29,9 @@ import { useMaropayStore, isMaropayScenarioKey } from '@/stores/useMaropay'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { isCatalogScenario } from '@/composables/catalogCopilotConfig'
 import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
+import { readStored } from '@/utils/browserStorage'
+import { focusTrail, returnFocus } from '@/utils/returnFocus'
+import { pageKey } from '@/router/pageKey'
 
 // Apply stored accent and theme to Vuetify on initial mount
 const { accent, mode, setAccent, setMode } = useAppTheme()
@@ -125,7 +128,7 @@ const drawer = ref(true)
 // toggle still works and persists the choice, so an explicit 'expanded'
 // preference wins; only that opens the sidebar on load. Auto-collapse rules
 // below (narrow viewport, section shells) apply on top.
-const manualRailPref = () => localStorage.getItem('app-sidebar-rail')
+const manualRailPref = () => readStored('app-sidebar-rail')
 const rail = ref(manualRailPref() !== 'expanded')
 const copilot = useCopilotStore()
 // P4-7: the copilot's width reservation reads the same layout tokens the sidebar
@@ -208,19 +211,26 @@ const copilotVisible = computed({
     copilot.isOpen = value
   },
 })
-// The drawer goes `inert` when it closes, which drops focus to <body>. Remember what had focus when it
-// opened (the AI Assistant pill, an 'Ask Da Vinci' button …) and hand focus back when it closes.
-let copilotOpener: HTMLElement | null = null
+// Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
+// focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.
+const copilotBot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
+let copilotOpener: HTMLElement[] = []
 watch(copilotVisible, async (open) => {
   if (open) {
-    const active = document.activeElement
-    copilotOpener = active instanceof HTMLElement && active !== document.body ? active : null
+    copilotOpener = focusTrail()
+    await nextTick()
+    copilotBot.value?.focusFirst()
     return
   }
+  const active = document.activeElement
+  const wasInside = !active || active === document.body || !!active.closest('.copilot-drawer')
   await nextTick()
-  if (copilotOpener?.isConnected) copilotOpener.focus()
-  copilotOpener = null
+  // A page that took the drawer's place (the full-page conversation) has a message box of its own to focus.
+  if (wasInside && copilotAvailable.value) returnFocus(copilotOpener)
+  copilotOpener = []
 })
+// A new page for each record. A layout stays: the page inside it has the key.
+const viewKey = computed(() => (route.matched.length > 1 ? undefined : pageKey.value))
 // Rounded content frame — resolvedFrame already folds in the shell's default.
 const showFrame = computed(() => resolvedFrame.value && !isFullPage.value && !isFlush.value)
 // On mobile, sidebar is a temporary overlay (not permanent)
@@ -264,13 +274,13 @@ const copilotDrawerWidth = computed(() => {
       <PlgTrialBanner v-if="!isFullPage" />
       <div v-if="showFrame" class="mp-content-frame">
         <v-container fluid class="mp-main-shell">
-          <router-view />
+          <router-view :key="viewKey" />
         </v-container>
       </div>
       <v-container v-else-if="!isFullPage && !isFlush" fluid class="mp-main-shell">
-        <router-view />
+        <router-view :key="viewKey" />
       </v-container>
-      <router-view v-else />
+      <router-view v-else :key="viewKey" />
     </v-main>
 
     <!-- Da Vinci Copilot Drawer — also on fullPage routes (journey/campaign
@@ -296,6 +306,7 @@ const copilotDrawerWidth = computed(() => {
       }"
     >
       <MpDaVinciBot
+        ref="copilotBot"
         :visible="copilotVisible"
         @close="copilot.close()"
         @expand="copilot.toggleExpanded()"

@@ -9,9 +9,9 @@
  * Pure module — relative `.ts` imports only (see money.ts), so node:test can
  * load it. No enums or namespaces (erasableSyntaxOnly).
  */
-import { money, zero } from './money.ts'
+import { formatMoney, money, zero } from './money.ts'
 import type { Money, RateCard } from './money.ts'
-import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isOwnProviderKind } from './providers.ts'
+import { DEFAULT_PROVIDERS_SINCE, PROVIDER_SPECS, cardGateway, isManualKind, isOwnProviderKind } from './providers.ts'
 import type { ManualMethodSettings, ProviderConnection, ProviderKind, ProviderMethod, StoreProviderSetup } from './providers.ts'
 import type { LinePlan } from '../subscriptions/plans.ts'
 
@@ -23,6 +23,11 @@ export type MaropayProvider = 'maropay' | 'stripe' | 'paypal' | 'eway' | 'afterp
 export const PROVIDER_LABELS: Record<MaropayProvider, string> = {
   maropay: 'Maropay',
   ...(Object.fromEntries(Object.entries(PROVIDER_SPECS).map(([kind, spec]) => [kind, spec.label])) as Record<Exclude<MaropayProvider, 'maropay'>, string>),
+}
+
+/** Who took a payment, by name. An order on account is carried by the bank deposit method, but no bank takes it: the store gave the credit. */
+export function takenBy(payment: Pick<Payment, 'provider' | 'methodId'>): string {
+  return payment.methodId === 'on_account' ? 'Company credit' : PROVIDER_LABELS[payment.provider]
 }
 
 /** Provider ids a first-phase save used; parseState maps them onto today's. */
@@ -438,6 +443,8 @@ export interface Refund {
   /** The provider that returns the money — always the payment's original provider. */
   provider: MaropayProvider
   failureReason: string | null
+  /** Who gave it. Absent on one from before this was kept. */
+  by?: string
 }
 
 export type PaymentEventKind =
@@ -713,6 +720,8 @@ export interface CheckoutCustomer {
   address?: CheckoutAddress
   /** Where the invoice goes, when it is not the delivery address: an approved trade buyer's billing address. */
   billingAddress?: CheckoutAddress
+  /** Ticked the checkout's news and offers box: their contact is subscribed. */
+  newsletter?: true
 }
 
 export interface CheckoutOrderSnapshot {
@@ -723,6 +732,12 @@ export interface CheckoutOrderSnapshot {
   lineItems: CheckoutLineItem[]
   shipping: string
   total: string
+  /**
+   * The sales channel and the location the order was placed with. Kept, because the order is rebuilt
+   * from its session after a reload, when the store may sell another theme's products or none yet.
+   * Absent on an order placed before 22 December 2026.
+   */
+  placed?: { salesChannel: string; shipsFrom: string }
 }
 
 export interface CheckoutSession {
@@ -1385,6 +1400,15 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   failed: 'Failed',
   voided: 'Cancelled',
   disputed: 'Disputed',
+}
+
+/** What a page says once a refund went in. Money that arrived outside the store is only recorded here: the merchant sends it back. */
+export function refundMessage({ amount, provider, status }: Pick<Refund, 'amount' | 'provider' | 'status'>): string {
+  if (isManualKind(provider)) return `Refund of ${formatMoney(amount)} recorded. Send the money to the shopper yourself.`
+  const via = provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[provider]}`
+  return status === 'pending'
+    ? `Refund of ${formatMoney(amount)} started${via}. It can take a few days to complete.`
+    : `Refunded ${formatMoney(amount)}${via}.`
 }
 
 // ── Access model (plan §2) ────────────────────────────────────────────────

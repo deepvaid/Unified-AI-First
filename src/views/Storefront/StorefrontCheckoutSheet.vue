@@ -78,7 +78,7 @@ function confirm(): void {
       <template v-else-if="kind === 'authenticate'">
         <p id="sf-sheet-desc" class="sf-sheet__text">
           Your bank sent a 6-digit code to the phone number ending 0142 to approve {{ formatMoney(total) }} to {{ storeName }}.
-          {{ demo ? 'This is a demo store, so any 6 digits work.' : 'In this prototype any 6 digits work.' }}
+          {{ demo ? 'This is a demo store, so any 6 digits work.' : 'Nothing is sent, so any 6 digits work.' }}
         </p>
         <label class="sf-sheet__field">
           <span>Code</span>
@@ -89,8 +89,7 @@ function confirm(): void {
       <!-- PayPal and buy now, pay later: the provider's page. -->
       <template v-else>
         <p class="sf-sheet__text">
-          <template v-if="demo">This demo store shows {{ method.label }}’s page here.</template>
-          <template v-else>You’re on {{ method.label }}’s page, simulated in this prototype.</template>
+          {{ demo ? `This demo store shows ${method.label}’s page here.` : `This is a sample of ${method.label}’s page.` }}
           Signed in as {{ email }}.
         </p>
         <ol v-if="payIn4" class="sf-sheet__plan">

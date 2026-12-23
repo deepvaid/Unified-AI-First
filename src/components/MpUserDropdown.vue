@@ -9,7 +9,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccountsStore, type Account } from '@/stores/useAccounts'
-import { LANGUAGES, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
+import { LANGUAGES, LANGUAGE_NOTE, useUserProfile, type LanguageCode } from '@/stores/useUserProfile'
 import { forgetStartChoice } from '@/visitor/startChoice'
 import { useAppTheme, type ThemeMode } from '@/composables/useAppTheme'
 import { useToast } from '@/composables/useToast'
@@ -108,37 +108,31 @@ watch(userMenuOpen, (open) => {
   }
 })
 
-// A v-menu that stays open on content click cancels Enter, which leaves its buttons reachable
-// but only operable with Space. This gives Enter back to the user menu's buttons.
-function activateOnEnter(event: KeyboardEvent) {
-  const button = (event.target as HTMLElement).closest('button')
-  if (!button || button.disabled) return
-  event.preventDefault()
-  button.click()
-}
-
 // The menu stays open so the Language row shows the new choice.
 function chooseLanguage(code: LanguageCode) {
   profileStore.setLanguage(code)
   sidePanel.value = null
-  toast.success(`Language changed to ${profileStore.currentLanguage.label}`)
+  toast.success(`Language set to ${profileStore.currentLanguage.label}. ${LANGUAGE_NOTE}`)
 }
 
-function switchAccount(id: string) {
-  accountsStore.switchTo(id)
+async function switchAccount(id: string) {
   closeUserMenu()
   // Reflect the chosen account in the URL so it stays the source of truth for
   // gating; keep the current page, swapping only the accountId.
   const current = router.currentRoute.value
   if (current.name && current.params.accountId && current.params.accountId !== id) {
-    router
+    const stayed = await router
       .push({ name: current.name, params: { ...current.params, accountId: id }, query: current.query })
       .catch(() => router.push({ name: 'DaVinciAI', params: { accountId: id } }))
+    // The page has unsaved changes and is asking about them: the account is as it was.
+    if (stayed) return
   }
+  accountsStore.switchTo(id)
 }
 
-function openStub(label: string) {
-  toast.info(`${label} is not available yet.`)
+/** The sign-in page is a static page beside the app, so this leaves the app. */
+function signOut() {
+  window.location.href = '/main-landing/login.html'
 }
 </script>
 
@@ -168,7 +162,7 @@ function openStub(label: string) {
         </v-avatar>
       </button>
     </template>
-      <div class="um-cascade-wrap" @keydown.enter="activateOnEnter">
+      <div class="um-cascade-wrap">
         <div v-if="switchAccountOpen" class="um-cascade-card">
           <div class="um-cascade-card__header">All accounts</div>
           <div class="um-switch-search">
@@ -328,21 +322,9 @@ function openStub(label: string) {
               </div>
               <v-icon size="16" class="um-item__chevron">chevron-right</v-icon>
             </button>
-            <button type="button" class="um-item" @click="openStub('Galaxy'); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">target</v-icon>
-              <div class="um-item__body"><div class="um-item__title">Galaxy</div><div class="um-item__sub">Cross-product workspace</div></div>
-            </button>
             <button type="button" class="um-item" @click="$router.push(whatsNewRoute); closeUserMenu()">
               <v-icon class="um-item__icon" size="20">megaphone</v-icon>
-              <div class="um-item__body"><div class="um-item__title">What's new</div><div class="um-item__sub">Recent changes to this prototype</div></div>
-            </button>
-            <button type="button" class="um-item" @click="openStub('Roadmap'); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">route</v-icon>
-              <div class="um-item__body"><div class="um-item__title">Roadmap</div><div class="um-item__sub">Planned product work</div></div>
-            </button>
-            <button type="button" class="um-item" @click="openStub('System Status'); closeUserMenu()">
-              <v-icon class="um-item__icon" size="20">shield-check</v-icon>
-              <div class="um-item__body"><div class="um-item__title">System Status</div><div class="um-item__sub">Trust and availability</div></div>
+              <div class="um-item__body"><div class="um-item__title">What's new</div><div class="um-item__sub">Recent changes</div></div>
             </button>
           </div>
 
@@ -367,7 +349,7 @@ function openStub(label: string) {
               />
             </div>
             <slot name="extra" :close="closeUserMenu" />
-            <button type="button" class="um-item um-item--danger" @click="openStub('Sign out'); closeUserMenu()">
+            <button type="button" class="um-item um-item--danger" @click="signOut">
               <v-icon class="um-item__icon" size="20">log-out</v-icon>
               <div class="um-item__body"><div class="um-item__title">Sign Out</div></div>
             </button>

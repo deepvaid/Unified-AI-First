@@ -404,8 +404,6 @@ export const TEMPLATE_SPECS: TemplateSpec[] = [
     file: 'src/views/Templates/TemplateStatesPage.vue',
     canonical: ['src/components/MpEmptyState.vue', 'src/components/MpErrorState.vue'],
     usedBy: [
-      { path: 'src/views/Retail/Hardware.vue', note: 'coming soon' },
-      { path: 'src/views/Retail/RetailSettings.vue', note: 'coming soon' },
       { path: 'src/views/Commerce/OrderDetail.vue', note: 'error — record not found' },
       { path: 'src/views/Marketing/AcquisitionForms.vue', note: 'error — load failed' },
     ],

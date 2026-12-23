@@ -84,8 +84,22 @@ if (flagged('build')) {
   BASE = `http://127.0.0.1:${server.httpServer.address().port}`
 }
 
-const { browser, page: firstPage } = await launchPage()
-await firstPage.context().close()
+let browser
+async function startBrowser() {
+  const started = await launchPage()
+  await started.page.context().close()
+  browser = started.browser
+}
+await startBrowser()
+/** Chrome sometimes stops answering for good. The first page to notice starts another one; the rest wait for it. */
+let renewing = null
+async function renewBrowser(stuck) {
+  if (browser === stuck) renewing ??= startBrowser().finally(() => { renewing = null })
+  await renewing
+  stuck.close().catch(() => {})
+}
+/** Far longer than any page takes. */
+const PAGE_LIMIT = 100_000
 
 /** A browser window of one width and theme. Its pages open one after the other, each with empty storage. */
 async function openWindow({ width, theme }) {
@@ -98,6 +112,7 @@ async function openWindow({ width, theme }) {
   const keeper = await context.newPage()
   const cdp = await context.newCDPSession(keeper)
   return {
+    browser: context.browser(),
     async tab() {
       await cdp.send('Storage.clearDataForOrigin', { origin: BASE, storageTypes: 'local_storage,indexeddb,service_workers' })
       const page = await context.newPage()
@@ -235,8 +250,9 @@ for (const store of STORES) {
 /** Opens one page and says what is on it. `reload`: also open it a second time and compare its figures. */
 async function visit(window, entry, { width, theme, reload }) {
   const sample = detailSamples[entry.name]
-  const { page, heard } = await window.tab()
+  let page, heard
   try {
+    ({ page, heard } = await window.tab())
     if (sample && entry.name.startsWith('Maropay')) {
       // M11 supplies a transaction, payout and dispute from one ledger. Load it once, never on the refresh being checked.
       await page.goto(BASE + '/accounts/' + ACCOUNT + '/maropay/transactions?maropay=m11', { waitUntil: 'domcontentloaded' })
@@ -277,10 +293,10 @@ async function visit(window, entry, { width, theme, reload }) {
       },
     }
   } catch (error) {
-    if (sample) console.error(`Sample ${entry.name} expected “${sample.expected}” at ${entry.url}, reached ${page.url()}`)
+    if (sample) console.error(`Sample ${entry.name} expected “${sample.expected}” at ${entry.url}, reached ${page?.url()}`)
     return { links: [], result: { ...entry, width, theme, failed: String(error.message).slice(0, 200) } }
   } finally {
-    await page.close().catch(() => {})
+    await page?.close().catch(() => {})
   }
 }
 
@@ -293,11 +309,20 @@ async function visitAll(entries, look) {
     for (let done = 1; next < entries.length; done++) {
       const i = next++
       // A window's memory only grows (1.6 GB after 30 pages), so it is renewed every 20.
-      if (done % 20 === 0) { await window.close(); window = await openWindow(look) }
-      answers[i] = await visit(window, entries[i], look)
+      if (done % 20 === 0) { await window.close().catch(() => {}); window = await openWindow(look).catch(() => window) }
+      for (let attempt = 1; ; attempt++) {
+        let timer
+        const late = new Promise((resolve) => { timer = setTimeout(resolve, PAGE_LIMIT, null) })
+        const answer = await Promise.race([visit(window, entries[i], look), late])
+        clearTimeout(timer)
+        const lost = !answer || /closed|crashed|disconnected/i.test(answer.result.failed ?? '')
+        if (!lost || attempt === 3) { answers[i] = answer ?? { links: [], result: { ...entries[i], ...look, failed: 'The browser stopped answering three times' } }; break }
+        await renewBrowser(window.browser)
+        window = await openWindow(look).catch(() => window)
+      }
       process.stdout.write(`\r${++opened} pages`)
     }
-    await window.close()
+    await window.close().catch(() => {})
   }))
   return answers
 }

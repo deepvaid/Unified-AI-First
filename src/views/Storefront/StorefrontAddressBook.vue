@@ -6,6 +6,7 @@ import {
   countText, firstChoice, highlightParts, pickerMode,
 } from '@/storefront/addressBook'
 import type { AddressInput, SavedAddress } from '@/storefront/addressBook'
+import { regionRequired } from '@/storefront/addressRules'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 
 // A signed-in account's delivery and billing addresses at checkout (MCB-12397): a
@@ -25,6 +26,8 @@ const props = withDefaults(defineProps<{
   owner: AddressBookOwner
   /** The countries the store delivers to and bills. */
   countries: readonly string[]
+  /** What was chosen here before a refresh, to start on. */
+  kept?: { shipTo: SavedAddress | null; billTo: SavedAddress | null } | null
   /** Click & collect: nothing to deliver, so only billing shows. */
   pickup?: boolean
   /** Checkout's message for the delivery choice, after a press of Pay. */
@@ -53,17 +56,19 @@ const deliverable = (a: SavedAddress): boolean => !cannotDeliver(a, props.countr
 const formCountries = computed(() => [...new Set([...props.countries, ...book.value.map((a) => a.country)])])
 
 // ── Billing ──────────────────────────────────────────────────────────
-const billId = ref(firstChoice(billing.value, (a) => !cannotBill(a, props.countries))?.id ?? null)
+const billId = ref(props.kept?.billTo?.id ?? firstChoice(billing.value, (a) => !cannotBill(a, props.countries))?.id ?? null)
 const billOpen = ref(false)
 const bill = computed(() => billing.value.find((a) => a.id === billId.value) ?? null)
 
 // ── Delivery ─────────────────────────────────────────────────────────
 // The account's default delivery address is chosen first; with none, the billing address.
-const first = firstChoice(book.value, deliverable)
-const to = ref<'billing' | 'other'>(first ? 'other' : 'billing')
+// After a refresh, the one chosen before it.
+const kept = props.kept?.shipTo
+const first = book.value.find((a) => a.id === kept?.id) ?? firstChoice(book.value, deliverable)
+const to = ref<'billing' | 'other'>((kept ? kept.id !== props.kept?.billTo?.id : first) ? 'other' : 'billing')
 const chosenId = ref<string | null>(first?.id ?? null)
 /** An address used for this order only: never saved. */
-const once = ref<SavedAddress | null>(null)
+const once = ref<SavedAddress | null>(kept?.id === 'once' ? kept : null)
 const chosen = computed(() => once.value ?? book.value.find((a) => a.id === chosenId.value) ?? null)
 
 watch([to, chosen, bill, () => props.pickup], () => {
@@ -214,7 +219,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
         </label>
         <label class="sf-ab__choice" :class="{ 'is-selected': to === 'other' }">
           <input v-model="to" type="radio" name="sf-ab-to" value="other">
-          <span><strong>Another address</strong><span class="sf-muted">{{ book.length ? `Choose from ${book.length} saved addresses, or add one` : 'Add the address' }}</span></span>
+          <span><strong>Another address</strong><span class="sf-muted">{{ book.length ? `Choose from ${countText(0, book.length, '')}, or add one` : 'Add the address' }}</span></span>
         </label>
       </div>
 
@@ -245,8 +250,9 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
               </div>
               <div class="sf-ab__pair">
                 <div class="sf-field">
-                  <label for="sf-ab-region">State</label>
-                  <input id="sf-ab-region" v-model="draft.region" class="sf-input" autocomplete="shipping address-level1">
+                  <label for="sf-ab-region">State{{ regionRequired(draft.country) ? '' : ' (optional)' }}</label>
+                  <input id="sf-ab-region" v-model="draft.region" class="sf-input" autocomplete="shipping address-level1" :aria-invalid="!!draftErrors.region" :aria-describedby="draftErrors.region ? 'sf-ab-region-err' : undefined">
+                  <span v-if="draftErrors.region" id="sf-ab-region-err" class="sf-field__error">{{ draftErrors.region }}</span>
                 </div>
                 <div class="sf-field">
                   <label for="sf-ab-zip">ZIP code</label>
@@ -288,7 +294,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
               <span v-if="!deliverable(a)" class="sf-ab__why">{{ cannotDeliver(a, countries) }}</span>
             </span>
           </label>
-          <button type="button" class="sf-ab__link" @click="startNew">+ Add a new address</button>
+          <button ref="changeButton" type="button" class="sf-ab__link" @click="startNew">+ Add a new address</button>
         </div>
 
         <!-- Many saved addresses: the chosen one, and a search for the rest -->
@@ -377,7 +383,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
           <span class="sf-muted">{{ bill.company ? `${bill.name} · ` : '' }}{{ addressLine(bill) }}</span>
         </span>
         <span class="sf-ab__chosen-actions">
-          <button type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="billOpen" aria-controls="sf-ab-bills" @click="billOpen = !billOpen">Change</button>
+          <button v-if="billing.length > 1 || !bill" type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="billOpen" aria-controls="sf-ab-bills" @click="billOpen = !billOpen">Change</button>
         </span>
       </div>
       <div v-if="billOpen" id="sf-ab-bills" class="sf-ab__cards" role="radiogroup" aria-labelledby="sf-ab-bill">

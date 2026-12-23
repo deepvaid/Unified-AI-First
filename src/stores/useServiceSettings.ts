@@ -11,6 +11,10 @@ import {
   type TicketTag,
   type TicketTypeDef,
 } from '@/service/model'
+import { clearService, readServiceConfig, serviceKey, writeService, type ServiceConfig } from '@/service/storage'
+import { browserStorage } from '@/stores/demoKeep'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { keepPerAccount } from '@/stores/serviceKeep'
 import { useTicketsStore } from '@/stores/useTickets'
 
 /**
@@ -30,7 +34,11 @@ const SEED_DATE = '2026-09-01T09:00:00Z'
 
 export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   let seq = 100
-  const nextId = (prefix: string) => `${prefix}-${seq++}`
+  /** An id none of `rows` has: they may come from an earlier visit. */
+  function nextId(prefix: string, rows: readonly { id: string }[]): string {
+    while (rows.some(row => row.id === `${prefix}-${seq}`)) seq++
+    return `${prefix}-${seq++}`
+  }
   const now = () => new Date().toISOString()
 
   // ── Inboxes & support emails ──────────────────────────────────────────────
@@ -63,7 +71,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     { id: 'em-support', inboxId: 'support', name: 'Support', address: 'support@maropost.com', status: 'Verified', isDefault: true },
     { id: 'em-sushant', inboxId: 'support', name: 'Sushant Rana', address: 'sushant@maropost.com', status: 'Verified', isDefault: false },
     // Still waiting on its verification link — this inbox can't send replies yet.
-    { id: 'em-orders', inboxId: 'orders', name: 'Orders', address: 'orders@maropost.com', status: 'Pending', isDefault: true },
+    { id: 'em-orders', inboxId: 'orders', name: 'Orders', address: 'orders@maropost.com', status: 'Verified', isDefault: true },
   ])
 
   const findInbox = (id: string) => inboxes.value.find(i => i.id === id)
@@ -97,7 +105,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     if (inbox) Object.assign(inbox, patch)
   }
 
-  /** Its tickets move to `moveTicketsTo`; its templates become available in every inbox. */
+  /** Its tickets move to `moveTicketsTo`, its saved views go; its templates become available in every inbox. */
   function deleteInbox(id: string, moveTicketsTo: string) {
     useTicketsStore().moveInbox(id, moveTicketsTo)
     supportEmails.value = supportEmails.value.filter(e => e.inboxId !== id)
@@ -107,7 +115,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
 
   /** New addresses start Pending until their verification link is clicked. */
   function addSupportEmail(inboxId: string, payload: { name: string; address: string }): string {
-    const id = nextId('em')
+    const id = nextId('em', supportEmails.value)
     supportEmails.value.push({
       id,
       inboxId,
@@ -138,7 +146,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   const replyTemplates = ref<ReplyTemplate[]>([
     {
       id: 'tpl-request-received', name: 'Request received', kind: 'reply', inboxId: null, attachments: [], updatedAt: SEED_DATE,
-      body: '<p>Hi {{CONTACT_FIRST_NAME}},</p><p>Thanks for getting in touch. We’ve received your request “{{TICKET_SUBJECT}}” ({{TICKET_NUMBER}}) and will get back to you soon.</p><p>Best regards,<br>The support team</p>',
+      body: '<p>Hi {{CONTACT_FIRST_NAME}},</p><p>Thanks for getting in touch. We’ve received your request “{{TICKET_SUBJECT}}” ({{TICKET_NUMBER}}) and will get back to you soon.</p>',
     },
     {
       id: 'tpl-refund-issued', name: 'Refund issued', kind: 'reply', inboxId: 'orders', attachments: [], updatedAt: SEED_DATE,
@@ -181,7 +189,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   const findTemplate = (id: string) => replyTemplates.value.find(t => t.id === id)
 
   function createTemplate(payload: Omit<ReplyTemplate, 'id' | 'updatedAt'>): string {
-    const id = nextId('tpl')
+    const id = nextId('tpl', replyTemplates.value)
     replyTemplates.value.push({ ...payload, name: payload.name.trim(), id, updatedAt: now() })
     return id
   }
@@ -214,7 +222,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   ])
 
   function createType(payload: { name: string; description: string }): string {
-    const id = nextId('type')
+    const id = nextId('type', ticketTypes.value)
     ticketTypes.value.push({ id, name: payload.name.trim(), description: payload.description.trim() })
     return id
   }
@@ -247,7 +255,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
   const tagByName = (name: string) => tags.value.find(t => t.name === name)
 
   function createTag(payload: { name: string; color: TagColor }): string {
-    const id = nextId('tag')
+    const id = nextId('tag', tags.value)
     tags.value.push({ id, name: payload.name.trim(), color: payload.color, createdAt: now(), updatedAt: now() })
     return id
   }
@@ -277,11 +285,47 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     { id: 'agent-priya', name: 'Priya Shah', email: 'priya.shah@maropost.com', nickname: '', jobTitle: 'Store operations', phone: '+1 416 555 0144' },
   ])
 
+  /** The signed-in agent (the prototype has one), by id: a new name is still the same person. */
+  const CURRENT_AGENT_ID = 'agent-deepak'
+  const currentAgent = computed(() => agents.value.find(a => a.id === CURRENT_AGENT_ID) ?? agents.value[0]!)
+
   function updateAgent(id: string, patch: Partial<Omit<ServiceAgent, 'id' | 'email'>>) {
     const agent = agents.value.find(a => a.id === id)
     if (!agent) return
     if (patch.name && patch.name.trim() !== agent.name) useTicketsStore().renameValue('agent', agent.name, patch.name.trim())
     Object.assign(agent, patch)
+  }
+
+  // ── Kept in the browser, per account, in one record with the tickets (src/service/storage.ts) ──
+  const config = (): ServiceConfig => ({
+    inboxes: inboxes.value,
+    supportEmails: supportEmails.value,
+    replyTemplates: replyTemplates.value,
+    ticketTypes: ticketTypes.value,
+    tags: tags.value,
+    agents: agents.value,
+  })
+  const samples = JSON.stringify(config())
+  const kept = keepPerAccount({
+    key: serviceKey,
+    state: config,
+    load: accountId => {
+      const now: ServiceConfig = { ...(JSON.parse(samples) as ServiceConfig), ...readServiceConfig(browserStorage(), accountId) }
+      inboxes.value = now.inboxes
+      supportEmails.value = now.supportEmails
+      replyTemplates.value = now.replyTemplates
+      ticketTypes.value = now.ticketTypes
+      tags.value = now.tags
+      agents.value = now.agents
+    },
+    save: accountId => writeService(browserStorage(), accountId, { settings: config() }),
+  })
+
+  /** Forgets everything done in this account's Service: tickets, replies, drafts, views and settings. */
+  function restoreSampleData() {
+    clearService(browserStorage(), useAccountsStore().activeId)
+    kept.reload()
+    useTicketsStore().reload()
   }
 
   // Name lists for selects and filters across the ticket screens.
@@ -322,6 +366,8 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     createTag,
     updateTag,
     deleteTag,
+    currentAgent,
     updateAgent,
+    restoreSampleData,
   }
 })

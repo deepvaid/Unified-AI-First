@@ -1,6 +1,8 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from './useSalesChannels'
+import { keepPerChannel } from './demoKeep'
+import { slugifyHandle } from './useStoreNavigation'
 import { canApplyTheme } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 
@@ -9,6 +11,8 @@ import type { InstallChannel } from '@/storefront/demoStores/install'
 // Pages and Blogs share one create form — Title* + rich-text body + SEO settings,
 // with a right rail of Status (default Inactive) / Template (Default) / feature image.
 // Blogs additionally have a list-level SEO Settings modal (title + meta description).
+// The pages, posts and policies of a store that can take a theme are kept in the browser, and
+// its shop serves the active ones.
 
 /** Policies are served on the storefront at /policies/:handle; the admin's Policies page is still to be crawled. */
 export type ContentKind = 'page' | 'blog' | 'policy'
@@ -221,23 +225,52 @@ function seedEntries(): ContentEntry[] {
   ]
 }
 
+/** A store's pages, posts and policies, and its blog settings, as the browser keeps them. */
+interface KeptContent {
+  entries: ContentEntry[]
+  blogSeo: BlogSeoSettings
+}
+
+/** Saved content is only read back when it still looks like content. */
+function isKeptContent(value: unknown): value is KeptContent {
+  const kept = value as Partial<KeptContent> | null
+  return !!kept && typeof kept.blogSeo?.title === 'string' && typeof kept.blogSeo.metaDescription === 'string'
+    && Array.isArray(kept.entries) && kept.entries.every((e: Partial<ContentEntry> | null) =>
+      !!e && typeof e.id === 'string' && typeof e.channelId === 'string' && (e.kind === 'page' || e.kind === 'blog' || e.kind === 'policy')
+      && typeof e.title === 'string' && typeof e.body === 'string' && (e.handle === undefined || typeof e.handle === 'string')
+      && (e.status === 'Active' || e.status === 'Inactive'))
+}
+
 export const useStoreContentStore = defineStore('storeContent', () => {
   const entries = ref<ContentEntry[]>(seedEntries())
   const blogSeoByChannel = ref<Record<string, BlogSeoSettings>>({
     'retest-sales-notification': { title: 'Atlas Outfitters Journal', metaDescription: 'Guides and stories from the Atlas Outfitters team.' },
   })
 
+  function setStoreContent(channelId: string, content: Partial<KeptContent>): void {
+    entries.value = replaceStoreRows(entries.value, (entry) => entry.channelId === channelId, content.entries ?? [])
+    if (content.blogSeo) blogSeoByChannel.value[channelId] = content.blogSeo
+    else delete blogSeoByChannel.value[channelId]
+  }
+  /** A store's content as the theme it runs now has it; nothing for a store that started blank. */
+  function seededContent(channel: InstallChannel | undefined): Partial<KeptContent> {
+    const snapshot = demoSnapshotOf(channel)
+    return snapshot ? { entries: snapshot.content, blogSeo: snapshot.blogSeo } : {}
+  }
+  const kept = keepPerChannel('content', 1, isKeptContent, {
+    read: (channelId) => ({ entries: entries.value.filter((entry) => entry.channelId === channelId), blogSeo: blogSeo(channelId) }),
+    take: (channelId, saved) => setStoreContent(channelId, saved ?? seededContent(demoChannelRecord(channelId))),
+  })
+
   /** The stores whose pages are seeded (attachStore): each only once. */
   const attached = new Set<string>()
 
-  /** Puts a store's pages and blog settings in place as the theme it runs now has them. They are not kept in the browser. */
+  /** Seeds a store's pages and blog settings as the theme it runs now has them, then keeps them: what this browser saved is read, never cleared. */
   function attachStore(channel: InstallChannel): void {
     if (attached.has(channel.id)) return
     attached.add(channel.id)
-    const snapshot = demoSnapshotOf(channel)
-    if (!snapshot) return
-    entries.value = replaceStoreRows(entries.value, (entry) => entry.channelId === channel.id, snapshot.content)
-    blogSeoByChannel.value[channel.id] = snapshot.blogSeo
+    setStoreContent(channel.id, seededContent(channel))
+    kept.attach(channel.id)
   }
   // The demo stores' pages and blog settings (src/storefront/demoStores/), after the others.
   for (const channel of SEEDED_DEMO_CHANNELS) attachStore(channel)
@@ -255,11 +288,12 @@ export const useStoreContentStore = defineStore('storeContent', () => {
     return entries.value.find((entry) => entry.id === entryId)
   }
 
-  /** Upsert by id (create + edit share it). Stamps updatedAt, and publishedAt on first activation. */
+  /** Upsert by id (create + edit share it). Stamps updatedAt, and publishedAt on first activation; a new entry gets its address in the shop from its title. */
   function saveEntry(draft: ContentEntry): ContentEntry {
     const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     const saved: ContentEntry = {
       ...draft,
+      handle: draft.handle ?? slugifyHandle(draft.title, entriesForChannel(draft.channelId, draft.kind).map((entry) => entry.handle ?? '')),
       updatedAt: today,
       publishedAt: draft.status === 'Active' && !draft.publishedAt ? today : draft.publishedAt,
     }
@@ -298,15 +332,16 @@ export const useStoreContentStore = defineStore('storeContent', () => {
     const channel = demoChannelRecord(channelId)
     if (!canApplyTheme(channel)) return
     attached.add(channelId)
-    const snapshot = demoSnapshotOf(channel)
-    entries.value = replaceStoreRows(entries.value, (entry) => entry.channelId === channelId, snapshot?.content ?? [])
-    if (snapshot) blogSeoByChannel.value[channelId] = snapshot.blogSeo
-    else delete blogSeoByChannel.value[channelId]
+    kept.clear(channelId)
+    setStoreContent(channelId, seededContent(channel))
+    kept.attach(channelId)
+    kept.adopt(channelId)
   }
 
   /**
    * Brings a store that can take a theme in as the app starts (a store made from a
-   * theme; src/stores/useDemoStores.ts): it gets the pages of the theme it runs.
+   * theme; src/stores/useDemoStores.ts): it gets the pages of the theme it runs, or
+   * the ones this browser saved for it.
    * Does nothing a second time, or for a store that cannot take a theme.
    */
   function attachDemo(channelId: string): void {

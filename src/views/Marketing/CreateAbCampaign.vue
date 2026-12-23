@@ -6,9 +6,12 @@ import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useToast } from '@/composables/useToast'
+import { useAudience } from '@/composables/useAudience'
+import { abCampaignGaps, firstToSend, isEditable, isPastSend, isWaiting, reachText, sentence, splitGroupComplete } from '@/marketing/campaignRules'
 import {
   useCampaignsStore,
   type AbSplitGroup,
@@ -16,8 +19,6 @@ import {
   type Campaign,
   type CampaignDraftInput,
 } from '@/stores/useCampaigns'
-import { useContactsStore } from '@/stores/useContacts'
-import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import { useContentStore } from '@/stores/useContent'
 import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
 
@@ -28,8 +29,6 @@ import { useMarketingAssetsStore } from '@/stores/useMarketingAssets'
 const router = useRouter()
 const route = useRoute()
 const store = useCampaignsStore()
-const contactsStore = useContactsStore()
-const cdpStore = useCdpEntitiesStore()
 const contentStore = useContentStore()
 const assetsStore = useMarketingAssetsStore()
 const toast = useToast()
@@ -60,20 +59,18 @@ const language = ref('English (US)')
 const showPreviewLink = ref(false)
 const LANGUAGES = ['English (US)', 'English (UK)', 'French', 'German', 'Spanish', 'Italian']
 
-const listItems = computed(() => cdpStore.lists.map(l => ({ title: `${l.name} (${l.count.toLocaleString()})`, value: l.id })))
-const segmentItems = computed(() => contactsStore.segments.map(s => ({ title: `${s.name} (${s.count.toLocaleString()})`, value: s.id })))
-const journeyItems = computed(() => store.journeys.map(j => ({ title: j.name, value: j.id })))
-const secureListItems = computed(() => cdpStore.secureLists.map(l => ({ title: `${l.name} (${l.contacts.toLocaleString()})`, value: l.id })))
 const tagOptions = computed(() => assetsStore.tags.map(t => t.name))
-const contentOptions = computed(() => contentStore.items.map(i => ({ title: i.name, value: i.id })))
+const contentOptions = computed(() => contentStore.choices(groups.value.map(g => g.contentId)))
+/** The group's content, or null when none is chosen or the one chosen has been deleted. */
+const contentOf = (group: AbSplitGroup): number | null =>
+  group.contentId !== null && contentStore.getItem(group.contentId) ? group.contentId : null
 
+const { listItems, segmentItems, journeyItems, secureListItems, reach, describe, sourceIdsNamed } = useAudience(
+  { listIds: audienceListIds, segmentIds: audienceSegmentIds },
+  { listIds: suppressListIds, segmentIds: suppressSegmentIds, journeyIds: suppressJourneyIds, secureListIds: suppressSecureListIds },
+)
 const audienceCount = computed(() => audienceListIds.value.length + audienceSegmentIds.value.length)
-const audienceContactTotal = computed(() => {
-  const listTotal = audienceListIds.value.reduce((sum, id) => sum + (cdpStore.lists.find(l => l.id === id)?.count ?? 0), 0)
-  const segmentTotal = audienceSegmentIds.value.reduce((sum, id) => sum + (contactsStore.segments.find(s => s.id === id)?.count ?? 0), 0)
-  return listTotal + segmentTotal
-})
-const zeroContactAudience = computed(() => audienceCount.value > 0 && audienceContactTotal.value === 0)
+const zeroContactAudience = computed(() => audienceCount.value > 0 && reach.value.contacts === 0)
 
 // ── Step 2 — Split groups ─────────────────────────────────────────────────────
 interface CriteriaOption { title: string; value: AbWinningCriteria; description: string }
@@ -122,12 +119,6 @@ const allocatedPercent = computed(() => groups.value.reduce((sum, g) => sum + (g
 const overAllocated = computed(() => allocatedPercent.value > 100)
 const winnerPercent = computed(() => Math.max(0, 100 - allocatedPercent.value))
 
-function groupComplete(group: AbSplitGroup): boolean {
-  return group.name.trim().length > 0 && group.contentId !== null && group.subject.trim().length > 0
-    && group.fromName.trim().length > 0 && (group.sizePercent ?? 0) > 0
-    && group.date.length > 0 && group.time.length > 0
-}
-
 const preSendCalc = ref(false)
 
 // Send test — mock: shows a toast instead of dispatching mail.
@@ -140,28 +131,21 @@ function sendTest() {
 }
 
 // ── Validity ──────────────────────────────────────────────────────────────────
-const step1Valid = computed(() =>
-  name.value.trim().length > 0 && fromEmail.value.trim().length > 0 && replyTo.value.trim().length > 0
-  && audienceCount.value > 0,
-)
-const step2Valid = computed(() =>
-  winningCriteria.value !== null && groups.value.length >= 2 && groups.value.every(groupComplete) && !overAllocated.value,
-)
-const stepValid = computed(() => (step.value === 1 ? step1Valid.value : step2Valid.value))
-const stepHint = computed(() => {
-  if (step.value === 1) return 'Add the campaign name, sender emails, and at least one list or segment.'
-  if (winningCriteria.value === null) return 'Choose a winning criteria to continue.'
-  if (overAllocated.value) return 'Split group sizes cannot exceed 100%.'
-  return 'Every split-group field is required, with two or more groups.'
-})
+// One list of what is missing, for the steps and both final buttons (src/marketing/campaignRules.ts).
+// A function, not only a computed: a date can pass while the page is open.
+const findGaps = (action: 'send_now' | 'scheduled') =>
+  abCampaignGaps({ ...buildInput(action), splitGroups: groups.value.map(g => ({ ...g, contentId: contentOf(g) })) }, reach.value, new Date())
+const sendGaps = computed(() => findGaps('send_now'))
+const scheduleGaps = computed(() => findGaps('scheduled'))
+const stepValid = computed(() => !scheduleGaps.value.some(g => g.step === step.value))
+const stepHint = computed(() => (step.value === totalSteps ? scheduleGaps.value[0] : scheduleGaps.value.find(g => g.step === step.value))?.message)
+const groupDateErrors = (group: AbSplitGroup) =>
+  (group.date && isPastSend(group.date, group.time, new Date()) ? ['Pick a date and time that haven’t passed yet'] : [])
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function buildInput(finalizeMethod: 'send_now' | 'scheduled' | null = null): CampaignDraftInput {
-  const parts: string[] = []
-  if (audienceListIds.value.length) parts.push(`${audienceListIds.value.length} list${audienceListIds.value.length > 1 ? 's' : ''}`)
-  if (audienceSegmentIds.value.length) parts.push(`${audienceSegmentIds.value.length} segment${audienceSegmentIds.value.length > 1 ? 's' : ''}`)
   const first = groups.value[0]
-  const earliestDate = groups.value.map(g => g.date).filter(Boolean).sort()[0] ?? null
+  const earliest = firstToSend(groups.value)
 
   return {
     kind: 'ab_email',
@@ -169,7 +153,7 @@ function buildInput(finalizeMethod: 'send_now' | 'scheduled' | null = null): Cam
     subject: first?.subject ?? '',
     preheader: first?.preheader ?? '',
     tag: tag.value ?? '',
-    audienceSummary: parts.length ? parts.join(' · ') : '',
+    ...describe(),
     audienceListIds: [...audienceListIds.value],
     audienceSegmentIds: [...audienceSegmentIds.value],
     audienceTableIds: [],
@@ -189,8 +173,8 @@ function buildInput(finalizeMethod: 'send_now' | 'scheduled' | null = null): Cam
     spamCheckResult: null,
     scheduleType: finalizeMethod === 'send_now' ? 'now' : 'scheduled',
     scheduleMethod: finalizeMethod === 'send_now' ? 'send_now' : 'tzo',
-    scheduleDate: earliestDate,
-    scheduleTime: first?.time ?? null,
+    scheduleDate: earliest?.date ?? null,
+    scheduleTime: earliest?.time ?? null,
     timezone: 'America/New_York',
     optimizations: { sto: false, tzo: false, cto: false, preSend: preSendCalc.value },
     winningCriteria: winningCriteria.value ?? undefined,
@@ -212,29 +196,42 @@ const {
 } = useDirtyLeaveGuard(isDirty, {
   title: 'Leave A/B campaign wizard?',
   message: 'You have unsaved changes. Leaving now will discard them.',
+  beforeUnload: true,
 })
 
-function saveProgress(finalize: 'send_now' | 'scheduled' | null = null) {
-  if (!step1Valid.value) return
+/** False when the campaign has started sending meanwhile: it stays as it went out, and its report opens. */
+function saveProgress(finalize: 'send_now' | 'scheduled' | null = null): boolean {
+  if (finalize === null && !isDirty.value) return true
   const input = buildInput(finalize)
-  if (draftId.value == null) {
+  // Also when another tab deleted it meanwhile.
+  if (draftId.value == null || !store.getCampaign(draftId.value)) {
     draftId.value = store.createCampaign(input, finalize !== null)
-  } else {
-    store.updateCampaignDraft(draftId.value, input, finalize !== null)
+  } else if (!store.updateCampaignDraft(draftId.value, input, finalize !== null)) {
+    allowNextLeave()
+    toast.error('Your changes weren’t saved.', { title: 'This campaign has already started sending' })
+    void router.replace({ name: 'CampaignReport', params: { accountId: accountId.value, id: String(draftId.value) } })
+    return false
   }
   captureFormSnapshot()
   draftSavedChip.value = true
+  return true
 }
 
 const { step, maxStep, goTo: goToStep, prev: prevStep, unlockAll } = useWizardSteps(totalSteps, {
   canAdvance: () => stepValid.value,
-  onNavigate: () => saveProgress(),
+  onNavigate: () => {
+    if (!saveProgress()) return
+    // The address names the draft, so a refresh comes back to it.
+    if (draftId.value != null && Number(route.query.id) !== draftId.value) {
+      void router.replace({ query: { ...route.query, id: String(draftId.value) } })
+    }
+  },
 })
 
 function saveDraft() {
-  saveProgress(null)
+  if (!saveProgress(null)) return
   allowNextLeave()
-  toast.success('Draft saved')
+  if (draftSavedChip.value) toast.success(wasScheduled.value ? 'Draft saved. It won’t send until you schedule it again.' : 'Draft saved')
   router.push(campaignsRoute.value)
 }
 
@@ -246,34 +243,50 @@ const confirmOpen = computed({
 })
 const confirmTitle = computed(() => (confirmAction.value === 'send_now' ? 'Send A/B campaign now' : 'Schedule A/B campaign'))
 const confirmMessage = computed(() => {
-  const audience = audienceContactTotal.value.toLocaleString()
+  const audience = reachText(reach.value)
   return confirmAction.value === 'send_now'
-    ? `"${name.value}" will start sending its ${groups.value.length} split groups to ${audience} contacts immediately.`
-    : `"${name.value}" will send each split group at its selected date and time to ${audience} contacts.`
+    ? `"${name.value}" will start sending its ${groups.value.length} split groups to ${audience} immediately.`
+    : `"${name.value}" will send each split group at its selected date and time to ${audience}.`
 })
 const confirmConsequences = computed(() => [
   `${allocatedPercent.value}% of the audience is allocated across ${groups.value.length} groups`,
   `The remaining ${winnerPercent.value}% receives the winning variant`,
 ])
 
+/** True, and says why, when something is missing now. */
+function refuseIncomplete(action: 'send_now' | 'scheduled'): boolean {
+  const missing = findGaps(action)[0]
+  if (missing) toast.error(missing.message, { title: 'This campaign can’t go out yet' })
+  return !!missing
+}
 function requestFinalize(action: 'send_now' | 'scheduled') {
-  if (!step2Valid.value) return
-  confirmAction.value = action
+  if (!refuseIncomplete(action)) confirmAction.value = action
 }
 function finalizeCampaign() {
   const action = confirmAction.value
-  if (!action) return
-  saveProgress(action)
+  if (!action || refuseIncomplete(action)) return
+  if (!saveProgress(action)) return
   allowNextLeave()
   toast.success(action === 'send_now' ? 'A/B campaign is sending' : 'A/B campaign scheduled')
   router.push(campaignsRoute.value)
 }
 
 // ── Edit hydration ────────────────────────────────────────────────────────────
+const wasScheduled = ref(false)
+/** Its time came while this page was open. */
+const hasStarted = computed(() => draftId.value !== null && !isEditable(store.getCampaign(draftId.value)?.status ?? 'Draft'))
+
 function hydrateFrom(campaign: Campaign) {
   draftId.value = campaign.id
+  wasScheduled.value = isWaiting(campaign.status)
   const c = campaign.config
-  if (!c) { name.value = campaign.name; return }
+  if (!c) {
+    name.value = campaign.name
+    const audience = sourceIdsNamed(campaign.listName)
+    audienceListIds.value = audience.listIds
+    audienceSegmentIds.value = audience.segmentIds
+    return
+  }
   name.value = c.name
   fromEmail.value = c.senderEmail
   replyTo.value = c.replyTo
@@ -306,6 +319,10 @@ onMounted(() => {
       void router.replace({ name: 'CreateEmailCampaign', params: { accountId: accountId.value }, query: route.query })
       return
     }
+    if (!isEditable(existing.status)) {
+      void router.replace({ name: 'CampaignReport', params: { accountId: accountId.value, id: String(existing.id) } })
+      return
+    }
     hydrateFrom(existing)
     editingExisting.value = true
     unlockAll()
@@ -332,11 +349,18 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
     @back="prevStep"
   >
     <template #actions>
-      <v-chip v-if="draftSavedChip" size="small" variant="tonal" color="success" class="font-weight-medium">Draft saved</v-chip>
+      <v-chip v-if="draftSavedChip && !isDirty" size="small" variant="tonal" color="success" class="font-weight-medium">Draft saved</v-chip>
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="saveDraft">Save &amp; exit</v-btn>
     </template>
 
     <div class="d-flex flex-column ga-6">
+        <MpAlert v-if="hasStarted && !draftSavedChip" tone="warning">
+          This campaign has started sending, so your changes can’t be saved.
+        </MpAlert>
+        <MpAlert v-else-if="wasScheduled && !draftSavedChip" tone="info" live="off">
+          This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.
+        </MpAlert>
+
         <!-- Step 1: Campaign information + Contacts -->
         <MpWizardStepCard v-if="step === 1" title="Campaign information" description="Name the test and set the sender emails shared by every split group.">
           <MpFormGrid :cols="2">
@@ -350,10 +374,8 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
             />
             <v-text-field v-model="fromEmail" label="From email *" type="email" />
             <v-text-field v-model="replyTo" label="Reply to *" type="email" />
-          </MpFormGrid>
 
-          <MpFormSection title="Contacts" description="Choose who receives this campaign — at least one list or segment." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Contacts" description="Choose who receives this campaign — at least one list or segment." />
             <v-select v-model="brand" class="mp-form-grid__full" label="Brand" :items="BRAND_OPTIONS" />
             <v-select v-model="audienceListIds" :items="listItems" :label="`Select lists (${audienceListIds.length})`" multiple chips closable-chips />
             <v-select v-model="audienceSegmentIds" :items="segmentItems" :label="`Select segments (${audienceSegmentIds.length})`" multiple chips closable-chips />
@@ -361,23 +383,19 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
               Select at least one list or segment.
             </v-alert>
             <v-alert v-else-if="zeroContactAudience" type="warning" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2">
-              The selected sources have 0 contacts. The campaign cannot send until the audience includes at least 1 contact.
+              Nobody would receive this campaign: the selected sources have 0 contacts, or are suppressed below.
             </v-alert>
             <v-alert v-else type="success" variant="tonal" density="compact" rounded="lg" class="mp-form-grid__full text-body-2" icon="user-check">
-              {{ audienceContactTotal.toLocaleString() }} contacts across {{ audienceCount }} source{{ audienceCount > 1 ? 's' : '' }}.
+              {{ sentence(reachText(reach)) }} across {{ reach.sources }} source{{ reach.sources === 1 ? '' : 's' }}.
             </v-alert>
-          </MpFormGrid>
 
-          <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive any split group." />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Suppress contacts" description="Contacts in these sources will not receive any split group." />
             <v-select v-model="suppressListIds" :items="listItems" :label="`Suppress lists (${suppressListIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressSecureListIds" :items="secureListItems" :label="`Suppress secure lists (${suppressSecureListIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressSegmentIds" :items="segmentItems" :label="`Suppress segments (${suppressSegmentIds.length})`" multiple chips closable-chips />
             <v-select v-model="suppressJourneyIds" :items="journeyItems" :label="`Suppress journeys (${suppressJourneyIds.length})`" multiple chips closable-chips />
-          </MpFormGrid>
 
-          <MpFormSection title="Delivery details" />
-          <MpFormGrid :cols="2">
+            <MpFormSection title="Delivery details" />
             <v-combobox v-model="tag" label="Campaign tags" :items="tagOptions" clearable />
             <v-select v-model="language" label="Language" :items="LANGUAGES" />
             <v-text-field v-model="address" class="mp-form-grid__full" label="Address" />
@@ -422,14 +440,20 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
               <v-card v-for="(group, index) in groups" :key="group.id" variant="flat" border rounded="lg" class="pa-5">
                 <div class="d-flex align-center mb-4">
                   <v-chip size="small" variant="tonal" color="primary" class="font-weight-bold">{{ group.name }}</v-chip>
-                  <v-chip v-if="groupComplete(group)" size="small" variant="tonal" color="success" prepend-icon="check" class="ml-2">Complete</v-chip>
+                  <v-chip v-if="splitGroupComplete({ ...group, contentId: contentOf(group) })" size="small" variant="tonal" color="success" prepend-icon="check" class="ml-2">Complete</v-chip>
                   <v-spacer />
                   <v-btn icon="copy" size="small" variant="text" :disabled="groups.length >= MAX_GROUPS" :aria-label="`Duplicate ${group.name}`" @click="duplicateGroup(index)" />
                   <v-btn icon="trash-2" size="small" variant="text" :disabled="groups.length <= 2" :aria-label="`Delete ${group.name}`" @click="removeGroup(index)" />
                 </div>
                 <MpFormGrid :cols="2">
                   <v-text-field v-model="group.name" label="Name *" />
-                  <v-autocomplete v-model="group.contentId" :items="contentOptions" label="Content name *" />
+                  <v-autocomplete
+                    :model-value="contentOf(group)"
+                    :items="contentOptions"
+                    label="Content name *"
+                    :error-messages="group.contentId !== null && contentOf(group) === null ? 'The content chosen before is no longer available. Choose another.' : []"
+                    @update:model-value="group.contentId = $event"
+                  />
                   <v-text-field v-model="group.subject" label="Subject *" />
                   <v-text-field v-model="group.preheader" label="Pre-header" />
                   <v-text-field v-model="group.fromName" label="From name *" />
@@ -441,7 +465,7 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
                     max="100"
                     suffix="%"
                   />
-                  <v-text-field v-model="group.date" label="Select date *" type="date" />
+                  <v-text-field v-model="group.date" label="Select date *" type="date" :error-messages="groupDateErrors(group)" />
                   <v-text-field v-model="group.time" label="Select time *" type="time" />
                 </MpFormGrid>
               </v-card>
@@ -470,15 +494,16 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
               <div class="mp-form-grid__full">
                 <v-btn variant="outlined" class="text-none" prepend-icon="send" :disabled="!canSendTest" @click="sendTest">Send test</v-btn>
               </div>
-            </MpFormGrid>
 
-            <MpFormSection title="Pre-send calculation" />
-            <v-switch
-              v-model="preSendCalc"
-              label="Pre-send calculation"
-              hint="Starts calculating the audience 3 hours ahead of the send time so large campaigns are not delayed."
-              persistent-hint
-            />
+              <MpFormSection title="Pre-send calculation" />
+              <v-switch
+                v-model="preSendCalc"
+                class="mp-form-grid__full"
+                label="Pre-send calculation"
+                hint="Starts calculating the audience 3 hours ahead of the send time so large campaigns are not delayed."
+                persistent-hint
+              />
+            </MpFormGrid>
           </MpWizardStepCard>
         </template>
     </div>
@@ -489,8 +514,8 @@ const pageTitle = computed(() => (editingExisting.value ? 'Edit A/B email campai
       </v-btn>
       <template v-else>
         <v-btn variant="outlined" class="text-none" @click="saveDraft">Save draft</v-btn>
-        <v-btn variant="outlined" class="text-none" :disabled="!step2Valid" @click="requestFinalize('send_now')">Send now</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="calendar-clock" :disabled="!step2Valid" @click="requestFinalize('scheduled')">
+        <v-btn variant="outlined" class="text-none" :disabled="sendGaps.length > 0" @click="requestFinalize('send_now')">Send now</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="calendar-clock" :disabled="scheduleGaps.length > 0" @click="requestFinalize('scheduled')">
           Schedule campaign
         </v-btn>
       </template>

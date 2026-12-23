@@ -3,12 +3,14 @@ import { computed, useId } from 'vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import { useMaropayStore } from '@/stores/useMaropay'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import { formatMoney, money } from '@/maropay/money'
 import { providerLabel } from '@/maropay/providers'
 import { joinList } from '@/maropay/readiness'
 import { payButtonText, storefrontOffer } from '@/maropay/storefront'
+import { shownExpress, shownMethods } from '@/storefront/checkoutSettings'
 import StorefrontPaymentPreview from '@/views/Storefront/StorefrontPaymentPreview.vue'
 
 // "What shoppers see": the payment part of this store's checkout, live as the
@@ -32,12 +34,24 @@ const props = withDefaults(defineProps<{
 
 const maropay = useMaropayStore()
 const themes = useStoreThemesStore()
+const checkoutSettings = useCheckoutSettingsStore()
 const idPrefix = `sf-pv-${useId()}`
 
 /** The sample order the checkout options use for the pay button's words. */
 const sample = computed(() => money(4999, maropay.account?.currency ?? 'USD'))
-const offer = computed(() => storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, cardsVia: props.cardsVia }))
-const themeVars = computed(() => storefrontThemeVars(themes.themeForChannel(props.channelId)?.styles))
+/** What the store's checkout shows of it: the checkout builder says which methods and express buttons, and in what order. */
+const offer = computed(() => {
+  const settings = checkoutSettings.published(props.channelId)
+  const all = storefrontOffer(maropay.state, props.channelId, sample.value, { asIfLive: true, cardsVia: props.cardsVia, order: settings.payment.order })
+  const methods = shownMethods(all.methods, settings.payment)
+  return {
+    ...all,
+    methods,
+    express: shownExpress(all.express, settings),
+    defaultMethodId: methods.some((m) => m.id === all.defaultMethodId) ? all.defaultMethodId : methods[0]?.id ?? null,
+  }
+})
+const themeVars = computed(() => storefrontThemeVars(themes.publishedThemeFor(props.channelId)?.styles))
 const pending = computed(() => maropay.methodsForStore(props.channelId).filter((m) => m.status === 'pending_approval').map((m) => m.label))
 const otherProviders = computed(() => offer.value.providers.some((p) => p.id !== 'maropay'))
 

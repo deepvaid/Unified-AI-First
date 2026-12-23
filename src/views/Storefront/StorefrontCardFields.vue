@@ -71,7 +71,7 @@ function id(key: string): string {
       <span v-if="errorFor('cvc')" :id="id('cvc-err')" class="sf-field__error">{{ errorFor('cvc') }}</span>
     </div>
     <details v-if="testCards" class="sf-co__testcards sf-co__full">
-      <summary>{{ demo ? 'Sample cards' : 'Test cards for this prototype' }}</summary>
+      <summary>{{ demo ? 'Sample cards' : 'Test cards' }}</summary>
       <ul>
         <li v-for="test in TEST_CARDS" :key="test.number">
           <button type="button" @click="useTestCard(test.number)"><code>{{ test.number }}</code></button>

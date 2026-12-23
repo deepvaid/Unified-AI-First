@@ -44,7 +44,7 @@ function setStatus(status: 'active' | 'inactive'): void {
     toast.error(result.error.message)
     return
   }
-  if (connecting) toast.success(`Connected to ${name.value}. In production this opens ${name.value}’s sign-in.`)
+  if (connecting) toast.success(`Connected to ${name.value}.`)
   else toast.success(status === 'active' ? `${name.value} is on at checkout.` : `${name.value} is off at checkout.`)
 }
 </script>
@@ -62,7 +62,6 @@ function setStatus(status: 'active' | 'inactive'): void {
         />
         <div v-if="!connected" class="mp-form-grid__full d-flex flex-wrap align-center ga-3">
           <v-btn variant="outlined" class="text-none" prepend-icon="plug" :disabled="!canManage" @click="setStatus('active')">Connect {{ name }}</v-btn>
-          <span class="provider-drawer__hint">In production this opens {{ name }}’s sign-in.</span>
         </div>
       </MpFormGrid>
 

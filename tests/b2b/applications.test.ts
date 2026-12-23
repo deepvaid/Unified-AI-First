@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   APPLICATION_STATUSES, addNote, allowedActions, applicationErrors, applicationsOf, applyProblem, approve, assign, businessName,
-  canReapply, daysWaiting, duplicateHints, isApplicationList, isOpen, isRevoked, reapplyFrom, reject, rejectionForApplicant, reopen, reply,
-  requestInfo, revoke, standingApplication, statusLabel, submit, tradeBuyer, withdraw,
+  canReapply, daysWaiting, duplicateHints, isApplicationList, isOpen, isRevoked, reapplyFrom, reject, reopen,
+  revoke, savedApplication, sharedReason, standingApplication, statusLabel, submit, tradeBuyer, withdraw,
 } from '../../src/b2b/applications.ts'
-import type { ApplicationInput, TradeApplication } from '../../src/b2b/applications.ts'
+import type { ApplicationInput, SavedApplication, TradeApplication } from '../../src/b2b/applications.ts'
 import { DEFAULT_TRADE_SETTINGS, copySettings, isTradeSettings } from '../../src/b2b/settings.ts'
 import type { TradeSettings } from '../../src/b2b/settings.ts'
 
@@ -47,8 +47,8 @@ test('a sent form starts a pending application that keeps the terms version, whe
   assert.equal(app.submittedAt, DAY1)
   assert.equal(app.marketingConsent, true)
   assert.equal('termsAccepted' in app, false)
-  assert.deepEqual(app.timeline, [{ at: DAY1, actor: 'applicant', by: 'Marcus Reed', text: 'Applied for a trade account' }])
-  assert.deepEqual([app.infoRequests, app.internalNotes], [[], []])
+  assert.deepEqual(app.timeline, [{ at: DAY1, actor: 'applicant', by: 'Marcus Reed', text: 'Applied for a business account' }])
+  assert.deepEqual(app.internalNotes, [])
   assert.equal(businessName(app), 'Riverbend Strength')
   assert.equal(isOpen(app), true)
   assert.ok(isApplicationList([app]))
@@ -103,38 +103,31 @@ test('saved settings are read back only when they look like settings', () => {
 
 test('what the merchant and the applicant can do follows the status', () => {
   const pending = applied()
-  const waiting = requestInfo(pending, 'Which state are you registered in?', MERCHANT, DAY2)
   const approved = approve(pending, { group: 'Wholesale' }, MERCHANT, DAY2)
   const rejected = reject(pending, { reason: 'Not a business we supply', shareReason: true }, MERCHANT, DAY2)
   const withdrawn = withdraw(pending, DAY2)
   const revoked = revoke(approved, '', MERCHANT, DAY3)
-  const open = ['approve', 'reject', 'requestInfo', 'assign', 'note']
-  assert.deepEqual([pending, waiting, approved, rejected, withdrawn, revoked].map((app) => allowedActions(app, 'merchant')),
-    [open, ['approve', 'reject', 'assign', 'note'], ['revoke', 'note'], ['reopen', 'note'], ['reopen', 'note'], ['reopen', 'note']])
-  // One question at a time: a second one waits until the first is answered.
-  assert.equal(requestInfo(waiting, 'And your permit number?', MERCHANT, DAY3), waiting)
-  assert.deepEqual([pending, waiting, approved, rejected, withdrawn, revoked].map((app) => allowedActions(app, 'applicant')),
-    [['withdraw'], ['reply', 'withdraw'], [], [], [], []])
-  assert.deepEqual([pending, waiting, approved, rejected, withdrawn, revoked].map(statusLabel), ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn', 'Revoked'])
-  assert.deepEqual([...APPLICATION_STATUSES], ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn'])
+  assert.deepEqual([pending, approved, rejected, withdrawn, revoked].map((app) => allowedActions(app, 'merchant')),
+    [['approve', 'reject', 'assign', 'note'], ['revoke', 'note'], ['reopen', 'note'], ['reopen', 'note'], ['reopen', 'note']])
+  assert.deepEqual([pending, approved, rejected, withdrawn, revoked].map((app) => allowedActions(app, 'applicant')),
+    [['withdraw'], [], [], [], []])
+  assert.deepEqual([pending, approved, rejected, withdrawn, revoked].map(statusLabel), ['Pending', 'Approved', 'Rejected', 'Withdrawn', 'Revoked'])
+  assert.deepEqual([...APPLICATION_STATUSES], ['Pending', 'Approved', 'Rejected', 'Withdrawn'])
 })
 
 test('an open application counts the days it has waited; a decided or withdrawn one does not', () => {
   const pending = applied()
-  const waiting = requestInfo(pending, 'Which state are you registered in?', MERCHANT, DAY2)
   assert.deepEqual(['2026-12-01', '2026-12-02', '2026-12-08', '2026-11-30'].map((today) => daysWaiting(pending, today)), [0, 1, 7, 0])
-  assert.equal(daysWaiting(waiting, '2026-12-04'), 3, 'still waiting while the applicant answers')
   assert.equal(daysWaiting(approve(pending, { group: 'Wholesale' }, MERCHANT, DAY2), '2026-12-08'), null)
   assert.equal(daysWaiting(reject(pending, { reason: 'Not a business we supply', shareReason: false }, MERCHANT, DAY2), '2026-12-08'), null)
   assert.equal(daysWaiting(withdraw(pending, DAY2), '2026-12-08'), null)
 })
 
-test('approving gives the customer group, records who and when, and keeps the note for staff and the message for the buyer', () => {
-  const approved = approve(applied(), { group: ' Wholesale ', note: 'Licence checked.', message: 'Welcome aboard.' }, MERCHANT, DAY2)
+test('approving gives the customer group, records who and when, and keeps the note for staff', () => {
+  const approved = approve(applied(), { group: ' Wholesale ', note: 'Licence checked.' }, MERCHANT, DAY2)
   assert.equal(approved.status, 'Approved')
   assert.equal(approved.customerGroup, 'Wholesale')
   assert.deepEqual(approved.decision, { by: MERCHANT, at: DAY2 })
-  assert.equal(approved.approvalMessage, 'Welcome aboard.')
   assert.deepEqual(approved.internalNotes, [{ text: 'Licence checked.', by: MERCHANT, at: DAY2 }])
   assert.deepEqual(approved.timeline[0], { at: DAY2, actor: 'merchant', by: MERCHANT, text: 'Approved. Customer group: Wholesale' })
   assert.equal(approved.timeline.length, 2)
@@ -147,37 +140,48 @@ test('approving gives the customer group, records who and when, and keeps the no
 test('a rejection needs a reason, and the applicant reads the reason only when it is shared', () => {
   const pending = applied()
   assert.equal(reject(pending, { reason: '  ', shareReason: true }, MERCHANT, DAY2), pending)
-  assert.equal(rejectionForApplicant(pending), null)
+  assert.equal(sharedReason(pending), null)
 
-  const quiet = reject(pending, { reason: 'Could not verify the business', message: 'We can’t offer an account right now.', shareReason: false }, MERCHANT, DAY2)
+  const quiet = reject(pending, { reason: 'Could not verify the business', note: ' The tax ID is not on the register. ', shareReason: false }, MERCHANT, DAY2)
   assert.equal(quiet.status, 'Rejected')
-  assert.deepEqual(quiet.rejection, { reason: 'Could not verify the business', shared: false, message: 'We can’t offer an account right now.' })
-  assert.deepEqual(rejectionForApplicant(quiet), { reason: null, message: 'We can’t offer an account right now.' })
+  assert.deepEqual(quiet.rejection, { reason: 'Could not verify the business', shared: false })
+  assert.equal(sharedReason(quiet), null)
+  // The note joins the application's internal notes, for the team only.
+  assert.deepEqual(quiet.internalNotes, [{ text: 'The tax ID is not on the register.', by: MERCHANT, at: DAY2 }])
+  assert.ok(texts(quiet).every((text) => !text.includes('register')), 'the note stays out of the timeline')
   assert.equal(quiet.timeline[0]!.text, 'Rejected. Reason: Could not verify the business (not shared with the applicant)')
 
   const open = reject(pending, { reason: 'Outside the area we deliver to', shareReason: true }, MERCHANT, DAY2)
-  assert.deepEqual(rejectionForApplicant(open), { reason: 'Outside the area we deliver to', message: null })
+  assert.equal(sharedReason(open), 'Outside the area we deliver to')
+  assert.deepEqual(open.internalNotes, [], 'no note, nothing added')
   assert.equal(open.timeline[0]!.text, 'Rejected. Reason: Outside the area we deliver to')
 })
 
-test('a question waits on the applicant, whose reply sends the application back to the merchant', () => {
-  const pending = applied()
-  assert.equal(requestInfo(pending, ' ', MERCHANT, DAY2), pending)
-  assert.equal(reply(pending, 'Texas', DAY2), pending, 'nothing was asked')
-
-  const asked = requestInfo(pending, 'Which state are you registered in?', MERCHANT, DAY2)
-  assert.equal(asked.status, 'Info requested')
-  assert.deepEqual(asked.infoRequests, [{ question: 'Which state are you registered in?', askedBy: MERCHANT, askedAt: DAY2 }])
-  assert.equal(reply(asked, '  ', DAY3), asked)
-
-  const answered = reply(asked, ' Texas ', DAY3)
-  assert.equal(answered.status, 'Pending')
-  assert.deepEqual(answered.infoRequests, [{ question: 'Which state are you registered in?', askedBy: MERCHANT, askedAt: DAY2, reply: 'Texas', repliedAt: DAY3 }])
-  assert.deepEqual(answered.timeline[0], { at: DAY3, actor: 'applicant', by: 'Marcus Reed', text: 'Replied: Texas' })
-
-  // A second question: the reply answers that one, and the first keeps its answer.
-  const again = reply(requestInfo(answered, 'And your permit number?', MERCHANT, DAY3), 'TX-0142', DAY3)
-  assert.deepEqual(again.infoRequests.map((request) => request.reply), ['Texas', 'TX-0142'])
+test('an application saved while a store could still message the applicant is brought up to date, and nothing else about it changes', () => {
+  const now = approve(applied(), { group: 'Wholesale', note: 'Licence checked.' }, MERCHANT, DAY2)
+  const messages = { infoRequests: [{ question: 'Which state?', askedBy: MERCHANT, askedAt: DAY2, reply: 'Texas', repliedAt: DAY2 }] }
+  const old = (app: TradeApplication, extra: object = {}): SavedApplication => ({
+    ...app, ...messages, ...extra,
+    timeline: [
+      ...app.timeline.slice(0, -1),
+      { at: DAY2, actor: 'applicant', by: 'Marcus Reed', text: 'Replied: Texas' },
+      { at: DAY2, actor: 'merchant', by: MERCHANT, text: 'Asked for more information: Which state?' },
+      { ...app.timeline.at(-1)!, text: 'Applied for a trade account' },
+    ],
+  })
+  // Approved, with a message to the buyer: the group, company, note and history stay.
+  const approved = old(now, { approvalMessage: 'Welcome aboard.' })
+  assert.ok(isApplicationList(JSON.parse(JSON.stringify([approved]))))
+  assert.deepEqual(savedApplication(approved), now)
+  // Waiting on an answer: it waits on the merchant again.
+  const asked = old(applied(), { status: 'Info requested' })
+  assert.ok(isApplicationList([asked]))
+  assert.deepEqual(savedApplication(asked), applied())
+  // Rejected with a message: the reason, and whether it was shared, stay.
+  const rejected = reject(applied(), { reason: 'Incomplete application', shareReason: true }, MERCHANT, DAY2)
+  assert.deepEqual(savedApplication(old(rejected, { rejection: { ...rejected.rejection!, message: 'Sorry.' } })), rejected)
+  // One saved as it is now reads back the same.
+  assert.deepEqual(savedApplication(rejected), rejected)
 })
 
 test('the applicant can withdraw while it is open, and not after a decision', () => {
@@ -195,7 +199,7 @@ test('reopening puts a rejected or withdrawn application back in the queue, with
   assert.equal(reopened.status, 'Pending')
   assert.equal(reopened.rejection, undefined)
   assert.equal(reopened.decision, undefined)
-  assert.deepEqual(texts(reopened), ['Reopened for review', 'Rejected. Reason: Incomplete application', 'Applied for a trade account'])
+  assert.deepEqual(texts(reopened), ['Reopened for review', 'Rejected. Reason: Incomplete application', 'Applied for a business account'])
   assert.equal(reopen(withdraw(applied(), DAY2), MERCHANT, DAY3).status, 'Pending')
   const pending = applied()
   assert.equal(reopen(pending, MERCHANT, DAY2), pending)
@@ -203,7 +207,7 @@ test('reopening puts a rejected or withdrawn application back in the queue, with
   assert.equal(reopen(approved, MERCHANT, DAY3), approved, 'an approved buyer is revoked, not reopened')
 })
 
-test('an application is not reopened while the same email has another in review or a trade account on the store', () => {
+test('an application is not reopened while the same email has another in review or a business account on the store', () => {
   const rejected = reject(applied('ta-1'), { reason: 'Incomplete application', shareReason: true }, MERCHANT, DAY2)
   const inReview = applied('ta-2', {}, STORE, DAY2)
   const approved = approve(inReview, { group: 'Wholesale' }, MERCHANT, DAY3)
@@ -284,17 +288,15 @@ test('one email\'s applications on a store come newest first', () => {
 test('a second open application for the same email and store is refused', () => {
   const pending = applied('ta-1', { applicant: { ...form().applicant, email: 'Marcus.Reed@example.com' } })
   assert.equal(applyProblem([pending], SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This email address already has an application in review.')
-  const waiting = requestInfo(pending, 'Which state?', MERCHANT, DAY2)
-  assert.equal(applyProblem([waiting], SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This email address already has an application in review.')
   // Another email, or the same email on another store, may apply.
   assert.equal(applyProblem([pending], SETTINGS, STORE, 'priya.nair@example.com', '2026-12-05'), null)
   assert.equal(applyProblem([pending], SETTINGS, 'northfold-demo', 'marcus.reed@example.com', '2026-12-05'), null)
 })
 
-test('an approved buyer has nothing to apply for, and a store with trade accounts off takes no applications', () => {
+test('an approved buyer has nothing to apply for, and a store with business accounts off takes no applications', () => {
   const approved = approve(applied(), { group: 'Wholesale' }, MERCHANT, DAY2)
-  assert.equal(applyProblem([approved], SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This email address already has a trade account.')
-  assert.equal(applyProblem([], DEFAULT_TRADE_SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This store isn’t taking trade account applications.')
+  assert.equal(applyProblem([approved], SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This email address already has a business account.')
+  assert.equal(applyProblem([], DEFAULT_TRADE_SETTINGS, STORE, 'marcus.reed@example.com', '2026-12-05'), 'This store isn’t taking business account applications.')
 })
 
 test('the re-apply policy decides when someone turned down may apply again', () => {

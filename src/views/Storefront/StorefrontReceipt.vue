@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { invoiceDate } from '@/b2b/invoices'
+import { invoiceDate, onAccount } from '@/b2b/invoices'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatMoney, moneyParts } from '@/maropay/money'
@@ -53,6 +53,7 @@ const title = computed(() => (paid.value ? 'Payment received' : manual.value ? '
 const lead = computed(() => {
   if (paid.value) return `Thanks, ${firstName.value} — your order is confirmed.`
   if (props.session.invoice) return 'Thanks, ' + firstName.value + '. Your order is confirmed on account.'
+  if (props.session.providerId === 'cod') return `Thanks, ${firstName.value} — your order is confirmed. Pay when it arrives.`
   if (manual.value) return `Thanks, ${firstName.value} — we’ll confirm it once your payment arrives.`
   return `Thanks, ${firstName.value} — your bank is confirming the payment, which takes a few business days. We’ll email ${props.session.customer.email} when it’s through.`
 })
@@ -134,17 +135,19 @@ defineExpose({ focus: () => heading.value?.focus() })
       <div class="sf-receipt__tear" aria-hidden="true" />
 
       <dl class="sf-receipt__facts">
-        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : 'Due ' + invoiceDate(session.invoice.due) }}</dd></div>
+        <div v-if="session.invoice"><dt>Invoice</dt><dd>{{ session.invoice.number }} · {{ session.invoice.receipt ? 'Paid' : session.invoice.voidedOn ? 'Voided' : 'Due ' + invoiceDate(session.invoice.due) }}</dd></div>
         <div><dt>Order</dt><dd>{{ session.order?.orderNumber ?? '—' }}</dd></div>
-        <div><dt>{{ manual ? 'Pay by' : 'Paid with' }}</dt><dd>{{ paidWith }}</dd></div>
+        <div v-if="session.invoice"><dt>Payment</dt><dd>{{ onAccount(session.invoice) }}</dd></div>
+        <div v-else><dt>{{ manual ? 'Pay by' : 'Paid with' }}</dt><dd>{{ paidWith }}</dd></div>
         <div><dt>Date</dt><dd>{{ when }}</dd></div>
-        <div><dt>Reference</dt><dd class="sf-receipt__ref">{{ reference }}</dd></div>
+        <!-- A payment made outside the store goes by its order number, the only reference to give. -->
+        <div v-if="!manual && !session.invoice"><dt>Reference</dt><dd class="sf-receipt__ref">{{ reference }}</dd></div>
       </dl>
 
       <div v-if="manual && instructions" class="sf-receipt__instructions">
         <h2 class="sf-receipt__instructions-title">How to pay</h2>
         <p>{{ instructions }}</p>
-        <p class="sf-muted">Quote {{ reference }} so we can match your payment. We ship once it clears.</p>
+        <p v-if="session.providerId !== 'cod'" class="sf-muted">Quote order {{ session.order?.orderNumber }} so we can match your payment. We ship once it clears.</p>
       </div>
     </article>
 

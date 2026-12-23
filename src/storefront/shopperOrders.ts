@@ -5,6 +5,7 @@
 // one cost. Pure rules: no Vue, no Pinia, no `@/` imports, so
 // `npm run test:storefront` runs them in Node.
 
+import { amountRefunded } from '../commerce/orderRules.ts'
 import { add, money, parseDecimal, subtract, sum } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
 import { describeVariant, optionKey, optionKind, optionValuesOf } from './variants.ts'
@@ -126,6 +127,9 @@ export interface ShopperOrderRecord {
   date: string
   /** What was charged, net of any discount, shipping included. */
   total: string
+  paymentStatus?: string
+  /** What has been given back so far, when something was. */
+  refunded?: string
   shipping: string
   currency: string
   lineItems: { price: string; qty: number; coupon: string | null; discountPct: number }[]
@@ -164,6 +168,8 @@ export interface OrderSums {
   discount: { code: string; pct: number; amount: Money } | null
   shipping: Money
   total: Money
+  /** What has been given back of the total, or null. */
+  refunded: Money | null
   /** Units bought. */
   count: number
 }
@@ -179,12 +185,14 @@ export function orderSums(order: ShopperOrderRecord): OrderSums {
   const shipping = amount(order.shipping)
   const total = amount(order.total)
   const off = subtract(add(items, shipping), total)
+  const refunded = amount(String(amountRefunded({ total: order.total, paymentStatus: order.paymentStatus ?? '', refunded: order.refunded })))
   const coded = order.lineItems.find((li) => li.coupon && li.discountPct)
   return {
     items,
     discount: coded && off.amount > 0 ? { code: coded.coupon!, pct: coded.discountPct, amount: off } : null,
     shipping,
     total,
+    refunded: refunded.amount > 0 ? refunded : null,
     count: order.lineItems.reduce((n, li) => n + li.qty, 0),
   }
 }

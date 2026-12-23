@@ -2,13 +2,16 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type OrderLineItem } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
 import {
-  FULFILLMENT_STEPS, STEP_LABELS, canFulfill, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
+  FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
 import type { FulfillmentStep, Parcel } from '@/commerce/fulfillment'
+import { packedLine } from '@/subscriptions/orders'
 import { lineImage, placeLine, variantLine } from './orderLines'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -36,7 +39,9 @@ const orderRoute = computed(() => ({ name: 'OrderDetail', params: { accountId: a
 
 const number = computed(() => (item.value ? fulfillmentNumber(item.value.id) : ''))
 /** A cancelled or refunded order is not sent, whatever its fulfillment says. */
-const stopped = computed(() => !!order.value && !canFulfill(order.value.status))
+const stopped = computed(() => !!order.value && !canSend(order.value))
+/** "cancelled", or "refunded" once all its money is back, whatever its own status. */
+const stoppedAs = computed(() => (order.value?.status === 'Cancelled' ? 'cancelled' : 'refunded'))
 const step = computed<FulfillmentStep | null>(() => (item.value && !stopped.value ? nextStep(item.value.status) : null))
 
 const STEP_ICONS: Record<FulfillmentStep, string> = { pack: 'package', carrier: 'tag', ship: 'truck', deliver: 'package-check' }
@@ -85,6 +90,7 @@ function takeStep(): void {
     if (store.shipFulfillment(id)) toast.success(`Shipped with ${item.value.parcel?.carrier}. The customer can now follow tracking ${item.value.parcel?.trackingNumber}.`)
   } else if (store.deliverFulfillment(id)) {
     toast.success('Delivered. The order is complete.')
+    void keepFocusOnPage()
   }
 }
 
@@ -164,7 +170,7 @@ async function copyTracking(): Promise<void> {
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="stopped" tone="warning" :title="`This order is ${order.status.toLowerCase()}`">
+    <MpAlert v-if="stopped" tone="warning" :title="`This order is ${stoppedAs}`">
       Nothing more is sent for it. If the parcel has already left, arrange the return with the customer.
     </MpAlert>
 
@@ -180,7 +186,7 @@ async function copyTracking(): Promise<void> {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ item.location }}</dd>
+              <dd>{{ item.savedAs ? store.pickedFrom(order) : item.location }}</dd>
             </div>
             <div>
               <dt>Created</dt>
@@ -222,9 +228,9 @@ async function copyTracking(): Promise<void> {
                     </div>
                   </div>
                 </td>
-                <td class="text-end text-no-wrap fd-num">{{ money(li.price) }}</td>
-                <td class="text-end fd-num">{{ li.qty }}</td>
-                <td class="text-no-wrap">{{ item.location }}</td>
+                <td class="text-end text-no-wrap fd-num">{{ money(packedLine(li).unitPrice) }}</td>
+                <td class="text-end fd-num">{{ packedLine(li).qty }}</td>
+                <td>{{ item.savedAs ? store.pickedFrom(order, li) : item.location }}</td>
                 <td class="text-end text-no-wrap font-weight-medium fd-num">{{ lineAmount(li) }}</td>
               </tr>
             </tbody>
@@ -246,6 +252,14 @@ async function copyTracking(): Promise<void> {
             <div>
               <dt>Shipping charged</dt>
               <dd class="fd-num">{{ money(order.shipping) }}</dd>
+            </div>
+            <div v-if="order.poNumber">
+              <dt>PO number</dt>
+              <dd>{{ order.poNumber }}</dd>
+            </div>
+            <div v-if="order.notes">
+              <dt>Notes</dt>
+              <dd class="text-pre-line">{{ order.notes }}</dd>
             </div>
           </dl>
 
@@ -292,7 +306,7 @@ async function copyTracking(): Promise<void> {
             </div>
             <div class="d-flex align-center justify-space-between ga-3">
               <span class="text-body-2 text-medium-emphasis">Order</span>
-              <MpStatusChip :status="order.status" type="order" size="sm" />
+              <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" />
             </div>
             <v-divider />
             <div class="d-flex align-center justify-space-between ga-3">

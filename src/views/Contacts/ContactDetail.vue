@@ -4,6 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { LOYALTY_TIER_LABELS, useContactsStore } from '@/stores/useContacts'
 import { formatCurrencyCents } from '@/utils/formatCurrency'
 import { useRetailStore } from '@/stores/useRetail'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
+import { orderTotal } from '@/commerce/registerSales'
+import { calendarDay } from '@/utils/displayDate'
+import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { downloadCsv, type CsvColumn } from '@/utils/exportCsv'
@@ -27,9 +32,31 @@ const store = useContactsStore()
 const retail = useRetailStore()
 const toast = useToast()
 
+const commerce = useCommerceStore()
 const contactId = computed(() => Number(route.params.id))
 const contact = computed(() => store.getContactById(contactId.value))
 const detail = computed(() => store.getContactDetail(contactId.value))
+/** The contact's orders on record in Commerce, online and at a register, then their sample history. */
+const contactOrders = computed(() => {
+  const email = contact.value?.email.trim().toLowerCase()
+  const placed = commerce.orders
+    .filter((o) => o.pos?.customerId === contactId.value || (!!email && o.customer.email.toLowerCase() === email))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    .map((o) => ({
+      id: o.orderNumber,
+      orderId: o.id as number | undefined,
+      date: calendarDay(o.date),
+      total: formatMoneyParts(orderTotal(o), o.currency).formatted,
+      items: o.itemCount,
+      status: orderStatusOf(o),
+      paymentStatus: o.paymentStatus,
+      fulfillmentStatus: o.fulfillmentStatus,
+    }))
+  const samples = detail.value?.orders ?? []
+  // The contact's own count has the orders on record in it already.
+  const before = placed.length ? samples.slice(0, Math.max(0, (contact.value?.orders ?? 0) - placed.length)) : samples
+  return [...placed, ...before.map((o) => ({ ...o, orderId: undefined, total: formatCurrencyCents(o.total) }))]
+})
 
 function goToContacts() {
   router.push(`/accounts/${route.params.accountId}/contacts`)
@@ -355,11 +382,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
         <v-card flat border rounded="lg" class="dc-card">
           <MpSectionHeader title="Contact Lists">
             <template #actions>
-              <v-tooltip text="Edit contact lists" location="bottom">
-                <template #activator="{ props: tooltip }">
-                  <v-btn v-bind="tooltip" icon="pencil" variant="text" size="small" density="comfortable" aria-label="Edit contact lists" />
-                </template>
-              </v-tooltip>
+              <RouterLink class="mp-link text-body-2" :to="{ name: 'ContactLists', params: { accountId: route.params.accountId } }">All lists</RouterLink>
             </template>
           </MpSectionHeader>
 
@@ -464,16 +487,10 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 
               <!-- Customer Engagement Section -->
               <v-card flat border rounded="lg" class="dc-card">
-                <MpSectionHeader title="Customer Engagement (Last 7 days)">
-                  <template #actions>
-                    <v-btn variant="text" prepend-icon="list-filter" size="small" @click="toast.info('Filters are not available yet.')">Filters</v-btn>
-                  </template>
-                </MpSectionHeader>
+                <MpSectionHeader title="Customer Engagement (Last 7 days)" />
 
                 <v-tabs v-model="engagementSubTab" density="compact" color="primary" show-arrows class="mb-3">
                   <v-tab value="emails">Emails</v-tab>
-                  <v-tab value="orders">Orders</v-tab>
-                  <v-tab value="sms">SMS</v-tab>
                   <v-tab value="tickets">Tickets</v-tab>
                 </v-tabs>
 
@@ -498,7 +515,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 </div>
 
                 <!-- Tickets engagement — quiet stat strip -->
-                <div v-else-if="engagementSubTab === 'tickets'" class="ce-stats mb-5">
+                <div v-else class="ce-stats mb-5">
                   <div class="ce-stat">
                     <div class="ce-stat__value num">{{ detail.engagement.tickets.total }}</div>
                     <div class="ce-stat__label mp-meta-label">Total</div>
@@ -514,13 +531,6 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                   <div class="ce-stat">
                     <div class="ce-stat__value num">{{ detail.engagement.tickets.onHold }}</div>
                     <div class="ce-stat__label mp-meta-label">On-hold</div>
-                  </div>
-                </div>
-
-                <!-- Orders / SMS engagement -->
-                <div v-else class="mb-5">
-                  <div class="text-body-2 text-medium-emphasis pa-4 text-center">
-                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} is not available yet
                   </div>
                 </div>
 
@@ -579,9 +589,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                       <MpStatusChip v-for="s in c.statuses" :key="s" :status="s" type="campaign" size="sm" />
                     </div>
                   </div>
-                  <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending a campaign is not available yet.')">Re-send Campaign</v-btn>
-                  <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
+                  <div class="text-caption text-medium-emphasis text-no-wrap">{{ c.sentDate }}</div>
                 </v-card>
               </div>
 
@@ -596,9 +604,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                       <MpStatusChip v-for="s in c.statuses" :key="s" :status="s" type="campaign" size="sm" />
                     </div>
                   </div>
-                  <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending is not available yet.')">Re-send</v-btn>
-                  <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
+                  <div class="text-caption text-medium-emphasis text-no-wrap">{{ c.sentDate }}</div>
                 </v-card>
               </div>
 
@@ -642,17 +648,21 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
           <!-- ─── ORDERS TAB ────────────────────────────────────────────── -->
           <v-window-item value="orders">
             <div class="pa-1">
-              <div class="mp-section-title mb-3">All Orders ({{ detail.orders.length }})</div>
-              <v-card v-if="detail.orders.length" flat border rounded="lg">
+              <div class="mp-section-title mb-3">All Orders ({{ contactOrders.length }})</div>
+              <v-card v-if="contactOrders.length" flat border rounded="lg">
                 <v-data-table
                   :headers="visibleOrderHeaders"
-                  :items="detail.orders"
+                  :items="contactOrders"
                   items-per-page="10"
                   density="comfortable"
                   class="bg-transparent"
                 >
+                  <template v-slot:item.id="{ item }">
+                    <RouterLink v-if="item.orderId" class="mp-link" :to="{ name: 'OrderDetail', params: { accountId: route.params.accountId, orderId: item.orderId } }">{{ item.id }}</RouterLink>
+                    <template v-else>{{ item.id }}</template>
+                  </template>
                   <template v-slot:item.total="{ item }">
-                    <span class="font-weight-medium">${{ item.total.toFixed(2) }}</span>
+                    <span class="font-weight-medium">{{ item.total }}</span>
                   </template>
                   <template v-slot:item.status="{ item }">
                     <MpStatusChip :status="item.status" type="order" size="sm" />

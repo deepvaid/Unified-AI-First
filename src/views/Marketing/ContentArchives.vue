@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useContentStore, type ContentItem } from '@/stores/useContent'
 import { useToast } from '@/composables/useToast'
+import { contentDeletionNote } from '@/marketing/campaignRules'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -22,6 +24,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
  * Email Content, which is the only place that links to it.
  */
 const store = useContentStore()
+const campaignsStore = useCampaignsStore()
 const { archivedItems } = storeToRefs(store)
 const route = useRoute()
 const router = useRouter()
@@ -66,6 +69,7 @@ function restore(ids: number[]) {
 
 const confirmDelete = ref(false)
 const pendingDeleteIds = ref<number[]>([])
+const deletionNote = computed(() => contentDeletionNote(campaignsStore.waitingWithContent(pendingDeleteIds.value).map(c => c.name)))
 
 function askDelete(ids: number[]) {
   pendingDeleteIds.value = ids
@@ -191,6 +195,7 @@ function previewContent(item: ContentItem) {
       v-model="confirmDelete"
       :title="pendingDeleteIds.length === 1 ? 'Delete this record?' : `Delete ${pendingDeleteIds.length} records?`"
       message="Deleting removes the record permanently. Leaving it archived keeps it recoverable."
+      :consequences="deletionNote"
       confirm-label="Delete permanently"
       danger
       @confirm="doDelete"

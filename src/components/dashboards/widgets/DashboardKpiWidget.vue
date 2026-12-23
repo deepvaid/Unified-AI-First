@@ -2,6 +2,7 @@
 import { computed, inject, ref, unref, useId } from 'vue'
 import { CHART_PALETTE_OVERRIDE, duotoneCompanion, tintHex, useChartTheme } from '@/plugins/chartPalette'
 import type { DashboardDataSource, DashboardKpiData } from '@/stores/dashboards/types'
+import { isGoodChange } from '@/stores/dashboards/period'
 import { formatFullValue } from '@/utils/formatNumber'
 
 const sparkFillId = useId()
@@ -11,8 +12,11 @@ const props = withDefaults(defineProps<{
   data: DashboardKpiData
   compact?: boolean
   title?: string
+  /** What the figure covers, when it does not follow the dashboard's dates: "Right now", "Last 30 days". */
   subtitle?: string
   comparisonLabel?: string
+  /** Going down is good news. */
+  lowerIsBetter?: boolean
   icon?: string
   aiGenerated?: boolean
   dataSource?: DashboardDataSource
@@ -22,6 +26,7 @@ const props = withDefaults(defineProps<{
   title: '',
   subtitle: '',
   comparisonLabel: '',
+  lowerIsBetter: false,
   icon: '',
   aiGenerated: false,
   dataSource: undefined,
@@ -58,16 +63,25 @@ const sparkCompanion = computed<string | null>(() => (
     : null
 ))
 
-const trendPositive = computed(() => props.data.delta == null || props.data.delta >= 0)
-const trendIcon = computed(() => (trendPositive.value ? 'arrow-up-right' : 'arrow-down-right'))
+// The arrow says which way the figure moved, the colour whether that is good.
+const moved = computed(() => !!props.data.delta)
+const rose = computed(() => (props.data.delta ?? 0) > 0)
+const trendGood = computed(() => isGoodChange(props.data.delta ?? 0, props.lowerIsBetter))
+const trendIcon = computed(() => (rose.value ? 'arrow-up-right' : 'arrow-down-right'))
 
 // Unsigned magnitude — the diagonal arrow carries the direction.
 const deltaText = computed(() => {
   const { delta, deltaLabel, unit } = props.data
-  if (delta == null) return deltaLabel
+  if (delta == null) return props.subtitle && deltaLabel === 'No comparison' ? props.subtitle : deltaLabel
+  if (delta === 0) return deltaLabel
   if (unit === 'percent') return `${Math.abs(delta).toFixed(1)} pp`
-  return deltaLabel.replace(/^[+-]\s*/, '')
+  return deltaLabel.replace(/^[+\u2212-]\s*/, '')
 })
+
+/** What the figure covers takes the change's place when there is none, else the line under it. */
+const secondaryText = computed(() => (
+  [props.data.secondaryStat, deltaText.value === props.subtitle ? '' : props.subtitle].filter(Boolean).join(' · ')
+))
 
 // Demote cents on currency values so the whole-dollar figure reads as the hero.
 // Parse the already-formatted string (respects the source's whole-dollar rounding
@@ -85,6 +99,8 @@ const moneyParts = computed(() => {
  * buckets read as noise at this size.
  */
 function smoothSeries(values: number[]): number[] {
+  // A few points have no noise to take out: averaged, they came out as a flat line.
+  if (values.length < 7) return values
   const window = Math.max(2, Math.round(values.length / 6))
   const averaged = values.map((_, i) => {
     const start = Math.max(0, i - window)
@@ -110,7 +126,9 @@ const sparklineValues = computed(() => {
     const span = max - min || 1
     return smoothed.map((value) => 0.08 + ((value - min) / span) * 0.82)
   }
-  const delta = props.data.delta ?? 12
+  // Nothing measured and no change: no line, rather than one that climbs.
+  const { delta } = props.data
+  if (!delta) return []
   const slope = Math.max(-0.2, Math.min(0.24, delta / 900))
   const base = [0.2, 0.23, 0.31, 0.28, 0.36, 0.34, 0.43, 0.40, 0.51, 0.47, 0.56]
   // The wobble climbs; a falling delta runs it backwards so the curve never contradicts the arrow.
@@ -150,19 +168,6 @@ const rawSpark = computed(() => (
   props.data.sparkline && props.data.sparkline.length >= 2 ? props.data.sparkline : null
 ))
 
-// The sparkline is daily buckets over the current window ending today
-// (useWidgetData bucketDaily .cur), so dates derive from the index.
-const sparkDates = computed(() => {
-  const raw = rawSpark.value
-  if (!raw) return null
-  const today = new Date()
-  return raw.map((_, i) => {
-    const d = new Date(today)
-    d.setDate(d.getDate() - (raw.length - 1 - i))
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  })
-})
-
 const sparkHoverIndex = ref<number | null>(null)
 
 function onSparkMove(event: MouseEvent) {
@@ -194,7 +199,7 @@ const sparkHoverPoint = computed(() => {
     x: ratio * 100,
     topPct: ((38 - v * 30) / 40) * 100,
     value: formatFullValue(raw[index] ?? 0, props.data.unit),
-    date: sparkDates.value?.[index] ?? '',
+    date: props.data.sparklineLabels?.[index] ?? '',
   }
 })
 
@@ -207,11 +212,11 @@ const sparkEndPoint = computed(() => {
   return { topPct: ((38 - v * 30) / 40) * 100 }
 })
 
-// "Prev. 30d $19,030" — the previous-period value reconstructed from the delta.
+// "Prev. 30d $19,030" — the previous period's own value, or worked back from the delta.
 const prevFormatted = computed(() => {
   const { value, delta, unit } = props.data
   if (delta == null) return ''
-  const prev = unit === 'percent' ? value - delta : value / (1 + delta / 100)
+  const prev = props.data.previousValue ?? (unit === 'percent' ? value - delta : value / (1 + delta / 100))
   if (!Number.isFinite(prev)) return ''
   return formatFullValue(prev, unit)
 })
@@ -226,7 +231,7 @@ const prevStatLabel = computed(() => {
   return stripped.charAt(0).toUpperCase() + stripped.slice(1)
 })
 
-// "Peak $1,365" — the highest daily bucket in the window.
+// "Peak $1,365" — the highest point of the line (its `peakLabel` says what a point is).
 const peakFormatted = computed(() => {
   const raw = rawSpark.value
   if (!raw || !raw.length) return ''
@@ -268,15 +273,15 @@ const peakFormatted = computed(() => {
         <div
           v-if="deltaText"
           class="dashboard-kpi-widget__delta"
-          :class="data.delta == null
+          :class="!moved
             ? undefined
-            : trendPositive ? 'dashboard-kpi-widget__delta--positive' : 'dashboard-kpi-widget__delta--negative'"
+            : trendGood ? 'dashboard-kpi-widget__delta--positive' : 'dashboard-kpi-widget__delta--negative'"
           :title="comparisonLabel || undefined"
-          :aria-label="data.delta == null
+          :aria-label="!moved
             ? deltaText
-            : `${trendPositive ? 'Up' : 'Down'} ${deltaText}${comparisonLabel ? ` ${comparisonLabel}` : ''}`"
+            : `${rose ? 'Up' : 'Down'} ${deltaText}${comparisonLabel ? ` ${comparisonLabel}` : ''}`"
         >
-          <v-icon v-if="data.delta != null" size="13">{{ trendIcon }}</v-icon>
+          <v-icon v-if="moved" size="13">{{ trendIcon }}</v-icon>
           {{ deltaText }}
         </div>
       </div>
@@ -329,7 +334,7 @@ const peakFormatted = computed(() => {
       </div>
     </div>
 
-    <div v-if="data.secondaryStat" class="dashboard-kpi-widget__secondary num">{{ data.secondaryStat }}</div>
+    <div v-if="secondaryText" class="dashboard-kpi-widget__secondary num">{{ secondaryText }}</div>
 
     <div v-if="data.location" class="dashboard-kpi-widget__location-chip">
       <v-icon size="11">map-pin</v-icon>
@@ -344,7 +349,7 @@ const peakFormatted = computed(() => {
         <span class="dashboard-kpi-widget__stat-value num">{{ prevFormatted }}</span>
       </span>
       <span v-if="peakFormatted" class="dashboard-kpi-widget__stat dashboard-kpi-widget__stat--end">
-        <span class="dashboard-kpi-widget__stat-label">Peak</span>
+        <span class="dashboard-kpi-widget__stat-label">{{ data.peakLabel ?? 'Peak' }}</span>
         <span class="dashboard-kpi-widget__stat-value num">{{ peakFormatted }}</span>
       </span>
     </footer>

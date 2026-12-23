@@ -1,20 +1,21 @@
-// Trade account applications: what one holds, what the applicant and the merchant
+// Business account applications: what one holds, what the applicant and the merchant
 // can each do with it, and what each action changes. Pure rules: no Vue, no Pinia,
 // no `@/` imports, so `npm run test:b2b` runs them in Node.
 //
 // A business applies on a store's storefront; the merchant approves it with a
-// customer group, rejects it, or asks for more information. Every action returns a
-// changed copy with a line added to its timeline, so the queue and the applicant's
-// status page tell the same story. An action that does not apply returns the
-// application it was given. There are no emails yet: the applicant reads the
-// outcome on the store's account page.
+// customer group or rejects it. Every action returns a changed copy with a line
+// added to its timeline, so the queue and the applicant's status page tell the same
+// story. An action that does not apply returns the application it was given. The
+// store and the applicant talk by email, never here: an email tells the applicant
+// the decision (the prototype sends none), and the store's account page shows it.
 
+import { addressProblems } from '../storefront/addressRules.ts'
 import { placedOn } from '../storefront/shopperOrders.ts'
-import { OPTIONAL_TRADE_FIELDS, TRADE_DOCUMENT_KINDS, documentKindLabel, documentsAsked } from './settings.ts'
+import { OPTIONAL_TRADE_FIELDS, TRADE_DOCUMENT_KINDS, documentsAsked } from './settings.ts'
 import type { OptionalTradeField, TradeDocumentKind, TradeSettings } from './settings.ts'
 
-export type ApplicationStatus = 'Pending' | 'Info requested' | 'Approved' | 'Rejected' | 'Withdrawn'
-export const APPLICATION_STATUSES: readonly ApplicationStatus[] = ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn']
+export type ApplicationStatus = 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn'
+export const APPLICATION_STATUSES: readonly ApplicationStatus[] = ['Pending', 'Approved', 'Rejected', 'Withdrawn']
 
 export type BusinessType = 'sole-trader' | 'company' | 'partnership' | 'other'
 export const BUSINESS_TYPES: readonly { value: BusinessType; label: string }[] = [
@@ -45,15 +46,6 @@ export interface ApplicationEvent {
   /** Their name: the applicant's, or the merchant's who was signed in. */
   by: string
   text: string
-}
-
-/** A question the merchant asked, with the applicant's answer once there is one. */
-export interface InfoRequest {
-  question: string
-  askedBy: string
-  askedAt: string
-  reply?: string
-  repliedAt?: string
 }
 
 /** Staff only: the applicant never sees these. */
@@ -165,25 +157,21 @@ export interface TradeApplication extends Omit<ApplicationInput, 'termsAccepted'
    * from before companies: it started its own.
    */
   companyId?: string
-  /** What the merchant wrote to the buyer on approval. */
-  approvalMessage?: string
-  /** `message` is for the applicant; `reason` reaches them only when `shared`. */
-  rejection?: { reason: string; message?: string; shared: boolean }
+  /** The reason reaches the applicant only when `shared`. */
+  rejection?: { reason: string; shared: boolean }
   /** Trade access taken back from an approved buyer. The status stays Approved, so the story stays readable. */
   revoked?: { by: string; at: string; reason?: string }
-  /** Oldest first. */
-  infoRequests: InfoRequest[]
   /** Oldest first. */
   internalNotes: InternalNote[]
   /** Newest first. */
   timeline: ApplicationEvent[]
 }
 
-export type ApplicationAction = 'approve' | 'reject' | 'requestInfo' | 'assign' | 'note' | 'reopen' | 'revoke' | 'reply' | 'withdraw'
+export type ApplicationAction = 'approve' | 'reject' | 'assign' | 'note' | 'reopen' | 'revoke' | 'withdraw'
 
-/** Still waiting on someone: the merchant's decision, or the applicant's answer. */
+/** Still waiting on the merchant's decision. */
 export function isOpen(app: Pick<TradeApplication, 'status'>): boolean {
-  return app.status === 'Pending' || app.status === 'Info requested'
+  return app.status === 'Pending'
 }
 
 /** An approved buyer whose trade access was taken back. */
@@ -226,17 +214,10 @@ export function businessName(app: Pick<TradeApplication, 'business'>): string {
   return app.business.tradingName.trim() || app.business.legalName.trim()
 }
 
-/**
- * What the application's state lets each side do with it. One question at a time:
- * while the applicant has one to answer, the merchant cannot ask another.
- */
+/** What the application's state lets each side do with it. */
 export function allowedActions(app: Pick<TradeApplication, 'status' | 'revoked'>, actor: ApplicationActor): ApplicationAction[] {
-  if (actor === 'applicant') {
-    if (app.status === 'Pending') return ['withdraw']
-    return app.status === 'Info requested' ? ['reply', 'withdraw'] : []
-  }
-  if (app.status === 'Pending') return ['approve', 'reject', 'requestInfo', 'assign', 'note']
-  if (app.status === 'Info requested') return ['approve', 'reject', 'assign', 'note']
+  if (actor === 'applicant') return app.status === 'Pending' ? ['withdraw'] : []
+  if (app.status === 'Pending') return ['approve', 'reject', 'assign', 'note']
   if (app.status === 'Approved' && !app.revoked) return ['revoke', 'note']
   return ['reopen', 'note']
 }
@@ -262,7 +243,7 @@ function oneOfEachKind(documents: readonly ApplicationDocument[]): ApplicationDo
 // ── Applying ─────────────────────────────────────────────────────────────────
 
 export type ApplicationField =
-  | 'email' | 'firstName' | 'lastName' | 'legalName' | 'businessType' | 'addressLine1' | 'city' | 'postalCode' | 'country' | 'terms'
+  | 'email' | 'firstName' | 'lastName' | 'legalName' | 'businessType' | 'addressLine1' | 'city' | 'region' | 'postalCode' | 'country' | 'terms'
   | OptionalTradeField
   | TradeDocumentKind
 
@@ -286,9 +267,9 @@ export function applicationErrors(
   if (!input.applicant.lastName.trim()) errors.lastName = 'Enter your last name.'
   if (!input.business.legalName.trim()) errors.legalName = 'Enter the business’s legal name.'
   if (!BUSINESS_TYPES.some((type) => type.value === input.business.type)) errors.businessType = 'Choose the type of business.'
-  if (!input.address.line1.trim()) errors.addressLine1 = 'Enter the business address.'
-  if (!input.address.city.trim()) errors.city = 'Enter the city.'
-  if (!input.address.postalCode.trim()) errors.postalCode = 'Enter the ZIP or postal code.'
+  const { line1, ...place } = addressProblems(input.address)
+  if (line1) errors.addressLine1 = line1
+  Object.assign(errors, place)
   if (!input.address.country.trim()) errors.country = 'Choose the country.'
   const optional: Record<OptionalTradeField, string> = {
     phone: input.applicant.phone, tradingName: input.business.tradingName, industry: input.business.industry,
@@ -332,9 +313,8 @@ export function submit(input: ApplicationInput, start: { id: string; number?: nu
     termsAcceptedAt: start.now,
     status: 'Pending',
     submittedAt: start.now,
-    infoRequests: [],
     internalNotes: [],
-    timeline: [{ at: start.now, actor: 'applicant', by: `${applicant.firstName} ${applicant.lastName}`.trim(), text: 'Applied for a trade account' }],
+    timeline: [{ at: start.now, actor: 'applicant', by: `${applicant.firstName} ${applicant.lastName}`.trim(), text: 'Applied for a business account' }],
   }
 }
 
@@ -349,7 +329,6 @@ export function ownCompanyId(app: Pick<TradeApplication, 'id'>): string {
 export interface ApprovalDecision {
   group: string
   note?: string
-  message?: string
   /** An existing company the applicant joins as another buyer. Absent: the approval starts a company of its own. */
   company?: { id: string; name: string }
 }
@@ -362,42 +341,32 @@ export function approve(app: TradeApplication, decision: ApprovalDecision, by: s
   const group = decision.group.trim()
   if (!can(app, 'merchant', 'approve') || !group) return app
   const note = decision.note?.trim()
-  const message = decision.message?.trim()
   return withEvent(app, {
     status: 'Approved',
     customerGroup: group,
     companyId: decision.company?.id ?? ownCompanyId(app),
     decision: { by, at: now },
-    ...(message ? { approvalMessage: message } : {}),
     ...(note ? { internalNotes: [...app.internalNotes, { text: note, by, at: now }] } : {}),
   }, { at: now, actor: 'merchant', by, text: decision.company ? `Approved as a buyer of ${decision.company.name}. Customer group: ${group}` : `Approved. Customer group: ${group}` })
 }
 
 /** Rejects it. The reason is for the record; the applicant reads it only when `shareReason`. */
-export function reject(app: TradeApplication, decision: { reason: string; message?: string; shareReason: boolean }, by: string, now: string): TradeApplication {
+export function reject(app: TradeApplication, decision: { reason: string; note?: string; shareReason: boolean }, by: string, now: string): TradeApplication {
   const reason = decision.reason.trim()
   if (!can(app, 'merchant', 'reject') || !reason) return app
-  const message = decision.message?.trim()
+  const note = decision.note?.trim()
   return withEvent(app, {
     status: 'Rejected',
     decision: { by, at: now },
-    rejection: { reason, shared: decision.shareReason, ...(message ? { message } : {}) },
+    rejection: { reason, shared: decision.shareReason },
+    ...(note ? { internalNotes: [...app.internalNotes, { text: note, by, at: now }] } : {}),
   }, { at: now, actor: 'merchant', by, text: `Rejected. Reason: ${reason}${decision.shareReason ? '' : ' (not shared with the applicant)'}` })
-}
-
-/** Asks the applicant a question; the application waits on their answer. */
-export function requestInfo(app: TradeApplication, question: string, by: string, now: string): TradeApplication {
-  const asked = question.trim()
-  if (!can(app, 'merchant', 'requestInfo') || !asked) return app
-  return withEvent(app, { status: 'Info requested', infoRequests: [...app.infoRequests, { question: asked, askedBy: by, askedAt: now }] }, {
-    at: now, actor: 'merchant', by, text: `Asked for more information: ${asked}`,
-  })
 }
 
 /** Puts a rejected or withdrawn application, or a revoked approval, back in the queue. What was decided stays in the timeline. */
 export function reopen(app: TradeApplication, by: string, now: string): TradeApplication {
   if (!can(app, 'merchant', 'reopen')) return app
-  const { decision: _d, rejection: _r, revoked: _v, customerGroup: _g, approvalMessage: _m, companyId: _c, ...rest } = app
+  const { decision: _d, rejection: _r, revoked: _v, customerGroup: _g, companyId: _c, ...rest } = app
   return withEvent(rest, { status: 'Pending' }, { at: now, actor: 'merchant', by, text: 'Reopened for review' })
 }
 
@@ -427,34 +396,14 @@ export function addNote(app: TradeApplication, text: string, by: string, now: st
 
 // ── The applicant's actions ──────────────────────────────────────────────────
 
-/**
- * Answers the merchant's latest question; the application goes back to the merchant.
- * The answer can be words, documents or both: a document takes the place of the
- * one of its kind sent before (the wrong certificate, say).
- */
-export function reply(app: TradeApplication, text: string, now: string, documents: readonly ApplicationDocument[] = []): TradeApplication {
-  const sent = oneOfEachKind(documents.filter((document) => !documentProblem(document)))
-  const sentText = sent.map((document) => `Sent a new ${documentKindLabel(document.kind).toLowerCase()}: ${document.name}`).join('. ')
-  const answer = text.trim() || sentText
-  const at = app.infoRequests.map((request) => request.reply === undefined).lastIndexOf(true)
-  if (!can(app, 'applicant', 'reply') || !answer || at < 0) return app
-  const infoRequests = app.infoRequests.map((request, i) => (i === at ? { ...request, reply: answer, repliedAt: now } : request))
-  return withEvent(app, {
-    status: 'Pending',
-    infoRequests,
-    ...(sent.length ? { documents: oneOfEachKind([...(app.documents ?? []), ...sent]) } : {}),
-  }, { at: now, actor: 'applicant', by: applicantName(app), text: [sentText, text.trim() ? `Replied: ${answer}` : ''].filter(Boolean).join('. ') })
-}
-
 export function withdraw(app: TradeApplication, now: string): TradeApplication {
   if (!can(app, 'applicant', 'withdraw')) return app
   return withEvent(app, { status: 'Withdrawn' }, { at: now, actor: 'applicant', by: applicantName(app), text: 'Withdrew the application' })
 }
 
-/** What the applicant may read of a rejection: the merchant's message, and the reason only when it was shared. Null unless rejected. */
-export function rejectionForApplicant(app: Pick<TradeApplication, 'status' | 'rejection'>): { reason: string | null; message: string | null } | null {
-  if (app.status !== 'Rejected' || !app.rejection) return null
-  return { reason: app.rejection.shared ? app.rejection.reason : null, message: app.rejection.message ?? null }
+/** The reason for a rejection, when the merchant shared it with the applicant. Null otherwise. */
+export function sharedReason(app: Pick<TradeApplication, 'status' | 'rejection'>): string | null {
+  return app.status === 'Rejected' && app.rejection?.shared ? app.rejection.reason : null
 }
 
 // ── Who is a trade buyer, and who may apply ──────────────────────────────────
@@ -472,8 +421,8 @@ export function applicationsOf(apps: readonly TradeApplication[], channelId: str
 
 /**
  * Another of the same email's applications on the store that still stands: one in
- * review, or a trade account. While there is one, `app` is not reopened: one open
- * application or trade account per email and store, as for applying.
+ * review, or a business account. While there is one, `app` is not reopened: one open
+ * application or business account per email and store, as for applying.
  */
 export function standingApplication(app: TradeApplication, apps: readonly TradeApplication[]): TradeApplication | undefined {
   return applicationsOf(apps, app.channelId, app.applicant.email)
@@ -511,10 +460,10 @@ export function canReapply(app: Pick<TradeApplication, 'status' | 'decision' | '
 export function applyProblem(
   apps: readonly TradeApplication[], settings: Pick<TradeSettings, 'enabled' | 'reapply'>, channelId: string, email: string, today: string,
 ): string | null {
-  if (!settings.enabled) return 'This store isn’t taking trade account applications.'
+  if (!settings.enabled) return 'This store isn’t taking business account applications.'
   const own = applicationsOf(apps, channelId, email)
   if (own.some(isOpen)) return 'This email address already has an application in review.'
-  if (own.some((app) => app.status === 'Approved' && !app.revoked)) return 'This email address already has a trade account.'
+  if (own.some((app) => app.status === 'Approved' && !app.revoked)) return 'This email address already has a business account.'
   const last = own[0]
   if (!last || canReapply(last, settings, today)) return null
   const from = reapplyFrom(last, settings)
@@ -559,14 +508,42 @@ export function duplicateHints(app: TradeApplication, others: readonly TradeAppl
 
 // ── Saved data ───────────────────────────────────────────────────────────────
 
-/** Saved applications are only read back when they still look like applications. */
-export function isApplicationList(value: unknown): value is TradeApplication[] {
-  return Array.isArray(value) && value.every((app: Partial<TradeApplication> | null) =>
+/**
+ * An application as this browser may have saved it. Until 22 December 2026 a store
+ * could ask the applicant a question and write to them with its decision.
+ */
+export type SavedApplication = Omit<TradeApplication, 'status' | 'rejection'> & {
+  status: ApplicationStatus | 'Info requested'
+  rejection?: { reason: string; shared: boolean; message?: string }
+  infoRequests?: unknown
+  approvalMessage?: string
+}
+const SAVED_STATUSES: readonly SavedApplication['status'][] = [...APPLICATION_STATUSES, 'Info requested']
+
+/** Saved applications are only read back when they still look like applications (savedApplication then brings each up to date). */
+export function isApplicationList(value: unknown): value is SavedApplication[] {
+  return Array.isArray(value) && value.every((app: Partial<SavedApplication> | null) =>
     !!app && typeof app.id === 'string' && typeof app.channelId === 'string' && typeof app.applicant?.email === 'string'
     && typeof app.business?.legalName === 'string' && typeof app.address?.line1 === 'string'
-    && typeof app.status === 'string' && APPLICATION_STATUSES.includes(app.status) && typeof app.submittedAt === 'string'
-    && Array.isArray(app.infoRequests) && Array.isArray(app.internalNotes) && Array.isArray(app.timeline)
+    && typeof app.status === 'string' && SAVED_STATUSES.includes(app.status) && typeof app.submittedAt === 'string'
+    && Array.isArray(app.internalNotes) && Array.isArray(app.timeline)
     && (app.documents === undefined || (Array.isArray(app.documents) && app.documents.every((document: Partial<ApplicationDocument> | null) =>
       !!document && typeof document.id === 'string' && typeof document.name === 'string' && typeof document.size === 'number'
       && TRADE_DOCUMENT_KINDS.some((entry) => entry.value === document.kind)))))
+}
+
+/**
+ * A saved application as the store keeps one now: what was said between the store and
+ * the applicant is dropped, and one that waited on an answer waits on the merchant again.
+ */
+export function savedApplication(saved: SavedApplication): TradeApplication {
+  const { infoRequests: _q, approvalMessage: _m, rejection, status, timeline, ...rest } = saved
+  return {
+    ...rest,
+    status: status === 'Info requested' ? 'Pending' : status,
+    ...(rejection ? { rejection: { reason: rejection.reason, shared: rejection.shared } } : {}),
+    timeline: timeline
+      .filter((event) => !/^(Asked for more information|Replied): /.test(event.text))
+      .map((event) => (event.text === 'Applied for a trade account' ? { ...event, text: 'Applied for a business account' } : event)),
+  }
 }

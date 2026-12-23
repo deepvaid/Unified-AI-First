@@ -55,7 +55,14 @@ const channelId = computed(() => {
 
 const channel = computed(() => salesChannelsStore.getChannel(accountId.value, channelId.value))
 const installed = computed(() => themesStore.themesForChannel(channelId.value))
-const current = computed(() => installed.value.find((theme) => theme.status === 'Published'))
+/** The theme the store runs, as shoppers get it: a draft of it shows in the builder only. */
+const current = computed(() => {
+  const theme = themesStore.publishedThemeFor(channelId.value)
+  return theme?.status === 'Published' ? theme : undefined
+})
+/** Its draft has changes shoppers don't get yet. */
+const unpublished = (theme: StoreTheme): boolean => theme.status === 'Published' && themesStore.hasUnpublishedChanges(theme)
+const currentUnpublished = computed(() => installed.value.some(unpublished))
 /** The current theme is an earlier look of the library's, kept in this browser: the preview, the storefront and the library card would disagree without a word. */
 const earlierLook = computed(() => themesStore.earlierLookOf(channelId.value))
 /** The store in the current theme's preview as the theme builder draws it: its header, card, own products and plans. */
@@ -168,7 +175,7 @@ function focusIn(el: HTMLElement | null | undefined) {
 }
 
 function focusHeading(card: { $el: HTMLElement } | null) {
-  void nextTick(() => focusIn(card?.$el.querySelector<HTMLElement>('h1, h2, h3')))
+  void nextTick(() => focusIn(card?.$el.querySelector<HTMLElement>('h1, h2, h3, [role="heading"]')))
 }
 
 function applyTheme() {
@@ -259,7 +266,10 @@ function foldedMeta(theme: StoreTheme): string {
         </div>
         <div class="store-themes__current-bar">
           <div class="min-width-0">
-            <div class="text-subtitle-1 font-weight-medium">{{ current.name }}</div>
+            <div class="d-flex align-center flex-wrap ga-2">
+              <span class="text-subtitle-1 font-weight-medium">{{ current.name }}</span>
+              <MpStatusChip v-if="currentUnpublished" status="Unpublished changes" size="sm" />
+            </div>
             <div v-if="applied" class="text-body-2 text-medium-emphasis">
               Copied from {{ applied.name }}<template v-if="applied.on"> on {{ applied.on }}</template>
               <span aria-hidden="true"> · </span>
@@ -362,6 +372,7 @@ function foldedMeta(theme: StoreTheme): string {
             <div class="d-flex align-center flex-wrap ga-2">
               <span class="font-weight-medium">{{ item.name }}</span>
               <MpStatusChip :status="item.status" size="sm" />
+              <MpStatusChip v-if="unpublished(item)" status="Unpublished changes" size="sm" />
             </div>
             <div v-if="item.availableVersion" class="text-caption text-medium-emphasis">
               Theme version v.{{ item.availableVersion }} available

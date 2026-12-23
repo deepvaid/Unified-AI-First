@@ -5,14 +5,21 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
-import MpFormGrid from '@/components/MpFormGrid.vue'
+import { IMPORT_FIELDS, SKIP_COLUMN, guessMapping, mappingProblem, planImport } from '@/commerce/productImport'
+import type { ColumnMapping } from '@/commerce/productImport'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useToast } from '@/composables/useToast'
 import { useWizardSteps } from '@/composables/useWizardSteps'
-
-const props = withDefaults(defineProps<{ source?: 'csv' | 'ftp' }>(), { source: 'csv' })
+import { useCommerceStore } from '@/stores/useCommerce'
+import { useProductImportsStore } from '@/stores/useProductImports'
+import { downloadCsv } from '@/utils/exportCsv'
+import { parseCsv } from '@/utils/parseCsv'
 
 const route = useRoute()
 const router = useRouter()
+const commerce = useCommerceStore()
+const imports = useProductImportsStore()
+const toast = useToast()
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -20,50 +27,86 @@ const accountId = computed(() => {
 })
 const productsRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
 
-const isFtp = computed(() => props.source === 'ftp')
-const steps = computed(() => [isFtp.value ? 'Source' : 'Upload', 'Mapping', 'Update Option', 'Import'])
+const steps = ['Upload', 'Mapping', 'Import']
 
-// CSV mode's upload is a mock with no file state, so its step 1 has nothing
-// honest to gate on; FTP mode gates on a server and a file being chosen.
-const sourceValid = computed(() => !isFtp.value || (ftpServer.value.trim() !== '' && ftpFile.value !== ''))
-
-const { step, maxStep, goTo: goStep, next: nextStep, prev: prevStep } = useWizardSteps(() => steps.value.length, {
-  canAdvance: (from) => from !== 1 || sourceValid.value,
+// ── Step 1 — Upload ─────────────────────────────────────────────────────
+const MAX_MB = 5
+const DELIMITERS = [
+  { title: 'Comma (,)', value: ',' },
+  { title: 'Semicolon (;)', value: ';' },
+  { title: 'Tab', value: '\t' },
+]
+const delimiter = ref(',')
+const fileInput = ref<HTMLInputElement | null>(null)
+const fileName = ref('')
+const fileText = ref('')
+const fileError = ref('')
+const rows = computed(() => parseCsv(fileText.value, delimiter.value))
+const headings = computed(() => rows.value[0] ?? [])
+/** Why the file cannot be imported, once there is one. */
+const fileProblem = computed(() => {
+  if (fileError.value) return fileError.value
+  if (!fileName.value) return ''
+  if (rows.value.length < 2) return `${fileName.value} has no products under its heading row.`
+  return headings.value.length < 2 ? 'Only one column was found. Check the delimiter.' : ''
 })
+const sourceValid = computed(() => !!fileName.value && !fileProblem.value)
 
-const stepHint = computed(() =>
-  step.value === 1 && !sourceValid.value ? 'Enter the FTP server and choose a file to continue' : undefined,
-)
+async function readFile(file: File | undefined) {
+  if (!file) return
+  fileName.value = ''
+  fileText.value = ''
+  fileError.value = !/\.csv$/i.test(file.name) ? 'Choose a CSV file.' : file.size > MAX_MB * 1024 * 1024 ? `The file is larger than ${MAX_MB} MB.` : ''
+  if (fileError.value) return
+  fileText.value = await file.text()
+  fileName.value = file.name
+  readColumns()
+}
+function onPick(event: Event) {
+  const input = event.target as HTMLInputElement
+  void readFile(input.files?.[0])
+  input.value = '' // choosing the same file again reads it again
+}
 
-// ── Step 1 — Upload / Source ────────────────────────────────────────────
-const delimiter = ref('Comma (,)')
-// FTP config
-const ftpServer = ref('')
-const ftpPath = ref('')
-const ftpFile = ref('')
+function downloadSample() {
+  downloadCsv('product-import-sample', [
+    { name: 'Halocap Urban Helmet - Sage', sku: 'HAL-URB-SAGE', price: '64.99', stock: 40, brand: 'Halocap', category: 'Helmets' },
+    { name: 'Halocap Urban Helmet - Sand', sku: 'HAL-URB-SAND', price: '64.99', stock: 25, brand: 'Halocap', category: 'Helmets' },
+  ], [
+    { title: 'Name', value: 'name' }, { title: 'SKU', value: 'sku' }, { title: 'Price', value: 'price' },
+    { title: 'Inventory', value: 'stock' }, { title: 'Brand', value: 'brand' }, { title: 'Category', value: 'category' },
+  ])
+}
 
 // ── Step 2 — Mapping ────────────────────────────────────────────────────
-const productFields = ['Name', 'SKU', 'Price', 'Cost Price', 'Inventory', 'Brand', 'Category', 'Description', 'Do not import']
-const fieldMappings = ref([
-  { csvCol: 'product_name', sample: 'Halocap Urban Helmet - Sage', field: 'Name' },
-  { csvCol: 'sku_code', sample: 'SKU-45012', field: 'SKU' },
-  { csvCol: 'unit_price', sample: '64.99', field: 'Price' },
-  { csvCol: 'stock_qty', sample: '340', field: 'Inventory' },
-  { csvCol: 'supplier', sample: 'Halocap', field: 'Brand' },
-  { csvCol: 'category', sample: 'Helmets', field: 'Category' },
-])
+const fieldItems = [...IMPORT_FIELDS, SKIP_COLUMN]
+const mapping = ref<ColumnMapping[]>([])
+const mappingIssue = computed(() => mappingProblem(mapping.value))
+/** Another file, or another delimiter, has other columns: the later steps start over. */
+function readColumns() {
+  mapping.value = guessMapping(headings.value)
+  maxStep.value = 1
+}
 
-// ── Step 3 — Update Option ──────────────────────────────────────────────
-const updateOption = ref<'new' | 'update'>('new')
+// ── Step 3 — Review ─────────────────────────────────────────────────────
+const plan = computed(() => planImport(rows.value.slice(1), mapping.value, commerce.products.map((p) => p.sku)))
+/** "SKU is already in your catalog: 2 rows" */
+const skippedWhy = computed(() => {
+  const counts = new Map<string, number>()
+  for (const { problem } of plan.value.skipped) counts.set(problem, (counts.get(problem) ?? 0) + 1)
+  return [...counts].map(([problem, count]) => `${problem}: ${count} row${count === 1 ? '' : 's'}`)
+})
+const productCount = (count: number) => `${count} product${count === 1 ? '' : 's'}`
 
-// ── Step 4 — mocked parse results (one source for the tiles AND the CTA) ─
-const rowsDetected = 324
-const skippedRows = 12
-const validRows = rowsDetected - skippedRows
-// ── Unsaved-changes guard (replaces the old always-on Cancel confirm) ────
-const isDirty = computed(() =>
-  step.value > 1 || ftpServer.value.trim() !== '' || ftpPath.value.trim() !== '' || ftpFile.value.trim() !== '',
-)
+const { step, maxStep, goTo: goStep, next: nextStep, prev: prevStep } = useWizardSteps(steps.length, {
+  canAdvance: (from) => (from === 1 ? sourceValid.value : !mappingIssue.value),
+})
+const stepHint = computed(() => {
+  if (step.value === 1 && !fileName.value) return 'Choose a CSV file to continue'
+  return step.value === 2 ? mappingIssue.value ?? undefined : undefined
+})
+
+// ── Unsaved-changes guard ───────────────────────────────────────────────
 const {
   confirmLeave,
   allowNextLeave,
@@ -71,21 +114,26 @@ const {
   leaveTitle,
   leaveMessage,
   leaveConfirmLabel,
-} = useDirtyLeaveGuard(isDirty, {
+} = useDirtyLeaveGuard(computed(() => !!fileName.value), {
   title: 'Cancel this import?',
   message: "Your import setup won't be saved.",
   confirmLabel: 'Cancel Import',
 })
 
 function finishImport() {
+  const { products, skipped } = plan.value
+  // Newest first in the list, so the file's first product is added last and leads.
+  for (const product of [...products].reverse()) commerce.createProduct({ ...product, variants: 1, type: 'product', publishStatus: 'Draft' })
+  imports.addRun(fileName.value, skipped)
+  toast.success(`${productCount(products.length)} imported as drafts`)
   allowNextLeave()
-  router.push({ ...productsRoute.value, query: { flash: 'import-complete' } })
+  router.push(productsRoute.value)
 }
 </script>
 
 <template>
   <MpWizardShell
-    :title="isFtp ? 'Import Products — FTP' : 'Import Products — CSV'"
+    title="Import Products — CSV"
     :steps="steps"
     :current="step"
     :max-step="maxStep"
@@ -98,99 +146,66 @@ function finishImport() {
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="router.push(productsRoute)">Cancel</v-btn>
     </template>
 
-        <!-- Step 1 — Upload (CSV) or Source (FTP) -->
-        <template v-if="step === 1">
-          <!-- CSV upload -->
-          <MpWizardStepCard v-if="!isFtp" title="Upload your CSV" description="The first row should contain column headers.">
-            <div class="iw-dropzone mb-4">
-              <v-icon size="44" color="primary" class="mb-2">cloud-upload</v-icon>
-              <div class="text-body-1 font-weight-medium mb-1">Drag and Drop your file here</div>
-              <div class="text-caption text-medium-emphasis mb-3">max 150MB — CSV only</div>
-              <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="folder-open">Browse File</v-btn>
+        <!-- Step 1 — Upload -->
+        <MpWizardStepCard v-if="step === 1" title="Upload your CSV" description="The first row should contain column headers.">
+          <div class="iw-dropzone mb-4" @dragover.prevent @drop.prevent="readFile($event.dataTransfer?.files[0])">
+            <v-icon size="44" color="primary" class="mb-2">{{ fileName ? 'file-text' : 'cloud-upload' }}</v-icon>
+            <div class="text-body-1 font-weight-medium mb-1">{{ fileName || 'Drag and Drop your file here' }}</div>
+            <div class="text-caption text-medium-emphasis mb-3">
+              {{ sourceValid ? `${rows.length - 1} rows, ${headings.length} columns` : `max ${MAX_MB} MB — CSV only` }}
             </div>
-            <div class="d-flex align-center justify-space-between">
-              <v-select v-model="delimiter" :items="['Comma (,)', 'Semicolon (;)', 'Tab']" label="Delimiter" class="iw-delimiter" />
-              <v-btn variant="text" color="primary" class="text-none" prepend-icon="download">Download sample template</v-btn>
-            </div>
-          </MpWizardStepCard>
-
-          <!-- FTP source -->
-          <MpWizardStepCard v-else title="FTP Source" description="Connect to your FTP server and pick the file to import.">
-            <MpFormGrid :cols="2">
-              <v-text-field v-model="ftpServer" label="FTP Server" placeholder="ftp.mystore.com" />
-              <v-text-field v-model="ftpPath" label="Directory Path" placeholder="/exports/products" />
-              <v-select v-model="ftpFile" :items="['products_latest.csv', 'catalog_full.csv', 'stock_update.csv']" label="File" />
-              <v-select v-model="delimiter" :items="['Comma (,)', 'Semicolon (;)', 'Tab']" label="Delimiter" />
-            </MpFormGrid>
-          </MpWizardStepCard>
-        </template>
+            <input ref="fileInput" type="file" accept=".csv" class="d-none" @change="onPick">
+            <v-btn variant="flat" color="primary" size="small" class="text-none" prepend-icon="folder-open" @click="fileInput?.click()">
+              {{ fileName ? 'Choose another file' : 'Browse File' }}
+            </v-btn>
+          </div>
+          <MpAlert v-if="fileProblem" tone="error" class="mb-4">{{ fileProblem }}</MpAlert>
+          <div class="d-flex align-center justify-space-between flex-wrap ga-3">
+            <v-select v-model="delimiter" :items="DELIMITERS" label="Delimiter" class="iw-delimiter" @update:model-value="readColumns" />
+            <v-btn variant="text" color="primary" class="text-none" prepend-icon="download" @click="downloadSample">Download sample template</v-btn>
+          </div>
+        </MpWizardStepCard>
 
         <!-- Step 2 — Mapping -->
-        <template v-else-if="step === 2">
-          <MpWizardStepCard title="Map columns to product fields" :description="`We auto-detected ${fieldMappings.length} columns. Adjust the mappings if needed.`">
-            <v-table density="comfortable">
-              <thead>
-                <tr><th class="text-left">File Column</th><th class="text-left">Sample</th><th class="text-left">Maps To</th></tr>
-              </thead>
-              <tbody>
-                <tr v-for="(m, i) in fieldMappings" :key="i">
-                  <td class="text-body-2 font-weight-medium">{{ m.csvCol }}</td>
-                  <td class="text-caption text-medium-emphasis">{{ m.sample }}</td>
-                  <td>
-                    <!-- Table-cell inline editor: compact + `hide-details` are
-                         deliberate, so a mapping row stays one line tall. -->
-                    <v-select
-                      v-model="m.field"
-                      :items="productFields"
-                      :aria-label="`Maps ${m.csvCol} to`"
-                      hide-details
-                      class="iw-mapping-select"
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
-          </MpWizardStepCard>
-        </template>
+        <MpWizardStepCard v-else-if="step === 2" title="Map columns to product fields" :description="`${fileName} has ${headings.length} columns. Adjust the mappings if needed.`">
+          <v-table density="comfortable">
+            <thead>
+              <tr><th class="text-left">File Column</th><th class="text-left">Sample</th><th class="text-left">Maps To</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(heading, i) in headings" :key="i">
+                <td class="text-body-2 font-weight-medium">{{ heading }}</td>
+                <td class="text-caption text-medium-emphasis">{{ rows[1]?.[i] }}</td>
+                <td>
+                  <!-- Table-cell inline editor: compact + `hide-details` are
+                       deliberate, so a mapping row stays one line tall. -->
+                  <v-select
+                    v-model="mapping[i]"
+                    :items="fieldItems"
+                    :aria-label="`Maps ${heading} to`"
+                    hide-details
+                    class="iw-mapping-select"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </MpWizardStepCard>
 
-        <!-- Step 3 — Update Option -->
-        <template v-else-if="step === 3">
-          <MpWizardStepCard title="Update Option" description="Choose how rows that match an existing SKU are handled.">
-            <v-radio-group v-model="updateOption" aria-label="Update option">
-              <v-radio value="new">
-                <template #label>
-                  <div>
-                    <div class="text-body-2 font-weight-medium">Add as new products</div>
-                    <div class="text-caption text-medium-emphasis">Every row is imported as a new product. Matching SKUs are skipped.</div>
-                  </div>
-                </template>
-              </v-radio>
-              <v-radio value="update">
-                <template #label>
-                  <div>
-                    <div class="text-body-2 font-weight-medium">Update existing products</div>
-                    <div class="text-caption text-medium-emphasis">Rows with a matching SKU update the existing product instead of duplicating it.</div>
-                  </div>
-                </template>
-              </v-radio>
-            </v-radio-group>
-          </MpWizardStepCard>
-        </template>
-
-        <!-- Step 4 — Import -->
-        <template v-else>
-          <MpWizardStepCard title="Review before importing">
-            <v-row dense class="mb-4">
-              <v-col cols="4"><v-card variant="tonal" color="primary" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ rowsDetected }}</div><div class="text-caption">Rows detected</div></v-card></v-col>
-              <v-col cols="4"><v-card variant="tonal" color="success" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ validRows }}</div><div class="text-caption">Valid products</div></v-card></v-col>
-              <v-col cols="4"><v-card variant="tonal" color="warning" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ skippedRows }}</div><div class="text-caption">Skipped</div></v-card></v-col>
-            </v-row>
-            <MpAlert tone="info" live="off">
-              Mode: <strong>{{ updateOption === 'update' ? 'Update existing products' : 'Add as new products' }}</strong>
-              · Source: <strong>{{ isFtp ? 'FTP' : 'CSV upload' }}</strong>
-            </MpAlert>
-          </MpWizardStepCard>
-        </template>
+        <!-- Step 3 — Import -->
+        <MpWizardStepCard v-else title="Review before importing">
+          <v-row dense class="mb-4">
+            <v-col cols="4"><v-card variant="tonal" color="primary" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ rows.length - 1 }}</div><div class="text-caption">Rows detected</div></v-card></v-col>
+            <v-col cols="4"><v-card variant="tonal" color="success" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ plan.products.length }}</div><div class="text-caption">Valid products</div></v-card></v-col>
+            <v-col cols="4"><v-card variant="tonal" color="warning" rounded="lg" class="pa-4 text-center"><div class="text-h5 font-weight-bold">{{ plan.skipped.length }}</div><div class="text-caption">Skipped</div></v-card></v-col>
+          </v-row>
+          <MpAlert v-if="skippedWhy.length" tone="warning" live="off" title="Rows that will be skipped" class="mb-4">
+            <div v-for="line in skippedWhy" :key="line">{{ line }}</div>
+          </MpAlert>
+          <MpAlert tone="info" live="off">
+            New products are added as <strong>drafts</strong>, so shoppers do not see them until you publish them.
+          </MpAlert>
+        </MpWizardStepCard>
 
     <template #footerStart>
       <div class="d-flex align-center gap-2">
@@ -199,8 +214,8 @@ function finishImport() {
       </div>
     </template>
     <template #footer>
-      <v-btn v-if="step < 4" color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="step === 1 && !sourceValid" @click="nextStep">Continue</v-btn>
-      <v-btn v-else color="primary" variant="flat" class="text-none" prepend-icon="upload" @click="finishImport">Import {{ validRows }} Products</v-btn>
+      <v-btn v-if="step < 3" color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="step === 1 ? !sourceValid : !!mappingIssue" @click="nextStep">Continue</v-btn>
+      <v-btn v-else color="primary" variant="flat" class="text-none" prepend-icon="upload" :disabled="!plan.products.length" @click="finishImport">Import {{ productCount(plan.products.length) }}</v-btn>
     </template>
   </MpWizardShell>
 

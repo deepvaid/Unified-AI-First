@@ -9,6 +9,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const toast = useToast()
@@ -32,15 +33,18 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 // and nothing else.)
 const rows = computed(() => store.chartData)
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(rows.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('monthly-totals', rows.value, [
+  downloadCsv('monthly-totals', shownRows.value, [
     { title: 'Date', value: 'date' },
     { title: 'Total Revenue', value: 'revenue' },
     { title: 'Orders Placed', value: 'orders' },
     { title: 'Active Subscribers', value: 'subscribers' },
     { title: 'Campaign Sends', value: 'sends' },
   ])
-  toast.success(`Exported ${rows.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -59,7 +63,7 @@ function exportCsv() {
       <MpDataTableToolbar
         v-model:search="search"
         :title="'Historical Performance · last 12 months'"
-        :total-count="rows.length"
+        :total-count="shownRows.length"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 

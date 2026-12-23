@@ -9,16 +9,16 @@ export type SubscriptionQuestion =
 </script>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { localDateKey } from '@/maropay/model'
-import { parseDecimal } from '@/maropay/money'
-import type { Money } from '@/maropay/money'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { MAX_QTY } from '@/stores/useStorefrontCart'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
-import { cancelOpensOn, chargeAmount, contractUnitPrice, dayLabel, failureText, ordersPlaced, shopperStatusLabel, upcomingCharges } from '@/subscriptions/contracts'
+import { addressProblems, regionRequired } from '@/storefront/addressRules'
+import { placedOn } from '@/storefront/shopperOrders'
+import { cancelOpensOn, chargeAmount, deliveryName, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, sendsText, shopperStatusLabel, swappedSinceFailure, upcomingCharges } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, SubscriptionContract } from '@/subscriptions/contracts'
-import { deliverySummary, minimumText, ordinal, planTitle, pricePerDelivery, stepLabel, unitPriceOf } from '@/subscriptions/plans'
+import { deliverySummary, minimumText, ordinal, planTitle } from '@/subscriptions/plans'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
 import { changesClosed } from '@/subscriptions/settings'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -55,6 +55,8 @@ const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
 const subscriptions = useSubscriptionsStore()
 const formatMoney = storefront.formatExact
+/** A day the way the store writes dates, as the orders on the same page: "Dec 5, 2026". */
+const dayLabel = (date: string): string => placedOn(date, storefront.ownMoneyFormat.value)
 const today = (): string => localDateKey(Date.now())
 
 const c = computed(() => props.contract)
@@ -81,13 +83,6 @@ function can(action: ContractAction): boolean {
 /** The next three charge dates while it runs; any one can be skipped. */
 const upcoming = computed(() => (c.value.status === 'Active' ? upcomingCharges(c.value, 3) : []))
 
-/** What one delivery sends, `qty` of the plan's deliveries at a time: "3 × Unwind Refill". */
-function sends(qty: number): string {
-  const step = c.value.plan.renewsAs
-  const each = step ?? { name: c.value.product, qty: c.value.plan.unitsPerDelivery, ...(c.value.variantTitle ? { variantTitle: c.value.variantTitle } : {}) }
-  return stepLabel({ ...each, qty: each.qty * qty })
-}
-
 /** The plan's minimum still holds cancelling back: when it opens. Empty once it is met. */
 const cancelNote = computed(() => {
   const min = c.value.plan.minOrders ?? 0
@@ -107,6 +102,7 @@ const closedNote = computed(() => {
 const alert = computed(() => {
   if (c.value.status !== 'Payment failed') return ''
   const reason = c.value.failure?.reason ?? 'payment'
+  if (reason !== 'payment' && swappedSinceFailure(c.value)) return `${failureText(c.value.failure ?? { reason }, c.value)}, so we changed the product: your next delivery sends ${sendsText(c.value)}. It is on hold and nothing has been charged yet.`
   switch (reason) {
     case 'payment': return `We couldn’t take your last payment with ${c.value.paymentMethod}, so your delivery is on hold.`
     case 'out_of_stock': return `${failureText(c.value.failure ?? { reason }, c.value)}, so your delivery is on hold and nothing was charged. You can wait for it to come back, or cancel.`
@@ -114,18 +110,16 @@ const alert = computed(() => {
   }
 })
 
-/** What another plan would cost per delivery, at today's price of the variant they hold: what changePlan charges. */
-function priceOn(plan: SubscriptionPlan): Money | null {
-  // The variant it holds; a subscription saved without one goes by its SKU, as changePlan charges it.
-  const unit = !product.value ? null : c.value.variantId !== undefined
-    ? unitPriceOf(product.value, c.value.variantId, c.value.currency)
-    : parseDecimal(contractUnitPrice(product.value, c.value), c.value.currency)
-  return unit ? pricePerDelivery(unit, plan) : null
-}
-
-/** The minimum a move to another plan takes on (changePlan): only when this subscription has none of its own. */
-function minimumOn(plan: SubscriptionPlan): string {
-  return (c.value.plan.minOrders ?? 0) > 1 ? '' : minimumText(plan)
+/** What another plan comes to, quoted from the subscription as the change would leave it, with the minimum it takes on. */
+function termsOn(plan: SubscriptionPlan): string {
+  const moved = subscriptions.onPlan(c.value, plan.id)!
+  return [
+    // A delivery option's name already says how often it comes.
+    plan.optionOf && c.value.qty === 1 ? '' : deliveryText(moved),
+    moved.plan.renewsAs ? `sends ${sendsText(moved)}` : '',
+    `${formatMoney(chargeAmount(moved))} per delivery`,
+    minimumTakenOn(c.value, plan) ? minimumText(plan) : '',
+  ].filter(Boolean).join(' · ')
 }
 
 // ── The question under the card ──────────────────────────────────────
@@ -136,14 +130,26 @@ const reason = ref('')
 const pauseCount = ref(1)
 const qty = ref(1)
 const address = ref<ContractAddress>({ line1: '', city: '', region: '', postalCode: '', country: '' })
-const addressError = ref('')
+/** Set once Save address was pressed: each field then says what is wrong with it. */
+const addressTried = ref(false)
+const addressErrors = computed(() => (addressTried.value ? addressProblems(address.value) : {}))
 
 function ask(question: SubscriptionQuestion): void {
   emit('update:asking', question)
 }
 
-function close(): void {
+// The question takes focus as it opens, and the button that asked it gets it back when it is closed unanswered.
+const card = ref<HTMLElement | null>(null)
+let asker: HTMLElement | null = null
+const ASK_LABELS: Record<SubscriptionQuestion['action'], string> = {
+  skip: 'Skip a delivery', orderNow: 'Order now', pause: 'Pause', changePlan: 'Change plan', quantity: 'Change quantity', address: 'Change address', cancel: 'Cancel subscription',
+}
+const askBlock = computed(() => ({ role: 'group', tabindex: -1, 'aria-label': props.asking ? ASK_LABELS[props.asking.action] : undefined }))
+
+async function close(): Promise<void> {
   emit('update:asking', null)
+  await nextTick()
+  asker?.focus()
 }
 
 function isOpen(action: SubscriptionQuestion['action'], date?: string): boolean {
@@ -151,14 +157,19 @@ function isOpen(action: SubscriptionQuestion['action'], date?: string): boolean 
 }
 
 // Each question opens on the subscription as it is now.
-watch(() => props.asking, (question) => {
+watch(() => props.asking, async (question, was) => {
   if (!question) return
   planId.value = subscriptions.plansToChangeTo(c.value)[0]?.id ?? ''
   reason.value = settings.value.cancelReasons[0] ?? ''
   pauseCount.value = 1
   qty.value = c.value.qty
   address.value = { ...(c.value.customer.address ?? { line1: '', city: '', region: '', postalCode: '', country: storefront.checkout.value.countries[0] ?? '' }) }
-  addressError.value = ''
+  addressTried.value = false
+  // Not for a card that is drawn with its question open.
+  if (was === undefined) return
+  await nextTick()
+  asker = card.value?.querySelector<HTMLElement>('[aria-expanded="true"]') ?? null
+  card.value?.querySelector<HTMLElement>('.sf-sub__ask')?.focus()
 }, { immediate: true })
 
 const latest = () => subscriptions.contractById(c.value.id)!
@@ -169,8 +180,8 @@ function skip(date: string): void {
   const wasNext = date === c.value.nextChargeOn
   if (!subscriptions.skipDate(c.value.id, date, 'customer')) return
   emit('done', wasNext
-    ? `Skipped. Your next ${c.value.product} delivery is now ${dayLabel(latest().nextChargeOn!)}.`
-    : `Skipped the delivery of ${dayLabel(date)}. Your next ${c.value.product} delivery is still ${dayLabel(latest().nextChargeOn!)}.`)
+    ? `Skipped. Your next ${deliveryName(c.value)} is now ${dayLabel(latest().nextChargeOn!)}.`
+    : `Skipped the delivery of ${dayLabel(date)}. Your next ${deliveryName(c.value)} is still ${dayLabel(latest().nextChargeOn!)}.`)
 }
 
 /** Order now, and Try the payment again: the next delivery is charged now and its order placed, or the card says why not. */
@@ -178,7 +189,7 @@ function charge(): void {
   const amount = formatMoney(chargeAmount(c.value))
   const result = subscriptions.chargeNow(c.value.id, 'customer')
   emit('done', result.ok
-    ? `Thank you. We took ${amount} with ${c.value.paymentMethod} and your ${c.value.product} delivery is on its way (order ${result.order.number}).`
+    ? `Thank you. We took ${amount} with ${c.value.paymentMethod} and placed order ${result.order.number}: ${sendsText(c.value)}.`
     : result.message)
 }
 
@@ -190,7 +201,7 @@ function pause(): void {
   if (pauseLimit.value) {
     const count = pauseCount.value
     if (subscriptions.pauseFor(c.value.id, count, 'customer')) {
-      emit('done', `Paused for ${count} ${count === 1 ? 'delivery' : 'deliveries'}. Your next ${c.value.product} delivery is ${dayLabel(latest().nextChargeOn!)}.`)
+      emit('done', `Paused for ${count} ${count === 1 ? 'delivery' : 'deliveries'}. Your next ${deliveryName(c.value)} is ${dayLabel(latest().nextChargeOn!)}.`)
     }
     return
   }
@@ -199,7 +210,7 @@ function pause(): void {
 
 function resume(): void {
   if (!subscriptions.resume(c.value.id, 'customer')) return
-  emit('done', `Welcome back. Your next ${c.value.product} delivery is ${dayLabel(latest().nextChargeOn!)}.`)
+  emit('done', `Welcome back. Your next ${deliveryName(c.value)} is ${dayLabel(latest().nextChargeOn!)}.`)
 }
 
 function changePlan(): void {
@@ -215,12 +226,12 @@ const qtyValid = computed(() => Number.isInteger(qty.value) && qty.value >= 1 &&
 function changeQty(): void {
   if (!qtyValid.value) return
   if (qty.value === c.value.qty) {
-    close()
+    void close()
     return
   }
   if (!subscriptions.setQty(c.value.id, qty.value, 'customer')) return
   const now = latest()
-  emit('done', `Updated. Each ${c.value.product} delivery now sends ${sends(now.qty)} for ${formatMoney(chargeAmount(now))}, from ${dayLabel(now.nextChargeOn!)}.`)
+  emit('done', `Updated. Each delivery now sends ${sendsText(now)} for ${formatMoney(chargeAmount(now))}, from ${dayLabel(now.nextChargeOn!)}.`)
 }
 
 const regionLabel = computed(() => storefront.checkout.value.regionLabel)
@@ -232,15 +243,16 @@ const countries = computed(() => {
 
 function changeAddress(): void {
   const a = address.value
-  if (![a.line1, a.city, a.postalCode, a.country].every((part) => part.trim())) {
-    addressError.value = `Fill in the street address, city, ${postcodeLabel.value === 'Postcode' ? 'postcode' : postcodeLabel.value} and country.`
+  addressTried.value = true
+  if (Object.keys(addressErrors.value).length) {
+    void nextTick(() => card.value?.querySelector<HTMLElement>('.sf-sub__ask [aria-invalid="true"]')?.focus())
     return
   }
   if (!subscriptions.setAddress(c.value.id, a, 'customer')) {
-    close()
+    void close()
     return
   }
-  emit('done', `Your ${c.value.product} deliveries now go to ${a.line1.trim()}, ${a.city.trim()}.`)
+  emit('done', `Your ${c.value.product} subscription now delivers to ${a.line1.trim()}, ${a.city.trim()}.`)
 }
 
 function cancel(): void {
@@ -249,7 +261,7 @@ function cancel(): void {
 </script>
 
 <template>
-  <article class="sf-sub" :class="{ 'sf-sub--ended': c.status === 'Cancelled', 'sf-sub--sections': storefront.sectionsDrawing.value }" :aria-labelledby="`${ids}-name`">
+  <article ref="card" class="sf-sub" :class="{ 'sf-sub--ended': c.status === 'Cancelled', 'sf-sub--sections': storefront.sectionsDrawing.value }" :aria-labelledby="`${ids}-name`" @keydown.esc="asking && close()">
     <div class="sf-sub__top">
       <span class="sf-sub__thumb" aria-hidden="true">
         <img v-if="product?.imageUrls?.[0]" :src="product.imageUrls[0]" alt="">
@@ -260,7 +272,7 @@ function cancel(): void {
           <StorefrontAnchor v-if="productHref" :href="productHref">{{ c.product }}</StorefrontAnchor>
           <template v-else>{{ c.product }}</template>
         </h3>
-        <p class="sf-muted"><template v-if="c.variantTitle">{{ c.variantTitle }} · </template>{{ c.plan.name }} · {{ deliverySummary(c.plan) }}<template v-if="c.qty > 1"> · {{ c.qty }} of them</template></p>
+        <p class="sf-muted"><template v-if="c.variantTitle">{{ c.variantTitle }} · </template>{{ c.plan.name }} · {{ deliveryText(c) }}</p>
       </div>
       <span class="sf-sub__status" :class="`sf-sub__status--${c.status.toLowerCase().replace(' ', '-')}`">{{ shopperStatusLabel(c) }}</span>
     </div>
@@ -276,7 +288,7 @@ function cancel(): void {
       <div v-else-if="c.status === 'Payment failed'"><dt>{{ c.failure && c.failure.reason !== 'payment' ? 'Delivery due' : 'Payment due' }}</dt><dd>{{ dayLabel(c.nextChargeOn!) }}</dd></div>
       <div v-else><dt>Ended</dt><dd>{{ dayLabel(c.history[0]!.date) }}</dd></div>
       <div v-if="pricesShown"><dt>Per delivery</dt><dd>{{ formatMoney(chargeAmount(c)) }}</dd></div>
-      <div v-if="c.plan.renewsAs"><dt>Renews as</dt><dd>{{ stepLabel(c.plan.renewsAs) }}</dd></div>
+      <div v-if="c.plan.renewsAs"><dt>Renews as</dt><dd>{{ sendsText(c) }}</dd></div>
       <div><dt>Paid with</dt><dd>{{ c.paymentMethod }}</dd></div>
       <div><dt>Subscription</dt><dd>{{ c.number }}</dd></div>
     </dl>
@@ -308,7 +320,7 @@ function cancel(): void {
     </div>
 
     <!-- The question each action asks before it happens. -->
-    <div v-if="asking?.action === 'skip'" class="sf-sub__ask">
+    <div v-if="asking?.action === 'skip'" v-bind="askBlock" class="sf-sub__ask">
       <p>
         Skip the delivery of <strong>{{ dayLabel(asking.date) }}</strong>?
         <template v-if="asking.date === c.nextChargeOn && upcoming[1]">Your next one will be {{ dayLabel(upcoming[1]) }}, and nothing is charged before then.</template>
@@ -320,10 +332,10 @@ function cancel(): void {
       </div>
     </div>
 
-    <div v-else-if="asking?.action === 'orderNow'" class="sf-sub__ask">
+    <div v-else-if="asking?.action === 'orderNow'" v-bind="askBlock" class="sf-sub__ask">
       <p>
-        Order your next delivery now? We take <strong>{{ formatMoney(chargeAmount(c)) }}</strong> with {{ c.paymentMethod }} today and send {{ sends(c.qty) }}.
-        <template v-if="upcoming[1]">The delivery after it stays on {{ dayLabel(upcoming[1]) }}.</template>
+        Order your next delivery now? We take <strong>{{ formatMoney(chargeAmount(c)) }}</strong> with {{ c.paymentMethod }} today and send {{ sendsText(c) }}.
+        The delivery after it is on {{ dayLabel(nextAfterCharge(c, today())) }}.
       </p>
       <div class="sf-sub__ask-actions">
         <button type="button" class="sf-button" @click="charge">Order now</button>
@@ -331,7 +343,7 @@ function cancel(): void {
       </div>
     </div>
 
-    <form v-else-if="asking?.action === 'pause'" class="sf-sub__ask" @submit.prevent="pause">
+    <form v-else-if="asking?.action === 'pause'" v-bind="askBlock" class="sf-sub__ask" @submit.prevent="pause">
       <template v-if="pauseLimit">
         <label class="sf-field">
           Pause for
@@ -348,15 +360,14 @@ function cancel(): void {
       </div>
     </form>
 
-    <form v-else-if="asking?.action === 'changePlan'" class="sf-sub__ask" @submit.prevent="changePlan">
+    <form v-else-if="asking?.action === 'changePlan'" v-bind="askBlock" class="sf-sub__ask" @submit.prevent="changePlan">
       <fieldset class="sf-sub__choices">
         <legend>Change to</legend>
         <label v-for="plan in subscriptions.plansToChangeTo(c)" :key="plan.id" class="sf-sub__choice">
           <input v-model="planId" type="radio" :name="`${ids}-plan`" :value="plan.id">
           <span>
             <strong>{{ planTitle(plan) }}</strong>
-            <!-- A delivery option's name already says how often it comes. -->
-            <span class="sf-muted"><template v-if="!plan.optionOf">{{ deliverySummary(plan) }}</template><template v-if="priceOn(plan)">{{ plan.optionOf ? '' : ' · ' }}{{ formatMoney(priceOn(plan)!) }} per delivery</template><template v-if="minimumOn(plan)"> · {{ minimumOn(plan) }}</template></span>
+            <span class="sf-muted">{{ termsOn(plan) }}</span>
           </span>
         </label>
       </fieldset>
@@ -367,7 +378,7 @@ function cancel(): void {
       </div>
     </form>
 
-    <form v-else-if="asking?.action === 'quantity'" class="sf-sub__ask" @submit.prevent="changeQty">
+    <form v-else-if="asking?.action === 'quantity'" v-bind="askBlock" class="sf-sub__ask" @submit.prevent="changeQty">
       <label class="sf-field sf-sub__qty">
         Quantity
         <input
@@ -381,7 +392,7 @@ function cancel(): void {
           :aria-describedby="`${ids}-qty-said`"
         >
       </label>
-      <p v-if="qtyValid" :id="`${ids}-qty-said`">Each delivery then sends {{ sends(qty) }} for {{ formatMoney(chargeAmount({ ...c, qty })) }}, from {{ dayLabel(c.nextChargeOn!) }}.</p>
+      <p v-if="qtyValid" :id="`${ids}-qty-said`">Each delivery then sends {{ sendsText({ ...c, qty }) }} for {{ formatMoney(chargeAmount({ ...c, qty })) }}, from {{ dayLabel(c.nextChargeOn!) }}.</p>
       <p v-else :id="`${ids}-qty-said`" class="sf-field__error">Enter a whole number from 1 to {{ MAX_QTY }}.</p>
       <div class="sf-sub__ask-actions">
         <button type="submit" class="sf-button">Change quantity</button>
@@ -389,25 +400,29 @@ function cancel(): void {
       </div>
     </form>
 
-    <form v-else-if="asking?.action === 'address'" class="sf-sub__ask" novalidate @submit.prevent="changeAddress">
+    <form v-else-if="asking?.action === 'address'" v-bind="askBlock" class="sf-sub__ask" novalidate @submit.prevent="changeAddress">
       <p>Where should your deliveries go from your next one, on {{ dayLabel(c.nextChargeOn!) }}?</p>
       <div class="sf-sub__fields">
-        <label class="sf-field sf-sub__full">
-          Street address
-          <input v-model="address.line1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!addressError && !address.line1.trim()">
-        </label>
-        <label class="sf-field">
-          City
-          <input v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!addressError && !address.city.trim()">
-        </label>
-        <label v-if="regionLabel" class="sf-field">
-          {{ regionLabel }}
-          <input v-model="address.region" class="sf-input" autocomplete="address-level1">
-        </label>
-        <label class="sf-field">
-          {{ postcodeLabel }}
-          <input v-model="address.postalCode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!addressError && !address.postalCode.trim()">
-        </label>
+        <div class="sf-field sf-sub__full">
+          <label :for="`${ids}-line1`">Street address</label>
+          <input :id="`${ids}-line1`" v-model="address.line1" class="sf-input" autocomplete="address-line1" :aria-invalid="!!addressErrors.line1" :aria-describedby="addressErrors.line1 ? `${ids}-line1-err` : undefined">
+          <span v-if="addressErrors.line1" :id="`${ids}-line1-err`" class="sf-field__error">{{ addressErrors.line1 }}</span>
+        </div>
+        <div class="sf-field">
+          <label :for="`${ids}-city`">City</label>
+          <input :id="`${ids}-city`" v-model="address.city" class="sf-input" autocomplete="address-level2" :aria-invalid="!!addressErrors.city" :aria-describedby="addressErrors.city ? `${ids}-city-err` : undefined">
+          <span v-if="addressErrors.city" :id="`${ids}-city-err`" class="sf-field__error">{{ addressErrors.city }}</span>
+        </div>
+        <div v-if="regionLabel || regionRequired(address.country)" class="sf-field">
+          <label :for="`${ids}-region`">{{ regionLabel ?? 'State' }}{{ regionRequired(address.country) ? '' : ' (optional)' }}</label>
+          <input :id="`${ids}-region`" v-model="address.region" class="sf-input" autocomplete="address-level1" :aria-invalid="!!addressErrors.region" :aria-describedby="addressErrors.region ? `${ids}-region-err` : undefined">
+          <span v-if="addressErrors.region" :id="`${ids}-region-err`" class="sf-field__error">{{ addressErrors.region }}</span>
+        </div>
+        <div class="sf-field">
+          <label :for="`${ids}-postalCode`">{{ postcodeLabel }}</label>
+          <input :id="`${ids}-postalCode`" v-model="address.postalCode" class="sf-input" autocomplete="postal-code" :aria-invalid="!!addressErrors.postalCode" :aria-describedby="addressErrors.postalCode ? `${ids}-postalCode-err` : undefined">
+          <span v-if="addressErrors.postalCode" :id="`${ids}-postalCode-err`" class="sf-field__error">{{ addressErrors.postalCode }}</span>
+        </div>
         <label class="sf-field">
           Country
           <select v-model="address.country" class="sf-input" autocomplete="country-name">
@@ -415,14 +430,13 @@ function cancel(): void {
           </select>
         </label>
       </div>
-      <p v-if="addressError" class="sf-field__error" role="alert">{{ addressError }}</p>
       <div class="sf-sub__ask-actions">
         <button type="submit" class="sf-button">Save address</button>
         <button type="button" class="sf-button sf-button--secondary" @click="close">Keep my address</button>
       </div>
     </form>
 
-    <form v-else-if="asking?.action === 'cancel'" class="sf-sub__ask" @submit.prevent="cancel">
+    <form v-else-if="asking?.action === 'cancel'" v-bind="askBlock" class="sf-sub__ask" @submit.prevent="cancel">
       <fieldset class="sf-sub__choices">
         <legend>Why are you cancelling?</legend>
         <label v-for="option in settings.cancelReasons" :key="option" class="sf-sub__choice">
@@ -430,7 +444,7 @@ function cancel(): void {
           <span>{{ option }}</span>
         </label>
       </fieldset>
-      <p class="sf-muted">Cancelling stops every future charge. To take a break instead, pause it.</p>
+      <p class="sf-muted">Cancelling stops every future charge.<template v-if="can('pause')"> To take a break instead, pause it.</template></p>
       <div class="sf-sub__ask-actions">
         <button type="submit" class="sf-button">Cancel subscription</button>
         <button type="button" class="sf-button sf-button--secondary" @click="close">Keep my subscription</button>
@@ -650,6 +664,11 @@ function cancel(): void {
   border-radius: var(--sf-corner, 8px);
   background: var(--sf-surface, #f7f7f5);
   color: #121011;
+}
+
+.sf-sub__ask:focus-visible {
+  outline: 2px solid var(--sf-focus, var(--sf-accent, #2563eb));
+  outline-offset: 2px;
 }
 
 .sf-sub__ask p {

@@ -41,7 +41,7 @@ export type DashboardDatePreset =
   | 'black_friday_cyber_monday'
   | 'custom'
 export type DashboardDateGrain = 'daily' | 'weekly' | 'monthly'
-export type DashboardComparisonMode = 'none' | 'previous_period' | 'previous_year' | 'custom'
+export type DashboardComparisonMode = 'none' | 'previous_period' | 'previous_year'
 export type DashboardMetricUnit = 'currency' | 'count' | 'percent'
 
 export type DashboardMetricId =
@@ -188,8 +188,6 @@ export interface DashboardFilterState {
   endDate?: string
   grain: DashboardDateGrain
   comparison: DashboardComparisonMode
-  comparisonStartDate?: string
-  comparisonEndDate?: string
 }
 
 export type DashboardAccent =
@@ -277,6 +275,12 @@ export interface DashboardKpiData {
   secondaryStat?: string
   /** Real windowed values for the card's mini area chart (Shopify home-metric style). */
   sparkline?: number[]
+  /** Each sparkline point's own date (or dates, hour), for its readout. */
+  sparklineLabels?: string[]
+  /** What the sparkline's highest point is. Default "Peak". */
+  peakLabel?: string
+  /** The figure the delta is measured against; worked back from the delta when absent. */
+  previousValue?: number
   /** What the delta is measured against, when it is not the dashboard's own comparison: "vs Nov 1–9". */
   comparisonLabel?: string
 }
@@ -287,6 +291,10 @@ export interface DashboardSeriesData {
   labels: string[]
   /** `isComparison` marks a previous-period series (dashed Shopify-style stroke). */
   series: Array<{ name: string; data: number[]; isComparison?: boolean }>
+  /** What one point stands for, when the series is a point per stretch of time. */
+  grain?: DashboardDateGrain | 'hourly'
+  /** What the comparison series covers: "previous 30 days". Absent = not compared. */
+  comparedWith?: string
 }
 
 export interface DashboardTableData {
@@ -411,6 +419,8 @@ export interface DashboardDonutData {
   centerValue?: string
   centerCaption?: string
   footerStats?: DashboardStatPair[]
+  /** What the segments' deltas are measured against: "previous 30 days". Absent = not compared. */
+  comparedWith?: string
 }
 
 /**

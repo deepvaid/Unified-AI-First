@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { RouteLocationNormalized, RouterScrollBehavior } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
 import { scrollBehavior } from '../../src/router/scroll.ts'
 
 const STORE = '/accounts/2000290/sales_channels/vitaheal-demo/storefront'
@@ -35,8 +35,20 @@ test('back and forward return to where the page was', () => {
   assert.deepEqual(scrollFor(at('SalesOrders', '/accounts/2000290/commerce/sales-orders'), at('OrderDetail', '/accounts/2000290/commerce/sales-orders/1'), saved), saved)
 })
 
-test('admin pages keep their place, as before', () => {
-  assert.equal(scrollFor(at('OrderDetail', '/accounts/2000290/commerce/sales-orders/1'), at('SalesOrders', '/accounts/2000290/commerce/sales-orders')), false)
+test('an admin page opened from another starts at its top', () => {
+  const orders = at('SalesOrders', '/accounts/2000290/commerce/sales-orders')
+  assert.deepEqual(scrollFor(at('OrderDetail', '/accounts/2000290/commerce/sales-orders/1'), orders), { top: 0 })
+  assert.deepEqual(scrollFor(at('OrderDetail', '/accounts/2000290/commerce/sales-orders/2'), at('OrderDetail', '/accounts/2000290/commerce/sales-orders/1')), { top: 0 })
+})
+
+test('a tab, filter or search on the same admin page keeps the place', () => {
+  const orders = at('SalesOrders', '/accounts/2000290/commerce/sales-orders')
+  assert.equal(scrollFor(at('SalesOrders', '/accounts/2000290/commerce/sales-orders', { tab: 'paid', q: 'maya' }), orders), false)
+})
+
+test('a link to a part of an admin page leaves the scrolling to that page', () => {
+  const rates = { ...at('MaropayOverview', '/accounts/2000290/maropay'), hash: '#maropay-rates' }
+  assert.equal(scrollFor(rates, at('StorePayments', '/accounts/2000290/sales_channels/1/payments')), false)
 })
 
 /**
@@ -46,14 +58,22 @@ test('admin pages keep their place, as before', () => {
  * including the stale one it keeps when the same page is opened twice at the same position.
  */
 async function tab() {
-  const { scrollBehavior: behave } = await import(`../../src/router/scroll.ts?tab=${Math.random()}`) as { scrollBehavior: RouterScrollBehavior }
+  const { scrollBehavior: behave, notePane, isReturning } = await import(`../../src/router/scroll.ts?tab=${Math.random()}`) as typeof import('../../src/router/scroll.ts')
+  // What a framed page (Settings, the store editor) scrolls in place of the window.
+  const pane = { scrollTop: 0 }
+  /** How tall the page is now, on a window of 800. */
+  const root = { scrollHeight: 100000 }
+  ;(globalThis as { document?: unknown }).document = { querySelector: () => pane, documentElement: root }
   const entries: { path: string; state: Record<string, unknown> }[] = [{ path: STORE, state: { position: 0 } }]
   let index = 0
   let popstate: (() => void) | undefined
+  let drawnAgain = false
   const routerSaved = new Map<string, Place>()
   const win = {
     scrollX: 0,
     scrollY: 0,
+    innerHeight: 800,
+    removeEventListener() {},
     history: {
       get state() { return entries[index]!.state },
       replaceState(state: Record<string, unknown>) { entries[index]!.state = state },
@@ -61,7 +81,10 @@ async function tab() {
     addEventListener(type: string, listener: () => void) { if (type === 'popstate') popstate = listener },
   }
   ;(globalThis as { window?: unknown }).window = win
-  const page = (path: string) => at(path.includes('/products/') ? 'StorefrontProduct' : 'StorefrontHome', path)
+  const page = (path: string) => path.startsWith(STORE)
+    ? at(path.includes('/products/') ? 'StorefrontProduct' : 'StorefrontHome', path)
+    // An editor keeps its component when what it made gets an address of its own.
+    : { ...at(path, path), matched: [{ components: { default: path.includes('/rules/') ? 'RuleEditor' : path } }] } as unknown as RouteLocationNormalized
   const land = (to: string, from: string, saved: Place | null) => {
     const place = behave(page(to), page(from), saved) as Place | { top: number } | false
     if (place) win.scrollY = place.top
@@ -69,8 +92,11 @@ async function tab() {
   }
   const go = (delta: number) => {
     const from = entries[index]!
+    notePane()
     index += delta
     popstate?.()
+    // The page asks while it is being drawn, before the scroll is set.
+    drawnAgain = isReturning()
     routerSaved.set(`${index - delta}${from.path}`, { left: 0, top: win.scrollY })
     const to = entries[index]!
     const key = `${index}${to.path}`
@@ -79,9 +105,22 @@ async function tab() {
     return land(to.path, from.path, saved)
   }
   return {
+    pane,
+    root,
+    /** What a list asks before it shows its loading rows. */
+    drawnAgain: () => drawnAgain,
+    isReturning,
     scrollTo(top: number) { win.scrollY = top },
+    /** `router.replace`: another address in the same history entry, which keeps its state. */
+    replace(path: string) {
+      const from = entries[index]!
+      notePane()
+      entries[index] = { path, state: from.state }
+      return land(path, from.path, null)
+    },
     click(path: string) {
       const from = entries[index]!
+      notePane()
       from.state = { ...from.state, scroll: { left: 0, top: win.scrollY } }
       entries.splice(index + 1)
       entries.push({ path, state: { position: index + 1 } })
@@ -90,7 +129,10 @@ async function tab() {
     },
     back() { return go(-1) },
     forward() { return go(1) },
-    done() { delete (globalThis as { window?: unknown }).window },
+    done() {
+      delete (globalThis as { window?: unknown }).window
+      delete (globalThis as { document?: unknown }).document
+    },
   }
 }
 
@@ -126,4 +168,69 @@ test('forward returns to where back left the page', async () => {
   assert.deepEqual(t.forward(), { left: 0, top: 640 })
   assert.deepEqual(t.back(), { left: 0, top: 300 })
   t.done()
+})
+
+test('an admin page that gives itself another address keeps its place; one that hands over to another page does not', async () => {
+  const t = await tab()
+  t.click('/rules/new')
+  t.scrollTo(500)
+  assert.equal(t.replace('/rules/12'), false)
+  assert.deepEqual(t.replace('/campaigns/12/report'), { top: 0 })
+  t.done()
+})
+
+test('a page in a frame of its own opens at its top, and comes back where it was', async () => {
+  const t = await tab()
+  t.click('/settings/roles')
+  t.pane.scrollTop = 700
+  t.click('/settings/security')
+  assert.equal(t.pane.scrollTop, 0)
+  t.pane.scrollTop = 90
+  t.back()
+  assert.equal(t.pane.scrollTop, 700)
+  t.forward()
+  assert.equal(t.pane.scrollTop, 90)
+  t.done()
+})
+
+test('a list knows it is come back to, so it is drawn at its full length for the place it was left at', async () => {
+  const t = await tab()
+  t.click('/commerce/orders')
+  t.scrollTo(541)
+  t.click('/commerce/orders/140')
+  assert.equal(t.isReturning(), false)
+  assert.deepEqual(t.back(), { left: 0, top: 541 })
+  assert.equal(t.drawnAgain(), true)
+  assert.equal(t.isReturning(), false)
+  t.done()
+})
+
+test('back to a page whose cards are not drawn yet waits until it is long enough', async () => {
+  const t = await tab()
+  t.click('/dashboard')
+  t.scrollTo(2500)
+  t.click('/orders')
+  t.root.scrollHeight = 818
+  const place = t.back() as unknown as Promise<Place>
+  assert.ok(place instanceof Promise)
+  setTimeout(() => { t.root.scrollHeight = 5018 }, 50)
+  assert.deepEqual(await place, { left: 0, top: 2500 })
+  t.done()
+})
+
+test('a page left again while it is still being drawn is not scrolled', async () => {
+  const t = await tab()
+  t.click('/dashboard')
+  t.scrollTo(2500)
+  t.click('/orders')
+  t.root.scrollHeight = 818
+  const place = t.back() as unknown as Promise<Place | false>
+  t.click('/contacts')
+  assert.equal(await place, false)
+  t.done()
+})
+
+test('a page of the menu that is a view of another one opens at its top', () => {
+  const inventory = at('Inventory', '/commerce/2000290/inventory')
+  assert.deepEqual(scrollFor(at('Inventory', '/commerce/2000290/inventory', { view: 'stocktakes' }), inventory), { top: 0 })
 })

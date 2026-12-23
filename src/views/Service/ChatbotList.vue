@@ -4,7 +4,6 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { usePlgStore } from '@/stores/usePlg'
 import { storeToRefs } from 'pinia'
 import type { Chatbot } from '@/stores/useChatbot'
 import MpAlert from '@/components/MpAlert.vue'
@@ -30,18 +29,18 @@ const accountId = computed(() => route.params.accountId as string)
 
 const cb = useChatbotStore()
 const accounts = useAccountsStore()
-const plg = usePlgStore()
 const { chatbots } = storeToRefs(cb)
-const maxChatbots = cb.MAX_CHATBOTS
 
 const hasChatbotAccess = computed(() => accounts.hasAnySubscription(['service', 'commerce']))
 function viewPlans() { router.push(links.plans(accountId.value)) }
 
-// Usage-limit layer (applies only to entitled accounts — no-op unless the plan actually caps chatbots)
-const chatbotUsage = computed(() => plg.active.usage.chatbots)
-const chatbotLimit = computed(() => plg.entitlements.chatbotLimit)
-const hasFiniteLimit = computed(() => chatbotLimit.value !== -1)
-const limitReached = computed(() => hasFiniteLimit.value && chatbotUsage.value.used >= chatbotLimit.value)
+// How many chatbots there are and how many the account may have: one figure, here and on a store's Chatbot page.
+const usage = computed(() => cb.usage)
+const limitReached = computed(() => usage.value.limit !== -1 && usage.value.used >= usage.value.limit)
+const usageText = computed(() => {
+  const { used, limit } = usage.value
+  return limit > 0 ? `${used} of ${limit} chatbots used` : `${used} chatbot${used === 1 ? '' : 's'}`
+})
 
 const active = computed(() => chatbots.value.filter(c => c.status !== 'Archived'))
 const archivedCount = computed(() => chatbots.value.filter(c => c.status === 'Archived').length)
@@ -109,7 +108,7 @@ function doCreate() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Chatbots"
-      :subtitle="hasChatbotAccess ? `${active.length} of ${maxChatbots} chatbots created` : undefined"
+      :subtitle="hasChatbotAccess ? usageText : undefined"
     >
       <template v-if="hasChatbotAccess" #actions>
         <v-btn
@@ -134,14 +133,11 @@ function doCreate() {
     <MpFilterTabs v-if="hasChatbotAccess" v-model="tab" :tabs="filterTabs" aria-label="Filter chatbots by status" controls-id="chatbots-table" />
 
     <MpAlert v-if="hasChatbotAccess && limitReached" tone="warning">
-      {{ chatbotUsage.used }} of {{ chatbotLimit }} chatbots used on your plan.
+      {{ usage.limit === 0 ? 'Your plan doesn’t include new chatbots.' : 'You’ve used all the chatbots on your plan.' }}
       <template #actions>
         <v-btn variant="text" size="small" class="text-none" @click="viewPlans">Upgrade</v-btn>
       </template>
     </MpAlert>
-    <div v-else-if="hasChatbotAccess && hasFiniteLimit" class="text-caption text-medium-emphasis px-1">
-      {{ chatbotUsage.used }} of {{ chatbotLimit }} chatbots used
-    </div>
 
     <v-card v-if="!hasChatbotAccess" variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
@@ -192,21 +188,22 @@ function doCreate() {
             <v-switch
               :model-value="item.status === 'Active'"
               :aria-label="`${item.store} active`"
-              :disabled="item.status === 'Disabled'"
+              :disabled="item.status === 'Disabled' || item.unpublished"
               density="compact"
               hide-details
               @update:model-value="(v: boolean | null) => toggleActive(item, !!v)"
             />
             <MpStatusChip :status="item.status" size="sm" />
+            <span v-if="item.unpublished" class="text-caption text-medium-emphasis">Not published</span>
           </div>
         </template>
         <template #item.conversations="{ item }">
           <RouterLink
             :to="conversationsRoute(item)"
             class="mp-link num"
-            :aria-label="`View ${item.conversations.toLocaleString()} conversations for ${item.store}`"
+            :aria-label="`View ${cb.conversationCount(item.id).toLocaleString()} conversations for ${item.store}`"
             @click.stop
-          >{{ item.conversations.toLocaleString() }}</RouterLink>
+          >{{ cb.conversationCount(item.id).toLocaleString() }}</RouterLink>
         </template>
         <template #item.actions="{ item }">
           <div @click.stop>
@@ -222,7 +219,8 @@ function doCreate() {
               <MpMenuItem
                 v-else
                 icon="play"
-                title="Activate"
+                :title="item.unpublished ? 'Activate (publish it first)' : 'Activate'"
+                :disabled="item.unpublished"
                 @click="cb.setStatus(item.id, 'Active')"
               />
               <v-divider class="my-1" />

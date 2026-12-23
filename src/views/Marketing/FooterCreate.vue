@@ -6,7 +6,9 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 // UAT parity: /accounts/:id/footers/new — "Fill out Details", step 1 of the
 // footer wizard: name, the four preference-page selects (each with a preview
@@ -44,13 +46,14 @@ function optionsFor(pageType: PreferencePageType) {
   ]
 }
 
-function previewPage(key: keyof typeof pages.value) {
-  const id = pages.value[key]
-  const page = store.preferencePages.find(p => p.id === id)
-  toast.info(page ? `Production previews “${page.name}” here` : 'Production previews the default page here')
-}
-
 const canContinue = computed(() => name.value.trim() !== '')
+
+const formState = () => JSON.stringify([name.value, editorType.value, pages.value])
+const blankForm = formState()
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => formState() !== blankForm), {
+    title: 'Discard this footer?', message: 'The footer has not been created. Leaving now discards what you entered.', beforeUnload: true,
+  })
 
 function cancel() {
   router.push(`/accounts/${accountId.value}/footers`)
@@ -64,7 +67,8 @@ function next() {
     prefPages: { ...pages.value },
     body: '',
   })
-  toast.success(`Footer created — the ${editorType.value} editor opens here in production`)
+  toast.success('Footer created')
+  allowNextLeave()
   router.push({ name: 'FooterDetail', params: { accountId: accountId.value, id: footer.id } })
 }
 </script>
@@ -91,15 +95,14 @@ function next() {
           title="Preference Page Type"
           description="The hosted pages this footer's compliance links point at."
         />
-        <div v-for="sel in PAGE_SELECTS" :key="sel.key" class="mp-form-grid__trailing">
-          <v-select
-            :model-value="pages[sel.key]"
-            :items="optionsFor(sel.pageType)"
-            :label="sel.label"
-            @update:model-value="(v: number | null) => (pages[sel.key] = v)"
-          />
-          <v-btn icon="eye" variant="text" :aria-label="`Preview ${sel.label.replace('Select ', '')}`" @click="previewPage(sel.key)" />
-        </div>
+        <v-select
+          v-for="sel in PAGE_SELECTS"
+          :key="sel.key"
+          :model-value="pages[sel.key]"
+          :items="optionsFor(sel.pageType)"
+          :label="sel.label"
+          @update:model-value="(v: number | null) => (pages[sel.key] = v)"
+        />
 
         <MpFormSection title="Select Editor Type" />
         <MpFormField label="Editor" class="mp-form-grid__full">
@@ -117,6 +120,15 @@ function next() {
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canContinue" @click="next">Next</v-btn>
       </div>
     </v-card>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 

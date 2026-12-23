@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
+import { canApplyTheme } from '@/storefront/demoStores'
+import { canSearch } from '@/storefront/storeSearch'
 import MpBanner from '@/components/MpBanner.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { pageKey } from '@/router/pageKey'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
 
 const route = useRoute()
@@ -43,7 +46,9 @@ function reviewSync() {
 // Connecting syncs the store's products, then opens the workspace. The count
 // is the store's own published products, the ones its search will find.
 const toast = useToast()
-const productCount = computed(() => catalogFor(useCommerceStore().products, channelId.value).length)
+const commerce = useCommerceStore()
+const productCount = computed(() => catalogFor(commerce.products, channelId.value, canApplyTheme(channel.value)).length)
+const content = ref<HTMLElement | null>(null)
 const synced = ref<number | null>(null)
 let syncTimer = 0
 
@@ -59,7 +64,11 @@ function connectChannel() {
     const name = channel.value!.name
     salesChannels.connectMerchandising(accountId.value, channelId.value)
     synced.value = null
-    toast.success(`${productCount.value} ${productCount.value === 1 ? 'product is' : 'products are'} synced. Search and recommendations are on for ${name}.`, { title: 'Merchandising connected' })
+    // Only what the shop has from now on: a store with nothing to sell yet has no search, and one with no product engine no recommendations.
+    const on = !canSearch(channel.value, commerce.products) ? '' : merchandising.productEngineFor(channelId.value) ? ` Search and recommendations are on for ${name}.` : ` Search is on for ${name}.`
+    toast.success(`${productCount.value} ${productCount.value === 1 ? 'product is' : 'products are'} synced.${on}`, { title: 'Merchandising connected' })
+    // The button that was pressed is gone: the keyboard goes on from the page that took its place.
+    void nextTick(() => content.value?.focus())
   }, 160)
 }
 onBeforeUnmount(() => window.clearInterval(syncTimer))
@@ -82,7 +91,7 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
   <div v-else class="mp-frame-fill merch-shell d-flex">
     <MerchandisingSidebar :account-id="accountId" :channel="channel" />
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-    <div class="merch-shell__content" :class="{ 'merch-shell__content--flush': flushChild }">
+    <div ref="content" tabindex="-1" data-page-scroll class="merch-shell__content" :class="{ 'merch-shell__content--flush': flushChild }">
       <MpBanner
         v-if="hasHealthIssue && !needsSetup && !syncBannerDismissed"
         tone="warning"
@@ -103,7 +112,7 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
             <div>
               <div class="mp-meta-label text-warning">{{ providerLabel(channel) }}</div>
               <h1 class="mp-page-title mb-2">Connect Merchandising to {{ channel.name }}</h1>
-              <p class="text-body-2 text-medium-emphasis mb-4">Connecting syncs this store's {{ productCount }} published {{ productCount === 1 ? 'product' : 'products' }} and turns on search and recommendations for its shoppers. Your Commerce data stays as it is.</p>
+              <p class="text-body-2 text-medium-emphasis mb-4">Connecting syncs this store's {{ productCount }} published {{ productCount === 1 ? 'product' : 'products' }}{{ productCount ? ' and turns on search and recommendations for its shoppers' : '' }}. Your Commerce data stays as it is.</p>
               <div class="d-flex flex-wrap ga-2 mb-6">
                 <v-chip size="small" variant="tonal">{{ channelDomain(channel) }}</v-chip>
                 <MpStatusChip :status="MERCHANDISING_STATUS_LABELS[status]" type="general" size="md" show-icon />
@@ -121,8 +130,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
         </v-card>
       </div>
 
-      <!-- Keyed by store: a page's own state (a selection, an open editor) never carries to another store. -->
-      <router-view v-else :key="channelId" />
+      <!-- A page's own state (a selection, an open editor) never carries to another store or rule. -->
+      <router-view v-else :key="pageKey" />
     </div>
   </div>
 </template>
@@ -146,6 +155,11 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
 .merch-shell__content--flush {
   padding: 0;
   overflow: hidden;
+}
+
+/* Focused by script after connecting, never by Tab: no ring around the whole page. */
+.merch-shell__content:focus {
+  outline: none;
 }
 
 .merch-shell__setup {

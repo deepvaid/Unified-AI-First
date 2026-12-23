@@ -16,7 +16,7 @@ Shorter films show one feature each. Run `npm run build`, then
 
 - `health`: the supplement store, steps 1, 2 and 6 in more detail (variants, facts, reviews,
   badges, the chat's label answers).
-- `trade`: the trade accounts story below, T1 to T7.
+- `trade`: the business accounts story below, T1 to T7.
 - `subscriptions`: the subscriptions story below, S1 to S6.
 - `themes`: the theme library by industry, and **What's new**.
 - `hallonvik`: the candy wholesale store, in its own script (`hallonvik-demo-script.md`).
@@ -64,7 +64,7 @@ demo in US dollars. All are in.
 
 ## New since 8 December
 
-The fast-track work (labels, subscriptions for BKM, trade accounts) was merged with the look
+The fast-track work (labels, subscriptions for BKM, business accounts) was merged with the look
 above. The store keeps the Lumos look and the sixteen products, and adds:
 
 - **A supplement's label** on each product that has one: a **Supplement facts** panel (a product
@@ -75,7 +75,7 @@ above. The store keeps the Lumos look and the sixteen products, and adds:
 - **The Unwind Starter Kit and two refills.** The kit is sold only on the 3-month supply and
   renews as three Unwind Refill bags. The two refills are not on the store: only renewals send
   them. The 3-month supply asks for three deliveries before a shopper can cancel.
-- **Two more stories:** trade accounts and subscriptions for BKM (below).
+- **Two more stories:** business accounts and subscriptions for BKM (below).
 - **Shipping is free on every order.** The checkout charges none, and the store's copy says so.
 - **A browser that opened the demo before 8 December** is set up again on its next visit: changes
   made to its products, plans, campaigns, search rules, chatbot settings and theme are gone. Orders
@@ -118,7 +118,7 @@ recommendations.
 | 13 | Admin, then store | **Merchandising › Synonyms › Add new**: `knackered` leads to `energy`. Search **knackered** on the store. | "Change a rule, and the store follows at once." |
 | 14 | Admin, store › Themes | Open **Themes**. In **Theme library** press **Apply** on **Aurora**, read the list, press **Apply theme**. Press **Show store** in the message. Scroll the home page, open **Women’s Summit Down Jacket**, choose **Black** and **M**, open **Size guide**. Back on **Themes**, press **Restore original store**, then **Restore store**. | "A theme here is a whole store: its look, products, pages and campaigns. One click makes Vitaheal a copy of Aurora, an outdoor store in dollars; each colour has its own photos. Its plans are paused, its subscribers keep their subscriptions, and orders stay. Restore puts Vitaheal back, theme included. It is in the Settings tab too." |
 
-## Trade accounts
+## Business accounts
 
 A second story, about five minutes, for a product manager or a prospect who sells to other
 businesses: a business applies, the team approves it, and the buyer orders at trade prices. It is
@@ -127,12 +127,13 @@ one tab and the admin in another.
 
 Applying, the review queue, approval and trade prices are in the product requirements. Quick
 order, order again, the PO number, the minimum order and bank transfer go beyond them and are
-shown as a proposal. No emails are sent: the applicant reads every answer on their account page.
+shown as a proposal. In the product the applicant gets an email with the decision; the demo sends
+none, and their account page shows it.
 
 | # | Where | Do | Say |
 |---|---|---|---|
-| T1 | Store, footer | If the store tab is signed in (after the checkout in step 4), sign out on the account page first. Press **Trade accounts**. Fill in the form as a new business, with an email you have not used here. Phone and tax ID are required, and so is a resale certificate: under **Documents** choose any PDF, JPG or PNG. Tick the trade terms and press **Send application**. Enter any six digits and select **Verify and submit**. The demo sends no email. The page gives the application's number and a link that always shows where it stands. | "A gym, a clinic or a shop applies on the store and attaches the certificate you ask for. No password: they sign in with a code." |
-| T2 | Admin | The bell has the new application, and **Commerce › B2B › Trade Applications** shows how many are waiting. Open the page: it is first under **Pending**. Open it. | "The team sees who applied and for which business, and is warned if the same business applied before." |
+| T1 | Store, footer | If the store tab is signed in (after the checkout in step 4), sign out on the account page first. Press **Business accounts**. Fill in the form as a new business, with an email you have not used here. Phone and tax ID are required, and so is a resale certificate: under **Documents** choose any PDF, JPG or PNG. Tick the trade terms and press **Send application**. Enter any six digits and select **Verify and submit**. The demo sends no email. The page gives the application's number and a link that always shows where it stands. | "A gym, a clinic or a shop applies on the store and attaches the certificate you ask for. No password: they sign in with a code." |
+| T2 | Admin | The bell has the new application, and **Commerce › B2B › Business Applications** shows how many are waiting. Open the page: it is first under **Pending**. Open it. | "The team sees who applied and for which business, and is warned if the same business applied before." |
 | T3 | Admin, the application | Point at **Documents**. Press **Approve**: the dialog says it creates the company. Keep **Wholesale** as the customer group and press **Approve**. Open **Commerce › B2B › Companies**: the business is there, with its first buyer. | "Approving puts the buyer in a customer group and makes the business a company. The store's price list for that group gives 30% off." |
 | T4 | Store, account | Open the account page: it says **Trade prices are on**. Open any product. | "The same store, now at their prices, with the usual price beside it." |
 | T5 | Store, Quick order | Press **Quick order**. Type 5 beside an Electrolytes flavour: the page says how much is missing to reach $250. Make it 15 and press **Add to cart**, then **Checkout**. | "One page for the whole order. The store's minimum for trade orders is checked here and at checkout." |
@@ -142,9 +143,9 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 - **A shorter path:** skip T1 to T3 and sign in on the store as `hannah.whitfield@example.com`
   (any six digits as the code). She is already approved.
 - **Order again:** on the buyer's account page open a past order and press **Order again**.
-- **A question first:** on an application press **Request info** instead. The applicant answers on
-  their account page, with a new document if you asked for one, and the application comes back to
-  **Pending**.
+- **Turning one down:** on an application press **Reject**, choose a reason and add an internal note
+  for the team. The applicant is told the reason only if **Share the reason with the applicant** is
+  ticked, and can apply again right away, with a new document if the last one was wrong.
 - **A second buyer from the same business:** open application **TA-1006** (Graham Ellery). It says it
   matches Front Range Sports Medicine, which is already a company. Press **Approve** and keep "Add
   Graham as a buyer of Front Range Sports Medicine". The company's page now has two buyers, and no
@@ -155,7 +156,7 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
   **Vitaheal (demo)** as the sales channel, press **Create New Contact** and type the buyer's
   email, add the lines at their trade price, press **Mark as Paid**. The order is the store's and
   is tagged Wholesale. It shows in the admin only, not on the buyer's account page.
-- **The store's rules:** the store's **Trade accounts** page (in the store editor, under
+- **The store's rules:** the store's **Business accounts** page (in the store editor, under
   **Selling**) has the switch, the required fields,
   the documents to ask for, the usual review time, the terms, the minimum order and bank transfer.
 
@@ -164,8 +165,8 @@ shown as a proposal. No emails are sent: the applicant reads every answer on the
 A third story, about six minutes, for BKM or a product manager: a starter kit that renews as
 refills, three deliveries before a shopper can cancel, the merchant's fixes and the store's own
 rules. It is not in the sales film; the `subscriptions` film shows it. Start from a restored store,
-with the store in one tab and the admin in another. Sign out of a trade account first: a trade buyer buys once, so the kit's page tells
-them it can't be bought with a trade account.
+with the store in one tab and the admin in another. Sign out of a business account first: a trade buyer buys once, so the kit's page tells
+them it can't be bought with a business account.
 
 Renewals are charged by hand here, with **Charge now**: nothing runs on its own, and no emails are
 sent.

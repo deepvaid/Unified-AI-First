@@ -34,7 +34,8 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
 
   function purchase(company: Company, buyer: { name: string; email: string }, id: number, daysAgo: number, qty: number, paid = false) {
     const issued = shiftDay(today, -daysAgo)
-    const price = money(parts ? 6400 : 3000, 'USD')
+    // What the company pays today: the brake pads' $64.99 less the Wholesale list's 25%, and the candy tub's own price.
+    const price = money(parts ? 4874 : 3150, 'USD')
     const amount = money(price.amount * qty, 'USD')
     const invoice = issueInvoice(tradeCompanies.invoices, {
       channelId, companyId: company.id, orderId: id, amount, issued, terms: daysAgo > 15 ? 'net15' : 'net30',
@@ -51,11 +52,11 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
       city: address.city, region: address.region, country: address.country, phone: '—',
       shippingAddress: address, billingAddress: { ...address }, itemCount: qty,
       subtotal: toDecimal(amount), shipping: '0.00', total: toDecimal(amount), currency: amount.currency,
-      status: 'Completed', fulfillmentStatus: 'Fulfilled', fulfillmentStage: 'Shipped', fulfilledFromLocation: 'Main Warehouse - FL',
-      paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')',
+      status: 'Completed', fulfillmentStatus: 'Shipped', fulfillmentStage: 'Shipped', fulfilledFromLocation: 'Main Warehouse - FL',
+      paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')', paidOutside: true,
       paymentReference: invoice.number, paymentCapturedAt: invoice.receipt?.date ?? null,
       trackingNumber: null, courier: null, date: issued, notes: null, poNumber: 'PO-' + id, tags: [TRADE_ORDER_TAG],
-      lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Fulfilled', coupon: null, discountPct: 0 }],
+      lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Shipped', coupon: null, discountPct: 0 }],
       timeline: [{ id: 1, kind: 'event', text: 'Order placed on account', date: issued }],
     })
   }

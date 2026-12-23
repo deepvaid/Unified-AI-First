@@ -2,6 +2,8 @@
 // templates (mirror the legacy "New Journey" gallery), and the seeded flow
 // graphs for the mock journeys in useCampaigns.
 
+import { isEmailAddress } from '@/service/model'
+
 export type NodeCategory = 'trigger' | 'action' | 'filter' | 'delay' | 'end'
 
 export interface ConfigField {
@@ -17,6 +19,10 @@ export interface ConfigField {
   type: 'text' | 'number' | 'select' | 'switch' | 'content-picker' | 'multi-select'
     | 'textarea' | 'radio' | 'note' | 'action' | 'link'
   options?: string[]
+  /** What a text field has to hold, when it is not free text. */
+  format?: 'email'
+  /** The choices are the account's own segments or lists, by name, in place of `options`. */
+  optionsFrom?: 'segments' | 'lists'
   /** Prefilled value when a node has no explicit config for this key yet. */
   default?: string | number | boolean
   /** Helper copy under the control (production's field hints). */
@@ -25,6 +31,14 @@ export interface ConfigField {
   placeholder?: string
   /** `link` only: route name. */
   to?: string
+}
+
+/** What is wrong with a field's value, or ''. A label ending in ' *' is required. */
+export function fieldError({ label, format }: ConfigField, value: unknown): string {
+  if (value == null || (Array.isArray(value) ? value.length === 0 : String(value).trim() === '')) {
+    return label.trim().endsWith('*') ? `${label.replace(/\s*\*$/, '')} is required` : ''
+  }
+  return format === 'email' && !isEmailAddress(String(value)) ? 'Enter an email address like name@example.com.' : ''
 }
 
 export interface CatalogItem {
@@ -85,8 +99,6 @@ export interface JourneyTemplate {
 // Labels, intro copy and hints are verbatim; tabbed drawers are flattened into
 // `section` groups. Config keys line up with what JourneyTemplateWizard writes.
 
-const listOptions = ['All Contacts', 'Newsletter Subscribers', 'VIP Customer Circle', 'Win-Back Pool']
-const segmentOptions = ['High Spenders', 'Inactive 60 Days', 'Cart Abandoners', 'New This Month']
 const fieldOptions = ['First Name', 'City', 'Loyalty Tier', 'Last Purchase Date']
 const brandOptions = ['Default Brand', 'Atlas Outfitters']
 const weekdayOptions = ['Everyday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -97,7 +109,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'new-subscription', category: 'trigger', title: 'New Subscription', subtitle: 'Contact joins a list', icon: 'user-plus',
     description: 'This trigger initiates when a new subscriber is added to the list selected in the trigger.',
     fields: [
-      { key: 'list', label: 'Select List *', type: 'select', options: listOptions },
+      { key: 'list', label: 'Select List *', type: 'select', optionsFrom: 'lists' },
     ] },
   { kind: 'product-purchased', category: 'trigger', title: 'Product Purchased', subtitle: 'Order completed', icon: 'shopping-cart',
     description: 'The Product Purchased trigger initiates the Journey for contacts who are purchasing single or multiple products.',
@@ -121,7 +133,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'segment-event', category: 'trigger', title: 'Segment Event', subtitle: 'Contact enters a segment', icon: 'users',
     description: 'The Segment Event trigger is based on segments. The trigger is not instantaneous. You need to select a time frame for it.',
     fields: [
-      { key: 'segment', label: 'Segments *', type: 'select', options: segmentOptions },
+      { key: 'segment', label: 'Segments *', type: 'select', optionsFrom: 'segments' },
       { key: 'days', label: 'Days *', type: 'select', options: weekdayOptions, default: 'Everyday' },
       { key: 'hours', label: 'Hours *', type: 'select', options: hourOptions, default: '00' },
     ] },
@@ -143,7 +155,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'subscription-changed', category: 'trigger', title: 'Subscription Changed', subtitle: 'Subscribe / unsubscribe event', icon: 'repeat',
     description: 'The Subscription Changed trigger is initiated when a subscription of a contact changes, for example, from unsubscribed to subscribed.',
     fields: [
-      { key: 'list', label: 'Select List *', type: 'select', options: listOptions },
+      { key: 'list', label: 'Select List *', type: 'select', optionsFrom: 'lists' },
     ] },
   { kind: 'contact-field-updated', category: 'trigger', title: 'Contact Field Updated', subtitle: 'A contact field changes', icon: 'pencil',
     description: 'The Contact Field Updated trigger contains all the default and custom fields created in your account.',
@@ -159,8 +171,8 @@ export const nodeCatalog: CatalogItem[] = [
       { section: 'Send email', key: 'subject', label: 'Subject *', type: 'text' },
       { section: 'Send email', key: 'preheader', label: 'Preheader', type: 'text' },
       { section: 'Send email', key: 'fromName', label: 'From Name *', type: 'text' },
-      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text' },
-      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text' },
+      { section: 'Send email', key: 'fromEmail', label: 'From Email *', type: 'text', format: 'email' },
+      { section: 'Send email', key: 'replyTo', label: 'Reply To *', type: 'text', format: 'email' },
       { section: 'Send email', key: 'content', label: 'Content *', type: 'content-picker' },
       { section: 'Send email', key: 'previewLink', label: 'Preview Link', type: 'switch' },
       { section: 'Send email', key: 'address', label: 'Address *', type: 'text' },
@@ -172,7 +184,7 @@ export const nodeCatalog: CatalogItem[] = [
       { section: 'Send test email', key: 'testNote', label: 'Select contacts to send test email. You can send test email to a maximum 10 emails and a total of 20 contacts.', type: 'note' },
       { section: 'Send test email', key: 'testSubject', label: 'Subject', type: 'text' },
       { section: 'Send test email', key: 'testEmails', label: 'Enter Emails', type: 'text', placeholder: 'name@example.com, …' },
-      { section: 'Send test email', key: 'testLists', label: 'Select List(s)', type: 'multi-select', options: listOptions },
+      { section: 'Send test email', key: 'testLists', label: 'Select List(s)', type: 'multi-select', optionsFrom: 'lists' },
       { section: 'Send test email', key: 'sendTest', label: 'Send Test', type: 'action' },
     ] },
   { kind: 'send-sms', category: 'action', title: 'Send SMS', subtitle: 'Deliver a text message', icon: 'message-square',
@@ -213,7 +225,7 @@ export const nodeCatalog: CatalogItem[] = [
   { kind: 'yes-no', category: 'filter', title: 'Yes/No', subtitle: 'Branch on segment membership', icon: 'split', branchCount: 2, branchLabels: ['Yes', 'No'],
     description: 'The Yes/No filter is based on segments and requires you to select a segment.',
     fields: [
-      { key: 'segment', label: 'Segment *', type: 'select', options: segmentOptions },
+      { key: 'segment', label: 'Segment *', type: 'select', optionsFrom: 'segments' },
     ] },
   { kind: 'percent-split', category: 'filter', title: 'Percent Split', subtitle: 'Random percentage split', icon: 'percent', branchCount: 2, branchLabels: ['50%', '50%'],
     description: 'The Percent Split filter enables you to split into a group of minimum 10% and a maximum of 50%.',
@@ -267,7 +279,7 @@ export const legacyNodeCatalog: CatalogItem[] = [
   ] },
   { kind: 'end-journey', category: 'action', title: 'End Journey', subtitle: 'Exit contact from this journey', icon: 'square', fields: [] },
   { kind: 'change-subscription', category: 'action', title: 'Change Subscription', subtitle: 'Subscribe or unsubscribe', icon: 'repeat', fields: [
-    { key: 'list', label: 'List', type: 'select', options: listOptions },
+    { key: 'list', label: 'List', type: 'select', optionsFrom: 'lists' },
     { key: 'operation', label: 'Operation', type: 'select', options: ['Subscribe', 'Unsubscribe'] },
   ] },
   { kind: 'change-tags', category: 'action', title: 'Change Tags', subtitle: 'Apply or remove a tag', icon: 'tags', fields: [
@@ -334,18 +346,18 @@ export const dataNodeCatalog: CatalogItem[] = [
     { section: 'Campaign', key: 'subject', label: 'Subject', type: 'text' },
     { section: 'Campaign', key: 'preheader', label: 'Preheader', type: 'text' },
     { section: 'Campaign', key: 'fromName', label: 'From name', type: 'text' },
-    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text' },
-    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text' },
+    { section: 'Campaign', key: 'fromEmail', label: 'From email', type: 'text', format: 'email' },
+    { section: 'Campaign', key: 'replyTo', label: 'Reply to', type: 'text', format: 'email' },
     { section: 'Campaign', key: 'brand', label: 'Brand', type: 'select', options: ['Maropost', 'Atlas Outfitters'] },
     { section: 'Campaign', key: 'content', label: 'Content', type: 'content-picker' },
     { section: 'Campaign', key: 'previewLink', label: 'Preview link', type: 'switch' },
     { section: 'Campaign', key: 'address', label: 'Address', type: 'text' },
     { section: 'Campaign', key: 'language', label: 'Language', type: 'select', options: ['English', 'French', 'Spanish'], default: 'English' },
-    { section: 'Recipients', key: 'lists', label: 'Lists', type: 'multi-select', options: ['Newsletter Subscribers', 'VIP Customers', 'Webstore Buyers', 'Lapsed 90 Days'] },
-    { section: 'Recipients', key: 'segments', label: 'Segments', type: 'multi-select', options: ['High Spenders', 'Recent Openers', 'Cart Abandoners'] },
-    { section: 'Recipients', key: 'suppressLists', label: 'Suppress lists', type: 'multi-select', options: ['Newsletter Subscribers', 'VIP Customers', 'Webstore Buyers', 'Lapsed 90 Days'] },
+    { section: 'Recipients', key: 'lists', label: 'Lists', type: 'multi-select', optionsFrom: 'lists' },
+    { section: 'Recipients', key: 'segments', label: 'Segments', type: 'multi-select', optionsFrom: 'segments' },
+    { section: 'Recipients', key: 'suppressLists', label: 'Suppress lists', type: 'multi-select', optionsFrom: 'lists' },
     { section: 'Recipients', key: 'suppressSecureLists', label: 'Suppress secure lists', type: 'multi-select', options: ['Hashed Purchasers'] },
-    { section: 'Recipients', key: 'suppressSegments', label: 'Suppress segments', type: 'multi-select', options: ['High Spenders', 'Recent Openers', 'Cart Abandoners'] },
+    { section: 'Recipients', key: 'suppressSegments', label: 'Suppress segments', type: 'multi-select', optionsFrom: 'segments' },
     { section: 'Recipients', key: 'suppressJourneys', label: 'Suppress journeys', type: 'multi-select', options: ['Welcome Series', 'Win-back'] },
     { section: 'Recipients', key: 'tables', label: 'Tables', type: 'multi-select', options: ['orders', 'loyalty_points'] },
     { section: 'Campaign tags', key: 'campaignTags', label: 'Campaign tags', type: 'multi-select', options: ['Promo', 'Lifecycle', 'Transactional'] },
@@ -403,6 +415,13 @@ export function makeNode(seed: NodeSeed): FlowNode {
     config: seed.config ?? {},
     configured: seed.configured ?? true,
   }
+}
+
+/** What starts a flow, by its kind: a step's title is the merchant's to change. */
+export function triggerName(nodes: FlowNode[] | undefined): string {
+  const first = nodes?.[0]
+  if (!first || (!first.configured && first.title === 'Choose a trigger')) return 'Choose a trigger'
+  return catalogByKind[first.kind]?.title ?? first.title
 }
 
 // ── Demo flows for the seeded mock journeys ─────────────────────────────────
@@ -486,7 +505,7 @@ const demoTemplates: JourneyTemplate[] = [
     description: 'Win back quiet subscribers — and stop mailing the ones who stay silent.',
     icon: 'refresh-ccw',
     nodes: [
-      makeNode({ id: 'r1', kind: 'segment-event', subtitle: 'Enters "Inactive 60 Days"', config: { segment: 'Inactive 60 Days', direction: 'Enters segment' }, children: ['r2'] }),
+      makeNode({ id: 'r1', kind: 'segment-event', subtitle: 'Enters "Re-Engagement Targets"', config: { segment: 'Re-Engagement Targets', direction: 'Enters segment' }, children: ['r2'] }),
       makeNode({ id: 'r2', kind: 'send-email', title: 'Send: We Miss You', subtitle: 'Subject: "It\'s been a while…"', children: ['r3'] }),
       makeNode({ id: 'r3', kind: 'delay', title: 'Wait 3 Days', subtitle: 'Response window', config: { months: 0, days: 3, hours: 0, minutes: 0 }, children: ['r4'] }),
       makeNode({ id: 'r4', kind: 'yes-no', title: 'Opened the email?', subtitle: 'Re-engagement check', children: ['r5', 'r6'] }),
@@ -502,7 +521,7 @@ const demoTemplates: JourneyTemplate[] = [
     description: 'Bring back customers who stopped buying, with an A/B-tested win-back offer.',
     icon: 'rotate-ccw',
     nodes: [
-      makeNode({ id: 'l1', kind: 'segment-event', subtitle: 'Enters "No purchase in 90 days"', config: { segment: 'Inactive 60 Days', direction: 'Enters segment' }, children: ['l2'] }),
+      makeNode({ id: 'l1', kind: 'segment-event', subtitle: 'Enters "Lapsed 90 Days"', config: { segment: 'Lapsed 90 Days', direction: 'Enters segment' }, children: ['l2'] }),
       makeNode({ id: 'l2', kind: 'send-email', title: 'Send: Win-Back 15% Off', subtitle: 'Subject: "We saved you a seat (and 15%)"', children: ['l3'] }),
       makeNode({ id: 'l3', kind: 'delay', title: 'Wait 5 Days', subtitle: 'Redemption window', config: { months: 0, days: 5, hours: 0, minutes: 0 }, children: ['l4'] }),
       makeNode({ id: 'l4', kind: 'yes-no', title: 'Purchased?', subtitle: 'Check for a completed order', children: ['l5', 'l6'] }),

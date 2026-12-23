@@ -14,7 +14,7 @@ import * as rules from '@/subscriptions/contracts'
 import type { ContractActor, ContractAddress, ContractOrder, SubscriptionContract } from '@/subscriptions/contracts'
 import { isOnPlan, planForProduct, planRow, plansForProduct, renewalStep, renewalStepOf, unitPriceOf } from '@/subscriptions/plans'
 import type { PlanInput, PlanStatus, RenewalStep, SubscriptionPlan } from '@/subscriptions/plans'
-import { DEFAULT_SELF_SERVICE, copySelfService, isSelfServiceSettings, shopperActions as shopperActionsFor } from '@/subscriptions/settings'
+import { DEFAULT_SELF_SERVICE, copySelfService, isSelfServiceSettings, keptPromises, shopperActions as shopperActionsFor } from '@/subscriptions/settings'
 import type { SelfServiceSettings } from '@/subscriptions/settings'
 
 // The subscription plans stores sell, the subscriptions shoppers hold on them, and
@@ -125,7 +125,7 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   const keptContracts = keepPerChannel('subscriptions', 3, isContractList, {
     read: (channelId) => rowsOf(contracts.value, channelId),
     take: (channelId, saved) => {
-      contracts.value = withStoreRows(contracts.value, channelId, saved ? rowsOf(saved, channelId) : seededContracts(channelId))
+      contracts.value = withStoreRows(contracts.value, channelId, saved ? rowsOf(saved, channelId).map(rules.withMarks) : seededContracts(channelId))
     },
   })
   const keptSelfService = keepPerChannel('subscription-settings', 1, isSelfServiceSettings, {
@@ -224,9 +224,15 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     selfService.value[channelId] = copySelfService(next)
   }
 
-  /** The plans a shopper can pick for a product in a store. */
+  /** A store's own words about its subscriptions, promising no skip or pause it has switched off. */
+  function promiseOn(channelId: string, text: string): string {
+    return keptPromises(text, selfServiceFor(channelId))
+  }
+
+  /** The plans a shopper can pick for a product in a store, their benefits as the store's self-service settings keep them. */
   function offeredFor(channelId: string, productId: number): SubscriptionPlan[] {
     return plansForProduct(plans.value, channelId, productId)
+      .map((plan) => ({ ...plan, benefits: plan.benefits.map((benefit) => promiseOn(channelId, benefit)).filter(Boolean) }))
   }
 
   /** Every plan a product is attached to, paused ones too, as the admin lists them. */
@@ -273,6 +279,11 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   /** How many shoppers hold an active subscription on a plan, or on one of its delivery options. */
   function activeSubscribers(planId: string): number {
     return contracts.value.filter((c) => c.status === 'Active' && isOnPlan(c.plan.id, planId)).length
+  }
+
+  /** How many shoppers a plan, or one of its delivery options, still has: everyone who has not cancelled. */
+  function subscribersOn(planId: string): number {
+    return contracts.value.filter((c) => c.status !== 'Cancelled' && isOnPlan(c.plan.id, planId)).length
   }
 
   // ── Subscriptions ────────────────────────────────────────────────────
@@ -331,12 +342,15 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
    * such product or variant. The Swap product drawer prices its choice with it.
    */
   function swapStep(contract: SubscriptionContract, productId: number, variantId: number | undefined): RenewalStep | undefined {
-    const product = storeProducts(contract.channelId).find((p) => p.id === productId)
-    if (!product) return undefined
-    // The discount of the plan it is on; a plan deleted since is no discount.
-    const discountPct = plans.value.find((p) => p.id === contract.plan.id)?.discountPct ?? 0
+    // The discount it was bought at; one saved without it goes by its plan (or delivery option) now.
+    const discountPct = contract.plan.discountPct ?? planRow(plans.value, contract.plan.id)?.discountPct ?? 0
     const qty = contract.plan.renewsAs?.qty ?? contract.plan.unitsPerDelivery
-    return renewalStepOf(product, { ...(variantId !== undefined ? { variantId } : {}), qty, discountPct }, contract.currency)
+    return stepOf(contract, { productId, variantId }, qty, discountPct)
+  }
+
+  function stepOf(contract: SubscriptionContract, sent: { productId: number; variantId?: number }, qty: number, discountPct: number): RenewalStep | undefined {
+    const product = storeProducts(contract.channelId).find((p) => p.id === sent.productId)
+    return product && renewalStepOf(product, { ...(sent.variantId !== undefined ? { variantId: sent.variantId } : {}), qty, discountPct }, contract.currency)
   }
 
   /**
@@ -349,31 +363,39 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
     return !!step && change(id, (c) => rules.swapProduct(c, step, today(), actor))
   }
 
-  /** The other plans a subscription's product is sold on. */
+  /** The other plans a subscription's product is sold on, and that it can move to (onPlan). */
   function plansToChangeTo(contract: SubscriptionContract): SubscriptionPlan[] {
     if (contract.productId === null) return []
-    return offeredFor(contract.channelId, contract.productId).filter((p) => p.id !== contract.plan.id)
+    return offeredFor(contract.channelId, contract.productId).filter((p) => p.id !== contract.plan.id && onPlan(contract, p.id))
   }
 
   /**
-   * Moves a subscription to another plan (or one of a plan's delivery options), at that
+   * A subscription as a move to another plan (or one of a plan's delivery options) leaves
+   * it: what the questions before the move quote, and what changePlan then saves. At that
    * plan's price for the product today, renewing as the new plan's rule for the product
-   * says. The price is the variant it holds; a subscription saved without one goes by its SKU.
+   * says, or still as the product the merchant swapped in, at the new plan's units and
+   * discount. The price is the variant it holds; a subscription saved without one goes by
+   * its SKU. Undefined when what it sends is no longer sold.
    */
-  function changePlan(id: string, planId: string, actor: ContractActor): boolean {
-    const contract = contractById(id)
+  function onPlan(contract: SubscriptionContract, planId: string, actor: ContractActor = 'merchant'): SubscriptionContract | undefined {
     const found = planRow(plans.value, planId)
-    const product = useCommerceStore().products.find((p) => p.id === contract?.productId)
-    const unit = contract && product
+    const product = useCommerceStore().products.find((p) => p.id === contract.productId)
+    const unit = product
       ? contract.variantId !== undefined
         ? unitPriceOf(product, contract.variantId, contract.currency)
         : parseDecimal(rules.contractUnitPrice(product, contract), contract.currency)
       : null
-    if (!contract || !found || !product || !unit) return false
+    if (!found || !product || !unit) return undefined
     const plan = planForProduct(found, product.id)
-    const renewal = renewalStep(plan, product.id, storeProducts(contract.channelId), contract.currency)
-    return change(id, (c) => rules.changePlan(c, plan, unit, today(), actor, renewal))
+    const rule = renewalStep(plan, product.id, storeProducts(contract.channelId), contract.currency)
+    const swap = contract.plan.swapped ? contract.plan.renewsAs : undefined
+    const renewal = swap ? stepOf(contract, swap, rule?.qty ?? plan.unitsPerDelivery, plan.discountPct) : rule
+    if (swap && !renewal) return undefined
+    return rules.changePlan(contract, plan, unit, today(), actor, renewal)
   }
+
+  /** Moves a subscription to another plan, as onPlan quotes it. */
+  const changePlan = (id: string, planId: string, actor: ContractActor): boolean => change(id, (c) => onPlan(c, planId, actor) ?? c)
 
   /** A checkout just placed its order: each line bought on a plan starts a subscription. */
   function startFromCheckout(session: CheckoutSession, payment: Payment): void {
@@ -403,6 +425,12 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
         date: order.date,
       }))
     }
+  }
+
+  /** Why the next renewal could not be sent if it were charged now ("Unwind Refill is out of stock"); empty when it can. */
+  function sendProblem(contract: SubscriptionContract): string {
+    const { blocked } = rules.renewalLine(contract, storeProducts(contract.channelId))
+    return blocked ? rules.failureText({ reason: blocked }, contract) : ''
   }
 
   /**
@@ -451,9 +479,9 @@ export const useSubscriptionsStore = defineStore('subscriptions', () => {
   }
 
   return {
-    plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, attachDemo, reseedDemo, restoreDemoHistory,
-    selfServiceFor, saveSelfService, shopperActions,
-    contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo,
-    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, chargeNow,
+    plans, offeredFor, plansWithProduct, createPlan, updatePlan, setPlanStatus, deletePlan, activeSubscribers, subscribersOn, attachDemo, reseedDemo, restoreDemoHistory,
+    selfServiceFor, saveSelfService, promiseOn, shopperActions,
+    contracts, contractById, contractsOf, contractsOfOrder, plansToChangeTo, onPlan,
+    skipNext, skipDate, reschedule, pause, pauseFor, resume, cancel, changePlan, swapStep, swapProduct, setQty, setAddress, startFromCheckout, sendProblem, chargeNow,
   }
 })

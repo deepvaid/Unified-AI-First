@@ -438,7 +438,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
   // ── Pricing configurations ─────────────────────────────────────────
   const pricingConfigurations = ref<PricingConfiguration[]>([
     { id: 1, title: 'Winter clearance — Online Store', description: 'Seasonal markdown across the outdoor range.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Newsletter subscribers', startDate: '2026-06-01', startTime: '09:00', endDate: '2026-08-31', endTime: '23:59', adjustment: 'Decrease', percentage: 15, productCount: 42, status: 'Active' },
-    { id: 2, title: 'Trade pricing — wholesale list', description: 'Standing discount for trade accounts.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Trade accounts', startDate: '2026-01-01', startTime: '00:00', endDate: '', endTime: '', adjustment: 'Decrease', percentage: 25, productCount: 128, status: 'Active' },
+    { id: 2, title: 'Trade pricing — wholesale list', description: 'Standing discount for business accounts.', salesChannel: 'Online Store', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: 'Business accounts', startDate: '2026-01-01', startTime: '00:00', endDate: '', endTime: '', adjustment: 'Decrease', percentage: 25, productCount: 128, status: 'Active' },
     { id: 3, title: 'POS counter uplift', description: 'Counter pricing to cover in-store handling.', salesChannel: 'POS', audienceAttribute: 'Contact Lists', audienceOperator: 'Equal', audienceValue: '', startDate: '2026-09-01', startTime: '08:00', endDate: '2026-12-24', endTime: '18:00', adjustment: 'Increase', percentage: 5, productCount: 96, status: 'Draft' },
   ])
 
@@ -738,6 +738,7 @@ export const useProductExtrasStore = defineStore('productExtras', () => {
     reservations, reservableVariants, addReservation, updateReservation, deleteReservation,
     taxCategories, addTaxCategory, updateTaxCategory, deleteTaxCategory,
     collections, addCollection, updateCollection, deleteCollection, deleteCollections, setCollectionsStatus,
+    priceListsFor,
     attachDemo,
     reseedDemo,
     toHandle,

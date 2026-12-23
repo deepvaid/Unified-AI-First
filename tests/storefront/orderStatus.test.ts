@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
+import { paidWithLine, shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 import type { ShopperOrder } from '../../src/storefront/orderStatus.ts'
 
 // An order as checkout places it: Processing, not ready, paid.
 const placed: ShopperOrder = { status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null }
-const status = (over: Partial<ShopperOrder>) => shopperOrderStatus({ ...placed, ...over })
+const status = (over: Partial<ShopperOrder>, invoice?: Parameters<typeof shopperOrderStatus>[1]) => shopperOrderStatus({ ...placed, ...over }, invoice)
 
 test('a new order is being prepared', () => {
   const s = status({})
@@ -65,8 +65,32 @@ test('an order still waiting for its money says so, except cash on delivery, whi
   assert.equal(status({ paymentStatus: 'Disputed' }).key, 'preparing')
 })
 
+test('an order on account ships before it is paid: it is being packed, and says when its invoice is due', () => {
+  const invoice = { number: 'INV-1004', due: '2027-01-21' }
+  const s = status({ paymentStatus: 'Pending', paymentProvider: 'bank_deposit' }, invoice)
+  assert.deepEqual([s.key, s.label], ['preparing', 'Preparing'])
+  assert.equal(s.message, 'We are packing your order. Its tracking number shows here once it ships. Invoice INV-1004 is due Jan 21, 2027.')
+  assert.equal(status({ fulfillmentStatus: 'Shipped', paymentStatus: 'Pending' }, invoice).key, 'shipped')
+  // Paid, it reads as any paid order; cancelled, its invoice is voided and nothing is due.
+  assert.doesNotMatch(status({}, { ...invoice, receipt: { date: '2026-12-23', method: 'Cheque' } }).message, /INV-1004/)
+  assert.equal(status({ status: 'Cancelled', paymentStatus: 'Voided' }, { ...invoice, voidedOn: '2026-12-23' }).key, 'cancelled')
+})
+
 test('a fully refunded order is refunded; a partial refund leaves the order where it was', () => {
   assert.equal(status({ status: 'Refunded', paymentStatus: 'Refunded' }).key, 'refunded')
   assert.equal(status({ status: 'Completed', fulfillmentStatus: 'Shipped', paymentStatus: 'Refunded' }).label, 'Refunded')
   assert.equal(status({ status: 'Completed', fulfillmentStatus: 'Shipped', paymentStatus: 'Partially Refunded' }).key, 'delivered')
+})
+
+test('the payment line says paid only of an order that is; one paid outside the store says how to pay', () => {
+  const line = (over: Partial<ShopperOrder>) => paidWithLine({ ...placed, paymentMethod: 'Direct bank transfer', paymentProvider: 'bank_deposit', ...over })
+  assert.equal(line({ paymentStatus: 'Pending' }), 'Pay by Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Pending', paymentProvider: 'cod' }), 'Pay by Direct bank transfer')
+  for (const paymentStatus of ['Paid', 'Partially Refunded', 'Refunded']) assert.equal(line({ paymentStatus }), 'Paid with Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Pending', status: 'Cancelled' }), '')
+  assert.equal(line({ paymentStatus: 'Refunded', status: 'Cancelled' }), 'Paid with Direct bank transfer')
+  // A bank debit on its way reads as on the receipt; a card that was never charged says nothing.
+  assert.equal(line({ paymentStatus: 'Pending', paymentProvider: 'stripe' }), 'Paid with Direct bank transfer')
+  assert.equal(line({ paymentStatus: 'Voided', paymentProvider: 'stripe' }), '')
+  assert.equal(line({ paymentMethod: '—' }), '')
 })

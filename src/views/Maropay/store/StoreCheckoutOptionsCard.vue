@@ -6,6 +6,7 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MaropayMethodMark from '@/components/maropay/MaropayMethodMark.vue'
 import { useToast } from '@/composables/useToast'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { markFor } from '@/maropay/methodMarks'
 import type { MethodMarkId } from '@/maropay/methodMarks'
@@ -13,6 +14,7 @@ import { formatMoney, money } from '@/maropay/money'
 import { PAY_BUTTON_LABELS } from '@/maropay/model'
 import type { PayButtonLabel, PaymentMethodCatalogEntry } from '@/maropay/model'
 import { EXPRESS_IDS, MAROPAY_SHOPPER_LABEL, orderedCheckoutMethods } from '@/maropay/storefront'
+import { orderFromMethods } from '@/storefront/paymentOrder'
 import type { CheckoutOptionsPatch } from '@/services/maropay/mockAdapter'
 
 // How a store's methods appear to shoppers — express buttons, the pay button's
@@ -25,10 +27,11 @@ const props = defineProps<{
 }>()
 
 const maropay = useMaropayStore()
+const checkoutSettings = useCheckoutSettingsStore()
 const toast = useToast()
 
 const binding = computed(() => maropay.bindingFor(props.channelId))
-const orderedMethods = computed(() => (binding.value ? orderedCheckoutMethods(maropay.state, binding.value) : []))
+const orderedMethods = computed(() => (binding.value ? orderedCheckoutMethods(maropay.state, binding.value, checkoutSettings.published(props.channelId).payment.order) : []))
 const hasExpressMethod = computed(() => orderedMethods.value.some((m) => EXPRESS_IDS.includes(m.id)))
 
 function shopperName(method: PaymentMethodCatalogEntry): string {
@@ -55,7 +58,9 @@ const defaultMethod = computed(() => {
 
 function update(patch: CheckoutOptionsPatch): void {
   const result = maropay.updateCheckoutOptions(props.channelId, patch)
+  const { methodOrder } = patch
   if (!result.ok) toast.error(result.error.message)
+  else if (methodOrder) checkoutSettings.reorderPayment(props.channelId, (order) => orderFromMethods(maropay.state, props.channelId, order, methodOrder))
 }
 
 // ── Order ────────────────────────────────────────────────────────────

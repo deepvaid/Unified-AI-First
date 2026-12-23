@@ -6,8 +6,10 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { compare, formatMoney, isPositive, moneyParts, parseDecimal, toDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { PROVIDER_LABELS } from '@/maropay/model'
+import { isManualKind } from '@/maropay/providers'
 import type { MaropayError, Payment, Result } from '@/maropay/model'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
+import { useRefundsStore } from '@/stores/useRefunds'
 
 // Refund a payment — from its Maropay page or from the order. The refund goes
 // back through the provider that took the payment, and the drawer says so. One
@@ -30,8 +32,10 @@ const emit = defineEmits<{
   refunded: [result: RefundResult]
 }>()
 
+/** The shop's own reasons (Analytics › Refunds). */
+const refunds = useRefundsStore()
 const amountText = ref('')
-const reason = ref('')
+const reason = ref<string | null>(null)
 const attempted = ref(false)
 const submitting = ref(false)
 const problem = ref<MaropayError | null>(null)
@@ -45,7 +49,7 @@ function newKey(): string {
 watch(() => props.modelValue, (open) => {
   if (!open) return
   amountText.value = toDecimal(props.remaining)
-  reason.value = ''
+  reason.value = null
   attempted.value = false
   problem.value = null
   failedRefund.value = null
@@ -55,6 +59,8 @@ watch(() => props.modelValue, (open) => {
 const currency = computed(() => props.payment.amount.currency)
 const symbol = computed(() => moneyParts(props.remaining).symbol)
 const ours = computed(() => props.payment.provider === 'maropay')
+/** Money that arrived outside the store goes back outside it: the merchant sends it. */
+const byHand = computed(() => isManualKind(props.payment.provider))
 const providerName = computed(() => PROVIDER_LABELS[props.payment.provider])
 
 const amount = computed(() => parseDecimal(amountText.value, currency.value))
@@ -74,12 +80,12 @@ function close(): void {
 
 async function submit(): Promise<void> {
   attempted.value = true
-  if (amountError.value || !amount.value || submitting.value) return
+  if (amountError.value || !amount.value || !reason.value || submitting.value) return
   submitting.value = true
   problem.value = null
   failedRefund.value = null
   await new Promise((resolve) => window.setTimeout(resolve, 500))
-  const result = props.refund(amount.value, reason.value.trim(), key)
+  const result = props.refund(amount.value, reason.value, key)
   submitting.value = false
   if (!result.ok) {
     // Nothing was recorded, so a retry reuses the key and can't double up.
@@ -104,8 +110,12 @@ async function submit(): Promise<void> {
     size="sm"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <MpAlert v-if="!ours" tone="info" live="off" :title="`Refunded through ${providerName}`">
-      {{ providerName }} took this payment before {{ storeName }} switched to Maropay. The refund goes back through {{ providerName }} and doesn’t touch your Maropay balance.
+    <MpAlert v-if="byHand" tone="info" live="off" title="Send the money yourself">
+      {{ payment.methodLabel }} is paid outside the store, so nothing is sent from here. This records the refund on the order.
+    </MpAlert>
+    <MpAlert v-else-if="!ours" tone="info" live="off" :title="`Refunded through ${providerName}`">
+      <template v-if="payment.legacy">{{ providerName }} took this payment before {{ storeName }} switched to Maropay. The refund goes back through {{ providerName }} and doesn’t touch your Maropay balance.</template>
+      <template v-else>{{ providerName }} took this payment, so the refund goes back through it.</template>
     </MpAlert>
 
     <MpFormGrid>
@@ -116,10 +126,16 @@ async function submit(): Promise<void> {
         inputmode="decimal"
         :error-messages="attempted || amountText ? amountError ?? undefined : undefined"
       />
-      <v-text-field v-model="reason" label="Reason" placeholder="e.g. Item returned" />
+      <v-select
+        v-model="reason"
+        :items="refunds.reasons.map((r) => r.label)"
+        label="Reason *"
+        placeholder="Choose a reason"
+        :error-messages="attempted && !reason ? 'Choose a reason.' : undefined"
+      />
     </MpFormGrid>
 
-    <p class="maropay-refund__note">
+    <p v-if="!byHand" class="maropay-refund__note">
       {{ ours
         ? 'Refunds come out of your Maropay balance. Processing fees aren’t returned. The shopper usually sees the money in 5–10 business days.'
         : `The shopper usually sees the money in 5–10 business days, depending on ${providerName}.` }}

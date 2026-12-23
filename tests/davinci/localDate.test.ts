@@ -4,7 +4,7 @@ process.env.TZ = 'America/Los_Angeles'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { localDateKey, parseLocalDateKey } from '../../src/utils/localDate.ts'
-import { shortDate } from '../../src/utils/displayDate.ts'
+import { calendarDay, shortDate } from '../../src/utils/displayDate.ts'
 import { escapeHtml } from '../../src/utils/escapeHtml.ts'
 
 test('a date-only key is local midnight of that day, not the previous evening', () => {
@@ -37,4 +37,11 @@ test('a short date is the day as written, in every time zone', () => {
   assert.equal(shortDate('2026-12-22'), 'Dec 22, 2026')
   assert.equal(shortDate('2026-01-05T12:00:00'), 'Jan 05, 2026')
   assert.equal(shortDate('not sent'), 'not sent')
+})
+
+test('an order or contact keeps its day in every time zone', () => {
+  assert.equal(calendarDay('2026-12-22'), 'Dec 22, 2026')
+  assert.equal(calendarDay('2026-01-05'), 'Jan 5, 2026')
+  assert.equal(calendarDay(undefined), '—')
+  assert.equal(calendarDay(null), '—')
 })

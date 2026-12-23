@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch, mergeProps } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, toRaw, watch, mergeProps } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
+import { useContactsStore } from '@/stores/useContacts'
 import { useCopilotStore } from '@/stores/useCopilot'
+import { routeAccess } from '@/router/access'
+import { buildNavGroups } from '@/navigation/appMenu'
+import { SEARCH_PAGES, SUGGESTED_PAGES, searchPages, searchRecords } from '@/navigation/appSearch'
+import type { Place } from '@/davinci/places'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useToast } from '@/composables/useToast'
 import DvOrbitOrb from '@/components/copilot/voice/DvOrbitOrb.vue'
@@ -47,7 +54,6 @@ const searchOpen = ref(false)
 const searchQuery = ref('')
 const currentAccountId = computed(() => accountsStore.activeId)
 const settingsRoute = computed(() => ({ name: 'Settings' as const, params: { accountId: currentAccountId.value } }))
-const appsRoute = computed(() => ({ name: 'AppStore' as const, params: { accountId: currentAccountId.value } }))
 
 // While a Trial Lab session is active the switcher shows only that trial
 // workspace — a brand-new user has no other accounts to switch to.
@@ -62,40 +68,11 @@ function exitTrialSession(closeUserMenu: () => void) {
   router.push(`/accounts/${accountsStore.activeId}/dashboard`)
 }
 
-const searchSources = computed(() => [
-  { group: 'Dashboards', icon: 'layout-dashboard', title: 'Marketing Dashboard', subtitle: 'Performance, revenue, and audience widgets', route: { name: 'Dashboard' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'Dashboards', icon: 'layout-list', title: 'Manage dashboards', subtitle: 'Create, edit, and assign dashboards', route: { name: 'DashboardsList' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'Commerce', icon: 'shopping-cart', title: 'Sales orders', subtitle: 'Find orders, payments, and fulfillment status', route: { name: 'SalesOrders' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'Marketing', icon: 'mail', title: 'Email campaigns', subtitle: 'Search campaigns, tags, folders, and sends', route: { name: 'EmailCampaigns' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'Contacts', icon: 'users', title: 'Contacts', subtitle: 'Profiles, lists, segments, and fields', route: { name: 'AllContacts' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'AI', icon: 'sparkles', title: 'Da Vinci insights', subtitle: 'Ask for automations, insights, and widget ideas', route: { name: 'DaVinciDashboard' as const, params: { accountId: currentAccountId.value } } },
-  { group: 'Apps', icon: 'puzzle', title: 'Installed apps', subtitle: 'Connectors available for this customer', route: appsRoute.value },
-  { group: 'Admin', icon: 'settings', title: 'Settings', subtitle: 'Company, billing, users, and permissions', route: settingsRoute.value },
-])
-
-const filteredSearchGroups = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const results = query
-    ? searchSources.value.filter((item) =>
-      item.title.toLowerCase().includes(query)
-      || item.subtitle.toLowerCase().includes(query)
-      || item.group.toLowerCase().includes(query),
-    )
-    : searchSources.value.slice(0, 6)
-
-  return Object.entries(
-    results.reduce<Record<string, typeof results>>((groups, item) => {
-      groups[item.group] = [...(groups[item.group] ?? []), item]
-      return groups
-    }, {}),
-  )
-})
-
 function showAppbarNotice(message: string) {
   toast.info(message)
 }
 
-function navigateToRoute(routeLocation: object) {
+function navigateToRoute(routeLocation: RouteLocationRaw) {
   searchOpen.value = false
   mobileSearchOpen.value = false
   router.push(routeLocation)
@@ -103,7 +80,7 @@ function navigateToRoute(routeLocation: object) {
 
 function askDaVinciFromSearch() {
   // The palette says "Ask Da Vinci about “…”" — so the drawer must open on THAT question, not blank.
-  const prompt = searchQuery.value.trim()
+  const prompt = (searchQuery.value ?? '').trim()
   searchOpen.value = false
   mobileSearchOpen.value = false
   if (prompt) {
@@ -178,7 +155,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Dashboard',
     sub: 'Name it and start adding widgets',
     kbd: 'D',
-    action: () => router.push({ name: 'DashboardsList', params: { accountId: currentAccountId.value } }),
+    action: () => router.push({ name: 'DashboardsList', params: { accountId: currentAccountId.value }, query: { create: '1' } }),
   },
   {
     key: 'campaign',
@@ -186,7 +163,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Email campaign',
     sub: 'One-off or A/B broadcast',
     kbd: 'E',
-    action: () => router.push({ name: 'EmailCampaigns', params: { accountId: currentAccountId.value } }),
+    action: () => router.push({ name: 'CreateEmailCampaign', params: { accountId: currentAccountId.value } }),
   },
   {
     key: 'segment',
@@ -194,7 +171,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Segment',
     sub: 'Build from CDP traits',
     kbd: 'S',
-    action: () => router.push({ name: 'Segments', params: { accountId: currentAccountId.value } }),
+    action: () => router.push({ name: 'CreateSegmentNextGen', params: { accountId: currentAccountId.value } }),
   },
   {
     key: 'automation',
@@ -202,7 +179,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Automation',
     sub: 'Multi-step journey',
     kbd: 'A',
-    action: () => router.push({ name: 'Journeys', params: { accountId: currentAccountId.value } }),
+    action: () => router.push({ name: 'CreateJourney', params: { accountId: currentAccountId.value } }),
   },
   {
     key: 'list',
@@ -210,7 +187,7 @@ const createItems = computed<CreateItem[]>(() => [
     title: 'Contact list',
     sub: 'Upload or filter',
     kbd: 'L',
-    action: () => router.push({ name: 'ContactLists', params: { accountId: currentAccountId.value } }),
+    action: () => router.push({ name: 'CreateList', params: { accountId: currentAccountId.value } }),
   },
 ])
 
@@ -232,36 +209,45 @@ function handleCreateMenuKeydown(event: KeyboardEvent) {
 
 // ── Command palette (universal search) ──────────────────────────────
 // The items of MpSearchBar's panel: an AI "Ask" action always leads, then
-// quick create actions + jump-to nav at rest, or filtered results while
-// typing. MpSearchBar draws them as one flat, arrow-navigable list with section labels.
+// quick create actions + suggested pages at rest, or the pages, products,
+// contacts and orders that match while typing. MpSearchBar draws them as one flat, arrow-navigable list with section labels.
 type PaletteItem = SearchBarItem & { run: () => void }
 
-// Type tabs narrow results without retyping — "All" plus one tab per
-// searchSources category, in first-seen order.
-const paletteTypeTabs = computed<string[]>(() => {
-  const seen = new Set<string>()
-  const groups: string[] = []
-  searchSources.value.forEach((s) => {
-    if (!seen.has(s.group)) { seen.add(s.group); groups.push(s.group) }
-  })
-  return ['All', ...groups]
-})
+// Type tabs narrow results without retyping. A tab is there when the account can open what it lists.
+const canOpen = (name: 'Products' | 'SalesOrders') => routeAccess(router, accountsStore, { name, params: { accountId: currentAccountId.value } }).open
+const paletteTypeTabs = computed<string[]>(() => [
+  'All', 'Pages', ...(canOpen('Products') ? ['Products'] : []), 'Contacts', ...(canOpen('SalesOrders') ? ['Orders'] : []),
+])
 const activePaletteType = ref('All')
 
+/** The pages of the menu and of Settings that this account may open. */
+const openPages = computed(() => SEARCH_PAGES.filter((page) => routeAccess(router, accountsStore, page.to(currentAccountId.value), page.needs).open))
+
+const pageIcons = Object.fromEntries(buildNavGroups('', 0).map((group) => [group.title, group.icon]))
+const pageItem = (page: Place, label: string): PaletteItem => ({
+  id: `page-${page.id}`, kind: 'nav', sectionLabel: label,
+  icon: pageIcons[page.trail.split(' › ')[0]!] ?? (page.id.startsWith('settings/') ? 'settings' : 'bell'),
+  title: page.label, subtitle: page.trail, run: () => navigateToRoute(page.to(currentAccountId.value)),
+})
+
+/** Rows for a kind of record: the ones that match, or the first few when its tab is open and nothing is typed. */
+function recordItems<T>(tab: string, records: () => readonly T[], textOf: (record: T) => string, itemOf: (record: T) => Omit<PaletteItem, 'kind' | 'sectionLabel'>): PaletteItem[] {
+  const own = activePaletteType.value === tab
+  if (!own && activePaletteType.value !== 'All') return []
+  if (!paletteTypeTabs.value.includes(tab)) return []
+  const text = (searchQuery.value ?? '').trim()
+  if (!text && !own) return []
+  const found = text ? searchRecords(records(), text, own ? 10 : 3, textOf) : records().slice(0, 10)
+  return found.map((record) => ({ ...itemOf(record), kind: 'nav', sectionLabel: tab }))
+}
+// Read raw: 54,000 contacts are looked through on a keystroke. `length` keeps the results following the list.
+const allOf = <T,>(list: T[]): readonly T[] => (list.length ? toRaw(list) : [])
+const inAccount = (name: string, params: Record<string, string>) => () => navigateToRoute({ name, params: { accountId: currentAccountId.value, ...params } })
+
 const paletteItems = computed<PaletteItem[]>(() => {
-  const raw = searchQuery.value.trim()
+  const raw = (searchQuery.value ?? '').trim()
   const q = raw.toLowerCase()
   const typeTab = activePaletteType.value
-  const navItem = (s: (typeof searchSources.value)[number], label: string): PaletteItem => ({
-    id: `nav-${s.title}`, kind: 'nav', sectionLabel: label, icon: s.icon,
-    title: s.title, subtitle: s.subtitle, run: () => navigateToRoute(s.route),
-  })
-  const actionItem = (c: CreateItem, label: string): PaletteItem => ({
-    id: `action-${c.key}`, kind: 'action', sectionLabel: label, icon: c.icon,
-    title: `Create ${c.title.toLowerCase()}`, subtitle: c.sub,
-    run: () => { searchOpen.value = false; c.action() },
-  })
-
   const items: PaletteItem[] = [{
     id: 'ask',
     kind: 'ask',
@@ -274,26 +260,45 @@ const paletteItems = computed<PaletteItem[]>(() => {
     run: askDaVinciFromSearch,
   }]
 
-  // Quick-create actions aren't a searchSources category, so they only show
-  // on "All" — a specific type tab narrows to just that category's results.
-  const sources = typeTab === 'All' ? searchSources.value : searchSources.value.filter(s => s.group === typeTab)
-
-  if (!q) {
-    if (typeTab === 'All') createItems.value.forEach(c => items.push(actionItem(c, 'Quick actions')))
-    sources.forEach(s => items.push(navItem(s, 'Suggested')))
-  } else {
-    sources
-      .filter(s => s.title.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q) || s.group.toLowerCase().includes(q))
-      .forEach(s => items.push(navItem(s, 'Results')))
-    if (typeTab === 'All') {
-      createItems.value
-        .filter(c => c.title.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q))
-        .forEach(c => items.push(actionItem(c, 'Actions')))
-    }
+  if (typeTab === 'All' || typeTab === 'Pages') {
+    const pages = q
+      ? searchPages(q, typeTab === 'All' ? 5 : 12, openPages.value)
+      : SUGGESTED_PAGES.flatMap((id) => openPages.value.filter((page) => page.id === id))
+    pages.forEach((page) => items.push(pageItem(page, q ? 'Pages' : 'Suggested')))
   }
+  // Quick-create actions only show on "All": lead at rest, after the pages while typing.
+  if (typeTab === 'All') {
+    const actions = createItems.value
+      .filter((c) => !q || `create ${c.title} ${c.sub}`.toLowerCase().includes(q))
+      .map((c): PaletteItem => ({
+        id: `action-${c.key}`, kind: 'action', sectionLabel: q ? 'Actions' : 'Quick actions', icon: c.icon,
+        title: `Create ${c.title.toLowerCase()}`, subtitle: c.sub,
+        run: () => { searchOpen.value = false; c.action() },
+      }))
+    items.splice(q ? items.length : 1, 0, ...actions)
+  }
+  items.push(
+    ...recordItems('Products', () => allOf(useCommerceStore().products), (p) => `${p.name} ${p.sku}`, (p) => ({
+      id: `product-${p.id}`, icon: 'package', title: p.name, subtitle: p.sku, run: inAccount('ProductEdit', { productId: String(p.id) }),
+    })),
+    ...recordItems('Contacts', () => allOf(useContactsStore().contacts), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
+      id: `contact-${c.id}`, icon: 'user', title: `${c.firstName} ${c.lastName}`, subtitle: c.email, run: inAccount('ContactDetail', { id: String(c.id) }),
+    })),
+    ...recordItems('Orders', () => allOf(useCommerceStore().orders), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
+      id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${orderStatusOf(o)}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
+    })),
+  )
   return items
 })
 
+/** The same results for the phone's full-screen search, by section. Asking and creating have their own buttons there. */
+const searchGroups = computed(() => {
+  const groups = new Map<string, PaletteItem[]>()
+  for (const item of paletteItems.value) {
+    if (item.kind === 'nav') groups.set(item.sectionLabel, [...(groups.get(item.sectionLabel) ?? []), item])
+  }
+  return [...groups]
+})
 </script>
 
 <template>
@@ -319,7 +324,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
           :tabs="paletteTypeTabs"
           placeholder="Find or Ask"
           ariaLabel="Universal AI search"
-          shortcut="⌘K"
+          shortcut="K"
           @select="(item) => (item as PaletteItem).run()"
         >
           <template #brand><v-icon size="13" color="secondary">sparkles</v-icon> Da Vinci</template>
@@ -341,7 +346,8 @@ const paletteItems = computed<PaletteItem[]>(() => {
         <PlgTrialChip />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
-            <v-tooltip text="Quick create" location="bottom">
+            <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
+            <v-tooltip text="Quick create" location="bottom" :disabled="createOpen">
               <template #activator="{ props: tooltipProps }">
                 <button
                   v-bind="mergeProps(menuProps, tooltipProps)"
@@ -558,15 +564,15 @@ const paletteItems = computed<PaletteItem[]>(() => {
           </v-btn>
         </div>
         <div class="appbar-mobile-search-card__results">
-          <div v-if="filteredSearchGroups.length">
-            <div v-for="[group, items] in filteredSearchGroups" :key="group" class="appbar-search-group-results">
+          <div v-if="searchGroups.length">
+            <div v-for="[group, items] in searchGroups" :key="group" class="appbar-search-group-results">
               <div class="appbar-search-group__label">{{ group }}</div>
               <button
                 v-for="item in items"
-                :key="`${group}-${item.title}`"
+                :key="item.id"
                 type="button"
                 class="appbar-search-result"
-                @click="navigateToRoute(item.route)"
+                @click="item.run()"
               >
                 <v-avatar size="30" variant="tonal" color="primary">
                   <v-icon size="17">{{ item.icon }}</v-icon>
@@ -580,7 +586,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
             </div>
           </div>
           <div v-else class="pa-5 text-center text-body-2 text-medium-emphasis">
-            No local prototype results. Ask Da Vinci to explore this request.
+            No results. Ask Da Vinci about it instead.
           </div>
         </div>
         <div class="appbar-mobile-search-card__footer">

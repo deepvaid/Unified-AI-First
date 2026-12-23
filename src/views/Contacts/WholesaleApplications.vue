@@ -18,9 +18,10 @@ import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { inControlCell } from '@/utils/rowClick'
 
 /**
- * Commerce › B2B › Trade Applications: the businesses that applied for a trade
+ * Commerce › B2B › Business Applications: the businesses that applied for a business
  * account on a store's storefront, one row each. Pending comes first because it is
  * what waits on the team. Approving gives the buyer a customer group, and a price
  * list that targets the group gives them their prices. It also starts a company;
@@ -79,7 +80,7 @@ const allRows = computed<Row[]>(() => trade.applications.map((application) => ({
 
 // ── Tabs ─────────────────────────────────────────────────────────────
 // A revoked approval stays under Approved, where its chip says Revoked.
-const TABS = ['Pending', 'Info requested', 'Approved', 'Rejected', 'Withdrawn'] as const
+const TABS = ['Pending', 'Approved', 'Rejected', 'Withdrawn'] as const
 const activeTab = ref<string>('Pending')
 const tabs = computed(() => [
   ...TABS.map((status) => ({ label: status, key: status, count: allRows.value.filter((row) => row.application.status === status).length })),
@@ -194,8 +195,8 @@ function confirmReject(): void {
 <template>
   <div class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
-      title="Trade Applications"
-      subtitle="Businesses that applied for a trade account on your stores. Approve one and its buyer sees trade prices."
+      title="Business Applications"
+      subtitle="Businesses that applied for a business account on your stores. Approve one and its buyer sees trade prices."
     >
       <template #tabs>
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Filter applications by status" />
@@ -227,9 +228,10 @@ function confirmReject(): void {
         hover
         density="comfortable"
         :items-per-page="15"
+        :sort-by="[{ key: 'submittedAt', order: 'desc' }]"
         fixed-header
         class="flex-grow-1"
-        @click:row="(_: Event, row: { item: Row }) => router.push(detailRoute(row.item))"
+        @click:row="(e: Event, row: { item: Row }) => { if (!inControlCell(e)) router.push(detailRoute(row.item)) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">
@@ -296,7 +298,7 @@ function confirmReject(): void {
             emphasis="prominent"
             icon="briefcase-business"
             title="No applications yet"
-            description="When a business applies for a trade account on one of your stores, its application appears here."
+            description="When a business applies for a business account on one of your stores, its application appears here."
           />
           <MpEmptyState
             v-else-if="searching"
@@ -319,14 +321,14 @@ function confirmReject(): void {
       <v-btn size="small" variant="flat" color="surface" rounded="lg" prepend-icon="x" class="text-none" @click="askReject(selected)">Reject</v-btn>
     </MpFloatingBulkBar>
 
-    <!-- One reason for every application being rejected. A message, or a reason the applicant reads, is given on the application's own page. -->
+    <!-- One reason for every application being rejected. A note, or a reason the applicant reads, is given on the application's own page. -->
     <MpDialog v-model="rejectDialog" size="sm" :title="`Reject ${count(rejectIds.length)}?`">
       <v-select
         v-model="rejectReason"
         :items="rejectReasons"
         label="Reason *"
         placeholder="Choose a reason"
-        hint="Kept on the application for your team. It is not shown to the applicant."
+        hint="Kept on the application for your team. It is not shown to the applicant, who gets an email with the decision."
         persistent-hint
       />
       <template #footer>

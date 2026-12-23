@@ -18,7 +18,7 @@
  * A product whose page lists supplement facts and directions is also asked what is in
  * it and how to take it (supplementAnswers.ts). A candy wholesaler's adds a product's
  * allergens, ingredients, case pack and shelf life, the minimum order and how to open a
- * trade account (candyAnswers.ts).
+ * business account (candyAnswers.ts).
  *
  * Pure, with relative `.ts` imports only, so `npm run test:chatbot` runs a whole
  * conversation in Node. The builder's preview keeps its own stand-in
@@ -27,11 +27,12 @@
 
 import type { AssistantProfileId, SizeChart } from '../storefront/demoStores/types.ts'
 import type { Fitment, Vehicle } from '../storefront/fitment.ts'
+import type { ShopperOrderStatus } from '../storefront/orderStatus.ts'
 import type { SupplementFacts } from '../storefront/productContent.ts'
 import { optionValuesOf, variantAvailable, variantUnits } from '../storefront/variants.ts'
 import { dayLabel } from '../subscriptions/contracts.ts'
 import type { ContractStatus, FailureReason } from '../subscriptions/contracts.ts'
-import { assistantProfile } from './assistantProfiles.ts'
+import { assistantProfile, helpText } from './assistantProfiles.ts'
 import type { AssistantNeed, AssistantProfile, RefillKnowledge } from './assistantProfiles.ts'
 import {
   CARE, FABRIC, HEIGHT_WEIGHT, SIZE, audienceAsked, careAnswer, fabricAnswer, fibreAvoidance, forAudience,
@@ -219,12 +220,13 @@ export interface AssistantOrder {
   email: string
   /** "YYYY-MM-DD" */
   date: string
-  status: string
-  fulfillment: string
-  tracking: string | null
+  /** Where it stands, as the shopper's account page says it. */
+  status: ShopperOrderStatus
   items: Array<{ name: string; qty: number }>
   /** As the store writes it: "585,90 kr". */
   total: string
+  /** What has been given back of it, written the same way. Absent: nothing. */
+  refunded?: string
 }
 
 export interface AssistantSubscription {
@@ -232,6 +234,8 @@ export interface AssistantSubscription {
   number: string
   email: string
   product: string
+  /** Its delivery by name, once it sends another product: "delivery of 2 × Clear Focus" (deliveryName). Absent: "<product> delivery". */
+  delivery?: string
   plan: string
   status: ContractStatus
   nextChargeOn: string | null
@@ -246,9 +250,10 @@ export interface AssistantSubscription {
   cancelOpensOn?: string | null
   /**
    * Why the last renewal was not charged, while the status is 'Payment failed', and the
-   * store's words for it ("Clear Focus Refill is out of stock"; failureText). Absent: a declined payment.
+   * store's words for it ("Clear Focus Refill is out of stock"; failureText). `swapped`: the merchant has changed
+   * the product since (swappedSinceFailure). Absent: a declined payment.
    */
-  failure?: { reason: FailureReason; says: string }
+  failure?: { reason: FailureReason; says: string; swapped?: boolean }
 }
 
 export interface AssistantContext {
@@ -261,6 +266,10 @@ export interface AssistantContext {
   entries: Array<PreviewEntry & { url?: string }>
   shoppingEnabled: boolean
   trackingEnabled: boolean
+  /** An order's number and its email are enough to look it up. False: the shopper confirms the email with a code first. Unset: they are. */
+  guestTracking?: boolean
+  /** When the store's team is there: "Monday to Friday, 9:00 AM to 5:00 PM" (hoursText). */
+  hours?: string
   /** A store shown to prospects says so where the mocked code is asked for. */
   demo: boolean
   /** The message of the store's running campaign ("15% off with code WINTER15"), or empty when none runs. */
@@ -281,10 +290,10 @@ export interface AssistantContext {
   /** How the store writes a price (54.99 → "$54.99"). Unset: US dollars. */
   formatPrice?: (amount: number) => string
   /**
-   * The store's trade accounts, as a candy wholesaler's assistant answers about them: the
+   * The store's business accounts, as a candy wholesaler's assistant answers about them: the
    * least a trade order must come to, as the store writes it ("$500.00"; null: no minimum),
    * whether it takes applications, whether the shopper is an approved trade buyer, and
-   * whether they see the store's prices. Unset: the store says nothing about trade accounts.
+   * whether they see the store's prices. Unset: the store says nothing about business accounts.
    */
   trade?: { minOrder: string | null; applying: boolean; approved: boolean; pricesShown: boolean }
 }
@@ -303,6 +312,8 @@ export interface AssistantState {
   pending: AssistantPending | null
   /** Who the shopper confirmed they are, in this chat. */
   email: string | null
+  /** The order last shown, so "Can I cancel it?" is about that one. */
+  order?: { number: string; email: string }
   /** Clothing: the piece the last answer was about, so a follow-up ("between M and L") needs no name. Auto parts: the part. */
   productId?: number
   /** Auto parts: a vehicle the assistant offered to set for the store; the shopper's "yes" sets it. */
@@ -360,6 +371,9 @@ const SUBSCRIPTION = /\b(subscription|subscrib\w*|next (delivery|charge|order|sh
 const ORDER = /\b(orders?|track\w*|parcel|package|shipment|shipped|dispatch\w*|delivery status|where('s| is) my|has it (shipped|arrived))\b/
 const ORDER_NUMBER = /#\s?(\d{4,6})\b|\b(?:order|number)\s*(?:no\.?|number)?\s*#?\s?(\d{4,6})\b|^\s*(\d{5,6})\s*$/
 const EMAIL = /[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}/i
+/** Asking to cancel something, and wording that means the order on screen ("cancel it", "can I still cancel?"), not how cancelling works. */
+const CANCEL = /\bcancel\w*\b/
+const CANCEL_THAT = /\b(it|this|that|order)\b|\bcancel\w*\W*$/
 const HUMAN = /\b(human|agent|real person|someone|speak to|talk to|call (me|you)|support team|customer service)\b/
 const GREETING = /^\s*(hi|hello|hey|hej|good (morning|afternoon|evening))\b/
 const THANKS = /\b(thanks|thank you|thx|tack|cheers|great,? thanks)\b/
@@ -421,10 +435,23 @@ function orderNumberIn(message: string): string | null {
 function orderLine(order: AssistantOrder, day: (date: string) => string): string {
   const items = order.items.map((item) => (item.qty > 1 ? `${item.qty} × ${item.name}` : item.name)).join(', ')
   const placed = `Order ${order.number}, placed ${day(order.date)}: ${items}, ${order.total}.`
-  if (/cancel/i.test(order.status)) return `${placed} It was cancelled, so nothing will be sent.`
-  if (/refund/i.test(order.status)) return `${placed} It has been refunded.`
-  if (/shipped/i.test(order.fulfillment)) return `${placed} It has shipped${order.tracking ? `, tracking number ${order.tracking}` : ''}.`
-  return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.`
+  const { key, message, tracking } = order.status
+  if (key === 'refunded') return `${placed} It has been refunded.`
+  const back = order.refunded ? ` ${order.refunded} of it has been refunded.` : ''
+  if (key === 'cancelled') return `${placed} It was cancelled, so nothing will be sent.${back}`
+  if (key === 'shipped') return `${placed} It has shipped${tracking ? `, tracking number ${tracking.number}` : ''}.${back}`
+  if (key === 'preparing') return `${placed} We are packing it and it has not shipped yet. Your account page shows its tracking number once it does.${back}`
+  return `${placed} ${message}${back}`
+}
+
+/** Whether an order can still be cancelled, by where it stands, and how to ask. The chat cancels nothing itself. */
+function cancelReply(order: AssistantOrder, ctx: AssistantContext): AssistantReply {
+  const says = (text: string, link = true): AssistantReply => ({ kind: 'text', topic: 'Order cancellation', text: `Order ${order.number} ${text}`, ...(link ? { link: contactFor(ctx) } : {}) })
+  const { key } = order.status
+  if (key === 'cancelled') return says('is already cancelled, so nothing will be sent.', false)
+  if (key === 'refunded') return says('has already been refunded, so there is nothing to cancel.', false)
+  if (key === 'shipped' || key === 'delivered') return says(`has already ${key === 'shipped' ? 'shipped' : 'been delivered'}, so it can’t be cancelled. Write to us if you no longer want it.`)
+  return says('has not shipped yet, so it can still be cancelled. I can’t cancel it in this chat, so write to us with the order number to ask for it.')
 }
 
 function answerOrder(question: string, email: string, ctx: AssistantContext): AssistantReply[] {
@@ -437,16 +464,20 @@ function answerOrder(question: string, email: string, ctx: AssistantContext): As
     return [{
       kind: 'text',
       text: number
-        ? `I can’t find order ${number} for ${email}. Check the number in your confirmation email, or write to us and we will look into it.`
+        ? `I can’t find order ${number} for ${email}. Check the number in your confirmation email, or tell me another email if you used one. You can also write to us and we will look into it.`
         : `I can’t find an order for ${email}. If you used another email, tell me that one, or write to us and we will look into it.`,
       link: contactFor(ctx),
     }]
   }
   const more = !number && mine.length > 1 ? ` You have ${mine.length} orders with us; this is the latest.` : ''
-  return [{ kind: 'order', text: `${orderLine(order, ctx.formatDay ?? dayLabel)}${more}`, order }]
+  const shown: AssistantReply = { kind: 'order', text: `${orderLine(order, ctx.formatDay ?? dayLabel)}${more}`, order }
+  // A cancelled or refunded order's line already says so.
+  return CANCEL.test(question.toLowerCase()) && !['cancelled', 'refunded'].includes(order.status.key) ? [shown, cancelReply(order, ctx)] : [shown]
 }
 
 const SUBSCRIPTION_ORDER: Record<ContractStatus, number> = { 'Payment failed': 0, Active: 1, Paused: 2, Cancelled: 3 }
+
+const deliveryOf = (s: AssistantSubscription): string => s.delivery ?? `${s.product} delivery`
 
 /**
  * A renewal that was not charged, by its reason: a declined payment the shopper can
@@ -454,6 +485,9 @@ const SUBSCRIPTION_ORDER: Record<ContractStatus, number> = { 'Payment failed': 0
  * and the shopper may cancel.
  */
 function failedLead(s: AssistantSubscription): string {
+  if (s.failure?.swapped && s.failure.reason !== 'payment') {
+    return `${s.failure.says}, so we changed the product: your next ${deliveryOf(s)} is on hold, and nothing has been charged yet.`
+  }
   switch (s.failure?.reason) {
     case 'out_of_stock':
       return `Your ${s.product} delivery is on hold because ${s.failure.says}, so nothing was charged. You can wait for it to come back, or cancel on your account page.`
@@ -480,13 +514,13 @@ function answerSubscription(question: string, email: string, ctx: AssistantConte
   else if (first.status === 'Paused') lead = `Your ${first.product} subscription is paused. Nothing is charged or sent until you resume it on your account page.`
   else if (first.status === 'Cancelled') lead = `Your ${first.product} subscription is cancelled, so nothing more is charged.`
   else if (/\bskip\w*/.test(text)) lead = first.canSkip
-    ? `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. You can skip it right here.`
+    ? `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}. You can skip it right here.`
     // The store does not let shoppers skip, or its cutoff before the charge has passed.
-    : `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}. It can’t be skipped from here or your account page, so write to us if you need to change it.`
+    : `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}. It can’t be skipped from here or your account page, so write to us if you need to change it.`
   else if (/\b(paus\w*|cancel\w*|change|stop)\b/.test(text)) {
     // Only what the store's settings and cutoff offer the shopper now, as on the account page.
     const offered = [...(first.canPause === false ? [] : ['pause']), ...(first.canChangePlan === false ? [] : ['change plan'])]
-    const next = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}.`
+    const next = `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}.`
     if (first.cancelOpensOn) {
       // A plan's minimum orders not placed yet: cancelling opens later.
       const minimum = `once your plan’s minimum orders are placed.`
@@ -497,7 +531,7 @@ function answerSubscription(question: string, email: string, ctx: AssistantConte
       const all = [...offered, 'cancel']
       lead = `${next} You can ${all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}` : all[0]} on your account page.`
     }
-  } else lead = `Your next ${first.product} delivery is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
+  } else lead = `Your next ${deliveryOf(first)} is on ${day(first.nextChargeOn!)}, ${first.price} with your ${first.plan}.`
   const more = mine.length > 1 ? ` You have ${mine.length} subscriptions; here they all are.` : ''
   return [{ kind: 'subscriptions', text: `${lead}${more}`, subscriptions: mine }]
 }
@@ -680,13 +714,13 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   // the shopper may have checked out as someone else since.
   const known = ctx.email?.toLowerCase() ?? state.email
   const turn = (replies: AssistantReply[], next: Partial<AssistantState> = {}, extra: Partial<AssistantTurn> = {}): AssistantTurn =>
-    ({ replies, state: { pending: null, email: state.email, ...next }, offerPrompts: false, ...extra })
+    ({ replies, state: { pending: null, email: state.email, ...(state.order ? { order: state.order } : {}), ...next }, offerPrompts: false, ...extra })
   const clothing = profile.clothing
   const home = profile.home
   // A clothing store that sells for the outdoors has its own needs and help (its data says so: clothingAnswers.ts).
   const outdoor = clothing ? outdoorStore(ctx, clothing) : null
   const needs = outdoor?.needs ?? profile.needs
-  const help = outdoor?.help ?? profile.help
+  const help = helpText(outdoor?.help ?? profile.help, { tracking: ctx.trackingEnabled, shopping: ctx.shoppingEnabled })
   /** A clothing answer remembers its piece for the next message, and an outdoor one the question waiting for whom it is for. */
   const worn = (answer: ClothingTurn): AssistantTurn => turn(answer.replies, {
     ...(answer.productId ? { productId: answer.productId } : {}),
@@ -709,22 +743,56 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
     answer.vehicle ? { vehicle: answer.vehicle } : {},
   )
 
+  /**
+   * Answers a question about the shopper's orders or subscriptions for an email. When
+   * nothing is found for it the question keeps waiting, so another email answers it, and
+   * the shopper is not signed in: the email may be a typing mistake.
+   */
+  const lookUp = (question: string, email: string, needsCode: boolean, confirmed = false): AssistantTurn => {
+    const replies = answerKnown(question, email, ctx)
+    const first = replies[0]!
+    if (first.kind === 'text') return turn(replies, { pending: { step: 'email', question, needsCode } })
+    return turn(
+      replies,
+      { order: first.kind === 'order' ? { number: first.order.number, email } : undefined, ...(confirmed ? { email } : {}) },
+      confirmed ? { signedIn: email } : {},
+    )
+  }
+  const askCode = (question: string, email: string): AssistantTurn => turn([{
+    kind: 'text',
+    text: `Thanks. I sent a 6-digit code to ${email}. Type it here so I know it’s you.${ctx.demo ? ' This is a demo store, so any 6 digits work.' : ''}`,
+  }], { pending: { step: 'code', question, needsCode: true, email } })
+  /** The email in a message, and the order number beside it (never read from the email itself). */
+  const typed = EMAIL.exec(message)?.[0].toLowerCase()
+  const number = orderNumberIn(message.replace(EMAIL, ' '))
+
   // ── A question is waiting for an email or a code ───────────────────
+  // An email typed where the code is asked for replaces the one before it.
   const pending = state.pending
-  if (pending?.step === 'email' && message.includes('@')) {
-    const email = EMAIL.exec(message)?.[0].toLowerCase()
-    if (!email) return turn([{ kind: 'text', text: 'That doesn’t look like an email address. It should read like name@example.com.' }], { pending })
-    if (!pending.needsCode) return turn(answerKnown(pending.question, email, ctx))
-    return turn([{
-      kind: 'text',
-      text: `Thanks. I sent a 6-digit code to ${email}. Type it here so I know it’s you.${ctx.demo ? ' This is a demo store, so any 6 digits work.' : ''}`,
-    }], { pending: { ...pending, step: 'code', email } })
+  if (pending && message.includes('@')) {
+    if (!typed) return turn([{ kind: 'text', text: 'That doesn’t look like an email address. It should read like name@example.com.' }], { pending })
+    // The order's number corrected with the email: "Sorry, #20007 and name@example.com".
+    const question = number ? message : pending.question
+    const needsCode = number ? ctx.guestTracking === false : pending.needsCode
+    return needsCode ? askCode(question, typed) : lookUp(question, typed, false)
   }
   if (pending?.step === 'code' && pending.email && /\d/.test(message)) {
     if (!/^\D*\d{6}\D*$/.test(message)) return turn([{ kind: 'text', text: 'The code has 6 digits. Please type it again.' }], { pending })
-    return turn(answerKnown(pending.question, pending.email, ctx), { email: pending.email }, { signedIn: pending.email })
+    return lookUp(pending.question, pending.email, true, true)
   }
   // Anything else while a question waits is a new question: the old one is dropped.
+
+  // ── "Can I cancel it?", after an order was shown ───────────────────
+  const shown = ctx.trackingEnabled && state.order ? ctx.orders.find((o) => o.number === state.order!.number && o.email.toLowerCase() === state.order!.email) : undefined
+  if (shown && (!number || number === shown.number) && CANCEL.test(text) && CANCEL_THAT.test(text)
+    && !SUBSCRIPTION.test(text) && !PLAN_WORDS.test(text) && !/\bpolicy\b/.test(text)) {
+    return turn([cancelReply(shown, ctx)])
+  }
+
+  // ── "How much was refunded?", after an order with a refund was shown ──
+  if (shown?.refunded && (!number || number === shown.number) && /\brefunded\b|\b(my|the) refund\b/.test(text) && !GENERAL.test(text) && !SUBSCRIPTION.test(text) && !/\bpolicy\b/.test(text)) {
+    return turn([{ kind: 'order', text: orderLine(shown, ctx.formatDay ?? dayLabel), order: shown }])
+  }
 
   // ── A fibre to avoid (a clothing store): what everything is made of, never advice ──
   // A skin or health condition named alongside the fibre gets the caution below instead.
@@ -743,13 +811,14 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   // ── Auto parts: a part number, whether a part fits, the parts for a vehicle, and setting it ──
   // A question about an order, a discount or a person that names no vehicle and asks no fit is left to those answers;
   // so is one about returning a part, which the store's pages answer.
-  if (profile.parts && !POLICY.test(text) && !EXCHANGE.test(text)) {
+  // With the shopping assistant off, none of it: it is all about the store's products.
+  if (profile.parts && ctx.shoppingEnabled && !POLICY.test(text) && !EXCHANGE.test(text)) {
     const elsewhere = ORDER.test(text) || SUBSCRIPTION.test(text) || PROMOTION.test(text) || HUMAN.test(text)
     const answer = partsAnswer(message, ctx, state, profile, elsewhere)
     if (answer) return fitted(answer)
   }
 
-  // ── A candy wholesaler: the minimum order, a trade account, a hidden price, and what a product's label says ──
+  // ── A candy wholesaler: the minimum order, a business account, a hidden price, and what a product's label says ──
   // Delivery, returns and payment are the store's pages' to answer.
   if (profile.confectionery && !POLICY.test(text)) {
     const answer = candyAnswer(message, ctx, state, profile.confectionery)
@@ -762,7 +831,7 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   if (planWords && PLAN_WORDS.test(text)) return turn([{ kind: 'text', text: profile.noSubscription.text, link: profile.noSubscription.link }])
 
   // ── Orders and subscriptions need to know who is asking ────────────
-  const general = GENERAL.test(text) && !/\b(my|next)\b/.test(text)
+  const general = GENERAL.test(text) && !/\b(my|next)\b/.test(text) && !(CANCEL.test(text) && number)
   const aboutSubscription = !general && !noPlans && SUBSCRIPTION.test(text) && !orderNumberIn(message)
   // A home store: "Does the bed come in one package?" is about the bed; "When will my sofa arrive?" is about the order.
   const orderWords = home
@@ -773,17 +842,17 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
     if (!ctx.trackingEnabled) {
       return turn([{ kind: 'text', text: 'I can’t look up orders or subscriptions in this chat. Write to us and the team will check it for you.', link: aboutSubscription ? ACCOUNT : contactFor(ctx) }])
     }
-    // An order number with its email is enough; a typed email saves a step.
-    const typed = EMAIL.exec(message)?.[0].toLowerCase()
-    const number = orderNumberIn(message)
-    if (aboutOrder && number && typed) return turn(answerOrder(message, typed, ctx))
-    if (known) return turn(answerKnown(message, known, ctx))
+    // An order number with its email is enough, unless the store turned that off; a typed email saves a step.
+    const byNumber = aboutOrder && !!number
+    const needsCode = !byNumber || ctx.guestTracking === false
+    if (byNumber && typed && typed !== known) return needsCode ? askCode(message, typed) : lookUp(message, typed, false)
+    if (known) return lookUp(message, known, needsCode)
     return turn([{
       kind: 'text',
-      text: aboutOrder && number
+      text: byNumber
         ? `I can look up order ${number}. Which email did you order with?`
         : `I can check that. Which email did you ${aboutSubscription ? 'subscribe' : 'order'} with?`,
-    }], { pending: { step: 'email', question: message, needsCode: !(aboutOrder && number) } })
+    }], { pending: { step: 'email', question: message, needsCode } })
   }
 
   // ── Is there an offer on? The store's running campaign answers ─────
@@ -808,7 +877,7 @@ export function assistantReply(message: string, ctx: AssistantContext, state: As
   }
 
   if (HUMAN.test(text)) {
-    return turn([{ kind: 'text', text: 'Of course. Our team answers within one working day. Write to us and say what you need.', link: contactFor(ctx) }])
+    return turn([{ kind: 'text', text: `Of course. Our team answers within one working day.${ctx.hours ? ` We’re here ${ctx.hours}.` : ''} Write to us and say what you need.`, link: contactFor(ctx) }])
   }
 
   // ── Size and fit, fabric and care (a clothing store) ───────────────

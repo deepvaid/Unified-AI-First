@@ -13,8 +13,10 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpDialog from '@/components/MpDialog.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/content_feeds — feed list whose one row action is
 // Edit; Single feeds edit one URL, Merge feeds edit key → URL pairs. UAT's
@@ -80,6 +82,9 @@ const folderId = ref<string | null>(null)
 const updateDay = ref('Everyday')
 const updateHour = ref('12:00 AM')
 
+const { dirty: drawerDirty, confirmDiscard, requestClose, discard } = useDrawerGuard(drawer, () =>
+  [feedType.value, name.value, url.value, sources.value, folderId.value, updateDay.value, updateHour.value])
+
 const drawerTitle = computed(() => {
   if (editingId.value === null) return 'New Feed'
   return feedType.value === 'Merge' ? 'Edit Merge Feed' : 'Edit Single Feed'
@@ -109,7 +114,8 @@ function openEdit(feed: ContentFeed) {
   name.value = feed.name
   url.value = feed.url
   sources.value = feed.sources.length ? feed.sources.map(s => ({ ...s })) : [{ key: '', url: '' }]
-  folderId.value = feed.folderId
+  // A folder that was deleted reads as none.
+  folderId.value = foldersStore.getFolder(feed.folderId)?.id ?? null
   updateDay.value = feed.updateDay
   updateHour.value = feed.updateHour
   drawer.value = true
@@ -145,14 +151,6 @@ function saveFeed() {
   }
   drawer.value = false
 }
-
-// ── URL preview (the single-feed 👁 in UAT) ───────────────────────────────
-const previewOpen = ref(false)
-const previewUrl = ref('')
-function openPreview(target: string) {
-  previewUrl.value = target
-  previewOpen.value = true
-}
 </script>
 
 <template>
@@ -172,7 +170,7 @@ function openPreview(target: string) {
         v-model:search="search"
         title="Feeds"
         search-placeholder="Search feeds"
-        :total-count="visibleFeeds.length"
+        :total-count="matchingCount(visibleFeeds, headers, search)"
         :active-filters="activeFilterEntries"
         @remove-filter="removeFilter"
         @clear-filters="selectedFolderId = null"
@@ -226,7 +224,7 @@ function openPreview(target: string) {
     </v-card>
 
     <!-- Create / edit drawer -->
-    <MpDrawerWrapper v-model="drawer" :title="drawerTitle" size="md" guarded>
+    <MpDrawerWrapper v-model="drawer" :title="drawerTitle" size="md" :guarded="drawerDirty" @close="requestClose">
       <MpFormGrid :cols="2">
         <MpFormField v-if="editingId === null" label="Feed type" class="mp-form-grid__full">
           <template #default="{ labelId }">
@@ -250,21 +248,13 @@ function openPreview(target: string) {
         <v-select v-model="updateHour" :items="HOURS" label="Hour of the Day" />
 
         <template v-if="feedType === 'Single'">
-          <div class="mp-form-grid__full mp-form-grid__trailing">
-            <v-text-field
-              v-model="url"
-              label="URL *"
-              placeholder="https://example.com/feed.xml"
-              :rules="[v => !!v || 'URL is required']"
-            />
-            <v-btn
-              icon="eye"
-              variant="text"
-              aria-label="Preview feed"
-              :disabled="!url.trim()"
-              @click="openPreview(url)"
-            />
-          </div>
+          <v-text-field
+            v-model="url"
+            label="URL *"
+            placeholder="https://example.com/feed.xml"
+            :rules="[v => !!v || 'URL is required']"
+            class="mp-form-grid__full"
+          />
         </template>
 
         <template v-else>
@@ -316,20 +306,21 @@ function openPreview(target: string) {
       </MpFormGrid>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="saveFeed">
           {{ editingId !== null ? 'Save Changes' : 'Create Feed' }}
         </v-btn>
       </template>
     </MpDrawerWrapper>
 
-    <!-- Feed URL preview (mock — production fetches the live feed) -->
-    <MpDialog v-model="previewOpen" title="Feed Preview" size="sm">
-      <p class="text-body-2">
-        Production fetches and renders the live feed. This sandbox previews the endpoint only:
-      </p>
-      <code class="feed-preview-url">{{ previewUrl }}</code>
-    </MpDialog>
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard unsaved changes?"
+      message="This feed has changes that are not saved. Closing now discards them."
+      confirm-label="Discard changes"
+      @confirm="discard"
+    />
 
     <MpManageFoldersDrawer
       v-model="manageFoldersOpen"
@@ -338,13 +329,3 @@ function openPreview(target: string) {
     />
   </div>
 </template>
-
-<style scoped>
-.feed-preview-url {
-  display: block;
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border-radius: var(--mp-radius-8);
-  background: var(--surface-secondary);
-  word-break: break-all;
-}
-</style>

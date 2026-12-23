@@ -1,4 +1,11 @@
+import { amountRefunded } from '@/commerce/orderRules'
+import { byThisTime } from '@/commerce/registerSales'
 import { locations } from '@/commerce/stockLocations'
+import { slotAt } from '@/storefront/demoStorage'
+import { useAccountsStore } from '@/stores/useAccounts'
+import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
+import { defaultRetailSettings, isRetailSettingsBook } from '@/views/Retail/pos/tillSettings'
+import type { PaymentsSettings, ReceiptSettings, RetailSettings, TillSettings } from '@/views/Retail/pos/tillSettings'
 import { defineStore } from 'pinia'
 import { computed, ref, watch, watchEffect } from 'vue'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -47,6 +54,8 @@ export interface Register {
   pendingOfflineTxns: number
   pairedTerminal?: string
   pairedPrinter?: string
+  /** Taken off the floor: it sells nothing until it is paired again. */
+  deactivated?: boolean
 }
 
 export type StaffRole = 'staff' | 'senior_staff' | 'manager' | 'admin'
@@ -64,26 +73,8 @@ export interface StaffMember {
   locationIds: string[]
   pinSet: boolean
   active: boolean
+  /** Empty until the first sign-in. */
   lastLoginAt: string
-}
-
-/** How the register takes money. */
-export interface PaymentsSettings {
-  provider: 'maropost_payments' | 'stripe' | 'adyen'
-  tapToPayEnabled: boolean
-  surchargeEnabled: boolean
-  surchargePct: number
-  tippingEnabled: boolean
-  tipPresets: number[]
-  offlinePaymentsEnabled: boolean
-  cashRoundingEnabled: boolean
-}
-
-/** How receipts reach the shopper. What's printed on them lives in receipt templates. */
-export interface ReceiptSettings {
-  defaultDelivery: 'print' | 'email' | 'both' | 'ask'
-  emailSubject: string
-  giftReceiptsEnabled: boolean
 }
 
 /* ── Mock data ────────────────────────────────────────────────── */
@@ -135,30 +126,33 @@ export const useRetailStore = defineStore('retail', () => {
   const activeChannelId = ref<string>('pos-store')
   const offlineMode = ref(false)
 
-  const paymentsSettings = ref<PaymentsSettings>({
-    provider: 'maropost_payments',
-    tapToPayEnabled: true,
-    surchargeEnabled: false,
-    surchargePct: 1.5,
-    tippingEnabled: false,
-    tipPresets: [5, 10, 15],
-    offlinePaymentsEnabled: true,
-    cashRoundingEnabled: true,
-  })
-
-  const receiptSettings = ref<ReceiptSettings>({
-    defaultDelivery: 'ask',
-    emailSubject: 'Your receipt from {{store}}',
-    giftReceiptsEnabled: true,
-  })
-
-  function updatePaymentsSettings(patch: Partial<PaymentsSettings>) {
-    paymentsSettings.value = { ...paymentsSettings.value, ...patch }
+  /* ── Payment, receipt and register settings — kept in this browser, per account ── */
+  const accounts = useAccountsStore()
+  const settingsSlot = slotAt('mp.retail.settings.v1', browserStorage(), isRetailSettingsBook)
+  const settingsBook = ref<Record<string, RetailSettings>>(settingsSlot.load() ?? {})
+  const settings = computed(() => settingsBook.value[accounts.activeId] ?? defaultRetailSettings())
+  function updateSettings(patch: Partial<RetailSettings>) {
+    settingsBook.value = { ...settingsBook.value, [accounts.activeId]: { ...settings.value, ...patch } }
   }
+  const paymentsSettings = computed(() => settings.value.payments)
+  const receiptSettings = computed(() => settings.value.receipts)
+  const tillSettings = computed(() => settings.value.till)
+  function updatePaymentsSettings(patch: Partial<PaymentsSettings>) { updateSettings({ payments: { ...settings.value.payments, ...patch } }) }
+  function updateReceiptSettings(patch: Partial<ReceiptSettings>) { updateSettings({ receipts: { ...settings.value.receipts, ...patch } }) }
+  function updateTillSettings(patch: Partial<TillSettings>) { updateSettings({ till: { ...settings.value.till, ...patch } }) }
 
-  function updateReceiptSettings(patch: Partial<ReceiptSettings>) {
-    receiptSettings.value = { ...receiptSettings.value, ...patch }
+  /** Registers follow the kept list: one taken off the floor is offline, one back on it is online. */
+  function showRegisters(): void {
+    for (const register of registerList.value) {
+      const off = settings.value.registersOff.includes(register.id)
+      if (off === !!register.deactivated) continue
+      register.deactivated = off
+      register.status = off ? 'offline' : 'online'
+    }
   }
+  showRegisters()
+  watch(() => settings.value.registersOff, showRegisters, { flush: 'sync' })
+  keepInBrowser(settingsSlot, () => settingsBook.value, (saved) => { settingsBook.value = saved ?? {} })
 
   /* ── Receipt templates — the ready-made ones live in the model; these are the merchant's own ── */
   const bondiPromo = copyTemplate(libraryTemplate('standard')!, 'rt-1', 'Standard — Bondi promo', '2026-10-20')
@@ -324,6 +318,11 @@ export const useRetailStore = defineStore('retail', () => {
     return registerList.value.find((r) => r.id === id)?.name ?? id
   }
 
+  /** Who a store's register is signed in as: the first of its staff with a PIN. */
+  function staffOnRegister(locationId: string): StaffMember {
+    return staffList.value.find((a) => a.active && a.pinSet && a.locationIds.includes(locationId)) ?? staffList.value[0]!
+  }
+
   function staffName(id: string): string {
     return staffList.value.find((a) => a.id === id)?.name ?? id
   }
@@ -331,18 +330,19 @@ export const useRetailStore = defineStore('retail', () => {
   /* KPIs — scoped to the active location, or the whole estate when scoped to "all".
      Sales live in the shared order store; retail supplies only the scope.
 
-     "Today" is today's sales and the comparisons are with yesterday's, counted. (It used to add up
+     "Today" is today's sales and the comparisons are with yesterday's up to the same time, counted. (It used to add up
      every sale on record and call it today, with yesterday as 92% of it and typed-in changes.) */
   const kpis = computed(() => {
     const commerce = useCommerceStore()
     const scope = scopedLocationIds.value
     const now = new Date()
     const dayKey = (daysAgo: number) => localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo))
-    const on = (date: string) => commerce.posOrders.filter((o) => o.date === date && scope.includes(o.pos?.locationId ?? ''))
+    const on = (date: string) => commerce.posOrders.filter((o) => o.date === date && scope.includes(o.pos?.locationId ?? '') && byThisTime(o, now))
     const day = (date: string) => {
       const txns = on(date)
       const completed = txns.filter((o) => o.status === 'Completed')
-      const sales = completed.reduce((sum, o) => sum + parseFloat(o.total), 0)
+      // What was given back on a partly refunded sale is not a sale.
+      const sales = completed.reduce((sum, o) => sum + parseFloat(o.total) - amountRefunded(o), 0)
       return {
         sales,
         count: completed.length,
@@ -364,6 +364,7 @@ export const useRetailStore = defineStore('retail', () => {
       txnCountYesterday: yesterday.count,
       txnTrend: change(today.count, yesterday.count),
       avgBasket: today.basket,
+      avgBasketYesterday: yesterday.basket,
       avgBasketTrend: change(today.basket, yesterday.basket),
       returnsToday: today.refunds,
       returnsYesterday: yesterday.refunds,
@@ -383,28 +384,57 @@ export const useRetailStore = defineStore('retail', () => {
     const byLocation = new Map<string, number>()
     for (const order of commerce.posOrders) {
       if (order.date !== today || order.status !== 'Completed' || !order.pos) continue
-      byLocation.set(order.pos.locationId, (byLocation.get(order.pos.locationId) ?? 0) + parseFloat(order.total))
+      byLocation.set(order.pos.locationId, (byLocation.get(order.pos.locationId) ?? 0) + parseFloat(order.total) - amountRefunded(order))
     }
     for (const location of locationList.value) location.todaysSales = Math.round((byLocation.get(location.id) ?? 0) * 100) / 100
   })
 
   /* Actions */
+  /** Registers that sold while the till was offline, and cannot sync before it is back. */
+  const cutOff = new Set<string>()
+
+  /** Sends what a register holds. A few seconds later it is online with nothing waiting; one still cut off keeps its queue. */
   function forceResync(registerIds: string[]) {
-    registerList.value.forEach((r) => {
-      if (registerIds.includes(r.id)) {
-        r.status = 'syncing'
+    const syncing = registerList.value.filter((r) => registerIds.includes(r.id) && !r.deactivated)
+    for (const r of syncing) r.status = 'syncing'
+    setTimeout(() => {
+      for (const r of syncing) {
+        if (r.status !== 'syncing') continue
+        r.status = cutOff.has(r.id) ? 'offline' : 'online'
+        if (cutOff.has(r.id)) continue
+        r.pendingOfflineTxns = 0
         r.lastSeenAt = new Date().toISOString()
       }
-    })
+    }, 2500)
+  }
+
+  /** A sale rung up with no connection: it waits on its register. */
+  function queueOfflineSale(registerId: string) {
+    const r = registerList.value.find((x) => x.id === registerId)
+    if (!r) return
+    cutOff.add(r.id)
+    r.status = 'offline'
+    r.pendingOfflineTxns += 1
   }
 
   function deactivateRegisters(registerIds: string[]) {
-    registerList.value.forEach((r) => {
-      if (registerIds.includes(r.id)) {
-        r.status = 'offline'
-        r.lastSeenAt = new Date().toISOString()
-      }
-    })
+    updateSettings({ registersOff: [...new Set([...settings.value.registersOff, ...registerIds])] })
+  }
+
+  function pairAgain(registerId: string) {
+    updateSettings({ registersOff: settings.value.registersOff.filter((id) => id !== registerId) })
+    const r = registerList.value.find((x) => x.id === registerId)
+    if (r) r.lastSeenAt = new Date().toISOString()
+  }
+
+  /** A new register, online with nothing waiting. */
+  function pairRegister(payload: Pick<Register, 'name' | 'locationId' | 'deviceType' | 'pairedTerminal' | 'pairedPrinter'>) {
+    registerList.value.push({ ...payload, id: `reg-${Date.now()}`, deviceModel: payload.deviceType, appVersion: '1.4.2', status: 'online', lastSeenAt: new Date().toISOString(), pendingOfflineTxns: 0 })
+  }
+
+  function updateStaff(id: string, patch: Pick<StaffMember, 'name' | 'role' | 'locationIds'>) {
+    const a = staffList.value.find((x) => x.id === id)
+    if (a) Object.assign(a, patch)
   }
 
   function toggleStaffActive(id: string) {
@@ -430,7 +460,7 @@ export const useRetailStore = defineStore('retail', () => {
       locationIds: payload.locationIds,
       pinSet: false,
       active: true,
-      lastLoginAt: new Date().toISOString(),
+      lastLoginAt: '',
     })
   }
 
@@ -449,8 +479,13 @@ export const useRetailStore = defineStore('retail', () => {
     })
   }
 
+  /** Back online, the registers that sold in the meantime send their sales. */
   function setOfflineMode(value: boolean) {
     offlineMode.value = value
+    if (value) return
+    const waiting = [...cutOff]
+    cutOff.clear()
+    forceResync(waiting)
   }
 
   return {
@@ -466,6 +501,8 @@ export const useRetailStore = defineStore('retail', () => {
     receiptSettings,
     updatePaymentsSettings,
     updateReceiptSettings,
+    tillSettings,
+    updateTillSettings,
     receiptTemplates,
     receiptAssignments,
     allReceiptTemplates,
@@ -478,6 +515,7 @@ export const useRetailStore = defineStore('retail', () => {
     setReceiptTemplateChannels,
     receiptLocationFor,
     storeLocations,
+    staffOnRegister,
     ALL_LOCATIONS,
     offlineMode,
     // computed
@@ -494,7 +532,11 @@ export const useRetailStore = defineStore('retail', () => {
     setActiveContext,
     setOfflineMode,
     forceResync,
+    queueOfflineSale,
     deactivateRegisters,
+    pairAgain,
+    pairRegister,
+    updateStaff,
     toggleStaffActive,
     resetPin,
     addStaff,

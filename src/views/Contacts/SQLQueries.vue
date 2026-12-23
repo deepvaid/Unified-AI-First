@@ -269,7 +269,7 @@ function confirmBulkDelete() {
         v-model:search="search"
         title="All queries"
         search-placeholder="Search by name or SQL"
-        :total-count="store.queries.length"
+        :total-count="filteredQueries.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />

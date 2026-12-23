@@ -23,6 +23,9 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
+import { calendarDay } from '@/utils/displayDate'
+import { parseLocalDateKey } from '@/utils/localDate'
+import { inControlCell } from '@/utils/rowClick'
 
 const router = useRouter()
 const route = useRoute()
@@ -154,6 +157,14 @@ function runImport() {
   toast.success('Import started — contacts will appear once processing completes')
 }
 
+/** The columns the mapping step knows, with one contact filled in. */
+function downloadExample() {
+  downloadCsv('contacts-example', [{ email: 'mia.carter@example.com', first_name: 'Mia', last_name: 'Carter', phone: '+1 555 010 0142', tags: 'VIP' }], [
+    { title: 'email', value: 'email' }, { title: 'first_name', value: 'first_name' }, { title: 'last_name', value: 'last_name' },
+    { title: 'phone', value: 'phone' }, { title: 'tags', value: 'tags' },
+  ])
+}
+
 // Export the current filtered set to CSV (header action)
 function exportContacts() {
   downloadCsv('contacts', filteredContacts.value, contactCsvColumns)
@@ -211,7 +222,7 @@ const filteredContacts = computed(() => {
       if (filters.value.score.startsWith('0') && s >= 50) return false
     }
     if (filters.value.activity && c.lastActive) {
-      const lastActive = new Date(c.lastActive).getTime()
+      const lastActive = parseLocalDateKey(c.lastActive).getTime()
       const now = Date.now()
       const days = (now - lastActive) / 86400000
       if (filters.value.activity === 'Last 7 days' && days > 7) return false
@@ -254,8 +265,6 @@ const hiddenColumns = ref<string[]>([])
 const { visibleHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
 
 const scoreColor = (s: number) => s >= 80 ? 'success' : s >= 50 ? 'warning' : 'error'
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatDate = (d?: string) => d ? dateFmt.format(new Date(d)) : '—'
 
 function selectAll() {
   selected.value = filteredContacts.value.map(c => c.id)
@@ -314,7 +323,7 @@ function openContact(contactId: number | string) {
 
 function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
+  if (inControlCell(event) || target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
 
   const item = payload.item as { id?: number | string }
   if (item.id) openContact(item.id)
@@ -454,7 +463,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
         </template>
 
         <template v-slot:item.lastActive="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ formatDate((item as any).lastActive) }}</span>
+          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ calendarDay((item as any).lastActive) }}</span>
         </template>
 
         <template v-slot:item.actions="{ item }">
@@ -636,7 +645,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
               <span v-if="importFileName" class="text-body-2">{{ importFileName }}</span>
               <span v-else class="text-body-2 text-medium-emphasis">No file chosen</span>
               <v-spacer />
-              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent="toast.info('The example file is not available yet.')">
+              <v-btn variant="text" class="text-none" prepend-icon="download" @click="downloadExample">
                 Example file
               </v-btn>
             </div>

@@ -43,6 +43,16 @@ function close() {
 }
 
 const { onKeydown } = useFocusTrap(panel, () => open.value, { onEscape: close })
+// A view that swaps inside the sheet takes the focused button with it, and a stepper at its limit disables
+// it; a sheet closing in front (a refund, over its sale) can take away the button it was opened from. The
+// sheet on top takes the focus then, so Escape and Tab still reach it. Heard on the panel: the transition
+// around it draws the content, so the sheet itself does not update with it.
+function keepFocus() {
+  const at = document.activeElement
+  if (!open.value || !(at === document.body || at?.matches(':disabled, .pos-sheet-leave-active *'))) return
+  const sheets = document.querySelectorAll('.pos-sheet-overlay:not(.pos-sheet-leave-active) .pos-sheet')
+  if (sheets[sheets.length - 1] === panel.value) panel.value?.focus()
+}
 
 /* ── Drag down to close ────────────────────────────────────────── */
 const header = ref<HTMLElement | null>(null)
@@ -107,6 +117,7 @@ function onPointercancel() {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
+        @vue:updated="keepFocus"
         @keydown="onKeydown"
         @pointerdown="onPointerdown"
         @pointermove="onPointermove"

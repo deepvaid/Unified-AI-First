@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -22,8 +24,9 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
-import type { TradeBuyer } from '@/b2b/accounts'
-import { invoiceDate, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
+import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
+import { regionRequired } from '@/storefront/addressRules'
+import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
 
@@ -32,7 +35,9 @@ const router = useRouter()
 const trade = useTradeAccountsStore()
 const salesChannels = useSalesChannelsStore()
 const contacts = useContactsStore()
+const commerce = useCommerceStore()
 const extras = useProductExtrasStore()
+const demoStores = useDemoStores()
 
 const param = (name: string): string => {
   const value = route.params[name]
@@ -74,13 +79,20 @@ const candidates = computed(() => root.value ? trade.members(root.value, true).m
 const shops = computed(() => trade.companies.filter(c => c.parentId && c.parentId === company.value?.id))
 const credit = computed(() => company.value && trade.creditFor(company.value))
 const bills = computed(() => company.value ? trade.invoicesFor(company.value).slice().reverse() : [])
+const statusOf = (bill: Invoice) => invoiceStatus(bill, localDateKey(Date.now()), commerce.getOrderById(bill.orderId)?.paymentStatus === 'Refunded')
 const selected = ref<Invoice>()
 const removing = ref<TradeBuyer>()
 const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment terms' | 'Appoint admin' | ''>('')
 const form = ref({ name: '', email: '', taxId: '', adminId: '', limit: '', terms: 'none' as PaymentTerms })
 const blank = { line1: '', city: '', postalCode: '', region: '', country: '' }
 const address = ref({ ...blank })
+/** Where the store's checkout delivers, and the company's own country when that is another. */
+const countries = computed(() => (company.value ? [...new Set([...demoStores.countriesOf(company.value.channelId), company.value.address.country])].filter(Boolean) : []))
 const problem = ref('')
+/** Set once Add sub-company was tried: each field then says what it still needs. */
+const attempted = ref(false)
+const missing = computed(() => attempted.value ? subCompanyProblems(form.value.name, address.value) : {})
+const fields = ref<{ $el: HTMLElement }>()
 const detail = (id: string) => ({ name: 'CompanyDetail', params: { accountId: accountId.value, id } })
 watch(() => company.value?.id, () => {
   editor.value = ''
@@ -91,6 +103,7 @@ function open(title: typeof editor.value) {
   if (!company.value || !credit.value) return
   editor.value = title
   problem.value = ''
+  attempted.value = false
   address.value = { ...blank, country: company.value.address.country }
   form.value = { name: '', email: '', taxId: company.value.taxId, adminId: admin.value?.id ?? '',
     limit: String(credit.value.creditLimit ?? ''), terms: credit.value.paymentTerms }
@@ -102,8 +115,13 @@ function save() {
   problem.value = ''
   if (editor.value === 'Add user') problem.value = trade.addUser(c, name, email) ?? ''
   if (editor.value === 'Appoint admin' && !trade.appoint(c, adminId)) problem.value = 'Select an active buyer.'
-  if (editor.value === 'Add sub-company' && !trade.addShop(c, name, address.value, taxId)) {
-    problem.value = 'Enter the shop name, street address, city and country.'
+  if (editor.value === 'Add sub-company') {
+    attempted.value = true
+    if (Object.keys(missing.value).length) {
+      void nextTick(() => fields.value?.$el.querySelector<HTMLElement>('.v-input--error input')?.focus())
+      return
+    }
+    if (!trade.addShop(c, name, address.value, taxId)) problem.value = 'The sub-company could not be saved. Try again.'
   }
   if (editor.value === 'Edit credit and payment terms') {
     if (!/^\d*$/.test(limit) || !Number.isSafeInteger(Number(limit) * 100)) problem.value = 'Use a whole number of zero or more.'
@@ -249,9 +267,9 @@ const history = computed(() => {
             <template #actions><v-btn variant="text" :to="{ name: 'TradeInvoices', params: { accountId } }">All invoices</v-btn></template>
           </MpSectionHeader>
           <MpListRow v-for="bill in bills" :key="bill.orderId" variant="divided" :title="bill.number + ' · ' + formatMoney(bill.amount)"
-            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + ' · Due ' + invoiceDate(bill.due)">
-            <template #trailing><MpStatusChip type="invoice" :status="invoiceStatus(bill, localDateKey(Date.now()))" /></template>
-            <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : 'Record payment' }}</v-btn></template>
+            :to="{ name: 'OrderDetail', params: { accountId, orderId: bill.orderId } }" :subtitle="(bill.orderNumber ?? '#' + bill.orderId) + (['Refunded', 'Voided'].includes(statusOf(bill)) ? '' : ' · Due ' + invoiceDate(bill.due))">
+            <template #trailing><MpStatusChip type="invoice" :status="statusOf(bill)" /></template>
+            <template #actions><v-btn variant="text" @click="selected = bill">{{ bill.receipt ? 'View payment' : isUnpaid(bill) ? 'Record payment' : 'View invoice' }}</v-btn></template>
           </MpListRow>
           <MpEmptyState v-if="!bills.length" title="No invoices for this location" icon="receipt" />
         </v-card>
@@ -277,21 +295,21 @@ const history = computed(() => {
     <TradePaymentDrawer v-model="selected" />
     <TradeUserRemoval v-model="removing" />
     <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">
-      <MpFormGrid>
+      <MpFormGrid ref="fields">
         <template v-if="editor === 'Add user'">
           <v-text-field v-model="form.name" label="Name *" />
           <v-text-field v-model="form.email" type="email" label="Email *" />
           <p>They can sign in with this email straight away. No email will be sent.</p>
         </template>
         <template v-if="editor === 'Add sub-company'">
-          <v-text-field v-model="form.name" label="Shop name *" />
-          <v-text-field v-model="address.line1" label="Street address *" />
-          <v-text-field v-model="address.city" label="City *" />
-          <v-text-field v-model="address.region" label="State or province" />
-          <v-text-field v-model="address.postalCode" label="Postal code" />
-          <v-text-field v-model="address.country" label="Country *" />
+          <v-text-field v-model="form.name" label="Sub-company name *" :error-messages="missing.name" />
+          <v-text-field v-model="address.line1" label="Street address *" :error-messages="missing.line1" />
+          <v-text-field v-model="address.city" label="City *" :error-messages="missing.city" />
+          <v-text-field v-model="address.region" :label="regionRequired(address.country) ? 'State or province *' : 'State or province'" :error-messages="missing.region" />
+          <v-text-field v-model="address.postalCode" label="Postal code *" :error-messages="missing.postalCode" />
+          <v-select v-model="address.country" :items="countries" label="Country *" :error-messages="missing.country" />
           <v-text-field v-model="form.taxId" label="Tax ID" />
-          <p>The shop starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
+          <p>The sub-company starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
         </template>
         <template v-if="editor === 'Edit credit and payment terms'">
           <v-text-field v-model="form.limit" :label="'Credit limit (' + credit?.limit.currency + ')'" inputmode="numeric"

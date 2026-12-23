@@ -6,7 +6,6 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import FooterRender from '@/components/marketing/FooterRender.vue'
-import { useToast } from '@/composables/useToast'
 
 // UAT parity: /accounts/:id/footers/:id/preview — the full-screen footer
 // preview (device toggles, EDIT CONTENT, close). UAT's close lands on the
@@ -15,7 +14,6 @@ import { useToast } from '@/composables/useToast'
 const route = useRoute()
 const router = useRouter()
 const store = useMarketingAssetsStore()
-const toast = useToast()
 
 const accountId = computed(() => route.params.accountId as string)
 const footer = computed(() => store.footers.find(f => f.id === Number(route.params.id)))
@@ -26,10 +24,6 @@ const DEVICE_ITEMS = [
   { value: 'mobile', icon: 'smartphone', label: 'Mobile preview' },
   { value: 'full', icon: 'rectangle-horizontal', label: 'Full-width preview' },
 ]
-
-function editContent() {
-  toast.info('The footer content editor is a production builder — out of sandbox scope (see GAPS.md)')
-}
 
 function close() {
   if (footer.value) {
@@ -45,7 +39,6 @@ function close() {
     <template v-if="footer">
       <MpPageHeader :title="footer.name" eyebrow="Footer Preview">
         <template #actions>
-          <v-btn variant="flat" color="surface" class="text-none" prepend-icon="pencil" @click="editContent">Edit Content</v-btn>
           <MpSegmentedControl v-model="device" :items="DEVICE_ITEMS" size="sm" ariaLabel="Preview device" />
           <v-btn icon="x" variant="text" aria-label="Close preview" @click="close" />
         </template>

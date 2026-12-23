@@ -41,12 +41,17 @@ const SHOW_AROUND = /\bshow me around\b|\blook around\b|\b(?:give|show) me (?:a|
 const WALK_THROUGH = /\bwalk me through\b|\bguide me through\b|\bhow does .+ work\b|\bhow do .+ work\b|\bshow me how .+ works?\b|\btour of\b/i
 
 const TOUR_SUBJECT: Record<TourId, RegExp> = {
-  company: /\b(?:company admin|company orders|b2b compan(?:y|ies)|buyer admin|trade credit)\b/i,
-  b2b: /\b(?:b2b|trade accounts?|trade ordering|wholesale)\b/i,
+  company: /\b(?:company (?:admin|tour)|company orders|b2b compan(?:y|ies)|buyer admin|trade credit)\b/i,
+  b2b: /\b(?:b2b|(?:business|trade) accounts?|trade ordering|wholesale)\b/i,
   profit: /\bprofit\b/i,
   marketplaces: /\b(?:marketplaces?|amazon|ebay|walmart)\b/i,
   subscriptions: /\b(?:subscriptions?|subscribers?|renewals?)\b/i,
 }
+
+/** "Show me the profit tour", "Start the B2B tour": a tour by its name. */
+const NAMES_A_TOUR = /\btours?\b/i
+/** Something to write, send or make that only mentions a tour ("a campaign about our winery tour"). */
+const ABOUT_A_TOUR = /\b(?:write|draft|send|e-?mails?|campaigns?|newsletters?|sms|posts?|segments?|audiences?|journeys?|products?|widgets?|create|build|make)\b/i
 
 /** The tour a request names, if it names one. */
 export function tourSubject(text: string): TourId | null {
@@ -60,6 +65,7 @@ export function tourSubject(text: string): TourId | null {
 export function tourAsked(text: string): { tour: TourId | null } | null {
   const subject = tourSubject(text)
   if (SHOW_AROUND.test(text)) return { tour: subject }
+  if (subject && NAMES_A_TOUR.test(text) && !ABOUT_A_TOUR.test(text)) return { tour: subject }
   if (WALK_THROUGH.test(text) && subject) return { tour: subject }
   return null
 }

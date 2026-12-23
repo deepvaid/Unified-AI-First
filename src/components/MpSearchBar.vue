@@ -4,7 +4,7 @@
 //
 // It shows what it is given. The app decides what the items are, filters them as the query
 // changes, and acts on `select`; this component owns the field, the panel and the keyboard.
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 export interface SearchBarItem {
   id: string
@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   /** Names the field: it has no visible label. */
   ariaLabel: string
-  /** The keyboard shortcut shown in the field. Pass an empty string for none. */
+  /** The letter that, with ⌘ on a Mac and Ctrl elsewhere, goes to the field from anywhere on the page. The field shows it. */
   shortcut?: string
 }>(), {
   tabs: () => [],
@@ -50,13 +50,30 @@ onMounted(() => root.value?.querySelector('.appbar-search input')?.setAttribute(
 
 // Two things a menu does for its activator are wrong for a search field, so the field does them:
 //  · a menu toggles on click, which closed the panel that focus had just opened. The menu is told
-//    not to open on click; focus opens the panel, and a click on the field opens it again.
+//    not to open on click; a click on the field, typing and Down open the panel. Focus alone does
+//    not: a dialog that was opened from here gives focus back when it closes.
 //  · a menu takes Up and Down and moves focus into its content, so the keys never reached this
 //    field and the highlight never moved. Its keydown handler is left off the field. Focus stays
 //    in the input, as a combobox needs; Tab still moves into the panel, to the type tabs.
 function withoutMenuKeys(menuProps: Record<string, unknown>) {
   return { ...menuProps, onKeydown: undefined }
 }
+
+// The shortcut. Only the platform's own modifier: Ctrl+K in a Mac text field deletes to the end of the line.
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
+function onShortcut(event: KeyboardEvent) {
+  if (!props.shortcut || event.key.toLowerCase() !== props.shortcut.toLowerCase()) return
+  if (event.defaultPrevented || event.altKey || event.shiftKey || event.metaKey !== isMac || event.ctrlKey === isMac) return
+  const input = root.value?.querySelector<HTMLInputElement>('.appbar-search input')
+  // Not on a narrow screen, where the field is hidden, nor from under a dialog or a drawer.
+  if (!input?.offsetParent || document.querySelector('.v-overlay--active > .v-overlay__scrim, .v-navigation-drawer__scrim')) return
+  event.preventDefault()
+  input.focus()
+  input.select()
+  open.value = true
+}
+onMounted(() => window.addEventListener('keydown', onShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
 
 const activeIndex = ref(0)
 
@@ -120,12 +137,12 @@ function onSearchKeydown(event: KeyboardEvent) {
           aria-controls="cmd-palette-list"
           :aria-expanded="open"
           :aria-activedescendant="open ? `palette-opt-${activeIndex}` : undefined"
-          @focus="open = true"
           @click:control="open = true"
+          @update:model-value="open = true"
           @keydown="onSearchKeydown"
         >
           <template #append-inner>
-            <kbd v-if="shortcut" class="appbar-search-cmd">{{ shortcut }}</kbd>
+            <kbd v-if="shortcut" class="appbar-search-cmd">{{ isMac ? '⌘' : 'Ctrl ' }}{{ shortcut }}</kbd>
           </template>
         </v-text-field>
       </template>

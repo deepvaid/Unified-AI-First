@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { GridItem, GridLayout } from 'grid-layout-plus'
 import { useDisplay } from 'vuetify'
 import { useChartTheme } from '@/plugins/chartPalette'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
+import { compactLeft, dropCard, moveCard, readingOrder, settle, type Placed } from '@/stores/dashboards/arrange'
 import type { DashboardFilterState, DashboardWidget } from '@/stores/dashboards/types'
 import { getDefaultPreset, type WidgetSize } from './widgetSizePresets'
 import DashboardWidgetCard from './DashboardWidgetCard.vue'
@@ -89,11 +91,13 @@ function layoutsMatch(
 // persisted h:4 layouts from the taller pre-compact card are normalized down,
 // and vertical-compact pulls the rows below up to close the gap.
 const KPI_ROW_H = 3
+/** A Retail figure also names the store it is for and links to its report: that takes one row more. */
+const kpiRows = (widget: DashboardWidget) => (widget.dataSource === 'retail' ? KPI_ROW_H + 1 : KPI_ROW_H)
 
 const layoutFromWidgets = computed<LayoutItem[]>(() => {
   return props.widgets.map((widget) => {
     const fallback = getDefaultPreset(widget.type)
-    const h = widget.type === 'kpi' ? KPI_ROW_H : widget.layout.h
+    const h = widget.type === 'kpi' ? kpiRows(widget) : widget.layout.h
 
     return {
       i: widget.id,
@@ -102,15 +106,17 @@ const layoutFromWidgets = computed<LayoutItem[]>(() => {
       w: widget.layout.w,
       h,
       minW: widget.layout.minW ?? fallback.minW,
-      minH: widget.type === 'kpi' ? KPI_ROW_H : (widget.layout.minH ?? fallback.minH),
+      minH: widget.type === 'kpi' ? kpiRows(widget) : (widget.layout.minH ?? fallback.minH),
     }
   })
 })
 
 const widgetsById = computed(() => new Map(props.widgets.map((widget) => [widget.id, widget])))
-const sortedWidgets = computed(() =>
-  [...props.widgets].sort((left, right) => left.layout.y - right.layout.y || left.layout.x - right.layout.x),
-)
+/** The cards where the wide grid shows them, and the order they are read in there: the narrow list's order too. */
+const arranged = computed(() => settle(layoutFromWidgets.value))
+const sortedWidgets = computed(() => readingOrder(arranged.value).map((card) => widgetsById.value.get(card.i)!))
+/** Which ways each card can still be moved from its menu. */
+const movable = computed(() => new Map(sortedWidgets.value.map((widget, place, all) => [widget.id, { earlier: place > 0, later: place < all.length - 1 }])))
 
 // Signature entrance: every card fades up once (.mp-enter); only the first row
 // is staggered left-to-right so the rhythm reads without animating the whole grid.
@@ -133,42 +139,90 @@ watch(
   { immediate: true, deep: true },
 )
 
-function rectsOverlap(
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+// ── Moving a card ──────────────────────────────────────────────────────────────
+const root = ref<HTMLElement | null>(null)
+const grid = ref<InstanceType<typeof GridLayout> | null>(null)
+
+/** While a card is in hand: where every card goes if it is let go now. */
+let landing: Placed[] | null = null
+
+let grabbed = ''
+
+function onMove(id: string | number, x: number, y: number) {
+  grabbed = String(id)
+  landing = dropCard(arranged.value, grabbed, x, y)
+}
+
+function place(items: LayoutItem[], cards: readonly Placed[]) {
+  const byId = new Map(cards.map((card) => [card.i, card]))
+  for (const item of items) {
+    const card = byId.get(item.i)
+    if (card) { item.x = card.x; item.y = card.y }
+  }
+}
+
+// The library lays the cards out its own way as the pointer moves. Its outline and the other cards are
+// put where they will really be, so the card lands where the outline shows.
+watch(layout, (items) => {
+  if (!landing) return
+  place(items, landing)
+  const card = landing.find((entry) => entry.i === grabbed)
+  if (card && grid.value) Object.assign(grid.value.state.placeholder, { x: card.x, y: card.y })
+}, { deep: true })
+
+function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number; w: number; h: number }>) {
+  const next = landing ?? compactLeft(nextLayout)
+  if (landing) {
+    const items = layout.value.map((item) => ({ ...item }))
+    place(items, landing)
+    landing = null
+    layout.value = items
+  }
+  if (layoutsMatch(next, layoutFromWidgets.value)) return
+  emit('updateLayout', next)
 }
 
 /**
- * Horizontal compaction pass: the grid library only compacts vertically, so a
- * widget moved out of a row leaves a hole beside its old neighbours. Slide
- * each item as far left as it can go without colliding (reading order, so
- * earlier rows settle first).
+ * The keyboard goes back to a card's menu: moving it or taking its neighbour away drops the focus. The
+ * grid slides a card to its place, and one put back comes from the top of the page, so the page scrolls
+ * only once the card is there, and only when its menu is out of sight.
  */
-function compactLeft<T extends { x: number; y: number; w: number; h: number }>(items: T[]): T[] {
-  const compacted = items.map((item) => ({ ...item }))
-  const order = [...compacted].sort((left, right) => left.y - right.y || left.x - right.x)
-  for (const item of order) {
-    while (item.x > 0) {
-      const candidate = { ...item, x: item.x - 1 }
-      const collides = compacted.some((other) => other !== item && rectsOverlap(candidate, other))
-      if (collides) break
-      item.x -= 1
-    }
-  }
-  return compacted
+async function focusCard(id: string | undefined) {
+  await nextTick()
+  const card = root.value?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)
+  if (!card) return
+  const menu = card.querySelector<HTMLElement>('.mp-row-actions__trigger')
+  menu?.focus({ preventScroll: true })
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await Promise.allSettled(card.parentElement!.getAnimations().map((slide) => slide.finished))
+  const { top, bottom } = (menu ?? card).getBoundingClientRect()
+  if (top < parseFloat(mp_layout_appbarHeight) || bottom > window.innerHeight) card.scrollIntoView({ block: 'center' })
+}
+defineExpose({ focusCard })
+
+const announcement = ref('')
+
+/** Move earlier, Move later. */
+function moveWidget(id: string, by: -1 | 1) {
+  const next = moveCard(arranged.value, id, by)
+  if (!next) return
+  emit('updateLayout', next)
+  const at = readingOrder(next).findIndex((card) => card.i === id) + 1
+  announcement.value = `${widgetsById.value.get(id)?.title} moved to place ${at} of ${next.length}.`
+  focusCard(id)
 }
 
-function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number; w: number; h: number }>) {
-  const compacted = compactLeft(nextLayout)
-  if (layoutsMatch(compacted, layoutFromWidgets.value)) return
-  emit('updateLayout', compacted)
+function removeWidget(id: string) {
+  const at = sortedWidgets.value.findIndex((widget) => widget.id === id)
+  const next = sortedWidgets.value[at + 1] ?? sortedWidgets.value[at - 1]
+  emit('removeWidget', id)
+  focusCard(next?.id)
 }
 </script>
 
 <template>
-  <div class="dashboard-grid">
+  <div ref="root" class="dashboard-grid">
+    <p class="d-sr-only" role="status">{{ announcement }}</p>
     <MpEmptyState
       v-if="widgets.length === 0"
       icon="grid-2x2-plus"
@@ -181,6 +235,7 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
 
     <GridLayout
       v-else-if="!mdAndDown"
+      ref="grid"
       v-model:layout="layout"
       :col-num="12"
       :row-height="44"
@@ -202,6 +257,7 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
+        @move="onMove"
         drag-allow-from=".dashboard-widget-drag, .mp-widget-card__handle"
         drag-ignore-from="a, button, input, textarea, .v-btn, .v-field"
       >
@@ -226,10 +282,13 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
             :widget="widgetsById.get(item.i)!"
             :filters="filters"
             :draggable="true"
+            :movable="movable.get(item.i)"
+            :data-widget-id="item.i"
+            @move="moveWidget(item.i, $event)"
             @expand="emit('expandWidget', $event)"
             @edit="emit('editWidget', $event)"
             @refresh="emit('refreshWidget', $event)"
-            @remove="emit('removeWidget', $event)"
+            @remove="removeWidget"
             @resize="emit('resizeWidget', $event)"
             @set-height="emit('setWidgetHeight', $event)"
           />
@@ -265,10 +324,13 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
           :account-id="accountId"
           :widget="widget"
           :filters="filters"
+          :movable="movable.get(widget.id)"
+          :data-widget-id="widget.id"
+          @move="moveWidget(widget.id, $event)"
           @expand="emit('expandWidget', $event)"
           @edit="emit('editWidget', $event)"
           @refresh="emit('refreshWidget', $event)"
-          @remove="emit('removeWidget', $event)"
+          @remove="removeWidget"
           @resize="emit('resizeWidget', $event)"
         />
       </div>
@@ -368,6 +430,13 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
       transparent calc(100% / 12)
     );
   border-radius: var(--mp-radius-12);
+}
+
+/* A drag from a card's corner or head never selects the words it passes over. */
+.dashboard-grid__layout:has(.vgl-item--dragging),
+.dashboard-grid__layout:has(.vgl-item--resizing),
+.dashboard-grid :deep(.vgl-item__resizer) {
+  user-select: none;
 }
 
 .dashboard-grid :deep(.vgl-item) {

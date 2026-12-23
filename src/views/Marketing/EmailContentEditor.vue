@@ -1,31 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContentStore } from '@/stores/useContent'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpBuilderPreviewDialog from '@/components/MpBuilderPreviewDialog.vue'
+import EmailContentBlock from '@/components/marketing/EmailContentBlock.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
-
-type BlockType = 'title' | 'paragraph' | 'list' | 'image' | 'button' | 'divider' | 'spacer' | 'social' | 'html'
-
-interface EmailBlock {
-  id: string
-  type: BlockType
-  text: string
-  items: string[]
-  alt: string
-  label: string
-  url: string
-  height: number
-  align: 'left' | 'center' | 'right'
-}
+import { newBlock, type EmailBlock, type EmailBlockType } from '@/marketing/emailBlocks'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,7 +24,7 @@ const contentId = computed(() => Number(route.params.id))
 const item = computed(() => content.items.find(i => i.id === contentId.value))
 const backTo = computed(() => ({ name: 'EmailContent', params: { accountId: accountId.value } }))
 
-const PALETTE: { type: BlockType; label: string; icon: string }[] = [
+const PALETTE: { type: EmailBlockType; label: string; icon: string }[] = [
   { type: 'title', label: 'Title', icon: 'heading' },
   { type: 'paragraph', label: 'Paragraph', icon: 'text' },
   { type: 'list', label: 'List', icon: 'list' },
@@ -54,35 +42,17 @@ const ALIGN_ITEMS = [
   { value: 'right', icon: 'align-right', label: 'Align right' },
 ]
 
-let counter = 0
-function makeId() {
-  counter += 1
-  return `b${counter}`
-}
-
-function defaults(type: BlockType): EmailBlock {
-  const base: EmailBlock = { id: makeId(), type, text: '', items: [], alt: '', label: '', url: '', height: 24, align: 'left' }
-  switch (type) {
-    case 'title': return { ...base, text: 'Your headline here', align: 'center' }
-    case 'paragraph': return { ...base, text: 'Write a short, friendly paragraph to introduce this email.' }
-    case 'list': return { ...base, items: ['First point', 'Second point', 'Third point'] }
-    case 'image': return { ...base, alt: 'Hero image' }
-    case 'button': return { ...base, label: 'Shop now', url: 'https://', align: 'center' }
-    case 'html': return { ...base, text: '<!-- custom HTML -->' }
-    default: return base
-  }
-}
-
-const blocks = ref<EmailBlock[]>([
-  { ...defaults('title'), text: 'Welcome to Maropost 🎉' },
-  { ...defaults('paragraph'), text: 'Thanks for joining. Here’s everything you need to get started with your store.' },
-  { ...defaults('button'), label: 'Explore your dashboard' },
-])
+// A copy: what is typed is the content's own only once it is saved.
+const copyOf = (saved: EmailBlock[] | undefined): EmailBlock[] => (saved ?? []).map(b => ({ ...b, items: [...b.items] }))
+const blocks = ref<EmailBlock[]>(copyOf(item.value?.blocks))
 const selectedId = ref<string | null>(blocks.value[0]?.id ?? null)
 const selected = computed(() => blocks.value.find(b => b.id === selectedId.value) ?? null)
 
-const savedSnapshot = ref(JSON.stringify(blocks.value))
-const isDirty = computed(() => JSON.stringify(blocks.value) !== savedSnapshot.value)
+const name = ref(item.value?.name ?? '')
+const typed = () => JSON.stringify([name.value.trim(), blocks.value])
+const savedSnapshot = ref(typed())
+// Deleted in another tab: there is nothing left to save it to.
+const isDirty = computed(() => !!item.value && typed() !== savedSnapshot.value)
 const {
   confirmLeave,
   allowNextLeave,
@@ -90,31 +60,66 @@ const {
   leaveTitle,
   leaveMessage,
   leaveConfirmLabel,
-} = useDirtyLeaveGuard(isDirty)
+} = useDirtyLeaveGuard(isDirty, { beforeUnload: true })
+
+// Saved in another tab: with nothing typed here, this one follows, so that its next save doesn't undo the other's.
+watch([() => item.value?.blocks, () => item.value?.name], ([saved, savedName]) => {
+  if (!saved || isDirty.value) return
+  blocks.value = copyOf(saved)
+  name.value = savedName ?? ''
+  savedSnapshot.value = typed()
+})
 
 const toast = useToast()
 const previewOpen = ref(false)
 
-function addBlock(type: BlockType) {
-  const block = defaults(type)
+// ── Keyboard: a block is a Tab stop, Enter opens its settings, and its Move and Delete buttons follow it ──
+const doc = ref<HTMLElement | null>(null)
+const settings = ref<HTMLElement | null>(null)
+
+async function openBlock(id: string) {
+  selectedId.value = id
+  await nextTick()
+  // A divider has nothing to set: the focus stays on it.
+  settings.value?.querySelector<HTMLElement>('textarea, input:not([tabindex="-1"]), [role="slider"], [aria-pressed]')?.focus()
+}
+/** When what had the focus has left the page: the block given, else the first way to add one. */
+async function keepFocus(id: string | undefined) {
+  await nextTick()
+  if (document.activeElement && document.activeElement !== document.body) return
+  doc.value?.querySelector<HTMLElement>(id ? `[data-block-id="${id}"]` : 'button')?.focus()
+}
+
+function addBlock(type: EmailBlockType) {
+  const block = newBlock(type, blocks.value)
   const idx = selectedId.value ? blocks.value.findIndex(b => b.id === selectedId.value) : blocks.value.length - 1
   blocks.value.splice(idx + 1, 0, block)
   selectedId.value = block.id
+  void keepFocus(block.id)
 }
 function removeBlock(id: string) {
   const idx = blocks.value.findIndex(b => b.id === id)
   if (idx === -1) return
   blocks.value.splice(idx, 1)
-  if (selectedId.value === id) selectedId.value = blocks.value[Math.max(0, idx - 1)]?.id ?? null
+  const neighbour = blocks.value[Math.max(0, idx - 1)]?.id
+  if (selectedId.value === id) selectedId.value = neighbour ?? null
+  void keepFocus(neighbour)
 }
-function move(id: string, dir: -1 | 1) {
+async function move(id: string, dir: -1 | 1) {
   const idx = blocks.value.findIndex(b => b.id === id)
   const next = idx + dir
   if (idx === -1 || next < 0 || next >= blocks.value.length) return
   const [b] = blocks.value.splice(idx, 1)
   if (!b) return
   blocks.value.splice(next, 0, b)
+  // The page moves the block's element, which takes the focus off the button that was pressed.
+  const pressed = document.activeElement as HTMLElement | null
+  await nextTick()
+  // A block's buttons show only while it holds the focus, unless it is the selected one: the block first.
+  pressed?.closest<HTMLElement>('.ece-block')?.focus()
+  pressed?.focus()
 }
+const labelOf = (block: EmailBlock) => PALETTE.find(p => p.type === block.type)?.label
 function listText(block: EmailBlock): string {
   return block.items.join('\n')
 }
@@ -122,7 +127,11 @@ function setListText(block: EmailBlock, value: string) {
   block.items = value.split('\n')
 }
 function save() {
-  savedSnapshot.value = JSON.stringify(blocks.value)
+  content.rename(contentId.value, name.value)
+  // Left empty, it keeps the name it had.
+  name.value = item.value?.name ?? ''
+  content.saveBlocks(contentId.value, blocks.value)
+  savedSnapshot.value = typed()
   toast.success('Content saved')
 }
 function saveAndClose() {
@@ -130,10 +139,6 @@ function saveAndClose() {
   allowNextLeave()
   router.push(backTo.value)
 }
-
-watch(contentId, () => {
-  savedSnapshot.value = JSON.stringify(blocks.value)
-})
 </script>
 
 <template>
@@ -143,10 +148,24 @@ watch(contentId, () => {
         :back-to="backTo"
         back-label="Back to Email Content"
         :title="item.name"
-        :subtitle="`Block editor · ${blocks.length} blocks`"
         :dirty="isDirty"
         persistence-mode="explicit"
       >
+        <template #title>
+          <!-- The name is an editable field, so the page heading is screen-reader only (W-18). -->
+          <h1 class="d-sr-only">{{ item.name }}</h1>
+          <!-- Toolbar chrome, not a form: compact and hide-details are deliberate here. -->
+          <v-text-field
+            v-model="name"
+            density="compact"
+            hide-details
+            class="ece-name"
+            aria-label="Content name"
+            :placeholder="item.name"
+          />
+          <span class="text-caption text-medium-emphasis text-truncate">Block editor · {{ blocks.length }} blocks</span>
+        </template>
+
         <template #actions>
           <v-btn variant="text" class="text-none" prepend-icon="eye" @click="previewOpen = true">Preview</v-btn>
           <v-btn variant="outlined" class="text-none" prepend-icon="save" @click="save">Save</v-btn>
@@ -171,7 +190,7 @@ watch(contentId, () => {
         </template>
 
         <div class="ece-canvas pa-6">
-          <div class="ece-doc mx-auto">
+          <div ref="doc" class="ece-doc mx-auto">
             <div v-if="!blocks.length" class="text-center py-12 px-6">
               <v-icon size="34" color="primary" class="mb-3">mail</v-icon>
               <div class="mp-section-title mb-1">Start with a block</div>
@@ -183,11 +202,19 @@ watch(contentId, () => {
               </div>
             </div>
             <div
-              v-for="block in blocks"
+              v-for="(block, i) in blocks"
               :key="block.id"
+              :data-block-id="block.id"
               class="ece-block"
               :class="{ 'ece-block--selected': block.id === selectedId }"
+              role="group"
+              tabindex="0"
+              :aria-label="`${labelOf(block)}, block ${i + 1} of ${blocks.length}`"
+              :aria-current="block.id === selectedId ? 'true' : undefined"
+              aria-describedby="ece-block-hint"
               @click="selectedId = block.id"
+              @keydown.enter.self.prevent="openBlock(block.id)"
+              @keydown.space.self.prevent="openBlock(block.id)"
             >
               <div class="ece-block__controls">
                 <v-tooltip text="Move up" location="top">
@@ -207,30 +234,14 @@ watch(contentId, () => {
                 </v-tooltip>
               </div>
 
-              <h2 v-if="block.type === 'title'" class="ece-title" :style="{ textAlign: block.align }">{{ block.text }}</h2>
-              <p v-else-if="block.type === 'paragraph'" class="ece-paragraph" :style="{ textAlign: block.align }">{{ block.text }}</p>
-              <ul v-else-if="block.type === 'list'" class="ece-list">
-                <li v-for="(li, i) in block.items" :key="i">{{ li }}</li>
-              </ul>
-              <div v-else-if="block.type === 'image'" class="ece-image">
-                <v-icon size="32">image</v-icon>
-                <span class="text-caption text-medium-emphasis">{{ block.alt || 'Image' }}</span>
-              </div>
-              <div v-else-if="block.type === 'button'" :style="{ textAlign: block.align }">
-                <span class="ece-button">{{ block.label }}</span>
-              </div>
-              <hr v-else-if="block.type === 'divider'" class="ece-divider" />
-              <div v-else-if="block.type === 'spacer'" :style="{ height: `${block.height}px` }" />
-              <div v-else-if="block.type === 'social'" class="ece-social" :style="{ textAlign: block.align }">
-                <v-icon>facebook</v-icon><v-icon>instagram</v-icon><v-icon>twitter</v-icon><v-icon>linkedin</v-icon>
-              </div>
-              <pre v-else-if="block.type === 'html'" class="ece-html">{{ block.text }}</pre>
+              <EmailContentBlock :block="block" />
             </div>
           </div>
+          <span id="ece-block-hint" class="d-sr-only">Press Enter to edit this block</span>
         </div>
 
         <template #right>
-          <div class="pa-4">
+          <div ref="settings" class="pa-4">
             <template v-if="selected">
               <MpFormGrid>
                 <MpFormSection :title="`${selected.type} settings`" />
@@ -243,7 +254,6 @@ watch(contentId, () => {
                 </template>
                 <template v-else-if="selected.type === 'image'">
                   <v-text-field v-model="selected.alt" label="Alt text" />
-                  <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload image</v-btn>
                 </template>
                 <template v-else-if="selected.type === 'button'">
                   <v-text-field v-model="selected.label" label="Button label" />
@@ -281,28 +291,14 @@ watch(contentId, () => {
         </template>
       </MpBuilderShell>
 
-      <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${item.name}`">
+      <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${name.trim() || item.name}`">
         <div class="ece-doc">
-          <template v-for="block in blocks" :key="`pv-${block.id}`">
-            <h2 v-if="block.type === 'title'" class="ece-title" :style="{ textAlign: block.align }">{{ block.text }}</h2>
-            <p v-else-if="block.type === 'paragraph'" class="ece-paragraph" :style="{ textAlign: block.align }">{{ block.text }}</p>
-            <ul v-else-if="block.type === 'list'" class="ece-list">
-              <li v-for="(li, i) in block.items" :key="i">{{ li }}</li>
-            </ul>
-            <div v-else-if="block.type === 'image'" class="ece-image">
-              <v-icon size="32">image</v-icon>
-              <span class="text-caption text-medium-emphasis">{{ block.alt || 'Image' }}</span>
-            </div>
-            <div v-else-if="block.type === 'button'" class="pa-2" :style="{ textAlign: block.align }">
-              <span class="ece-button">{{ block.label }}</span>
-            </div>
-            <hr v-else-if="block.type === 'divider'" class="ece-divider" />
-            <div v-else-if="block.type === 'spacer'" :style="{ height: `${block.height}px` }" />
-            <div v-else-if="block.type === 'social'" class="ece-social pa-2" :style="{ textAlign: block.align }">
-              <v-icon>facebook</v-icon><v-icon>instagram</v-icon><v-icon>twitter</v-icon><v-icon>linkedin</v-icon>
-            </div>
-            <pre v-else-if="block.type === 'html'" class="ece-html">{{ block.text }}</pre>
-          </template>
+          <EmailContentBlock
+            v-for="block in blocks"
+            :key="block.id"
+            :block="block"
+            :class="{ 'pa-2': block.type === 'button' || block.type === 'social' }"
+          />
         </div>
       </MpBuilderPreviewDialog>
 
@@ -330,9 +326,11 @@ watch(contentId, () => {
 </template>
 
 <style scoped>
+.ece-name {
+  max-width: 280px;
+}
 /* Editor chrome (palette, canvas frame, block selection, floating controls) is on
-   tokens; the rendered email inside .ece-doc (.ece-title … .ece-html) is a
-   merchant-facing simulation and keeps its own literal type scale. */
+   tokens; the rendered email inside .ece-doc is EmailContentBlock. */
 .ece-palette__item {
   width: 100%;
   padding: var(--mp-space-8) var(--mp-space-10);
@@ -376,6 +374,10 @@ watch(contentId, () => {
 .ece-block:hover {
   border-color: var(--border-strong);
 }
+.ece-block:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .ece-block--selected {
   border-color: var(--accent-default);
   background: var(--accent-soft);
@@ -394,64 +396,6 @@ watch(contentId, () => {
 .ece-block--selected .ece-block__controls,
 .ece-block:focus-within .ece-block__controls {
   display: flex;
-}
-.ece-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-on-surface));
-}
-.ece-paragraph {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-list {
-  padding-left: 20px;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-.ece-image {
-  height: 160px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-radius: 8px;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-button {
-  display: inline-block;
-  padding: 10px 24px;
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-.ece-divider {
-  border: none;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.16);
-  margin: 4px 0;
-}
-.ece-social {
-  display: flex;
-  gap: 12px;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ece-social[style*="center"] { justify-content: center; }
-.ece-social[style*="right"] { justify-content: flex-end; }
-.ece-html {
-  font-family: monospace;
-  font-size: 0.8rem;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  padding: 10px;
-  border-radius: 6px;
-  color: rgb(var(--v-theme-on-surface-variant));
-  white-space: pre-wrap;
 }
 :deep(.ece-mono textarea) {
   font-family: var(--mp-fontFamily-mono);

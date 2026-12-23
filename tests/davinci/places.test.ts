@@ -46,7 +46,8 @@ test('a request finds the page it names, by its label or by what people call it'
     ['where is the dashboard', ['dashboards/home']],
     ['where do I see profit by channel?', ['analytics/profit']],
     ['open the price lists', ['commerce/b2b/price-lists']],
-    ['where are the trade applications', ['commerce/b2b/trade-applications']],
+    ['where are the trade applications', ['commerce/b2b/business-applications']],
+    ['where are the business applications', ['commerce/b2b/business-applications']],
     ['take me to failed renewals', ['commerce/subscriptions/subscribers/failed-renewals']],
     ['where is Amazon', ['commerce/sales-channels/marketplaces']],
     ['go to draft orders', ['commerce/orders/draft-orders']],
@@ -108,6 +109,7 @@ test('asking for a tour: shown around, or how one thing works', () => {
   assert.deepEqual(tourAsked('walk me through subscriptions'), { tour: 'subscriptions' })
   assert.deepEqual(tourAsked('show me how marketplaces work'), { tour: 'marketplaces' })
   assert.deepEqual(tourAsked('how do trade accounts work'), { tour: 'b2b' })
+  assert.deepEqual(tourAsked('how do business accounts work'), { tour: 'b2b' })
   // How something else works is a question for the advisor, not a tour.
   for (const text of ['How does segmentation work?', 'Walk me through creating a campaign', 'How’s revenue this week?', 'take me to orders']) {
     assert.equal(tourAsked(text), null, text)

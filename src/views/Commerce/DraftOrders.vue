@@ -15,6 +15,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import { inControlCell } from '@/utils/rowClick'
+import { matchingRows, selectedWith } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -59,9 +61,11 @@ function clearAllFilters() {
   statusFilter.value = []
 }
 
-function selectAll() {
-  selected.value = filteredDrafts.value.map(d => d.id)
-}
+/** The rows the search leaves: what is counted, exported and added by Select all. */
+const shownDrafts = computed(() => matchingRows(filteredDrafts.value, visibleHeaders.value, search.value))
+
+/** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
+const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
 
 // ── Row / bulk actions ───────────────────────────────────────────
 function sendInvoice(draft: DraftOrder) {
@@ -99,14 +103,16 @@ function confirmDelete() {
     notify('Drafts deleted')
     selected.value = []
   } else if (pendingDelete.value) {
-    store.deleteDraftOrders([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteDraftOrders([id])
+    selected.value = selected.value.filter(one => one !== id)
     notify(`${pendingDelete.value.draftNumber} deleted`)
   }
 }
 
 // Export the currently visible rows
 function exportDrafts() {
-  downloadCsv('draft-orders', filteredDrafts.value, [
+  downloadCsv('draft-orders', shownDrafts.value, [
     { title: 'Draft', value: 'draftNumber' },
     { title: 'Contact', value: 'customer' },
     { title: 'Email', value: 'email' },
@@ -116,7 +122,7 @@ function exportDrafts() {
     { title: 'Status', value: 'status' },
     { title: 'Date Added', value: 'createdAt' },
   ])
-  notify(`Exported ${filteredDrafts.value.length} drafts`)
+  notify(`Exported ${shownDrafts.value.length} draft${shownDrafts.value.length === 1 ? '' : 's'}`)
 }
 
 // Table — legacy columns: Draft | Contact | Sales Channel | Total | Date Added | Actions
@@ -154,7 +160,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         title="All Draft Orders"
         :quick-filter="statusQuickFilter"
         :active-filters="activeFilterEntries"
-        :total-count="filteredDrafts.length"
+        :total-count="shownDrafts.length"
         @remove-filter="clearAllFilters"
         @clear-filters="clearAllFilters"
       />
@@ -174,7 +180,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         :items-per-page="15"
         fixed-header
         class="flex-grow-1 drafts-table"
-        @click:row="(_e: unknown, { item }: { item: DraftOrder }) => goEdit(item)"
+        @click:row="(e: Event, { item }: { item: DraftOrder }) => { if (!inControlCell(e)) goEdit(item) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">
@@ -236,9 +242,9 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredDrafts.length"
+      :total="withAllShown.length"
       @clear="selected = []"
-      @select-all="selectAll"
+      @select-all="selected = withAllShown"
     >
       <v-btn size="small" variant="flat" color="primary" class="text-none" prepend-icon="send" rounded="lg" @click="sendInvoicesBulk">Send Invoice</v-btn>
       <v-btn size="small" variant="flat" color="error" class="text-none" prepend-icon="trash-2" rounded="lg" @click="askDeleteBulk">Delete Drafts</v-btn>

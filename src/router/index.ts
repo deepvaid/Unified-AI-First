@@ -1,15 +1,17 @@
-import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
-import { scrollBehavior } from './scroll'
+import { notePane, scrollBehavior } from './scroll'
+import { countPages } from './pageKey'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -21,6 +23,8 @@ declare module 'vue-router' {
     /** Builder/wizard chrome: real AppBar + rail-collapsed sidebar + rounded content frame. */
     builderShell?: boolean
     flush?: boolean
+    /** The page follows its address itself: it is kept when another record or account is opened on it (see pageKey.ts). */
+    samePage?: boolean
     railShell?: boolean
     storeEditor?: boolean
     merchandisingShell?: boolean
@@ -57,8 +61,8 @@ const routes: RouteRecordRaw[] = [
   // 1. Dashboard
   { path: '/accounts/:accountId/get-started', name: 'GetStarted', component: () => import('@/views/GetStarted.vue') },
   { path: '/accounts/:accountId/dashboards', name: 'DashboardsList', component: () => import('@/views/Dashboards/DashboardsList.vue') },
-  { path: '/accounts/:accountId/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardView.vue') },
-  { path: '/accounts/:accountId/dashboard/:dashboardId', name: 'DashboardDetail', component: () => import('@/views/DashboardView.vue') },
+  { path: '/accounts/:accountId/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardView.vue'), meta: { samePage: true } },
+  { path: '/accounts/:accountId/dashboard/:dashboardId', name: 'DashboardDetail', component: () => import('@/views/DashboardView.vue'), meta: { samePage: true } },
   { path: '/accounts/:accountId/analytics/live_view', name: 'LiveView', component: () => import('@/views/Analytics/LiveView.vue') },
   
   // 2. Analytics (Reports)
@@ -66,6 +70,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/analytics/orders', name: 'OrdersReport', component: () => import('@/views/Analytics/OrdersReport.vue') },
   { path: '/accounts/:accountId/analytics/dispatched_orders', name: 'DispatchedOrders', component: () => import('@/views/Analytics/DispatchedOrders.vue') },
   { path: '/accounts/:accountId/analytics/sales_summary', name: 'SalesSummary', component: () => import('@/views/Analytics/SalesSummary.vue') },
+  { path: '/accounts/:accountId/analytics/refunds', name: 'RefundsReport', component: () => import('@/views/Analytics/RefundsReport.vue') },
   { path: '/accounts/:accountId/analytics/profit', name: 'ProfitReport', component: () => import('@/views/Analytics/ProfitReport.vue') },
   { path: '/accounts/:accountId/erfm_report', name: 'ERFMReport', component: () => import('@/views/Analytics/ERFMReport.vue') },
   { path: '/accounts/:accountId/reports', name: 'CampaignReports', component: () => import('@/views/Analytics/CampaignReports.vue') },
@@ -104,7 +109,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/sql_queries', name: 'SQLQueries', component: () => import('@/views/Contacts/SQLQueries.vue') },
   { path: '/accounts/:accountId/secure_lists', name: 'SecureLists', component: () => import('@/views/Contacts/SecureLists.vue') },
   { path: '/accounts/:accountId/web_tracking', name: 'WebTracking', component: () => import('@/views/Contacts/WebTracking.vue') },
-  // Trade account applications businesses send from a store's storefront: the queue, and one application.
+  // Business account applications businesses send from a store's storefront: the queue, and one application.
   { path: '/accounts/:accountId/wholesale_applications', name: 'WholesaleApplications', component: () => import('@/views/Contacts/WholesaleApplications.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/wholesale_applications/:id', name: 'WholesaleApplicationDetail', component: () => import('@/views/Contacts/WholesaleApplicationDetail.vue'), meta: commerceGate },
   { path: '/accounts/:accountId/b2b/invoices', name: 'TradeInvoices', component: () => import('@/views/Commerce/TradeInvoices.vue'), meta: commerceGate },
@@ -123,8 +128,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/products', name: 'Products', component: () => import('@/views/Products/ProductsList.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/new', name: 'ProductNew', component: () => import('@/views/Products/ProductWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/products/kits/new', name: 'ProductKitNew', component: () => import('@/views/Products/KitWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'csv' }, meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/ftp', name: 'ProductImportFtp', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'ftp' }, meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/ftp', redirect: (to) => ({ name: 'ProductImportCsv', params: { accountId: to.params.accountId } }) },
   { path: '/commerce/:accountId/products/import', name: 'ProductImportLogs', component: () => import('@/views/Products/ProductImportLogs.vue'), meta: sharedCommerceGate },
   // Editing is a single page (UAT splits create/edit); the wizard stays reachable
   // for reworking options/variants on an existing product.
@@ -214,7 +219,6 @@ const routes: RouteRecordRaw[] = [
       { path: 'setup/data-preview', name: 'MerchandisingChannelDataPreview', component: () => import('@/views/Merchandising/MerchDataPreview.vue') },
       { path: 'setup', name: 'MerchandisingChannelSetup', component: () => import('@/views/Merchandising/MerchandisingChannelSetup.vue') },
       { path: 'setup/product-sync', name: 'MerchandisingChannelProductSync', component: () => import('@/views/Merchandising/MerchProductSync.vue') },
-      { path: 'setup/integrations', name: 'MerchandisingChannelIntegrations', component: () => import('@/views/Merchandising/MerchIntegrationsPage.vue') },
       { path: 'setup/fields', name: 'MerchandisingChannelFields', component: () => import('@/views/Merchandising/FieldTransformations.vue') },
       { path: 'setup/filters', name: 'MerchandisingChannelFilters', component: () => import('@/views/Merchandising/MerchFilters.vue') },
       { path: 'setup/colour-mapping', name: 'MerchandisingChannelColorMapping', component: () => import('@/views/Merchandising/MerchColorMapping.vue') },
@@ -237,10 +241,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'transactions', name: 'RetailTransactions',  component: () => import('@/views/Commerce/SalesOrders.vue') },
       { path: 'registers',    name: 'RetailRegisters',     component: () => import('@/views/Retail/Registers.vue') },
       { path: 'staff',        name: 'RetailStaff',         component: () => import('@/views/Retail/Staff.vue') },
-      { path: 'hardware',     name: 'RetailHardware',      component: () => import('@/views/Retail/Hardware.vue') },
+      { path: 'hardware',     redirect: (to) => ({ name: 'RetailRegisters', params: { accountId: to.params.accountId } }) },
       { path: 'payments',     name: 'RetailPayments',      component: () => import('@/views/Retail/Payments.vue') },
       { path: 'receipts',     name: 'RetailReceipts',      component: () => import('@/views/Retail/Receipts.vue') },
-      { path: 'settings',     name: 'RetailSettings',      component: () => import('@/views/Retail/RetailSettings.vue') },
+      { path: 'settings',     redirect: (to) => ({ name: 'RetailPayments', params: { accountId: to.params.accountId } }) },
     ],
   },
   // Receipt designer: a builder, so it sits outside the rail shell like the landing-page editor.
@@ -305,7 +309,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'payments', name: 'StorePayments', component: () => import('@/views/SalesChannels/StorePaymentsPage.vue') },
       // The store's chatbot: its status and links into the one builder, or the way to add one.
       { path: 'chatbot', name: 'StoreChatbot', component: () => import('@/views/SalesChannels/StoreChatbotPage.vue') },
-      // The store's trade accounts: whether businesses can apply, what the form asks, and what an approved buyer gets.
+      // The store's business accounts: whether businesses can apply, what the form asks, and what an approved buyer gets.
       { path: 'trade_accounts', name: 'StoreTradeAccounts', component: () => import('@/views/SalesChannels/StoreTradeAccounts.vue') },
       // Maropay on this store: activation checklist, methods, capture and the switch itself.
       { path: 'payments/maropay', name: 'StorePaymentsMaropay', component: () => import('@/views/Maropay/StoreMaropayPage.vue') },
@@ -333,7 +337,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'account', name: 'StorefrontAccount', component: () => import('@/views/Storefront/StorefrontAccount.vue') },
       // One of the signed-in shopper's orders on this store, by its number without the "#".
       { path: 'account/orders/:number', name: 'StorefrontOrder', component: () => import('@/views/Storefront/StorefrontOrder.vue') },
-      // A store's trade accounts: the application a business sends (only while the store takes them), and an approved
+      // A store's business accounts: the application a business sends (only while the store takes them), and an approved
       // trade buyer's order on one page. Anyone else is told what each is for.
       { path: 'trade/apply', name: 'StorefrontTradeApply', component: () => import('@/views/Storefront/StorefrontTradeApply.vue') },
       // One application's own page: the link an applicant keeps to see where it stands.
@@ -456,7 +460,7 @@ const routes: RouteRecordRaw[] = [
     path: '/accounts/:accountId/da-vinci/copilot/:conversationId?',
     name: 'DaVinciCopilot',
     component: () => import('@/views/DaVinci/DaVinciCopilot.vue'),
-    meta: { flush: true },
+    meta: { flush: true, samePage: true },
   },
   {
     path: '/accounts/:accountId/da-vinci/experience',
@@ -597,18 +601,32 @@ router.beforeEach((to, from) => {
   return { path: to.path, query, hash: to.hash, replace: from === START_LOCATION }
 })
 
-router.beforeEach((to) => {
-  // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
-  if (to.meta.currentApp) return true
+/**
+ * Keeps the active account in sync with the account in the address, so every
+ * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
+ * reflects the account you are actually looking at — not a stale switcher choice.
+ * The replica keeps the live account in its addresses; no sandbox account applies there.
+ */
+function followAccount(to: RouteLocationNormalized) {
+  if (to.meta.currentApp) return
   const accounts = useAccountsStore()
-
-  // Keep the active account in sync with the account in the URL, so every
-  // subscription gate (sidebar locks, chatbot capabilities, billing, settings)
-  // reflects the account you are actually looking at — not a stale switcher choice.
   const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
   if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
     accounts.switchTo(routeAccountId)
   }
+}
+
+// Arriving from outside, no page can ask to stay: the sidebar is the address's own account from the first paint.
+router.beforeEach((to, from) => { if (from === START_LOCATION) followAccount(to) })
+
+// After every other guard: a page that asks about unsaved changes, and is told to stay, stays in its own account.
+router.beforeResolve((to) => {
+  if (to.meta.currentApp) return true
+  const accounts = useAccountsStore()
+  // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
+  usePlgStore()
+
+  followAccount(to)
 
   const denied = {
     name: 'CommerceCloudLanding',
@@ -618,6 +636,11 @@ router.beforeEach((to) => {
   // One rule, shared with whatever offers a page before going there (src/router/access.ts).
   return metaAccess(to.meta, accounts).open ? true : denied
 })
+
+// Once a page is certain to be left, and before the next one takes its place.
+router.beforeResolve(() => notePane())
+
+countPages(router)
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
 // A replica screen's route name is its address (`cur:…`): its fallback is its menu title.
@@ -629,18 +652,6 @@ router.afterEach((to, from) => {
   }
   // Someone who has been inside the application does not need Da Vinci's "New here?" tip.
   if (!to.meta.fullPage) markDashboardTipSeen()
-})
-
-// A page left open while a new version went live asks for a screen whose file no
-// longer exists, and the click does nothing. Load the wanted page afresh instead,
-// which brings the new version with it. Once per address, so a screen that is
-// really broken cannot reload for ever.
-router.onError((error, to) => {
-  if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
-  const key = 'mp.reloadedFor'
-  if (sessionStorage.getItem(key) === to.fullPath) return
-  sessionStorage.setItem(key, to.fullPath)
-  window.location.assign(to.fullPath)
 })
 
 export default router

@@ -5739,3 +5739,28 @@ After the merge (PR 120):
 - [x] **The trailing-edge shade on tables that scroll sideways was as dark as the dialog scrim** and
   covered the last visible column. New token `color.{light,dark}.scrollShade` (8% / 24%), aliased as
   `--scroll-shade`; `--scrim-overlay` is only the dialog and drawer backdrop again.
+
+## Business accounts, and applications without messages — 2026-12-22
+
+From a product review of the B2B demo. Screens, not design-system components, but names changed:
+
+- [x] "Trade account" and "Trade Applications" read **Business account** and **Business Applications**
+  everywhere a person sees them. Addresses, file names, code names and storage keys did not change;
+  Da Vinci, the chatbots and store search still understand the old words.
+- [x] An application holds no messages: the Conversation card, Request info, the "Info requested" tab and
+  the reply are gone. `StorefrontTradeStatus` no longer emits `reply` or exports `ReplyFile`; in
+  `src/b2b/applications.ts` `requestInfo` and `reply` are gone, `reject` takes a `note`, and `sharedReason`
+  replaces `rejectionForApplicant`. `savedApplication` brings a browser's saved applications up to date.
+- [x] `npm run b2b:shots` takes the walkthrough's pictures again.
+
+**Found then, fixed after** (both in `MpDrawerWrapper`, both older than this change):
+
+- [x] With the system's Reduce Motion on, a select inside a drawer opened its list at twice the field's
+  distance from the corner, outside the window. So did every list in `MpDialog` and every menu in the
+  app bar. `global.scss` gave `*` a `transition-duration` of 0.01ms, and any duration switches the
+  default `transition: all` on for every element: Vuetify placed a list, measured it before the move
+  had happened, and added the offset again. It is 0s.
+- [x] On a page that is scrolled, a drawer's scrim covered only the first window's height of the page:
+  Vuetify's is absolute and the drawer is teleported to `body`. It is fixed. `MpDialog`'s always was.
+
+`Molecules/MpDrawerWrapper › On Scrolled Page` guards both (the smoke check runs with Reduce Motion on).

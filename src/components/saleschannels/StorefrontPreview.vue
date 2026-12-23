@@ -631,7 +631,7 @@ function blockNum(block: ThemeBlock, key: string, fallback: number): number {
               <span>{{ searchPlaceholder }}</span>
               <v-icon size="12">search</v-icon>
             </span>
-            <span v-if="torqline" class="sf-header__trade">Trade accounts</span>
+            <span v-if="torqline" class="sf-header__trade">Business accounts</span>
             <span v-if="sectionsDrawing" class="sf-header__icons" aria-hidden="true">
               <v-icon v-if="showsSearch && !searchField" size="13">search</v-icon>
               <v-icon v-if="!headerTools || headerTools.includes('account')" size="13">user-round</v-icon>

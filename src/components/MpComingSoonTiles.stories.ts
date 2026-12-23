@@ -26,8 +26,7 @@ const meta = {
         component: liquidskyDocs('molecules-mpcomingsoontiles') + `
 ### Overview
 \`MpComingSoonTiles\` is the "not built yet, but here's what's planned" panel: a centered icon
-badge, headline, and blurb above a grid of feature tiles. It replaces the scaffold that was
-copy-pasted between \`Retail/RetailSettings.vue\` and \`Retail/Hardware.vue\` (86% identical).
+badge, headline, and blurb above a grid of feature tiles.
 
 **Use when:** a route exists in the IA but its functionality is still ahead — and you can say
 something concrete about what's coming.

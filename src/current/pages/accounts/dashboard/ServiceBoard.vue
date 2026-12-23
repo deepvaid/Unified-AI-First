@@ -9,6 +9,7 @@ import DashboardChartWidget from '@/components/dashboards/widgets/DashboardChart
 import DashboardDonutWidget from '@/components/dashboards/widgets/DashboardDonutWidget.vue'
 import ContactSearch from './ContactSearch.vue'
 import DashCard from './DashCard.vue'
+import DashFill from './DashFill.vue'
 import DashboardFrame from './DashboardFrame.vue'
 import RangeMenu from './RangeMenu.vue'
 import RangeSelect from './RangeSelect.vue'
@@ -31,7 +32,7 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
     <v-row>
       <v-col v-for="tile in TICKET_TILES" :key="tile.title" cols="12" sm="6" lg="3">
         <!-- The range sits beside the figure, so all four tiles line up whatever their title's length. -->
-        <DashCard :title="tile.title" info :headline="String(tile.values[tileRange[tile.key]])">
+        <DashCard :title="tile.title" info :headline="String(tile.values[tileRange[tile.key]])" class="dash-tile">
           <template #headline-aside>
             <div class="d-flex justify-end">
               <RangeMenu v-model="tileRange[tile.key]" :title="tile.title" />
@@ -49,7 +50,9 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
             <div><dt>Received Tickets</dt><dd>{{ summary.received }}</dd></div>
             <div><dt>Resolved Tickets</dt><dd>{{ summary.resolved }}</dd></div>
           </dl>
-          <DashboardChartWidget :data="summary.chart" widget-type="timeseries" chart-variant="line" />
+          <DashFill v-slot="{ height }">
+            <DashboardChartWidget :data="summary.chart" widget-type="timeseries" chart-variant="line" :height="height" />
+          </DashFill>
         </DashCard>
       </v-col>
 
@@ -90,6 +93,11 @@ const averages = computed(() => AVERAGE_LABELS.map((label, i) => ({ label, value
 </template>
 
 <style scoped>
+/* The range pill takes its own width, so it stays beside a two- or three-digit figure. */
+.dash-tile {
+  --mp-widget-card-aside-width: auto;
+}
+
 .dash-ticket-totals {
   grid-template-columns: repeat(2, max-content);
 }

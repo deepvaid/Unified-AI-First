@@ -3,7 +3,7 @@ import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
-import { SEARCH_SORTS, partNumberSearch, redirectPath, searchStore } from '@/storefront/search'
+import { SEARCH_SORTS, partNumberSearch, redirectAddress, redirectPath, searchStore } from '@/storefront/search'
 import type { SearchSort } from '@/storefront/search'
 import { noFitText, parseListingQuery, resultCountText } from '@/storefront/facets'
 import { fitsVehicle, vehicleLabel } from '@/storefront/fitment'
@@ -65,7 +65,7 @@ watch(() => (storefront.searchable.value ? result.value.redirectTo : undefined),
   if (!to) return
   const path = redirectPath(to, storefront.channel.value.webStore?.domain)
   if (path) void router.replace(storefront.link(path))
-  else window.location.assign(to)
+  else window.location.assign(redirectAddress(to) ?? to)
 }, { immediate: true })
 watch(part, (match) => {
   if (!match) return

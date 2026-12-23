@@ -15,6 +15,7 @@ import { useToast } from '@/composables/useToast'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { useTicketsStore } from '@/stores/useTickets'
 import { isDuplicateName, TAG_COLORS, TAG_COLOR_LABELS, type TagColor, type TicketTag } from '@/service/model'
+import { viewConsequences } from '@/service/ticketFilters'
 
 const toast = useToast()
 const settings = useServiceSettingsStore()
@@ -136,8 +137,12 @@ const confirmDelete = computed({
 })
 
 const deleteConsequences = computed(() => {
-  const count = deleteTarget.value ? ticketCount(deleteTarget.value.name) : 0
-  return count ? [`Removed from ${plural(count, 'ticket')} and from any saved views that filter on it`] : []
+  if (!deleteTarget.value) return []
+  const count = ticketCount(deleteTarget.value.name)
+  return [
+    ...(count ? [`Removed from ${plural(count, 'ticket')}`] : []),
+    ...viewConsequences(tickets.customViews, 'tag', deleteTarget.value.name),
+  ]
 })
 
 function performDelete() {

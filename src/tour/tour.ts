@@ -43,6 +43,8 @@ export type TourSetup =
 /** A step whose page is a record picked when the step opens; `to` is where it goes when there is none. */
 export type TourResolver =
   | 'companyInvoice'
+  /** eBay's rejected listings, or all of them once none is rejected. */
+  | 'rejectedListings'
   /** The first product the store sells. */
   | 'firstProduct'
   /** The newest order an approved trade buyer placed on the store. */
@@ -77,7 +79,7 @@ export interface Tour {
 
 const tradeReview: readonly TourStep[] = [
   {
-    id: 'apply', review: 'apply', side: 'Storefront', title: 'Apply for trade',
+    id: 'apply', review: 'apply', side: 'Storefront', title: 'Apply for an account',
     body: 'Review Nina’s business details, tax ID and resale certificate for Northside. This practice application stays in this tab. Next fills in any skipped steps.',
     to: { name: 'StorefrontTradeApply' },
   },
@@ -98,42 +100,27 @@ const tradeReview: readonly TourStep[] = [
   },
   {
     id: 'queue', review: 'queue', side: 'Admin', title: 'Find Northside',
-    body: 'The Trade Applications badge counts pending requests. Filter by store, check the age and select two pending rows for bulk actions. Clear the selection and find Northside.',
-    to: { name: 'WholesaleApplications' },
-  },
-  {
-    id: 'ask', review: 'ask', side: 'Admin', title: 'Request info',
-    body: 'Review the resale certificate. Choose Request info and ask which two shops will order through this account. Send the question to Nina.',
-    to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
-  },
-  {
-    id: 'reply', review: 'reply', side: 'Storefront', title: 'Reply to the merchant',
-    body: 'Read the question and reply with Dublin and Westerville. Attach a document if needed. The same application returns to Pending.',
-    to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
-  },
-  {
-    id: 'returned', review: 'returned', side: 'Admin', title: 'Check the reply',
-    body: 'Northside is back in Pending with its original number, TA-4004. Open it to check the reply and documents before deciding.',
+    body: 'The Business Applications badge counts pending requests. Check the age, then select two pending rows for bulk actions. Clear the selection and find Northside.',
     to: { name: 'WholesaleApplications' },
   },
   {
     id: 'decision', review: 'decision', side: 'Admin', title: 'Approve Northside',
-    body: 'Read Nina’s reply. Choose Approve, create a company for Northside, keep Wholesale pricing and confirm. Nina becomes the company admin.',
+    body: 'Check Nina’s details and resale certificate. Choose Approve, create a company, keep Wholesale pricing and confirm. Nina becomes the company admin.',
     to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4004' } },
   },
   {
     id: 'approval', review: 'approval', side: 'Storefront', title: 'See the approval',
-    body: 'Nina can now shop at trade prices. Her account links to Quick order and company management. Next, see a separate example of a rejection.',
+    body: 'Nina gets an email and can now shop at trade prices. Her account links to Quick order and company management. Next, see a separate example of a rejection.',
     to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4004' } },
   },
   {
     id: 'reject', review: 'reject', side: 'Admin', title: 'Decline another request',
-    body: 'Greg applied for Bargain Bay Parts. Choose Reject and give a reason. Keep the reason private and write a short message for Greg.',
+    body: 'Greg applied for Bargain Bay Parts. Choose Reject and give a reason. Add an internal note for your team, and choose whether Greg gets the reason.',
     to: { name: 'WholesaleApplicationDetail', params: { id: 'ta-4005' } },
   },
   {
     id: 'rejected', review: 'rejected', side: 'Storefront', title: 'Read the decision',
-    body: 'Greg sees the rejection and any shared message. Internal notes stay private. He can see when he can apply again.',
+    body: 'Greg gets an email and sees that he was not approved. The reason shows only if it was shared. Internal notes stay private. He can apply again.',
     to: { name: 'StorefrontTradeApplication', params: { id: 'ta-4005' } },
   },
 ]
@@ -148,7 +135,7 @@ export const B2B_TOUR: Tour = {
       id: 'store',
       side: 'Storefront',
       title: 'One store for shoppers and the trade',
-      body: 'Torqline sells parts to drivers at the prices you see. Repair shops and fleets buy here too, at their own prices. The footer has the way in: Trade accounts.',
+      body: 'Torqline sells parts to drivers at the prices you see. Repair shops and fleets buy here too, at their own prices. The footer has the way in: Business accounts.',
       to: { name: 'StorefrontHome' },
     },
     ...tradeReview,
@@ -188,7 +175,7 @@ export const B2B_TOUR: Tour = {
   ],
   closing: {
     title: 'That is B2B ordering',
-    body: 'Trade accounts, price lists, Quick order and purchase orders run on the same store, catalogue and orders as everything else. Have a look around.',
+    body: 'Business accounts, price lists, Quick order and purchase orders run on the same store, catalogue and orders as everything else. Have a look around.',
   },
 }
 
@@ -265,8 +252,9 @@ export const MARKETPLACES_TOUR: Tour = {
       side: 'Admin',
       title: 'Fix it and send again',
       body: 'Each rejected listing says what to fix in Maropost. Retry sends them to eBay again, and the channel goes back to Connected.',
-      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products' } },
+      to: { name: 'SalesChannelDetail', params: { channelId: 'marketplace-ebay' }, query: { tab: 'products', status: 'failed' } },
       setup: 'noteListingsRetried',
+      resolve: 'rejectedListings',
     },
     {
       id: 'orders',
@@ -354,7 +342,7 @@ const dublin = { name: 'CompanyDetail', params: { id: 'co-ta-4004-43017' } }
 export const COMPANY_TOUR: Tour = {
   id: 'company',
   name: 'B2B company tour',
-  pitch: 'Follow Nina from a trade application to company approval, then order as Sam and record an invoice payment as the merchant.',
+  pitch: 'Follow Nina from a business application to company approval, then order as Sam and record an invoice payment as the merchant.',
   channelId: 'torqline-demo',
   steps: [
     ...tradeReview,
@@ -365,7 +353,7 @@ export const COMPANY_TOUR: Tour = {
     },
     {
       id: 'shops', side: 'Admin', title: 'Add a location',
-      body: 'Try Add sub-company. Enter a shop name and address. The tax ID is editable. Each shop starts with the parent’s group and terms, and needs its own credit limit.',
+      body: 'Try Add sub-company. Enter a sub-company name and address. The tax ID is editable. It starts with the parent’s group and terms, and needs its own credit limit.',
       to: parent,
     },
     {
@@ -519,7 +507,7 @@ const hasTradeReview = (id: TourId) => id === 'company' || id === 'b2b'
 export function readTour(storage: TabStorage | undefined): TourProgress | null {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(TOUR_KEY) ?? 'null')
-    return isProgress(saved) && (!hasTradeReview(saved.id) || ('version' in saved && saved.version === 3)) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
+    return isProgress(saved) && (!hasTradeReview(saved.id) || ('version' in saved && saved.version === 4)) ? { id: saved.id, status: saved.status, step: saved.step, small: saved.small } : null
   } catch {
     return null
   }
@@ -528,7 +516,7 @@ export function readTour(storage: TabStorage | undefined): TourProgress | null {
 /** Keeps the progress for the tab; `null` forgets it. A browser that blocks storage keeps nothing. */
 export function writeTour(storage: TabStorage | undefined, progress: TourProgress | null): void {
   try {
-    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(hasTradeReview(progress.id) ? { ...progress, version: 3 } : progress))
+    if (progress) storage?.setItem(TOUR_KEY, JSON.stringify(hasTradeReview(progress.id) ? { ...progress, version: 4 } : progress))
     else storage?.removeItem(TOUR_KEY)
   } catch {
     // The page keeps it while it is open.

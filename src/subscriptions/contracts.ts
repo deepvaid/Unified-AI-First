@@ -16,6 +16,7 @@
 
 import { fromDecimal, money, toDecimal } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
+import { addressProblems, countryName } from '../storefront/addressRules.ts'
 import { MAX_QTY } from '../storefront/cart.ts'
 import { lowestPrice, totalStock } from '../storefront/catalog.ts'
 import type { CatalogProduct, StockVariant } from '../storefront/catalog.ts'
@@ -181,7 +182,56 @@ function chargeAfter(from: string, plan: LinePlan, skipped: string[] = []): { ne
   return { next, skipped: skipped.filter((date) => date > next) }
 }
 
+/**
+ * What charging a subscription on `chargedOn` leaves ahead. Charged early, the
+ * following charge keeps its place (one interval after the date that was due);
+ * charged late, after a failed payment, it counts from the day the money was taken.
+ */
+function afterCharge(contract: Pick<SubscriptionContract, 'nextChargeOn' | 'plan' | 'skipped'>, chargedOn: string): { next: string; skipped: string[] } {
+  const due = contract.nextChargeOn && contract.nextChargeOn > chargedOn ? contract.nextChargeOn : chargedOn
+  return chargeAfter(due, contract.plan, contract.skipped)
+}
+
 // ── Reading one ──────────────────────────────────────────────────────────────
+
+/** The day the next charge moves to when a subscription is charged on `chargedOn`: what a question before the charge says. */
+export function nextAfterCharge(contract: Pick<SubscriptionContract, 'nextChargeOn' | 'plan' | 'skipped'>, chargedOn: string): string {
+  return afterCharge(contract, chargedOn).next
+}
+
+/** What each charge sends, the quantity counted in: the renewal step's product, else the subscription's own. "6 × Unwind Refill". */
+export function sendsText(contract: Pick<SubscriptionContract, 'product' | 'variantTitle' | 'qty' | 'plan'>): string {
+  const each = contract.plan.renewsAs
+    ?? { name: contract.product, qty: contract.plan.unitsPerDelivery, ...(contract.variantTitle ? { variantTitle: contract.variantTitle } : {}) }
+  return stepLabel({ ...each, qty: each.qty * contract.qty })
+}
+
+/** A subscription's delivery by name: "Unwind delivery", or "delivery of 2 × Clear Focus" once it sends another product than the one bought. */
+export function deliveryName(contract: Pick<SubscriptionContract, 'product' | 'variantTitle' | 'qty' | 'plan'>): string {
+  return contract.plan.renewsAs ? `delivery of ${sendsText(contract)}` : `${contract.product} delivery`
+}
+
+/** How much comes and how often, the quantity counted in: "6 units every 3 months". One unit of a delivery option is its frequency alone. */
+export function deliveryText(contract: Pick<SubscriptionContract, 'qty' | 'plan'>): string {
+  const { byFrequency, ...plan } = contract.plan
+  return deliverySummary({ ...plan, unitsPerDelivery: plan.unitsPerDelivery * contract.qty, ...(byFrequency && contract.qty === 1 ? { byFrequency } : {}) })
+}
+
+/**
+ * A subscription an earlier version saved, with the marks it did not keep: which
+ * events placed an order (the seeded Daybloom ones had none, so they counted 0
+ * orders), and that the merchant swapped what it sends, which its history says.
+ */
+export function withMarks(contract: SubscriptionContract): SubscriptionContract {
+  const history = contract.history.map((event): ContractEvent => {
+    if (event.kind) return event
+    if (event.text.startsWith('Subscription started')) return { ...event, kind: 'start' }
+    return event.text.startsWith('Renewal charged to ') ? { ...event, kind: 'renewal' } : event
+  })
+  const last = history.find((event) => /^(Product changed:|Plan changed from |Delivery changed from )/.test(event.text))
+  const swapped = !!contract.plan.renewsAs && !!last?.text.startsWith('Product changed:')
+  return { ...contract, history, ...(swapped ? { plan: { ...contract.plan, swapped } } : {}) }
+}
 
 /** The orders a subscription has placed: its first one and each renewal charged. A skipped delivery places none. */
 export function ordersPlaced(contract: Pick<SubscriptionContract, 'history'>): number {
@@ -309,6 +359,17 @@ export function failureText(failure: Pick<ContractFailure, 'reason' | 'product'>
     case 'out_of_stock': return `${product} is out of stock`
     case 'product_removed': return `${product} is no longer sold`
   }
+}
+
+/** Whether the merchant changed the product after the renewal was held: what failed is not what a retry sends. */
+export function swappedSinceFailure(contract: Pick<SubscriptionContract, 'status' | 'history'>): boolean {
+  return contract.status === 'Payment failed' && !!contract.history[0]?.text.startsWith('Product changed:')
+}
+
+/** The charge date of a renewal that was not charged. One charged early is on hold for a day still to come. */
+export function failedChargeText(contract: Pick<SubscriptionContract, 'nextChargeOn'>, today: string): string {
+  const date = contract.nextChargeOn!
+  return date > today ? `On hold, due ${dayLabel(date)}` : `Failed ${dayLabel(date)}`
 }
 
 // ── Starting one ─────────────────────────────────────────────────────────────
@@ -446,22 +507,31 @@ export function contractUnitPrice(product: ContractProduct, contract: Pick<Subsc
   return bought?.price ?? lowestPrice(product)
 }
 
+/** The orders a move to `plan` holds the customer to before they can cancel: its minimum, unless they agreed to one when they bought. 0: none. */
+export function minimumTakenOn(contract: Pick<SubscriptionContract, 'plan'>, plan: Pick<SubscriptionPlan, 'minOrders'>): number {
+  return (contract.plan.minOrders ?? 0) > 1 || (plan.minOrders ?? 0) <= 1 ? 0 : plan.minOrders!
+}
+
 /**
  * Moves the subscription to another plan of the same product, at that plan's price
- * for the product's unit price today, renewing as `renewal` when the new plan has a
- * rule for the product. The minimum orders agreed when it was bought stay. Without
- * one, a move to a plan with a minimum takes it on, counted from the move: the
- * orders placed so far plus that plan's minimum, so it can't be got round by
- * starting on a plan without one.
+ * for the product's unit price today, renewing as `renewal`: the new plan's rule for
+ * the product when it has one, or the product the merchant swapped in, priced on the
+ * new plan. The minimum orders agreed when it was bought stay. Without one, a move to
+ * a plan with a minimum takes it on, counted from the move: the orders placed so far
+ * plus that plan's minimum, so it can't be got round by starting on a plan without one.
  */
 export function changePlan(
   contract: SubscriptionContract, plan: SubscriptionPlan, unit: Money, today: string, actor: ContractActor, renewal?: RenewalStep,
 ): SubscriptionContract {
   if (contract.status !== 'Active' || plan.id === contract.plan.id) return contract
   const { minOrders: _new, ...terms } = linePlan(plan, renewal)
-  const agreed = contract.plan.minOrders
-  const min = (agreed ?? 0) > 1 || (plan.minOrders ?? 0) <= 1 ? agreed : ordersPlaced(contract) + plan.minOrders!
-  const next: LinePlan = min !== undefined ? { ...terms, minOrders: min } : terms
+  const more = minimumTakenOn(contract, plan)
+  const min = more ? ordersPlaced(contract) + more : contract.plan.minOrders
+  const next: LinePlan = {
+    ...terms,
+    ...(contract.plan.swapped && renewal ? { swapped: true as const } : {}),
+    ...(min !== undefined ? { minOrders: min } : {}),
+  }
   // Two delivery options of one plan share its name: what changed is how often it comes.
   const sameLabel = !!contract.plan.byFrequency && !!plan.optionOf && contract.plan.name === plan.name
   return withEvent(setSkipped(contract, []), { plan: next, price: toDecimal(pricePerDelivery(unit, plan)) }, {
@@ -469,7 +539,7 @@ export function changePlan(
     actor,
     text: sameLabel
       ? `Delivery changed from ${intervalLabel(contract.plan)} to ${intervalLabel(plan)}`
-      : `Plan changed from ${contract.plan.name} to ${plan.name} (${deliverySummary(plan)})`,
+      : `Plan changed from ${contract.plan.name} to ${plan.name} (${deliveryText({ qty: contract.qty, plan: next })})`,
   })
 }
 
@@ -482,9 +552,8 @@ export function swapProduct(contract: SubscriptionContract, step: RenewalStep, t
   if (contract.status !== 'Active' && contract.status !== 'Payment failed') return contract
   const was = contract.plan.renewsAs ?? { productId: contract.productId, variantId: contract.variantId, qty: contract.plan.unitsPerDelivery }
   if (was.productId === step.productId && was.variantId === step.variantId && was.qty === step.qty) return contract
-  return withEvent(contract, { plan: { ...copyPlan(contract.plan), renewsAs: { ...step } } }, {
-    date: today, actor, text: `Product changed: each renewal now sends ${stepLabel(step)}`,
-  })
+  const plan: LinePlan = { ...copyPlan(contract.plan), renewsAs: { ...step }, swapped: true }
+  return withEvent(contract, { plan }, { date: today, actor, text: `Product changed: each renewal now sends ${sendsText({ ...contract, plan })}` })
 }
 
 /** Changes how many of the plan's deliveries each charge buys: a whole number from 1 to the most a cart line holds. */
@@ -493,13 +562,13 @@ export function setQty(contract: SubscriptionContract, qty: number, today: strin
   return withEvent(contract, { qty }, { date: today, actor, text: `Quantity changed from ${contract.qty} to ${qty}` })
 }
 
-/** Where deliveries go from now on. Street, city, postal code and country are needed; an unchanged address changes nothing. */
+/** Where deliveries go from now on: an address the checkout would take. An unchanged one changes nothing. */
 export function setAddress(contract: SubscriptionContract, address: ContractAddress, today: string, actor: ContractActor): SubscriptionContract {
   if (contract.status !== 'Active') return contract
   const clean: ContractAddress = {
-    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
+    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: countryName(address.country),
   }
-  if (!clean.line1 || !clean.city || !clean.postalCode || !clean.country) return contract
+  if (!clean.country || Object.keys(addressProblems(clean)).length) return contract
   if (JSON.stringify(clean) === JSON.stringify(contract.customer.address ?? null)) return contract
   return withEvent(contract, { customer: { ...contract.customer, address: clean } }, {
     date: today, actor, text: `Delivery address changed to ${clean.line1}, ${clean.city}`,
@@ -536,15 +605,10 @@ export function recordFailure(contract: SubscriptionContract, reason: FailureRea
   return withEvent(contract, { status: 'Payment failed', failure }, { date: today, actor, text: `${lead}: ${failureText(failure, contract)}. ${then}` })
 }
 
-/**
- * A renewal was charged and its order placed. Charged early, the following charge
- * keeps its place (one interval after the date that was due); charged late, after
- * a failed payment, it counts from the day the money was taken.
- */
+/** A renewal was charged and its order placed. The next charge: afterCharge. */
 export function recordRenewal(contract: SubscriptionContract, order: ContractOrder, chargedOn: string, actor: ContractActor): SubscriptionContract {
   if (contract.status === 'Cancelled' || contract.status === 'Paused') return contract
-  const due = contract.nextChargeOn && contract.nextChargeOn > chargedOn ? contract.nextChargeOn : chargedOn
-  const { next, skipped } = chargeAfter(due, contract.plan, contract.skipped)
+  const { next, skipped } = afterCharge(contract, chargedOn)
   const { failure: _cleared, ...rest } = setSkipped(contract, skipped)
   return withEvent(rest, { status: 'Active', nextChargeOn: next }, {
     date: chargedOn, actor, order, kind: 'renewal', text: `Renewal charged to ${contract.paymentMethod}: order ${order.number}. Next charge ${dayLabel(next)}`,

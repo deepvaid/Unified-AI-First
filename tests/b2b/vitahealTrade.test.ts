@@ -1,9 +1,9 @@
-// The Vitaheal (demo) store's trade accounts as its blueprint seeds them: the
+// The Vitaheal (demo) store's business accounts as its blueprint seeds them: the
 // settings, the five applications and the Wholesale price list, at home and in a
 // store that takes Vitaheal as its theme.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applicationErrors, applicationNumber, applyProblem, isApplicationList, rejectionForApplicant, tradeBuyer } from '../../src/b2b/applications.ts'
+import { applicationErrors, applicationNumber, applyProblem, isApplicationList, sharedReason, tradeBuyer } from '../../src/b2b/applications.ts'
 import { retailPriceOf, tradeDiscountFor, withTradePrices } from '../../src/b2b/pricing.ts'
 import { WHOLESALE_GROUP, isTradeSettings } from '../../src/b2b/settings.ts'
 import { checkoutProfile } from '../../src/storefront/checkoutProfile.ts'
@@ -20,7 +20,7 @@ const home = VITAHEAL_BLUEPRINT.homeChannel
 const snapshot = snapshotFor(home, 'vitaheal', TODAY)
 const apps = vitahealTradeApplications(TODAY)
 
-test('Vitaheal takes trade accounts: Wholesale by default, terms 2026-12, a $250 minimum, bank transfer, and 30 days before applying again', () => {
+test('Vitaheal takes business accounts: Wholesale by default, terms 2026-12, a $250 minimum, bank transfer, and 30 days before applying again', () => {
   const settings = snapshot.trade!.settings
   assert.deepEqual(settings, VITAHEAL_TRADE_SETTINGS)
   assert.ok(isTradeSettings(settings))
@@ -30,14 +30,14 @@ test('Vitaheal takes trade accounts: Wholesale by default, terms 2026-12, a $250
   assert.ok(settings.terms.text.length > 40 && settings.terms.text.length < 600, 'short, plain terms')
   assert.equal(settings.minOrder, 250)
   assert.equal(settings.bankTransfer, true)
-  assert.deepEqual(settings.reapply, { when: 'after-days', days: 30 })
+  assert.deepEqual(settings.reapply, { when: 'now', days: 30 })
 })
 
-test('its six applications: three pending (one from a second clinic of the approved business), one waiting on the applicant, one approved, one rejected without sharing why', () => {
+test('its six applications: four pending (one from a second clinic of the approved business), one approved, one rejected without sharing why', () => {
   assert.deepEqual(historyFor(VITAHEAL_CHANNEL_ID, TODAY)!.tradeApplications, apps)
   assert.ok(isApplicationList(JSON.parse(JSON.stringify(apps))))
   assert.deepEqual(apps.map((app) => [app.id, app.status]), [
-    ['ta-1001', 'Pending'], ['ta-1002', 'Pending'], ['ta-1006', 'Pending'], ['ta-1003', 'Info requested'], ['ta-1004', 'Approved'], ['ta-1005', 'Rejected'],
+    ['ta-1001', 'Pending'], ['ta-1002', 'Pending'], ['ta-1006', 'Pending'], ['ta-1003', 'Pending'], ['ta-1004', 'Approved'], ['ta-1005', 'Rejected'],
   ])
   assert.deepEqual(apps.map((app) => applicationNumber(app)), ['TA-1001', 'TA-1002', 'TA-1006', 'TA-1003', 'TA-1004', 'TA-1005'])
   assert.deepEqual(apps.map((app) => app.business.industry), ['Gym or fitness studio', 'Pharmacy', 'Clinic', 'Health-food shop', 'Clinic', 'Hotel or spa'])
@@ -54,20 +54,15 @@ test('its six applications: three pending (one from a second clinic of the appro
   }
   assert.equal(new Set(apps.map((app) => app.applicant.email)).size, 6)
 
-  const [, , secondClinic, waiting, approved, rejected] = apps
+  const [, , secondClinic, , approved, rejected] = apps
   // The second clinic is the approved business again: the same tax ID, another person.
   assert.equal(secondClinic!.business.taxId, approved!.business.taxId)
   assert.notEqual(secondClinic!.applicant.email, approved!.applicant.email)
-  assert.equal(waiting!.infoRequests.length, 1)
-  assert.match(waiting!.infoRequests[0]!.question, /\?/)
-  assert.equal(waiting!.infoRequests[0]!.reply, undefined)
   assert.equal(approved!.customerGroup, WHOLESALE_GROUP)
   assert.ok(approved!.decision && approved!.decision.at > approved!.submittedAt)
   assert.equal(rejected!.rejection?.shared, false)
-  assert.equal(rejectionForApplicant(rejected!)!.reason, null)
-  assert.ok(rejectionForApplicant(rejected!)!.message)
-  // Rejected 13 days ago, so it cannot apply again for another 17.
-  assert.match(applyProblem(apps, VITAHEAL_TRADE_SETTINGS, VITAHEAL_CHANNEL_ID, rejected!.applicant.email, TODAY) ?? '', /^You can apply again from /)
+  assert.equal(sharedReason(rejected!), null)
+  assert.equal(applyProblem(apps, VITAHEAL_TRADE_SETTINGS, VITAHEAL_CHANNEL_ID, rejected!.applicant.email, TODAY), null, 'it can apply again right away')
 })
 
 test('the approved buyer is not the shopper the checkout is filled in with', () => {
@@ -108,7 +103,7 @@ test('a store that takes Vitaheal as its theme gets the settings and a price lis
   assert.equal(historyFor('test-garage', TODAY), undefined)
 })
 
-test('no other demo store but the candy wholesaler Hallonvik and the parts store Torqline takes trade accounts', () => {
+test('no other demo store but the candy wholesaler Hallonvik and the parts store Torqline takes business accounts', () => {
   for (const blueprint of DEMO_STORES.filter((b) => !['vitaheal', 'hallonvik', 'torqline'].includes(b.id))) {
     assert.equal(snapshotFor(blueprint.homeChannel, blueprint.id, TODAY).trade, undefined, blueprint.id)
     assert.equal(historyFor(blueprint.homeChannel.id, TODAY)?.tradeApplications, undefined, blueprint.id)

@@ -4,14 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { formatAgo } from '@/composables/useRelativeTime'
-import { useToast } from '@/composables/useToast'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
 const store = useRetailStore()
-const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
 
 const retailBase = computed(() => `/commerce/${accountId.value}/retail`)
@@ -30,6 +28,9 @@ function fmtMoney(n: number) {
 
 /* ── KPIs ───────────────────────────────────────────────────── */
 
+/** "+8.4% vs yesterday" by this time of day, or nothing when yesterday had sold nothing by now. */
+const onYesterday = (change: number, was: number) => (was ? `${change >= 0 ? '+' : ''}${change}% vs yesterday` : undefined)
+
 const kpis = computed(() => {
   const k = store.kpis
   return [
@@ -38,7 +39,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.salesToday),
       icon: 'trending-up',
       color: 'retail',
-      trend: `${k.salesTrend >= 0 ? '+' : ''}${k.salesTrend}% vs yesterday`,
+      trend: onYesterday(k.salesTrend, k.salesYesterday),
       trendPositive: k.salesTrend >= 0,
       period: store.isAllLocations ? 'All locations' : store.activeLocation.name,
     },
@@ -47,7 +48,7 @@ const kpis = computed(() => {
       value: String(k.txnCountToday),
       icon: 'receipt',
       color: 'primary',
-      trend: `${k.txnTrend >= 0 ? '+' : ''}${k.txnTrend}% vs yesterday`,
+      trend: onYesterday(k.txnTrend, k.txnCountYesterday),
       trendPositive: k.txnTrend >= 0,
       period: 'Completed today',
     },
@@ -56,7 +57,7 @@ const kpis = computed(() => {
       value: fmtMoney(k.avgBasket),
       icon: 'shopping-bag',
       color: 'analytics',
-      trend: `${k.avgBasketTrend >= 0 ? '+' : ''}${k.avgBasketTrend}% vs yesterday`,
+      trend: onYesterday(k.avgBasketTrend, k.avgBasketYesterday),
       trendPositive: k.avgBasketTrend >= 0,
       period: 'Per transaction',
     },
@@ -107,7 +108,7 @@ const todos = computed<TodoItem[]>(() => [
   { id: 't1', title: 'Pair your first register',     desc: 'Open the POS app on a tablet and follow the pairing flow', done: store.registerList.length > 0, path: '/registers' },
   { id: 't2', title: 'Add at least 1 staff member',   desc: 'Set up PIN-based sign-in for staff',                       done: true,  path: '/staff' },
   { id: 't3', title: 'Choose a receipt template',     desc: 'Pick or customise what your receipts print',               done: Object.keys(store.receiptAssignments).length > 0, path: '/receipts' },
-  { id: 't4', title: 'Pair a payment terminal',       desc: 'Connect Stripe Reader or enable Tap to Pay',               done: false, path: '/payments' },
+  { id: 't4', title: 'Pair a payment terminal',       desc: 'Connect Stripe Reader or enable Tap to Pay',               done: store.registerList.some((r) => r.pairedTerminal), path: '/payments' },
   { id: 't5', title: 'Run a test transaction',        desc: 'Process a $0.01 sale to verify end-to-end',                done: commerce.posOrders.length > 0, path: '/pos-preview' },
 ])
 
@@ -116,10 +117,6 @@ const todoProgress = computed(() => {
   return { done, total: todos.value.length, pct: Math.round((done / todos.value.length) * 100) }
 })
 
-function onTodoClick(todo: TodoItem) {
-  if (todo.path) go(todo.path)
-  else toast.info('Not available yet.')
-}
 
 /* ── Recent activity ────────────────────────────────────────── */
 
@@ -255,7 +252,7 @@ function statusIcon(status: string): string {
               :key="todo.id"
               rounded="lg"
               lines="two"
-              @click="onTodoClick(todo)"
+              @click="go(todo.path)"
             >
               <template #prepend>
                 <v-icon
@@ -296,7 +293,7 @@ function statusIcon(status: string): string {
             <v-list-item
               v-for="txn in recentTransactions"
               :key="txn.id"
-              @click="go('/transactions')"
+              :to="{ name: 'OrderDetail', params: { accountId, orderId: String(txn.id) } }"
             >
               <template #prepend>
                 <div class="retail-row-icon" :class="{ 'retail-row-icon--success': txn.status === 'Completed', 'retail-row-icon--warning': txn.paymentStatus === 'Refunded' || txn.paymentStatus === 'Partially Refunded' }">

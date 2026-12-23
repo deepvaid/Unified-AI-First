@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useContactsStore } from '@/stores/useContacts'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useRbacStore } from '@/stores/useRbac'
@@ -17,7 +18,6 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
@@ -30,11 +30,11 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradeDocumentList from '@/components/b2b/TradeDocumentList.vue'
 
 /**
- * One trade account application: who applied, for which business, what was said
- * the documents they sent, what was said and decided, and the actions its status
- * allows. Approving it starts a company, or adds the applicant as a buyer of the
- * company it matches. There are no emails yet, so what the team writes to the
- * applicant is read on the store's account page. The rules are in
+ * One business account application: who applied, for which business, the documents
+ * they sent, what was decided, and the actions its status allows. Approving it
+ * starts a company, or adds the applicant as a buyer of the company it matches. The
+ * applicant hears the decision by email (the prototype sends none) and sees it on the
+ * store's account page; what the team writes stays with the team. The rules are in
  * src/b2b/applications.ts and src/b2b/companies.ts.
  */
 const route = useRoute()
@@ -106,11 +106,12 @@ const duplicates = computed(() =>
 function done(changed: boolean, message: string): void {
   if (changed) toast.success(message)
   else toast.info('Nothing changed: the application has moved on since this page opened.')
+  void keepFocusOnPage()
 }
 
 // ── Approve ──────────────────────────────────────────────────────────
 const approveDialog = ref(false)
-const approveForm = ref({ group: '', note: '', message: '', company: 'new' })
+const approveForm = ref({ group: '', note: '', company: 'new' })
 /** The company the applicant would join, when the reviewer chose to add them to it. */
 const locations = computed(() => application.value ? trade.companiesOn(application.value.channelId) : [])
 const choices = computed(() => [
@@ -127,7 +128,7 @@ const groupHint = computed(() => {
     : `No active price list gives this group a discount on ${storeName.value}, so this buyer would pay the usual prices.`
 })
 function openApprove(): void {
-  approveForm.value = { group: match.value?.company.customerGroup || settings.value.defaultGroup, note: '', message: '', company: match.value ? '' : 'new' }
+  approveForm.value = { group: match.value?.company.customerGroup || settings.value.defaultGroup, note: '', company: match.value ? '' : 'new' }
   approveDialog.value = true
 }
 // Buyers of one company share its customer group.
@@ -138,11 +139,11 @@ function chooseCompany(choice: string | null): void {
 }
 function approve(): void {
   const app = application.value
-  const { group, note, message } = approveForm.value
+  const { group, note } = approveForm.value
   if (!app || !group || (!joining.value && approveForm.value.company !== 'new')) return
   const into = joining.value
   done(
-    trade.approve(app.id, { group, note, message, ...(into ? { joinCompanyId: into.id } : {}) }),
+    trade.approve(app.id, { group, note, ...(into ? { joinCompanyId: into.id } : {}) }),
     into
       ? `${applicant.value} is approved as a buyer of ${into.name}, in the ${into.customerGroup} customer group.`
       : `${business.value} is approved, in the ${group} customer group. It is now under Companies.`,
@@ -153,31 +154,17 @@ function approve(): void {
 // ── Reject ───────────────────────────────────────────────────────────
 const rejectReasons: string[] = [...REJECT_REASONS]
 const rejectDialog = ref(false)
-const rejectForm = ref({ reason: null as string | null, message: '', shareReason: false })
+const rejectForm = ref({ reason: null as string | null, note: '', shareReason: false })
 function openReject(): void {
-  rejectForm.value = { reason: null, message: '', shareReason: false }
+  rejectForm.value = { reason: null, note: '', shareReason: false }
   rejectDialog.value = true
 }
 function reject(): void {
   const app = application.value
-  const { reason, message, shareReason } = rejectForm.value
+  const { reason, note, shareReason } = rejectForm.value
   if (!app || !reason) return
-  done(trade.reject(app.id, { reason, message, shareReason }), `${business.value} is rejected.${shareReason ? ' The applicant can read the reason.' : ''}`)
+  done(trade.reject(app.id, { reason, note, shareReason }), `${business.value} is rejected.${shareReason ? ' The applicant can read the reason.' : ''}`)
   rejectDialog.value = false
-}
-
-// ── Request info ─────────────────────────────────────────────────────
-const infoDialog = ref(false)
-const question = ref('')
-function openInfo(): void {
-  question.value = ''
-  infoDialog.value = true
-}
-function requestInfo(): void {
-  const app = application.value
-  if (!app || !question.value.trim()) return
-  done(trade.requestInfo(app.id, question.value), `Your question is on ${applicant.value}’s account page. The application waits on their answer.`)
-  infoDialog.value = false
 }
 
 // ── Assign, reopen, revoke ───────────────────────────────────────────
@@ -198,7 +185,7 @@ function assign(): void {
   assignDialog.value = false
 }
 
-/** Reopen is not offered while the same email has another application in review or a trade account on the store (the duplicates alert names it). */
+/** Reopen is not offered while the same email has another application in review or a business account on the store (the duplicates alert names it). */
 const canReopen = computed(() => can('reopen') && !standingApplication(application.value!, trade.applications))
 function reopen(): void {
   if (application.value) done(trade.reopen(application.value.id), `${business.value} is back in the queue.`)
@@ -226,7 +213,6 @@ function addNote(): void {
         <MpStatusChip :status="statusLabel(application)" type="application" />
       </template>
       <template #actions>
-        <v-btn v-if="can('requestInfo')" variant="outlined" prepend-icon="message-circle-question" class="text-none" @click="openInfo">Request info</v-btn>
         <v-btn v-if="can('reject')" variant="outlined" prepend-icon="x" class="text-none" @click="openReject">Reject</v-btn>
         <v-btn v-if="can('approve')" color="primary" variant="flat" prepend-icon="check" class="text-none" @click="openApprove">Approve</v-btn>
         <MpRowActionsMenu ariaLabel="More actions" :item-label="business">
@@ -292,7 +278,7 @@ function addNote(): void {
       </div>
 
       <div class="wa-detail__body d-flex flex-column ga-4">
-        <MpAlert v-if="match" tone="info" :title="`This looks like ${match.company.name}, which already has a trade account`">
+        <MpAlert v-if="match" tone="info" :title="`This looks like ${match.company.name}, which already has a business account`">
           Same {{ match.on === 'taxId' ? 'tax ID' : 'business name' }}. When you approve, you can add {{ application.applicant.firstName }} as another buyer of
           <RouterLink :to="companyRoute(match.company.id)" class="mp-link">{{ match.company.name }}</RouterLink>
           so the business stays one company.
@@ -329,14 +315,10 @@ function addNote(): void {
               <dd><RouterLink :to="companyRoute(company.id)" class="mp-link">{{ company.name }}</RouterLink></dd>
             </div>
             <div v-if="application.customerGroup"><dt>Customer group</dt><dd>{{ application.customerGroup }}</dd></div>
-            <div v-if="application.approvalMessage"><dt>Message to the buyer</dt><dd>{{ application.approvalMessage }}</dd></div>
-            <template v-if="application.rejection">
-              <div>
-                <dt>Reason</dt>
-                <dd>{{ application.rejection.reason }} ({{ application.rejection.shared ? 'shared with the applicant' : 'not shared with the applicant' }})</dd>
-              </div>
-              <div v-if="application.rejection.message"><dt>Message to the applicant</dt><dd>{{ application.rejection.message }}</dd></div>
-            </template>
+            <div v-if="application.rejection">
+              <dt>Reason</dt>
+              <dd>{{ application.rejection.reason }} ({{ application.rejection.shared ? 'shared with the applicant' : 'not shared with the applicant' }})</dd>
+            </div>
             <div v-if="application.revoked">
               <dt>Trade access revoked</dt>
               <dd>By {{ application.revoked.by }}, on {{ when(application.revoked.at) }}<template v-if="application.revoked.reason">. {{ application.revoked.reason }}</template></dd>
@@ -345,20 +327,8 @@ function addNote(): void {
         </v-card>
 
         <v-card flat border rounded="lg" class="mp-card-inset">
-          <MpSectionHeader title="Documents" description="What the applicant sent with the form. To get another, use Request info: they can send a new file with their answer." />
+          <MpSectionHeader title="Documents" description="What the applicant sent with the form." />
           <TradeDocumentList :items="documents" :empty-text="`${application.applicant.firstName} sent no documents.`" />
-        </v-card>
-
-        <v-card flat border rounded="lg" class="mp-card-inset">
-          <MpSectionHeader title="Conversation" description="Your questions and the applicant’s answers. They read and answer on the store’s account page." />
-          <div v-if="application.infoRequests.length" class="d-flex flex-column ga-3">
-            <template v-for="(request, index) in application.infoRequests" :key="index">
-              <MpChatBubble side="end" tone="accent" :author="request.askedBy" :time="when(request.askedAt)">{{ request.question }}</MpChatBubble>
-              <MpChatBubble v-if="request.reply !== undefined" :author="applicant" :time="request.repliedAt ? when(request.repliedAt) : undefined">{{ request.reply }}</MpChatBubble>
-              <p v-else class="text-body-2 text-medium-emphasis mb-0">Waiting for {{ application.applicant.firstName }}’s answer.</p>
-            </template>
-          </div>
-          <p v-else class="text-body-2 text-medium-emphasis mb-0">No questions asked.<template v-if="can('requestInfo')"> Use Request info to ask the applicant something.</template></p>
         </v-card>
 
         <v-card flat border rounded="lg" class="mp-card-inset">
@@ -408,7 +378,7 @@ function addNote(): void {
         persistent-hint
       />
       <v-textarea v-model="approveForm.note" label="Internal note" rows="3" hint="Optional. Only your team sees it." persistent-hint />
-      <v-textarea v-model="approveForm.message" label="Message to the buyer" rows="3" hint="Optional. They read it on the store’s account page." persistent-hint />
+      <p class="text-body-2 text-medium-emphasis mb-0">{{ application.applicant.firstName }} gets an email with the decision.</p>
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="approveDialog = false">Cancel</v-btn>
@@ -418,31 +388,17 @@ function addNote(): void {
 
     <MpDialog v-model="rejectDialog" size="sm" title="Reject this application?" :subtitle="business">
       <v-select v-model="rejectForm.reason" :items="rejectReasons" label="Reason *" placeholder="Choose a reason" />
-      <v-textarea v-model="rejectForm.message" label="Message to the applicant" rows="3" hint="Optional. They read it on the store’s account page." persistent-hint />
+      <v-textarea v-model="rejectForm.note" label="Internal note" rows="3" hint="Optional. Only your team sees it." persistent-hint />
       <v-checkbox
         v-model="rejectForm.shareReason"
         label="Share the reason with the applicant"
-        hint="Left off, they are told the application was not accepted, and not why."
+        hint="Left off, they are told the application was not approved, and not why."
         persistent-hint
       />
+      <p class="text-body-2 text-medium-emphasis mb-0">{{ application.applicant.firstName }} gets an email with the decision.</p>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="rejectDialog = false">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!rejectForm.reason" @click="reject">Reject</v-btn>
-      </template>
-    </MpDialog>
-
-    <MpDialog v-model="infoDialog" size="sm" title="Ask the applicant a question" :subtitle="business">
-      <v-textarea
-        v-model="question"
-        label="Your question *"
-        rows="3"
-        placeholder="Do you sell online as well as in your shop?"
-        hint="The application waits until they answer on the store’s account page."
-        persistent-hint
-      />
-      <template #footer>
-        <v-btn variant="text" class="text-none" @click="infoDialog = false">Cancel</v-btn>
-        <v-btn color="primary" variant="flat" class="text-none" :disabled="!question.trim()" @click="requestInfo">Ask</v-btn>
       </template>
     </MpDialog>
 

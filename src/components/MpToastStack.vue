@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useToast, type Toast, type ToastType } from '@/composables/useToast'
 
 // WP-C1 (D2 exception to the "no new wrapper components" rule) — the one shared
@@ -22,6 +23,54 @@ function handleAction(toast: Toast) {
   toast.action?.onClick()
   dismiss(toast.id)
 }
+
+// The stack rests in the corner where a drawer, a wizard, a builder's panel or a reply box docks its
+// buttons. It used to rise for the footers named in a list, and every footer not on the list was covered.
+// So it looks for itself: while a message shows, it stays above any control docked where it would rest.
+// What scrolls with the page is left alone: it can be scrolled clear.
+const stack = ref<HTMLElement | null>(null)
+/** The top of the docked controls under the resting place, up from the window's bottom; 0 with none. */
+const dockedTop = ref(0)
+
+function isDocked(el: Element): boolean {
+  for (let node: Element | null = el; node && node !== document.documentElement; node = node.parentElement) {
+    const { position, overflowY } = getComputedStyle(node)
+    if (position === 'fixed' || position === 'sticky') return true
+    if (/auto|scroll/.test(overflowY) && node.scrollHeight > node.clientHeight) return false
+  }
+  return document.documentElement.scrollHeight <= window.innerHeight
+}
+
+/** A drawer that is sliding away takes its buttons with it. */
+const CLOSING_DRAWER = '.v-navigation-drawer:not(.v-navigation-drawer--active)'
+
+function findDocked() {
+  if (!stack.value) return
+  const { left, right } = stack.value.getBoundingClientRect()
+  // Where the lowest message rests when nothing is under it.
+  const bottom = right - window.innerWidth + window.innerHeight
+  const top = bottom - (stack.value.lastElementChild?.getBoundingClientRect().height ?? 0)
+  let highest = window.innerHeight
+  // By their boxes and not by what a click would hit: a button that is still off is covered just the same.
+  for (const control of document.querySelectorAll('button, a[href], input, textarea')) {
+    const box = control.getBoundingClientRect()
+    const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
+    if (!box.width || x < left || x > right || y < top || y > bottom) continue
+    if (!stack.value.contains(control) && !control.closest(CLOSING_DRAWER) && isDocked(control)) highest = Math.min(highest, box.top)
+  }
+  dockedTop.value = window.innerHeight - highest
+}
+
+// A panel can open under a message that is already there, so it keeps looking until the last one goes.
+let looking: ReturnType<typeof setInterval> | undefined
+watch(() => toasts.value.length > 0, async (showing) => {
+  clearInterval(looking)
+  if (!showing) return
+  looking = setInterval(findDocked, 250)
+  await nextTick()
+  findDocked()
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(looking))
 </script>
 
 <template>
@@ -32,7 +81,13 @@ function handleAction(toast: Toast) {
       for updates to reliably announce (see docs/ui-system-audit/03-accessibility-audit.md
       Section 3, item 1).
     -->
-    <div class="mp-toast-stack" aria-live="polite">
+    <div
+      ref="stack"
+      class="mp-toast-stack"
+      :class="{ 'mp-toast-stack--raised': dockedTop }"
+      :style="{ '--mp-toast-docked-top': `${dockedTop}px` }"
+      aria-live="polite"
+    >
       <div
         v-for="toast in toasts"
         :key="toast.id"
@@ -89,6 +144,11 @@ function handleAction(toast: Toast) {
   width: 320px;
   max-width: calc(100vw - (var(--mp-space-24) * 2));
   pointer-events: none;
+}
+
+/* Clear of the footer the docked buttons are in: its inset, then the stack's own margin. */
+.mp-toast-stack--raised {
+  bottom: calc(var(--mp-toast-docked-top) + var(--mp-component-dialog-padding) + var(--mp-space-24));
 }
 
 .mp-toast {

@@ -357,6 +357,7 @@ function publishForm() {
     back-label="Back to Forms"
     :dirty="dirty"
     persistence-mode="explicit"
+    :wide-only="step === 4"
     @back="goBack"
   >
     <template #actions>
@@ -620,7 +621,6 @@ function publishForm() {
                           </MpFormField>
                           <template v-else>
                             <v-text-field v-model="design.backgroundImage" label="Image URL" placeholder="https://" />
-                            <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload image</v-btn>
                           </template>
                         </MpFormGrid>
                       </v-expansion-panel-text>
@@ -703,7 +703,7 @@ function publishForm() {
 
       <!-- STEP 4: Content -->
       <div v-else-if="step === 4" class="d-flex flex-column h-100 overflow-hidden">
-        <div class="d-flex flex-grow-1 overflow-hidden fb__split">
+        <div class="d-flex flex-grow-1 overflow-hidden">
           <!-- palette -->
           <aside class="fb-palette pa-3">
             <div class="mp-meta-label text-medium-emphasis mb-2 px-1">Blocks</div>
@@ -782,7 +782,6 @@ function publishForm() {
                 </template>
                 <template v-else-if="selectedBlock.type === 'image' || selectedBlock.type === 'video'">
                   <v-text-field v-model="selectedBlock.alt" label="Alt text / caption" />
-                  <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload media</v-btn>
                 </template>
                 <template v-else-if="selectedBlock.type === 'spacer'">
                   <v-slider v-model="selectedBlock.height" label="Height" :min="8" :max="96" :step="4" thumb-label />
@@ -1074,11 +1073,5 @@ function publishForm() {
   .fb__panel { width: 260px; }
   .fb-settings { width: 260px; }
   .fb-palette { width: 160px; }
-}
-@media (max-width: 768px) {
-  .fb__panel,
-  .fb-settings,
-  .fb-palette { display: none; }
-  .fb__split { flex-direction: column; }
 }
 </style>

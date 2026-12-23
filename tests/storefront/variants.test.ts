@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  LOW_STOCK, buildVariants, cheapestInitialSelection, cheapestSelection, describeVariant, initialSelection, nextVariantId, numberVariants, optionKey, optionKind,
+  LOW_STOCK, buildVariants, cheapestInitialSelection, cheapestSelection, describeVariant, initialSelection, newVariantMemory, nextVariantId, fillSkus, numberVariants, optionKey, optionKind,
   optionValuesOf, stockNote, valueState, variantAvailable, variantFor,
 } from '../../src/storefront/variants.ts'
 import type { SellableVariant, VariantOption, VariantProduct } from '../../src/storefront/variants.ts'
@@ -245,4 +245,104 @@ test('numbering does not change the list it was given', () => {
   const before = [{ id: -1 }]
   numberVariants(before, 3001)
   assert.deepEqual(before, [{ id: -1 }])
+})
+
+// ── Editing options ──────────────────────────────────────────────────────────
+
+/** The product form's variants while a merchant edits its options: each `edit` is one keystroke or one value added. */
+function form(options: VariantOption[]) {
+  const memory = newVariantMemory<FormVariant>()
+  const built = buildVariants(options, [], make, memory)
+  let rows = built.map((x, i) => ({ ...x, id: 300101 + i, sku: `SKU ${x.title}` }))
+  return {
+    edit: (...next: VariantOption[]) => { rows = buildVariants(next, rows, make, memory) },
+    type: (title: string, sku: string) => { rows.find((x) => x.title === title)!.sku = sku },
+    get skus() { return rows.map((x) => x.sku) },
+    get ids() { return rows.map((x) => x.id) },
+    /** What each variant is, whatever the options' order: "Black+S" → its SKU. */
+    get rows() { return rows },
+  }
+}
+const col = (...values: string[]): VariantOption => ({ name: 'Color', values })
+const siz = (...values: string[]): VariantOption => ({ name: 'Size', values })
+const all = ['SKU Black / S', 'SKU Black / M', 'SKU Sand / S', 'SKU Sand / M']
+
+test('clearing an option name and typing it again brings every variant back', () => {
+  const f = form([col('Black', 'Sand'), siz('S', 'M')])
+  const ids = f.ids
+  for (const name of ['Siz', 'Si', 'S', '', 'S', 'Si', 'Siz', 'Size']) f.edit(col('Black', 'Sand'), { name, values: ['S', 'M'] })
+  assert.deepEqual(f.skus, all)
+  assert.deepEqual(f.ids, ids)
+  // Typed again as something else, or with both options cleared.
+  f.edit(col('Black', 'Sand'), { name: '', values: ['S', 'M'] })
+  f.edit({ name: '', values: ['Black', 'Sand'] }, { name: '', values: ['S', 'M'] })
+  assert.deepEqual(f.rows, [])
+  f.edit({ name: 'Colour', values: ['Black', 'Sand'] }, { name: '', values: ['S', 'M'] })
+  f.edit({ name: 'Colour', values: ['Black', 'Sand'] }, { name: 'Fit', values: ['S', 'M'] })
+  assert.deepEqual(f.skus, all)
+})
+
+test('an option with one value is no choice: adding it or taking it away keeps every variant', () => {
+  const f = form([col('Black', 'Sand'), siz('S', 'M')])
+  const ids = f.ids
+  f.edit(col('Black', 'Sand'), siz('S', 'M'), { name: 'Fit', values: [] })
+  f.edit(col('Black', 'Sand'), siz('S', 'M'), { name: 'Fit', values: ['Regular'] })
+  assert.deepEqual(f.skus, all)
+  // What is typed while the option is there stays when it goes.
+  f.type('Black / M / Regular', 'EDITED')
+  f.edit(col('Black', 'Sand'), siz('S', 'M'), { name: 'Fit', values: ['Regular', 'Slim'] })
+  assert.deepEqual(f.skus.filter(Boolean), ['SKU Black / S', 'EDITED', 'SKU Sand / S', 'SKU Sand / M'])
+  assert.equal(new Set(f.ids).size, 8)
+  f.edit(col('Black', 'Sand'), siz('S', 'M'))
+  assert.deepEqual(f.skus, ['SKU Black / S', 'EDITED', 'SKU Sand / S', 'SKU Sand / M'])
+  assert.deepEqual(f.ids, ids)
+})
+
+test('a value removed and added again has its variants back as they were left; the others never move', () => {
+  const f = form([col('Black', 'Sand'), siz('S', 'M')])
+  f.type('Sand / S', 'EDITED')
+  f.edit(col('Black'), siz('S', 'M'))
+  assert.deepEqual(f.skus, ['SKU Black / S', 'SKU Black / M'])
+  f.edit(col('Black', 'Navy'), siz('S', 'M'))
+  assert.deepEqual(f.skus, ['SKU Black / S', 'SKU Black / M', '', ''])
+  f.edit(col('Black', 'Navy', 'Sand'), siz('S', 'M'))
+  assert.deepEqual(f.skus, ['SKU Black / S', 'SKU Black / M', '', '', 'EDITED', 'SKU Sand / M'])
+})
+
+test('options in another order keep their variants, two options with the same values included', () => {
+  const f = form([col('Black', 'Sand'), siz('S', 'M')])
+  f.edit(siz('S', 'M'), col('Black', 'Sand'))
+  assert.deepEqual(f.skus, ['SKU Black / S', 'SKU Sand / S', 'SKU Black / M', 'SKU Sand / M'])
+  // Color removed, then added again after Size, one value at a time.
+  const g = form([col('Black', 'Sand'), siz('S', 'M')])
+  g.edit(siz('S', 'M'))
+  g.edit(siz('S', 'M'), col('Black'))
+  g.edit(siz('S', 'M'), col('Black', 'Sand'))
+  assert.deepEqual(g.skus, ['SKU Black / S', 'SKU Sand / S', 'SKU Black / M', 'SKU Sand / M'])
+  // Black with a white trim is not white with a black trim.
+  const trim = (...values: string[]): VariantOption => ({ name: 'Trim', values })
+  const h = form([col('Black', 'White'), trim('Black', 'White')])
+  h.edit(trim('Black', 'White'))
+  h.edit(trim('Black', 'White'), col('Black'))
+  h.edit(trim('Black', 'White'), col('Black', 'White'))
+  assert.deepEqual(h.rows.map((x) => [x.title, x.sku]), [
+    ['Black / Black', 'SKU Black / Black'], ['Black / White', 'SKU White / Black'],
+    ['White / Black', 'SKU Black / White'], ['White / White', 'SKU White / White'],
+  ])
+})
+
+test('no variant is handed to two rows, whatever is typed', () => {
+  const f = form([col('Black', 'Sand'), siz('S', 'M')])
+  f.edit(col('Black', 'Sand'), siz('S', 'M', 'S'))
+  assert.equal(new Set(f.ids).size, 6)
+  assert.deepEqual(f.skus.filter(Boolean).sort(), [...all].sort())
+  f.edit(col('Black', 'Sand'), siz('S', 'M'))
+  assert.deepEqual(f.skus, all)
+})
+
+test('a variant left without a SKU gets one of its own, from the product\'s and its values', () => {
+  const skus = (rows: [string, string][]) => fillSkus(rows.map(([title, sku]) => ({ title, sku })), 'SKU-20001').map((v) => v.sku)
+  assert.deepEqual(skus([['Small / Light Grey', ''], ['Large / Light Grey', 'MINE'], ['Large / Black', ' ']]), ['SKU-20001-SMALL-LIGHT-GREY', 'MINE', 'SKU-20001-LARGE-BLACK'])
+  assert.deepEqual(skus([['10', ''], ['10+', ''], ['小', ''], ['大', ''], ['S', 'SKU-20001-10']]), ['SKU-20001-10-2', 'SKU-20001-10-3', 'SKU-20001-2', 'SKU-20001-3', 'SKU-20001-10'])
+  assert.deepEqual(skus([['Default variant', '']]), [''], 'a product sold one way goes by its own SKU')
 })

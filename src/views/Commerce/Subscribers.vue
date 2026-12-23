@@ -8,10 +8,9 @@ import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
 import { formatStorePrice } from '@/storefront/price'
 import { downloadCsv } from '@/utils/exportCsv'
-import { CONTRACT_STATUSES, FAILURE_REASON_LABELS, allowedActions, chargeAmount, dayLabel, statusCounts } from '@/subscriptions/contracts'
+import { CONTRACT_STATUSES, FAILURE_REASON_LABELS, allowedActions, chargeAmount, dayLabel, deliveryText, failedChargeText, statusCounts } from '@/subscriptions/contracts'
 import type { ContractStatus, SubscriptionContract } from '@/subscriptions/contracts'
 import { UPCOMING_DAYS, UPCOMING_ORDER_COLUMNS, upcomingOrders } from '@/subscriptions/orders'
-import { deliverySummary } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -103,7 +102,7 @@ function detailRoute(contract: SubscriptionContract) {
 /** What the next-charge cell says: a date while it runs, the reason there is none otherwise. */
 function nextCharge(contract: SubscriptionContract): string {
   if (contract.status === 'Active') return dayLabel(contract.nextChargeOn!)
-  if (contract.status === 'Payment failed') return `Failed ${dayLabel(contract.nextChargeOn!)}`
+  if (contract.status === 'Payment failed') return failedChargeText(contract, localDateKey(Date.now()))
   return '—'
 }
 
@@ -205,7 +204,7 @@ function resume(contract: SubscriptionContract): void {
         </template>
         <template #item.product="{ item }">
           <div class="text-body-2">{{ item.product }}</div>
-          <div class="text-caption text-medium-emphasis">{{ item.plan.name }} · {{ deliverySummary(item.plan) }}</div>
+          <div class="text-caption text-medium-emphasis">{{ item.plan.name }} · {{ deliveryText(item) }}</div>
         </template>
         <template #item.price="{ item }">
           <span class="text-body-2 text-no-wrap">{{ price(item) }}</span>

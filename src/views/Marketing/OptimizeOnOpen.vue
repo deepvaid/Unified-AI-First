@@ -13,6 +13,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/image_groups — "Optimize On Open" image groups
 // (open-time image swaps). List with folders + bulk select; groups are built
@@ -100,7 +101,7 @@ function doDelete() {
         v-model:search="search"
         title="Image groups"
         search-placeholder="Search image groups"
-        :total-count="visibleGroups.length"
+        :total-count="matchingCount(visibleGroups, headers, search)"
         :active-filters="activeFilterEntries"
         @remove-filter="selectedFolderId = null"
         @clear-filters="selectedFolderId = null"

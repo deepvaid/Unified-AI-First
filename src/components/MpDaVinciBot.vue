@@ -65,6 +65,7 @@ import { useDaVinciVoice, VoiceError } from '@/composables/useDaVinciVoice'
 import { isStartedCampaignStage, useDaVinciOnboardingStore } from '@/stores/useDaVinciOnboarding'
 import { isStartedSetupStage, useDaVinciSetupStore } from '@/stores/useDaVinciSetup'
 import { useOnboardingStore } from '@/stores/useOnboarding'
+import { readStored, writeStored } from '@/utils/browserStorage'
 
 interface MpDaVinciBotProps {
   initialChatMode?: boolean
@@ -214,7 +215,7 @@ function scrollToBottom(smooth = true) {
 }
 
 // ─── Voice dictation + TTS + text↔voice mode (drawer surface) ──────────
-const ttsEnabled = ref(typeof window !== 'undefined' && window.localStorage.getItem('davinci-drawer-tts') === '1')
+const ttsEnabled = ref(readStored('davinci-drawer-tts') === '1')
 
 // Text is always the default experience — voice mode is an explicit per-session opt-in
 const uiMode = ref<'text' | 'voice'>('text')
@@ -369,7 +370,7 @@ function setUiMode(mode: 'text' | 'voice') {
 function toggleTts() {
   const next = !readAloudOn.value
   ttsEnabled.value = next
-  window.localStorage.setItem('davinci-drawer-tts', next ? '1' : '0')
+  writeStored('davinci-drawer-tts', next ? '1' : '0')
   if (!next) copilot.setReadAloud(false)
   if (!next && !isVoiceMode.value) voice.cancelSpeech()
 }
@@ -574,9 +575,7 @@ function openCampaignDraft(draftId: number) {
   if (!accountId) return
   onboarding.markHandoff()
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
-  copilot.queueResume(
-    'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.',
-  )
+  copilot.queueResume(campaignOnboarding.openedText(draftId))
   copilot.setWidthMode('panel')
   copilot.open()
   void router.push({
@@ -1063,6 +1062,14 @@ function onPanelKeydown(event: KeyboardEvent) {
   emit('close')
 }
 
+const panel = ref<HTMLElement | null>(null)
+/** Where the keyboard goes when the panel opens: the message box, or the first button while there is none (voice mode). */
+function focusFirst() {
+  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled') ?? panel.value?.querySelector<HTMLElement>('button')
+  box?.focus({ preventScroll: true })
+}
+defineExpose({ focusFirst })
+
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
   if (event.isComposing || event.keyCode === 229) return
@@ -1074,7 +1081,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="dv-panel" @keydown="onPanelKeydown">
+  <div ref="panel" class="dv-panel" @keydown="onPanelKeydown">
     <!-- ═══ HEADER ═══ -->
     <header v-if="!headerless" class="dv-panel__header">
       <DvOrbitOrb class="dv-panel__avatar" :size="32" :speed="isTyping ? 1.6 : 1" />

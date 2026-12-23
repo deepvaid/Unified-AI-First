@@ -146,6 +146,18 @@ export function overlayDocs(height = '640px') {
 }
 
 /**
+ * Starts a story with no stock changes, counts or requests kept in the browser: a docs page draws its
+ * stories one after another over the same storage. Goes before `isolateStorage`, which puts it back.
+ */
+export const freshStock: Decorator = (story) => ({
+  components: { story },
+  setup() {
+    localStorage.removeItem('mp.commerce.inventory.v1')
+  },
+  template: '<story />',
+})
+
+/**
  * Puts `localStorage` back the way it was when the story unmounts. Several stores persist there
  * (PLG, Maropay, Trial Lab, Da Vinci history), so a story that seeds one changed every story
  * opened after it. Storybook's own keys are left alone.

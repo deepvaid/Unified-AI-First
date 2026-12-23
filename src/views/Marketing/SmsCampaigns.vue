@@ -125,11 +125,6 @@ function confirmDelete() {
         </template>
         <template #item.actions="{ item }">
           <div class="d-flex justify-end pr-2 gap-1">
-            <v-tooltip v-if="item.status === 'Sent'" text="SMS reports are not available yet" location="top">
-              <template #activator="{ props }">
-                <span v-bind="props"><v-btn icon="bar-chart-2" variant="text" size="small" class="text-medium-emphasis" aria-label="View report (unavailable)" disabled></v-btn></span>
-              </template>
-            </v-tooltip>
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">
               <MpMenuItem v-if="item.status === 'Draft'" title="Edit" icon="pencil" @click="editCampaign(item.id)" />
               <MpMenuItem title="Duplicate" icon="copy" @click="store.duplicateSmsCampaign(item.id)" />

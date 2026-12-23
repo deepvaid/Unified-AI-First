@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -11,6 +11,7 @@ import StoreManualMethodDrawer from '@/components/saleschannels/StoreManualMetho
 import StoreProviderChooserDrawer from '@/components/saleschannels/StoreProviderChooserDrawer.vue'
 import StoreProviderDrawer from '@/components/saleschannels/StoreProviderDrawer.vue'
 import { useToast } from '@/composables/useToast'
+import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { deriveMaropayCard } from '@/maropay/providerCard'
@@ -43,6 +44,9 @@ function param(name: string): string {
 
 const accountId = computed(() => param('accountId') || '2000290')
 const channelId = computed(() => param('channelId'))
+// The order of payment methods can be the checkout builder's.
+const checkoutSettings = useCheckoutSettingsStore()
+watch(channelId, (id) => { if (id) checkoutSettings.attach(id) }, { immediate: true })
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 const storeName = computed(() => channel.value?.name ?? 'this store')
 const binding = computed(() => maropay.bindingFor(channelId.value))
@@ -112,13 +116,18 @@ function configure(kind: OwnProviderKind): void {
 }
 
 async function onChoose(kind: OwnProviderKind): Promise<void> {
+  // The chooser's drawer closes first; then the new provider's own drawer opens. A manual method is added when that is saved.
+  if (isManualKind(kind)) {
+    await nextTick()
+    configure(kind)
+    return
+  }
   const result = maropay.connectProvider(channelId.value, kind)
   if (!result.ok) {
     toast.error(result.error.message)
     return
   }
-  toast.success(isManualKind(kind) ? `${providerLabel(kind)} is on at checkout.` : `${providerLabel(kind)} added. Finish connecting it to take payments.`)
-  // The chooser's drawer closes first; then the new provider's own drawer opens.
+  toast.success(`${providerLabel(kind)} added. Finish connecting it to take payments.`)
   await nextTick()
   configure(kind)
 }

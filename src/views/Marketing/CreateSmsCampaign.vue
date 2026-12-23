@@ -8,6 +8,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
+import MpAlert from '@/components/MpAlert.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import SmsPhonePreview from '@/components/marketing/SmsPhonePreview.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
@@ -15,6 +16,10 @@ import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useSmsStore, type SmsCampaign } from '@/stores/useSms'
 import { usePlgStore } from '@/stores/usePlg'
 import { useToast } from '@/composables/useToast'
+import { useContactsStore } from '@/stores/useContacts'
+import { isEditable, isWaiting, PAST_SEND, reachText, smsCampaignGaps } from '@/marketing/campaignRules'
+import { smsSize, smsText } from '@/marketing/smsLength'
+import { localDateKey } from '@/utils/localDate'
 
 const router = useRouter()
 const route = useRoute()
@@ -35,19 +40,16 @@ const fromNumber = ref('+61481074914')
 const FROM_NUMBERS = ['+61481074914', '+61481074915', '+61481074916']
 const message = ref('')
 const testPhone = ref('')
-const clickTrackingEnabled = ref(false)
 const toast = useToast()
 
 const INSERT_CHIPS: { key: string; label: string; icon: string; token: string }[] = [
-  { key: 'image', label: 'Image (MMS)', icon: 'image', token: '' },
   { key: 'tags', label: 'Contact Tags', icon: 'tag', token: '{{contact.tag}}' },
   { key: 'keywords', label: 'Keywords', icon: 'hash', token: '{{keyword}}' },
   { key: 'tracking', label: 'Click Tracking', icon: 'link', token: '{{link}}' },
 ]
 
 function insertHelper(chip: typeof INSERT_CHIPS[number]) {
-  if (chip.key === 'tracking') clickTrackingEnabled.value = true
-  if (chip.token) message.value = `${message.value}${message.value && !message.value.endsWith(' ') ? ' ' : ''}${chip.token}`
+  message.value = `${message.value}${message.value && !message.value.endsWith(' ') ? ' ' : ''}${chip.token}`
 }
 
 function sendTest() {
@@ -55,23 +57,9 @@ function sendTest() {
   toast.success(`Test message sent to ${testPhone.value}`)
 }
 
-// GSM-7 segmentation: 160 chars single, 153 per part once concatenated.
-const MAX_SINGLE = 160
-const PER_MULTI = 153
-const charCount = computed(() => message.value.length)
-const segments = computed(() => {
-  const n = charCount.value
-  if (n === 0) return 0
-  return n <= MAX_SINGLE ? 1 : Math.ceil(n / PER_MULTI)
-})
-const segmentCap = computed(() => (charCount.value <= MAX_SINGLE ? MAX_SINGLE : segments.value * PER_MULTI))
-
-const previewText = computed(() => {
-  const parts = [`Scooter Village: ${message.value.trim() || 'Your message preview appears here.'}`]
-  if (clickTrackingEnabled.value) parts.push('0.mpt1.co/x7Fh2')
-  parts.push('Text STOP to opt-out')
-  return parts.join(' ')
-})
+// Counted as it is sent: with the store's name, the short link and the opt-out line (src/marketing/smsLength.ts).
+const size = computed(() => smsSize(smsText(message.value)))
+const previewText = computed(() => smsText(message.value.trim() || 'Your message preview appears here.'))
 
 // ── Compliance ────────────────────────────────────────────────────────────────
 const optOutConfirmed = ref(false)
@@ -81,16 +69,21 @@ const scheduleType = ref<'now' | 'scheduled'>('now')
 const scheduleDate = ref('')
 const scheduleTime = ref('09:00')
 
+const contacts = useContactsStore()
+/** How many contacts the audience holds. */
+const audienceSize = computed(() =>
+  contacts.segments.find(s => s.name === audience.value)?.count
+  ?? contacts.lists.find(l => l.name === audience.value)?.subscribers
+  ?? contacts.contacts.length)
+
 // ── Validity ──────────────────────────────────────────────────────────────────
-const messageValid = computed(() => name.value.trim().length > 0 && message.value.trim().length > 0)
-const complianceValid = computed(() => optOutConfirmed.value && !!audience.value && (scheduleType.value === 'now' || scheduleDate.value.length > 0))
-const stepValid = computed(() => (step.value === 1 ? messageValid.value : complianceValid.value))
-const stepHint = computed(() => {
-  if (step.value === 1) return 'Add a campaign name and message to continue.'
-  if (!optOutConfirmed.value) return 'Confirm the opt-out disclosure to continue.'
-  if (!audience.value) return 'Choose an audience to continue.'
-  return 'Pick a send date to continue.'
-})
+// One list of what is missing, for the steps and the final button (src/marketing/campaignRules.ts).
+// A function, not only a computed: a date can pass while the page is open.
+const findGaps = () => smsCampaignGaps(buildInput(), new Date())
+const gaps = computed(findGaps)
+const stepValid = computed(() => !gaps.value.some(g => step.value === stepTitles.length || g.step === step.value))
+const stepHint = computed(() => (step.value === stepTitles.length ? gaps.value[0] : gaps.value.find(g => g.step === step.value))?.message)
+const scheduleErrors = computed(() => (gaps.value.some(g => g.message === PAST_SEND) ? ['Pick a date and time that haven’t passed yet'] : []))
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function buildInput(): Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'> {
@@ -121,34 +114,81 @@ const {
 } = useDirtyLeaveGuard(isDirty, {
   title: 'Leave SMS campaign?',
   message: 'You have unsaved changes. Leaving now will discard them.',
+  beforeUnload: true,
 })
 
-function saveProgress(finalize = false) {
-  if (!messageValid.value) return
-  const input = buildInput()
-  if (draftId.value == null) {
+const draftSaved = ref(false)
+
+/**
+ * Saves what is filled in as a draft (or, on the final action, sends or schedules it). With nothing changed there is nothing to save.
+ * False when the campaign has started sending meanwhile: it stays as it went out, and the list opens.
+ */
+function saveProgress(finalize = false): boolean {
+  if (!finalize && !isDirty.value) return true
+  const input = { ...buildInput(), name: name.value.trim() || 'Untitled SMS campaign' }
+  // Also when another tab deleted it meanwhile.
+  if (draftId.value == null || !store.getSmsCampaign(draftId.value)) {
     draftId.value = store.createSmsCampaign(input, finalize)
-  } else {
-    store.updateSmsCampaign(draftId.value, input, finalize)
+  } else if (!store.updateSmsCampaign(draftId.value, input, finalize)) {
+    allowNextLeave()
+    toast.error('Your changes weren’t saved.', { title: 'This campaign has already started sending' })
+    void router.replace(backTo.value)
+    return false
   }
   savedSnapshot.value = JSON.stringify(buildInput())
+  draftSaved.value = true
+  return true
 }
 
 const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll } = useWizardSteps(stepTitles.length, {
   canAdvance: () => stepValid.value,
-  onNavigate: () => saveProgress(),
+  onNavigate: () => {
+    if (!saveProgress()) return
+    // The address names the draft, so a refresh comes back to it.
+    if (draftId.value != null && Number(route.query.id) !== draftId.value) {
+      void router.replace({ query: { ...route.query, id: String(draftId.value) } })
+    }
+  },
 })
 
 function exitWizard() {
-  saveProgress(false)
+  if (!saveProgress(false)) return
   allowNextLeave()
+  if (draftSaved.value) toast.success(wasScheduled.value ? 'Draft saved. It won’t send until you schedule it again.' : 'Draft saved')
   router.push(backTo.value)
 }
 
+// ── Finalize (Send now / Schedule) ────────────────────────────────────────────
+const confirmFinalize = ref(false)
+const finalizeLabel = computed(() => (scheduleType.value === 'now' ? 'Send campaign now' : 'Schedule campaign'))
+const finalizeMessage = computed(() => (scheduleType.value === 'now'
+  ? `“${name.value}” will start sending to ${audience.value} immediately.`
+  : `“${name.value}” will be sent to ${audience.value} on ${scheduleDate.value} at ${scheduleTime.value}.`))
+const finalizeConsequences = computed(() => {
+  const items = [
+    `Audience: ${reachText({ contacts: audienceSize.value, upTo: false })}`,
+    size.value.parts === 1
+      ? `Each contact gets 1 SMS: ${audienceSize.value.toLocaleString()} in all`
+      : `The message takes ${size.value.parts} SMS for each contact: ${(audienceSize.value * size.value.parts).toLocaleString()} in all`,
+  ]
+  if (scheduleType.value === 'now') items.push('A send cannot be recalled once it starts')
+  return items
+})
+
+/** True, and says why, when something is missing now. */
+function refuseIncomplete(): boolean {
+  const missing = findGaps()[0]
+  if (missing) toast.error(missing.message, { title: 'This campaign can’t go out yet' })
+  return !!missing
+}
+function requestFinalize() {
+  if (!refuseIncomplete()) confirmFinalize.value = true
+}
 function finalizeCampaign() {
-  if (!complianceValid.value) return
-  saveProgress(true)
+  if (refuseIncomplete()) return
+  if (!saveProgress(true)) return
   allowNextLeave()
+  toast.success(scheduleType.value === 'now' ? 'SMS campaign is sending' : 'SMS campaign scheduled')
   router.push(backTo.value)
 }
 
@@ -157,11 +197,21 @@ const requestedId = computed(() => route.query.id ?? route.params.id)
 const notFound = computed(() => !!requestedId.value && !store.getSmsCampaign(Number(requestedId.value)))
 
 // ── Edit hydration ────────────────────────────────────────────────────────────
+const wasScheduled = ref(false)
+/** Its time came while this page was open. */
+const hasStarted = computed(() => draftId.value !== null && !isEditable(store.getSmsCampaign(draftId.value)?.status ?? 'Draft'))
+
 onMounted(() => {
   const idParam = route.query.id ?? route.params.id
   if (!idParam) return
   const existing = store.getSmsCampaign(Number(idParam))
   if (!existing) return
+  if (!isEditable(existing.status)) {
+    toast.info('It can’t be changed any more.', { title: `“${existing.name}” has already gone out` })
+    void router.replace(backTo.value)
+    return
+  }
+  wasScheduled.value = isWaiting(existing.status)
   draftId.value = existing.id
   name.value = existing.name
   message.value = existing.message ?? existing.messagePreview
@@ -222,6 +272,12 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
     </template>
 
     <template v-else>
+      <MpAlert v-if="hasStarted && !draftSaved" tone="warning" class="mb-6">
+        This campaign has started sending, so your changes can’t be saved.
+      </MpAlert>
+      <MpAlert v-else-if="wasScheduled && !draftSaved" tone="info" live="off" class="mb-6">
+        This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.
+      </MpAlert>
       <div class="cs-grid">
         <!-- Step 1: Message -->
         <MpWizardStepCard v-if="step === 1" title="Message" description="Write the SMS your audience will receive.">
@@ -230,9 +286,12 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
             <v-select v-model="fromNumber" label="From Number" :items="FROM_NUMBERS"></v-select>
 
             <v-textarea v-model="message" label="Message *" placeholder="Type your SMS. Keep it short and add a clear call to action." rows="4" auto-grow></v-textarea>
-            <div class="d-flex justify-end">
-              <span class="text-caption sms-count" :class="segments > 1 ? 'text-warning' : 'text-medium-emphasis'">
-                {{ segments || 1 }} SMS {{ charCount }}/{{ segmentCap }}
+            <div class="d-flex justify-space-between ga-4">
+              <span class="text-caption text-medium-emphasis">
+                Counts your store name and the opt-out line{{ size.special ? '. An emoji or special character leaves room for 70 characters in an SMS, not 160' : '' }}.
+              </span>
+              <span class="text-caption sms-count flex-shrink-0" :class="size.parts > 1 ? 'text-warning' : 'text-medium-emphasis'">
+                {{ size.parts }} SMS {{ size.length }}/{{ size.capacity }}
               </span>
             </div>
 
@@ -291,7 +350,7 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
 
             <v-expand-transition>
               <MpFormGrid v-if="scheduleType === 'scheduled'" :cols="2" class="mp-form-grid__full">
-                <v-text-field v-model="scheduleDate" label="Date" type="date"></v-text-field>
+                <v-text-field v-model="scheduleDate" label="Date" type="date" :min="localDateKey(new Date())" :error-messages="scheduleErrors"></v-text-field>
                 <v-text-field v-model="scheduleTime" label="Time" type="time"></v-text-field>
               </MpFormGrid>
             </v-expand-transition>
@@ -313,11 +372,20 @@ const pageTitle = computed(() => (draftId.value != null ? 'Edit SMS Campaign' : 
     </template>
     <template v-if="hasSmsAccess" #footer>
       <v-btn v-if="step === 1" color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="!stepValid" @click="nextStep">Continue</v-btn>
-      <v-btn v-else color="primary" variant="flat" class="text-none" prepend-icon="rocket" :disabled="!stepValid" @click="finalizeCampaign">
-        {{ scheduleType === 'now' ? 'Send campaign now' : 'Schedule campaign' }}
+      <v-btn v-else color="primary" variant="flat" class="text-none" prepend-icon="rocket" :disabled="!stepValid" @click="requestFinalize">
+        {{ finalizeLabel }}
       </v-btn>
     </template>
   </MpWizardShell>
+
+  <MpConfirmDialog
+    v-model="confirmFinalize"
+    :title="finalizeLabel"
+    :message="finalizeMessage"
+    :confirm-label="finalizeLabel"
+    :consequences="finalizeConsequences"
+    @confirm="finalizeCampaign"
+  />
 
   <MpConfirmDialog
     v-model="confirmLeave"

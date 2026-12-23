@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
+import { invoiceStanding, isUnpaid } from '@/b2b/invoices'
 import { localDateKey as invoiceDay } from '@/maropay/model'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import type { Invoice } from '@/b2b/invoices'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCommerceStore, FULFILLMENT_STAGES, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
+import { useCommerceStore, FULFILLMENT_STAGES, TENDER_LABELS, type OrderAddress, type OrderLineItem } from '@/stores/useCommerce'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
@@ -19,23 +19,35 @@ import MpAlert from '@/components/MpAlert.vue'
 import MaropayRefundDrawer from '@/components/maropay/MaropayRefundDrawer.vue'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { formatMoney, isPositive } from '@/maropay/money'
-import { PROVIDER_LABELS } from '@/maropay/model'
+import { refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
-import { deliverySummary, intervalLabel, stepLabel } from '@/subscriptions/plans'
-import { allowedActions, dayLabel, orderSequence } from '@/subscriptions/contracts'
+import { intervalLabel } from '@/subscriptions/plans'
+import { allowedActions, deliveryText, orderSequence, sendsText } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
-import { fulfillmentNumber, shownFulfillment } from '@/commerce/fulfillment'
+import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
+import { amountRefunded, leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
+import { useRefundsStore } from '@/stores/useRefunds'
+import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
+import { useRetailStore } from '@/stores/useRetail'
+import { cancelConsequences } from './cancelOrder'
+import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
 import { lineImage as imageOf, placeLine, variantLine as variantOf } from './orderLines'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
+import { calendarDay } from '@/utils/displayDate'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { orderAddressProblems } from '@/commerce/orderEdits'
+import { regionRequired } from '@/storefront/addressRules'
 
 const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
+const retail = useRetailStore()
 
 const accountId = computed(() => route.params.accountId as string)
 const selectedInvoice = ref<Invoice>()
@@ -44,8 +56,6 @@ const invoice = computed(() => order.value && tradeAccounts.invoiceFor(order.val
 const order = computed(() => store.getOrderById(Number(route.params.orderId)))
 const ordersListRoute = computed(() => ({ name: 'SalesOrders', params: { accountId: accountId.value } }))
 
-const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const formatDate = (d?: string | null) => d ? dateFmt.format(new Date(d)) : '—'
 
 const toast = useToast()
 function notify(text: string) { toast.success(text) }
@@ -53,9 +63,9 @@ function notify(text: string) { toast.success(text) }
 // ── Header actions ────────────────────────────────────────────────
 const cancelDialog = ref(false)
 function confirmCancel() {
-  if (!order.value) return
-  store.cancelOrder(order.value.id)
-  notify('Order cancelled')
+  if (!order.value || !store.cancelOrder(order.value.id)) return
+  if (canRefund.value) toast.success(`Order cancelled. ${money(String(refundable.value)).formatted} is still to be refunded.`, { action: { label: 'Refund', onClick: openRefund } })
+  else notify('Order cancelled')
 }
 
 function printInvoice() {
@@ -71,7 +81,7 @@ const paymentBreakdown = computed(() => (payment.value ? maropay.breakdownFor(pa
 const paymentRoute = computed(() => (payment.value ? { name: 'MaropayPaymentDetail', params: { accountId: accountId.value, paymentId: payment.value.id } } : null))
 const paymentProviderLabel = computed(() => {
   if (!payment.value) return null
-  const label = PROVIDER_LABELS[payment.value.provider]
+  const label = takenBy(payment.value)
   // "Original provider" only for history taken before the store used Maropay; a current provider is simply named.
   return payment.value.provider === 'maropay' ? 'Maropay' : payment.value.legacy ? `${label} (original provider)` : label
 })
@@ -100,55 +110,76 @@ function voidPayment() {
 function recordManual(outcome: 'received' | 'not_received') {
   if (!payment.value) return
   const result = maropay.markManualPayment(payment.value.id, outcome, `manual_${payment.value.id}_${outcome}`)
-  if (result.ok) notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
-  else toast.error(result.error.message)
+  if (!result.ok) return toast.error(result.error.message)
+  notify(outcome === 'received' ? `Marked as paid — ${formatMoney(payment.value.amount)} received` : 'Marked as not received')
+  void keepFocusOnPage()
 }
 
 function onMaropayRefunded({ refund }: RefundResult) {
-  const via = refund.provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[refund.provider]}`
-  notify(refund.status === 'pending' ? `Refund of ${formatMoney(refund.amount)} started${via}` : `Refunded ${formatMoney(refund.amount)}${via}`)
+  notify(refundMessage(refund))
 }
 
 // Refund dialog (orders Maropay doesn't track)
+const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => reason.label))
 const refundDialog = ref(false)
 const refundAmount = ref('')
-const refundReason = ref('')
+const refundReason = ref<string | null>(null)
 function openRefund() {
   if (payment.value) {
     maropayRefundOpen.value = true
     return
   }
-  refundAmount.value = order.value?.total ?? ''
-  refundReason.value = ''
+  refundAmount.value = refundable.value.toFixed(2)
+  refundReason.value = null
   refundDialog.value = true
 }
+/** Money that arrived outside the store goes back outside it: the merchant sends it. */
+const byHand = computed(() => !!order.value && refundedByHand(order.value))
 const refundValid = computed(() => {
   const amt = parseFloat(refundAmount.value)
-  return !Number.isNaN(amt) && amt > 0 && amt <= parseFloat(order.value?.total ?? '0')
+  return !Number.isNaN(amt) && amt > 0 && amt <= refundable.value
 })
+/** A sale paid in more than one way: where the amount typed goes back. */
+const refundSplit = computed(() => (order.value && refundValid.value ? refundGoes(order.value, parseFloat(refundAmount.value), (n) => money(String(n)).formatted) : ''))
 function submitRefund() {
-  if (!order.value || !refundValid.value) return
-  store.refundOrder(order.value.id, parseFloat(refundAmount.value).toFixed(2), refundReason.value.trim())
+  if (!order.value || !refundValid.value || !refundReason.value) return
+  const amount = parseFloat(refundAmount.value).toFixed(2)
+  const result = store.refundOrder(order.value.id, amount, refundReason.value)
+  if (!result.ok) {
+    toast.error(result.message)
+    return
+  }
   refundDialog.value = false
-  notify('Refund issued')
+  notify(byHand.value ? `Refund of ${money(amount).formatted} recorded. Send the money to the shopper yourself.` : `Refunded ${money(amount).formatted}`)
 }
 
-const canCancel = computed(() => order.value && !['Cancelled', 'Refunded'].includes(order.value.status))
+/** What has been given back on the order, and what still can be. */
+const refunded = computed(() => (order.value ? amountRefunded(order.value) : 0))
+const refundable = computed(() => (order.value ? leftToRefund(order.value) : 0))
+const canCancel = computed(() => !!order.value && store.cancelStateOf(order.value).allowed)
+const cancelNotes = computed(() => (order.value ? cancelConsequences(order.value, invoice.value || undefined) : []))
 const canRefund = computed(() => {
   const p = payment.value
   if (p) return p.status !== 'disputed' && maropay.can('refund', p.channelId) && isPositive(paymentBreakdown.value?.remainingRefundable ?? { amount: 0, currency: p.amount.currency })
-  return order.value?.paymentStatus === 'Paid'
+  return !!order.value && refundState(order.value).allowed
 })
 
 // ── Info grid (legacy parity) ─────────────────────────────────────
 const infoGrid = computed(() => order.value ? [
   { label: 'Currency', value: order.value.currency },
-  { label: 'Region', value: order.value.region },
   { label: 'Payment Method', value: order.value.paymentMethod },
-  { label: 'Country', value: order.value.country },
   { label: 'Email', value: order.value.customer.email },
   { label: 'Sales Channel', value: order.value.salesChannel },
-  { label: 'Phone', value: order.value.phone },
+  // A register sale says where it was rung up; it has no address or phone.
+  ...(order.value.pos ? [
+    { label: 'Store', value: order.value.pos.locationName ?? retail.locationName(order.value.pos.locationId) },
+    { label: 'Register', value: order.value.pos.registerName ?? retail.registerName(order.value.pos.registerId) },
+    { label: 'Staff', value: retail.staffName(order.value.pos.staffId) },
+  ] : [
+    { label: 'Region', value: order.value.region },
+    { label: 'Country', value: order.value.country },
+    { label: 'Phone', value: order.value.phone },
+  ]),
   // A trade buyer's own purchase order number, when they gave one at checkout.
   ...(order.value.poNumber ? [{ label: 'PO Number', value: order.value.poNumber }] : []),
 ] : [])
@@ -157,14 +188,19 @@ const infoGrid = computed(() => order.value ? [
 const addressDrawer = ref(false)
 const addressKind = ref<'shipping' | 'billing'>('shipping')
 const addressForm = ref<OrderAddress>({ name: '', line1: '', city: '', region: '', postalCode: '', country: '' })
+/** Said once Save has been pressed; each goes as its field is put right. */
+const addressTried = ref(false)
+const addressErrors = computed(() => (addressTried.value ? orderAddressProblems(addressForm.value) : {}))
 function openAddressDrawer(kind: 'shipping' | 'billing') {
   if (!order.value) return
   addressKind.value = kind
   addressForm.value = { ...(kind === 'shipping' ? order.value.shippingAddress : order.value.billingAddress) }
+  addressTried.value = false
   addressDrawer.value = true
 }
 function saveAddress() {
-  if (!order.value) return
+  addressTried.value = true
+  if (!order.value || Object.keys(addressErrors.value).length) return
   store.updateOrderAddress(order.value.id, addressKind.value, { ...addressForm.value })
   addressDrawer.value = false
   notify(`${addressKind.value === 'shipping' ? 'Shipping' : 'Billing'} address updated`)
@@ -185,13 +221,13 @@ const orderSubscriptions = computed(() => (order.value?.lineItems.some((li) => l
 
 function subscriptionFacts(contract: SubscriptionContract): { label: string; value: string }[] {
   const n = order.value ? orderSequence(contract, order.value.id) : null
-  const next = contract.status === 'Active' && contract.nextChargeOn ? dayLabel(contract.nextChargeOn)
+  const next = contract.status === 'Active' && contract.nextChargeOn ? calendarDay(contract.nextChargeOn)
     : contract.status === 'Payment failed' ? 'On hold' : contract.status === 'Paused' ? 'Paused' : 'None'
   const frequency = intervalLabel(contract.plan)
   return [
     { label: 'Plan', value: contract.plan.name },
     { label: 'Frequency', value: frequency.charAt(0).toUpperCase() + frequency.slice(1) },
-    ...(contract.plan.renewsAs ? [{ label: 'Renews as', value: stepLabel(contract.plan.renewsAs) }] : []),
+    ...(contract.plan.renewsAs ? [{ label: 'Renews as', value: sendsText(contract) }] : []),
     ...(n ? [{ label: 'This order', value: `Order ${n}` }] : []),
     { label: 'Next order', value: next },
   ]
@@ -224,13 +260,21 @@ const lineImage = (li: OrderLineItem): string | undefined => imageOf(store.produ
 function money(value: string) {
   return formatMoneyParts(parseFloat(value || '0'), order.value?.currency ?? 'USD')
 }
-const heroMoney = computed(() => money(order.value?.total ?? '0'))
+const heroMoney = computed(() => money(order.value ? String(orderTotal(order.value)) : '0'))
+/** Tax already in a register sale's prices: a line under the total, as on the receipt. */
+const taxIncluded = computed(() => {
+  const totals = order.value?.pos?.totals
+  return totals?.taxMode === 'inclusive' ? taxRows(totals) : []
+})
 
 // ── Fulfillment stepper ───────────────────────────────────────────
 const linkedFulfillment = computed(() => order.value ? store.fulfillments.find(f => f.orderId === order.value!.id) : undefined)
 /** The order reads as its fulfillment does where it has one (Picked, as FF-x is); only the display follows. */
-const shown = computed(() => order.value ? shownFulfillment(order.value, linkedFulfillment.value) : undefined)
-const stageIndex = computed(() => shown.value ? FULFILLMENT_STAGES.indexOf(shown.value.stage) + 1 : 1)
+const shown = computed(() => order.value ? store.shownFulfillmentOf(order.value) : undefined)
+const stageIndex = computed(() => shown.value && order.value ? orderStagePosition(shown.value, order.value.status) : 1)
+/** An order with a fulfillment is packed and shipped there; one without is marked fulfilled here. */
+const canMarkFulfilled = computed(() => !!order.value && !linkedFulfillment.value && store.fulfillStateOf(order.value).allowed)
+const fulfillDialog = ref(false)
 
 // ── Tags ──────────────────────────────────────────────────────────
 const tagSuggestions = ['VIP', 'Wholesale', 'Repeat Customer', 'Gift', 'Rush', 'Local Pickup']
@@ -247,6 +291,13 @@ function addNote() {
   noteText.value = ''
   notify('Note added')
 }
+// Leaving with a note typed and not added asks first; so does going on to another order.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(computed(() => !!noteText.value.trim()), {
+  title: 'Discard this note?',
+  message: 'The internal note you typed has not been added to the order. Leaving now will discard it.',
+  confirmLabel: 'Discard note',
+  beforeUnload: true,
+})
 const timelineNewestFirst = computed(() => order.value ? [...order.value.timeline].reverse() : [])
 
 // Typed glyph for each timeline entry, inferred from its text (store only stores note|event)
@@ -273,10 +324,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       </template>
       <template #tabs>
         <div class="d-flex align-center gap-2 flex-wrap mt-1">
-          <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
+          <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
-          <span class="text-caption text-medium-emphasis">Placed {{ formatDate(order.date) }} · {{ order.salesChannel }}</span>
+          <span class="text-caption text-medium-emphasis">Placed {{ calendarDay(order.date) }} · {{ order.salesChannel }}</span>
         </div>
       </template>
     </MpPageHeader>
@@ -291,7 +342,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             <v-avatar color="primary" size="44" class="font-weight-bold text-white">{{ order.customer.avatar }}</v-avatar>
             <div class="min-width-0">
               <div class="text-subtitle-1 font-weight-bold">{{ order.customer.name }}</div>
-              <a :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a>
+              <a v-if="order.customer.email.includes('@')" :href="`mailto:${order.customer.email}`" class="text-body-2 text-medium-emphasis od-link">{{ order.customer.email }}</a>
             </div>
           </div>
           <v-divider class="mb-5" style="opacity: 0.5" />
@@ -304,7 +355,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         </v-card>
 
         <!-- Addresses -->
-        <div class="od-address-row">
+        <div v-if="!order.pos" class="od-address-row">
           <v-card v-for="kind in (['shipping', 'billing'] as const)" :key="kind" flat border rounded="lg" class="pa-5 flex-grow-1">
             <MpSectionHeader :icon="kind === 'shipping' ? 'truck' : 'receipt'" :title="kind === 'shipping' ? 'Shipping Address' : 'Billing Address'">
               <template #actions>
@@ -327,6 +378,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                 <dt>Country</dt>
                 <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).country }}</dd>
               </div>
+              <!-- The signature choice and delivery instructions the shopper gave at checkout. -->
+              <div v-if="kind === 'shipping' && order.notes">
+                <dt>Notes</dt>
+                <dd class="text-pre-line">{{ order.notes }}</dd>
+              </div>
             </dl>
           </v-card>
         </div>
@@ -347,7 +403,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="li in order.lineItems" :key="li.sku + li.product + (li.plan?.id ?? '')">
+              <tr v-for="(li, i) in order.lineItems" :key="i">
                 <td>
                   <div class="d-flex align-center ga-3">
                     <v-avatar v-if="lineImage(li)" :size="36" rounded="lg" class="border flex-shrink-0">
@@ -363,7 +419,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                       <div class="text-caption text-medium-emphasis">{{ li.sku }}</div>
                       <div v-if="li.plan" class="text-caption d-flex align-center ga-1">
                         <v-icon size="12">repeat</v-icon>
-                        Subscription: {{ li.plan.name }} ({{ deliverySummary(li.plan) }})
+                        Subscription: {{ li.plan.name }} ({{ deliveryText({ qty: li.qty, plan: li.plan }) }})
                       </div>
                     </div>
                   </div>
@@ -372,18 +428,19 @@ function timelineIcon(entry: { kind: string; text: string }): string {
                 <td class="text-right text-medium-emphasis text-no-wrap"><span class="mp-money">{{ money(li.price).symbol }}{{ money(li.price).integer }}<span v-if="money(li.price).cents !== '00'" class="mp-money__cents">.{{ money(li.price).cents }}</span></span></td>
                 <td class="text-center text-medium-emphasis">{{ li.qty }}</td>
                 <td class="text-body-2 text-medium-emphasis">{{ li.coupon ?? '—' }}</td>
-                <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${li.discountPct}%` : '—' }}</td>
+                <td class="text-right text-medium-emphasis">{{ li.discountPct ? `${+li.discountPct.toFixed(1)}%` : '—' }}</td>
                 <td class="text-right font-weight-semibold text-no-wrap"><span class="mp-money">{{ money(lineTotal(li.qty, li.price, li.discountPct)).symbol }}{{ money(lineTotal(li.qty, li.price, li.discountPct)).integer }}<span v-if="money(lineTotal(li.qty, li.price, li.discountPct)).cents !== '00'" class="mp-money__cents">.{{ money(lineTotal(li.qty, li.price, li.discountPct)).cents }}</span></span></td>
               </tr>
             </tbody>
           </v-table>
           <div class="pa-5 pt-4 d-flex flex-column gap-2 od-totals">
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Subtotal</span><span class="mp-money">{{ money(order.subtotal).formatted }}</span></div>
-            <div class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">Shipping</span><span class="mp-money">{{ money(order.shipping).formatted }}</span></div>
+            <div v-for="(row, i) in totalRows(order)" :key="i" class="d-flex justify-space-between text-body-2"><span class="text-medium-emphasis">{{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
             <div class="d-flex justify-space-between align-baseline pt-3 mt-1 od-total-row">
               <span class="text-body-2 text-medium-emphasis">Net payable</span>
-              <span class="od-total-amount mp-money">{{ money(order.total).symbol }}{{ money(order.total).integer }}<span v-if="money(order.total).cents !== '00'" class="mp-money__cents">.{{ money(order.total).cents }}</span></span>
+              <span class="od-total-amount mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></span>
             </div>
+            <div v-for="row in taxIncluded" :key="row.label" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Includes {{ row.label }}</span><span class="mp-money">{{ money(String(row.amount)).formatted }}</span></div>
+            <div v-if="order.pos?.totals.tip" class="d-flex justify-space-between text-body-2 text-medium-emphasis"><span>Tip, paid on top</span><span class="mp-money">{{ money(String(order.pos.totals.tip)).formatted }}</span></div>
           </div>
         </v-card>
 
@@ -397,9 +454,9 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           </MpSectionHeader>
           <TradePaymentDrawer v-model="selectedInvoice" />
           <MpAlert v-if="invoice" tone="info" :title="invoice.number" class="mb-4">
-            {{ invoiceStatus(invoice, invoiceDay(Date.now())) }} · Due {{ invoiceDate(invoice.due) }}
+            {{ invoiceStanding(invoice, invoiceDay(Date.now()), order.paymentStatus === 'Refunded') }}
             <template #actions>
-              <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : 'Record payment' }}</v-btn>
+              <v-btn variant="text" @click="selectedInvoice = invoice">{{ invoice.receipt ? 'View payment' : isUnpaid(invoice) ? 'Record payment' : 'View invoice' }}</v-btn>
             </template>
           </MpAlert>
           <MpAlert v-else-if="payment?.status === 'authorised'" tone="warning" live="off" class="mb-4" :title="payment.authorisationExpiresAt ? `Capture by ${formatDay(payment.authorisationExpiresAt)}` : 'Waiting for capture'">
@@ -426,7 +483,10 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Method</dt>
-              <dd>{{ order.paymentMethod }}</dd>
+              <dd v-if="order.tenders && order.tenders.length > 1">
+                <div v-for="(t, i) in order.tenders" :key="i">{{ TENDER_LABELS[t.type] }} {{ money(String(t.amount + (t.tip ?? 0))).formatted }}</div>
+              </dd>
+              <dd v-else>{{ order.paymentMethod }}</dd>
             </div>
             <div v-if="paymentProviderLabel">
               <dt>Provider</dt>
@@ -434,15 +494,19 @@ function timelineIcon(entry: { kind: string; text: string }): string {
             </div>
             <div>
               <dt>Captured</dt>
-              <dd>{{ formatDate(order.paymentCapturedAt) }}</dd>
+              <dd>{{ calendarDay(order.paymentCapturedAt) }}</dd>
             </div>
             <div>
               <dt>Amount</dt>
-              <dd class="mp-money">{{ money(order.total).symbol }}{{ money(order.total).integer }}<span v-if="money(order.total).cents !== '00'" class="mp-money__cents">.{{ money(order.total).cents }}</span></dd>
+              <dd class="mp-money">{{ heroMoney.symbol }}{{ heroMoney.integer }}<span v-if="heroMoney.cents !== '00'" class="mp-money__cents">.{{ heroMoney.cents }}</span></dd>
             </div>
             <div v-if="paymentBreakdown && isPositive(paymentBreakdown.refunded)">
               <dt>Refunded</dt>
               <dd>{{ formatMoney(paymentBreakdown.refunded) }} · {{ formatMoney(paymentBreakdown.remainingRefundable) }} left to refund</dd>
+            </div>
+            <div v-else-if="refunded">
+              <dt>Refunded</dt>
+              <dd>{{ money(String(refunded)).formatted }} · {{ money(String(refundable)).formatted }} left to refund</dd>
             </div>
           </dl>
         </v-card>
@@ -451,7 +515,8 @@ function timelineIcon(entry: { kind: string; text: string }): string {
         <v-card flat border rounded="lg" class="pa-5">
           <MpSectionHeader icon="package-check" title="Fulfillment">
             <template #actions>
-              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon />
+              <MpStatusChip :status="shown.status" type="fulfillment" size="sm" show-icon class="align-self-center" />
+              <v-btn v-if="canMarkFulfilled" size="small" variant="outlined" class="text-none" @click="fulfillDialog = true">Mark fulfilled</v-btn>
             </template>
           </MpSectionHeader>
           <div class="my-5">
@@ -460,7 +525,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <dl class="mp-label-value">
             <div>
               <dt>Fulfilled from</dt>
-              <dd>{{ order.fulfilledFromLocation }}</dd>
+              <dd>{{ store.pickedFrom(order) }}</dd>
             </div>
             <div v-if="linkedFulfillment">
               <dt>Fulfillment</dt>
@@ -487,7 +552,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
           <div class="d-flex flex-column gap-3">
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">Order</span>
-              <MpStatusChip :status="order.status" type="order" size="sm" variant="flat" />
+              <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" variant="flat" />
             </div>
             <div class="d-flex align-center justify-space-between">
               <span class="text-body-2 text-medium-emphasis">Payment</span>
@@ -554,7 +619,7 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <div class="min-width-0">
                 <div class="od-event__head">
                   <span class="od-event__title">{{ entry.text }}</span>
-                  <span class="od-event__time mp-money">{{ formatDate(entry.date) }}</span>
+                  <span class="od-event__time mp-money">{{ calendarDay(entry.date) }}</span>
                 </div>
                 <div v-if="entry.kind === 'note'" class="od-event__meta">Internal note</div>
               </div>
@@ -568,11 +633,24 @@ function timelineIcon(entry: { kind: string; text: string }): string {
     <MpConfirmDialog
       v-model="cancelDialog"
       title="Cancel this order?"
-      :message="`Cancel ${order.orderNumber} for ${order.customer.name}? The customer will be notified and fulfillment will stop. This cannot be undone.`"
-      confirm-label="Cancel Order"
+      :message="`Cancel ${order.orderNumber} for ${order.customer.name}? Nothing more is sent for it. This cannot be undone.`"
+      :consequences="cancelNotes"
+      confirm-label="Cancel order"
+      cancel-label="Keep order"
       danger
       @confirm="confirmCancel"
     />
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      danger
+      @confirm="noteText = ''; discardAndLeave()"
+    />
+
+    <MarkFulfilledDialog v-model="fulfillDialog" :order="order" />
 
     <!-- ── Cancel a subscription this order belongs to ─────────────── -->
     <MpDialog
@@ -623,26 +701,30 @@ function timelineIcon(entry: { kind: string; text: string }): string {
 
     <!-- ── Refund dialog ────────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="refundDialog" :title="`Refund ${order.orderNumber}`" size="sm">
-      <div class="text-body-2 text-medium-emphasis">Up to ${{ order.total }} captured on {{ order.paymentMethod }}.</div>
+      <MpAlert v-if="byHand" tone="info" live="off" title="Send the money yourself">
+        This order was paid outside the store, so nothing is sent from here. This records the refund on the order.
+      </MpAlert>
+      <div class="text-body-2 text-medium-emphasis">Up to {{ money(String(refundable)).formatted }}{{ byHand ? '' : `, back to ${order.paymentMethod}` }}.<template v-if="refunded">{{ ` ${money(String(refunded)).formatted} has been refunded already.` }}</template><template v-if="order.pos"> Stock stays as it is: to put items back in stock, refund the sale at the register.</template></div>
+      <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
-        <v-text-field v-model="refundAmount" label="Refund amount" prefix="$" type="number" />
-        <v-text-field v-model="refundReason" label="Reason (optional)" />
+        <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />
+        <v-select v-model="refundReason" :items="refundReasons" label="Reason *" placeholder="Choose a reason" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="refundDialog = false">Cancel</v-btn>
-        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid" @click="submitRefund">Issue Refund</v-btn>
+        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid || !refundReason" @click="submitRefund">Issue Refund</v-btn>
       </template>
     </MpDrawerWrapper>
 
     <!-- ── Address drawer ───────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Edit Shipping Address' : 'Edit Billing Address'" size="sm">
       <MpFormGrid :cols="2">
-        <v-text-field v-model="addressForm.name" label="Full name" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.line1" label="Address" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.city" label="City" />
-        <v-text-field v-model="addressForm.region" label="State / Region" />
-        <v-text-field v-model="addressForm.postalCode" label="Postal code" />
-        <v-text-field v-model="addressForm.country" label="Country" />
+        <v-text-field v-model="addressForm.name" label="Full name *" :error-messages="addressErrors.name" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.line1" label="Address *" :error-messages="addressErrors.line1" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.city" label="City *" :error-messages="addressErrors.city" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State / Region *' : 'State / Region'" :error-messages="addressErrors.region" />
+        <v-text-field v-model="addressForm.postalCode" label="Postal code *" :error-messages="addressErrors.postalCode" />
+        <v-text-field v-model="addressForm.country" label="Country *" :error-messages="addressErrors.country" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>

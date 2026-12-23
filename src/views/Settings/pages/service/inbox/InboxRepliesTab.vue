@@ -8,7 +8,8 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpRichTextArea from '@/components/MpRichTextArea.vue'
 import { useToast } from '@/composables/useToast'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
-import { TEMPLATE_TAG_GROUPS, fillTags, verifiedEmails, type Inbox } from '@/service/model'
+import { TEMPLATE_TAG_GROUPS, fillHtmlTags, verifiedEmails, type Inbox } from '@/service/model'
+import { templatesFor } from '@/service/replies'
 
 const props = defineProps<{ inbox: Inbox }>()
 const emit = defineEmits<{ dirty: [dirty: boolean] }>()
@@ -33,8 +34,7 @@ const fromOptions = computed(() =>
   verifiedEmails(settings.emailsFor(props.inbox.id)).map(e => ({ title: `${e.name} <${e.address}>`, value: e.id })),
 )
 const templateOptions = computed(() =>
-  settings.replyTemplates
-    .filter(t => t.kind === 'reply' && (t.inboxId === null || t.inboxId === props.inbox.id))
+  templatesFor(settings.replyTemplates, props.inbox.id)
     .map(t => ({ title: t.name, value: t.id })),
 )
 
@@ -59,10 +59,10 @@ const SAMPLE = {
 const previewAgent = computed(() => settings.agents[0])
 const ackPreview = computed(() => {
   const tpl = draft.ackTemplate ? settings.findTemplate(draft.ackTemplate) : undefined
-  return tpl ? fillTags(tpl.body, SAMPLE) : ''
+  return tpl ? fillHtmlTags(tpl.body, SAMPLE) : ''
 })
 const signaturePreview = computed(() =>
-  fillTags(draft.signature, {
+  fillHtmlTags(draft.signature, {
     AGENT_NAME: previewAgent.value?.name ?? 'Agent name',
     AGENT_JOB_TITLE: previewAgent.value?.jobTitle ?? 'Job title',
   }),
@@ -132,7 +132,7 @@ function save() {
 
     <MpFormSection
       title="Signature"
-      description="Added below every reply sent from this inbox. Agent tags fill in with whoever sends the reply."
+      description="Added below every reply from this inbox, as plain text. Agent tags fill in with whoever sends the reply."
     />
     <MpFormGrid :cols="2">
       <MpRichTextArea

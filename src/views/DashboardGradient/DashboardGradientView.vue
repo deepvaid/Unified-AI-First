@@ -26,6 +26,7 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useToast } from '@/composables/useToast'
+import { CONNECTED_APPS } from '@/navigation/apps'
 import { applyChartPalette, CHART_THEMES, type ChartPalette } from '@/plugins/chartPalette'
 
 const route = useRoute()
@@ -106,7 +107,6 @@ const comparisonOptions: Array<{ title: string; value: DashboardComparisonMode }
   { title: 'No comparison', value: 'none' },
   { title: 'Previous period', value: 'previous_period' },
   { title: 'Previous year', value: 'previous_year' },
-  { title: 'Custom comparison', value: 'custom' },
 ]
 
 const defaultDashboardFilters: DashboardFilterState = {
@@ -204,7 +204,7 @@ const setupTasks = computed<SetupTask[]>(() => {
     title: 'Review connected apps',
     description: 'Check installed apps and sync health.',
     icon: 'puzzle',
-    status: '4 active',
+    status: `${CONNECTED_APPS.length} active`,
     complete: true,
     route: { name: 'AppStore', params: { accountId: accountId.value } },
   },
@@ -415,7 +415,7 @@ function duplicateCurrentDashboard() {
 }
 
 function refreshDashboard() {
-  showDashboardNotice('Dashboard data refreshed for this prototype session.')
+  showDashboardNotice('Dashboard data refreshed.')
 }
 
 function resetCurrentDashboard() {

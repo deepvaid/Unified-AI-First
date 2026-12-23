@@ -22,9 +22,9 @@ import { localDateKey } from '@/maropay/model'
 import { DEMO_STORES, demoStoreFor, type DemoStoreId } from '@/storefront/demoStores'
 import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { currencyName, startSummary, themeFacts } from '@/storefront/demoStores/summary'
-import { FIRST_CREATED_SLOT } from '@/storefront/createdStores'
+import { FIRST_CREATED_SLOT, domainProblem, givenDomain } from '@/storefront/createdStores'
 import { CONNECTOR, MARKETPLACES, marketplaceFor, type MarketplaceId } from '@/marketplace/catalog'
-import { savePendingConnection } from '@/marketplace/pending'
+import { beginConnection } from '@/marketplace/pending'
 
 const route = useRoute()
 const router = useRouter()
@@ -71,7 +71,15 @@ const locationOptions = computed(() =>
 )
 
 const canContinueFromType = computed(() => !!selectedType.value)
-const canCreate = computed(() => !!selectedType.value && name.value.trim().length > 0)
+/** Only a web store has a domain: one typed before another type was chosen is not used. */
+const domainError = computed(() => (selectedType.value === 'web_store' ? domainProblem(domain.value) : null))
+/** The channel is made: its own name is no longer one to avoid. */
+const created = ref(false)
+const nameError = computed(() => {
+  if (!name.value.trim()) return submitted.value ? 'Name is required' : null
+  return !created.value && salesChannels.nameTaken(accountId.value, name.value) ? `You already have a sales channel called ${name.value.trim()}.` : null
+})
+const canCreate = computed(() => !!selectedType.value && name.value.trim().length > 0 && !nameError.value && !domainError.value)
 const canConnect = computed(() => canCreate.value && !!selectedMarketplace.value)
 
 const { step, maxStep, goTo, next: nextStep, prev: prevStep } = useWizardSteps(() => steps.value.length, {
@@ -83,7 +91,9 @@ const isThemeStep = computed(() => hasThemeStep.value && step.value === 3)
 const stepHint = computed(() => {
   if (step.value === 1 && !canContinueFromType.value) return 'Choose a channel type to continue'
   if (step.value === 2 && isMarketplace.value && !selectedMarketplace.value) return 'Choose a marketplace to continue'
-  if (step.value === 2 && !canCreate.value) return 'Name the channel to continue'
+  if (step.value === 2 && !name.value.trim()) return 'Name the channel to continue'
+  if (step.value === 2 && nameError.value) return 'Give the channel another name to continue'
+  if (step.value === 2 && domainError.value) return 'Check the storefront domain to continue'
   return undefined
 })
 
@@ -117,18 +127,19 @@ const typeOptions: Array<{
   },
 ]
 
-/** The names this page fills in itself: replaced when the type or marketplace changes, unlike one the merchant typed. */
-const DEFAULT_NAMES = new Set<string>(['New Web Store', 'New Offline Store', ...MARKETPLACES.map((marketplace) => marketplace.label)])
+/** The name this page filled in: replaced when the type or marketplace changes, unlike one the merchant typed. */
+let filledName = ''
+/** Fills the name in unless the merchant typed one: `base`, numbered when a channel has it already. */
+function fillName(base: string) {
+  if (name.value.trim() && name.value !== filledName) return
+  filledName = base
+  for (let n = 2; base && salesChannels.nameTaken(accountId.value, filledName); n++) filledName = `${base} ${n}`
+  name.value = filledName
+}
 
 function selectType(type: SalesChannelType) {
   selectedType.value = type
-  if (type === 'marketplace') {
-    if (DEFAULT_NAMES.has(name.value.trim())) name.value = ''
-    return
-  }
-  if (!name.value.trim() || DEFAULT_NAMES.has(name.value.trim())) {
-    name.value = type === 'web_store' ? 'New Web Store' : 'New Offline Store'
-  }
+  fillName(type === 'marketplace' ? '' : type === 'web_store' ? 'New Web Store' : 'New Offline Store')
 }
 
 // ── Marketplace ───────────────────────────────────────────────────────────────
@@ -144,14 +155,14 @@ const crescoEnabled = computed(() => connectedMarketplaces.value.size > 0)
 
 function selectMarketplace(id: MarketplaceId) {
   selectedMarketplace.value = id
-  if (!name.value.trim() || DEFAULT_NAMES.has(name.value.trim())) name.value = marketplaceFor(id)!.label
+  fillName(marketplaceFor(id)!.label)
 }
 
 /** Hands over to Cresco, where the merchant signs in to the marketplace and maps the catalogue. */
 function continueToCresco() {
   submitted.value = true
   if (!canConnect.value || !selectedMarketplace.value) return
-  savePendingConnection({
+  beginConnection({
     accountId: accountId.value,
     marketplaceId: selectedMarketplace.value,
     name: name.value.trim(),
@@ -205,6 +216,7 @@ function createChannel() {
   submitted.value = true
   if (!canCreate.value || !selectedType.value || selectedType.value === 'marketplace') return
 
+  created.value = true
   const channel = demoStores.create(accountId.value, {
     name: name.value,
     type: selectedType.value,
@@ -230,6 +242,7 @@ const reviewRows = computed(() => {
   return [
     { label: 'Channel type', value: type ? CHANNEL_TYPE_LABELS[type] : 'Not selected' },
     { label: 'Name', value: name.value || 'Not provided' },
+    ...(type === 'web_store' ? [{ label: 'Domain', value: domain.value.trim() || givenDomain(salesChannels.newChannelId(name.value)) }] : []),
     {
       label: 'Connected clouds',
       value: type === 'web_store'
@@ -298,7 +311,7 @@ const reviewRows = computed(() => {
           v-model="name"
           label="Name *"
           placeholder="Amazon"
-          :error-messages="submitted && !name.trim() ? ['Name is required'] : []"
+          :error-messages="nameError ? [nameError] : []"
         />
         <v-text-field v-model="description" label="Description" placeholder="Scooters and gear on Walmart" />
         <MpFormField
@@ -336,14 +349,15 @@ const reviewRows = computed(() => {
         <v-text-field
           v-model="name"
           label="Sales channel name"
-          :error="submitted && !name.trim()"
-          :error-messages="submitted && !name.trim() ? ['Name is required'] : []"
+          :error-messages="nameError ? [nameError] : []"
         />
         <v-text-field
           v-if="selectedType === 'web_store'"
           v-model="domain"
           label="Storefront domain"
           placeholder="new-store.maropost.store"
+          :rules="[(v: string) => domainProblem(v ?? '') ?? true]"
+          validate-on="invalid-input"
         />
         <v-textarea
           v-model="description"

@@ -2,7 +2,9 @@ import { computed } from 'vue'
 import type { TradeBuyer } from '@/b2b/accounts'
 import { localMinuteKey, tradeDiscountFor } from '@/b2b/pricing'
 import { pricesShownTo } from '@/b2b/settings'
+import type { ProductRow } from '@/storefront/productPage'
 import type { SubscriptionPlan } from '@/subscriptions/plans'
+import { keptTerms } from '@/subscriptions/settings'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
@@ -10,7 +12,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import type { StorefrontTrade } from './storefrontContext'
 
-// Trade accounts as a store's shopper pages read them. The rules are in src/b2b/;
+// Business accounts as a store's shopper pages read them. The rules are in src/b2b/;
 // each store's settings and applications are kept by useTradeAccounts, and its price
 // lists by useProductExtras, both in this browser, so a change made in the admin's
 // tab reaches an open storefront. Who is a trade buyer is decided here, from the
@@ -42,6 +44,12 @@ export function plansOfferedTo(channelId: string, productId: number): Subscripti
   return tradeBuyerOn(channelId) ? [] : useSubscriptionsStore().offeredFor(channelId, productId)
 }
 
+/** A product's rows, "How subscriptions work" offering no skip or pause the store's self-service settings switched off. */
+export function rowsAsOffered(channelId: string, productId: number, rows: ProductRow[]): ProductRow[] {
+  const can = useSubscriptionsStore().selfServiceFor(channelId)
+  return rows.map((row) => (row.plans ? { ...row, paragraphs: keptTerms(row.paragraphs, plansOfferedTo(channelId, productId), can) } : row))
+}
+
 /**
  * Whether whoever is signed in on this tab sees the store's prices and can order
  * (pricesShownTo): everyone can, unless the store shows them to approved trade buyers
@@ -52,7 +60,7 @@ export function pricesShownOn(channelId: string): boolean {
   return pricesShownTo(useTradeAccountsStore().settingsFor(channelId), !!tradeBuyerOn(channelId))
 }
 
-/** A store's trade accounts for its pages: what StorefrontLayout provides as `trade`. */
+/** A store's business accounts for its pages: what StorefrontLayout provides as `trade`. */
 export function storefrontTrade(channelId: () => string): StorefrontTrade {
   const settings = computed(() => useTradeAccountsStore().settingsFor(channelId()))
   const buyer = computed(() => tradeBuyerOn(channelId()))

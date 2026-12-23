@@ -11,6 +11,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingRows } from '@/utils/matchingCount'
 
 const toast = useToast()
 const search = ref('')
@@ -68,13 +69,16 @@ const filteredLogs = computed(() =>
   ),
 )
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredLogs.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('log-inspector', filteredLogs.value, [
+  downloadCsv('log-inspector', shownRows.value, [
     { title: 'Timestamp', value: 'time' },
     { title: 'Level', value: (l) => l.level ?? '' },
     { title: 'Message', value: 'message' },
   ])
-  toast.success(`Exported ${filteredLogs.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -97,7 +101,7 @@ function exportCsv() {
         v-model:search="search"
         title="System Logs"
         :active-filters="activeFilterEntries"
-        :total-count="filteredLogs.length"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

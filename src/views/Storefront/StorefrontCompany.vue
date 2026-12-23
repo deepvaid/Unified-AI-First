@@ -115,5 +115,10 @@ function remove() {
   max-width: var(--mp-layout-contentMaxWidth);
   overflow-wrap: anywhere;
 }
-.sf-company a { color: inherit; }
+.sf-company a {
+  color: inherit;
+  text-decoration: underline;
+}
+/* Over a page of left-aligned lists. */
+.sf-company .sf-page-title { text-align: start; }
 </style>

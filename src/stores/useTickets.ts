@@ -1,19 +1,21 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { TicketFolder } from '@/service/model'
-import { moveView as moveSavedView } from '@/service/ticketFilters'
+import type { TicketChannel, TicketFolder, TicketPriority, TicketStatus } from '@/service/model'
+import { hasDraftContent, type ComposerMode, type TicketDraft } from '@/service/drafts'
+import { changedTickets, draftsKey, readDesk, readDrafts, serviceKey, withKeptTickets, writeDrafts, writeService } from '@/service/storage'
+import { nextInTurn } from '@/service/replies'
+import { emptyTicketFilters, moveView as moveSavedView, viewsWithout } from '@/service/ticketFilters'
+import { browserStorage } from '@/stores/demoKeep'
+import { keepPerAccount } from '@/stores/serviceKeep'
+import { useServiceSettingsStore } from '@/stores/useServiceSettings'
 import { daysToNow, shiftDays } from '@/utils/sampleDates'
 
 // ── Vocabulary (mirrors the production service desk) ─────────────────────────
 // Inboxes, ticket types, tags and agents are configured in Settings › Service
 // (useServiceSettings); tickets reference inboxes by id and the rest by name.
-export type TicketStatus = 'New' | 'Open' | 'Pending' | 'On Hold' | 'Closed'
-export type TicketPriority = 'Low' | 'Medium' | 'High'
-export type TicketChannel = 'Email' | 'Webstore' | 'Inbound Call' | 'Walk In'
-
-export const TICKET_STATUSES: TicketStatus[] = ['New', 'Open', 'Pending', 'On Hold', 'Closed']
-export const TICKET_PRIORITIES: TicketPriority[] = ['Low', 'Medium', 'High']
-export const TICKET_CHANNELS: TicketChannel[] = ['Email', 'Webstore', 'Inbound Call', 'Walk In']
+export { TICKET_CHANNELS, TICKET_PRIORITIES, TICKET_STATUSES } from '@/service/model'
+export type { TicketChannel, TicketPriority, TicketStatus } from '@/service/model'
+export { emptyTicketFilters } from '@/service/ticketFilters'
 export const TICKET_GROUPS = ['General']
 
 export interface TicketMessage {
@@ -23,6 +25,10 @@ export interface TicketMessage {
   /** Verb phrase after the author name: "reported via Email", "replied", … */
   action: string
   to?: string
+  cc?: string
+  bcc?: string
+  /** File names. */
+  attachments?: string[]
   time: string
   body: string
   /** Internal notes only: when the author last changed the text. */
@@ -83,21 +89,6 @@ export interface TicketFilters {
   readStatus: '' | 'Read' | 'Unread'
 }
 
-export const emptyTicketFilters = (): TicketFilters => ({
-  status: [],
-  priority: [],
-  channel: [],
-  type: [],
-  group: [],
-  agent: '',
-  contact: '',
-  tags: [],
-  createdWithin: '',
-  createdFrom: '',
-  createdTo: '',
-  readStatus: '',
-})
-
 /** A custom view is a named, saved filter set (created via "Save as View"), kept under one inbox. */
 export interface SavedTicketView {
   name: string
@@ -110,6 +101,7 @@ export interface NewTicketPayload {
   inboxId: string
   customer: string
   customerEmail: string
+  customerPhone?: string
   type: string
   channel: TicketChannel | ''
   status: TicketStatus
@@ -118,13 +110,15 @@ export interface NewTicketPayload {
   tags: string[]
   subject: string
   description: string
+  attachments?: string[]
 }
 
 const AUTO_REPLY = (name: string, subject: string) =>
   `Hi ${name},\n\nThank you for getting in touch with us. We have received your request titled '${subject}' and our team will promptly investigate it. You can expect to hear back from us soon.\n\nBest regards,\nSupport Team`
 
-let messageSeq = 1000
-let activitySeq = 5000
+/** Message and activity ids are the ticket's own band (1524001, 1524002…), so they stay one of a kind after a refresh. */
+const nextRowId = (ticketId: number, rows: readonly { id: number }[]): number =>
+  Math.max(ticketId * 1000, ...rows.map(row => row.id)) + 1
 
 interface TicketSeed {
   id: number
@@ -148,16 +142,28 @@ interface TicketSeed {
 }
 
 // The seeds carry fixed dates: the newest inbox ticket was three months old, so Service showed no new
-// tickets and "oldest 211d". Each set moves by whole days so its newest ticket is from the last day;
-// the time of day and the gaps between tickets stay. (Spam was seeded later than the inbox.)
-const INBOX_SHIFT = daysToNow('2026-08-31T08:25:00Z')
-const SPAM_SHIFT = daysToNow('2026-10-30T09:40:00Z')
+// tickets and "oldest 211d". Each set moves by whole days so the newest thing in it, reply or ticket, is
+// from the last day; the time of day and the gaps between tickets stay. (Spam was seeded later than the inbox.)
+function movedToNow(tickets: Ticket[]): Ticket[] {
+  const move = (set: Ticket[]) => {
+    const days = daysToNow(set.reduce((newest, t) => (t.updatedAt > newest ? t.updatedAt : newest), ''))
+    const moved = (iso: string) => shiftDays(iso, days).toISOString()
+    set.forEach(t => {
+      t.createdAt = moved(t.createdAt)
+      t.updatedAt = moved(t.updatedAt)
+      ;[...t.thread, ...t.activities].forEach(row => { row.time = moved(row.time) })
+    })
+  }
+  move(tickets.filter(t => t.folder !== 'spam'))
+  move(tickets.filter(t => t.folder === 'spam'))
+  return tickets
+}
 
 function seedTicket(seed: TicketSeed): Ticket {
-  const created = shiftDays(seed.createdAt, seed.folder === 'spam' ? SPAM_SHIFT : INBOX_SHIFT)
+  const created = new Date(seed.createdAt)
   const thread: TicketMessage[] = [
     {
-      id: messageSeq++,
+      id: nextRowId(seed.id, []),
       author: seed.customer,
       role: 'customer',
       action: `reported via ${seed.channel}`,
@@ -169,7 +175,7 @@ function seedTicket(seed: TicketSeed): Ticket {
   // Spam never gets the acknowledgement — replying would confirm the address to the sender.
   if (seed.folder !== 'spam') {
     thread.push({
-      id: messageSeq++,
+      id: nextRowId(seed.id, thread),
       author: 'Automated Bot',
       role: 'bot',
       action: 'replied',
@@ -179,13 +185,13 @@ function seedTicket(seed: TicketSeed): Ticket {
     })
   }
   const activities: TicketActivity[] = [
-    { id: activitySeq++, actor: 'System', time: new Date(created.getTime() + 61_000).toISOString(), text: 'Status updated to Open' },
+    { id: nextRowId(seed.id, []), actor: 'System', time: new Date(created.getTime() + 61_000).toISOString(), text: 'Status updated to Open' },
   ]
   let last = created.getTime() + 61_000
   for (const [i, reply] of (seed.replies ?? []).entries()) {
     last += (i + 1) * 3_600_000
     thread.push({
-      id: messageSeq++,
+      id: nextRowId(seed.id, thread),
       author: reply.author,
       role: reply.note ? 'note' : 'agent',
       action: reply.note ? 'left an internal note' : 'replied',
@@ -221,7 +227,10 @@ function seedTicket(seed: TicketSeed): Ticket {
 }
 
 export const useTicketsStore = defineStore('tickets', () => {
-  const tickets = ref<Ticket[]>([
+  /** The agent at the keyboard: who a change is by unless someone else is named. */
+  const me = () => useServiceSettingsStore().currentAgent.name
+
+  const sampleTickets = (): Ticket[] => movedToNow([
     // System-detected spam (agents can't mark spam; they can only rescue with Not spam).
     seedTicket({
       id: 1526, subject: 'SECURITY ALERT: Your account has been SUSPENDED', customer: 'Fraud Prevention Desk', email: 'alerts@secure-verify-account.co',
@@ -242,11 +251,11 @@ export const useTicketsStore = defineStore('tickets', () => {
     seedTicket({
       id: 1523, subject: 'Where is my refund?', customer: 'Rohan Bhatia', email: 'rohan.bhatia@example.com',
       status: 'Open', priority: 'Medium', channel: 'Email', type: 'Payment', assignee: 'Chris Parker', tags: ['Refund'],
-      linkedOrderId: 19, // already refunded
-      createdAt: '2026-08-31T07:02:00Z', body: 'I returned my order ten days ago and still have no refund on my card.',
+      linkedOrderId: 19, // refunded two weeks ago, before it was shipped
+      createdAt: '2026-08-31T07:02:00Z', body: 'You refunded my order before it shipped, but I still don’t see the money on my card.',
       replies: [
-        { author: 'Chris Parker', body: 'Hi Rohan — your refund was issued today and should appear within 3–5 business days.' },
-        { author: 'Deepak Vaidya', body: 'Refund approved by finance yesterday. Waiting on the bank, 5–7 days.', note: true, pinned: true },
+        { author: 'Chris Parker', body: 'Hi Rohan — your order was refunded in full to the card you paid with. I’m asking our payment provider where the money is now.' },
+        { author: 'Deepak Vaidya', body: 'Finance confirms the full refund went out. Waiting on the bank, 5–7 days.', note: true, pinned: true },
       ],
     }),
     seedTicket({
@@ -320,15 +329,52 @@ export const useTicketsStore = defineStore('tickets', () => {
     }),
   ])
 
+  const samples = sampleTickets()
+  const tickets = ref<Ticket[]>([])
+
   const activeTicketId = ref(0)
 
   // Saved views created from the filter drawer ("Save as View").
-  const customViews = ref<SavedTicketView[]>([
+  const sampleViews = (): SavedTicketView[] => [
     { name: 'High Value Orders', inboxId: 'all', filters: { ...emptyTicketFilters(), tags: ['VIP'] } },
     { name: 'Walk-in Follow-ups', inboxId: 'all', filters: { ...emptyTicketFilters(), channel: ['Walk In'] } },
     { name: 'Payment Escalations', inboxId: 'all', filters: { ...emptyTicketFilters(), type: ['Payment'], priority: ['High', 'Medium'] } },
     { name: 'From the webstore', inboxId: 'orders', filters: { ...emptyTicketFilters(), channel: ['Webstore'] } },
-  ])
+  ]
+  const customViews = ref<SavedTicketView[]>([])
+
+  /** The reply, forward or note open on a ticket, by ticket id. One with nothing in it is dropped when its ticket is left. */
+  const drafts = ref<Record<number, TicketDraft>>({})
+  function dropEmptyDraft(id: number) {
+    const draft = drafts.value[id]
+    if (draft && !hasDraftContent(draft, find(id)?.customerEmail ?? '')) delete drafts.value[id]
+  }
+
+  // ── Kept in the browser, per account (src/service/storage.ts) ──────────────
+  const desk = keepPerAccount({
+    key: serviceKey,
+    state: () => [tickets.value, customViews.value],
+    load: accountId => {
+      const kept = readDesk(browserStorage(), accountId)
+      tickets.value = withKeptTickets(structuredClone(samples), kept.tickets)
+      customViews.value = kept.views ?? sampleViews()
+    },
+    save: accountId => writeService(browserStorage(), accountId, {
+      desk: { tickets: changedTickets(tickets.value, samples), views: customViews.value },
+    }),
+  })
+  const draftsWithContent = () => Object.fromEntries(Object.entries(drafts.value)
+    .filter(([id, draft]) => hasDraftContent(draft, find(Number(id))?.customerEmail ?? '')))
+  const keptDrafts = keepPerAccount({
+    key: draftsKey,
+    state: draftsWithContent,
+    load: accountId => { drafts.value = readDrafts(browserStorage(), accountId) },
+    save: accountId => writeDrafts(browserStorage(), accountId, draftsWithContent()),
+  })
+  function reload() {
+    desk.reload()
+    keptDrafts.reload()
+  }
 
   /** The working set: everything not in Spam or Trash. Lists, counts and widgets read this. */
   const visibleTickets = computed(() => tickets.value.filter(t => t.folder === 'inbox'))
@@ -348,7 +394,7 @@ export const useTicketsStore = defineStore('tickets', () => {
   }
 
   function pushActivity(ticket: Ticket, actor: string, text: string) {
-    ticket.activities.push({ id: activitySeq++, actor, time: new Date().toISOString(), text })
+    ticket.activities.push({ id: nextRowId(ticket.id, ticket.activities), actor, time: new Date().toISOString(), text })
   }
 
   function markRead(id: number) {
@@ -364,30 +410,36 @@ export const useTicketsStore = defineStore('tickets', () => {
   }
 
   /** Inline property edits (status / priority / type / assignee / subject / tags…). */
-  function updateTicket(id: number, patch: Partial<Ticket>, actor = 'Deepak Vaidya') {
+  function updateTicket(id: number, patch: Partial<Ticket>, actor = me()) {
     const t = find(id)
     if (!t) return
     if (patch.status && patch.status !== t.status) pushActivity(t, actor, `Status updated to ${patch.status}`)
     if (patch.priority && patch.priority !== t.priority) pushActivity(t, actor, `Priority updated to ${patch.priority}`)
-    if (patch.type && patch.type !== t.type) pushActivity(t, actor, `Type updated to ${patch.type}`)
-    if (patch.assignee && patch.assignee !== t.assignee) pushActivity(t, actor, `Assigned to ${patch.assignee}`)
+    if (patch.type !== undefined && patch.type !== t.type) pushActivity(t, actor, patch.type ? `Type updated to ${patch.type}` : `Type ${t.type} removed`)
+    if (patch.assignee !== undefined && patch.assignee !== t.assignee) {
+      pushActivity(t, actor, patch.assignee ? `Assigned to ${patch.assignee}` : `Unassigned from ${t.assignee}`)
+    }
     Object.assign(t, patch)
     touch(t)
   }
 
   function sendMessage(
     id: number,
-    message: { mode: 'Reply' | 'Forward' | 'Note'; to: string; body: string; setStatus?: TicketStatus },
-    author = 'Deepak Vaidya',
+    message: { mode: ComposerMode; to: string; cc?: string; bcc?: string; body: string; attachments?: string[]; setStatus?: TicketStatus },
+    author = me(),
   ) {
     const t = find(id)
     if (!t) return
+    const sentOut = message.mode !== 'Note'
     t.thread.push({
-      id: messageSeq++,
+      id: nextRowId(t.id, t.thread),
       author,
       role: message.mode === 'Note' ? 'note' : 'agent',
       action: message.mode === 'Note' ? 'left an internal note' : message.mode === 'Forward' ? 'forwarded' : 'replied',
-      to: message.mode === 'Note' ? undefined : message.to,
+      to: sentOut ? message.to : undefined,
+      cc: (sentOut && message.cc) || undefined,
+      bcc: (sentOut && message.bcc) || undefined,
+      attachments: message.attachments?.length ? [...message.attachments] : undefined,
       time: new Date().toISOString(),
       body: message.body,
     })
@@ -410,7 +462,7 @@ export const useTicketsStore = defineStore('tickets', () => {
   }
 
   /** Notes carry handover context, so deleting one leaves a trail. */
-  function deleteNote(ticketId: number, messageId: number, actor = 'Deepak Vaidya') {
+  function deleteNote(ticketId: number, messageId: number, actor = me()) {
     const t = find(ticketId)
     if (!t || !findNote(ticketId, messageId)) return
     t.thread = t.thread.filter(m => m.id !== messageId)
@@ -422,11 +474,11 @@ export const useTicketsStore = defineStore('tickets', () => {
     if (note) note.pinned = pinned
   }
 
-  function assignMany(ids: number[], agent: string, actor = 'Deepak Vaidya') {
+  function assignMany(ids: number[], agent: string, actor = me()) {
     ids.forEach(id => updateTicket(id, { assignee: agent }, actor))
   }
 
-  function closeMany(ids: number[], actor = 'Deepak Vaidya') {
+  function closeMany(ids: number[], actor = me()) {
     ids.forEach(id => updateTicket(id, { status: 'Closed' }, actor))
   }
 
@@ -441,37 +493,41 @@ export const useTicketsStore = defineStore('tickets', () => {
   }
 
   /** Soft delete — tickets land in the Trash view and can be restored. */
-  function trashMany(ids: number[], actor = 'Deepak Vaidya') {
+  function trashMany(ids: number[], actor = me()) {
     moveToFolder(ids, 'trash', 'Moved to trash', actor)
   }
 
-  function restoreMany(ids: number[], actor = 'Deepak Vaidya') {
+  function restoreMany(ids: number[], actor = me()) {
     moveToFolder(ids, 'inbox', 'Restored from trash', actor)
   }
 
   /** Agents can mark spam (6 Nov proposal; the call had spam as system-only). */
-  function markSpam(ids: number[], actor = 'Deepak Vaidya') {
+  function markSpam(ids: number[], actor = me()) {
     moveToFolder(ids, 'spam', 'Marked as spam', actor)
   }
 
-  function markNotSpam(ids: number[], actor = 'Deepak Vaidya') {
+  function markNotSpam(ids: number[], actor = me()) {
     moveToFolder(ids, 'inbox', 'Marked as not spam', actor)
   }
 
   // ── Kept in step with Settings › Service ───────────────────────────────────
-  /** A deleted inbox hands its tickets — and the views saved under it — to another one. */
+  /** A deleted inbox hands its tickets to another one. Its saved views go: there they would show that inbox's tickets too. */
   function moveInbox(fromId: string, toId: string) {
     tickets.value.forEach(t => { if (t.inboxId === fromId) t.inboxId = toId })
-    customViews.value.forEach(v => { if (v.inboxId === fromId) v.inboxId = toId })
+    customViews.value = customViews.value.filter(v => v.inboxId !== fromId)
   }
 
-  /** Types, tags and agents are referenced by name: a rename follows into tickets and saved views. */
+  /** Types, tags and agents are referenced by name: a rename follows into tickets (an agent's messages too) and saved views. */
   function renameValue(kind: 'type' | 'tag' | 'agent', from: string, to: string) {
     const swap = (list: string[]) => list.map(v => (v === from ? to : v))
     tickets.value.forEach(t => {
       if (kind === 'type' && t.type === from) t.type = to
       if (kind === 'tag') t.tags = swap(t.tags)
-      if (kind === 'agent' && t.assignee === from) t.assignee = to
+      if (kind === 'agent') {
+        if (t.assignee === from) t.assignee = to
+        t.thread.forEach(m => { if ((m.role === 'agent' || m.role === 'note') && m.author === from) m.author = to })
+        t.activities.forEach(a => { if (a.actor === from) a.actor = to })
+      }
     })
     customViews.value.forEach(({ filters }) => {
       if (kind === 'type') filters.type = swap(filters.type)
@@ -480,22 +536,19 @@ export const useTicketsStore = defineStore('tickets', () => {
     })
   }
 
-  /** A deleted type or tag leaves no dangling reference behind. */
+  /** A deleted type or tag leaves no dangling reference behind, and no saved view that looked for it alone. */
   function removeValue(kind: 'type' | 'tag', name: string) {
     const drop = (list: string[]) => list.filter(v => v !== name)
     tickets.value.forEach(t => {
       if (kind === 'type' && t.type === name) t.type = ''
       if (kind === 'tag') t.tags = drop(t.tags)
     })
-    customViews.value.forEach(({ filters }) => {
-      if (kind === 'type') filters.type = drop(filters.type)
-      if (kind === 'tag') filters.tags = drop(filters.tags)
-    })
+    customViews.value = viewsWithout(customViews.value, kind, name)
   }
 
   // ── Orders (the data lives in useCommerce; the ticket keeps a reference) ────
   /** Marks which order the ticket is about; `null` unlinks. `orderNumber` labels the activity. */
-  function linkOrder(id: number, order: { id: number; orderNumber: string } | null, actor = 'Deepak Vaidya') {
+  function linkOrder(id: number, order: { id: number; orderNumber: string } | null, actor = me()) {
     const t = find(id)
     if (!t) return
     const previous = t.linkedOrderId
@@ -505,7 +558,7 @@ export const useTicketsStore = defineStore('tickets', () => {
   }
 
   /** Something done to the customer's order from this ticket (cancel, refund) leaves a trail here too. */
-  function logActivity(id: number, text: string, actor = 'Deepak Vaidya') {
+  function logActivity(id: number, text: string, actor = me()) {
     const t = find(id)
     if (!t) return
     pushActivity(t, actor, text)
@@ -543,7 +596,12 @@ export const useTicketsStore = defineStore('tickets', () => {
     customViews.value = customViews.value.filter(v => !(v.name === name && v.inboxId === inboxId))
   }
 
+  /** Without an agent, a ticket in a round-robin inbox goes to the next one in turn. */
   function createTicket(payload: NewTicketPayload): number {
+    const settings = useServiceSettingsStore()
+    const inTurn = !payload.assignee && settings.findInbox(payload.inboxId)?.assignment === 'round-robin'
+      ? nextInTurn(settings.agentNames, visibleTickets.value.filter(t => t.inboxId === payload.inboxId))
+      : ''
     const id = Math.max(1500, ...tickets.value.map(t => t.id)) + 1
     const now = new Date().toISOString()
     const ticket: Ticket = {
@@ -552,12 +610,12 @@ export const useTicketsStore = defineStore('tickets', () => {
       subject: payload.subject,
       customer: payload.customer,
       customerEmail: payload.customerEmail,
-      customerPhone: '',
+      customerPhone: payload.customerPhone ?? '',
       status: payload.status,
       priority: payload.priority,
       channel: payload.channel,
       type: payload.type,
-      assignee: payload.assignee,
+      assignee: payload.assignee || inTurn,
       group: 'General',
       inboxId: payload.inboxId,
       tags: payload.tags,
@@ -566,17 +624,19 @@ export const useTicketsStore = defineStore('tickets', () => {
       createdAt: now,
       updatedAt: now,
       thread: [{
-        id: messageSeq++,
+        id: nextRowId(id, []),
         author: payload.customer,
         role: 'customer',
         action: payload.channel ? `reported via ${payload.channel}` : 'reported',
-        to: 'support@maropost.com',
+        to: settings.emailsFor(payload.inboxId).find(e => e.isDefault)?.address,
         time: now,
         body: payload.description,
+        attachments: payload.attachments?.length ? [...payload.attachments] : undefined,
       }],
-      activities: [{ id: activitySeq++, actor: 'Deepak Vaidya', time: now, text: 'Ticket created' }],
+      activities: [{ id: nextRowId(id, []), actor: me(), time: now, text: 'Ticket created' }],
       linkedOrderId: null,
     }
+    if (inTurn) pushActivity(ticket, 'System', `Assigned to ${inTurn} by round robin`)
     tickets.value.unshift(ticket)
     return id
   }
@@ -588,6 +648,9 @@ export const useTicketsStore = defineStore('tickets', () => {
     spamTickets,
     activeTicketId,
     customViews,
+    drafts,
+    dropEmptyDraft,
+    reload,
     find,
     setActive,
     markRead,

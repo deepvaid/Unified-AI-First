@@ -23,7 +23,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { markFor, methodCaption } from '@/maropay/methodMarks'
 import { formatMoney, isPositive, sum } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, localDateKey } from '@/maropay/model'
+import { PAYMENT_STATUS_LABELS, localDateKey, refundMessage, takenBy } from '@/maropay/model'
 import type { MaropayProvider, Payment } from '@/maropay/model'
 import { formatDay, paymentBreakdown } from '@/maropay/readiness'
 import { TRANSACTION_CSV_HEADERS, TRANSACTION_TABS, inTab, transactionCsvRow } from '@/maropay/transactions'
@@ -87,7 +87,7 @@ const rows = computed<Row[]>(() => maropay.payments.map((p) => {
     methodId: p.methodId,
     method: p.methodLabel,
     provider: p.provider,
-    providerLabel: PROVIDER_LABELS[p.provider],
+    providerLabel: takenBy(p),
     legacy: p.legacy === true,
     amount: p.amount,
     amountSort: p.amount.amount,
@@ -109,13 +109,13 @@ const storeFilter = ref<string[]>([])
 const storeOptions = computed(() => [...new Map(rows.value.map((r) => [r.storeId, r.store])).entries()].map(([value, label]) => ({ value, label })))
 const storeQuickFilter = computed(() => ({ key: 'store', label: 'Store', icon: 'store', options: storeOptions.value }))
 
-const filters = ref({ provider: null as MaropayProvider | null, method: null as string | null })
+const filters = ref({ provider: null as string | null, method: null as string | null })
 /** Set by a payout's "Payments" line: only the payments that went out in that payout. */
 const payoutFilter = ref<string | null>(typeof route.query.payout === 'string' ? route.query.payout : null)
 const payoutPaymentIds = computed(() => (payoutFilter.value
   ? new Set(maropay.movementsForPayout(payoutFilter.value).map((m) => m.paymentId).filter((id): id is string => id !== null))
   : null))
-const providerItems = computed(() => [...new Set(rows.value.map((r) => r.provider))].map((value) => ({ value, title: PROVIDER_LABELS[value] })))
+const providerItems = computed(() => [...new Set(rows.value.map((r) => r.providerLabel))])
 const methodItems = computed(() => [...new Set(rows.value.map((r) => r.methodId))].map((value) => ({
   value,
   title: maropay.methods.find((m) => m.id === value)?.label ?? rows.value.find((r) => r.methodId === value)?.method ?? value,
@@ -124,7 +124,7 @@ const methodItems = computed(() => [...new Set(rows.value.map((r) => r.methodId)
 const activeFilterEntries = computed(() => {
   const entries: Array<{ key: string; label: string }> = []
   if (storeFilter.value.length) entries.push({ key: 'store', label: `Store: ${storeFilter.value.map((id) => maropay.channelName(id)).join(', ')}` })
-  if (filters.value.provider) entries.push({ key: 'provider', label: `Provider: ${PROVIDER_LABELS[filters.value.provider]}` })
+  if (filters.value.provider) entries.push({ key: 'provider', label: `Provider: ${filters.value.provider}` })
   if (filters.value.method) entries.push({ key: 'method', label: `Method: ${methodItems.value.find((m) => m.value === filters.value.method)?.title ?? filters.value.method}` })
   if (payoutFilter.value) entries.push({ key: 'payout', label: `Payout: ${payoutFilter.value}` })
   return entries
@@ -152,7 +152,7 @@ const scoped = computed(() => {
   const query = search.value.trim().toLowerCase()
   return rows.value.filter((r) => {
     if (storeFilter.value.length && !storeFilter.value.includes(r.storeId)) return false
-    if (filters.value.provider && r.provider !== filters.value.provider) return false
+    if (filters.value.provider && r.providerLabel !== filters.value.provider) return false
     if (filters.value.method && r.methodId !== filters.value.method) return false
     if (payoutPaymentIds.value && !payoutPaymentIds.value.has(r.id)) return false
     if (!query) return true
@@ -217,10 +217,7 @@ function openRefund(row: Row): void {
 }
 
 function onRefunded({ refund }: RefundResult): void {
-  const via = refund.provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[refund.provider]}`
-  toast.success(refund.status === 'pending'
-    ? `Refund of ${formatMoney(refund.amount)} started${via}. It can take a few days to complete.`
-    : `Refunded ${formatMoney(refund.amount)}${via}.`)
+  toast.success(refundMessage(refund))
 }
 
 function exportCsv(): void {

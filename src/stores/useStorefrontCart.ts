@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { money, sum, parseDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines, wholeQty } from '@/storefront/cart'
+import { MAX_QTY, addLine, boughtOnce, lineKey, pruneLines, repriceLines, roomFor, unitsToSell, wholeQty } from '@/storefront/cart'
 import type { CartLine, PricedProduct } from '@/storefront/cart'
 import type { LinePlan } from '@/subscriptions/plans'
 import type { Product, ProductVariant } from './useCommerce'
@@ -57,6 +57,14 @@ export interface CartChoice {
   vehicle?: string
 }
 
+/** What an add put in the cart. */
+export interface Added {
+  /** How many went in: fewer than asked for, or none, when the cart may not hold them all. */
+  qty: number
+  /** Why not all of them ("Only 5 in stock."); empty when they all went in. */
+  why: string
+}
+
 export function lineTotal(line: Pick<CartLine, 'price' | 'qty'>, currency: string): Money {
   const unit = parseDecimal(line.price, currency) ?? money(0, currency)
   return money(unit.amount * line.qty, currency)
@@ -81,22 +89,27 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
    * Adds a product, bought once at its own price, or on a plan at the plan's price
    * per delivery. A chosen variant gives the line its id, title, SKU and price; it
    * is only kept where the product has options, so a product without a choice
-   * stays one line however it was added.
+   * stays one line however it was added. Never more than is in stock or MAX_QTY
+   * (roomFor): the caller says `why` when not all of them went in.
    */
-  function add(channelId: string, product: Product, qty = 1, choice?: CartChoice): void {
+  function add(channelId: string, product: Product, qty = 1, choice?: CartChoice): Added {
     // Shopping again: the note about the emptied cart has done its job.
     dismissNotice(channelId)
     const variant = product.detail?.options.length ? choice?.variant : undefined
-    carts.value[channelId] = addLine(linesFor(channelId), {
+    const line: CartLine = {
       productId: product.id,
       name: product.name,
       sku: variant?.sku || product.sku,
       price: choice?.price ?? variant?.price ?? product.price,
-      qty,
+      qty: wholeQty(qty),
       ...(variant ? { variantId: variant.id, variantTitle: variant.title } : {}),
       ...(choice?.vehicle ? { vehicle: choice.vehicle } : {}),
       ...(choice?.plan ? { plan: choice.plan } : {}),
-    })
+    }
+    const room = roomFor(linesFor(channelId), line, unitsToSell(product, line.variantId))
+    const added = Math.min(line.qty, room.left)
+    if (added) carts.value[channelId] = addLine(linesFor(channelId), { ...line, qty: added })
+    return { qty: added, why: added < line.qty ? room.why : '' }
   }
 
   /** Takes out the lines whose product the store no longer sells, and returns them so the shopper can be told. */
@@ -106,11 +119,17 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
     return removed
   }
 
-  /** `key` is the line's `lineKey`. */
-  function setQty(channelId: string, key: string, qty: number): void {
-    if (qty < 1) return remove(channelId, key)
-    const line = linesFor(channelId).find((l) => lineKey(l) === key)
-    if (line) line.qty = wholeQty(qty)
+  /**
+   * Sets a line's quantity, as far as `product`'s stock and MAX_QTY allow. `key` is the
+   * line's `lineKey`. Returns why it holds fewer than asked for; empty when it holds them all.
+   */
+  function setQty(channelId: string, key: string, qty: number, product: Product | undefined): string {
+    const lines = linesFor(channelId)
+    const line = lines.find((l) => lineKey(l) === key)
+    if (!line) return ''
+    const room = roomFor(lines.filter((l) => l !== line), line, unitsToSell(product, line.variantId), 'on another line')
+    line.qty = Math.max(1, Math.min(wholeQty(qty), room.left))
+    return qty >= line.qty + 1 ? room.why : ''
   }
 
   function remove(channelId: string, key: string): void {
@@ -168,7 +187,7 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
   // ── Trade prices ─────────────────────────────────────────────────
   // A line keeps its price as added. So when the shopper's trade discount on a
   // store is not the one its lines were priced at (they signed in or out, their
-  // trade account was approved or revoked, the price list changed), the lines
+  // business account was approved or revoked, the price list changed), the lines
   // bought once are put at the prices the shopper is shown now. What the lines
   // are priced at is kept beside the cart, so a reload cannot leave trade prices
   // with a shopper who lost them. A shopper who never had a discount is never
@@ -194,41 +213,55 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
    * An approved trade buyer is offered no plan, so a subscription put in the cart
    * before they signed in is bought once instead, at the price they are shown
    * (`boughtOnce`). `products` as that shopper is shown them. A product sold only on
-   * a plan (a starter kit) is taken out instead, and remembered for the cart page to say (planOnlyFor).
+   * a plan (a starter kit) is taken out instead, and remembered for the cart page to say (planOnlyFor);
+   * so is an item whose subscription and one-time line come to more than MAX_QTY together (cutFor).
    */
   function buyOnce(channelId: string, products: readonly PricedProduct[]): void {
     const lines = linesFor(channelId)
     if (!lines.some((line) => line.plan)) return
-    const { lines: kept, dropped } = boughtOnce(lines, products)
+    const { lines: kept, dropped, cut: over } = boughtOnce(lines, products)
     carts.value[channelId] = kept
+    if (over.length) cut.value[channelId] = over.map(({ line, asked }) => `${line.name}${line.variantTitle ? `, ${line.variantTitle}` : ''} (you had ${asked})`)
     if (dropped.length) planOnly.value[channelId] = [...new Set(dropped.map((line) => line.name))]
   }
 
-  // What buyOnce took out because it is sold on a subscription only, for the cart
-  // page to say once. Remembered for this page view only.
+  // What buyOnce took out because it is sold on a subscription only, and what it lowered,
+  // for the cart page to say once. Remembered for this page view only.
   const planOnly = ref<Record<string, string[]>>({})
+  const cut = ref<Record<string, string[]>>({})
 
   function planOnlyFor(channelId: string): string[] {
     return planOnly.value[channelId] ?? []
   }
 
-  function dismissPlanOnly(channelId: string): void {
+  /** "Unwind (you had 120)", for each item buyOnce lowered to MAX_QTY. */
+  function cutFor(channelId: string): string[] {
+    return cut.value[channelId] ?? []
+  }
+
+  function dismissBoughtOnce(channelId: string): void {
     delete planOnly.value[channelId]
+    delete cut.value[channelId]
   }
 
   // ── Order again ──────────────────────────────────────────────────
   // What an "Order again" could not put back in the cart, for the cart page to
   // say once. Remembered for this page view only.
   const unavailable = ref<Record<string, string[]>>({})
+  const lowered = ref<Record<string, string[]>>({})
 
-  /** The names of the lines that can no longer be bought; none clears the note. */
-  function noteUnavailable(channelId: string, names: string[]): void {
-    if (names.length) unavailable.value[channelId] = names
-    else delete unavailable.value[channelId]
+  /** The names of the lines that can no longer be bought, and why others hold fewer than that order did; none clears the note. */
+  function noteUnavailable(channelId: string, names: string[], fewer: string[] = []): void {
+    unavailable.value[channelId] = names
+    lowered.value[channelId] = fewer
   }
 
   function unavailableFor(channelId: string): string[] {
     return unavailable.value[channelId] ?? []
+  }
+
+  function loweredFor(channelId: string): string[] {
+    return lowered.value[channelId] ?? []
   }
 
   function count(channelId: string): number {
@@ -241,6 +274,6 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
 
   return {
     carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode,
-    followTradeDiscount, buyOnce, planOnlyFor, dismissPlanOnly, noteUnavailable, unavailableFor,
+    followTradeDiscount, buyOnce, planOnlyFor, cutFor, dismissBoughtOnce, noteUnavailable, unavailableFor, loweredFor,
   }
 })

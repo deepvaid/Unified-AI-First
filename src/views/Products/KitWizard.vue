@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useCommerceStore, type KitComponent, type ProductDraftInput, type PublishStatus } from '@/stores/useCommerce'
+import { PRODUCT_CHANNELS, useCommerceStore, type KitComponent, type ProductDraftInput, type PublishStatus } from '@/stores/useCommerce'
 import MpWizardShell from '@/components/MpWizardShell.vue'
 import MpWizardStepCard from '@/components/MpWizardStepCard.vue'
 import MpAlert from '@/components/MpAlert.vue'
@@ -9,6 +9,9 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import { validUnits } from '@/commerce/stocktake'
+import { kitSellNotes } from '@/storefront/catalog'
+import { productHandle } from '@/storefront/handles'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 
@@ -16,7 +19,6 @@ const route = useRoute()
 const router = useRouter()
 const store = useCommerceStore()
 
-const SALES_CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 
 const accountId = computed(() => {
   const value = route.params.accountId
@@ -36,7 +38,8 @@ const stepHint = computed(() => (!titleValid.value ? 'Add a kit title to continu
 const title = ref('')
 const sku = ref('')
 const subtitle = ref('')
-const url = ref('')
+/** The kit's address in its store, made from its name. Its handle is edited once it is saved. */
+const url = computed(() => (title.value.trim() ? `/products/${productHandle({ id: store.nextProductId(), name: title.value.trim() })}` : ''))
 const description = ref('')
 
 const componentSearch = ref('')
@@ -85,10 +88,16 @@ const buildableUnits = computed(() =>
     : 0,
 )
 
+/** A kit holds one or more of each component. */
+const badQty = (component: KitComponent) => !validUnits(component.qty) || component.qty < 1
+/** What a shopper would trip over if this were published now. Shown on the last step. */
+const sellWarnings = computed(() =>
+  kitSellNotes({ components: components.value.length, price: kitPrice.value, units: buildableUnits.value }))
+
 // ── Unsaved-changes guard (replaces the old always-on Cancel confirm) ────
 const isDirty = computed(() =>
   title.value.trim() !== '' || sku.value.trim() !== '' || subtitle.value.trim() !== ''
-  || url.value.trim() !== '' || description.value.trim() !== '' || components.value.length > 0,
+  || description.value.trim() !== '' || components.value.length > 0,
 )
 const {
   confirmLeave,
@@ -124,6 +133,10 @@ function save(publishStatus: PublishStatus) {
     step.value = 1
     return
   }
+  if (components.value.some(badQty)) {
+    step.value = 2
+    return
+  }
   const input: ProductDraftInput = {
     name: title.value.trim(),
     sku: sku.value.trim(),
@@ -137,7 +150,7 @@ function save(publishStatus: PublishStatus) {
     components: components.value.map(c => ({ ...c })),
     detail: {
       subtitle: subtitle.value.trim(),
-      url: url.value.trim(),
+      url: url.value,
       description: description.value.trim(),
       hasVariants: false,
       options: [],
@@ -189,7 +202,7 @@ function save(publishStatus: PublishStatus) {
               />
               <v-text-field v-model="sku" label="SKU" placeholder="Auto-generated if blank" />
               <v-text-field v-model="subtitle" label="Subtitle" />
-              <v-text-field v-model="url" label="Product URL" placeholder="/products/my-kit" prepend-inner-icon="link" />
+              <v-text-field :model-value="url" label="Product URL" placeholder="/products/my-kit" prepend-inner-icon="link" hint="Follows the title." persistent-hint readonly class="mp-field-readonly" />
               <v-textarea v-model="description" label="Description" rows="3" auto-grow class="mp-form-grid__full" />
             </MpFormGrid>
           </MpWizardStepCard>
@@ -261,8 +274,9 @@ function save(publishStatus: PublishStatus) {
               title="No components yet"
               description="Go back to Add Product to include products in this kit."
             />
+            <MpAlert v-if="components.some(badQty)" tone="error" class="mb-4">Enter a quantity of 1 or more for every component.</MpAlert>
             <v-data-table
-              v-else
+              v-if="components.length"
               :headers="kitHeaders"
               :items="components"
               item-value="productId"
@@ -278,7 +292,7 @@ function save(publishStatus: PublishStatus) {
                   <!-- Table-cell inline editor (chrome, not a form field): aria-label +
                        `hide-details` + sm density are deliberate, so a component row
                        stays one line tall with no top-label headroom. -->
-                  <v-text-field v-model.number="item.qty" aria-label="Qty" type="number" min="1" density="compact" hide-details class="kw-qty" />
+                  <v-text-field v-model.number="item.qty" aria-label="Qty" type="number" min="1" :error="badQty(item)" density="compact" hide-details class="kw-qty" />
                   <span class="kw-line-total num font-weight-medium text-end">${{ (Number(item.price) * item.qty).toFixed(2) }}</span>
                 </div>
               </template>
@@ -301,9 +315,12 @@ function save(publishStatus: PublishStatus) {
 
         <!-- Step 3 — Settings -->
         <template v-else>
+          <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
+            {{ sellWarnings.join(' ') }}
+          </MpAlert>
           <MpWizardStepCard title="Settings" description="Choose where this kit is available. Status is set by the action you take below.">
             <MpFormGrid>
-              <v-select v-model="salesChannels" :items="SALES_CHANNELS" label="Sales Channels" multiple chips closable-chips />
+              <v-select v-model="salesChannels" :items="PRODUCT_CHANNELS" label="Sales Channels" multiple chips closable-chips />
               <MpAlert tone="info" live="off">
                 Save as Draft keeps this kit hidden; Publish makes it available on the selected channels.
               </MpAlert>
