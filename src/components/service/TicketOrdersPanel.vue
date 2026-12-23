@@ -13,7 +13,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useToast } from '@/composables/useToast'
-import { leftToRefund, refundState } from '@/commerce/orderRules'
+import { leftToRefund, orderStatusOf, refundedByHand, refundState } from '@/commerce/orderRules'
 import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { cancelConsequences as moneyConsequences } from '@/views/Commerce/cancelOrder'
@@ -60,7 +60,7 @@ const search = ref('')
 const matches = (o: Order) => {
   const q = search.value.trim().toLowerCase()
   if (!q) return true
-  return [o.orderNumber, o.status, ...o.lineItems.map(li => li.product)].some(field => field.toLowerCase().includes(q))
+  return [o.orderNumber, orderStatusOf(o), ...o.lineItems.map(li => li.product)].some(field => field.toLowerCase().includes(q))
 }
 /** The linked order on top under its own heading, then the rest, newest first. */
 const listGroups = computed(() => {
@@ -136,6 +136,8 @@ function confirmCancel() {
 const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => reason.label))
 const refundOpen = ref(false)
 const left = computed(() => (order.value ? leftToRefund(order.value) : 0))
+/** Money that arrived outside the store goes back outside it: the merchant sends it. */
+const byHand = computed(() => !!order.value && refundedByHand(order.value))
 const refundForm = reactive({ amount: 0 as number | null, reason: null as string | null })
 function openRefund() {
   if (!order.value) return
@@ -158,8 +160,10 @@ function confirmRefund() {
     toast.error(result.message)
     return
   }
-  tickets.logActivity(props.ticketId, `Refunded ${inOrder(amount)} on order ${order.value.orderNumber} — ${refundForm.reason}`)
-  toast.success(`Refund of ${inOrder(amount)} issued for order ${order.value.orderNumber}`)
+  tickets.logActivity(props.ticketId, `${byHand.value ? 'Recorded a refund of' : 'Refunded'} ${inOrder(amount)} on order ${order.value.orderNumber} — ${refundForm.reason}`)
+  toast.success(byHand.value
+    ? `Refund of ${inOrder(amount)} recorded for order ${order.value.orderNumber}. Send the money to the shopper yourself.`
+    : `Refund of ${inOrder(amount)} issued for order ${order.value.orderNumber}`)
   refundOpen.value = false
 }
 </script>
@@ -205,7 +209,7 @@ function confirmRefund() {
             </span>
             <span class="d-flex align-center ga-2 mt-1">
               <span class="text-caption text-medium-emphasis text-truncate">{{ productsLabel(o) }}</span>
-              <MpStatusChip :status="o.status" type="order" size="sm" class="ms-auto flex-shrink-0" />
+              <MpStatusChip :status="orderStatusOf(o)" type="order" size="sm" class="ms-auto flex-shrink-0" />
             </span>
           </MpListRow>
         </div>
@@ -236,7 +240,7 @@ function confirmRefund() {
         </div>
 
         <div class="d-flex flex-wrap ga-1 top__chips">
-          <MpStatusChip :status="order.status" type="order" size="sm" />
+          <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" />
           <MpStatusChip :status="shown?.status ?? order.fulfillmentStatus" type="fulfillment" size="sm" />
           <MpStatusChip :status="order.paymentStatus" type="payment" size="sm" />
           <MpStatusChip v-if="isLinked" status="Linked to ticket" type="general" size="sm" />
@@ -336,7 +340,7 @@ function confirmRefund() {
     <MpDialog
       v-model="refundOpen"
       :title="`Refund order ${order?.orderNumber ?? ''}`"
-      :subtitle="order ? `Goes back to ${order.paymentMethod}. ${inOrder(left)} left to refund.` : ''"
+      :subtitle="order ? `${byHand ? 'Paid outside the store: send the money yourself' : `Goes back to ${order.paymentMethod}`}. ${inOrder(left)} left to refund.` : ''"
       size="sm"
     >
       <MpFormGrid>

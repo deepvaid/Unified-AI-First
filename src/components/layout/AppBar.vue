@@ -3,6 +3,7 @@ import { computed, ref, toRaw, watch, mergeProps } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { routeAccess } from '@/router/access'
@@ -284,7 +285,7 @@ const paletteItems = computed<PaletteItem[]>(() => {
       id: `contact-${c.id}`, icon: 'user', title: `${c.firstName} ${c.lastName}`, subtitle: c.email, run: inAccount('ContactDetail', { id: String(c.id) }),
     })),
     ...recordItems('Orders', () => allOf(useCommerceStore().orders), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
-      id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${o.status}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
+      id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${orderStatusOf(o)}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
     })),
   )
   return items

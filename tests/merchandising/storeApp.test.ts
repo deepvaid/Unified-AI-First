@@ -27,6 +27,7 @@ Object.assign(globalThis, {
 const { createPinia, setActivePinia } = await import('pinia')
 const { nextTick } = await import('vue')
 const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useDemoStores } = await import('@/stores/useDemoStores')
 const { useMerchandisingStore } = await import('@/stores/useMerchandising')
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { catalogFor } = await import('@/storefront/catalog')
@@ -62,6 +63,17 @@ test('the written reports add up to 80 to 90% of what Merchandising brought', ()
     const rows = [...report.searchReport.queries, ...report.collectionsReport.rows, ...report.recommendationsReport.rows].reduce((sum, row) => sum + row.revenue, 0)
     assert.ok(rows >= report.snapshot.mcRevenue * 0.8 && rows <= report.snapshot.mcRevenue * 0.9, `${id}: ${rows} of ${report.snapshot.mcRevenue}`)
   }
+})
+
+test('a store’s last 30 days stay as they were when a theme or a new product changes what it sells', () => {
+  memory.clear()
+  const { commerce, merch } = startApp()
+  const before = merch.reportFor(NORTHFOLD)!
+  commerce.createProduct({ name: 'Gift box', price: '5.00', category: 'Gifts', inventory: 9, variants: 1, type: 'product', publishStatus: 'Published', channelIds: [NORTHFOLD] } as never)
+  assert.deepEqual(merch.reportFor(NORTHFOLD), before)
+  assert.ok(useDemoStores().apply(NORTHFOLD, 'torqline'))
+  assert.deepEqual(merch.reportFor(NORTHFOLD), before)
+  memory.clear()
 })
 
 test('a store on the shared catalogue is searched with its own pins', () => {

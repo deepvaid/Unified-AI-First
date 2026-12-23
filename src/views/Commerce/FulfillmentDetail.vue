@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type OrderLineItem } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
 import {
   FULFILLMENT_STEPS, STEP_LABELS, canSend, carriersFor, fulfillmentNumber, nextStep, parcelProblems, stepPosition, suggestedTracking,
 } from '@/commerce/fulfillment'
@@ -305,7 +306,7 @@ async function copyTracking(): Promise<void> {
             </div>
             <div class="d-flex align-center justify-space-between ga-3">
               <span class="text-body-2 text-medium-emphasis">Order</span>
-              <MpStatusChip :status="order.status" type="order" size="sm" />
+              <MpStatusChip :status="orderStatusOf(order)" type="order" size="sm" />
             </div>
             <v-divider />
             <div class="d-flex align-center justify-space-between ga-3">

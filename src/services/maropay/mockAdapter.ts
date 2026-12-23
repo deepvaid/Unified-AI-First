@@ -1359,7 +1359,7 @@ export function refundPayment(
   }
   payment.status = settledStatus(payment)
   event(state, payment, env, status === 'pending' ? 'refund_pending' : 'refund_succeeded',
-    `Refund of ${formatMoney(amount)} ${status === 'pending' ? 'started' : 'issued'} ${via}${reason ? ` — ${reason}` : ''}`)
+    `Refund of ${formatMoney(amount)} ${isManualKind(payment.provider) ? 'recorded, to be sent by hand' : `${status === 'pending' ? 'started' : 'issued'} ${via}`}${reason ? ` — ${reason}` : ''}`)
   log(state, env, 'refund', `Refunded ${formatMoney(amount)} on ${payment.orderNumber ?? payment.id}`, payment.channelId)
   return ok({ payment, refund })
 }
