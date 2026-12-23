@@ -184,6 +184,7 @@ async function send(): Promise<void> {
   }
   verifying.value = true
   await nextTick()
+  root.value?.scrollIntoView()
   codeInput.value?.focus()
 }
 
@@ -240,6 +241,7 @@ async function confirmEmail() {
   shopper.signIn(channelId.value, application.applicant.email)
   sent.value = { business: businessName(application), email: application.applicant.email, number: applicationNumber(application), id: application.id }
   await nextTick()
+  root.value?.scrollIntoView()
   sentTitle.value?.focus()
 }
 </script>

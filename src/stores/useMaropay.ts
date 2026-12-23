@@ -1,6 +1,6 @@
 import { resetTradeJournal } from '@/b2b/restore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { canCharge, isUnpaid, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
+import { canCharge, isUnpaid, issueInvoice, termsLabels, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
  *
@@ -191,6 +191,9 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function paymentLine(p: Payment): string {
     const amount = formatMoney(p.amount)
+    const bill = state.value.sessions.find((s) => s.paymentId === p.id)?.invoice
+    if (bill && p.status === 'processing') return `Placed on account (${termsLabels[bill.terms]}), invoice ${bill.number}`
+    if (bill?.receipt && p.status === 'captured') return `Payment of ${amount} received by ${bill.receipt.method.toLowerCase()}, invoice ${bill.number}`
     const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]}`
     switch (p.status) {
       case 'processing': return isManualKind(p.provider)

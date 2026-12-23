@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContactsStore } from '@/stores/useContacts'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
@@ -22,7 +22,7 @@ import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
-import type { TradeBuyer } from '@/b2b/accounts'
+import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
@@ -81,6 +81,10 @@ const form = ref({ name: '', email: '', taxId: '', adminId: '', limit: '', terms
 const blank = { line1: '', city: '', postalCode: '', region: '', country: '' }
 const address = ref({ ...blank })
 const problem = ref('')
+/** Set once Add sub-company was tried: each field then says what it still needs. */
+const attempted = ref(false)
+const missing = computed(() => attempted.value ? subCompanyProblems(form.value.name, address.value) : {})
+const fields = ref<{ $el: HTMLElement }>()
 const detail = (id: string) => ({ name: 'CompanyDetail', params: { accountId: accountId.value, id } })
 watch(() => company.value?.id, () => {
   editor.value = ''
@@ -91,6 +95,7 @@ function open(title: typeof editor.value) {
   if (!company.value || !credit.value) return
   editor.value = title
   problem.value = ''
+  attempted.value = false
   address.value = { ...blank, country: company.value.address.country }
   form.value = { name: '', email: '', taxId: company.value.taxId, adminId: admin.value?.id ?? '',
     limit: String(credit.value.creditLimit ?? ''), terms: credit.value.paymentTerms }
@@ -102,8 +107,13 @@ function save() {
   problem.value = ''
   if (editor.value === 'Add user') problem.value = trade.addUser(c, name, email) ?? ''
   if (editor.value === 'Appoint admin' && !trade.appoint(c, adminId)) problem.value = 'Select an active buyer.'
-  if (editor.value === 'Add sub-company' && !trade.addShop(c, name, address.value, taxId)) {
-    problem.value = 'Enter the sub-company name, street address, city and country.'
+  if (editor.value === 'Add sub-company') {
+    attempted.value = true
+    if (Object.keys(missing.value).length) {
+      void nextTick(() => fields.value?.$el.querySelector<HTMLElement>('.v-input--error input')?.focus())
+      return
+    }
+    if (!trade.addShop(c, name, address.value, taxId)) problem.value = 'The sub-company could not be saved. Try again.'
   }
   if (editor.value === 'Edit credit and payment terms') {
     if (!/^\d*$/.test(limit) || !Number.isSafeInteger(Number(limit) * 100)) problem.value = 'Use a whole number of zero or more.'
@@ -277,19 +287,19 @@ const history = computed(() => {
     <TradePaymentDrawer v-model="selected" />
     <TradeUserRemoval v-model="removing" />
     <MpDrawerWrapper :model-value="!!editor" :title="editor" :subtitle="company.name" @update:model-value="!$event && (editor = '')">
-      <MpFormGrid>
+      <MpFormGrid ref="fields">
         <template v-if="editor === 'Add user'">
           <v-text-field v-model="form.name" label="Name *" />
           <v-text-field v-model="form.email" type="email" label="Email *" />
           <p>They can sign in with this email straight away. No email will be sent.</p>
         </template>
         <template v-if="editor === 'Add sub-company'">
-          <v-text-field v-model="form.name" label="Sub-company name *" />
-          <v-text-field v-model="address.line1" label="Street address *" />
-          <v-text-field v-model="address.city" label="City *" />
+          <v-text-field v-model="form.name" label="Sub-company name *" :error-messages="missing.name" />
+          <v-text-field v-model="address.line1" label="Street address *" :error-messages="missing.line1" />
+          <v-text-field v-model="address.city" label="City *" :error-messages="missing.city" />
           <v-text-field v-model="address.region" label="State or province" />
           <v-text-field v-model="address.postalCode" label="Postal code" />
-          <v-text-field v-model="address.country" label="Country *" />
+          <v-text-field v-model="address.country" label="Country *" :error-messages="missing.country" />
           <v-text-field v-model="form.taxId" label="Tax ID" />
           <p>The sub-company starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
         </template>

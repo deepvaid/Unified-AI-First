@@ -3,6 +3,9 @@
 // payment statuses. Pure rules: no Vue, no Pinia, no `@/` imports, so
 // `npm run test:storefront` runs them in Node.
 
+import { invoiceDate, isUnpaid } from '../b2b/invoices.ts'
+import type { Invoice } from '../b2b/invoices.ts'
+
 /** The fields these rules read from an order. A commerce `Order` satisfies it. */
 export interface ShopperOrder {
   /** Processing, Completed, Cancelled, Refunded, On Hold. */
@@ -36,10 +39,11 @@ export interface ShopperOrderStatus {
  * way with its tracking. One not sent yet waits on its payment when the payment
  * failed or was voided, or is still pending (a bank deposit, a cheque, a bank
  * debit that has not cleared; cash on delivery is paid on arrival, so it is not
- * waiting); everything else is being prepared. A partial refund leaves the order
- * where it is.
+ * waiting, and neither is an order on account, which ships first and is paid by the
+ * day its `invoice` is due); everything else is being prepared. A partial refund
+ * leaves the order where it is.
  */
-export function shopperOrderStatus(order: ShopperOrder): ShopperOrderStatus {
+export function shopperOrderStatus(order: ShopperOrder, invoice?: Pick<Invoice, 'number' | 'due' | 'receipt' | 'voidedOn'>): ShopperOrderStatus {
   const refunded = /^refunded$/i.test(order.status) || /^refunded$/i.test(order.paymentStatus)
   if (/^cancel/i.test(order.status) || /^cancel/i.test(order.fulfillmentStatus)) {
     return {
@@ -73,8 +77,9 @@ export function shopperOrderStatus(order: ShopperOrder): ShopperOrderStatus {
       tracking: null,
     }
   }
-  if (/^pending$/i.test(order.paymentStatus) && order.paymentProvider !== 'cod') {
+  if (/^pending$/i.test(order.paymentStatus) && order.paymentProvider !== 'cod' && !invoice) {
     return { key: 'awaiting-payment', label: 'Awaiting payment', message: 'We will pack your order as soon as your payment arrives.', tracking: null }
   }
-  return { key: 'preparing', label: 'Preparing', message: 'We are packing your order. Its tracking number shows here once it ships.', tracking: null }
+  const due = invoice && isUnpaid(invoice) ? ` Invoice ${invoice.number} is due ${invoiceDate(invoice.due)}.` : ''
+  return { key: 'preparing', label: 'Preparing', message: `We are packing your order. Its tracking number shows here once it ships.${due}`, tracking: null }
 }
