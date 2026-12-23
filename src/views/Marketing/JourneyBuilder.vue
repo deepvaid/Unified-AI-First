@@ -15,6 +15,8 @@ import { useCampaignsStore, type JourneyStatus } from '@/stores/useCampaigns'
 import { useDataJourneysStore } from '@/stores/useDataJourneys'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useContentStore } from '@/stores/useContent'
+import { useContactsStore } from '@/stores/useContacts'
+import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
 import type { CatalogItem, FlowNode } from '@/stores/journeyFlowData'
 import { catalogByKind, dataNodeCatalog, makeNode, nodeCatalog, type ConfigField } from '@/stores/journeyFlowData'
 import { addNodeAfter as insertNodeAfter, buildSegments, createNodeFromCatalog, detachNode, flowValidation, removeNode, type FlowSegment } from '@/composables/useFlowTree'
@@ -40,6 +42,14 @@ const store = useCampaignsStore()
 const dataStore = useDataJourneysStore()
 const contentStore = useContentStore()
 const contentNames = computed(() => contentStore.items.map(c => c.name))
+const contactsStore = useContactsStore()
+const cdpStore = useCdpEntitiesStore()
+/** A field's choices: the account's own segments or lists, or the ones the step comes with. */
+function optionsOf(f: ConfigField): string[] {
+  if (f.optionsFrom === 'segments') return contactsStore.segments.map(s => s.name)
+  if (f.optionsFrom === 'lists') return cdpStore.lists.filter(l => l.type === 'Normal').map(l => l.name)
+  return f.options ?? []
+}
 const journeyId = computed(() => Number(route.params.id))
 const journey = computed(() =>
   isData.value
@@ -327,7 +337,7 @@ function openStep() {
     if (f.default != null) { config[f.key] = f.default; continue }
     config[f.key] = f.type === 'switch' ? false
       : f.type === 'multi-select' ? []
-      : f.type === 'select' || f.type === 'content-picker' || f.type === 'radio' ? f.options?.[0] ?? ''
+      : f.type === 'select' || f.type === 'content-picker' || f.type === 'radio' ? optionsOf(f)[0] ?? ''
       : ''
   }
   draftConfig.value = config
@@ -1020,13 +1030,13 @@ onBeforeUnmount(() => {
                 <template v-for="(g, gi) in selectedFieldGroups" :key="g.section ?? gi">
                 <MpFormSection v-if="g.section" :title="g.section" />
                 <template v-for="f in g.fields" :key="f.key">
-                  <v-select v-if="f.type === 'select'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="f.options"
+                  <v-select v-if="f.type === 'select'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="optionsOf(f)"
                     :hint="f.hint" :persistent-hint="!!f.hint" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
                   <v-select v-else-if="f.type === 'content-picker'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" :items="contentNames"
                     prepend-inner-icon="file-text" :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string) => draftConfig[f.key] = v"></v-select>
-                  <v-select v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="f.options"
+                  <v-select v-else-if="f.type === 'multi-select'" :model-value="(draftConfig[f.key] as string[] ?? [])" :label="f.label" :items="optionsOf(f)"
                     multiple chips closable-chips :error="fieldInvalid(f)" :error-messages="fieldErrors(f)"
                     @update:model-value="(v: string[]) => draftConfig[f.key] = v"></v-select>
                   <v-text-field v-else-if="f.type === 'number'" :model-value="String(draftConfig[f.key] ?? '')" :label="f.label" type="number"

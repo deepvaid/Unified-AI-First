@@ -573,6 +573,7 @@ const shipTo = computed(() => (delivery.value === 'pickup'
 const customer = computed<CheckoutCustomer>(() => ({
   name: `${address.firstName} ${address.lastName}`.trim(),
   email: contact.email.trim(),
+  ...(contact.news ? { newsletter: true as const } : {}),
   ...(usesBook.value
     ? {
         ...(delivery.value === 'pickup'

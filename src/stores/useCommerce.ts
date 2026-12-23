@@ -1890,6 +1890,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillments.value = fulfillments.value.filter((f) => f.orderId !== orderId)
       fulfillmentTimelineIds.delete(orderId)
       checkoutOrderIds.delete(orderId)
+      useContactsStore().forgetStoreOrder(orderId)
       return
     }
     const order = getOrderById(orderId)
@@ -1988,6 +1989,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
     orders.value.unshift(order)
     checkoutOrderIds.add(order.id)
+    useContactsStore().recordStoreOrder(order, input.customer.newsletter === true)
     // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
     const savedAs = `${useAccountsStore().activeId}:${order.id}`
     if (input.placing) webOrderStock.take(savedAs, order)
