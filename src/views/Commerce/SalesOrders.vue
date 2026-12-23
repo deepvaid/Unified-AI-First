@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, SALES_CHANNELS, type Order } from '@/stores/useCommerce'
 import { useRetailStore } from '@/stores/useRetail'
+import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { ORDER_SOURCE_CHANNELS } from '@/marketplace/seeds'
 import { downloadCsv } from '@/utils/exportCsv'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -42,8 +44,17 @@ const accountId = computed(() => route.params.accountId as string)
  * place of the fulfillment column.
  */
 const posMode = computed(() => route.name === 'RetailTransactions')
-/** Opened from a marketplace channel's "View in Orders": that channel's orders, with the Sales Channel column showing. */
-const channelFromRoute = typeof route.query.channel === 'string' && SALES_CHANNELS.includes(route.query.channel) ? route.query.channel : null
+/** The channels to filter by: the ones orders name, then the marketplaces connected here, by id (they have no orders yet). */
+const salesChannels = useSalesChannelsStore()
+const channelOptions = computed(() => [
+  ...SALES_CHANNELS.map((name) => ({ title: name, value: name })),
+  ...salesChannels.marketplaceChannels(accountId.value)
+    .filter((channel) => !Object.values(ORDER_SOURCE_CHANNELS).includes(channel.id))
+    .map((channel) => ({ title: channel.name, value: channel.id })),
+])
+/** Opened from a marketplace channel's "View in Orders" (?channel=<its id>): that channel's orders, with the Sales Channel column showing. */
+const linkedChannel = Object.entries(ORDER_SOURCE_CHANNELS).find(([, id]) => id === route.query.channel)?.[0] ?? route.query.channel
+const channelFromRoute = channelOptions.value.find((option) => option.value === linkedChannel)?.value ?? null
 
 /** The order set this page works over. */
 const baseOrders = computed(() => {
@@ -174,7 +185,7 @@ const filteredOrders = computed(() => {
   if (statusFilter.value.length) orders = orders.filter(o => statusFilter.value.includes(o.status))
   if (filters.value.fulfillment) orders = orders.filter(o => fulfillmentStatusOf(o) === filters.value.fulfillment)
   if (filters.value.payment) orders = orders.filter(o => o.paymentStatus === filters.value.payment)
-  if (filters.value.channel) orders = orders.filter(o => o.salesChannel === filters.value.channel)
+  if (filters.value.channel) orders = orders.filter(o => o.salesChannel === filters.value.channel || o.channelId === filters.value.channel)
   if (filters.value.orderType) orders = orders.filter(o => orderKind(o.tags) === filters.value.orderType)
 
   return orders
@@ -206,13 +217,13 @@ const filters = ref({
   orderType: null as OrderKind | null,
 })
 
-const filterOptions = {
+const filterOptions = computed(() => ({
   // A fulfillment's own steps, and the words of an order without one.
   fulfillment: ['Not Ready', 'Picked', 'Packed', 'Label Created', 'Ready For Fulfillment', 'Shipped', 'Delivered', 'Return Requested', 'Cancelled', 'Unapproved'],
   // Aligned to useCommerce.ts paymentStatus logic
   payment: ['Paid', 'Partially Refunded', 'Pending', 'Refunded', 'Voided'],
-  channel: SALES_CHANNELS,
-}
+  channel: channelOptions.value,
+}))
 
 const filterLabels: Record<string, string> = {
   status: 'Order Status',
@@ -226,7 +237,7 @@ const activeFilterEntries = computed(() => {
   const entries =
     Object.entries(filters.value)
       .filter(([, v]) => v !== null)
-      .map(([key, value]) => ({ key, label: `${filterLabels[key]}: ${value}` }))
+      .map(([key, value]) => ({ key, label: `${filterLabels[key]}: ${(key === 'channel' && channelOptions.value.find((option) => option.value === value)?.title) || value}` }))
   if (statusFilter.value.length) {
     entries.unshift({ key: 'status', label: `Order Status: ${statusFilter.value.join(', ')}` })
   }

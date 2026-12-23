@@ -4,33 +4,75 @@
 // account, connects the marketplace's seller account, maps the catalogue and sends the products,
 // then returns to Maropost, where the marketplace is a sales channel. Maropost never sees the
 // marketplace password, so this page never draws the marketplace's own sign-in either.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { isMarketplaceChannel, useMarketplacesStore, type MarketplaceChannel } from '@/stores/useMarketplaces'
 import { BUSINESS } from '@/business/profile'
-import { CATALOGUE, CATEGORIES, type Category } from '@/business/catalogue'
+import { CATALOGUE, CATEGORIES } from '@/business/catalogue'
 import {
-  CONNECTOR, LISTABLE_INDEXES, categoryChoices, marketplaceFor, sellerIdFor, suggestedCategory, type PriceRule,
+  CONNECTOR, LISTABLE_INDEXES, categoryChoices, marketplaceFor, percentProblem, sellerIdFor, suggestedCategory, type PriceRule,
 } from '@/marketplace/catalog'
-import { clearPendingConnection, readPendingConnection, type PendingConnection } from '@/marketplace/pending'
+import {
+  clearPendingConnection, readPendingConnection, savePendingConnection, type ConnectionSetup, type PendingConnection,
+} from '@/marketplace/pending'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const salesChannels = useSalesChannelsStore()
+const marketplaces = useMarketplacesStore()
 
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
 
-/** What the merchant chose in Maropost; a reload without it starts from the marketplace in the address. */
+/** What the merchant chose in Maropost, unless the address names another marketplace; without it, the marketplace in the address. */
 const pending = computed<PendingConnection | null>(() => {
   const kept = readPendingConnection()
-  if (kept && kept.accountId === accountId.value) return kept
   const marketplace = marketplaceFor(String(route.query.marketplace ?? ''))
+  if (kept && kept.accountId === accountId.value && (!marketplace || marketplace.id === kept.marketplaceId)) return kept
   return marketplace ? { accountId: accountId.value, marketplaceId: marketplace.id, name: marketplace.label, description: '' } : null
 })
 const marketplace = computed(() => (pending.value ? marketplaceFor(pending.value.marketplaceId) : undefined))
+
+/** The sales channel this marketplace already is when the page opens: its choices are changed here instead of made. */
+const existing = shallowRef<MarketplaceChannel>()
+/** The seeded Amazon and eBay own the shop's orders, so what they list stays as it is. */
+const locked = computed(() => !!existing.value && !salesChannels.isConnectedHere(existing.value.id))
+
+// ── What the merchant chooses here ────────────────────────────────────────────
+// Kept for the tab with every change, so a refresh, or Back and Forward, never puts the defaults in their place.
+const setup = ref<ConnectionSetup>(startingSetup())
+watch(() => pending.value?.marketplaceId, () => { setup.value = startingSetup() })
+watch(setup, () => {
+  if (pending.value) savePendingConnection({ ...pending.value, setup: setup.value })
+}, { deep: true })
+
+function startingSetup(): ConnectionSetup {
+  const channel = salesChannels.marketplaceChannels(accountId.value).find((entry) => entry.marketplace?.marketplaceId === marketplace.value?.id)
+  existing.value = isMarketplaceChannel(channel) ? channel : undefined
+  if (pending.value?.setup) return pending.value.setup
+  const connection = existing.value?.marketplace
+  const listed = connection?.productIndexes ?? LISTABLE_INDEXES
+  const rule = connection?.priceRule
+  return {
+    businessName: BUSINESS.name,
+    authorized: !!connection,
+    listMode: listed.length < LISTABLE_INDEXES.length ? 'choose' : 'all',
+    chosen: [...listed],
+    priceMode: rule?.kind ?? 'same',
+    pricePercent: rule?.kind === 'adjust' ? rule.percent : 5,
+    categoryMap: {
+      ...(marketplace.value ? Object.fromEntries(CATEGORIES.map((category) => [category, suggestedCategory(marketplace.value!.brand, category)])) : {}),
+      ...connection?.categoryMap,
+    },
+  }
+}
+const productIndexes = computed(() => (setup.value.listMode === 'all' ? [...LISTABLE_INDEXES] : LISTABLE_INDEXES.filter((index) => setup.value.chosen.includes(index))))
+const priceProblem = computed(() => (setup.value.priceMode === 'adjust' ? percentProblem(setup.value.pricePercent) : null))
+const priceRule = computed<PriceRule>(() => (setup.value.priceMode === 'adjust' ? { kind: 'adjust', percent: Number(setup.value.pricePercent) } : { kind: 'same' }))
+const canSend = computed(() => productIndexes.value.length > 0 && !priceProblem.value)
 
 // ── Steps ─────────────────────────────────────────────────────────────────────
 type Step = 'authenticating' | 'business' | 'connect' | 'map' | 'send'
@@ -42,14 +84,17 @@ const SETUP_STEPS: { key: Exclude<Step, 'authenticating'>; label: string }[] = [
 ]
 function stepFromRoute(): Step {
   const value = String(route.query.step ?? '')
+  // A link can name a step the merchant has not got to: there is nothing to map without a seller account, or to send without a choice.
+  if ((value === 'map' || value === 'send') && !setup.value.authorized) return 'connect'
+  if (value === 'send' && !canSend.value) return 'map'
   return SETUP_STEPS.some((entry) => entry.key === value) ? (value as Step) : 'authenticating'
 }
 const step = ref<Step>(stepFromRoute())
 const stepIndex = computed(() => SETUP_STEPS.findIndex((entry) => entry.key === step.value))
 // The step is in the address, so a reload of a Cresco screen stays on it.
 watch(step, (value) => {
-  if (value !== 'authenticating') router.replace({ query: { ...route.query, step: value } })
-})
+  if (value !== 'authenticating' && value !== route.query.step) router.replace({ query: { ...route.query, step: value } })
+}, { immediate: true })
 
 const timers: ReturnType<typeof setTimeout | typeof setInterval>[] = []
 onBeforeUnmount(() => timers.forEach((timer) => clearTimeout(timer)))
@@ -59,7 +104,6 @@ onMounted(() => {
 })
 
 // ── Your business ─────────────────────────────────────────────────────────────
-const businessName = ref<string>(BUSINESS.name)
 const country = computed(() => (marketplace.value?.region === 'AU' ? 'Australia' : 'United States'))
 const currency = computed(() => (marketplace.value?.currency === 'AUD' ? 'Australian dollar (AUD)' : 'US dollar (USD)'))
 const timeZone = computed(() => (marketplace.value?.region === 'AU' ? 'Australia/Sydney' : 'America/Los_Angeles'))
@@ -67,7 +111,6 @@ const timeZone = computed(() => (marketplace.value?.region === 'AU' ? 'Australia
 // ── Connect the seller account ────────────────────────────────────────────────
 const SELLER_NAMES = { amazon: 'Scooter Village LLC', walmart: 'Scooter Village LLC', ebay: 'scootervillage', tiktok: 'Scooter Village Official', temu: 'Scooter Village' } as const
 const authorizing = ref(false)
-const authorized = ref(false)
 const sellerAccount = computed(() => (marketplace.value ? SELLER_NAMES[marketplace.value.brand] : ''))
 const sellerId = computed(() => (marketplace.value ? sellerIdFor(marketplace.value.brand, `marketplace-${marketplace.value.id}`) : ''))
 
@@ -75,36 +118,26 @@ function authorize() {
   authorizing.value = true
   timers.push(setTimeout(() => {
     authorizing.value = false
-    authorized.value = true
+    setup.value.authorized = true
   }, 1400))
 }
 
 // ── Map the catalogue ─────────────────────────────────────────────────────────
 const usedCategories = computed(() => CATEGORIES.filter((category) => LISTABLE_INDEXES.some((index) => CATALOGUE[index]!.category === category)))
-const categoryMap = ref<Partial<Record<Category, string>>>({})
-watch(marketplace, (value) => {
-  if (value) categoryMap.value = Object.fromEntries(CATEGORIES.map((category) => [category, suggestedCategory(value.brand, category)]))
-}, { immediate: true })
 const choices = computed(() => (marketplace.value ? categoryChoices(marketplace.value.brand) : []))
 
-const listMode = ref<'all' | 'choose'>('all')
-const chosen = ref<number[]>([...LISTABLE_INDEXES])
-const productIndexes = computed(() => (listMode.value === 'all' ? [...LISTABLE_INDEXES] : LISTABLE_INDEXES.filter((index) => chosen.value.includes(index))))
 const productsByCategory = computed(() => usedCategories.value.map((category) => ({
   category,
   products: LISTABLE_INDEXES.filter((index) => CATALOGUE[index]!.category === category).map((index) => ({ index, name: CATALOGUE[index]!.name })),
 })))
 
-const priceMode = ref<'same' | 'adjust'>('same')
-const pricePercent = ref(5)
-const priceRule = computed<PriceRule>(() => (priceMode.value === 'adjust' ? { kind: 'adjust', percent: Number(pricePercent.value) || 0 } : { kind: 'same' }))
-const canSend = computed(() => productIndexes.value.length > 0)
-
 // ── Send products ─────────────────────────────────────────────────────────────
 const sent = ref(0)
+/** The changes to a connected marketplace are on its channel. */
+const saved = ref(false)
 const sending = computed(() => step.value === 'send' && sent.value < productIndexes.value.length)
 // Each of these takes away the button that was pressed.
-watch([step, authorized, sending], () => void keepFocusOnPage())
+watch([step, () => setup.value.authorized, sending], () => void keepFocusOnPage())
 const sendProgress = computed(() => (productIndexes.value.length ? Math.round((sent.value / productIndexes.value.length) * 100) : 0))
 
 function startSending() {
@@ -112,21 +145,25 @@ function startSending() {
   sent.value = 0
   const interval = setInterval(() => {
     sent.value = Math.min(productIndexes.value.length, sent.value + 2)
-    if (sent.value >= productIndexes.value.length) clearInterval(interval)
+    if (sent.value < productIndexes.value.length) return
+    clearInterval(interval)
+    // A marketplace that is a sales channel already takes the changes now; a new one becomes a channel on the way back.
+    if (!existing.value) return
+    marketplaces.changeListings(existing.value, { productIndexes: productIndexes.value, priceRule: priceRule.value, categoryMap: setup.value.categoryMap })
+    clearPendingConnection()
+    saved.value = true
   }, 90)
   timers.push(interval)
 }
 // A reload on the last screen sends again from the start.
 onMounted(() => {
-  if (step.value === 'send') startSending()
+  if (step.value === 'send' && pending.value && !locked.value) startSending()
 })
 
 // ── Back to Maropost ──────────────────────────────────────────────────────────
 function returnToMaropost() {
   if (!pending.value || !marketplace.value) return
-  // Connected already (a second tab, or Back after returning): open that channel instead of a second one.
-  const existing = salesChannels.marketplaceChannels(accountId.value).find((channel) => channel.marketplace?.marketplaceId === marketplace.value!.id)
-  const channel = existing ?? salesChannels.connectMarketplace(accountId.value, {
+  const channel = existing.value ?? salesChannels.connectMarketplace(accountId.value, {
     name: pending.value.name || marketplace.value.label,
     description: pending.value.description,
     marketplaceId: marketplace.value.id,
@@ -134,10 +171,10 @@ function returnToMaropost() {
     sellerId: sellerId.value,
     productIndexes: productIndexes.value,
     priceRule: priceRule.value,
-    categoryMap: categoryMap.value,
+    categoryMap: setup.value.categoryMap,
   })
   clearPendingConnection()
-  if (!existing) {
+  if (!existing.value) {
     toast.success(`Listings are syncing. Orders will show on the channel and in Orders as ${marketplace.value.brandLabel} sends them.`, {
       title: `${marketplace.value.label} is connected`,
     })
@@ -147,7 +184,7 @@ function returnToMaropost() {
 
 function cancel() {
   clearPendingConnection()
-  toast.info('Nothing was connected.', { title: `Back from ${CONNECTOR.name}` })
+  toast.info(existing.value ? `Nothing was changed on ${existing.value.name}.` : 'Nothing was connected.', { title: `Back from ${CONNECTOR.name}` })
   router.push({ name: 'SalesChannels', params: { accountId: accountId.value } })
 }
 </script>
@@ -168,8 +205,8 @@ function cancel() {
           </span>
         </div>
         <div class="d-flex align-center ga-4">
-          <span v-if="step !== 'authenticating'" class="cresco__signed-in d-none d-sm-inline">Signed in as {{ businessName }}</span>
-          <v-btn variant="text" color="primary" class="text-none" prepend-icon="arrow-left" @click="cancel">
+          <span v-if="step !== 'authenticating'" class="cresco__signed-in d-none d-sm-inline">Signed in as {{ setup.businessName }}</span>
+          <v-btn v-if="!saved && !locked" variant="text" color="primary" class="text-none" prepend-icon="arrow-left" @click="cancel">
             Cancel and return to Maropost
           </v-btn>
         </div>
@@ -181,6 +218,13 @@ function cancel() {
           <h1 class="cresco__title">Nothing to connect</h1>
           <p class="cresco__muted">Start from Sales Channels in Maropost: choose Create sales channel, then Marketplace.</p>
           <v-btn color="primary" variant="flat" class="text-none" @click="cancel">Return to Maropost</v-btn>
+        </section>
+
+        <!-- A marketplace whose choices cannot be changed here. -->
+        <section v-else-if="existing && locked" class="cresco__card cresco__card--narrow text-center">
+          <h1 class="cresco__title">{{ marketplace.label }} is already connected</h1>
+          <p class="cresco__muted">It is your sales channel {{ existing.name }} in Maropost. What it lists can't be changed from here.</p>
+          <v-btn color="primary" variant="flat" class="text-none" @click="returnToMaropost">Open {{ existing.name }}</v-btn>
         </section>
 
         <!-- 1. Authenticating (UAT): Maropost hands the merchant over. -->
@@ -229,13 +273,13 @@ function cancel() {
             <h1 class="cresco__title">Welcome to {{ CONNECTOR.name }}</h1>
             <p class="cresco__muted">You're signed in with your Maropost account, so there's no new password. Check your business details before connecting {{ marketplace.label }}.</p>
             <div class="cresco__fields">
-              <v-text-field v-model="businessName" label="Business name" />
+              <v-text-field v-model="setup.businessName" label="Business name" />
               <v-text-field :model-value="country" label="Selling from" readonly class="mp-field-readonly" />
               <v-text-field :model-value="currency" label="Currency" readonly class="mp-field-readonly" />
               <v-text-field :model-value="timeZone" label="Time zone" readonly class="mp-field-readonly" />
             </div>
             <div class="cresco__actions">
-              <v-btn color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="!businessName.trim()" @click="step = 'connect'">
+              <v-btn color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="!setup.businessName.trim()" @click="step = 'connect'">
                 Continue
               </v-btn>
             </div>
@@ -248,18 +292,18 @@ function cancel() {
               You'll sign in on {{ marketplace.sellerPortal }} and allow {{ CONNECTOR.name }} to list products, update stock and read orders.
               Your {{ marketplace.brandLabel }} password stays with {{ marketplace.brandLabel }}; Maropost never sees it.
             </p>
-            <div class="cresco__account" :class="{ 'cresco__account--done': authorized }">
+            <div class="cresco__account" :class="{ 'cresco__account--done': setup.authorized }">
               <span class="cresco__account-icon" aria-hidden="true">
-                <v-icon size="20">{{ authorized ? 'circle-check' : 'store' }}</v-icon>
+                <v-icon size="20">{{ setup.authorized ? 'circle-check' : 'store' }}</v-icon>
               </span>
               <div class="flex-grow-1 min-width-0">
                 <p class="cresco__account-title">{{ marketplace.label }}</p>
-                <p v-if="authorized" class="cresco__muted mb-0">{{ sellerAccount }} · Seller ID {{ sellerId }}</p>
+                <p v-if="setup.authorized" class="cresco__muted mb-0">{{ sellerAccount }} · Seller ID {{ sellerId }}</p>
                 <p v-else-if="authorizing" class="cresco__muted mb-0" aria-live="polite">Waiting for {{ marketplace.sellerPortal }}…</p>
                 <p v-else class="cresco__muted mb-0">Not connected yet</p>
               </div>
               <v-btn
-                v-if="!authorized"
+                v-if="!setup.authorized"
                 color="primary"
                 class="text-none"
                 variant="flat"
@@ -273,7 +317,7 @@ function cancel() {
             </div>
             <div class="cresco__actions">
               <v-btn variant="text" color="primary" class="text-none" prepend-icon="arrow-left" @click="step = 'business'">Back</v-btn>
-              <v-btn color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="!authorized" @click="step = 'map'">
+              <v-btn color="primary" variant="flat" class="text-none" append-icon="arrow-right" :disabled="!setup.authorized" @click="step = 'map'">
                 Continue
               </v-btn>
             </div>
@@ -290,7 +334,7 @@ function cancel() {
                 <span class="cresco__mapping-from">{{ category }}</span>
                 <v-icon size="16" class="cresco__muted d-none d-sm-inline" aria-hidden="true">arrow-right</v-icon>
                 <v-select
-                  v-model="categoryMap[category]"
+                  v-model="setup.categoryMap[category]"
                   :items="choices"
                   :aria-label="`${marketplace.brandLabel} category for ${category}`"
                   density="compact"
@@ -301,17 +345,17 @@ function cancel() {
             </div>
 
             <h2 class="cresco__subtitle">Products to list</h2>
-            <v-radio-group v-model="listMode" hide-details>
+            <v-radio-group v-model="setup.listMode" hide-details>
               <v-radio value="all" :label="`All products that can be sold online (${LISTABLE_INDEXES.length})`" />
               <v-radio value="choose" label="Choose products" />
             </v-radio-group>
-            <div v-if="listMode === 'choose'" class="cresco__products">
+            <div v-if="setup.listMode === 'choose'" class="cresco__products">
               <div v-for="group in productsByCategory" :key="group.category">
                 <p class="cresco__group">{{ group.category }}</p>
                 <v-checkbox
                   v-for="product in group.products"
                   :key="product.index"
-                  v-model="chosen"
+                  v-model="setup.chosen"
                   :value="product.index"
                   :label="product.name"
                   density="compact"
@@ -322,13 +366,14 @@ function cancel() {
             <p class="cresco__muted text-body-2 mt-2 mb-0">Gift cards and in-store services stay off marketplaces.</p>
 
             <h2 class="cresco__subtitle">Price on {{ marketplace.label }}</h2>
-            <v-radio-group v-model="priceMode" hide-details>
+            <v-radio-group v-model="setup.priceMode" hide-details>
               <v-radio value="same" label="Same price as in Maropost" />
               <v-radio value="adjust" label="Adjust every price by a percentage" />
             </v-radio-group>
             <v-text-field
-              v-if="priceMode === 'adjust'"
-              v-model.number="pricePercent"
+              v-if="setup.priceMode === 'adjust'"
+              v-model.number="setup.pricePercent"
+              :error-messages="priceProblem ? [priceProblem] : []"
               type="number"
               label="Adjust by"
               suffix="%"
@@ -360,8 +405,11 @@ function cancel() {
               <h1 class="cresco__title">You're all set</h1>
               <p class="cresco__muted">
                 {{ productIndexes.length }} {{ productIndexes.length === 1 ? 'product was' : 'products were' }} sent to {{ marketplace.label }}.
-                {{ marketplace.brandLabel }} reviews new listings; most go live within minutes. When you return to Maropost, {{ pending.name || marketplace.label }}
-                becomes a sales channel there, and its orders, returns and cancellations come into Maropost.
+                <template v-if="existing">{{ existing.name }} in Maropost shows them now.</template>
+                <template v-else>
+                  {{ marketplace.brandLabel }} reviews new listings; most go live within minutes. When you return to Maropost, {{ pending.name || marketplace.label }}
+                  becomes a sales channel there, and its orders, returns and cancellations come into Maropost.
+                </template>
               </p>
               <dl class="cresco__summary">
                 <div><dt>Marketplace</dt><dd>{{ marketplace.label }}</dd></div>
