@@ -156,7 +156,7 @@ const engine = computed(() => (storefront.searchable.value ? useMerchandisingSto
 const related = computed(() => {
   if (!product.value) return []
   return engine.value
-    ? recommendFor(product.value, storefrontProducts(commerce.products, channelId.value), engine.value)
+    ? recommendFor(product.value, storefrontProducts(commerce.products, channelId.value), engine.value, useMerchandisingStore().engineAllows(channelId.value, engine.value))
     : relatedProducts(commerce.products, channelId.value, product.value)
 })
 const relatedHeading = computed(() => (engine.value && product.value ? recommendationHeading(engine.value.type, product.value.name) : 'You may also like'))

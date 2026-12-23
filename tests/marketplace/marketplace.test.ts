@@ -5,13 +5,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { CATALOGUE } from '../../src/business/catalogue.ts'
 import {
-  LISTABLE_INDEXES, MARKETPLACES, categoryChoices, isMarketplaceId, listingIdFor, marketplaceFor, marketplaceOrderIdFor,
-  priceOn, sellerIdFor, suggestedCategory,
+  LISTABLE_INDEXES, MARKETPLACES, PERCENT_MAX, PERCENT_MIN, categoryChoices, isMarketplaceId, listingIdFor, marketplaceFor, marketplaceOrderIdFor,
+  percentProblem, priceOn, sellerIdFor, suggestedCategory,
 } from '../../src/marketplace/catalog.ts'
 import { FIRST_SYNC_MS, channelStatusFor, connectionStateOf, type MarketplaceConnection } from '../../src/marketplace/connection.ts'
 import { RETRY_SETTLE_MS, countListings, listedIndexes, listingsFor, syncHealthLabel } from '../../src/marketplace/listings.ts'
 import { cancellationsFor, fulfilmentUpdatesFor, placedAt, returnsFor, type ChannelOrder } from '../../src/marketplace/afterSale.ts'
-import { ACTIVITY_WINDOW_MS, activityFor } from '../../src/marketplace/activity.ts'
+import { ACTIVITY_WINDOW_MS, activityFor, latestSync } from '../../src/marketplace/activity.ts'
+import { beginConnection, readPendingConnection, savePendingConnection, type ConnectionSetup } from '../../src/marketplace/pending.ts'
 import { AMAZON_CHANNEL_ID, EBAY_CHANNEL_ID, ORDER_SOURCE_CHANNELS, seededMarketplaceChannels } from '../../src/marketplace/seeds.ts'
 import { MARKETPLACE_STORAGE_KEY, emptyRecord, readMarketplaceRecord, writeMarketplaceRecord } from '../../src/marketplace/storage.ts'
 
@@ -54,7 +55,8 @@ function orders(): ChannelOrder[] {
       id: 500 + i,
       orderNumber: `#${12000 + i}`,
       date,
-      status: i % 17 === 0 ? 'Cancelled' : 'Completed',
+      status: i % 17 === 0 ? 'Cancelled' : i % 13 === 5 && i % 40 >= 3 ? 'Refunded' : 'Completed',
+      paymentStatus: i % 17 === 0 ? 'Voided' : i % 13 === 5 && i % 40 >= 3 ? 'Refunded' : 'Paid',
       fulfillmentStatus: i % 29 === 0 ? 'Return Requested' : shipped ? 'Shipped' : 'Ready For Fulfillment',
       total: '120.00',
       customer: { name: `Buyer ${i}` },
@@ -106,10 +108,23 @@ test('ids look like each marketplace writes them, and are the same on every load
 
 // ── Listings and connection ──────────────────────────────────────────────────
 
-test('a seeded channel lists most listable products; a channel connected here lists what was chosen', () => {
-  const seeded = listedIndexes('marketplace-amazon', {})
-  assert.ok(seeded.length > LISTABLE_INDEXES.length * 0.7 && seeded.length < LISTABLE_INDEXES.length)
-  assert.deepEqual(listedIndexes('x', { productIndexes: [3, 4, 0, 27] }), [3, 4])
+test('a seeded channel lists every product a marketplace takes; a channel connected here lists what was chosen', () => {
+  assert.deepEqual(listedIndexes({}), LISTABLE_INDEXES)
+  assert.deepEqual(listedIndexes({ productIndexes: [3, 4, 0, 27] }), [3, 4])
+})
+
+test('a price adjustment keeps every price above zero, and an emptied field is not 0%', () => {
+  for (const percent of [-150, -100, -99, PERCENT_MIN - 1, PERCENT_MAX + 1, '', '  ', null, undefined, 'five', NaN]) assert.ok(percentProblem(percent), String(percent))
+  for (const percent of [PERCENT_MIN, -12.5, 0, '5', PERCENT_MAX]) assert.equal(percentProblem(percent), null, String(percent))
+  for (const index of LISTABLE_INDEXES) assert.ok(priceOn(walmart, CATALOGUE[index]!.price, { kind: 'adjust', percent: PERCENT_MIN }) > 0)
+})
+
+test('a listing was never synced before its marketplace was connected', () => {
+  const connectedAt = new Date(NOW - 60_000).toISOString()
+  const fresh = connection({ connectedAt, lastSyncAt: connectedAt })
+  for (const listing of listingsFor({ channelId: 'marketplace-walmart-us', marketplace: walmart, connection: fresh }, NOW)) {
+    assert.ok(Date.parse(listing.lastSyncedAt) >= Date.parse(connectedAt), listing.name)
+  }
 })
 
 test('listings are the same on every load; failures come with a reason a merchant can act on', () => {
@@ -119,6 +134,8 @@ test('listings are the same on every load; failures come with a reason a merchan
   const failed = first.filter((listing) => listing.status === 'failed')
   assert.equal(failed.length, 3)
   for (const listing of failed) assert.match(listing.reason!, /retry\.$/)
+  // No product's title is anywhere near a marketplace's limit, so none is refused for it.
+  for (const listing of failed) assert.doesNotMatch(listing.reason!, /[Tt]itle/)
   for (const listing of first) {
     assert.equal(listing.productId, 1000 + listing.productIndex)
     assert.ok(Date.parse(listing.lastSyncedAt) <= NOW)
@@ -154,34 +171,85 @@ test('a retried listing waits for the marketplace, then goes live; the channel i
 
 // ── After the sale ───────────────────────────────────────────────────────────
 
-test('tracking goes back for every shipped order; recent ones are sent, older ones confirmed', () => {
+const at = (iso: string) => Date.parse(iso)
+/** The order's own day, as its page and timeline say it. */
+const dayOf = (iso: string) => {
+  const day = new Date(iso)
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+}
+
+test('tracking goes back for every shipped order, on the day the order says it shipped', () => {
   const updates = fulfilmentUpdatesFor(orders(), amazon, NOW)
   assert.equal(updates.length, orders().filter((order) => order.trackingNumber).length)
   assert.ok(updates.some((update) => update.status === 'confirmed'))
   for (const update of updates) {
-    assert.ok(Date.parse(update.sentAt) < NOW)
-    if (update.status === 'failed') assert.ok(update.reason)
+    const order = orders().find((o) => o.id === update.orderId)!
+    assert.ok(at(update.sentAt) < NOW)
+    assert.ok(at(update.sentAt) >= placedAt(order, NOW))
+    assert.equal(dayOf(update.sentAt), order.date)
+    if (update.status === 'resending') assert.ok(update.reason)
   }
-  assert.deepEqual(updates, [...updates].sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt)))
+  assert.deepEqual(updates, [...updates].sort((a, b) => at(b.sentAt) - at(a.sentAt)))
 })
 
-test('returns include every Return Requested order, and go from requested to refunded with age', () => {
-  const returns = returnsFor(orders(), amazon, NOW)
-  for (const order of orders().filter((o) => o.fulfillmentStatus === 'Return Requested')) {
-    const found = returns.find((item) => item.orderId === order.id)
-    assert.ok(found)
-    assert.equal(found.status, 'requested')
+test('an order shipped here was sent when it shipped, however old it is; one with only a label was not sent', () => {
+  const shippedAt = new Date(NOW - 5 * 60_000).toISOString()
+  const old = orders().find((order) => order.trackingNumber && order.date === orders()[31]!.date)!
+  const [update] = fulfilmentUpdatesFor([{ ...old, shippedAt }], amazon, NOW)
+  assert.equal(update!.sentAt, shippedAt)
+  assert.notEqual(update!.status, 'confirmed')
+  assert.deepEqual(fulfilmentUpdatesFor([{ ...old, fulfillmentStatus: 'Ready For Fulfillment' }], amazon, NOW), [])
+})
+
+test('a refused tracking update is sent again and confirmed within a day', () => {
+  const many = Array.from({ length: 40 }, (_, n) => orders().map((order) => ({ ...order, id: order.id + n * 1000 }))).flat()
+  const updates = fulfilmentUpdatesFor(many, amazon, NOW)
+  assert.ok(updates.some((update) => update.status === 'resending'))
+  for (const update of updates) if (NOW - at(update.sentAt) >= 86_400_000) assert.equal(update.status, 'confirmed')
+})
+
+test('a return is Refunded exactly when its order\'s money went back', () => {
+  const all = orders()
+  const returns = returnsFor(all, amazon, NOW)
+  assert.deepEqual(returnsFor(all, amazon, NOW), returns)
+  for (const item of returns) {
+    const order = all.find((o) => o.id === item.orderId)!
+    assert.equal(item.status === 'refunded', order.paymentStatus === 'Refunded', item.orderNumber)
+    assert.ok(at(item.requestedAt) < NOW)
+    assert.ok(at(item.requestedAt) >= placedAt(order, NOW))
   }
-  assert.ok(returns.every((item) => Date.parse(item.requestedAt) < NOW))
-  assert.deepEqual(returnsFor(orders(), amazon, NOW), returns)
+  const found = (order: ChannelOrder) => returns.find((item) => item.orderId === order.id)
+  for (const order of all.filter((o) => o.fulfillmentStatus === 'Return Requested')) assert.equal(!!found(order), order.status !== 'Cancelled')
+  for (const order of all.filter((o) => o.status === 'Refunded' && o.trackingNumber)) assert.equal(found(order)!.status, 'refunded')
+})
+
+test('a return still open is under eight days old, and is refunded once the merchant refunds its order', () => {
+  const many = Array.from({ length: 40 }, (_, n) => orders().map((order) => ({ ...order, id: order.id + n * 1000 }))).flat()
+  const open = returnsFor(many, amazon, NOW).filter((item) => many.find((o) => o.id === item.orderId)!.fulfillmentStatus !== 'Return Requested' && item.status !== 'refunded')
+  assert.deepEqual(new Set(open.map((item) => item.status)), new Set(['requested', 'in_transit', 'received']))
+  for (const item of open) assert.ok(NOW - at(item.requestedAt) < 8 * 86_400_000)
+  const order = many.find((o) => o.id === open[0]!.orderId)!
+  assert.equal(returnsFor([{ ...order, paymentStatus: 'Refunded' }], amazon, NOW)[0]!.status, 'refunded')
+  assert.equal(returnsFor([{ ...order, paymentStatus: 'Partially Refunded', refunded: '20.00' }], amazon, NOW)[0]!.status, 'refunded')
 })
 
 test('cancellations are the cancelled orders, by the buyer or the marketplace, with a reason', () => {
   const cancellations = cancellationsFor(orders(), amazon, NOW)
   assert.equal(cancellations.length, orders().filter((order) => order.status === 'Cancelled').length)
   for (const item of cancellations) {
+    const order = orders().find((o) => o.id === item.orderId)!
     assert.ok(item.reason)
     if (item.by === 'marketplace') assert.match(item.reason, /^Amazon cancelled it/)
+    assert.equal(dayOf(item.cancelledAt), order.date)
+    assert.ok(at(item.cancelledAt) >= placedAt(order, NOW))
+  }
+})
+
+test('an order the merchant cancelled is theirs, at the time they did it, with no reason made up', () => {
+  const cancelledAt = new Date(NOW - 60_000).toISOString()
+  for (const order of orders().slice(0, 40)) {
+    const [item] = cancellationsFor([{ ...order, status: 'Cancelled', cancelledAt }], amazon, NOW)
+    assert.deepEqual([item!.by, item!.cancelledAt, item!.reason], ['merchant', cancelledAt, 'Cancelled in Maropost'])
   }
 })
 
@@ -233,6 +301,47 @@ test('the demo account starts with Amazon (healthy) and eBay (sync issue), ownin
   assert.equal(ebayChannel!.marketplace!.failing, 3)
   assert.deepEqual(ORDER_SOURCE_CHANNELS, { Amazon: AMAZON_CHANNEL_ID, eBay: EBAY_CHANNEL_ID })
   for (const channel of seededMarketplaceChannels(NOW)) assert.ok(Date.parse(channel.marketplace!.lastSyncAt) < NOW)
+  // Their orders were taken at the shop's own prices, so that is what they list at.
+  for (const channel of seededMarketplaceChannels(NOW)) assert.deepEqual(channel.marketplace!.priceRule, { kind: 'same' })
+})
+
+test('the last sync is the newest one asked for here, when that is later', () => {
+  const since = new Date(NOW - 27 * 60_000).toISOString()
+  const event = (minutesAgo: number, kind: 'sync' | 'products') => ({ id: `${kind}${minutesAgo}`, at: new Date(NOW - minutesAgo * 60_000).toISOString(), kind, text: '' })
+  assert.equal(latestSync(since, undefined), since)
+  assert.equal(latestSync(since, [event(400, 'sync')]), since)
+  assert.equal(latestSync(since, [event(2, 'products'), event(5, 'sync'), event(9, 'sync')]), new Date(NOW - 5 * 60_000).toISOString())
+})
+
+// ── The connection in progress ───────────────────────────────────────────────
+
+const SETUP: ConnectionSetup = {
+  businessName: 'Scooter Village', authorized: true, listMode: 'choose', chosen: [3, 4, 5],
+  priceMode: 'adjust', pricePercent: 5, categoryMap: { Helmets: 'Sports & Outdoors › Other' },
+}
+
+test('what was chosen on the Maximizer pages survives a reload, an emptied field included', () => {
+  const storage = memoryStorage()
+  const pending = { accountId: '2000290', marketplaceId: 'walmart-us' as const, name: 'Walmart US', description: '' }
+  savePendingConnection({ ...pending, setup: SETUP }, storage)
+  assert.deepEqual(readPendingConnection(storage), { ...pending, setup: SETUP })
+  savePendingConnection({ ...pending, setup: { ...SETUP, pricePercent: '' } }, storage)
+  assert.equal(readPendingConnection(storage)!.setup!.pricePercent, '')
+  // As the version before this one kept it, and with choices this build cannot read.
+  storage.setItem('mp.marketplace.pending.v1', JSON.stringify(pending))
+  assert.deepEqual(readPendingConnection(storage), pending)
+  storage.setItem('mp.marketplace.pending.v1', JSON.stringify({ ...pending, setup: { ...SETUP, chosen: 'all' } }))
+  assert.deepEqual(readPendingConnection(storage), pending)
+})
+
+test('continuing to Cresco again with the same marketplace keeps the choices; another marketplace starts afresh', () => {
+  const storage = memoryStorage()
+  const pending = { accountId: '2000290', marketplaceId: 'walmart-us' as const, name: 'Walmart US', description: '' }
+  savePendingConnection({ ...pending, setup: SETUP }, storage)
+  beginConnection({ ...pending, name: 'Walmart' }, storage)
+  assert.deepEqual(readPendingConnection(storage), { ...pending, name: 'Walmart', setup: SETUP })
+  beginConnection({ ...pending, marketplaceId: 'tiktok-us' }, storage)
+  assert.equal(readPendingConnection(storage)!.setup, undefined)
 })
 
 // ── Storage ──────────────────────────────────────────────────────────────────
@@ -267,4 +376,14 @@ test('a record this build cannot read is left out, item by item', () => {
   assert.equal(record.retried.b, undefined)
   assert.deepEqual(record.events.a!.map((entry) => entry.id), ['f'])
   assert.equal(writeMarketplaceRecord(undefined, emptyRecord()), false)
+})
+
+test('a price adjustment kept before there was a limit comes back inside it', () => {
+  const storage = memoryStorage()
+  const [good] = seededMarketplaceChannels(NOW)
+  const kept = (percent: number) => ({ ...good!, id: `m${percent}`, marketplace: { ...good!.marketplace!, priceRule: { kind: 'adjust' as const, percent } } })
+  writeMarketplaceRecord(storage, { ...emptyRecord(), channels: [kept(-150), kept(5), kept(9000)] })
+  assert.deepEqual(readMarketplaceRecord(storage).channels.map((channel) => channel.marketplace!.priceRule), [
+    { kind: 'adjust', percent: PERCENT_MIN }, { kind: 'adjust', percent: 5 }, { kind: 'adjust', percent: PERCENT_MAX },
+  ])
 })

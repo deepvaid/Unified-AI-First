@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
@@ -162,6 +162,11 @@ function removeEditLeadsTo(t: string) {
   editLeadsTo.value = editLeadsTo.value.filter((x) => x !== t)
 }
 
+// A one-way synonym that leads to nothing finds nothing; its field says so once saving is tried.
+const editSubmitted = ref(false)
+const leadsToMissing = computed(() => editType.value === 'one_way' && editLeadsTo.value.length === 0)
+watch(editDrawer, (isOpen) => { if (isOpen) editSubmitted.value = false })
+
 /** "Add new" uses the same drawer, with nothing in it and no synonym to update. */
 function openCreate() {
   editTarget.value = null
@@ -181,6 +186,8 @@ function submitEdit() {
     toast.error('Add at least one query.')
     return
   }
+  editSubmitted.value = true
+  if (leadsToMissing.value) return
   const payload = {
     type: editType.value,
     queries: [...editQueries.value],
@@ -293,6 +300,7 @@ function doDelete() {
         <template #item.status="{ item }">
           <div class="d-flex align-center gap-2">
             <v-switch
+              class="flex-shrink-0"
               :model-value="item.status === 'active'"
               color="success"
               density="compact"
@@ -437,9 +445,10 @@ function doDelete() {
         <template v-if="editType === 'one_way'">
           <v-text-field
             v-model="editLeadsToInput"
-            label="Leads to"
+            label="Leads to *"
             hint="Type a term, then press Enter"
             persistent-hint
+            :error-messages="editSubmitted && leadsToMissing ? ['Add at least one term the search should also find'] : []"
             @keydown.enter.prevent="addEditLeadsTo"
           />
           <div v-if="editLeadsTo.length > 0" class="d-flex flex-wrap gap-1">

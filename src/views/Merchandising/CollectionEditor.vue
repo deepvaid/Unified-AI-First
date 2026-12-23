@@ -53,6 +53,7 @@ const draft = ref({
 })
 const savedSnapshot = ref(JSON.stringify(draft.value))
 const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value)
+const canSave = computed(() => dirty.value && !!draft.value.pageUrl.trim())
 
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(dirty, {
   title: 'Leave collection editor?',
@@ -78,7 +79,7 @@ function removeFilter(index: number) {
 }
 
 function save() {
-  if (!collection.value || !dirty.value) return
+  if (!collection.value || !canSave.value) return
   store.saveCollectionConfig(collection.value.id, {
     useShopifyFilters: draft.value.useShopifyFilters,
     pageUrl: draft.value.pageUrl.trim(),
@@ -101,7 +102,7 @@ function save() {
           variant="flat"
           class="mr-2"
         />
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!dirty" @click="save">
+        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="check" :disabled="!canSave" @click="save">
           Save
         </v-btn>
       </template>

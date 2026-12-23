@@ -14,6 +14,7 @@ import {
   FILTER_DISPLAY_LABELS, createFilterError, displaysFor, filterLabelFromName, filterNameFromPrefix, filterValues,
   type FilterDisplay, type FilterGroup,
 } from '@/merchandising/filters'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 // Settings › Primary setup › Filtering in Findify: the filters a store's search results and smart
 // collections offer. The groups and their counts come from the store's products
@@ -33,6 +34,10 @@ const headers = [
 ]
 
 const groups = computed(() => store.filterGroupList)
+const shownGroups = computed(() => {
+  const text = search.value.trim().toLowerCase()
+  return groups.value.filter((g) => !text || g.label.toLowerCase().includes(text) || g.internalName.toLowerCase().includes(text))
+})
 const isFirst = (g: FilterGroup) => groups.value[0]?.id === g.id
 const isLast = (g: FilterGroup) => groups.value[groups.value.length - 1]?.id === g.id
 
@@ -119,18 +124,19 @@ function doDelete() {
       </template>
     </MpPageHeader>
 
+    <MerchNotUsedNote what="these filter settings" />
+
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
         title="All filters"
         search-placeholder="Search filters…"
-        :total-count="groups.length"
+        :total-count="shownGroups.length"
       />
 
       <v-data-table
         :headers="headers"
-        :items="groups"
-        :search="search"
+        :items="shownGroups"
         item-value="id"
         hover
         density="comfortable"
@@ -194,8 +200,8 @@ function doDelete() {
         <template #no-data>
           <MpEmptyState
             icon="list-filter"
-            title="No filters yet"
-            description="Filters appear here once this store's products have categories, brands, colours, sizes or prices."
+            :title="search ? 'No filters match your search' : 'No filters yet'"
+            :description="search ? 'Try a different name.' : `Filters appear here once this store's products have categories, brands, colours, sizes or prices.`"
           />
         </template>
       </v-data-table>

@@ -67,7 +67,7 @@ export function activityFor(input: ActivityInput, now: number): ActivityEntry[] 
   }
 
   add(connectedAt, 'connected', `Connected to ${marketplace.label} through Marketplace Maximizer`, 'connected')
-  add(connectedAt + MINUTE, 'products', `Sent ${plural(listings.length, 'product', 'products')} to ${marketplace.label}`, 'first-send')
+  add(connectedAt + MINUTE, 'products', `Sent your products to ${marketplace.label}`, 'first-send')
 
   // Stock goes out every hour from the connection on, to the last sync.
   for (let at = lastSync; at > Math.max(since, connectedAt + 60 * MINUTE); at -= 60 * MINUTE) {
@@ -84,11 +84,11 @@ export function activityFor(input: ActivityInput, now: number): ActivityEntry[] 
   for (const order of input.orders) add(order.at, 'order', `Imported order ${order.orderNumber} from ${marketplace.brandLabel}`, String(order.id))
   for (const update of input.fulfilments) {
     const at = Date.parse(update.sentAt)
-    if (update.status === 'failed') add(at, 'failure', `Tracking for order ${update.orderNumber} was not accepted: ${update.reason}`, `tracking-${update.orderId}`)
+    if (update.status === 'resending') add(at, 'failure', `Tracking for order ${update.orderNumber} was not accepted: ${update.reason}`, `tracking-${update.orderId}`)
     else add(at, 'fulfilment', `Sent ${update.carrier} tracking for order ${update.orderNumber}`, String(update.orderId))
   }
   for (const item of input.returns) add(Date.parse(item.requestedAt), 'return', `Return requested for order ${item.orderNumber}: ${item.reason.toLowerCase()}`, String(item.orderId))
-  for (const item of input.cancellations) add(Date.parse(item.cancelledAt), 'cancellation', `Order ${item.orderNumber} cancelled by ${item.by === 'buyer' ? 'the buyer' : marketplace.brandLabel}`, String(item.orderId))
+  for (const item of input.cancellations) add(Date.parse(item.cancelledAt), 'cancellation', `Order ${item.orderNumber} cancelled ${item.by === 'merchant' ? 'in Maropost' : `by ${item.by === 'buyer' ? 'the buyer' : marketplace.brandLabel}`}`, String(item.orderId))
 
   for (const entry of input.extra ?? []) {
     const at = Date.parse(entry.at)
@@ -96,4 +96,9 @@ export function activityFor(input: ActivityInput, now: number): ActivityEntry[] 
   }
 
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id))
+}
+
+/** When a channel last synced: `since`, or the newest sync the merchant asked for after that. */
+export function latestSync(since: string, events: readonly ActivityEntry[] | undefined): string {
+  return (events ?? []).reduce((latest, event) => (event.kind === 'sync' && Date.parse(event.at) > Date.parse(latest) ? event.at : latest), since)
 }

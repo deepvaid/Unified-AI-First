@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { classifyIntent, isExplainQuestion, isQuestion, routePrompt, visualAsk, wantsVisual } from '../../src/davinci/promptRouting.ts'
+import { allTours } from '../../src/tour/tour.ts'
 import { ctx, SERVICE_ONLY_METRICS } from './fixtures.ts'
 
 const lane = (prompt: string, overrides = {}) => routePrompt(prompt, ctx(overrides))
@@ -74,7 +75,7 @@ test('on a dashboard, a bare metric word is a request for that metric', () => {
 })
 
 // ── Status asks stay canned cards ──
-for (const prompt of ["How's revenue this week?", 'how much did we make', 'revenue today', 'Show me revenue this week', 'How much did we make last week?']) {
+for (const prompt of ["How's revenue this week?", 'What was revenue in November?', 'Revenue in November', 'What was revenue last month?', 'sales since 1 December', 'how much did we make', 'revenue today', 'Show me revenue this week', 'How much did we make last week?']) {
   test(`revenue card: "${prompt}"`, () => {
     assert.deepEqual(lane(prompt), { lane: 'intent', intent: 'revenue' })
   })
@@ -351,6 +352,19 @@ test('asking to be shown around offers the tours; asking how one thing works off
   assert.deepEqual(lane('walk me through subscriptions'), { lane: 'tour', tour: 'subscriptions' })
   assert.deepEqual(lane('Show me how marketplaces work'), { lane: 'tour', tour: 'marketplaces' })
   assert.deepEqual(lane('take the tour of profit'), { lane: 'tour', tour: 'profit' })
+})
+
+test('a tour asked for by its name is that tour', () => {
+  for (const tour of allTours()) {
+    for (const ask of [`Show me the ${tour.name}`, `Start the ${tour.name}`, tour.name, `Can I take the ${tour.name.toLowerCase()}?`, `open the ${tour.name}`]) {
+      assert.deepEqual(lane(ask), { lane: 'tour', tour: tour.id }, ask)
+    }
+  }
+  assert.deepEqual(lane('Take the subscription tour'), { lane: 'tour', tour: 'subscriptions' })
+  assert.deepEqual(lane('Is there an Amazon tour?'), { lane: 'tour', tour: 'marketplaces' })
+  // A tour in something to be written or sent is not one of these.
+  assert.deepEqual(lane('Send a campaign about our wholesale factory tour'), { lane: 'intent', intent: 'campaign' })
+  assert.notEqual(lane('Write an email to subscribers about our winery tour').lane, 'tour')
   // How something else works stays a question for the advisor.
   assert.deepEqual(lane('How does segmentation work?'), { lane: 'gemini' })
 })

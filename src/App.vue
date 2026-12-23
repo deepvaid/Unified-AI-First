@@ -30,6 +30,7 @@ import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { isCatalogScenario } from '@/composables/catalogCopilotConfig'
 import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
 import { readStored } from '@/utils/browserStorage'
+import { focusTrail, returnFocus } from '@/utils/returnFocus'
 
 // Apply stored accent and theme to Vuetify on initial mount
 const { accent, mode, setAccent, setMode } = useAppTheme()
@@ -209,18 +210,23 @@ const copilotVisible = computed({
     copilot.isOpen = value
   },
 })
-// The drawer goes `inert` when it closes, which drops focus to <body>. Remember what had focus when it
-// opened (the AI Assistant pill, an 'Ask Da Vinci' button …) and hand focus back when it closes.
-let copilotOpener: HTMLElement | null = null
+// Opening the drawer puts the keyboard in its message box. It goes `inert` when it closes, which drops
+// focus to <body>, so what had focus when it opened (or the button of the menu that was in) gets it back.
+const copilotBot = ref<InstanceType<typeof MpDaVinciBot> | null>(null)
+let copilotOpener: HTMLElement[] = []
 watch(copilotVisible, async (open) => {
   if (open) {
-    const active = document.activeElement
-    copilotOpener = active instanceof HTMLElement && active !== document.body ? active : null
+    copilotOpener = focusTrail()
+    await nextTick()
+    copilotBot.value?.focusFirst()
     return
   }
+  const active = document.activeElement
+  const wasInside = !active || active === document.body || !!active.closest('.copilot-drawer')
   await nextTick()
-  if (copilotOpener?.isConnected) copilotOpener.focus()
-  copilotOpener = null
+  // A page that took the drawer's place (the full-page conversation) has a message box of its own to focus.
+  if (wasInside && copilotAvailable.value) returnFocus(copilotOpener)
+  copilotOpener = []
 })
 // Rounded content frame — resolvedFrame already folds in the shell's default.
 const showFrame = computed(() => resolvedFrame.value && !isFullPage.value && !isFlush.value)
@@ -297,6 +303,7 @@ const copilotDrawerWidth = computed(() => {
       }"
     >
       <MpDaVinciBot
+        ref="copilotBot"
         :visible="copilotVisible"
         @close="copilot.close()"
         @expand="copilot.toggleExpanded()"

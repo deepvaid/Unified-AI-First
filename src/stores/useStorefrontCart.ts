@@ -213,26 +213,35 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
    * An approved trade buyer is offered no plan, so a subscription put in the cart
    * before they signed in is bought once instead, at the price they are shown
    * (`boughtOnce`). `products` as that shopper is shown them. A product sold only on
-   * a plan (a starter kit) is taken out instead, and remembered for the cart page to say (planOnlyFor).
+   * a plan (a starter kit) is taken out instead, and remembered for the cart page to say (planOnlyFor);
+   * so is an item whose subscription and one-time line come to more than MAX_QTY together (cutFor).
    */
   function buyOnce(channelId: string, products: readonly PricedProduct[]): void {
     const lines = linesFor(channelId)
     if (!lines.some((line) => line.plan)) return
-    const { lines: kept, dropped } = boughtOnce(lines, products)
+    const { lines: kept, dropped, cut: over } = boughtOnce(lines, products)
     carts.value[channelId] = kept
+    if (over.length) cut.value[channelId] = over.map(({ line, asked }) => `${line.name}${line.variantTitle ? `, ${line.variantTitle}` : ''} (you had ${asked})`)
     if (dropped.length) planOnly.value[channelId] = [...new Set(dropped.map((line) => line.name))]
   }
 
-  // What buyOnce took out because it is sold on a subscription only, for the cart
-  // page to say once. Remembered for this page view only.
+  // What buyOnce took out because it is sold on a subscription only, and what it lowered,
+  // for the cart page to say once. Remembered for this page view only.
   const planOnly = ref<Record<string, string[]>>({})
+  const cut = ref<Record<string, string[]>>({})
 
   function planOnlyFor(channelId: string): string[] {
     return planOnly.value[channelId] ?? []
   }
 
-  function dismissPlanOnly(channelId: string): void {
+  /** "Unwind (you had 120)", for each item buyOnce lowered to MAX_QTY. */
+  function cutFor(channelId: string): string[] {
+    return cut.value[channelId] ?? []
+  }
+
+  function dismissBoughtOnce(channelId: string): void {
     delete planOnly.value[channelId]
+    delete cut.value[channelId]
   }
 
   // ── Order again ──────────────────────────────────────────────────
@@ -265,6 +274,6 @@ export const useStorefrontCartStore = defineStore('storefrontCart', () => {
 
   return {
     carts, linesFor, add, setQty, remove, prune, clear, storeChanged, noticeFor, dismissNotice, count, subtotal, codeFor, setCode,
-    followTradeDiscount, buyOnce, planOnlyFor, dismissPlanOnly, noteUnavailable, unavailableFor, loweredFor,
+    followTradeDiscount, buyOnce, planOnlyFor, cutFor, dismissBoughtOnce, noteUnavailable, unavailableFor, loweredFor,
   }
 })

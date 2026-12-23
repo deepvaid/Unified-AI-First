@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
@@ -16,6 +16,7 @@ const invoice = computed(() => selected.value && trade.invoiceFor(selected.value
 const today = () => localDateKey(Date.now())
 const receipt = ref<Receipt>({ date: today(), method: 'Bank transfer' })
 const error = ref('')
+const closeButton = ref<{ $el: HTMLElement }>()
 watch(selected, () => {
   receipt.value = { date: today(), method: 'Bank transfer' }
   error.value = ''
@@ -26,7 +27,13 @@ async function save() {
     error.value = 'Choose a payment date between the issue date and today.'
     return
   }
-  if (!await maropay.recordInvoicePayment(bill, { ...receipt.value })) error.value = 'The payment could not be saved. Check the invoice and try again.'
+  if (!await maropay.recordInvoicePayment(bill, { ...receipt.value })) {
+    error.value = 'The payment could not be saved. Check the invoice and try again.'
+    return
+  }
+  // Record payment goes once it is paid, and would take the focus with it.
+  await nextTick()
+  closeButton.value?.$el.focus()
 }
 </script>
 
@@ -53,7 +60,7 @@ async function save() {
       </template>
     </MpFormGrid>
     <template #footer>
-      <v-btn variant="text" @click="selected = undefined">{{ invoice && isUnpaid(invoice) ? 'Cancel' : 'Close' }}</v-btn>
+      <v-btn ref="closeButton" variant="text" @click="selected = undefined">{{ invoice && isUnpaid(invoice) ? 'Cancel' : 'Close' }}</v-btn>
       <v-btn v-if="invoice && isUnpaid(invoice)" color="primary" variant="flat" @click="save">Record payment</v-btn>
     </template>
   </MpDrawerWrapper>

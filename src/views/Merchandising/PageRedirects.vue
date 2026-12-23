@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { byDisplayDate } from '@/utils/displayDate'
 import { useRoute } from 'vue-router'
-import { redirectPath } from '@/storefront/search'
+import { redirectAddress, redirectPath } from '@/storefront/search'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -22,7 +22,7 @@ const route = useRoute()
 /** Where the row's link opens. A page of a store that runs in this app opens there; its public address is not a live site. */
 function hrefOf(redirect: PageRedirect): string {
   const path = store.ownData ? redirectPath(redirect.leadsTo, store.activeStore.domain) : null
-  return path ? `/accounts/${String(route.params.accountId)}/sales_channels/${store.activeChannelId}/storefront${path}` : redirect.leadsTo
+  return path ? `/accounts/${String(route.params.accountId)}/sales_channels/${store.activeChannelId}/storefront${path}` : redirectAddress(redirect.leadsTo) ?? redirect.leadsTo
 }
 
 const createOpen = ref(true)
@@ -63,10 +63,16 @@ function removeQuery(q: string) {
   draftQueries.value = draftQueries.value.filter((x) => x !== q)
 }
 
+/** What is wrong with a destination: it is a page of the store, or a full address. */
+function urlError(typed: string): string {
+  if (!typed.trim()) return 'Enter the page shoppers should land on'
+  return redirectAddress(typed) ? '' : 'Enter a page of your store that starts with /, like /collections/sale, or a full address, like https://example.com/sale'
+}
+
 // A redirect needs at least one query and a destination; the empty one says so on the field itself.
 const createSubmitted = ref(false)
 const createQueriesMissing = computed(() => draftQueries.value.length === 0)
-const createUrlMissing = computed(() => !draftUrl.value.trim())
+const createUrlError = computed(() => urlError(draftUrl.value))
 
 function resetDraft() {
   draftQueries.value = []
@@ -79,8 +85,8 @@ function createRedirect() {
   // A query typed and not yet entered counts.
   addQuery()
   createSubmitted.value = true
-  if (createQueriesMissing.value || createUrlMissing.value) return
-  store.createRedirect({ queries: [...draftQueries.value], leadsTo: draftUrl.value.trim() })
+  if (createQueriesMissing.value || createUrlError.value) return
+  store.createRedirect({ queries: [...draftQueries.value], leadsTo: redirectAddress(draftUrl.value)! })
   toast.info('Page redirect created')
   resetDraft()
 }
@@ -117,7 +123,7 @@ const { dirty: editDirty, confirmDiscard, requestClose: requestEditClose, discar
 )
 const editSubmitted = ref(false)
 const editQueriesMissing = computed(() => editQueries.value.length === 0)
-const editUrlMissing = computed(() => !editUrl.value.trim())
+const editUrlError = computed(() => urlError(editUrl.value))
 
 function openEdit(item: PageRedirect) {
   editTarget.value = item
@@ -146,8 +152,8 @@ function submitEdit() {
   if (!editTarget.value) return
   addEditQuery()
   editSubmitted.value = true
-  if (editQueriesMissing.value || editUrlMissing.value) return
-  store.saveRedirect(editTarget.value.id, { queries: [...editQueries.value], leadsTo: editUrl.value.trim() })
+  if (editQueriesMissing.value || editUrlError.value) return
+  store.saveRedirect(editTarget.value.id, { queries: [...editQueries.value], leadsTo: redirectAddress(editUrl.value)! })
   editDrawer.value = false
   toast.info('Page redirect updated')
 }
@@ -203,8 +209,7 @@ function submitEdit() {
               label="Lead to URL *"
               placeholder="https://your-store.com/page"
               prepend-inner-icon="link"
-              :error="createSubmitted && createUrlMissing"
-              :error-messages="createSubmitted && createUrlMissing ? ['Enter the page shoppers should land on'] : []"
+              :error-messages="createSubmitted && createUrlError ? [createUrlError] : []"
             />
             <div v-if="draftQueries.length > 0" class="mp-form-grid__full d-flex flex-wrap gap-1">
               <v-chip
@@ -331,8 +336,7 @@ function submitEdit() {
           label="Lead to URL *"
           placeholder="https://your-store.com/page"
           prepend-inner-icon="link"
-          :error="editSubmitted && editUrlMissing"
-          :error-messages="editSubmitted && editUrlMissing ? ['Enter the page shoppers should land on'] : []"
+          :error-messages="editSubmitted && editUrlError ? [editUrlError] : []"
         />
       </MpFormGrid>
       <template #footer>

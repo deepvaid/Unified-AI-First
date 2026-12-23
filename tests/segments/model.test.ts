@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  blankCriterion, countForModel, criterionShare, describeModel, estimateMatches, isCriterionComplete, modelKey, summarizeCriterion, toBuilderRules, toStoredRules,
+  blankCriterion, countForModel, criterionProblems, criterionShare, describeModel, emptyRules, estimateMatches, isCriterionComplete, modelKey, summarizeCriterion, toBuilderRules, toStoredRules,
   valueKind, type StoredCriterion,
 } from '../../src/segments/model.ts'
 
@@ -95,4 +95,51 @@ test('a new segment’s count is a share of the audience, the same for the same 
   assert.ok(a > 25 && a < 45_231 * 0.2, String(a))
   const anyOf = { includeAllActive: false, rules: [...model.rules, { connector: 'AND' as const, criteria: [c({ category: 'Site Visits', field: 'Visited Site' })] }] }
   assert.ok(countForModel({ audience: 45_231, model: anyOf, logic: 'any' }) > countForModel({ audience: 45_231, model: anyOf, logic: 'all' }))
+})
+
+test('a value no contact could match is refused, with the reason at its field', () => {
+  const orders = (patch: Partial<StoredCriterion>) => c({ category: 'Purchase Activity', field: 'Placed Orders', ...patch })
+  const ltv = (monetaryOperator: string, monetaryValue: string) => c({ category: 'Purchase Activity', field: 'Lifetime Value', monetaryOperator, monetaryValue })
+  const joined = (patch: Partial<StoredCriterion>) => c({ field: 'created_at', ...patch })
+  const refused: [string, StoredCriterion, string][] = [
+    ['times the wrong way round', orders({ frequency: 'Between', frequencyValue: '10', frequencyValueTo: '2' }), 'frequencyValueTo'],
+    ['dates the wrong way round', orders({ recency: 'Between', recencyValue: '2026-12-01', recencyValueTo: '2026-01-01' }), 'recencyValueTo'],
+    ['days before today below 1', orders({ recency: 'In The Past', recencyValue: '-5' }), 'recencyValue'],
+    ['no days', orders({ recency: 'More Than', recencyValue: '0' }), 'recencyValue'],
+    ['fewer than no times', orders({ frequency: 'Less Than', frequencyValue: '0' }), 'frequencyValue'],
+    ['a count below zero', orders({ frequency: 'At Least', frequencyValue: '-1' }), 'frequencyValue'],
+    ['half an order', orders({ frequency: 'Equal To', frequencyValue: '1.5' }), 'frequencyValue'],
+    ['an amount below zero', ltv('Greater Than', '-50'), 'monetaryValue'],
+    ['less than nothing', ltv('Less Than', '0'), 'monetaryValue'],
+    ['a filter amount below zero', orders({ optionalFilters: ['Monetary Value'], monetaryValue: '-1' }), 'monetaryValue'],
+    ['joined, dates the wrong way round', joined({ operator: 'Between', value: '2026-12-01', valueTo: '2026-01-01' }), 'valueTo'],
+    ['joined in the past 0 days', joined({ operator: 'In The Past', value: '0' }), 'value'],
+  ]
+  for (const [what, criterion, field] of refused) {
+    const type = criterion.field === 'created_at' ? 'datetime' : 'string'
+    assert.deepEqual(Object.keys(criterionProblems(criterion, type)), [field], what)
+    assert.equal(isCriterionComplete(criterion, type), false, what)
+  }
+  assert.deepEqual(Object.keys(criterionProblems(c({ field: 'points', operator: 'Is Between', value: '10', valueTo: '2' }), 'integer')), ['valueTo'])
+})
+
+test('a value that is not there yet is not a mistake, and the edges are allowed', () => {
+  const orders = (patch: Partial<StoredCriterion>) => c({ category: 'Purchase Activity', field: 'Placed Orders', ...patch })
+  assert.deepEqual(criterionProblems(orders({ frequency: 'Between', frequencyValue: '10' }), 'string'), {})
+  assert.deepEqual(criterionProblems(c({ field: 'points', operator: 'Is Less Than', value: '-3' }), 'integer'), {})
+  for (const ok of [
+    orders({ frequency: 'Between', frequencyValue: '2', frequencyValueTo: '2' }),
+    orders({ frequency: 'Equal To', frequencyValue: '0', recency: 'In The Past', recencyValue: '1' }),
+    orders({ recency: 'Between', recencyValue: '2026-12-01', recencyValueTo: '2026-12-01' }),
+    c({ category: 'Purchase Activity', field: 'Lifetime Value', monetaryOperator: 'At Least', monetaryValue: '1,000' }),
+  ]) {
+    assert.deepEqual(criterionProblems(ok, 'string'), {})
+    assert.equal(isCriterionComplete(ok, 'string'), true)
+  }
+})
+
+test('a segment needs a criterion in every rule', () => {
+  assert.equal(emptyRules({ includeAllActive: false, rules: [] }), 1)
+  assert.equal(emptyRules({ includeAllActive: true, rules: [{ connector: 'AND', criteria: [] }, { connector: 'AND', criteria: [c({})] }] }), 1)
+  assert.equal(emptyRules({ includeAllActive: false, rules: [{ connector: 'AND', criteria: [c({})] }] }), 0)
 })

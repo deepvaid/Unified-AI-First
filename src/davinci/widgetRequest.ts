@@ -597,7 +597,7 @@ export function rationaleFor(resolution: WidgetResolution): string {
   const source = DASHBOARD_SOURCE_META[metric.dataSource].label
   const others = optionsForMetric(metric).filter((o) => o.key !== option.key).map((o) => o.label.toLowerCase())
   const base = `I matched this to ${metric.label} from ${source}.`
-  return others.length ? `${base} Use Refine to switch it to ${joinOr(others)}.` : `${base} It has one view, so there is nothing to switch in Refine.`
+  return others.length ? `${base} Select Add widget to switch it to ${joinOr(others)}.` : `${base} It has one view.`
 }
 
 /** What span a draft covers, for its subtitle — the dashboard's range unless the metric ignores it. */

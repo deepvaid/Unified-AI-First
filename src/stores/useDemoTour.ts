@@ -133,6 +133,12 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     }
   }
 
+  /** How many listings a marketplace rejects now; null when the channel is not there. */
+  function rejectedOn(channelId: string | undefined): number | null {
+    const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
+    return channel?.marketplace ? countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed : null
+  }
+
   const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
     companyAdmin: () => companyPersona(true),
     shopBuyer: () => companyPersona(false),
@@ -153,10 +159,7 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       note.value = taxRatePct === null ? 'Sample operating costs and a tax rate are filled in.' : 'Sample operating costs are filled in.'
     },
     noteListingsRetried(place) {
-      const channel = useSalesChannelsStore().channels.find((c) => c.id === place.params?.channelId)
-      if (!channel?.marketplace) return
-      const failed = countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed
-      if (!failed) note.value = 'These listings were already retried in this browser, so none is waiting.'
+      if (rejectedOn(place.params?.channelId) === 0) note.value = 'These listings were already retried in this browser, so none is waiting.'
     },
     noteRenewalFixed(place) {
       const contract = useSubscriptionsStore().contractById(place.params?.subscriptionId ?? '')
@@ -183,6 +186,9 @@ export const useDemoTourStore = defineStore('demoTour', () => {
       note.value = (order ? 'Dublin' : 'Westerville sample') + ' · ' + invoice.number + (invoice.receipt ? ' · Already paid' : '')
       return { name: 'OrderDetail', params: { accountId: accountId(), orderId: invoice.orderId } }
     },
+    rejectedListings: () => rejectedOn('marketplace-ebay') === 0
+      ? { name: 'SalesChannelDetail', params: { accountId: accountId(), channelId: 'marketplace-ebay' }, query: { tab: 'products' } }
+      : null,
     firstProduct() {
       const [first] = storefrontProducts(useCommerceStore().products, channelId())
       return first ? route('Storefront', { name: 'StorefrontProduct', params: { handle: productHandle(first) } }) : null
