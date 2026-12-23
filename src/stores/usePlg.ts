@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
-import { cloudsHeld, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
+import { cloudRenewals, cloudsHeld, endCancelled, packagesAfterPurchase, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
 import { merchPlanOf, type MerchPlan, type MerchTier } from '@/plg/merchandising'
 import type { PackageCart } from '@/plg/merchPlans'
 
@@ -482,6 +482,18 @@ function isoIn(days: number): string {
   return new Date(Date.now() + days * DAY_MS).toISOString()
 }
 
+/** Day one of a free trial. */
+const freshTrial = (): PlgAccountState => ({
+  mode: 'trial',
+  status: 'trialing',
+  cycle: 'monthly',
+  startedAt: isoIn(0),
+  trialEndsAt: isoIn(TRIAL_DAYS),
+  tiers: {},
+  addOns: [],
+  usage: trialUsage(),
+})
+
 /**
  * Trial limits per the PLG PRD (MMC: no SMS + capped sends/AI, MSC: 1 chatbot, MCC: store/SKU caps).
  * Retail Cloud has no free trial, so its meters stay at zero.
@@ -810,16 +822,7 @@ export const usePlgStore = defineStore('plg', () => {
       // The AppBar reads this instead of the demo identity, so a fresh trial looks like its owner.
       owner: { name: ownerName, email: payload.email, role: 'Owner' },
     })
-    states.value[id] = {
-      mode: 'trial',
-      status: 'trialing',
-      cycle: 'monthly',
-      startedAt: isoIn(0),
-      trialEndsAt: isoIn(TRIAL_DAYS),
-      tiers: {},
-      addOns: [],
-      usage: trialUsage(),
-    }
+    states.value[id] = freshTrial()
     return id
   }
 
@@ -887,9 +890,20 @@ export const usePlgStore = defineStore('plg', () => {
    * A paid account has to have two-step sign-in. Asked of the account once it has paid here: the
    * accounts that came with the prototype, and a plan put on from the demo menu, are left alone.
    */
-  const needsTwoStep = computed(() => signedUp(accounts.activeId) && active.value.mode === 'paid' && !!active.value.payments?.length && !active.value.twoStepAt)
+  const needsTwoStep = computed(() => {
+    const kept = states.value[accounts.activeId]
+    return signedUp(accounts.activeId) && kept?.mode === 'paid' && !!kept.payments?.length && !kept.twoStepAt
+  })
   function turnOnTwoStep() {
     ensureActiveState().twoStepAt = isoIn(0)
+  }
+
+  /** A store was deleted: its package goes with it. */
+  function dropPackage(accountId: string, channelId: string) {
+    const s = states.value[accountId]
+    if (!s?.merchandising?.[channelId]) return
+    delete s.merchandising[channelId]
+    s.renewsAt = renewals(s)[0]
   }
 
   function purchaseAddOn(key: AddOnKey) {
@@ -905,7 +919,7 @@ export const usePlgStore = defineStore('plg', () => {
     const s = ensureActiveState()
     s.status = 'cancelled_pending'
     // Each cloud runs to the end of its own paid period; this is the last of them.
-    s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (renewals(s).pop() ?? isoIn(30))
+    s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (cloudRenewals(s).pop() ?? isoIn(30))
   }
 
   /** Takes the cancellation back. */
@@ -927,16 +941,7 @@ export const usePlgStore = defineStore('plg', () => {
 
   function applyDemoPreset(preset: PlgDemoPreset) {
     const id = accounts.activeId
-    const base: PlgAccountState = {
-      mode: 'trial',
-      status: 'trialing',
-      cycle: 'monthly',
-      startedAt: isoIn(0),
-      trialEndsAt: isoIn(TRIAL_DAYS),
-      tiers: {},
-      addOns: [],
-      usage: trialUsage(),
-    }
+    const base = freshTrial()
     switch (preset) {
       case 'trial-d3':
         base.startedAt = isoIn(-3)
@@ -984,8 +989,13 @@ export const usePlgStore = defineStore('plg', () => {
     states.value[id] = base
   }
 
+  /** Back to how the account started: one somebody signed up for is on day one of its trial, a demo account has its paid plan. */
   function resetAccount(accountId?: string) {
     const id = accountId ?? accounts.activeId
+    if (states.value[id] && signedUp(id)) {
+      states.value = { ...states.value, [id]: { ...freshTrial(), ...(states.value[id].storeGiven && { storeGiven: true }) } }
+      return
+    }
     if (states.value[id]) {
       const next = { ...states.value }
       delete next[id]
@@ -993,12 +1003,23 @@ export const usePlgStore = defineStore('plg', () => {
     }
   }
 
+  // Another tab bought, cancelled or signed up: follow it, or this one would offer the same plan again
+  // and save its own older state over the purchase.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      if (event.key !== STORAGE_KEY) return
+      accounts.catchUp()
+      states.value = readStoredStates()
+    })
+  }
+
   watch(
     states,
     (next) => {
       if (typeof window === 'undefined') return
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+        const text = JSON.stringify(next)
+        if (text !== window.localStorage.getItem(STORAGE_KEY)) window.localStorage.setItem(STORAGE_KEY, text)
       } catch {
         // ignore storage quota / disabled errors
       }
@@ -1024,6 +1045,7 @@ export const usePlgStore = defineStore('plg', () => {
     activatePaidPlan,
     changeTier,
     changePackage,
+    dropPackage,
     needsTwoStep,
     turnOnTwoStep,
     resumeSubscription,

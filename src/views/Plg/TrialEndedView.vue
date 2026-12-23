@@ -33,7 +33,7 @@ const untilText = computed(() => until.value.toLocaleDateString('en-GB', { day: 
 const daysLeft = computed(() => Math.max(0, Math.ceil((until.value.getTime() - Date.now()) / 86_400_000)))
 const subtitle = computed(() => (daysLeft.value
   ? `Nothing has been deleted. Choose a plan by ${untilText.value} (${daysLeft.value} ${daysLeft.value === 1 ? 'day' : 'days'} left) to carry on where you left off.`
-  : `What you made was kept until ${untilText.value}. Choose a plan, or talk to us about getting it back.`))
+  : 'Choose a plan to carry on where you left off, or talk to us.'))
 
 // ── Kept ────────────────────────────────────────────────────────────────────
 const { own, products, orders, contacts } = useAccountRecords(accountId)
@@ -54,7 +54,8 @@ const kept = computed(() => [
 // ── Stopped ─────────────────────────────────────────────────────────────────
 const paused = computed(() => pausesOn('basic', inUse.value))
 const stopped = computed(() => [
-  { icon: 'lock', title: `${listed(TRIAL_CLOUDS.map((cloud) => CLOUD_NAMES[cloud]))} are closed`, detail: 'Their pages open again with a plan that has them.' },
+  // A demo account only shows what a trial looks like: its clouds stay open.
+  ...(own.value ? [{ icon: 'lock', title: `${listed(TRIAL_CLOUDS.map((cloud) => CLOUD_NAMES[cloud]))} are closed`, detail: 'Their pages open again with a plan that has them.' }] : []),
   ...(store.value
     ? [{
         icon: 'search',
@@ -69,7 +70,7 @@ const stopped = computed(() => [
 // ── The plan that brings it back ────────────────────────────────────────────
 const commerce = PLAN_CATALOG.find((catalog) => catalog.cloud === 'commerce')!.plans[0]!
 const needs = computed(() => ({ used: inUse.value, sessionsOver: !!store.value && merch.trialRanOut(store.value.id) }))
-const tier = computed(() => (paused.value.length || needs.value.sessionsOver ? suggestPackage(needs.value) : null))
+const tier = computed(() => suggestPackage(needs.value))
 const salesLed = computed(() => !!tier.value && SALES_LED.includes(tier.value))
 const perMonth = (amount: number) => `${formatMoney(amount, plg.active.currency)}/mo`
 const lines = computed(() => [
@@ -114,7 +115,7 @@ const salesOpen = ref(false)
           <template #lead><v-icon size="16" color="success">{{ row.icon }}</v-icon></template>
         </MpListRow>
       </v-card>
-      <v-card flat border rounded="lg" class="mp-card-inset">
+      <v-card v-if="stopped.length" flat border rounded="lg" class="mp-card-inset">
         <MpSectionHeader title="Stopped" :heading-level="2" />
         <MpListRow v-for="row in stopped" :key="row.title" variant="divided" :title="row.title" :subtitle="row.detail">
           <template #lead><v-icon size="16" color="warning">{{ row.icon }}</v-icon></template>

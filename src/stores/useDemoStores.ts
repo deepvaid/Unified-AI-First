@@ -255,6 +255,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     empty(channel)
     const storage = browserStorage()
     for (const key of storeKeys(storage, channelId)) storage?.removeItem(key)
+    usePlgStore().dropPackage(channel.accountId, channelId)
     salesChannels.deleteCreatedStore(channelId)
     revision.value++
     return true

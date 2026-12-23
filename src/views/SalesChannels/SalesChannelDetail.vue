@@ -27,6 +27,7 @@ import {
   type ConnectedCloud,
 } from '@/stores/useSalesChannels'
 import { WAREHOUSE_LOCATIONS, useCommerceStore } from '@/stores/useCommerce'
+import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { localDateKey } from '@/utils/localDate'
@@ -159,6 +160,7 @@ interface CrossSellFeature {
 }
 
 const route = useRoute()
+const plg = usePlgStore()
 const router = useRouter()
 const salesChannelsStore = useSalesChannelsStore()
 const retailStore = useRetailStore()
@@ -1423,6 +1425,7 @@ function locationRoleText(locationId: string) {
         :consequences="[
           'Its products, theme, pages, campaigns, search rules and chatbot are deleted.',
           'Orders placed on it stay.',
+          ...(plg.active.merchandising?.[channel.id] ? ['Its Merchandising package ends.'] : []),
           'This can’t be undone.',
         ]"
         confirm-label="Delete store"

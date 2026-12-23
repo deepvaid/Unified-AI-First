@@ -27,7 +27,7 @@ import {
   type AddOnDef,
   type AddOnKey,
 } from '@/stores/usePlg'
-import { TRIAL_CLOUDS, listed, paidClouds, renewals, termOf } from '@/plg/plan'
+import { TRIAL_CLOUDS, cloudRenewals, listed, packageEnds, paidClouds, renewals, termOf } from '@/plg/plan'
 import { MERCH_PLAN_NAMES, MERCH_SESSIONS, includes, type MerchTier } from '@/plg/merchandising'
 import { PACKAGE_LINES, PACKAGE_TIERS, packageDef, pausesOn } from '@/plg/merchPlans'
 import { merchandisingChannels } from '@/utils/merchandisingChannels'
@@ -136,8 +136,8 @@ function notify(text: string) {
   toast.info(text)
 }
 
-function goToPlans() {
-  router.push({ name: 'Plans', params: { accountId: accountId.value } })
+function goToPlans(tab?: PlgCloud) {
+  router.push({ name: 'Plans', params: { accountId: accountId.value }, query: tab && { tab } })
 }
 
 // ─── Overview: status strip ──────────────────────────────────────────────────
@@ -192,14 +192,14 @@ const statusStrip = computed(() => {
       icon: 'triangle-alert',
       text: `Your subscription ended on ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Choose a plan',
-      action: goToPlans,
+      action: () => goToPlans(),
     }
   }
   if (s.status === 'cancelled_pending') {
     return {
       tone: 'warning' as const,
       icon: 'triangle-alert',
-      text: new Set(renewals(s)).size > 1
+      text: new Set(cloudRenewals(s)).size > 1
         ? `Your subscription is cancelled. Each cloud stays open until the date on its card, the last until ${formatDate(s.cancelAt ?? s.trialEndsAt)}.`
         : `Your subscription is cancelled. You keep full access until ${formatDate(s.cancelAt ?? s.renewsAt ?? s.trialEndsAt)}.`,
       actionLabel: 'Resume subscription',
@@ -322,7 +322,7 @@ const storePackages = computed(() => {
           ? [
               priceLabel(planPrice(packageDef(bought.tier), bought.cycle), bought.cycle),
               s.status === 'cancelled_pending'
-                ? `Ends ${formatDate(bought.renewsAt ?? s.cancelAt ?? s.trialEndsAt)}`
+                ? `Ends ${formatDate(packageEnds(s, store.id) ?? s.cancelAt ?? s.trialEndsAt)}`
                 : `Renews ${formatDate(bought.renewsAt ?? s.renewsAt ?? s.trialEndsAt)}`,
             ]
           : [`Included with your store, ${formatMoney(0, s.currency)}`]
@@ -349,6 +349,8 @@ const packagesRoute = (storeId: string) => ({
 const packageDowngrade = ref<{ storeId: string; store: string; to: MerchTier; loses: string[]; message: string } | null>(null)
 const packageDowngradeOpen = ref(false)
 
+const sessions = (tier: MerchTier) => formatUsageNumber(MERCH_SESSIONS[tier])
+
 /** One package down, or to the Basic every store has: what goes, and what the store made that would pause. */
 function openPackageDowngrade(storeId: string, store: string) {
   const from = plg.active.merchandising?.[storeId]?.tier
@@ -360,7 +362,10 @@ function openPackageDowngrade(storeId: string, store: string) {
     store,
     to,
     // The package's own lines, which are what the merchant chose it by.
-    loses: PACKAGE_LINES[from].filter((line) => line.features.some((key) => includes(from, key) && !includes(to, key))).map((line) => line.label),
+    loses: [
+      ...(MERCH_SESSIONS[to] < MERCH_SESSIONS[from] ? [`${sessions(from)} sessions a month: it has ${sessions(to)}`] : []),
+      ...PACKAGE_LINES[from].filter((line) => line.features.some((key) => includes(from, key) && !includes(to, key))).map((line) => line.label),
+    ],
     message: `${paused.length ? `Paused, and kept for when you move back up: ${listed(paused)}.` : 'Nothing you have set up on this store stops.'} ${MERCH_PLAN_NAMES[to]} leaves out:`,
   }
   packageDowngradeOpen.value = true
@@ -529,7 +534,7 @@ const usageRows = computed(() => {
             variant="flat"
             size="small"
             :color="statusStrip.tone"
-            @click="statusStrip.action"
+            @click="statusStrip.action()"
           >
             {{ statusStrip.actionLabel }}
           </v-btn>
@@ -543,7 +548,7 @@ const usageRows = computed(() => {
           <div class="plan-banner__meta">{{ bannerMeta }}</div>
         </div>
         <div class="plan-banner__actions">
-          <v-btn variant="flat" color="surface" prepend-icon="circle-arrow-up" @click="goToPlans">Upgrade Plan</v-btn>
+          <v-btn variant="flat" color="surface" prepend-icon="circle-arrow-up" @click="goToPlans()">Upgrade Plan</v-btn>
           <v-btn variant="text" color="on-primary" size="small" @click="openCancelDrawer">Change or cancel plan</v-btn>
         </div>
       </div>
@@ -568,7 +573,7 @@ const usageRows = computed(() => {
               <div v-if="card.price" class="subscription-card__meta">Billing cycle: {{ card.cycleLabel }}</div>
               <div v-if="card.renews" class="subscription-card__meta">Renews: {{ card.renews }}</div>
               <div class="subscription-card__actions">
-                <v-btn variant="text" size="small" color="primary" @click="goToPlans">Change plan</v-btn>
+                <v-btn variant="text" size="small" color="primary" @click="goToPlans(card.cloud)">Change plan</v-btn>
                 <v-btn v-if="card.canDowngrade" variant="text" size="small" @click="openDowngrade(card.cloud)">Downgrade</v-btn>
               </div>
             </div>
@@ -604,7 +609,7 @@ const usageRows = computed(() => {
       <v-card flat border rounded="lg" class="billing-card">
         <div class="billing-card__head">
           <h2 class="mp-section-title">Products &amp; Add-ons</h2>
-          <v-btn variant="text" size="small" color="primary" @click="goToPlans">See all features</v-btn>
+          <v-btn variant="text" size="small" color="primary" @click="goToPlans()">See all features</v-btn>
         </div>
         <div class="d-flex flex-column">
           <MpListRow v-for="p in products" :key="p.name" variant="divided">

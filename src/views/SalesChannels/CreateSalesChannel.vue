@@ -309,7 +309,7 @@ const reviewRows = computed(() => {
       <MpAlert v-if="overStoreLimit" tone="warning" class="mt-4">
         {{ plg.isTrial ? 'Your free trial' : 'Your plan' }} includes {{ storeLimit }} web {{ storeLimit === 1 ? 'store' : 'stores' }}, and you have {{ storeLimit === 1 ? 'it' : 'them' }}. Choose a plan with more stores to add another.
         <template #actions>
-          <v-btn variant="text" size="small" class="text-none" :to="{ name: 'Plans', params: { accountId } }">See plans</v-btn>
+          <v-btn variant="text" size="small" class="text-none" :to="{ name: 'Plans', params: { accountId }, query: { tab: 'commerce' } }">See plans</v-btn>
         </template>
       </MpAlert>
     </MpWizardStepCard>

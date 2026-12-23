@@ -32,7 +32,7 @@ test('a card says a feature is in the package only when it is', () => {
 
 test('the package suggested is the lowest that keeps what the store has', () => {
   assert.equal(suggestPackage({ used: [] }), null, 'nothing to go on')
-  assert.equal(suggestPackage({ used: [newest] }), 'build', 'Basic is not sold')
+  assert.equal(suggestPackage({ used: [newest] }), null, 'Basic keeps it, and every store has Basic')
   assert.equal(suggestPackage({ used: [synonym] }), 'build')
   assert.equal(suggestPackage({ used: [synonym, pin] }), 'essential')
   assert.equal(suggestPackage({ used: [pin, campaign] }), 'professional')
@@ -45,7 +45,6 @@ test('the reason names only what a lower package would not give', () => {
   assert.equal(suggestionReason({ used: [synonym, pin, campaign] }), 'The lowest package that keeps your collection campaign.')
   assert.equal(suggestionReason({ used: [synonym], want: 'search_preview' }), 'The lowest package that includes Search preview.')
   assert.equal(suggestionReason({ used: [pin], sessionsOver: true }), 'The lowest package that keeps your 2 search pins and has more sessions than your trial used.')
-  assert.equal(suggestionReason({ used: [newest] }), 'The lowest package that keeps everything you have set up.')
   assert.equal(suggestionReason({ used: [pin], want: 'search_pins' }), 'The lowest package that keeps your 2 search pins.', 'said once')
   assert.equal(suggestionReason({ used: [] }), '')
   assert.deepEqual(pausesOn('build', [synonym, pin, campaign]), [pin, campaign])

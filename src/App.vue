@@ -316,7 +316,7 @@ const copilotDrawerWidth = computed(() => {
 
     <!-- A paid account sets up two-step sign-in before it goes on. Not over a full page (checkout, a
          storefront, Da Vinci), nor in the replica, which has no plans of its own. -->
-    <PlgTwoStepGate v-if="!isFullPage && !route.meta?.currentApp" />
+    <PlgTwoStepGate v-if="route.matched.length && !isFullPage && !route.meta?.currentApp" />
 
     <!-- Shared toast stack (WP-C1) — mounted once, Teleports to body itself. -->
     <MpToastStack />

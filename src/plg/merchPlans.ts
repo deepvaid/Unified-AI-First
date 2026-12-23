@@ -94,10 +94,10 @@ export const pausesOn = (plan: MerchPlan, used: readonly InUse[]): InUse[] => us
 
 /**
  * The lowest package that keeps everything the store has, has the feature the merchant came for,
- * and has more sessions than a trial that ran out. Null when there is nothing to go on.
+ * and has more sessions than a trial that ran out. Null when the Basic every store has does that already.
  */
 export function suggestPackage({ used, want, sessionsOver }: PackageNeeds): PlanTier | null {
-  if (!used.length && !want && !sessionsOver) return null
+  if (!pausesOn('basic', used).length && (!want || includes('basic', want)) && !sessionsOver) return null
   return PACKAGE_TIERS.find((tier) =>
     !pausesOn(tier, used).length
     && (!want || includes(tier, want))
@@ -115,7 +115,7 @@ export function suggestionReason({ used, want, sessionsOver }: PackageNeeds): st
     ...(want && !includes(below, want) && !kept.some(({ feature }) => feature === want) ? [`includes ${MERCH_FEATURES[want].label}`] : []),
     ...(sessionsOver && MERCH_SESSIONS[below] <= MERCH_SESSIONS.trial ? ['has more sessions than your trial used'] : []),
   ]
-  return `The lowest package that ${parts.length ? listed(parts) : 'keeps everything you have set up'}.`
+  return `The lowest package that ${listed(parts)}.`
 }
 
 // ── Packages in a cart ─────────────────────────────────────────────────

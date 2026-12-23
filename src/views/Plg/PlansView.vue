@@ -14,9 +14,9 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { merchandisingChannels } from '@/utils/merchandisingChannels'
-import { MERCH_FEATURES, MERCH_PLAN_NAMES, type MerchFeature } from '@/plg/merchandising'
+import { includes, MERCH_FEATURES, MERCH_PLAN_NAMES, type MerchFeature } from '@/plg/merchandising'
 import {
-  MERCH_PLANS, packageCartParam, packageLines, pausesOn, readPackageCart, SALES_LED, suggestionReason, suggestPackage, yours, type PackageCart,
+  MERCH_PLANS, PACKAGE_TIERS, packageCartParam, packageLines, pausesOn, readPackageCart, SALES_LED, suggestionReason, suggestPackage, yours, type PackageCart,
 } from '@/plg/merchPlans'
 import { canBuy, canBuyPackage, cartNotes, needsCommerce } from '@/plg/plan'
 import { activePromo, isEligible, promoSaving } from '@/plg/promo'
@@ -53,7 +53,8 @@ function queryValue(key: string) {
 }
 
 // Prices live in USD; the chosen currency only changes how they are shown.
-const currencyCode = ref(resolveCurrency(queryValue('currency')).code)
+// A customer keeps the currency they are billed in.
+const currencyCode = ref(resolveCurrency(queryValue('currency') ?? plg.active.currency).code)
 const currencyItems = PLG_CURRENCIES.map(c => ({ title: c.label, value: c.code }))
 function money(n: number) {
   return formatMoney(n, currencyCode.value)
@@ -70,7 +71,8 @@ function initialCycle(): BillingCycle {
   return plg.active.mode === 'paid' ? plg.active.cycle : 'annual'
 }
 const cycle = ref<BillingCycle>(initialCycle())
-const cloudKey = ref<PlgCloud>(PLAN_CATALOG.find(c => c.cloud === queryValue('tab'))?.cloud ?? PLAN_CATALOG[0]!.cloud)
+// The tab asked for, else the first cloud in the order.
+const cloudKey = ref<PlgCloud>((PLAN_CATALOG.find(c => c.cloud === queryValue('tab')) ?? PLAN_CATALOG.find(c => queryValue(c.cloud)) ?? PLAN_CATALOG[0]!).cloud)
 
 // Merchandising packages are bought for a store, so they are a tab of their own beside the clouds.
 const MERCH_TAB = 'merchandising'
@@ -139,9 +141,12 @@ const storeName = (id: string) => stores.value.find(s => s.id === id)?.name ?? '
 const askedStore = queryValue('store')
 const storeId = ref(stores.value.some(s => s.id === askedStore) ? askedStore! : (stores.value[0]?.id ?? ''))
 const storePlan = computed(() => merch.planFor(storeId.value))
+const boughtPackage = computed(() => plg.active.merchandising?.[storeId.value])
+/** The stores that came with the prototype have every feature with no package, so there is none to sell them. */
+const hasEverything = computed(() => !!storeId.value && storePlan.value === 'enterprise' && !boughtPackage.value)
 
 const packages = reactive<PackageCart>(readPackageCart(queryValue('merchandising'), stores.value.map(s => s.id)))
-for (const [id, tier] of Object.entries(packages)) if (!canBuyPackage(plg.active, id, tier, cycle.value)) delete packages[id]
+for (const [id, tier] of Object.entries(packages)) if (!canBuyPackage(plg.active, id, tier, cycle.value) || (merch.planFor(id) === 'enterprise' && !plg.active.merchandising?.[id])) delete packages[id]
 
 function togglePackage(tier: PlanTier) {
   if (packages[storeId.value] === tier) delete packages[storeId.value]
@@ -160,29 +165,33 @@ const needs = computed(() => ({
 }))
 const suggested = computed(() => {
   const tier = suggestPackage(needs.value)
-  return tier === storePlan.value ? null : tier
+  // A store on a package is not told to buy the same one, or a lower one.
+  const has = boughtPackage.value ? PACKAGE_TIERS.indexOf(boughtPackage.value.tier) : -1
+  return tier && PACKAGE_TIERS.indexOf(tier) > has ? tier : null
 })
 
 const packageCards = computed(() => MERCH_PLANS.map((plan) => {
   const lost = pausesOn(plan.tier, inUse.value)
   return {
     plan,
-    current: storePlan.value === plan.tier,
-    featured: suggested.value ? suggested.value === plan.tier : plan.badge === 'Most popular' && storePlan.value !== plan.tier,
+    current: boughtPackage.value?.tier === plan.tier,
+    featured: suggested.value ? suggested.value === plan.tier : plan.badge === 'Most popular' && !boughtPackage.value && !hasEverything.value,
     badge: suggested.value === plan.tier ? 'Suggested for this store' : plan.badge,
-    note: suggested.value === plan.tier ? suggestionReason(needs.value) : lost.length ? `Would pause your ${yours(lost)}.` : '',
+    note: suggested.value === plan.tier ? suggestionReason(needs.value) : lost.length ? (lost.every(({ feature }) => !includes(storePlan.value, feature)) ? `Your ${yours(lost)} would stay paused.` : `Would pause your ${yours(lost)}.`) : '',
     salesLed: SALES_LED.includes(plan.tier),
-    canSelect: !!storeId.value && canBuyPackage(plg.active, storeId.value, plan.tier, cycle.value) && !(storePlan.value === plan.tier && !plg.active.merchandising?.[storeId.value]),
+    canSelect: !!storeId.value && !hasEverything.value && canBuyPackage(plg.active, storeId.value, plan.tier, cycle.value),
   }
 }))
 
 function packageLabel(card: { plan: PlanDef; current: boolean }) {
+  if (hasEverything.value) return 'Included'
   if (packages[storeId.value] === card.plan.tier) return 'Selected'
   return card.current ? 'Switch to annual' : 'Select package'
 }
 
 /** Where the store stands now, in words, above the packages. */
 const storeStands = computed(() => {
+  if (hasEverything.value) return 'This demo store has every Merchandising feature, so there is nothing to buy. Sign up for a free trial to choose a package.'
   if (storePlan.value === 'trial') return 'On your free trial. Choose a package to keep it running when the trial ends.'
   if (storePlan.value === 'basic') return 'On Basic, which comes with every Commerce store.'
   return `On ${MERCH_PLAN_NAMES[storePlan.value]}.`
@@ -197,13 +206,15 @@ const commerceToAdd = computed(() => {
 })
 async function addCommerce() {
   selections.commerce = commerceToAdd.value.tier
-  await focusSummary()
+  // Its own button is gone: the keyboard goes on from the order's title, not from the first Remove.
+  await nextTick()
+  summary.value?.querySelector<HTMLElement>('.plans-summary__title')?.focus()
 }
 
 /** Commerce with no package in the order: what the stores get, and what would pause on it. */
 const basicLine = computed(() => {
-  if (!selections.commerce || packageItems.value.length || Object.keys(plg.active.merchandising ?? {}).length) return null
-  const lost = plg.signedUp(accountId.value) ? stores.value.flatMap(s => pausesOn('basic', merch.inUseOf(s.id))) : []
+  if (!selections.commerce || !plg.signedUp(accountId.value) || packageItems.value.length || Object.keys(plg.active.merchandising ?? {}).length) return null
+  const lost = stores.value.flatMap(s => pausesOn('basic', merch.inUseOf(s.id)))
   return { lost: lost.length ? `Basic pauses your ${yours(lost)}, kept for when you upgrade.` : '' }
 })
 
@@ -458,9 +469,9 @@ async function onCheckout() {
   continueToCheckout()
 }
 
-function continueToCheckout() {
+async function continueToCheckout() {
   const query: Record<string, string> = { cycle: cycle.value }
-  if (currencyCode.value !== 'USD') query.currency = currencyCode.value
+  if (currencyCode.value !== resolveCurrency(plg.active.currency).code) query.currency = currencyCode.value
   for (const [cloud, tier] of Object.entries(selections)) {
     if (tier) query[cloud] = tier
   }
@@ -477,6 +488,9 @@ function continueToCheckout() {
     query.promo = 'auto'
     if (offerApplies.value && coupon.value) query.coupon = coupon.value.code
   }
+  // The order goes in this page's address too, so the browser's Back finds it as it was left.
+  const { coupon: _coupon, ...order } = query
+  await router.replace({ query: order })
   router.push({ name: 'Checkout', params: { accountId: accountId.value }, query })
 }
 
@@ -574,7 +588,8 @@ const salesOpen = ref(false)
           <MpAlert v-if="!stores.length" tone="info" class="mb-4">
             A package is for a store, and this account has none yet. Merchandising Basic comes with every Commerce store.
             <template #actions>
-              <v-btn variant="text" size="small" class="text-none" @click="activeTab = 'commerce'">See Commerce plans</v-btn>
+              <v-btn v-if="plg.active.mode === 'paid' && plg.active.tiers.commerce" variant="text" size="small" class="text-none" :to="{ name: 'CreateSalesChannel', params: { accountId } }">Create a store</v-btn>
+              <v-btn v-else variant="text" size="small" class="text-none" @click="activeTab = 'commerce'">See Commerce plans</v-btn>
             </template>
           </MpAlert>
           <div v-else class="plans-store mb-4">

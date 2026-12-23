@@ -23,7 +23,8 @@ const meta = {
 accounts get nothing back). The pill's color and label escalate with urgency — steady primary
 while there's time left, amber "Expiring soon" inside the last 3 days, red "Trial ended" once it
 lapses — and opening it shows the trial progress bar, Da Vinci AI token usage, the plan's trial
-limits, and "Upgrade now" / "Talk to sales" actions (the latter opens \`PlgTalkToSalesDialog\`).
+limits, and "Upgrade now" / "Talk to sales" actions (the latter opens \`PlgTalkToSalesDialog\`). Once
+the trial is over they are "Choose a plan", "See what is kept" (the trial-ended page) and "Talk to sales".
 
 **Use when:** mounted once in \`AppBar\`, alongside the other utility icons — it's the one place
 in the shell that surfaces trial urgency.
@@ -89,7 +90,7 @@ export const Default: Story = presetStory('trial-d3')
 /** Inside the last 3 days — the pill escalates to warning color, "Expiring soon". */
 export const ExpiringSoon: Story = presetStory('trial-d12')
 
-/** Trial over — the pill turns error/red, "Trial ended"; the popover still offers the same actions. */
+/** Trial over — the pill turns error/red, "Trial ended"; the popover offers a plan, and what is kept. */
 export const Expired: Story = presetStory('trial-expired')
 
 /**

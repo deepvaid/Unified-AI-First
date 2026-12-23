@@ -27,7 +27,9 @@ const title = computed(() => ({
   codes: 'Save your recovery codes',
 })[step.value])
 
-watch(() => plg.needsTwoStep, () => {
+// Set back as it opens, not as it closes: the last step stays on it while it fades.
+watch(() => plg.needsTwoStep, (needed) => {
+  if (!needed) return
   step.value = 'why'
   code.value = ''
   saved.value = false
@@ -76,7 +78,7 @@ function finish() {
 
 <template>
   <MpDialog :model-value="plg.needsTwoStep" :title="title" icon="shield-check" size="sm" :dismissible="false">
-    <div ref="body" tabindex="-1" class="two-step">
+    <div ref="body" tabindex="-1" role="group" :aria-label="title" class="two-step">
       <template v-if="step === 'why'">
         <p>{{ accounts.activeAccount.name }} is on a paid plan, so signing in now takes a code from your phone as well as your password.</p>
         <p class="two-step__quiet">It takes about two minutes, and you come straight back to this page.</p>

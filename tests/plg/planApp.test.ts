@@ -171,7 +171,7 @@ test('a plan saved by the version before this one still loads', () => {
 })
 
 // ── Merchandising packages, a store at a time ───────────────────────────
-const { needsCommerce, canBuyPackage, renewals } = await import('@/plg/plan')
+const { needsCommerce, canBuyPackage, packageEnds, renewals } = await import('@/plg/plan')
 const { PLAN_CATALOG, planPrice } = await import('@/stores/usePlg')
 
 test('a package is bought for a store, runs from today and is what the store is on', () => {
@@ -217,6 +217,39 @@ test('a package can go down to Basic, and ends with a cancelled Commerce plan', 
   const over = { ...plg.active, tiers: { ...plg.active.tiers }, merchandising: { ...plg.active.merchandising } }
   endCancelled(over, Date.now() + 40 * 86_400_000)
   assert.deepEqual([over.tiers, over.merchandising], [{}, {}])
+})
+
+test('once cancelled, a package stops with Commerce however far it was paid', () => {
+  const { plg } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, cycle: 'monthly' })
+  plg.activatePaidPlan({ selections: {}, packages: { shop: 'essential' }, cycle: 'annual' })
+  plg.cancelSubscription({ reason: 'Other' })
+  assert.equal(day(plg.active.cancelAt), 30, 'the last cloud, not the package’s year')
+  assert.equal(day(packageEnds(plg.active, 'shop')), 30)
+})
+
+test('a deleted store takes its package off the bill', () => {
+  const { plg, id } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential', stall: 'build' }, cycle: 'monthly' })
+  plg.dropPackage(id, 'shop')
+  assert.deepEqual(Object.keys(plg.active.merchandising!), ['stall'])
+})
+
+test('resetting an account someone signed up for puts it on day one of its trial', () => {
+  const { plg } = signUp()
+  plg.activatePaidPlan({ selections: { commerce: 'build' }, packages: { shop: 'essential' }, cycle: 'monthly', payment: { description: 'Order', amount: 29 } })
+  plg.resetAccount()
+  assert.deepEqual([plg.active.mode, day(plg.active.trialEndsAt), plg.active.merchandising, plg.needsTwoStep], ['trial', 14, undefined, false])
+})
+
+test('a second tab follows what was bought in the first', async () => {
+  const { plg, id } = signUp()
+  await nextTick()
+  const bought = JSON.parse(memory.get('mp.plg.v1')!)
+  Object.assign(bought[id], { mode: 'paid', status: 'active', tiers: { commerce: 'build' } })
+  memory.set('mp.plg.v1', JSON.stringify(bought))
+  ;(globalThis as unknown as { window: EventTarget }).window.dispatchEvent(Object.assign(new Event('storage'), { key: 'mp.plg.v1' }))
+  assert.equal(plg.active.mode, 'paid')
 })
 
 test('two-step sign-in is asked of an account that paid here, until it is on', () => {

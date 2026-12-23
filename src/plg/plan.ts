@@ -65,11 +65,18 @@ export function packagesAfterPurchase(state: PlgAccountState, bought: PackageCar
   return packages
 }
 
-/** The days the clouds and the stores' packages renew, or end once cancelled, first to last. */
-export function renewals(state: PlgAccountState): string[] {
-  return [...paidClouds(state).map((cloud) => termOf(state, cloud).renewsAt), ...Object.values(state.merchandising ?? {}).map((bought) => bought.renewsAt)]
-    .filter((iso) => iso !== undefined)
-    .sort()
+/** The days the clouds renew, or end once cancelled, first to last. */
+export const cloudRenewals = (state: PlgAccountState): string[] =>
+  paidClouds(state).map((cloud) => termOf(state, cloud).renewsAt).filter((iso) => iso !== undefined).sort()
+
+/** The days anything renews: the clouds, and the stores' packages. */
+export const renewals = (state: PlgAccountState): string[] =>
+  [...cloudRenewals(state), ...Object.values(state.merchandising ?? {}).map((bought) => bought.renewsAt).filter((iso) => iso !== undefined)].sort()
+
+/** The day a store's package stops once the plan is cancelled: its own last day, or Commerce's when that comes first. */
+export function packageEnds(state: PlgAccountState, channelId: string): string | undefined {
+  const commerce = state.tiers.commerce && (termOf(state, 'commerce').renewsAt ?? state.cancelAt)
+  return [state.merchandising?.[channelId]?.renewsAt, commerce].filter((iso) => !!iso).sort()[0] || undefined
 }
 
 /** Takes off the clouds and packages of a cancelled plan whose paid period is over. */
@@ -80,8 +87,9 @@ export function endCancelled(state: PlgAccountState, now = Date.now()): void {
     if (end && new Date(end).getTime() <= now) delete state.tiers[cloud]
   }
   // A package runs on a Commerce store, so none outlives Commerce.
-  for (const [channelId, { renewsAt }] of Object.entries(state.merchandising ?? {})) {
-    if (!state.tiers.commerce || (renewsAt && new Date(renewsAt).getTime() <= now)) delete state.merchandising![channelId]
+  for (const channelId of Object.keys(state.merchandising ?? {})) {
+    const end = packageEnds(state, channelId)
+    if (!state.tiers.commerce || (end && new Date(end).getTime() <= now)) delete state.merchandising![channelId]
   }
   if (!paidClouds(state).length) state.addOns = []
 }
