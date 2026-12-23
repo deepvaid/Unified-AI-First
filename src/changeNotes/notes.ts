@@ -23,6 +23,36 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'each-record-its-own-page',
+    date: '2026-12-23',
+    title: 'Opening another record, or switching account, asks about unsaved changes first',
+    body: 'Before, a form could stay on screen under another record or account and be saved over it. Now each campaign, segment, list or product opens as its own page. If you choose Cancel, you stay where you were with your edits in place.',
+    area: 'Platform',
+  },
+  {
+    id: 'campaigns-stay-as-sent',
+    date: '2026-12-23',
+    title: 'A campaign that has gone out stays as it was sent',
+    body: 'One that starts sending while you are editing it can’t be changed or sent twice, and an A/B campaign waits for each group’s own date. A scheduled text campaign you save goes back to draft. Folders, and the entries you add to Email Content, are still listed after a refresh.',
+    area: 'Platform',
+    to: { name: 'EmailCampaigns' },
+  },
+  {
+    id: 'refunds-read-the-same',
+    date: '2026-12-23',
+    title: 'Refunds and cancellations read the same everywhere',
+    body: 'Retail, the dashboard, Profit, sales channels, tickets and the store’s chat agree on what an order is worth and where it stands. Exporting a list you searched exports the rows you see, and Select all ticks those rows only.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'one-address-rule',
+    date: '2026-12-23',
+    title: 'Every address is checked the way the checkout checks it',
+    body: 'A subscription’s delivery address and a sub-company’s address say what is missing beside each field, and the merchant picks the country from a list. A buyer added to a company with a single name can pay again.',
+    area: 'Storefront',
+  },
+  {
     id: 'buttons-do-what-they-say',
     date: '2026-12-23',
     title: 'API keys, DNS, product import, registers and staff now work',
