@@ -91,7 +91,8 @@ watch(() => [route.query.tab, route.query.status], ([tab, status]) => {
 }, { immediate: true })
 function show(tab: Tab, statuses: string[] = []) {
   const { tab: _tab, status: _status, ...query } = route.query
-  router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } })
+  // Review listings, View all and Retry all go with the view they were on.
+  void router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } }).then(keepFocusOnPage)
 }
 const tabs = computed(() => [
   { label: 'Overview', key: 'overview' },
@@ -229,7 +230,7 @@ const { visibleHeaders: cancellationColumns } = useResponsiveTableHeaders(cancel
 function syncNow() {
   marketplaces.syncNow(props.channel)
   refresh()
-  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}; new orders came in.`, { title: 'Synced' })
+  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}. There were no new orders.`, { title: 'Synced' })
 }
 
 const canDisconnect = computed(() => salesChannels.isConnectedHere(props.channel.id))
