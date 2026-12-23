@@ -133,7 +133,7 @@ const headers = [
 // expanded row / order detail); users can re-enable them via the column menu.
 // Keeps the table free of horizontal scroll at common widths.
 const hiddenColumns = ref<string[]>(channelFromRoute ? ['paymentStatus'] : ['paymentStatus', 'salesChannel'])
-const { visibleHeaders: webHeaders } = useResponsiveTableHeaders(headers, hiddenColumns)
+const { visibleHeaders: webHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
 const { visibleHeaders: posVisibleHeaders } = useResponsiveTableHeaders(posHeaders, ref<string[]>([]))
 const visibleHeaders = computed(() => (posMode.value ? posVisibleHeaders.value : webHeaders.value))
 
@@ -482,9 +482,9 @@ function exportOrders() {
           <span class="text-medium-emphasis text-body-2 text-no-wrap">{{ calendarDay(item.date) }}</span>
         </template>
 
-        <!-- Customer — ink-strong name; email lives in the expanded row -->
+        <!-- Customer — ink-strong name; email lives in the expanded row. A narrow table lets it wrap. -->
         <template v-slot:item.customer.name="{ item }">
-          <span class="ord-customer" :class="{ 'text-no-wrap': !posMode }">{{ item.customer.name }}</span>
+          <span class="ord-customer" :class="{ 'text-no-wrap': !posMode && isVisible('date') }">{{ item.customer.name }}</span>
         </template>
 
         <!-- Items count — right-aligned tabular figure -->
