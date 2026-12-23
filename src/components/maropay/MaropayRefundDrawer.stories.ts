@@ -10,6 +10,7 @@ import { overlayDocs } from '@/stories/decorators'
 
 const ours = storyPayment('m10', (p) => p.status === 'captured' && p.provider === 'maropay')
 const paypal = storyPayment('m06', (p) => p.status === 'captured' && p.provider === 'paypal')
+const byHand: Payment = { ...ours, provider: 'bank_deposit', methodId: 'bank_deposit', methodLabel: 'Direct bank transfer' }
 
 /** A stand-in for the store action: refunds succeed in the story without touching real state. */
 function fakeRefund(payment: Payment) {
@@ -32,7 +33,9 @@ const meta = {
 Refund a payment from its Maropay page or from the order. Composes \`MpDrawerWrapper\` at \`sm\`. The
 amount defaults to what's left to refund and can't exceed it; the note says where the money comes
 from (the Maropay balance, fees not returned) — or, for a payment an **earlier provider** took,
-that the refund goes back through that provider and never touches the Maropay balance.
+that the refund goes back through that provider and never touches the Maropay balance. Money that
+arrived **outside the store** (bank deposit, cheque, cash on delivery) is only recorded: the drawer
+tells the merchant to send it themselves.
 
 The page passes the store action as \`refund\`. The drawer keeps one idempotency key per attempt:
 pressing Refund twice, or retrying after a timeout, can't refund twice. A refund the shopper's bank
@@ -80,6 +83,11 @@ export const Default: Story = {}
 /** A payment PayPal took before the store switched: the refund goes back through PayPal. */
 export const OriginalProvider: Story = {
   args: { payment: paypal, remaining: paypal.amount, refund: fakeRefund(paypal) },
+}
+
+/** Paid by bank transfer: nothing is sent from here, so the merchant is told to send the money. */
+export const SentByHand: Story = {
+  args: { payment: byHand, remaining: byHand.amount, refund: fakeRefund(byHand) },
 }
 
 /** The store can't cover the refund right now (the reviewer's "Balance too low" switch): a reason chosen and Refund pressed, what stopped it shown. */

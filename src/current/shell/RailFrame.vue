@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The frame of a rail and its page, as the target's Settings and store editor lay it out: the rail
-// and the page scroll apart, each page opens at its top and its item is scrolled into the rail's view
-// (Settings' rail is longer than the window). At 900px and below they stack.
+// and the page scroll apart (src/router/scroll.ts opens each page at its top) and its item is scrolled
+// into the rail's view (Settings' rail is longer than the window). At 900px and below they stack.
 import { nextTick, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
@@ -9,23 +9,19 @@ import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
 provide(TABLE_FITS_CONTAINER, true)
 const route = useRoute()
 const frame = ref<HTMLElement>()
-const content = ref<HTMLElement>()
 async function showItem(block: ScrollLogicalPosition) {
   await nextTick()
   frame.value?.querySelector('.mp-section-rail [aria-current="page"]')?.scrollIntoView({ block })
 }
 onMounted(() => showItem('center'))
-watch(() => route.path, () => {
-  content.value?.scrollTo({ top: 0 })
-  void showItem('nearest')
-})
+watch(() => route.path, () => showItem('nearest'))
 </script>
 
 <template>
   <div ref="frame" class="rail-frame mp-frame-fill d-flex">
     <slot name="rail" />
     <!-- A div, not <main>: v-main is already the page's main landmark. -->
-    <div ref="content" class="rail-frame__content"><slot /></div>
+    <div class="rail-frame__content" data-page-scroll><slot /></div>
   </div>
 </template>
 

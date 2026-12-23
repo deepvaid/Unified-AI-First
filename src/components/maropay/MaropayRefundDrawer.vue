@@ -6,6 +6,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import { compare, formatMoney, isPositive, moneyParts, parseDecimal, toDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import { PROVIDER_LABELS } from '@/maropay/model'
+import { isManualKind } from '@/maropay/providers'
 import type { MaropayError, Payment, Result } from '@/maropay/model'
 import type { RefundResult } from '@/services/maropay/mockAdapter'
 import { useRefundsStore } from '@/stores/useRefunds'
@@ -58,6 +59,8 @@ watch(() => props.modelValue, (open) => {
 const currency = computed(() => props.payment.amount.currency)
 const symbol = computed(() => moneyParts(props.remaining).symbol)
 const ours = computed(() => props.payment.provider === 'maropay')
+/** Money that arrived outside the store goes back outside it: the merchant sends it. */
+const byHand = computed(() => isManualKind(props.payment.provider))
 const providerName = computed(() => PROVIDER_LABELS[props.payment.provider])
 
 const amount = computed(() => parseDecimal(amountText.value, currency.value))
@@ -107,7 +110,10 @@ async function submit(): Promise<void> {
     size="sm"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <MpAlert v-if="!ours" tone="info" live="off" :title="`Refunded through ${providerName}`">
+    <MpAlert v-if="byHand" tone="info" live="off" title="Send the money yourself">
+      {{ payment.methodLabel }} is paid outside the store, so nothing is sent from here. This records the refund on the order.
+    </MpAlert>
+    <MpAlert v-else-if="!ours" tone="info" live="off" :title="`Refunded through ${providerName}`">
       <template v-if="payment.legacy">{{ providerName }} took this payment before {{ storeName }} switched to Maropay. The refund goes back through {{ providerName }} and doesn’t touch your Maropay balance.</template>
       <template v-else>{{ providerName }} took this payment, so the refund goes back through it.</template>
     </MpAlert>
@@ -129,7 +135,7 @@ async function submit(): Promise<void> {
       />
     </MpFormGrid>
 
-    <p class="maropay-refund__note">
+    <p v-if="!byHand" class="maropay-refund__note">
       {{ ours
         ? 'Refunds come out of your Maropay balance. Processing fees aren’t returned. The shopper usually sees the money in 5–10 business days.'
         : `The shopper usually sees the money in 5–10 business days, depending on ${providerName}.` }}

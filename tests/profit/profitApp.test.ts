@@ -24,6 +24,7 @@ Object.assign(globalThis, {
 
 const { createPinia, setActivePinia, disposePinia, getActivePinia } = await import('pinia')
 const { useAnalyticsStore } = await import('@/stores/useAnalytics')
+const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useProfitStore } = await import('@/stores/useProfit')
 const { amountOf } = await import('@/profit/statement')
 const { SAMPLE_OPERATING, operatingTotal, profitStorageKey } = await import('@/profit/inputs')
@@ -202,4 +203,21 @@ test('goals reconcile with reports and edits follow only the active account', as
   accounts.activeId = account
   assert.deepEqual(profit.targets, targets)
   assert.equal(profit.progress.revenue.actual, annual)
+})
+
+test('a new, copied, renamed or deleted product changes nothing the shop has already earned', () => {
+  memory.clear()
+  const { profit } = startApp()
+  const commerce = useCommerceStore()
+  const past = () => ({ categories: profit.viewFor(0, 30).categories, contribution: profit.progress.contribution.actual, statement: profit.statementFor(0) })
+  const before = structuredClone(past())
+  commerce.createProduct({ name: 'Draft', category: 'Helmets', inventory: 0, variants: 1, type: 'product', publishStatus: 'Draft' } as never)
+  assert.deepEqual(past(), before)
+  commerce.duplicateProduct(1004)
+  assert.deepEqual(past(), before)
+  const sold = commerce.products.find((p) => p.id === 1005)!
+  commerce.updateProductDraft(1005, { ...sold, sku: 'CITY-LITE' } as never)
+  assert.deepEqual(past(), before)
+  commerce.deleteProduct(1003)
+  assert.deepEqual(past(), before)
 })

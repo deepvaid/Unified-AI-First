@@ -188,6 +188,10 @@
   color: var(--sidebar-text) !important;
 }
 
+/* The full menu's panel hangs on <body>, outside the themed app, where --focus-ring is the light one. */
+:is(html[data-theme="dark"], [data-sidebar="dark"]) .rail-flyout-item:focus-visible {
+  outline-color: var(--mp-color-dark-focusRing);
+}
 :is(html[data-theme="dark"], [data-sidebar="dark"]) .rail-flyout-item:hover {
   background: var(--sidebar-hover-bg) !important;
   color: var(--sidebar-active-text) !important;

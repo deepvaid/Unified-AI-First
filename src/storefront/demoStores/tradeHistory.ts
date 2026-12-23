@@ -53,7 +53,7 @@ export function tradeHistory(tradeApplications: TradeApplication[], today: strin
       shippingAddress: address, billingAddress: { ...address }, itemCount: qty,
       subtotal: toDecimal(amount), shipping: '0.00', total: toDecimal(amount), currency: amount.currency,
       status: 'Completed', fulfillmentStatus: 'Shipped', fulfillmentStage: 'Shipped', fulfilledFromLocation: 'Main Warehouse - FL',
-      paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')',
+      paymentStatus: paid ? 'Paid' : 'Pending', paymentMethod: 'Pay on account (' + termsLabels[invoice.terms] + ')', paidOutside: true,
       paymentReference: invoice.number, paymentCapturedAt: invoice.receipt?.date ?? null,
       trackingNumber: null, courier: null, date: issued, notes: null, poNumber: 'PO-' + id, tags: [TRADE_ORDER_TAG],
       lineItems: [{ product, sku, qty, price: toDecimal(price), status: 'Shipped', coupon: null, discountPct: 0 }],

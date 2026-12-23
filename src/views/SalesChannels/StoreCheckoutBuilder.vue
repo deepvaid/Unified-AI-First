@@ -17,6 +17,7 @@ import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { DELIVERY_OPTIONS, inOrder, moved, noMethodShows, switched } from '@/storefront/checkoutSettings'
 import type { CheckoutLayout, CheckoutSettings, DeliveryOption } from '@/storefront/checkoutSettings'
+import { orderFromMove } from '@/storefront/paymentOrder'
 import { keepArrowFocus } from '@/utils/arrowFocus'
 import { BUILDER_PREVIEW } from '@/views/Storefront/storefrontCheckoutSettings'
 
@@ -63,9 +64,11 @@ const expressMethods = computed(() => {
 })
 /** The store charges for a delivery method (express); a demo store promises free delivery on every order. */
 const pricedDelivery = computed(() => useDemoStores().snapshotOf(channelId.value)?.checkout.expressDelivery !== false)
+/** The store's own order of its payment methods, from its Payments page. */
+const ownPaymentOrder = computed(() => offer.value.methods.map((m) => m.id))
 const paymentMethods = computed(() => {
   const all = offer.value.methods.map((m) => ({ id: m.id, label: m.label, provider: m.providerLabel }))
-  return inOrder(all.map((m) => m.id), draft.value.payment.order).map((id) => all.find((m) => m.id === id)!)
+  return inOrder(ownPaymentOrder.value, draft.value.payment.order).map((id) => all.find((m) => m.id === id)!)
 })
 
 // ── Layers ───────────────────────────────────────────────────────────
@@ -197,7 +200,7 @@ function move(parent: Layer, child: Layer, by: -1 | 1): void {
   edit((d) => {
     if (parent.ordered === 'options') d.options.order = moved(DELIVERY_OPTIONS, d.options.order, child.id as DeliveryOption, by)
     else if (parent.ordered === 'express') d.express.order = moved(expressMethods.value.map((m) => m.id), d.express.order, child.id.slice(8), by)
-    else if (parent.ordered === 'payment') d.payment.order = moved(paymentMethods.value.map((m) => m.id), d.payment.order, child.id.slice(8), by)
+    else if (parent.ordered === 'payment') d.payment.order = orderFromMove(ownPaymentOrder.value, d.payment.order, child.id.slice(8), by)
   })
 }
 
@@ -455,6 +458,7 @@ function discard(): void {
         :label="selected.label"
         :express="expressMethods"
         :payment="paymentMethods"
+        :own-payment-order="ownPaymentOrder"
         :payments-to="maropayRoute"
         :three-steps="threeSteps"
         :priced-delivery="pricedDelivery"

@@ -4,6 +4,7 @@
  *
  * Pure: no Vue, no Pinia, no `@/` imports, so `node --test` runs it (`npm run test:service`).
  */
+import { orderStatusOf } from '../commerce/orderRules.ts'
 import { orderTotal, totalRows } from '../commerce/registerSales.ts'
 import type { Order, OrderLineItem } from '../stores/useCommerce.ts'
 import { formatMoneyParts } from '../utils/formatMoneyParts.ts'
@@ -52,7 +53,7 @@ export function orderSummaryText(order: OrderFacts): string {
     ...order.lineItems.map(item =>
       `• ${item.product} × ${item.qty} — ${inOrder(lineTotal(item))}${item.discountPct ? ` (${+item.discountPct.toFixed(1)}% off)` : ''}`),
     ...besideLines(order).map(({ label, amount }) => `${label} ${amount < 0 ? '−' : ''}${inOrder(Math.abs(amount))}`),
-    `Total ${inOrder(orderTotal(order))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
+    `Total ${inOrder(orderTotal(order))} · ${orderStatusOf(order)} · Payment ${order.paymentStatus.toLowerCase()}`,
   ]
   if (order.trackingNumber) lines.push(`Tracking: ${[order.courier, order.trackingNumber].filter(Boolean).join(' ')}`)
   return lines.join('\n')

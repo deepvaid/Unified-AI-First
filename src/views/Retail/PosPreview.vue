@@ -460,10 +460,22 @@ function addSelectedToCart() {
 /* ── Scan / search from the default sale screen ─────────────────── */
 // Retail feedback: a register session almost always starts by adding a product,
 // so the scan field lives on the sale home (smart grid) — not behind Browse.
-const scanFieldRef = ref<{ focus: () => void } | null>(null)
+const scanFieldRef = ref<{ focus: (options?: FocusOptions) => void } | null>(null)
 
 function focusScanField() {
   nextTick(() => scanFieldRef.value?.focus?.())
+}
+
+/**
+ * An item was added, whichever way: the next scan starts in an empty field. Under a sheet that is
+ * still open (the cart, on a phone) the focus stays where it is.
+ */
+function readyForNextScan() {
+  catalogSearch.value = ''
+  nextTick(() => {
+    // The page keeps its place under the finger that tapped a tile.
+    if (!cartSheetOpen.value) scanFieldRef.value?.focus?.({ preventScroll: true })
+  })
 }
 
 function onScanSubmit() {
@@ -472,9 +484,8 @@ function onScanSubmit() {
   // Hardware scanners type the barcode + Enter: exact SKU adds instantly
   const exact = posCatalog.value.find((p) => p.sku.toLowerCase() === query.toLowerCase())
   if (exact) {
-    requestAdd(exact)
     catalogSearch.value = ''
-    focusScanField()
+    requestAdd(exact)
     return
   }
   // A single match on Enter behaves like tapping its tile (variant picker aware)
@@ -484,10 +495,8 @@ function onScanSubmit() {
     return
   }
   if (groups.length === 1) {
-    const group = groups[0]!
-    handleTileClick(group)
-    if (group.variants.length === 1) catalogSearch.value = ''
-    focusScanField()
+    catalogSearch.value = ''
+    handleTileClick(groups[0]!)
   }
 }
 
@@ -541,9 +550,11 @@ const freshLineId = ref<string | null>(null)
 let freshTimer: ReturnType<typeof setTimeout> | undefined
 function markFresh(id: string, name: string) {
   freshLineId.value = id
-  nextTick(() => screenEl.value?.querySelector(`[data-line-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }))
+  // On a phone the cart is a sheet below the screen until it is opened: scrolling to it would slide the whole register up.
+  if (!isPhone.value || cartSheetOpen.value) nextTick(() => screenEl.value?.querySelector(`[data-line-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }))
   clearTimeout(freshTimer)
   freshTimer = setTimeout(() => { freshLineId.value = null }, 1400)
+  readyForNextScan()
   announce(`Added ${name}. ${itemCount.value} item${itemCount.value === 1 ? '' : 's'}, total ${fmt(grandTotal.value)}`)
 }
 

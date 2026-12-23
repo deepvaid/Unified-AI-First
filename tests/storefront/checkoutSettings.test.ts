@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { formatMoney } from '../../src/maropay/money.ts'
 import {
   DEFAULT_CHECKOUT, SEARCH_FROM_CHOICES, checkoutLookVars, cloneCheckout, cssImage, deliveryMethods, deliveryNote,
-  deliveryPriceText, freshCheckout, hasChanges, inOrder, isCheckoutImage, isKeptCheckout, moved, nextStep, readCheckout,
-  readKeptCheckout, shownExpress, shownMethods, stepOfError, stepOfPart, stepsOf, switched,
+  deliveryPriceText, finishedColour, freshCheckout, hasChanges, inOrder, isCheckoutImage, isKeptCheckout, moved, nextStep, readCheckout,
+  readKeptCheckout, shownExpress, shownMethods, stepOfError, stepOfPart, stepsOf, switched, wholeColour,
 } from '../../src/storefront/checkoutSettings.ts'
 
 test('a store nobody has set keeps the checkout it always had', () => {
@@ -180,4 +180,18 @@ test('standard delivery takes the time the store’s pages promise, else 3–5 b
   const offer = { express: false, pickup: false }
   assert.equal(deliveryMethods('USD', offer, 'none')[0]!.time, '3–5 business days')
   assert.equal(deliveryMethods('USD', { ...offer, standardTime: '3–7 business days' }, 'none')[0]!.time, '3–7 business days')
+})
+
+test('a colour typed one key at a time counts when its sixth digit is in, never at the third', () => {
+  const typed = (text: string) => [...text].map((_, i) => wholeColour(text.slice(0, i + 1)))
+  assert.deepEqual(typed('#1f4e8c'), [null, null, null, null, null, null, '#1F4E8C'])
+  assert.deepEqual(typed('f4f1ec'), [null, null, null, null, null, '#F4F1EC'], 'without the #')
+  assert.equal(wholeColour(' #1f4e8c '), '#1F4E8C', 'pasted with spaces around it')
+})
+
+test('a short colour is written out once the merchant is done with it', () => {
+  assert.equal(finishedColour('#1a2'), '#11AA22')
+  assert.equal(finishedColour('fed'), '#FFEEDD')
+  assert.equal(finishedColour('1f4e8c'), '#1F4E8C')
+  for (const text of ['', '#12', '#12345', '#1f4e8c0', 'blue']) assert.equal(finishedColour(text), null, text)
 })

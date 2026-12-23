@@ -15,7 +15,7 @@ import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
-import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, refundState } from '@/commerce/orderRules'
+import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, orderStatusOf, refundedByHand, refundState, stillToSend } from '@/commerce/orderRules'
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
 import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
@@ -76,7 +76,7 @@ const REGISTER_SALE_ID_BASE = 200_000
 const NEWEST_SAMPLE_RECEIPT = 12048
 
 /** The SKU of the catalogue product at `index` (its product id is 1000 + index). */
-const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
+export const skuAt = (index: number): string => `SKU-${String(10000 + index).padStart(5, '0')}`
 
 export type ProductType = 'product' | 'kit'
 export type PublishStatus = 'Draft' | 'Published'
@@ -586,6 +586,8 @@ export interface Order {
   paymentCapturedAt: string | null
   /** Who processed the payment, when Maropay tracks it. Undefined = untracked (legacy seed data). */
   paymentProvider?: MaropayProvider
+  /** Its money arrived outside the store and no provider tracks it: a sample invoice, a draft marked as paid. Read it with `refundedByHand` (src/commerce/orderRules.ts). */
+  paidOutside?: true
   /** Maropay payment id; Maropay owns the payment record and this order carries its summary. */
   paymentId?: string
   trackingNumber: string | null
@@ -1758,7 +1760,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   /** Its row in the fulfillment queue says what the order says. */
   function syncQueue(order: Order): void {
     for (const item of fulfillments.value) {
-      if (item.orderId === order.id) Object.assign(item, { orderStatus: order.status, paymentStatus: order.paymentStatus })
+      if (item.orderId === order.id) Object.assign(item, { orderStatus: orderStatusOf(order), paymentStatus: order.paymentStatus })
     }
   }
 
@@ -1803,6 +1805,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   const shownFulfillmentOf = (order: Order): ShownFulfillment => shownFulfillment(order, fulfillmentByOrder.value.get(order.id))
   const cancelStateOf = (order: Order): ActionState => cancelState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
   const fulfillStateOf = (order: Order): ActionState => fulfillState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
+  // Asked of every order at once (38,000 of them), so it reads four fields rather than copying each order.
+  const isToSend = (order: Order): boolean => stillToSend({ status: order.status, paymentStatus: order.paymentStatus, pos: order.pos, fulfillmentStatus: shownFulfillmentOf(order).status })
 
   /** Cancels an order that has not shipped: the units a store order took go back into stock. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
   function cancelOrder(id: number): boolean {
@@ -1851,7 +1855,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     Object.assign(order, next)
     keepRefund(order, { amount: Number(amount), reason, by: useRbacStore().currentUser?.name })
     syncQueue(order)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
+    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} ${refundedByHand(order) ? 'recorded, to be sent by hand' : 'issued'}${reason ? ` — ${reason}` : ''}`)
     return { ok: true }
   }
 
@@ -1862,10 +1866,6 @@ export const useCommerceStore = defineStore('commerce', () => {
   const paymentOriginals = new Map<number, Pick<Order, 'paymentStatus' | 'refunded' | 'refunds' | 'paymentMethod' | 'paymentCapturedAt'>>()
   const maropayTimelineIds = new Map<number, Set<number>>()
   const checkoutOrderIds = new Set<number>()
-
-  function syncFulfillmentPayment(orderId: number, paymentStatus: string): void {
-    for (const item of fulfillments.value) if (item.orderId === orderId) item.paymentStatus = paymentStatus
-  }
 
   function applyPaymentSummary(orderId: number, summary: OrderPaymentSummary): void {
     const order = getOrderById(orderId)
@@ -1880,7 +1880,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     order.refunds = summary.refunds ?? (summary.refunded ? paymentOriginals.get(orderId)?.refunds : undefined)
     if (summary.paymentMethod !== undefined) order.paymentMethod = summary.paymentMethod
     if (summary.paymentCapturedAt !== undefined) order.paymentCapturedAt = summary.paymentCapturedAt
-    syncFulfillmentPayment(orderId, summary.paymentStatus)
+    syncQueue(order)
     if (summary.timelineText) {
       logOrderEvent(order, summary.timelineText)
       const ids = maropayTimelineIds.get(orderId) ?? new Set<number>()
@@ -1913,7 +1913,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     Object.assign(order, original)
     const added = maropayTimelineIds.get(orderId)
     if (added) order.timeline = order.timeline.filter((e) => !added.has(e.id))
-    syncFulfillmentPayment(orderId, original.paymentStatus)
+    syncQueue(order)
     paymentOriginals.delete(orderId)
     maropayTimelineIds.delete(orderId)
   }
@@ -2136,7 +2136,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       customer: order.customer.name,
       location,
       paymentStatus: order.paymentStatus,
-      orderStatus: order.status,
+      orderStatus: orderStatusOf(order),
       salesChannel: order.salesChannel,
       productQty: order.lineItems.reduce((sum, li) => sum + packedLine(li).qty, 0),
       total: order.total,
@@ -2222,7 +2222,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const order = getOrderById(item.orderId)
     if (!order) return
     showOnOrder(order, progress)
-    item.orderStatus = order.status
+    item.orderStatus = orderStatusOf(order)
   }
 
   /** Takes one step on a fulfillment. False when the step is not the next one, or the order is cancelled or refunded. */
@@ -2413,6 +2413,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStatus: 'Not Ready',
       paymentStatus: 'Paid',
       paymentMethod: 'Manual — Marked as Paid',
+      paidOutside: true,
       paymentReference: `pay_${String(910000 + orderId * 731)}`,
       paymentCapturedAt: today,
       trackingNumber: null,
@@ -2598,7 +2599,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     productViews, addProductView, removeProductView,
     inventoryImports,
     priceLists, priceOverrides, priceFor, deletePriceOverride,
-    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
+    getOrderById, ordersForCustomer, addOrderNote, setOrderTags, updateOrderAddress, shownFulfillmentOf, cancelStateOf, fulfillStateOf, isToSend, cancelOrder, cancelOrders, refundOrder, markOrderFulfilled, markOrdersFulfilled,
     applyPaymentSummary, clearPaymentSummary, resetTradeOrders, createCheckoutOrder,
     posOrders, addPosOrder, refundPosOrder, voidPosOrder,
     fulfillmentById, packFulfillment, pickFulfillmentCarrier, shipFulfillment, deliverFulfillment, markShipped, forgetCheckoutFulfillments,

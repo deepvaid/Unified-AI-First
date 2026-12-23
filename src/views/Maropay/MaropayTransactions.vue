@@ -23,7 +23,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { markFor, methodCaption } from '@/maropay/methodMarks'
 import { formatMoney, isPositive, sum } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
-import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, localDateKey } from '@/maropay/model'
+import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, localDateKey, refundMessage } from '@/maropay/model'
 import type { MaropayProvider, Payment } from '@/maropay/model'
 import { formatDay, paymentBreakdown } from '@/maropay/readiness'
 import { TRANSACTION_CSV_HEADERS, TRANSACTION_TABS, inTab, transactionCsvRow } from '@/maropay/transactions'
@@ -217,10 +217,7 @@ function openRefund(row: Row): void {
 }
 
 function onRefunded({ refund }: RefundResult): void {
-  const via = refund.provider === 'maropay' ? '' : ` through ${PROVIDER_LABELS[refund.provider]}`
-  toast.success(refund.status === 'pending'
-    ? `Refund of ${formatMoney(refund.amount)} started${via}. It can take a few days to complete.`
-    : `Refunded ${formatMoney(refund.amount)}${via}.`)
+  toast.success(refundMessage(refund))
 }
 
 function exportCsv(): void {

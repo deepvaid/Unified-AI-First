@@ -23,6 +23,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useMarketplacesStore, type MarketplaceChannel } from '@/stores/useMarketplaces'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { orderStatusOf } from '@/commerce/orderRules'
 import { CONNECTOR, formatMoney, marketplaceOrderIdFor } from '@/marketplace/catalog'
 import { CONNECTION_STATE_LABELS, channelStatusFor } from '@/marketplace/connection'
 import { LISTING_STATUS_LABELS, countListings, syncHealthLabel, type ListingStatus } from '@/marketplace/listings'
@@ -186,7 +187,7 @@ const orderRows = computed(() => found(
     date: order.date,
     customer: order.customer.name,
     total: order.total,
-    status: order.status,
+    status: orderStatusOf(order),
     fulfillmentStatus: commerce.shownFulfillmentOf(order).status,
   })),
   search.orders,

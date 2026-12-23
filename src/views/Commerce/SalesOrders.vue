@@ -26,7 +26,7 @@ import { ORDER_KINDS, orderKind } from '@/subscriptions/orders'
 import type { OrderKind } from '@/subscriptions/orders'
 import { calendarDay } from '@/utils/displayDate'
 import { inControlCell } from '@/utils/rowClick'
-import { leftToRefund, skippedText, splitByState } from '@/commerce/orderRules'
+import { leftToRefund, orderStatusOf, skippedText, splitByState } from '@/commerce/orderRules'
 import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { isUnpaid } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -107,7 +107,7 @@ const posHeaders = [
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
   { title: 'Tender', key: 'paymentMethod', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', value: orderStatusOf },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
 ]
@@ -123,7 +123,7 @@ const headers = [
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
   { title: 'Fulfillment', key: 'fulfillmentStatus', value: (o: Order) => fulfillmentStatusOf(o), hideBelow: 'md' as const },
   { title: 'Payment', key: 'paymentStatus', hideBelow: 'md' as const },
-  { title: 'Status', key: 'status' },
+  { title: 'Status', key: 'status', value: orderStatusOf },
   { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
@@ -160,7 +160,7 @@ const paymentDots: Record<string, string> = {
 }
 
 // Orders whose total should read as struck-through (money no longer collected)
-const isVoidedTotal = (o: Order) => o.status === 'Cancelled' || o.status === 'Refunded'
+const isVoidedTotal = (o: Order) => ['Cancelled', 'Refunded'].includes(orderStatusOf(o))
 
 // Split a stored string amount ("1,234.50") into money parts for the .mp-money treatment, in the order's own currency
 const money = (value: string, currency?: string) => formatMoneyParts(parseFloat(value.replace(/,/g, '')) || 0, currency)
@@ -171,9 +171,9 @@ const lineTotal = (qty: number, price: string, currency?: string) => money((qty 
 // ─── Tab + Filter Filtering ───────────────────────────────────────────────────
 function matchesTab(o: Order, key: string): boolean {
   switch (key) {
-    case 'completed':     return o.status === 'Completed'
-    case 'processing':    return o.status === 'Processing'
-    case 'not_fulfilled': return !['Shipped', 'Delivered', 'Cancelled'].includes(fulfillmentStatusOf(o))
+    case 'completed':     return orderStatusOf(o) === 'Completed'
+    case 'processing':    return orderStatusOf(o) === 'Processing'
+    case 'not_fulfilled': return store.isToSend(o)
     case 'sales':         return o.status === 'Completed' && o.paymentStatus === 'Paid'
     case 'returns':       return o.paymentStatus === 'Refunded' || o.paymentStatus === 'Partially Refunded'
     case 'voided':        return o.status === 'Cancelled'
@@ -186,7 +186,7 @@ const filteredOrders = computed(() => {
   let orders = baseOrders.value.filter(o => matchesTab(o, activeTab.value))
 
   // Drawer-level filters (aligned to store enum values)
-  if (statusFilter.value.length) orders = orders.filter(o => statusFilter.value.includes(o.status))
+  if (statusFilter.value.length) orders = orders.filter(o => statusFilter.value.includes(orderStatusOf(o)))
   if (filters.value.fulfillment) orders = orders.filter(o => fulfillmentStatusOf(o) === filters.value.fulfillment)
   if (filters.value.payment) orders = orders.filter(o => o.paymentStatus === filters.value.payment)
   if (filters.value.channel) orders = orders.filter(o => o.salesChannel === filters.value.channel || o.channelId === filters.value.channel)
@@ -360,7 +360,7 @@ function exportOrders() {
     { title: 'Total', value: 'total' },
     { title: 'Fulfillment Status', value: fulfillmentStatusOf },
     { title: 'Payment Status', value: 'paymentStatus' },
-    { title: 'Status', value: 'status' },
+    { title: 'Status', value: orderStatusOf },
     { title: 'Sales Channel', value: 'salesChannel' },
     { title: 'Tags', value: (o) => o.tags.join('; ') },
   ])
@@ -517,7 +517,7 @@ function exportOrders() {
 
         <!-- Order Status -->
         <template v-slot:item.status="{ item }">
-          <MpStatusChip :status="item.status ?? ''" type="order" size="sm" />
+          <MpStatusChip :status="orderStatusOf(item)" type="order" size="sm" />
         </template>
 
         <!-- Sales Channel -->

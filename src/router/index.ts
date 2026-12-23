@@ -11,7 +11,7 @@ import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { readStored, writeStored } from '@/utils/browserStorage'
-import { scrollBehavior } from './scroll'
+import { notePane, scrollBehavior } from './scroll'
 import { countPages } from './pageKey'
 
 declare module 'vue-router' {
@@ -637,6 +637,9 @@ router.beforeResolve((to) => {
   // One rule, shared with whatever offers a page before going there (src/router/access.ts).
   return metaAccess(to.meta, accounts).open ? true : denied
 })
+
+// Once a page is certain to be left, and before the next one takes its place.
+router.beforeResolve(() => notePane())
 
 countPages(router)
 

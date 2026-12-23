@@ -477,7 +477,8 @@ const allSwitchedOff = computed(() => !options.value.length && offer.value.metho
 const methodId = ref<string | null>(null)
 watch(() => options.value.map((m) => m.id + m.disabled).join(), () => {
   const eligible = options.value.filter(m => !m.disabled)
-  if (!eligible.some(m => m.id === methodId.value)) methodId.value = eligible.find(m => m.id === offer.value.defaultMethodId)?.id ?? eligible[0]?.id ?? null
+  // The builder's preview always shows what a shopper finds chosen on arrival.
+  if (preview.value || !eligible.some(m => m.id === methodId.value)) methodId.value = eligible.find(m => m.id === offer.value.defaultMethodId)?.id ?? eligible[0]?.id ?? null
 }, { immediate: true })
 const method = computed<ShopperMethod | null>(() => options.value.find((m) => m.id === methodId.value) ?? null)
 const isCard = computed(() => method.value?.category === 'cards')
