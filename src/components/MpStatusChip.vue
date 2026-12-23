@@ -113,7 +113,7 @@ const toneMap: Record<string, Record<string, Tone>> = {
     // A goal against its pace (src/profit/goals.ts).
     'on track': 'success', ahead: 'success', reached: 'success', behind: 'warning', missed: 'warning',
     active: 'success', inactive: 'neutral', pending: 'warning', error: 'danger',
-    published: 'success', draft: 'neutral', archived: 'neutral',
+    published: 'success', draft: 'neutral', archived: 'neutral', 'unpublished changes': 'warning',
     enabled: 'success', disabled: 'neutral', failed: 'danger', resending: 'warning',
     success: 'success', required: 'brand', optional: 'neutral',
     running: 'brand', paused: 'warning', completed: 'success',

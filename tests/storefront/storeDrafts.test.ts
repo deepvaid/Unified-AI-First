@@ -433,6 +433,23 @@ test('only the sample trade buyer has the sample address book: a business approv
   ], [240, 120, 120, 120])
 })
 
+test('a theme edited and left says it has unpublished changes, after a reload too, until it is published', async () => {
+  const theme = (app: Awaited<ReturnType<typeof startApp>>) => app.themes.themeForChannel(NF)!
+  const app = await startApp()
+  assert.equal(app.themes.hasUnpublishedChanges(theme(app)), false)
+  const before = app.themes.publishedThemeFor(NF)!.publishedAt
+  app.themes.updateStyles(theme(app).id, { cornerRadius: 2 })
+  await settle()
+  const later = await startApp(browser())
+  assert.equal(later.themes.hasUnpublishedChanges(theme(later)), true)
+  assert.equal(later.themes.publishedThemeFor(NF)!.publishedAt, before)
+  later.themes.publishTheme(theme(later).id)
+  await settle()
+  const last = await startApp(browser())
+  assert.equal(last.themes.hasUnpublishedChanges(theme(last)), false)
+  assert.notEqual(last.themes.publishedThemeFor(NF)!.publishedAt, before)
+})
+
 test('payment methods reordered outside the builder: shoppers get it at once, the draft too unless it holds an order of its own', async () => {
   const app = await startApp()
   makeShop(app)

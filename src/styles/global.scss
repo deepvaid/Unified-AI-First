@@ -569,27 +569,27 @@ tr:focus-within .action-btns {
 /* ─── Card dividers (token: color.*.borderDividerMuted) ── */
 .v-card .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .v-application.v-theme--maropostDark .v-card .v-divider {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* VDataTable: divider above footer — token: color.light/dark.borderTableFooterDivider */
 .v-data-table > .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-border-table-footer-divider);
+  border-color: var(--mp-border-table-footer-divider);
 }
 
 /* Generic dividers outside cards/overlays — Vuetify defaults to 50% border opacity. */
 .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
   opacity: 1;
-  border-top-color: var(--mp-border-subtle);
+  border-color: var(--mp-border-subtle);
 }
 
 .v-application.v-theme--maropostDark .v-divider:not(.v-card .v-divider):not(.v-overlay__content .v-divider):not(.mp-drawer-wrapper .v-divider) {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 .v-data-table .v-data-table-footer {
@@ -758,22 +758,22 @@ tr:focus-within .action-btns {
 /* Teleported overlays are outside .v-application — use theme class + raw token vars */
 .v-overlay__content .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .v-theme--maropostDark .v-overlay__content .v-divider {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Form drawer (v-navigation-drawer renders inline, not inside .v-overlay__content,
    so it misses the rule above — mute its header/footer/body dividers too) */
 .mp-drawer-wrapper .v-divider {
   opacity: 1;
-  border-top-color: var(--mp-color-light-borderDividerMuted);
+  border-color: var(--mp-color-light-borderDividerMuted);
 }
 
 .mp-drawer-wrapper .v-divider.v-theme--maropostDark {
-  border-top-color: var(--mp-color-dark-borderDividerMuted);
+  border-color: var(--mp-color-dark-borderDividerMuted);
 }
 
 /* Shared closed-state escape for floating right drawers (the copilot dock and
