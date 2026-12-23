@@ -54,7 +54,8 @@ const emit = defineEmits<{
 
 // The builder moves the keyboard here when a layer is opened: the panel is a long way after the layers.
 const heading = ref<HTMLElement | null>(null)
-defineExpose({ focusHeading: () => heading.value?.focus() })
+const focusHeading = () => heading.value?.focus()
+defineExpose({ focusHeading })
 
 const store = useCheckoutSettingsStore()
 const draft = computed(() => store.draft(props.channelId))
@@ -96,6 +97,8 @@ function setButton(which: 'primary' | 'secondary', key: keyof ButtonColours, val
 }
 function resetLook(): void {
   edit((d) => { d.look = cloneCheckout(DEFAULT_CHECKOUT).look })
+  // The button switches itself off.
+  focusHeading()
 }
 const lookSet = computed(() => JSON.stringify(draft.value.look) !== JSON.stringify(DEFAULT_CHECKOUT.look))
 

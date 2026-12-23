@@ -219,7 +219,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
         </label>
         <label class="sf-ab__choice" :class="{ 'is-selected': to === 'other' }">
           <input v-model="to" type="radio" name="sf-ab-to" value="other">
-          <span><strong>Another address</strong><span class="sf-muted">{{ book.length ? `Choose from ${book.length} saved addresses, or add one` : 'Add the address' }}</span></span>
+          <span><strong>Another address</strong><span class="sf-muted">{{ book.length ? `Choose from ${countText(0, book.length, '')}, or add one` : 'Add the address' }}</span></span>
         </label>
       </div>
 
@@ -294,7 +294,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
               <span v-if="!deliverable(a)" class="sf-ab__why">{{ cannotDeliver(a, countries) }}</span>
             </span>
           </label>
-          <button type="button" class="sf-ab__link" @click="startNew">+ Add a new address</button>
+          <button ref="changeButton" type="button" class="sf-ab__link" @click="startNew">+ Add a new address</button>
         </div>
 
         <!-- Many saved addresses: the chosen one, and a search for the rest -->
@@ -383,7 +383,7 @@ function useDraft(how: 'save' | 'update' | 'once'): void {
           <span class="sf-muted">{{ bill.company ? `${bill.name} · ` : '' }}{{ addressLine(bill) }}</span>
         </span>
         <span class="sf-ab__chosen-actions">
-          <button type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="billOpen" aria-controls="sf-ab-bills" @click="billOpen = !billOpen">Change</button>
+          <button v-if="billing.length > 1 || !bill" type="button" class="sf-ab__link sf-ab__link--strong" :aria-expanded="billOpen" aria-controls="sf-ab-bills" @click="billOpen = !billOpen">Change</button>
         </span>
       </div>
       <div v-if="billOpen" id="sf-ab-bills" class="sf-ab__cards" role="radiogroup" aria-labelledby="sf-ab-bill">

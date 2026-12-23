@@ -23,7 +23,9 @@ import { useToast } from '@/composables/useToast'
 import { keepArrowFocus } from '@/utils/arrowFocus'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
+import { activeCampaign } from '@/storefront/campaigns'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { useSizeChartsStore } from '@/stores/useSizeCharts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
@@ -178,12 +180,7 @@ const deviceOptions: { value: Device; icon: string; label: string }[] = [
 const DEVICE_WIDTHS: Record<Device, number> = { desktop: 1080, tablet: 820, mobile: 420 }
 const stageStyle = computed(() => ({ width: `min(${DEVICE_WIDTHS[device.value]}px, 100%)` }))
 
-// Draft has unpublished changes: never published, or edited since last publish.
-const isDirty = computed(() => {
-  const t = theme.value
-  if (!t) return false
-  return !t.publishedAt || t.updatedAt !== t.publishedAt
-})
+const isDirty = computed(() => !!theme.value && themesStore.hasUnpublishedChanges(theme.value))
 
 const {
   confirmLeave,
@@ -395,6 +392,10 @@ function blockSettingNum(key: string, fallback: number): number {
 // ── Unified panel accessors ──────────────────────────────────────────────────
 // One schema field-loop drives both section and block settings — these dispatch
 // to the section or block helpers based on the current selection type.
+/** The running campaign whose message takes the selected announcement bar on the store (StorefrontLayout). */
+const barCampaign = computed(() => (selectedSection.value?.kind === 'announcement-bar'
+  ? activeCampaign(useStoreCampaignsStore().campaigns, channelId.value)
+  : undefined))
 const isBlockSelected = computed(() => selected.value?.type === 'block')
 const panelFields = computed(() => fieldsFor(
   isBlockSelected.value ? (selectedBlockDef.value?.fields ?? []) : (selectedSectionDef.value?.fields ?? []),
@@ -873,7 +874,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
         :items="deviceOptions.map(o => ({ value: o.value, icon: o.icon, label: o.label, tooltip: o.label }))"
         @update:model-value="(v) => { if (v) device = v as Device }"
       />
-      <v-divider vertical class="mx-1" style="height:24px;"></v-divider>
+      <v-divider vertical class="mx-1 align-self-center" style="height:24px;"></v-divider>
       <v-tooltip text="Ask Da Vinci to review this theme" location="bottom">
         <template #activator="{ props }">
           <v-btn
@@ -887,7 +888,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
           ></v-btn>
         </template>
       </v-tooltip>
-      <v-divider vertical class="mx-1" style="height:24px;"></v-divider>
+      <v-divider vertical class="mx-1 align-self-center" style="height:24px;"></v-divider>
       <v-btn variant="outlined" size="small" class="text-none" :disabled="!isDirty" @click="discardDialog = true">
         Discard draft
       </v-btn>
@@ -1452,7 +1453,10 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
 
             <p v-if="isBlockSelected && selectedBlockDef?.note" class="text-caption text-medium-emphasis mb-0">{{ selectedBlockDef.note }}</p>
 
-            <MpAlert tone="info" live="off">
+            <MpAlert v-if="barCampaign" tone="info" live="off">
+              While the campaign “{{ barCampaign.name }}” runs, the store shows its message here. Publish the theme, and this text shows once the campaign ends.
+            </MpAlert>
+            <MpAlert v-else tone="info" live="off">
               Changes apply to the preview as you type. Publish the theme to make them live.
             </MpAlert>
           </MpFormGrid>

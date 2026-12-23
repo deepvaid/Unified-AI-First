@@ -10,6 +10,7 @@ import { localDateKey } from '@/maropay/model'
 import { canApplyTheme } from '@/storefront/demoStores'
 import { historyFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
+import { isSampleTradeBuyer } from '@/storefront/sampleAddressBooks'
 import * as rules from '@/b2b/applications'
 import type { ApplicationDocument, ApplicationField, ApplicationInput, TradeApplication } from '@/b2b/applications'
 import { atSamplePrices, buyersOn, companiesOn, emailKey, emptyRecords, isCompanyRecords, manages, subCompany, userProblem } from '@/b2b/accounts'
@@ -309,6 +310,12 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
     return buyers.value.find(b => b.company.channelId === channelId && b.email === emailKey(email))
   }
 
+  /** The application of the store's sample account: the approved trade buyer it is seeded with, else the one approved last. */
+  function sampleBuyerFor(channelId: string): TradeApplication | undefined {
+    const approved = applicationsFor(channelId).filter((app) => buyerFor(channelId, app.applicant.email))
+    return approved.find((app) => isSampleTradeBuyer(app.applicant.email)) ?? approved[0]
+  }
+
   /** Applications waiting on the merchant, across every store: the sidebar's badge. */
   const pendingCount = computed(() => applications.value.filter((app) => app.status === 'Pending').length)
 
@@ -441,7 +448,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
 
   return {
     settings, settingsFor, saveSettings,
-    applications, applicationsFor, applicationById, applicationsOf, buyerFor, pendingCount,
+    applications, applicationsFor, applicationById, applicationsOf, buyerFor, sampleBuyerFor, pendingCount,
     replayDraft: computed(() => preview.draft),
     records, buyers, members, adminFor, invoices, invoicesFor, invoiceFor, creditFor,
     addUser, removeUser, appoint, addShop, setTerms, recordPayment,

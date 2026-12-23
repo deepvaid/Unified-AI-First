@@ -240,6 +240,13 @@ const paymentProviderNames = computed(() => [...(maropayLive.value ? ['Maropay']
 // Published theme for this channel drives the preview dialog; falls back to the
 // default static storefront mock when no theme exists.
 const channelTheme = computed(() => (channelId.value ? storeThemesStore.publishedThemeFor(channelId.value) : undefined))
+/** When the store last got a theme or a publish: the date the Themes page gives. */
+const lastPublished = computed(() => channelTheme.value?.publishedAt ?? channel.value?.lastActivityAt ?? '')
+/** The builder holds changes shoppers don't get yet. */
+const unpublishedChanges = computed(() => {
+  const theme = storeThemesStore.themeForChannel(channelId.value)
+  return theme?.status === 'Published' && storeThemesStore.hasUnpublishedChanges(theme)
+})
 /** The published theme as the activity names it: a library theme with its version ("Vitaheal 1.0"), any other by its name. */
 const publishedThemeName = computed(() => {
   const theme = channelTheme.value
@@ -328,7 +335,7 @@ const headerMeta = computed(() => {
   if (current.type === 'web_store') {
     return [
       CHANNEL_TYPE_LABELS[current.type],
-      current.webStore?.published ? `Last published ${formatRelative(current.lastActivityAt)}` : `Last saved ${formatRelative(current.lastActivityAt)}`,
+      current.webStore?.published ? `Last published ${formatRelative(lastPublished.value)}` : `Last saved ${formatRelative(current.lastActivityAt)}`,
     ]
   }
 
@@ -601,7 +608,7 @@ const activityItems = computed<ActivityItem[]>(() => {
     const original = current.webStore?.blueprint?.original
     return [
       ...(channelTheme.value
-        ? [{ id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(channelTheme.value.publishedAt ?? current.createdAt), color: 'primary' } satisfies ActivityItem]
+        ? [{ id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' } satisfies ActivityItem]
         : []),
       { id: 'created', icon: 'store', title: 'Store created', meta: original ? `A copy of ${demoStoreFor(original).card.name}` : 'A blank store', time: formatRelative(current.createdAt), color: 'commerce' } satisfies ActivityItem,
     ]
@@ -609,7 +616,7 @@ const activityItems = computed<ActivityItem[]>(() => {
 
   if (current.type === 'web_store' && keepsChanges.value) {
     return [
-      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(current.lastActivityAt), color: 'primary' },
+      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: publishedThemeName.value, time: formatRelative(lastPublished.value), color: 'primary' },
       { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: `${ownProductCount.value} products from Commerce Cloud`, time: '2 h ago', color: 'commerce' },
       ...(seededPlanNames.value.length
         ? [{ id: 'plans', icon: 'repeat', title: 'Subscription plans updated', meta: seededPlanNames.value.join(', '), time: 'Yesterday', color: 'analytics' } satisfies ActivityItem]
@@ -621,7 +628,7 @@ const activityItems = computed<ActivityItem[]>(() => {
 
   if (current.type === 'web_store') {
     return [
-      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(current.lastActivityAt), color: 'primary' },
+      { id: 'theme', icon: 'rocket', title: 'Theme published', meta: 'Atlas v3.2', time: formatRelative(lastPublished.value), color: 'primary' },
       { id: 'inventory', icon: 'package', title: 'Catalog synced', meta: '47 SKUs from Commerce Cloud', time: '2 h ago', color: 'commerce' },
       { id: 'search', icon: 'sliders-horizontal', title: 'Search rules updated', meta: 'Fall outerwear', time: 'Yesterday', color: 'analytics' },
     ]
@@ -1031,7 +1038,7 @@ function locationRoleText(locationId: string) {
             <div class="retail-widget-header">
               <div>
                 <div class="retail-widget-header__title">{{ isWebStore ? 'Storefront preview' : 'POS overview' }}</div>
-                <div class="retail-widget-header__sub">{{ isWebStore ? (noTheme ? 'No theme yet' : 'Live storefront') : `${locations.length} locations linked` }}</div>
+                <div class="retail-widget-header__sub">{{ isWebStore ? (noTheme ? 'No theme yet' : unpublishedChanges ? 'Live storefront · unpublished changes in the theme builder' : 'Live storefront') : `${locations.length} locations linked` }}</div>
               </div>
               <!-- A store with no theme yet: the empty state below carries its one action. -->
               <div v-if="!noTheme" class="retail-widget-header__actions">

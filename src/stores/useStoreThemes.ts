@@ -574,6 +574,11 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     }
   }
 
+  /** The theme was never published, or edited since: shoppers get an earlier state of it. */
+  function hasUnpublishedChanges(theme: StoreTheme): boolean {
+    return !theme.publishedAt || theme.updatedAt !== theme.publishedAt
+  }
+
   /** Revert draft edits to the last published (or seeded) snapshot. */
   function discardDraft(themeId: string) {
     const theme = getTheme(themeId)
@@ -683,6 +688,7 @@ export const useStoreThemesStore = defineStore('storeThemes', () => {
     themesForChannel,
     themeForChannel,
     publishedThemeFor,
+    hasUnpublishedChanges,
     earlierLookOf,
     updateStyles,
     updateSection,
