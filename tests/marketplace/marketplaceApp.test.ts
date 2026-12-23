@@ -115,6 +115,21 @@ const channelOf = (app: ReturnType<typeof startApp>, id: string) => {
   return channel
 }
 
+test('the activity still says why eBay rejected a listing after it is sent again', () => {
+  memory.clear()
+  const app = startApp()
+  const ebay = channelOf(app, EBAY_CHANNEL_ID)
+  const rejections = (from: typeof app) => from.marketplaces.activity(channelOf(from, EBAY_CHANNEL_ID), Date.now()).filter((entry) => entry.kind === 'failure' && entry.text.startsWith('eBay rejected'))
+  const before = rejections(app)
+  assert.equal(before.length, 3)
+  const [first, ...rest] = app.marketplaces.listings(ebay, Date.now()).filter((listing) => listing.status === 'failed').map((listing) => listing.productIndex)
+  app.marketplaces.retry(ebay, [first!])
+  assert.deepEqual(rejections(app), before)
+  app.marketplaces.retry(ebay, rest)
+  assert.deepEqual(rejections(app), before)
+  assert.deepEqual(rejections(startApp()), before, 'after a reload too')
+})
+
 test('everything sold on Amazon and eBay is listed there, at its listed price', () => {
   memory.clear()
   const app = startApp()

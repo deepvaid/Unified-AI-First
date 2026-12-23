@@ -39,7 +39,7 @@ import { nextChargeDate } from '@/subscriptions/plans'
 import type { LinePlan, PurchaseOptionSetting } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
 import type { FaqEntry, ProductBenefit, ProductRating, ProductReview, ProductStory, SupplementFacts } from '@/storefront/productContent'
-import { numberVariants } from '@/storefront/variants'
+import { fillSkus, numberVariants } from '@/storefront/variants'
 import { VITAHEAL_CHANNEL_ID, vitahealSubscriptionOrders } from '@/storefront/vitahealDemo'
 import { calendarDay } from '@/utils/displayDate'
 import { formatMoneyParts } from '@/utils/formatMoneyParts'
@@ -215,7 +215,7 @@ export interface Product {
   variants: number
   type: ProductType
   publishStatus: PublishStatus
-  /** Collections this product belongs to (Products list "Categories" cell). */
+  /** Collections this product belongs to (Products list "Collections" cell). */
   collections: string[]
   /** Storefront channels the product is published to. */
   salesChannelNames: string[]
@@ -1054,7 +1054,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       status: stockStatus(inv),
       vendor: item.vendor,
       images: 1,
-      variants: 1 + ((i * 7) % 4),
+      variants: 1,
       type: 'product',
       publishStatus: i === 0 ? 'Draft' : 'Published',
       collections: [item.category],
@@ -1224,7 +1224,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       product.imageUrls = input.imageUrls.length ? input.imageUrls : undefined
       product.images = input.imageUrls.length || 1
     }
-    product.detail = input.detail
+    product.detail = input.detail && { ...input.detail, variantsList: fillSkus(input.detail.variantsList, product.sku) }
     product.components = input.components
     // The defaults (sold both ways, shown) are kept as no key at all, as the seeds have them.
     if (input.purchaseOption === 'subscription') product.purchaseOption = 'subscription'
@@ -1284,8 +1284,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     // Two products never share an address.
     delete clone.handle
     delete clone.earlierHandles
-    // The copy's variants get ids in its own block (src/storefront/variants.ts).
-    if (source.detail) clone.detail = { ...source.detail, variantsList: numberVariants(source.detail.variantsList.map((v) => ({ ...v, id: 0 })), newId) }
+    // The copy's variants get ids in its own block (src/storefront/variants.ts), and SKUs of their own as it does.
+    if (source.detail) clone.detail = { ...source.detail, variantsList: numberVariants(source.detail.variantsList.map((v) => ({ ...v, id: 0, sku: v.sku && `${v.sku}-COPY` })), newId) }
     const index = products.value.findIndex((p) => p.id === id)
     products.value.splice(index + 1, 0, clone)
     return clone
@@ -1335,7 +1335,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const { webOrders: webOrderStock, soldBeyond, ...stock } = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, soldBeyond, noteOversold, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
@@ -1634,6 +1634,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       if (units > 0 && stock.adjustStock(id, available - units, payload.locationId, payload.staffId, 'Register sale', order.orderNumber)) {
         taken[id] = (taken[id] ?? 0) + units
       }
+      if (units < line.qty) noteOversold(id, line.qty - units, payload.locationId, payload.staffId, order.orderNumber)
     }
     orders.value.unshift(order)
     const book = registerBook()

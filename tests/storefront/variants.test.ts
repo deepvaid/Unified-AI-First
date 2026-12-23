@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  LOW_STOCK, buildVariants, cheapestInitialSelection, cheapestSelection, describeVariant, initialSelection, newVariantMemory, nextVariantId, numberVariants, optionKey, optionKind,
+  LOW_STOCK, buildVariants, cheapestInitialSelection, cheapestSelection, describeVariant, initialSelection, newVariantMemory, nextVariantId, fillSkus, numberVariants, optionKey, optionKind,
   optionValuesOf, stockNote, valueState, variantAvailable, variantFor,
 } from '../../src/storefront/variants.ts'
 import type { SellableVariant, VariantOption, VariantProduct } from '../../src/storefront/variants.ts'
@@ -338,4 +338,11 @@ test('no variant is handed to two rows, whatever is typed', () => {
   assert.deepEqual(f.skus.filter(Boolean).sort(), [...all].sort())
   f.edit(col('Black', 'Sand'), siz('S', 'M'))
   assert.deepEqual(f.skus, all)
+})
+
+test('a variant left without a SKU gets one of its own, from the product\'s and its values', () => {
+  const skus = (rows: [string, string][]) => fillSkus(rows.map(([title, sku]) => ({ title, sku })), 'SKU-20001').map((v) => v.sku)
+  assert.deepEqual(skus([['Small / Light Grey', ''], ['Large / Light Grey', 'MINE'], ['Large / Black', ' ']]), ['SKU-20001-SMALL-LIGHT-GREY', 'MINE', 'SKU-20001-LARGE-BLACK'])
+  assert.deepEqual(skus([['10', ''], ['10+', ''], ['小', ''], ['大', ''], ['S', 'SKU-20001-10']]), ['SKU-20001-10-2', 'SKU-20001-10-3', 'SKU-20001-2', 'SKU-20001-3', 'SKU-20001-10'])
+  assert.deepEqual(skus([['Default variant', '']]), [''], 'a product sold one way goes by its own SKU')
 })

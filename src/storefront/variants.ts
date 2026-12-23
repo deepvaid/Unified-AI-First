@@ -348,3 +348,21 @@ export function numberVariants<V extends { id: number }>(variants: readonly V[],
     return { ...variant, id }
   })
 }
+
+/**
+ * A product's variants, each with a SKU of its own, so a scan, a count and a stock movement name one of
+ * them: one left empty gets the product's and its values, "SKU-20001-SMALL-BLACK". The only variant of
+ * a product goes by the product's.
+ */
+export function fillSkus<V extends { title: string; sku: string }>(variants: readonly V[], productSku: string): V[] {
+  if (variants.length < 2) return [...variants]
+  const taken = new Set([productSku, ...variants.map((variant) => variant.sku.trim())])
+  return variants.map((variant) => {
+    if (variant.sku.trim()) return variant
+    const base = [productSku, toHandle(variant.title).toUpperCase()].filter(Boolean).join('-')
+    let sku = base
+    for (let n = 2; taken.has(sku); n++) sku = `${base}-${n}`
+    taken.add(sku)
+    return { ...variant, sku }
+  })
+}

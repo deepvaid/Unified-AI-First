@@ -211,6 +211,14 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     take.recount = { by, at: new Date().toISOString(), message: message.trim() }
     return true
   }
+  /** A register sold units the store did not have: the movements say so, as nothing was taken for them. */
+  function noteOversold(id: string, units: number, location: string, actor: string, reference: string) {
+    const row = inventoryById.value.get(id)
+    if (!row) return
+    const held = row.stockByLocation[location] ?? 0
+    ledger.value.history.unshift({ at: new Date().toISOString(), item: id, actor, location, before: held, after: held, sku: row.sku, name: row.name,
+      reason: `Sold ${units} more than in stock. Recount it.`, reference })
+  }
   /** A sale took fewer units than were sold: the system held too few, so a count that found more cannot just add them. */
   function soldBeyond(id: string, location: string) {
     for (const line of countsOf(id, location)) if (line.counted !== null) line.oversold = true
@@ -282,6 +290,6 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
   const webOrders = { stockedIn, takenAt, take: takeWebOrder, putBack: putBackWebOrder, settle: settleWebOrders, forget: forgetWebOrders }
-  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
+  return { webOrders, soldBeyond, noteOversold, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake, cancelStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

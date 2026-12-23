@@ -91,7 +91,8 @@ watch(() => [route.query.tab, route.query.status], ([tab, status]) => {
 }, { immediate: true })
 function show(tab: Tab, statuses: string[] = []) {
   const { tab: _tab, status: _status, ...query } = route.query
-  router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } })
+  // Review listings, View all and Retry all go with the view they were on.
+  void router.replace({ query: { ...query, ...(tab === 'overview' ? {} : { tab }), ...(statuses.length ? { status: statuses.join(',') } : {}) } }).then(keepFocusOnPage)
 }
 const tabs = computed(() => [
   { label: 'Overview', key: 'overview' },
@@ -138,11 +139,15 @@ const failedIndexes = computed(() => listings.value.filter((listing) => listing.
 function retry(indexes: number[]) {
   marketplaces.retry(props.channel, indexes)
   refresh()
-  // Retried listings are Pending now: a Failed-only view would show nothing.
-  if (indexes.length > 1) show('products')
   toast.success(`${marketplace.value.brandLabel} usually answers within a few minutes.`, {
     title: indexes.length === 1 ? 'Listing sent again' : `${indexes.length} listings sent again`,
   })
+}
+
+function retryAll() {
+  retry(failedIndexes.value)
+  // Retried listings are Pending now: a Failed-only view would show nothing.
+  show('products')
 }
 
 /** A row's own Retry goes with the press: a keyboard goes on to the next one, or to the heading after the last. */
@@ -229,7 +234,7 @@ const { visibleHeaders: cancellationColumns } = useResponsiveTableHeaders(cancel
 function syncNow() {
   marketplaces.syncNow(props.channel)
   refresh()
-  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}; new orders came in.`, { title: 'Synced' })
+  toast.success(`Stock, prices and listings went out to ${marketplace.value.label}. There were no new orders.`, { title: 'Synced' })
 }
 
 const canDisconnect = computed(() => salesChannels.isConnectedHere(props.channel.id))
@@ -326,7 +331,7 @@ function disconnect() {
           @update:quick-filter-value="show('products', $event)"
         >
           <template v-if="failedIndexes.length" #actions>
-            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retry(failedIndexes)">
+            <v-btn variant="outlined" class="text-none" prepend-icon="refresh-cw" @click="retryAll">
               Retry {{ failedIndexes.length }} failed
             </v-btn>
           </template>

@@ -318,6 +318,11 @@ export const useRetailStore = defineStore('retail', () => {
     return registerList.value.find((r) => r.id === id)?.name ?? id
   }
 
+  /** Who a store's register is signed in as: the first of its staff with a PIN. */
+  function staffOnRegister(locationId: string): StaffMember {
+    return staffList.value.find((a) => a.active && a.pinSet && a.locationIds.includes(locationId)) ?? staffList.value[0]!
+  }
+
   function staffName(id: string): string {
     return staffList.value.find((a) => a.id === id)?.name ?? id
   }
@@ -510,6 +515,7 @@ export const useRetailStore = defineStore('retail', () => {
     setReceiptTemplateChannels,
     receiptLocationFor,
     storeLocations,
+    staffOnRegister,
     ALL_LOCATIONS,
     offlineMode,
     // computed
