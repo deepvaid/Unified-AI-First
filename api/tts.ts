@@ -1,7 +1,10 @@
-// Vercel serverless function: POST /api/tts { text, voice?, model? } → audio/wav.
+// Vercel serverless function: POST /api/tts { text, stream? } → audio/wav. The voice and model are the server's to choose.
 // Synthesizes via Gemini TTS, keeping GEMINI_API_KEY server-side (Vercel env var) so
 // the key is never shipped to the browser. Mirrored by a Vite dev middleware for local dev.
 import { synthesize, synthesizeStream, TtsError } from '../src/server/tts.js'
+import { refusal, visitorLimiter } from '../src/server/guard.js'
+
+const wait = visitorLimiter()
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function readJson(req: any): Promise<Record<string, unknown>> {
@@ -21,17 +24,23 @@ export default async function handler(req: any, res: any) {
     res.end('Method Not Allowed')
     return
   }
+  const refused = refusal(req.headers, wait)
+  if (refused) {
+    res.statusCode = refused.status
+    if (refused.retryAfter) res.setHeader('Retry-After', String(refused.retryAfter))
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: refused.error }))
+    return
+  }
   try {
-    const { text, voice, model, stream } = (await readJson(req)) as {
+    const { text, stream } = (await readJson(req)) as {
       text?: string
-      voice?: string
-      model?: string
       stream?: boolean
     }
     const opts = {
       apiKey: process.env.GEMINI_API_KEY,
-      voice: voice ?? process.env.TTS_VOICE,
-      model: model ?? process.env.TTS_MODEL,
+      voice: process.env.TTS_VOICE,
+      model: process.env.TTS_MODEL,
     }
 
     // Streaming path: pipe raw PCM (audio/L16 24kHz mono) as Gemini produces it, so the
