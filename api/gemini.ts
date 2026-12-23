@@ -2,6 +2,9 @@
 // Keeps GEMINI_API_KEY server-side (Vercel env var), so the key is never shipped
 // to the browser. Mirrored by a Vite dev middleware (vite.config.ts) for local dev.
 import { generateReply, GeminiError, type GeminiTurn } from '../src/server/gemini.js'
+import { refusal, visitorLimiter } from '../src/server/guard.js'
+
+const wait = visitorLimiter()
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function readJson(req: any): Promise<Record<string, unknown>> {
@@ -19,6 +22,14 @@ export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
     res.statusCode = 405
     res.end('Method Not Allowed')
+    return
+  }
+  const refused = refusal(req.headers, wait)
+  if (refused) {
+    res.statusCode = refused.status
+    if (refused.retryAfter) res.setHeader('Retry-After', String(refused.retryAfter))
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ error: refused.error }))
     return
   }
   try {
