@@ -235,7 +235,9 @@ function doDelete() {
     selected.value = []
     notify(`${count} product${count === 1 ? '' : 's'} deleted`)
   } else if (pendingDelete.value) {
-    store.deletePurchasableGiftCards([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deletePurchasableGiftCards([id])
+    selected.value = selected.value.filter(one => one !== id)
     notify('Gift card product deleted')
   }
   pendingDelete.value = null
@@ -250,7 +252,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredProducts.value.filter(p => selected.value.includes(p.id)) : shownProducts.value
+  const rows = selected.value.length ? store.purchasableGiftCards.filter(p => selected.value.includes(p.id)) : shownProducts.value
   downloadCsv('Purchasable_Gift_Cards_Export', rows, [
     { title: 'Name', value: 'name' },
     { title: 'URL', value: 'slug' },

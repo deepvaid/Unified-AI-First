@@ -114,7 +114,8 @@ function openEdit(feed: ContentFeed) {
   name.value = feed.name
   url.value = feed.url
   sources.value = feed.sources.length ? feed.sources.map(s => ({ ...s })) : [{ key: '', url: '' }]
-  folderId.value = feed.folderId
+  // A folder that was deleted reads as none.
+  folderId.value = foldersStore.getFolder(feed.folderId)?.id ?? null
   updateDay.value = feed.updateDay
   updateHour.value = feed.updateHour
   drawer.value = true

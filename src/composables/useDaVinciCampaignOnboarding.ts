@@ -361,7 +361,9 @@ export function useDaVinciCampaignOnboarding() {
   /** What Da Vinci says as it opens the campaign of a card, which may have been scheduled or sent since. */
   function openedText(draftId: number): string {
     campaigns.catchUp()
-    const status = campaigns.getCampaign(draftId)?.status ?? 'Draft'
+    const status = campaigns.getCampaign(draftId)?.status
+    // Made in another account, or deleted since: the wizard opens empty.
+    if (!status) return 'That draft isn’t in this account, so I opened a new campaign.'
     if (!isEditable(status)) return 'This campaign has already started sending, so it can’t be changed. I opened its report.'
     if (isWaiting(status)) return 'This campaign is scheduled. If you change it, it becomes a draft and won’t send until you schedule it again.'
     return 'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.'

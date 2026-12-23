@@ -103,7 +103,9 @@ function confirmDelete() {
     notify('Drafts deleted')
     selected.value = []
   } else if (pendingDelete.value) {
-    store.deleteDraftOrders([pendingDelete.value.id])
+    const { id } = pendingDelete.value
+    store.deleteDraftOrders([id])
+    selected.value = selected.value.filter(one => one !== id)
     notify(`${pendingDelete.value.draftNumber} deleted`)
   }
 }

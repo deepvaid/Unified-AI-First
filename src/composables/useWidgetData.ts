@@ -379,8 +379,8 @@ export function useWidgetData(
     const kept = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + parseFloat(sale.total) - amountRefunded(sale), 0)
     const itemsIn = (sales: Sale[]) => sales.reduce((sum, sale) => sum + sale.lineItems.reduce((n, line) => n + line.qty, 0), 0)
     const costOf = new Map(STORE_PRODUCTS.map((product) => [product.sku, product.cost]))
-    /** What the shop made on the completed sales: what each line sold for, less what it cost. */
-    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum + sale.lineItems.reduce(
+    /** What the shop made on the completed sales: what each line sold for, less what it cost and what was given back. */
+    const profitOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => sum - amountRefunded(sale) + sale.lineItems.reduce(
       (lines, line) => lines + line.qty * (parseFloat(line.price) * (1 - line.discountPct / 100) - (costOf.get(line.sku) ?? 0)), 0), 0)
     /** What markdowns at the till took off, and the shelf value they came off. */
     const markdownsOn = (sales: Sale[]) => completed(sales).reduce((sum, sale) => {
@@ -926,10 +926,12 @@ export function useWidgetData(
       case 'retail_top_skus': {
         const tally = new Map<string, { count: number; revenue: number }>()
         completed(retailSales().current).forEach((o) => {
+          // A part refund comes off its lines alike.
+          const keptShare = parseFloat(o.total) ? 1 - amountRefunded(o) / parseFloat(o.total) : 1
           o.lineItems.forEach((li) => {
             const row = tally.get(li.sku) ?? { count: 0, revenue: 0 }
             row.count += li.qty
-            row.revenue += li.qty * parseFloat(li.price)
+            row.revenue += li.qty * parseFloat(li.price) * keptShare
             tally.set(li.sku, row)
           })
         })

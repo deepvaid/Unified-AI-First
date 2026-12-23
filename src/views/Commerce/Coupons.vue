@@ -153,7 +153,9 @@ function doDelete() {
     selected.value = []
     notify(`${count} promotion${count === 1 ? '' : 's'} deleted`)
   } else if (pendingDelete.value) {
-    store.deletePromotion(pendingDelete.value.id)
+    const { id } = pendingDelete.value
+    store.deletePromotion(id)
+    selected.value = selected.value.filter(one => one !== id)
     notify('Promotion deleted')
   }
   pendingDelete.value = null
@@ -168,7 +170,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ──────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredPromotions.value.filter(p => selected.value.includes(p.id)) : shownPromotions.value
+  const rows = selected.value.length ? store.promotions.filter(p => selected.value.includes(p.id)) : shownPromotions.value
   downloadCsv('Promotions_Export', rows, [
     { title: 'Name', value: 'title' },
     { title: 'Code / Automatic', value: (p) => p.mechanism === 'Code' ? (p.code ?? '') : 'Automatic' },
