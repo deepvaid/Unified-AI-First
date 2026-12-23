@@ -40,6 +40,7 @@ const { useRbacStore } = await import('@/stores/useRbac')
 const { useRefundsStore } = await import('@/stores/useRefunds')
 const { parseDecimal } = await import('@/maropay/money')
 const { linePlan } = await import('@/subscriptions/plans')
+const { packedLine } = await import('@/subscriptions/orders')
 const { VITAHEAL_STARTER_KIT_ID, VITAHEAL_UNWIND_REFILL_ID } = await import('@/storefront/vitahealDemo')
 
 const NF = 'northfold-demo'
@@ -226,6 +227,39 @@ test('an order leaves from the location that has the whole line; when none does 
   }
   tab.commerce.cancelOrder(split.id)
   assert.deepEqual({ ...variantIn(tab).stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 1 })
+})
+
+test('an order picked at two locations still names both once it is cancelled, or its store’s products are put back', async () => {
+  openBrowser()
+  let tab = openTab()
+  const item = stocked(tab)
+  const stock = () => tab.commerce.products.find((p) => p.id === item.productId)!.detail!.variantsList.find((v) => v.id === item.variantId)!
+  const both = 'Oxford Warehouse and Retail Hub - TX'
+  const says = (t: Tab, id: number) => {
+    const order = t.commerce.getOrderById(id)!
+    return [t.commerce.pickedFrom(order), t.commerce.pickedFrom(order, order.lineItems[0]), t.commerce.fulfillments.find((f) => f.orderId === id)!.events[0]!.text]
+  }
+  const named = [both, both, `Fulfillment created, items picked at ${both}`]
+  const place = () => {
+    stock().stock = { 'Oxford Warehouse': 1, 'Retail Hub - TX': 1 }
+    return buy([{ ...item, qty: 2 }])(tab)!.id
+  }
+  const cancelled = place()
+  assert.equal(tab.commerce.cancelOrder(cancelled), true)
+  assert.deepEqual({ ...stock().stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 1 })
+  assert.deepEqual(says(tab, cancelled), named)
+  await settle()
+  tab = openTab()
+  assert.deepEqual(says(tab, cancelled), named)
+
+  const kept = place()
+  for (const change of [() => tab.demo.apply(NF, 'lumos'), () => tab.demo.restore(NF)]) {
+    assert.equal(change(), true)
+    assert.deepEqual(says(tab, kept), named)
+    await settle()
+    tab = openTab()
+    assert.deepEqual(says(tab, kept), named)
+  }
 })
 
 test('no location is listed twice in the fulfillment queue', () => {
@@ -438,7 +472,8 @@ test('a payments reset forgets the orders: the next one with the same number giv
   tab.commerce.cancelOrder(next.id)
   assert.equal(left(tab, item), had - 5)
   await settle()
-  assert.deepEqual(JSON.parse(memory.get(LEDGER)!).webOrders, {})
+  const [kept, ...more] = Object.values(JSON.parse(memory.get(LEDGER)!).webOrders as Record<string, { taken: { units: number }[]; settled?: true }>)
+  assert.deepEqual([kept!.taken.map((t) => t.units), kept!.settled, more.length], [[1], true, 0])
   assert.ok(useAccountsStore().activeId)
 })
 
@@ -453,4 +488,14 @@ test('a store order’s refunds stay on its timeline after a reload, once each',
   assert.match(refunds(first)[0]!, /\$5\.00 issued .* — Damaged$/)
   await settle()
   assert.deepEqual(refunds(openTab()), refunds(first))
+})
+
+test('the sample orders count the units they send, as the fulfillment queue does', () => {
+  openBrowser()
+  const { commerce } = openTab()
+  for (const order of commerce.orders) {
+    if (order.lineItems.length) assert.equal(order.itemCount, order.lineItems.reduce((sum, li) => sum + packedLine(li).qty, 0), order.orderNumber)
+  }
+  const draft = commerce.draftOrders.find((d) => d.items > d.lineItems.length)!
+  assert.equal(commerce.convertDraftToOrder(draft.id)!.itemCount, draft.items)
 })

@@ -1153,7 +1153,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     keptProducts.clear(channelId)
     setChannelProducts(channelId, seededProducts(channel))
     // The stock is as seeded too, so cancelling an order from before puts nothing on top of it.
-    webOrderStock.forget((_, soldOn) => soldOn === channelId)
+    webOrderStock.settle(channelId)
     keptProducts.attach(channelId)
     keptProducts.adopt(channelId)
     attached.add(channelId)
@@ -1367,7 +1367,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const fName = buyer?.firstName ?? shopperFirst
     const lName = buyer?.lastName ?? shopperLast
     const customerName = `${fName} ${lName}`
-    const itemCount = fact.lines.length
+    const itemCount = fact.lines.reduce((sum, line) => sum + line.qty, 0)
     const shipping = fact.shipping.toFixed(2)
     const total = fact.total.toFixed(2)
     const subtotal = fact.subtotal.toFixed(2)
@@ -1936,8 +1936,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   function pickedFrom(order: Order, line?: OrderLineItem): string {
     const key = `${useAccountsStore().activeId}:${order.id}`
     const from = order.fulfilledFromLocation
-    if (!webOrderStock.takenAt(key, order.lineItems).includes(from)) return from
-    return joinList(webOrderStock.takenAt(key, line ? [line] : order.lineItems)) || from
+    if (!webOrderStock.takenAt(key).includes(from)) return from
+    return joinList(webOrderStock.takenAt(key, order.lineItems.length > 1 ? line : undefined)) || from
   }
 
   /** Idempotent by id, so Maropay can rebuild its checkout orders after a reload. */
@@ -2276,6 +2276,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (Object.keys(edits).length !== edited && !editsSlot.save(edits)) return false
     progressByOrder.value = kept
     editsByOrder.value = edits
+    webOrderStock.forget((key) => [...removed].some((id) => key === `${accountId}:${id}`))
     for (const id of removed) clearPaymentSummary(id)
     orders.value = orders.value.filter(o => !removed.has(o.id))
     fulfillments.value = fulfillments.value.filter(f => !removed.has(f.orderId))
@@ -2323,7 +2324,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       email: `${fName}.${lName}@email.com`.toLowerCase(),
       phone: `+1 (${300 + (i * 17) % 600}) 555-${String(2000 + i * 53).slice(-4)}`,
       salesChannel: WEB_SEED_CHANNELS[i % WEB_SEED_CHANNELS.length]!,
-      items: lineItems.length,
+      items: lineItems.reduce((sum, li) => sum + li.qty, 0),
       lineItems,
       total: draftOrderTotal({ lineItems, discount, shippingMethod }).toFixed(2),
       status: ['Open', 'Invoice Sent', 'Invoice Sent'][i % 3]!,
@@ -2350,7 +2351,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       email: input.email,
       phone: input.phone,
       salesChannel: input.salesChannel,
-      items: input.lineItems.length,
+      items: input.lineItems.reduce((sum, li) => sum + li.qty, 0),
       lineItems: input.lineItems.map((li) => ({ ...li })),
       total: draftOrderTotal(input).toFixed(2),
       status: 'Open',
@@ -2372,7 +2373,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     draft.email = input.email
     draft.phone = input.phone
     draft.salesChannel = input.salesChannel
-    draft.items = input.lineItems.length
+    draft.items = input.lineItems.reduce((sum, li) => sum + li.qty, 0)
     draft.lineItems = input.lineItems.map((li) => ({ ...li }))
     draft.total = draftOrderTotal(input).toFixed(2)
     draft.shippingAddress = input.shippingAddress ? { ...input.shippingAddress } : null
@@ -2415,7 +2416,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       orderNumber: `#${orderNumber}`,
       customer: { name: draft.customer, email: draft.email, avatar },
       city: `${address.city}, ${address.region}`,
-      itemCount: draft.lineItems.length,
+      itemCount: draft.lineItems.reduce((sum, li) => sum + li.qty, 0),
       subtotal: subtotal.toFixed(2),
       shipping: shipping.toFixed(2),
       total: draft.total,
