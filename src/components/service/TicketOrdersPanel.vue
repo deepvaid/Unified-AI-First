@@ -14,6 +14,7 @@ import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useTicketsStore } from '@/stores/useTickets'
 import { useToast } from '@/composables/useToast'
 import { leftToRefund, refundState } from '@/commerce/orderRules'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, totalRows } from '@/commerce/registerSales'
 import { cancelConsequences as moneyConsequences } from '@/views/Commerce/cancelOrder'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -124,7 +125,7 @@ function confirmCancel() {
   toast.success(`Order ${order.value.orderNumber} cancelled`)
 }
 
-const REFUND_REASONS = ['Customer request', 'Damaged item', 'Wrong item', 'Late delivery', 'Other']
+const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => reason.label))
 const refundOpen = ref(false)
 const left = computed(() => (order.value ? leftToRefund(order.value) : 0))
 const refundForm = reactive({ amount: 0 as number | null, reason: null as string | null })
@@ -340,7 +341,7 @@ function confirmRefund() {
           step="0.01"
           :error-messages="refundError"
         ></v-text-field>
-        <v-select v-model="refundForm.reason" :items="REFUND_REASONS" label="Reason *" placeholder="Choose a reason"></v-select>
+        <v-select v-model="refundForm.reason" :items="refundReasons" label="Reason *" placeholder="Choose a reason"></v-select>
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="refundOpen = false">Cancel</v-btn>

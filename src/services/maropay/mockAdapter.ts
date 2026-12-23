@@ -137,6 +137,8 @@ export interface AdapterEnv {
   /** What the operations know about sales channels — names for task titles, facts for store checks. Pure callers may leave them out. */
   channelName?: (channelId: string) => string
   channelFacts?: (channelId: string) => ChannelFacts | null
+  /** The signed-in person's name, kept on the refunds they give. */
+  by?: string
 }
 
 /** Mock step-up code shown in the prototype's own hint. */
@@ -1329,6 +1331,7 @@ export function refundPayment(
     idempotencyKey: key,
     provider: payment.provider,
     failureReason: status === 'failed' ? 'The shopper’s bank rejected the refund. Nothing was deducted.' : null,
+    ...(env.by ? { by: env.by } : {}),
   }
   payment.refunds.push(refund)
   const via = payment.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[payment.provider]}${payment.legacy ? ' (original provider)' : ''}`
@@ -1459,7 +1462,7 @@ export function recordHistoricalPayment(state: MaropayAccountState, input: Histo
   }
   recordCapture(state, payment, `hist_${input.id}`, env)
   event(state, payment, env, 'captured', `Payment captured${via}`)
-  if (input.outcome === 'refunded') refundPayment(state, payment.id, input.amount, 'Order refunded', `hist_refund_${input.id}`, env)
+  if (input.outcome === 'refunded') refundPayment(state, payment.id, input.amount, 'Order refunded', `hist_refund_${input.id}`, { ...env, by: undefined })
   return payment
 }
 
