@@ -17,7 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -97,8 +97,11 @@ const filteredPromotions = computed(() => {
   return rows
 })
 
+/** The rows the search leaves: what is counted, exported and selected with Select all. */
+const shownPromotions = computed(() => matchingRows(filteredPromotions.value, visibleHeaders.value, search.value))
+
 function selectAll() {
-  selected.value = filteredPromotions.value.map(p => p.id)
+  selected.value = shownPromotions.value.map(p => p.id)
 }
 
 // ── Create / edit navigation (full-page composer) ─────────────────
@@ -166,7 +169,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ──────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredPromotions.value.filter(p => selected.value.includes(p.id)) : filteredPromotions.value
+  const rows = selected.value.length ? filteredPromotions.value.filter(p => selected.value.includes(p.id)) : shownPromotions.value
   downloadCsv('Promotions_Export', rows, [
     { title: 'Name', value: 'title' },
     { title: 'Code / Automatic', value: (p) => p.mechanism === 'Code' ? (p.code ?? '') : 'Automatic' },
@@ -236,7 +239,7 @@ onMounted(() => {
         v-model:search="search"
         title="All Promotions"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredPromotions, visibleHeaders, search)"
+        :total-count="shownPromotions.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -360,7 +363,7 @@ onMounted(() => {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredPromotions.length"
+      :total="shownPromotions.length"
       @clear="selected = []"
       @select-all="selectAll"
     >

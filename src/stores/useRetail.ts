@@ -379,7 +379,7 @@ export const useRetailStore = defineStore('retail', () => {
     const byLocation = new Map<string, number>()
     for (const order of commerce.posOrders) {
       if (order.date !== today || order.status !== 'Completed' || !order.pos) continue
-      byLocation.set(order.pos.locationId, (byLocation.get(order.pos.locationId) ?? 0) + parseFloat(order.total))
+      byLocation.set(order.pos.locationId, (byLocation.get(order.pos.locationId) ?? 0) + parseFloat(order.total) - amountRefunded(order))
     }
     for (const location of locationList.value) location.todaysSales = Math.round((byLocation.get(location.id) ?? 0) * 100) / 100
   })

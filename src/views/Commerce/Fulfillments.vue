@@ -19,7 +19,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -115,8 +115,11 @@ const filteredFulfillments = computed(() => {
   return rows
 })
 
+/** The rows the search leaves: what is counted, exported and selected with Select all. */
+const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, visibleHeaders.value, search.value))
+
 function selectAll() {
-  selected.value = filteredFulfillments.value.map(f => f.id)
+  selected.value = shownFulfillments.value.map(f => f.id)
 }
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
@@ -165,12 +168,12 @@ function confirmShip() {
 }
 
 function printPackingSlips() {
-  const count = selected.value.length || filteredFulfillments.value.length
+  const count = selected.value.length || shownFulfillments.value.length
   notify(`${count} packing slip${count === 1 ? '' : 's'} sent to printer`)
 }
 
 function exportFulfillments() {
-  downloadCsv('fulfillments', filteredFulfillments.value, [
+  downloadCsv('fulfillments', shownFulfillments.value, [
     { title: 'ID', value: (f) => fulfillmentNumber(f.id) },
     { title: 'Order', value: 'orderNumber' },
     { title: 'Customer', value: 'customer' },
@@ -183,7 +186,7 @@ function exportFulfillments() {
     { title: 'Total', value: 'total' },
     { title: 'Created At', value: 'createdAt' },
   ])
-  notify(`Exported ${filteredFulfillments.value.length} fulfillments`)
+  notify(`Exported ${shownFulfillments.value.length} fulfillment${shownFulfillments.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -224,7 +227,7 @@ function exportFulfillments() {
         v-model:search="search"
         title="Fulfillment Queue"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredFulfillments, visibleHeaders, search)"
+        :total-count="shownFulfillments.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -332,7 +335,7 @@ function exportFulfillments() {
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredFulfillments.length"
+      :total="shownFulfillments.length"
       @clear="selected = []"
       @select-all="selectAll"
     >

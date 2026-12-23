@@ -160,3 +160,17 @@ test('a line has a name for every point', () => {
   }
   assert.equal(read('kpi', 'commerce_revenue', { rangePreset: 'black_friday_cyber_monday' }).sparklineLabels!.length, 4)
 })
+
+test('a part refund at the till comes off every card that shows the store\'s sales', () => {
+  const byStore = () => {
+    const data = read('series', 'retail_sales_by_location', { rangePreset: 'today' })
+    return data.series[0]!.data[data.labels.indexOf('Bondi Junction')] as number
+  }
+  const basket = () => read('kpi', 'retail_avg_sale_value', { rangePreset: 'today' }).value!
+  const sales = () => read('kpi', 'retail_sale_count', { rangePreset: 'today' }).value!
+  const sale = commerce.addPosOrder({ locationId: 'loc-bondi', registerId: 'reg-bondi-1', staffId: 'assoc-1', total: 438, tender: 'card', itemCount: 2 })
+  const [store, average] = [byStore(), basket()]
+  commerce.refundPosOrder(sale.id, { amount: 219 })
+  near(byStore(), store - 219)
+  near(basket(), average - 219 / sales())
+})

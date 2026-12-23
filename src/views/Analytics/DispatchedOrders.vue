@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasLeft } from '@/commerce/orderRules'
 import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { isWithinRange, type DateRangeValue } from '@/stores/useAnalytics'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -12,7 +13,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,12 +23,14 @@ const search = ref('')
 const filterCourier = ref<string[]>([])
 const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
 
+const courierOf = (order: Order): string => store.shownFulfillmentOf(order).tracking?.courier ?? ''
+
 // Order number + customer identify the row and always show; courier, amount and
 // date drop out progressively so the table never side-scrolls on a phone.
 const headers = [
   { title: 'Order Number', key: 'orderNumber', sortable: true },
   { title: 'Customer', key: 'customerName' },
-  { title: 'Courier', key: 'courier', hideBelow: 'sm' as const },
+  { title: 'Courier', key: 'courier', value: courierOf, hideBelow: 'sm' as const },
   { title: 'Total', key: 'total', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Date', key: 'date', hideBelow: 'md' as const },
 ]
@@ -45,15 +48,16 @@ const filterCourierQuickFilter = {
 }
 
 
-// Dispatched = fulfillmentStatus "Shipped" (order.status carries the sales state, not dispatch). A sale
-// at the register is "Shipped" too, over the counter: no courier took it, so it is not a dispatch.
+// Dispatched = it has left, by the fulfillment status and courier its own page shows (order.status carries the
+// sales state, not dispatch). A sale at the register is "Shipped" too, over the counter: no courier took it, so
+// it is not a dispatch.
 const dispatchedOrders = computed(() =>
   store.orders.filter(
     (o) =>
-      o.fulfillmentStatus === 'Shipped' &&
       o.channelType !== 'offline_store' &&
       isWithinRange(o.date, dateRange.value) &&
-      (filterCourier.value.length === 0 || (o.courier != null && filterCourier.value.includes(o.courier))),
+      hasLeft(store.shownFulfillmentOf(o).status) &&
+      (filterCourier.value.length === 0 || filterCourier.value.includes(courierOf(o))),
   ),
 )
 
@@ -76,15 +80,18 @@ function orderLink(order: Order) {
   return { name: 'OrderDetail', params: { accountId: route.params.accountId as string, orderId: String(order.id) } }
 }
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(dispatchedOrders.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('dispatched-orders', dispatchedOrders.value, [
+  downloadCsv('dispatched-orders', shownRows.value, [
     { title: 'Order Number', value: 'orderNumber' },
     { title: 'Customer', value: (o) => o.customer.name },
-    { title: 'Courier', value: (o) => o.courier ?? '' },
+    { title: 'Courier', value: courierOf },
     { title: 'Total', value: 'total' },
     { title: 'Date', value: 'date' },
   ])
-  toast.success(`Exported ${dispatchedOrders.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -107,7 +114,7 @@ function exportCsv() {
         v-model:search="search"
         title="Dispatched Orders"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(dispatchedOrders, visibleHeaders, search)"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

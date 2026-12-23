@@ -12,7 +12,7 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const toast = useToast()
@@ -82,8 +82,11 @@ const filteredJourneys = computed(() =>
     }),
 )
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredJourneys.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('journey-reports', filteredJourneys.value, [
+  downloadCsv('journey-reports', shownRows.value, [
     { title: 'Journey Name', value: 'name' },
     { title: 'Status', value: 'status' },
     { title: 'Active Contacts', value: 'activeContacts' },
@@ -94,7 +97,7 @@ function exportCsv() {
     { title: 'Bounces', value: 'bounces' },
     { title: 'Total Revenue', value: 'revenue' },
   ])
-  toast.success(`Exported ${filteredJourneys.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -116,7 +119,7 @@ function exportCsv() {
         v-model:search="search"
         title="All Journeys · All time"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredJourneys, visibleHeaders, search)"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

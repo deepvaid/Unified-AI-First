@@ -20,7 +20,7 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { BRANDS as CATALOGUE_BRANDS } from '@/business/catalogue'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const search = ref('')
@@ -193,8 +193,11 @@ const filteredProducts = computed(() =>
   ),
 )
 
+/** The rows the search leaves: what is counted, exported and selected with Select all. */
+const shownProducts = computed(() => matchingRows(filteredProducts.value, visibleHeaders.value, search.value))
+
 function selectAll() {
-  selected.value = filteredProducts.value.map(p => p.id)
+  selected.value = shownProducts.value.map(p => p.id)
 }
 
 // ── Row / bulk actions ────────────────────────────────────────────
@@ -248,7 +251,7 @@ const deleteMessage = computed(() =>
 
 // ── Export CSV ────────────────────────────────────────────────────
 function exportCsv() {
-  const rows = selected.value.length ? filteredProducts.value.filter(p => selected.value.includes(p.id)) : filteredProducts.value
+  const rows = selected.value.length ? filteredProducts.value.filter(p => selected.value.includes(p.id)) : shownProducts.value
   downloadCsv('Purchasable_Gift_Cards_Export', rows, [
     { title: 'Name', value: 'name' },
     { title: 'URL', value: 'slug' },
@@ -303,7 +306,7 @@ function notify(text: string) { toast.success(text) }
         title="Gift card products"
         search-placeholder="Search gift card products…"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredProducts, visibleHeaders, search)"
+        :total-count="shownProducts.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -407,7 +410,7 @@ function notify(text: string) { toast.success(text) }
 
     <MpFloatingBulkBar
       :count="selected.length"
-      :total="filteredProducts.length"
+      :total="shownProducts.length"
       @clear="selected = []"
       @select-all="selectAll"
     >
