@@ -152,9 +152,11 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     // Net income needs operating costs and a tax rate. Figures the account entered are never replaced.
     fillProfitSample() {
       const profit = useProfitStore()
-      if (profit.inputs.operating || profit.inputs.taxRatePct !== null) return
+      const { operating, taxRatePct } = profit.inputs
+      if (operating) return
       profit.fillSample()
-      note.value = 'Sample operating costs and a tax rate are filled in.'
+      if (taxRatePct !== null) profit.setTaxRate(taxRatePct)
+      note.value = taxRatePct === null ? 'Sample operating costs and a tax rate are filled in.' : 'Sample operating costs are filled in.'
     },
     noteListingsRetried(place) {
       if (rejectedOn(place.params?.channelId) === 0) note.value = 'These listings were already retried in this browser, so none is waiting.'

@@ -19,8 +19,9 @@ the whole business's statement, and the statement's **Add** on Operating costs p
 first field.
 
 A blank bucket is nothing spent. "4,000" and "$4000" are both amounts; anything else is said under the
-field and Save stays off. *Fill sample figures* is for a demo; *Clear* goes back to what the orders
-alone can tell.
+field and Save stays off. *Fill sample figures* is for a demo; *Clear* empties these costs and
+nothing else. What is typed and not saved is \`v-model:draft\`: the page keeps it, so it is still there
+when the card comes back.
         `,
       },
     },

@@ -374,9 +374,22 @@ function handleLayoutUpdate(layout: Array<{ i: string; x: number; y: number; w: 
   dashboardsStore.updateLayout(accountId.value, activeDashboard.value.id, layout)
 }
 
+const dashboardGrid = ref<InstanceType<typeof DashboardGrid> | null>(null)
+
 function handleRemoveWidget(widgetId: string) {
   if (!activeDashboard.value) return
-  dashboardsStore.removeWidget(accountId.value, activeDashboard.value.id, widgetId)
+  const title = activeDashboard.value.widgets.find((widget) => widget.id === widgetId)?.title ?? 'Widget'
+  const putBack = dashboardsStore.removeWidget(accountId.value, activeDashboard.value.id, widgetId)
+  if (!putBack) return
+  toast.success(`${title} removed.`, {
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        putBack()
+        dashboardGrid.value?.focusCard(widgetId)
+      },
+    },
+  })
 }
 
 function handleResizeWidget(payload: { widgetId: string; size: WidgetSize }) {
@@ -764,6 +777,7 @@ function toggleFavoriteActive() {
     />
     <DashboardGrid
       v-if="activeDashboard"
+      ref="dashboardGrid"
       :account-id="accountId"
       :dashboard-id="activeDashboard.id"
       :widgets="activeDashboard.widgets"
@@ -1286,8 +1300,13 @@ function toggleFavoriteActive() {
   .dashboard-date-menu__presets {
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
-    max-height: 230px;
-    overflow: auto;
+    /* Every range in sight: two columns instead of a list that scrolls. */
+    display: block;
+    columns: 2;
+  }
+
+  .dashboard-date-menu__divider {
+    display: none;
   }
 
 }

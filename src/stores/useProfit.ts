@@ -6,10 +6,9 @@ import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
-  SAMPLE_OPERATING,
-  SAMPLE_TAX_RATE,
-  emptyInputs,
+  clearOperating,
   readInputs,
+  withSample,
   writeInputs,
   type AccountingProvider,
   type OperatingCosts,
@@ -157,12 +156,12 @@ export const useProfitStore = defineStore('profit', () => {
 
   /** "Fill sample figures": running costs and a tax rate, as if typed in. */
   function fillSample() {
-    keep({ ...inputs.value, operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE, accounting: null })
+    keep(withSample(inputs.value))
   }
 
   /** A connected accounting package brings the running costs and the tax rate. Simulated: no data leaves the browser. */
   function connectAccounting(provider: AccountingProvider) {
-    keep({ ...inputs.value, operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE, accounting: provider })
+    keep(withSample(inputs.value, provider))
   }
 
   /** The figures it brought stay, as the merchant's own. */
@@ -170,9 +169,9 @@ export const useProfitStore = defineStore('profit', () => {
     keep({ ...inputs.value, accounting: null })
   }
 
-  /** Back to what the orders alone can tell. */
-  function clearInputs() {
-    keep(emptyInputs())
+  /** "Clear" under Monthly operating costs. */
+  function clearCosts() {
+    keep(clearOperating(inputs.value))
   }
 
   const today = new Date()
@@ -288,6 +287,6 @@ export const useProfitStore = defineStore('profit', () => {
     fillSample,
     connectAccounting,
     disconnectAccounting,
-    clearInputs,
+    clearCosts,
   }
 })

@@ -238,3 +238,20 @@ test('a draft is there after a refresh, and gone once sent', async () => {
   await settle()
   assert.deepEqual(openTab().tickets.drafts, {})
 })
+
+test('a ticket made by hand in a round-robin inbox gets the next agent, a manual inbox none', () => {
+  const { tickets, settings } = openTab()
+  const payload = {
+    inboxId: 'support', customer: 'Nadia Newcomer', customerEmail: 'nadia@example.com', type: '', channel: '' as const,
+    status: 'New' as const, priority: 'Low' as const, assignee: '', tags: [], subject: 'Help', description: 'Please',
+  }
+  const given = [1, 2, 3, 4, 5].map(() => tickets.find(tickets.createTicket(payload))!.assignee)
+  assert.deepEqual([...new Set(given)].sort(), [...settings.agentNames].sort(), 'everyone has a turn')
+  assert.equal(given[4], given[0])
+  assert.equal(tickets.tickets[0]!.activities.at(-1)?.text, `Assigned to ${given[4]} by round robin`)
+  assert.equal(tickets.tickets[0]!.thread[0]?.to, 'support@maropost.com')
+
+  assert.equal(tickets.find(tickets.createTicket({ ...payload, assignee: 'Priya Shah' }))?.assignee, 'Priya Shah')
+  const manual = tickets.find(tickets.createTicket({ ...payload, inboxId: 'orders' }))!
+  assert.deepEqual([manual.assignee, manual.activities.length, manual.thread[0]?.to], ['', 1, 'orders@maropost.com'])
+})

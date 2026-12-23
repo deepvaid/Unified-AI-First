@@ -17,14 +17,16 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the kebab of every target dashboard widget holds: Expand, Edit, View report, a Size S/M/L/XL preset row (`currentSize` highlighted; none when the widget has a custom dragged size), and Remove. It is the items only: the kebab is the card\'s (`MpWidgetCard`, slot `#menu`), and these stories put the items in a plain `MpRowActionsMenu` and open it on mount.',
+          'What the kebab of every target dashboard widget holds: Expand, Edit, View report, Move earlier and Move later where widgets can be moved (`movable`), a Size S/M/L/XL preset row (`currentSize` highlighted; none when the widget has a custom dragged size), and Remove. It is the items only: the kebab is the card\'s (`MpWidgetCard`, slot `#menu`), and these stories put the items in a plain `MpRowActionsMenu` and open it on mount.',
       },
     },
   },
   args: {
     currentSize: 'M',
+    movable: { earlier: true, later: true },
   },
   argTypes: {
+    movable: { control: 'object', description: 'Which ways the widget can still be moved; leave it out where widgets cannot be.' },
     currentSize: {
       control: 'select',
       options: ['S', 'M', 'L', 'XL', null],
@@ -35,7 +37,7 @@ const meta = {
     components: { DashboardWidgetActionMenu, MpRowActionsMenu },
     setup: () => ({ args }),
     template: `
-      <div style="min-height:320px;display:flex;align-items:flex-start;justify-content:flex-end;max-width:480px;">
+      <div style="min-height:400px;display:flex;align-items:flex-start;justify-content:flex-end;max-width:480px;">
         <MpRowActionsMenu ariaLabel="Widget actions" itemLabel="Revenue Over Time">
           <DashboardWidgetActionMenu v-bind="args" />
         </MpRowActionsMenu>
@@ -48,7 +50,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
-  parameters: overlayDocs('420px'),
+  parameters: overlayDocs('500px'),
   play: async ({ canvasElement }) => openMenu(canvasElement),
 }
 
@@ -56,6 +58,6 @@ export const CustomSize: Story = {
   args: {
     currentSize: null,
   },
-  parameters: overlayDocs('420px'),
+  parameters: overlayDocs('500px'),
   play: async ({ canvasElement }) => openMenu(canvasElement),
 }
