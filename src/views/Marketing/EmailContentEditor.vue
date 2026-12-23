@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContentStore } from '@/stores/useContent'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -43,12 +43,14 @@ const ALIGN_ITEMS = [
 ]
 
 // A copy: what is typed is the content's own only once it is saved.
-const blocks = ref<EmailBlock[]>((item.value?.blocks ?? []).map(b => ({ ...b, items: [...b.items] })))
+const copyOf = (saved: EmailBlock[] | undefined): EmailBlock[] => (saved ?? []).map(b => ({ ...b, items: [...b.items] }))
+const blocks = ref<EmailBlock[]>(copyOf(item.value?.blocks))
 const selectedId = ref<string | null>(blocks.value[0]?.id ?? null)
 const selected = computed(() => blocks.value.find(b => b.id === selectedId.value) ?? null)
 
 const savedSnapshot = ref(JSON.stringify(blocks.value))
-const isDirty = computed(() => JSON.stringify(blocks.value) !== savedSnapshot.value)
+// Deleted in another tab: there is nothing left to save it to.
+const isDirty = computed(() => !!item.value && JSON.stringify(blocks.value) !== savedSnapshot.value)
 const {
   confirmLeave,
   allowNextLeave,
@@ -57,6 +59,13 @@ const {
   leaveMessage,
   leaveConfirmLabel,
 } = useDirtyLeaveGuard(isDirty, { beforeUnload: true })
+
+// Saved in another tab: with nothing typed here, this one follows, so that its next save doesn't undo the other's.
+watch(() => item.value?.blocks, (saved) => {
+  if (!saved || isDirty.value) return
+  blocks.value = copyOf(saved)
+  savedSnapshot.value = JSON.stringify(blocks.value)
+})
 
 const toast = useToast()
 const previewOpen = ref(false)
@@ -228,7 +237,12 @@ function saveAndClose() {
 
       <MpBuilderPreviewDialog v-model="previewOpen" :title="`Preview — ${item.name}`">
         <div class="ece-doc">
-          <EmailContentBlock v-for="block in blocks" :key="block.id" :block="block" />
+          <EmailContentBlock
+            v-for="block in blocks"
+            :key="block.id"
+            :block="block"
+            :class="{ 'pa-2': block.type === 'button' || block.type === 'social' }"
+          />
         </div>
       </MpBuilderPreviewDialog>
 

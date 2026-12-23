@@ -288,7 +288,7 @@ export const useContentStore = defineStore('content', () => {
     samples: () => samples.map(item => ({ ...item })),
     isRow: isContentItem,
     read: () => items.value,
-    take: (rows) => { items.value = rows.map(row => (isEmailBlocks(row.blocks) ? row : { ...row, blocks: startingBlocks() })) },
+    take: (rows) => { items.value = rows.map(row => (isEmailBlocks(row.blocks) ? row : { ...row, blocks: samples.find(s => s.id === row.id)?.blocks ?? startingBlocks() })) },
   })
   const templates = ref<ContentTemplate[]>(seedTemplates())
   const library = ref<LibraryTemplate[]>(LIBRARY)

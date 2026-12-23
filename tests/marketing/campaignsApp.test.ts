@@ -339,6 +339,10 @@ test('an email content kept before its text was, or with text that cannot be rea
   memory.set('mp.contents.v1:2000290', JSON.stringify({ rows: [row, { ...row, id: 10_005, blocks: [{ id: 'b1', type: 'title' }] }], removed: [] }))
   const app = open()
   for (const id of [10_004, 10_005]) assert.ok(app.content.getItem(id)!.blocks.length > 0, String(id))
+  // A sample goes back to its own text.
+  memory.set('mp.contents.v1:2000290', JSON.stringify({ rows: [{ id: 9001, blocks: null }], removed: [] }))
+  const sample = open().content.getItem(9001)!
+  assert.equal(sample.blocks[0]!.text, sample.name)
 })
 
 test('a new block has an id no other block has', () => {
