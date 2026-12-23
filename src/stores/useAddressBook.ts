@@ -106,6 +106,11 @@ export const useAddressBookStore = defineStore('addressBook', () => {
     if (book.some((a) => a.id === id)) put(channelId, owner.email, withUsed(book, id, new Date().toISOString()))
   }
 
+  /** This browser changed an account's addresses on the store: what a restore takes back. Reads what is kept now, so another tab's checkout counts. */
+  function isChanged(channelId: string): boolean {
+    return Object.keys(saved.value[channelId] ?? load(channelId)).length > 0
+  }
+
   /** Forgets what this browser changed on the store: it was restored. */
   function clear(channelId: string): void {
     const { [channelId]: _, ...rest } = saved.value
@@ -119,5 +124,5 @@ export const useAddressBookStore = defineStore('addressBook', () => {
     }
   }
 
-  return { deliveryBook, billingAddresses, add, update, markUsed, clear }
+  return { deliveryBook, billingAddresses, add, update, markUsed, isChanged, clear }
 })

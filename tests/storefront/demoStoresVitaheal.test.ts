@@ -103,6 +103,9 @@ import type { StoreSnapshot } from '../../src/storefront/demoStores/types.ts'
 // Later that day (seed version 6) `chrome` and `theme.templates.product` were taken again the same way,
 // after checking that nothing else moved and that `chrome` differed only in each claim badge's new
 // `note`: the product page's rows are drawn rich (`rowStyle`) and gained a Quality and testing row.
+//
+// Patched on 2026-12-22: each seeded subscription's `plan` keeps the discount it was bought at
+// (`discountPct`), which a product swapped in later is priced at. Nothing else moved.
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/vitaheal-seed.json', import.meta.url), 'utf8'))
 /** As stored: JSON drops undefined fields, as the fixture did. */

@@ -80,7 +80,7 @@ Legend: ✅ parity · ✅≈ parity with a documented design-system translation 
 | Flow | Rebuild |
 |---|---|
 | A. Save — validate, mark invalid, "Cannot save journey" + message, fallback "Journey is incomplete." | ✅ error toast with title; first invalid step flashed; issues menu opens · success "Journey saved" (Draft → Active) |
-| B. Save as draft — no validation, status draft | ✅ "Draft saved", status Draft |
+| B. Save as draft — no validation, status draft | ✅ "Draft saved", status Draft; a live journey asks first, since this takes it offline |
 | C. Delete all — "Confirm Delete" dialog, clears nodes | ✅ "Clear the canvas?" / "All steps will be removed immediately. Do you wish to continue?" (`MpConfirmDialog danger`) → empty state "Start with a trigger" |
 | D. Exit — confirm always, → journeys list | ✅≈ confirm only when dirty (same copy), → Journeys |
 | E. Zoom 20–400, ±10, % input | ✅ |

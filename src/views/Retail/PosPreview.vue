@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useContactsStore, LOYALTY_TIER_LABELS, type Contact, type LoyaltyTier } from '@/stores/useContacts'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useRegisterStore } from '@/stores/useRegister'
 import type { Order, TenderType } from '@/stores/useCommerce'
+import { amountRefunded } from '@/commerce/orderRules'
+import { orderTotal, refundGoes, taxRows } from '@/commerce/registerSales'
 import { useElementSize } from '@/composables/useElementSize'
 import MpDialog from '@/components/MpDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -25,9 +28,11 @@ import PosTotals from '@/components/pos/PosTotals.vue'
 import { posArt, posInitials, posStock, type PosTone } from '@/components/pos/posArt'
 import {
   DISCOUNT_REASONS, POS_PROMOTIONS, cashRound, changeDue, formatMoney, formatPhone, lineBreakdown, phoneExample,
-  isEmail, quickTenderAmounts, saleTotals, taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
+  isEmail, lineShares, quickTenderAmounts, roundsCash as countryRoundsCash, saleTotals, taxRuleFor, taxRuleSummary, validateCoupon, validateCustomer,
   type Coupon, type CustomerDraft, type CustomerField, type DiscountReason, type LineDiscount,
 } from './pos/saleModel'
+import { checkAgain, type CartLine, type ParkedSale } from './pos/registerDesk'
+import { PAY_METHODS, cashLeft, changeOf, isCovered, leftToPay, roundingOf, takePayment, totalPaid, type PayMethod, type Payment } from './pos/splitPayment'
 import { needsBuyerDetails, renderReceipt, sampleSale, type ReceiptSale } from './receipts/receiptModel'
 
 const route = useRoute()
@@ -487,8 +492,15 @@ function onScanSubmit() {
 // Cashiers scan the moment the sale screen is up — keep the field focused
 onMounted(focusScanField)
 onMounted(() => {
-  if (store.isAllLocations) store.setActiveLocation(store.locationList[0]!.id)
+  // The register opens at the store it was last used at, with the sale that was open there.
+  const last = store.storeLocations.find((l) => l.id === register.desk.locationId)
+  const paying = register.desk.open.payments.length > 0
+  if (store.isAllLocations || (paying && last)) store.setActiveLocation((last ?? store.locationList[0]!).id)
+  register.desk.locationId = store.activeLocation.id
+  // Payments were taken towards it: back to paying, so none is forgotten.
+  if (paying) openPay()
 })
+watch(() => store.activeLocation.id, (id) => { register.desk.locationId = id })
 watch(posView, (view) => {
   if (view === 'sale') focusScanField()
   // Products on tablet/wide: panel should never sit empty (matches the real app)
@@ -507,19 +519,9 @@ function parseTileProduct(fullName: string): { name: string; variant: string | n
 
 /* ── Product tile gradient (Shopify-style placeholder when no image) ─ */
 /* ── Cart ──────────────────────────────────────────────────────── */
-interface CartLine {
-  id: string              // stable per-line key
-  sku: string
-  name: string            // base product name (variant split off)
-  variant: string | null  // e.g. "Black / M"
-  originalPrice: number   // catalog unit price, immutable after add
-  price: number           // actual unit sell price (override target)
-  qty: number
-  note: string            // '' = no note
-  discount: LineDiscount | null
-}
-
-const cart = ref<CartLine[]>([])
+// The open sale lives in the register store and the browser, so leaving or a refresh finds it again.
+const register = useRegisterStore()
+const cart = computed({ get: () => register.desk.open.lines, set: (lines: CartLine[]) => { register.desk.open.lines = lines } })
 let lineSeq = 0
 
 const isOverridden = (l: CartLine) => Math.abs(l.price - l.originalPrice) > 0.005
@@ -556,7 +558,7 @@ function addToCart(item: { sku: string; productName: string; pos: number }, qty 
 }
 
 function pushLine(l: { sku: string; name: string; variant: string | null; price: number }, qty = 1) {
-  const id = `L${lineSeq++}`
+  const id = `L${Date.now().toString(36)}-${lineSeq++}` // a kept sale has lines from before a refresh
   cart.value.push({ id, sku: l.sku, name: l.name, variant: l.variant, originalPrice: l.price, price: l.price, qty, note: '', discount: null })
   markFresh(id, l.name)
 }
@@ -578,8 +580,8 @@ function incrementQty(id: string) {
 }
 
 /* ── Totals — one model, so every visible row adds up to the Charge amount ── */
-const orderDiscount = ref<LineDiscount | null>(null)
-const appliedCoupon = ref<Coupon | null>(null)
+const orderDiscount = computed({ get: () => register.desk.open.orderDiscount, set: (d: LineDiscount | null) => { register.desk.open.orderDiscount = d } })
+const appliedCoupon = computed({ get: () => register.desk.open.coupon, set: (c: Coupon | null) => { register.desk.open.coupon = c } })
 
 const totals = computed(() => saleTotals(cart.value, {
   promos: POS_PROMOTIONS,
@@ -669,6 +671,8 @@ function clearCart() {
   orderDiscount.value = null
   appliedCoupon.value = null
   attachedCustomerId.value = null
+  payments.value = []
+  resumeNotes.value = []
   discountDialogOpen.value = false
   customerPickerOpen.value = false
 }
@@ -906,7 +910,7 @@ function startCreateFromPicker() {
 }
 
 /* ── Attached loyalty customer (rides alongside customerName) ───── */
-const attachedCustomerId = ref<number | null>(null)
+const attachedCustomerId = computed({ get: () => register.desk.open.customerId, set: (id: number | null) => { register.desk.open.customerId = id } })
 const attachedCustomer = computed<PosCustomerView | null>(
   () => loyaltyCustomers.value.find((c) => c.id === attachedCustomerId.value) ?? null,
 )
@@ -1134,38 +1138,127 @@ const cashTendered = computed(() => {
   const n = parseFloat(cashInput.value)
   return Number.isFinite(n) ? n : null
 })
-// NZ rounds to 10c and the US still has the cent — out of scope for this AU/CA pass
-const roundsCash = computed(() => posCountry.value === 'AU' || posCountry.value === 'CA')
+const roundsCash = computed(() => countryRoundsCash(posCountry.value))
 const cashDue = computed(() => (roundsCash.value ? cashRound(grandTotal.value) : grandTotal.value))
 const cashRounding = computed(() => Math.round((cashDue.value - grandTotal.value) * 100) / 100)
 const cashQuickAmounts = computed(() => quickTenderAmounts(cashDue.value))
 const cashChange = computed(() => (cashTendered.value === null ? 0 : changeDue(cashTendered.value, cashDue.value)))
 const cashShort = computed(() => cashTendered.value !== null && cashTendered.value < cashDue.value)
 /** What this tender actually collects. */
-const amountDue = computed(() => (selectedTender.value === 'cash' ? cashDue.value : grandTotal.value))
-const canCharge = computed(() => selectedTender.value !== 'cash' || (cashTendered.value !== null && !cashShort.value))
+const amountDue = computed(() => (selectedTender.value === 'cash' ? cashDue.value : selectedTender.value === 'split' ? totalPaid(payments.value) : grandTotal.value))
+const canCharge = computed(() => {
+  if (selectedTender.value === 'split') return splitCovered.value
+  return selectedTender.value !== 'cash' || (cashTendered.value !== null && !cashShort.value)
+})
 
 function openPay() {
   if (cart.value.length === 0) return
-  if (!posSettings.enabledTenders[selectedTender.value]) selectedTender.value = enabledTenderList.value[0]!
+  if (payments.value.length) selectedTender.value = 'split'
+  else if (!posSettings.enabledTenders[selectedTender.value]) selectedTender.value = enabledTenderList.value[0]!
   cashInput.value = ''
   cartSheetOpen.value = false
   paymentStep.value = 'select'
+  if (selectedTender.value === 'split') startSplitEntry()
 }
 
 function selectTender(t: TenderType) {
   selectedTender.value = t
   // Bring the amount-handed-over buttons up; the change line is pinned below them
   if (t === 'cash') nextTick(() => screenEl.value?.querySelector('.pos-cash')?.scrollIntoView({ block: 'end' }))
+  if (t === 'split') startSplitEntry()
 }
 
-function processPayment() {
-  if (!canCharge.value) return
+/* ── Split payment: an amount per way of paying, until nothing is left ── */
+// Each payment is kept with the open sale as it is taken, so a refresh never loses one.
+const payments = computed({ get: () => register.desk.open.payments, set: (taken: Payment[]) => { register.desk.open.payments = taken } })
+const splitMethods = computed(() => {
+  const on = enabledTenderList.value.filter((t): t is PayMethod => t !== 'split')
+  return on.length ? on : [...PAY_METHODS]
+})
+const splitMethod = ref<PayMethod>('card')
+const splitInput = ref('')
+const splitError = ref('')
+let lastTakenAt = 0
+const splitCovered = computed(() => isCovered(grandTotal.value, payments.value, roundsCash.value))
+const splitLeft = computed(() => leftToPay(grandTotal.value, payments.value))
+/** What the chosen way of paying would settle the sale with: cash is rounded, the rest is to the cent. */
+const splitDue = computed(() => (splitMethod.value === 'cash' ? cashLeft(grandTotal.value, payments.value, roundsCash.value) : splitLeft.value))
+const splitAmount = computed(() => parseFloat(splitInput.value) || 0)
+const splitQuickAmounts = computed(() => {
+  if (splitDue.value <= 0) return []
+  if (splitMethod.value === 'cash') return quickTenderAmounts(splitDue.value)
+  const half = Math.round(splitDue.value * 50) / 100
+  return half > 0 && half < splitDue.value ? [splitDue.value, half] : [splitDue.value]
+})
+const splitChange = computed(() => changeOf(payments.value))
+
+function focusInSheet(selector: string) {
+  nextTick(() => screenEl.value?.querySelector<HTMLElement>(`.pos-payment-sheet ${selector}`)?.focus())
+}
+
+function startSplitEntry(method: PayMethod = splitMethods.value.includes(splitMethod.value) ? splitMethod.value : splitMethods.value[0]!) {
+  splitMethod.value = method
+  splitInput.value = ''
+  splitError.value = ''
+  focusInSheet(splitCovered.value ? '.pos-payment-sheet__charge' : '#pos-split-amount')
+}
+
+function takeSplitPayment() {
+  if (paymentStep.value !== 'select' || splitCovered.value) return
+  const result = takePayment(grandTotal.value, payments.value, splitMethod.value, splitAmount.value, roundsCash.value)
+  if (!result.ok) {
+    splitError.value = {
+      amount: 'Enter an amount above $0.00',
+      over: `Only ${fmt(splitLeft.value)} is left to pay`,
+      coins: 'Cash goes in steps of 5c',
+      card: `${fmt(splitLeft.value)} is too little for a coin. Take it another way`,
+    }[result.reason]
+    focusInSheet('#pos-split-amount')
+    return
+  }
+  const { payment } = result
+  const taken = () => {
+    payments.value.push(payment)
+    lastTakenAt = Date.now()
+    announce(`${fmt(payment.amount)} taken, ${TENDER_DISPLAY[payment.type]}. ${splitCovered.value ? 'Paid in full' : `${fmt(splitLeft.value)} left to pay`}`)
+    startSplitEntry()
+  }
+  if (payment.type === 'cash') {
+    taken()
+    return
+  }
   paymentStep.value = 'processing'
-  setTimeout(() => {
-    paymentStep.value = 'approved'
+  approval = setTimeout(() => {
+    paymentStep.value = 'select'
+    taken()
   }, 1800)
 }
+
+/** Takes a payment off again, and says how the money goes back. */
+function removePayment(index: number) {
+  const [gone] = payments.value.splice(index, 1)
+  if (!gone) return
+  const back = fmt(gone.tendered ?? gone.amount)
+  flashGridToast(gone.type === 'cash' ? `Hand back ${back} in cash` : `${back} goes back: ${TENDER_DISPLAY[gone.type]}`)
+  startSplitEntry()
+}
+
+let approval: ReturnType<typeof setTimeout> | undefined
+function processPayment() {
+  if (paymentStep.value !== 'select' || !canCharge.value || !cart.value.length) return
+  const charge = chargeNow()
+  // A split sale's payments have gone through already. Complete sale takes the place of the button that
+  // took the last one, so the second click of a double click must not press it.
+  if (selectedTender.value === 'split') {
+    if (Date.now() - lastTakenAt < 500) return
+    recordSale(charge)
+    return
+  }
+  paymentStep.value = 'processing'
+  approval = setTimeout(() => recordSale(charge), 1800)
+}
+// Left before the payment went through: nothing was taken, so nothing is recorded.
+onBeforeUnmount(() => clearTimeout(approval))
 
 /* ── Active register (current location's first register) ────────── */
 const activeRegister = computed(() => {
@@ -1227,7 +1320,8 @@ function receiptSaleFor(number: string): ReceiptSale {
     coupon: appliedCoupon.value,
     tender: selectedTender.value,
     cashTendered: selectedTender.value === 'cash' ? cashTendered.value : null,
-    cardLast4: selectedTender.value === 'card' ? '4242' : undefined,
+    payments: selectedTender.value === 'split' ? payments.value.map((p) => ({ ...p })) : null,
+    cardLast4: selectedTender.value === 'card' || selectedTender.value === 'split' ? '4242' : undefined,
   }
 }
 
@@ -1252,35 +1346,68 @@ function emailInsteadOfPrint() {
   nextTick(() => document.getElementById('pos-receipt-email')?.focus())
 }
 
-function completeApproved(delivery: ReceiptDelivery | null = null) {
-  // Append real transaction to store — the demo loop
-  const locId = store.activeLocation?.id ?? store.locationList[0]!.id
-  const txn = commerce.addPosOrder({
-    locationId: locId,
-    registerId: activeRegister.value.id,
-    staffId: activeStaffId.value,
-    customerName: customerName.value || undefined,
-    total: amountDue.value,
-    tender: selectedTender.value,
-    itemCount: cart.value.reduce((s, c) => s + c.qty, 0),
-    lines: cart.value.map((c) => ({
-      sku: c.sku,
-      name: c.variant ? `${c.name} — ${c.variant}` : c.name,
-      qty: c.qty,
-      price: c.price,
-    })),
-  })
-  // Render before the cart clears; the receipt is the sale as it was charged
-  const receipt = delivery
-    ? { sale: { ...receiptSaleFor(txn.orderNumber), buyer: { name: '', abn: '' } }, email: attachedCustomer.value?.email ?? '' }
-    : null
-  if (attachedCustomerId.value) contacts.recordLoyaltyPurchase(attachedCustomerId.value, amountDue.value)
-  lastTxnId.value = txn.orderNumber
-  paymentStep.value = 'idle'
+/** Everything the sale records, taken when Charge is pressed: nothing on screen can change it after that. */
+function chargeNow() {
+  const options = { promos: POS_PROMOTIONS, orderDiscount: orderDiscount.value, coupon: appliedCoupon.value, taxRule: taxRule.value }
+  const shares = lineShares(cart.value, options)
+  const customer = attachedCustomer.value
+  const tender = selectedTender.value
+  return {
+    order: {
+      locationId: store.activeLocation.id,
+      registerId: activeRegister.value.id,
+      registerName: activeRegister.value.name,
+      staffId: activeStaffId.value,
+      customer: customer ? { id: customer.id, name: customer.name, email: customer.email } : undefined,
+      total: amountDue.value,
+      tender,
+      tenders: tender === 'split' ? payments.value.map((p) => ({ ...p })) : [{
+        type: tender,
+        amount: amountDue.value,
+        ...(tender === 'cash' && cashChange.value ? { tendered: cashTendered.value! } : {}),
+      }],
+      itemCount: itemCount.value,
+      totals: { ...totals.value, rounding: tender === 'cash' ? cashRounding.value : tender === 'split' ? roundingOf(grandTotal.value, payments.value) : 0 },
+      lines: cart.value.map((c, i) => ({
+        sku: c.sku,
+        name: c.variant ? `${c.name} — ${c.variant}` : c.name,
+        qty: c.qty,
+        price: c.price,
+        discountPct: c.price * c.qty ? (1 - shares[i]! / (c.price * c.qty)) * 100 : 0,
+        coupon: appliedCoupon.value?.code,
+      })),
+    },
+    receipt: receiptSaleFor(''),
+  }
+}
+
+/** The sale just paid, for the Approved screen and its receipt. */
+const paid = ref<{ order: Order; receipt: ReceiptSale; change: number } | null>(null)
+
+/** The payment went through: the sale is on record from here on. The receipt buttons only deliver the receipt. */
+function recordSale(charge: ReturnType<typeof chargeNow>) {
+  const order = commerce.addPosOrder(charge.order)
+  if (charge.order.customer) contacts.recordLoyaltyPurchase(charge.order.customer.id, charge.order.total)
+  paid.value = {
+    order,
+    receipt: { ...charge.receipt, number: order.orderNumber, buyer: { name: '', abn: '' } },
+    change: changeOf(charge.order.tenders),
+  }
+  lastTxnId.value = order.orderNumber
+  // The next sale starts from one way of paying again.
+  if (selectedTender.value === 'split') selectedTender.value = enabledTenderList.value[0]!
   clearCart()
-  if (receipt && delivery) {
+  paymentStep.value = 'approved'
+}
+
+function finishSale(delivery: ReceiptDelivery | null = null) {
+  const done = paid.value
+  if (!done || paymentStep.value !== 'approved') return
+  paymentStep.value = 'idle'
+  if (delivery) {
+    const email = isEmail(done.order.customer.email) ? done.order.customer.email : ''
     receiptEmailTouched.value = false
-    receiptSheet.value = { ...receipt, locationId: locId, number: txn.orderNumber, delivery, sent: delivery === 'email' && isEmail(receipt.email) }
+    receiptSheet.value = { sale: done.receipt, email, locationId: done.order.pos!.locationId, number: done.order.orderNumber, delivery, sent: delivery === 'email' && !!email }
     if (delivery === 'print' && receiptPrinter.value) announce(`Receipt printed on ${receiptPrinter.value}`)
   }
   saleCompleteVisible.value = true
@@ -1291,10 +1418,69 @@ function completeApproved(delivery: ReceiptDelivery | null = null) {
 const saleCompleteVisible = ref(false)
 const lastTxnId = ref('')
 
-/* ── Suspend ───────────────────────────────────────────────────── */
-const suspendSnackbar = ref(false)
-function suspendSale() {
-  suspendSnackbar.value = true
+/* ── Parked sales ──────────────────────────────────────────────── */
+const parkSheetOpen = ref(false)
+const parkName = ref('')
+const parkedSheetOpen = ref(false)
+/** What changed on the resumed sale while it was parked, until it is read or the sale ends. */
+const resumeNotes = ref<string[]>([])
+/** This store's, newest first. */
+const parkedHere = computed(() => register.desk.parked.filter((p) => p.locationId === store.activeLocation.id))
+
+function parkedLabel(p: ParkedSale): string {
+  return p.name || `${dayLabel(p.at)}, ${timeLabel(p.at)}`
+}
+function parkedMeta(p: ParkedSale): string {
+  const items = p.sale.lines.reduce((s, l) => s + l.qty, 0)
+  const customer = loyaltyCustomers.value.find((c) => c.id === p.sale.customerId)?.name
+  return [
+    p.name ? `${dayLabel(p.at)}, ${timeLabel(p.at)}` : null,
+    customer && customer !== p.name ? customer : null,
+    `${items} item${items === 1 ? '' : 's'}`,
+    fmt(saleTotals(p.sale.lines, { promos: POS_PROMOTIONS, orderDiscount: p.sale.orderDiscount, coupon: p.sale.coupon, taxRule: taxRule.value }).total),
+  ].filter(Boolean).join(' · ')
+}
+
+function askPark() {
+  if (!cart.value.length) return
+  parkName.value = customerName.value
+  parkSheetOpen.value = true
+  nextTick(() => document.getElementById('pos-park-name')?.focus())
+}
+
+function parkSale() {
+  if (!parkSheetOpen.value || !cart.value.length) return
+  const parked = register.park(parkName.value)
+  parkSheetOpen.value = false
+  cartSheetOpen.value = false
+  resumeNotes.value = []
+  flashGridToast(`Sale parked: ${parkedLabel(parked)}`)
+}
+
+/** A sale with items on it is parked first, so resuming never loses one. */
+function resumeParked(p: ParkedSale) {
+  const parked = register.takeParked(p.id)
+  if (!parked) return
+  const aside = cart.value.length ? register.park(customerName.value) : null
+  const { sale, changes } = checkAgain(parked.sale, {
+    price: (sku) => commerce.priceFor(sku, store.activeChannelId) ?? undefined,
+    onHand: onHandHere,
+    coupon: (code) => validateCoupon(code, commerce.promotions, new Date().toISOString().slice(0, 10), posCountry.value),
+    money: fmt,
+  })
+  register.desk.open = sale
+  resumeNotes.value = changes
+  parkedSheetOpen.value = false
+  flashGridToast(`Sale resumed: ${parkedLabel(parked)}${aside ? `. The one you had open is parked: ${parkedLabel(aside)}` : ''}`)
+  if (changes.length) announce(`Changed since it was parked: ${changes.join(' ')}`)
+}
+
+function deleteParked(p: ParkedSale) {
+  const at = register.desk.parked.findIndex((x) => x.id === p.id)
+  const gone = register.takeParked(p.id)
+  if (!gone) return
+  flashUndo(`${parkedLabel(gone)} deleted`, () => { register.desk.parked.splice(at, 0, gone) })
+  if (!parkedHere.value.length) parkedSheetOpen.value = false
 }
 
 /* ── Formatters ────────────────────────────────────────────────── */
@@ -1400,12 +1586,32 @@ function statusPill(o: Order) {
 }
 
 /* ── Transaction detail sheet ──────────────────────────────────── */
-const detailTxn = ref<Order | null>(null)
-function openTxnDetail(t: Order) { detailTxn.value = t }
-function closeTxnDetail() { detailTxn.value = null }
-const detailSubtotal = computed(() =>
-  (detailTxn.value?.lineItems ?? []).reduce((sum, l) => sum + parseFloat(l.price) * l.qty, 0),
-)
+const detailId = ref<number | null>(null)
+const detailTxn = computed<Order | null>(() => (detailId.value === null ? null : commerce.getOrderById(detailId.value) ?? null))
+function openTxnDetail(t: Order) { detailId.value = t.id }
+function closeTxnDetail() { detailId.value = null }
+/** The sale's own totals, as its receipt has them. */
+const detailTotals = computed(() => {
+  const order = detailTxn.value
+  const t = order?.pos?.totals
+  if (!order || !t) return null
+  const signed = (amount: number) => (amount < 0 ? `−${fmt(-amount)}` : fmt(amount))
+  const taxes = taxRows(t).map((x) => ({ label: x.label, amount: fmt(x.amount) }))
+  return {
+    subtotal: fmt(t.subtotal),
+    discounts: t.discounts.map((d) => ({ key: d.key, label: d.label, amount: signed(d.amount) })),
+    discountTotal: signed(t.discountTotal),
+    taxes: [
+      ...(t.taxMode === 'exclusive' ? taxes : []),
+      ...(t.rounding ? [{ label: 'Cash rounding', amount: signed(t.rounding) }] : []),
+    ],
+    taxNote: t.taxMode === 'inclusive' && taxes.length ? `Includes ${taxes.map((x) => `${x.label} ${x.amount}`).join(' · ')}` : undefined,
+    total: fmt(orderTotal(order)),
+  }
+})
+/** A sale paid in more than one way: where a refund of it goes. */
+const detailRefundGoes = computed(() => (detailTxn.value ? refundGoes(detailTxn.value, orderTotal(detailTxn.value), fmt) : ''))
+const detailRefunded = computed(() => (detailTxn.value ? amountRefunded(detailTxn.value) : 0))
 function printDetailReceipt() { flashGridToast('Receipt sent to printer') }
 function emailDetailReceipt() {
   const name = detailTxn.value?.customer.name
@@ -1413,8 +1619,9 @@ function emailDetailReceipt() {
 }
 function refundDetailTxn() {
   if (!detailTxn.value) return
+  const back = detailRefundGoes.value
   commerce.refundPosOrder(detailTxn.value.id)
-  flashGridToast('Refund processed')
+  flashGridToast(back ? `Refunded: ${back}` : 'Refund processed')
 }
 
 /* ── Customers tab ─────────────────────────────────────────────── */
@@ -1435,7 +1642,7 @@ const selectedCustomer = computed<PosCustomerView | null>(
 
 const selectedCustomerTxns = computed(() =>
   selectedCustomer.value
-    ? commerce.posOrders.filter((o) => o.customer.name === selectedCustomer.value!.name).slice(0, 5)
+    ? commerce.posOrders.filter((o) => o.pos?.customerId === selectedCustomer.value!.id || o.customer.name === selectedCustomer.value!.name).slice(0, 5)
     : [],
 )
 
@@ -1517,6 +1724,7 @@ const apkQrUrl = computed(() =>
         <v-select
           :model-value="store.activeLocationId"
           :items="store.locationList.map((l) => ({ title: l.name, value: l.id }))"
+          :disabled="paymentStep !== 'idle'"
           density="compact"
           hide-details
           aria-label="Location"
@@ -1738,6 +1946,9 @@ const apkQrUrl = computed(() =>
                   <span v-if="cart.length > 0" class="pos-cart__count">
                     {{ cart.reduce((s, c) => s + c.qty, 0) }} item{{ cart.reduce((s, c) => s + c.qty, 0) !== 1 ? 's' : '' }}
                   </span>
+                  <PosButton v-if="parkedHere.length" class="pos-cart__parked" variant="secondary" icon="pause-circle" @click="parkedSheetOpen = true">
+                    Parked ({{ parkedHere.length }})
+                  </PosButton>
                   <button v-if="isPhone" class="pos-cart__collapse" aria-label="Close cart" @click="cartSheetOpen = false">
                     <v-icon size="16">chevron-down</v-icon>
                   </button>
@@ -1753,6 +1964,14 @@ const apkQrUrl = computed(() =>
                   @open="openCustomerSheet(attachedCustomer.id, 'view')"
                   @remove="detachCustomer"
                 />
+
+                <PosNotice v-if="resumeNotes.length" class="pos-cart__changes" tone="warn" icon="triangle-alert" role="status">
+                  <div>
+                    <div>Changed since it was parked:</div>
+                    <div v-for="note in resumeNotes" :key="note">{{ note }}</div>
+                  </div>
+                  <PosButton variant="link" @click="resumeNotes = []">Got it</PosButton>
+                </PosNotice>
 
                 <!-- Line items -->
                 <div class="pos-cart__lines">
@@ -1796,7 +2015,7 @@ const apkQrUrl = computed(() =>
 
                 <!-- Cart actions: labelled, with Clear set apart from the rest -->
                 <div v-if="cart.length > 0" class="pos-cart__secondary">
-                  <PosButton variant="secondary" stacked icon="pause-circle" @click="suspendSale">Park</PosButton>
+                  <PosButton variant="secondary" stacked icon="pause-circle" @click="askPark">Park</PosButton>
                   <PosButton variant="secondary" stacked icon="percent" @click="openDiscountDialog">Discount</PosButton>
                   <PosButton variant="secondary" stacked icon="user-plus" @click="openCustomerPicker">Customer</PosButton>
                   <PosButton variant="secondary" tone="danger" stacked icon="trash-2" class="pos-cart__clear" @click="clearSale">Clear</PosButton>
@@ -2973,6 +3192,39 @@ const apkQrUrl = computed(() =>
             </template>
           </PosSheet>
 
+          <!-- ── Park the open sale, under a name or its time ───── -->
+          <PosSheet v-model="parkSheetOpen" title="Park this sale" subtitle="It keeps its items, notes, customer and discounts. Stock is not held for it.">
+            <form class="pos-sheet-body" novalidate @submit.prevent="parkSale">
+              <PosField
+                id="pos-park-name"
+                v-model="parkName"
+                label="Name (optional)"
+                autocomplete="off"
+                maxlength="40"
+                placeholder="Blue jacket, back at 3"
+                hint="Without a name it goes by the time"
+              />
+              <div class="pos-sheet-actions">
+                <PosButton variant="ghost" @click="parkSheetOpen = false">Cancel</PosButton>
+                <PosButton type="submit">Park sale</PosButton>
+              </div>
+            </form>
+          </PosSheet>
+
+          <!-- ── This store's parked sales ────────────────────── -->
+          <PosSheet v-model="parkedSheetOpen" title="Parked sales" :subtitle="cart.length ? `${store.activeLocation.name}. Resuming one parks the sale you have open.` : store.activeLocation.name">
+            <ul class="pos-sheet-list pos-parked">
+              <li v-for="p in parkedHere" :key="p.id" class="pos-parked__row">
+                <div class="pos-parked__text">
+                  <div class="pos-parked__name">{{ parkedLabel(p) }}</div>
+                  <div class="pos-parked__meta">{{ parkedMeta(p) }}</div>
+                </div>
+                <PosButton variant="secondary" :aria-label="`Resume ${parkedLabel(p)}`" @click="resumeParked(p)">Resume</PosButton>
+                <PosButton variant="ghost" tone="danger" icon="trash-2" :aria-label="`Delete ${parkedLabel(p)}`" @click="deleteParked(p)" />
+              </li>
+            </ul>
+          </PosSheet>
+
           <!-- ── Transaction detail sheet ─────────────────────── -->
           <PosSheet
             :model-value="!!detailTxn"
@@ -2994,24 +3246,27 @@ const apkQrUrl = computed(() =>
                 <div class="pos-txn-sheet__meta-row"><span>Register</span><span>{{ store.registerName(detailTxn.pos?.registerId ?? '') }}</span></div>
                 <div class="pos-txn-sheet__meta-row"><span>Customer</span><span>{{ detailTxn.customer.name }}</span></div>
                 <div class="pos-txn-sheet__meta-row"><span>Tender</span><span><v-icon v-if="detailTxn.tenders?.[0]" size="13" class="pos-txn-sheet__tender-icon">{{ TENDER_ICONS[detailTxn.tenders[0].type] }}</v-icon>{{ detailTxn.paymentMethod }}</span></div>
+                <template v-if="detailTxn.tenders && detailTxn.tenders.length > 1">
+                  <div v-for="(t, i) in detailTxn.tenders" :key="i" class="pos-txn-sheet__meta-row"><span>{{ TENDER_DISPLAY[t.type] }}</span><span>{{ fmt(t.amount) }}</span></div>
+                </template>
               </div>
 
               <div v-if="detailTxn.lineItems.length" class="pos-txn-sheet__lines">
-                <div v-for="l in detailTxn.lineItems" :key="l.sku" class="pos-txn-sheet__line">
+                <div v-for="(l, i) in detailTxn.lineItems" :key="i" class="pos-txn-sheet__line">
                   <div class="pos-variant-row__swatch" :style="{ background: posArt(l.sku) }" />
                   <span class="pos-txn-sheet__line-name">{{ l.product }} ×{{ l.qty }}</span>
                   <span class="pos-txn-sheet__line-total">{{ fmt(parseFloat(l.price) * l.qty) }}</span>
                 </div>
-                <PosTotals
-                  class="pos-txn-sheet__totals"
-                  :subtotal="fmt(detailSubtotal)"
-                  :taxes="[{ label: 'Tax', amount: fmt(Math.abs(parseFloat(detailTxn.total)) - detailSubtotal) }]"
-                  :total="fmt(parseFloat(detailTxn.total))"
-                />
+                <PosTotals v-if="detailTotals" class="pos-txn-sheet__totals" v-bind="detailTotals" />
+                <div v-if="detailRefunded" class="pos-txn-sheet__meta-row"><span>Refunded</span><span>−{{ fmt(detailRefunded) }}</span></div>
               </div>
               <div v-else class="pos-txn-sheet__no-lines">
                 {{ detailTxn.itemCount }} item{{ detailTxn.itemCount !== 1 ? 's' : '' }} — line detail unavailable
               </div>
+
+              <PosNotice v-if="detailRefundGoes && detailTxn.status === 'Completed' && detailTxn.paymentStatus === 'Paid'" class="pos-txn-refund-note" icon="rotate-ccw" role="note">
+                <span>A refund gives back {{ detailRefundGoes }}.</span>
+              </PosNotice>
 
               <div class="pos-txn-sheet__actions">
                 <PosButton variant="secondary" size="lg" icon="printer" @click="printDetailReceipt">Print</PosButton>
@@ -3041,14 +3296,63 @@ const apkQrUrl = computed(() =>
                 <!-- Select tender -->
                 <template v-if="paymentStep === 'select'">
                   <div class="pos-payment-sheet__head">
-                    <div class="pos-payment-sheet__eyebrow">{{ selectedTender === 'cash' ? 'Cash to collect' : 'Tender amount' }}</div>
-                    <div class="pos-payment-sheet__amount">{{ fmt(amountDue) }}</div>
+                    <template v-if="selectedTender === 'split'">
+                      <div class="pos-payment-sheet__eyebrow">{{ splitCovered ? 'Paid in full' : 'Left to pay' }}</div>
+                      <div class="pos-payment-sheet__amount">{{ fmt(splitCovered ? amountDue : splitLeft) }}</div>
+                      <div v-if="payments.length" class="pos-payment-sheet__rounding">Sale total {{ fmt(grandTotal) }}<template v-if="!splitCovered"> · {{ fmt(amountDue) }} paid</template><template v-else-if="amountDue !== grandTotal"> · cash rounded to 5c</template></div>
+                    </template>
+                    <template v-else>
+                      <div class="pos-payment-sheet__eyebrow">{{ selectedTender === 'cash' ? 'Cash to collect' : 'Tender amount' }}</div>
+                      <div class="pos-payment-sheet__amount">{{ fmt(amountDue) }}</div>
+                    </template>
                     <div v-if="selectedTender === 'cash' && cashRounding !== 0" class="pos-payment-sheet__rounding">
                       Sale total {{ fmt(grandTotal) }} · rounded {{ cashRounding > 0 ? 'up' : 'down' }} {{ fmt(Math.abs(cashRounding)) }} (no 1c coins)
                     </div>
                   </div>
 
-                  <div class="pos-tender-list">
+                  <!-- Split: the payments taken, then the next one -->
+                  <div v-if="selectedTender === 'split'" class="pos-split">
+                    <ul v-if="payments.length" class="pos-split__taken" aria-label="Payments taken">
+                      <li v-for="(pay, i) in payments" :key="i" class="pos-split__payment">
+                        <v-icon size="18" aria-hidden="true">{{ TENDER_ICONS[pay.type] }}</v-icon>
+                        <div class="pos-split__payment-text">
+                          <div>{{ TENDER_DISPLAY[pay.type] }}</div>
+                          <div v-if="pay.tendered" class="pos-split__payment-sub">{{ fmt(pay.tendered) }} handed over</div>
+                        </div>
+                        <strong>{{ fmt(pay.amount) }}</strong>
+                        <PosButton variant="ghost" tone="danger" icon="x" :aria-label="`Take off ${TENDER_DISPLAY[pay.type]} ${fmt(pay.amount)}`" @click="removePayment(i)" />
+                      </li>
+                    </ul>
+
+                    <template v-if="!splitCovered">
+                      <div id="pos-split-method" class="pos-group-label">{{ payments.length ? 'Pay the rest with' : 'First payment' }}</div>
+                      <div class="pos-chip-row" role="group" aria-labelledby="pos-split-method">
+                        <PosChip v-for="t in splitMethods" :key="t" :icon="TENDER_ICONS[t]" :active="splitMethod === t" @click="startSplitEntry(t)">{{ TENDER_DISPLAY[t] }}</PosChip>
+                      </div>
+                      <PosField
+                        id="pos-split-amount"
+                        v-model="splitInput"
+                        :label="splitMethod === 'cash' ? 'Cash handed over' : `Amount on ${TENDER_DISPLAY[splitMethod].toLowerCase()}`"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputmode="decimal"
+                        :placeholder="splitDue.toFixed(2)"
+                        :error="splitError || undefined"
+                        :hint="splitMethod === 'cash' ? 'More than is left gives change' : undefined"
+                        @update:model-value="splitError = ''"
+                        @keydown.enter.prevent="takeSplitPayment"
+                      />
+                      <div class="pos-chip-row" role="group" aria-label="Amounts">
+                        <PosChip v-for="(a, i) in splitQuickAmounts" :key="a" @click="splitInput = a.toFixed(2); splitError = ''">
+                          {{ i === 0 ? `All ${fmt(a)}` : splitMethod === 'cash' ? fmt(a) : `Half ${fmt(a)}` }}
+                        </PosChip>
+                      </div>
+                      <PosButton v-if="!payments.length" variant="link" @click="selectTender(splitMethods[0]!)">Pay it all one way instead</PosButton>
+                    </template>
+                  </div>
+
+                  <div v-else class="pos-tender-list">
                     <PosTenderRow
                       v-for="t in enabledTenderList"
                       :key="t"
@@ -3061,8 +3365,11 @@ const apkQrUrl = computed(() =>
 
                   <PosNotice v-if="saleNeedsBuyer" class="pos-payment-sheet__notice" icon="file-text" role="note">
                     <span>Over $1,000: the tax invoice needs the buyer's name or ABN.</span>
-                    <PosButton variant="link" @click="paymentStep = 'idle'; openCustomerPicker()">Add customer</PosButton>
-                    <span>or enter it on the receipt.</span>
+                    <template v-if="!payments.length">
+                      <PosButton variant="link" @click="paymentStep = 'idle'; openCustomerPicker()">Add customer</PosButton>
+                      <span>or enter it on the receipt.</span>
+                    </template>
+                    <span v-else>Enter it on the receipt.</span>
                   </PosNotice>
 
                   <!-- Cash: what was handed over → change due -->
@@ -3094,7 +3401,21 @@ const apkQrUrl = computed(() =>
                   </div>
 
                   <!-- Pinned: change due + the charge button never scroll out of reach -->
-                  <div class="pos-payment-sheet__footer">
+                  <div v-if="selectedTender === 'split'" class="pos-payment-sheet__footer">
+                    <div v-if="payments.length" class="pos-cash__change" :class="{ 'pos-cash__change--ready': splitCovered }">
+                      <template v-if="splitCovered && splitChange">Change due <strong>{{ fmt(splitChange) }}</strong></template>
+                      <template v-else-if="splitCovered">Nothing left to pay</template>
+                      <template v-else>To go back to the sale, take the payments off first</template>
+                    </div>
+                    <div class="pos-payment-sheet__actions">
+                      <PosButton variant="secondary" size="lg" :disabled="payments.length > 0" @click="paymentStep = 'idle'">Cancel</PosButton>
+                      <PosButton v-if="splitCovered" size="lg" class="pos-payment-sheet__charge" @click="processPayment">Complete sale</PosButton>
+                      <PosButton v-else size="lg" class="pos-payment-sheet__charge" @click="takeSplitPayment">
+                        {{ splitMethod === 'cash' ? 'Take cash' : 'Charge' }}{{ splitAmount > 0 ? ` ${fmt(splitAmount)}` : '' }}
+                      </PosButton>
+                    </div>
+                  </div>
+                  <div v-else class="pos-payment-sheet__footer">
                     <div
                       v-if="selectedTender === 'cash'"
                       id="pos-cash-change"
@@ -3120,28 +3441,31 @@ const apkQrUrl = computed(() =>
                   <div class="pos-payment-sheet__center">
                     <v-progress-circular aria-hidden="true" indeterminate color="primary" size="52" class="mb-4" />
                     <div class="pos-payment-sheet__big-title">Processing…</div>
-                    <div class="pos-payment-sheet__sub">{{ PROCESSING_TEXT[selectedTender] }}</div>
+                    <div class="pos-payment-sheet__sub">{{ PROCESSING_TEXT[selectedTender === 'split' ? splitMethod : selectedTender] }}</div>
                   </div>
                 </template>
 
                 <!-- Approved -->
-                <template v-else-if="paymentStep === 'approved'">
+                <template v-else-if="paymentStep === 'approved' && paid">
                   <div class="pos-payment-sheet__center">
                     <div class="pos-approved-icon">
                       <v-icon size="56" color="success">circle-check-big</v-icon>
                     </div>
                     <div class="pos-payment-sheet__big-title">Approved</div>
-                    <div class="pos-payment-sheet__big-amount">{{ fmt(amountDue) }}</div>
-                    <div class="pos-payment-sheet__sub">Paid via {{ TENDER_DISPLAY[selectedTender] }}</div>
-                    <div v-if="selectedTender === 'cash' && cashChange > 0" class="pos-cash__change pos-cash__change--ready pos-cash__change--big">
-                      Change due <strong>{{ fmt(cashChange) }}</strong>
+                    <div class="pos-payment-sheet__big-amount">{{ fmt(orderTotal(paid.order)) }}</div>
+                    <div class="pos-payment-sheet__sub">Paid via {{ paid.order.paymentMethod }} · {{ paid.order.orderNumber }}</div>
+                    <div v-if="paid.receipt.payments" class="pos-payment-sheet__sub">
+                      <span v-for="(t, i) in paid.receipt.payments" :key="i"><template v-if="i"> · </template>{{ TENDER_DISPLAY[t.type] }} {{ fmt(t.amount) }}</span>
+                    </div>
+                    <div v-if="paid.change > 0" class="pos-cash__change pos-cash__change--ready pos-cash__change--big">
+                      Change due <strong>{{ fmt(paid.change) }}</strong>
                     </div>
                   </div>
 
                   <div class="pos-payment-sheet__receipt-actions">
-                    <PosButton variant="secondary" size="lg" icon="mail" @click="completeApproved('email')">Email receipt</PosButton>
-                    <PosButton variant="secondary" size="lg" icon="printer" @click="completeApproved('print')">Print receipt</PosButton>
-                    <PosButton size="lg" @click="completeApproved(null)">Done</PosButton>
+                    <PosButton variant="secondary" size="lg" icon="mail" @click="finishSale('email')">Email receipt</PosButton>
+                    <PosButton variant="secondary" size="lg" icon="printer" @click="finishSale('print')">Print receipt</PosButton>
+                    <PosButton size="lg" @click="finishSale()">Done</PosButton>
                   </div>
                 </template>
               </div>
@@ -3209,12 +3533,6 @@ const apkQrUrl = computed(() =>
           <div style="font-size: 12px;">Transaction added to Retail records</div>
         </div>
       </div>
-    </v-snackbar>
-
-    <!-- Suspend snackbar -->
-    <v-snackbar v-model="suspendSnackbar" :timeout="2500" location="top">
-      <v-icon size="16" class="mr-2">pause-circle</v-icon>
-      Sale suspended — cart saved for later
     </v-snackbar>
 
     <!-- TestFlight invite snackbar -->
@@ -5036,6 +5354,9 @@ $pos-target: var(--mp-component-pos-touchTarget);
 
 /* ── POS components (src/components/pos): layout hooks only — the components own their look ── */
 .pos-cart__customer { margin: 0 18px 8px; }
+.pos-cart__changes { margin: 0 18px 8px; }
+.pos-txn-refund-note { margin: var(--mp-space-8) 0; }
+.pos-cart__parked { margin-left: auto; }
 .pos-cart__secondary > * { flex: 1; }
 .pos-cart__clear { margin-left: 8px; } // the destructive action stands apart
 .pos-cart__charge { flex-shrink: 0; margin: 12px 18px 18px; }
@@ -5229,6 +5550,51 @@ $pos-target: var(--mp-component-pos-touchTarget);
     &--short { color: $pos-danger-ink; font-weight: 600; }
     &--big   { margin-top: 12px; font-size: 16px; strong { font-size: 28px; } }
   }
+}
+
+/* ── Split payment and parked sales ────────────────────────────── */
+.pos-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-10);
+  padding-bottom: var(--mp-space-12);
+
+  &__taken {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__payment {
+    display: flex;
+    align-items: center;
+    gap: var(--mp-space-10);
+    min-height: $pos-target;
+    border-bottom: 1px solid $pos-hairline;
+    font-size: var(--mp-fontSize-14);
+    color: $pos-ink;
+  }
+
+  &__payment-text { flex: 1; min-width: 0; }
+  &__payment-sub { font-size: var(--mp-fontSize-12); color: $pos-muted; }
+}
+
+.pos-parked {
+  margin: 0;
+  padding: 0 var(--mp-space-14);
+  list-style: none;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--mp-space-8);
+    padding: var(--mp-space-8) 0;
+    border-bottom: 1px solid $pos-hairline;
+  }
+
+  &__text { flex: 1; min-width: 0; }
+  &__name { font-size: var(--mp-fontSize-14); font-weight: var(--mp-fontWeight-semibold); color: $pos-ink; overflow-wrap: anywhere; }
+  &__meta { font-size: var(--mp-fontSize-12); color: $pos-muted; }
 }
 
 /* Small tablet (sm 601–960): tighten chrome but keep layout intact */

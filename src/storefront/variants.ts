@@ -221,32 +221,91 @@ export function stockNote(variant: Pick<SellableVariant, 'manageInventory' | 'al
 
 // ── The product form ─────────────────────────────────────────────────────────
 
+/** What a product form remembers of its variants while its options are edited, so a choice that comes back gets its variant back. */
+export interface VariantMemory<V> {
+  /** The options the variants on the form were made from, by name. Null until the first are made. */
+  names: string[] | null
+  /** The choices that were on the form and no longer are, the last one to go first. */
+  gone: { names: string[]; values: string[]; id: number }[]
+  /** Each variant as it was last on the form. */
+  latest: Map<number, V>
+}
+
+export function newVariantMemory<V>(): VariantMemory<V> {
+  return { names: null, gone: [], latest: new Map() }
+}
+
 /**
  * The variants a product form's options make: one per combination of values, in
- * option order, titled "M / Black" and carrying its `optionValues`. A combination
- * the product already has keeps its variant (id, SKU, prices, stock), matched by
- * its option values, or by its title for a variant saved before it had them.
- * `make(title)` makes a new one. Options without a name or values make nothing.
+ * option order, titled "M / Black" and carrying its `optionValues`. Options without
+ * a name or values make nothing. `make(title)` makes a new variant.
+ *
+ * A combination keeps its variant (id, SKU, prices, stock) for as long as its choice
+ * exists: when an option is renamed or moved, when an option of one value is added or
+ * taken away (which is no choice), and, with the form's `memory`, when the choice is
+ * gone for a while: a name cleared and typed again, a value removed and added back.
+ * Matched by option name and value first, then by the values alone.
  */
-export function buildVariants<V extends { title: string; optionValues?: string[] }>(
+export function buildVariants<V extends { id: number; title: string; optionValues?: string[] }>(
   options: readonly Pick<VariantOption, 'name' | 'values'>[],
   previous: readonly V[],
   make: (title: string) => V,
+  memory: VariantMemory<V> = newVariantMemory(),
 ): V[] {
+  interface Choice { names: string[]; values: string[] }
   const valid = options.filter((option) => option.name.trim() && option.values.length)
-  if (!valid.length) return []
-  let combos: string[][] = [[]]
+  const names = valid.map((option) => option.name.trim())
+  let combos: string[][] = valid.length ? [[]] : []
   for (const option of valid) combos = combos.flatMap((combo) => option.values.map((value) => [...combo, value]))
-  const kept = new Map(previous.map((v) => [v.optionValues ? JSON.stringify(v.optionValues) : `title:${v.title}`, v]))
-  return combos.map((combo) => {
-    const title = combo.join(' / ')
-    const keys = [JSON.stringify(combo), `title:${title}`]
-    const key = keys.find((k) => kept.has(k))
-    const before = key === undefined ? undefined : kept.get(key)
-    // A value listed twice must not hand one variant to two rows.
-    if (key !== undefined) kept.delete(key)
-    return { ...(before ?? make(title)), title, optionValues: combo }
+
+  const before = memory.names ?? names
+  const rows = previous.map((variant) => ({ names: before, values: optionValuesOf(variant, before.map((name) => ({ name }))), id: variant.id, variant }))
+  for (const variant of previous) memory.latest.set(variant.id, variant)
+
+  const byChoice = ({ names, values }: Choice) => JSON.stringify(names.map((name, i) => [name, values[i]]).sort())
+  const inOrder = ({ values }: Choice) => JSON.stringify(values)
+  const byValues = ({ values }: Choice) => JSON.stringify([...values].sort())
+
+  const found: (V | undefined)[] = combos.map(() => undefined)
+  const used = new Set<number>()
+  /** Gives each combination still without one the variant of `pool` with the same key, never one variant to two rows. */
+  function match<R extends Choice & { id: number }>(pool: readonly R[], keyOf: (choice: Choice) => string, variantOf: (row: R) => V | undefined, fits: (combo: string[]) => boolean = () => true) {
+    const byKey = new Map<string, R[]>()
+    for (const row of pool) byKey.set(keyOf(row), [...(byKey.get(keyOf(row)) ?? []), row])
+    combos.forEach((values, i) => {
+      if (found[i] || !fits(values)) return
+      const row = byKey.get(keyOf({ names, values }))?.find((r) => !used.has(r.id))
+      if (!row) return
+      found[i] = variantOf(row)
+      used.add(row.id)
+    })
+  }
+  const onForm = (row: { variant: V }) => row.variant
+  const remembered = (row: { id: number }) => memory.latest.get(row.id)
+
+  match(rows, byChoice, onForm)
+  match(rows, inOrder, onForm)
+  match(memory.gone, byChoice, remembered)
+  match(memory.gone, inOrder, remembered)
+  match([...rows, ...memory.gone], byValues, remembered)
+  // An option added or taken away since: its variants stay when it has one value, or go to the first value of a new one.
+  const kept = names.filter((name) => before.includes(name))
+  const oneValue = (at: number) => new Set(rows.map((row) => row.values[at])).size === 1
+  if (kept.length && before.every((name, at) => names.includes(name) || oneValue(at))) {
+    match(rows, (choice) => JSON.stringify(kept.map((name) => choice.values[choice.names.indexOf(name)])), onForm,
+      (combo) => names.every((name, at) => before.includes(name) || combo[at] === valid[at]!.values[0]))
+  }
+
+  const built = combos.map((values, i) => {
+    const title = values.join(' / ')
+    return { ...(found[i] ?? make(title)), title, optionValues: values }
   })
+  const still = new Set(built.map((variant) => `${variant.id} ${JSON.stringify(variant.optionValues)}`))
+  const left = rows.filter((row) => !still.has(`${row.id} ${inOrder(row)}`)).map(({ names, values, id }) => ({ names, values, id }))
+  const leftKeys = new Set(left.map(byChoice))
+  memory.gone = [...left, ...memory.gone.filter((choice) => !leftKeys.has(byChoice(choice)))]
+  memory.names = names
+  return built
 }
 
 /**

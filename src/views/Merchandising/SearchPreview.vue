@@ -48,7 +48,7 @@ const rules = computed<SearchRules>(() => (store.ownData
 /** The storefront's search. On a channel without one it still says how the query reads and whether a redirect takes it. */
 const result = computed(() => searchStore(query.value, catalog.value, rules.value))
 /** The storefront looks up part numbers where the store sells parts on the sections drawing (StorefrontLayout's `sellsParts`). */
-const parts = computed(() => themes.themeForChannel(store.activeChannelId)?.styles.drawing === 'sections' && sellsParts(catalog.value))
+const parts = computed(() => themes.publishedThemeFor(store.activeChannelId)?.styles.drawing === 'sections' && sellsParts(catalog.value))
 const part = computed(() => (parts.value ? partNumberSearch(query.value, catalog.value, rules.value) : undefined))
 
 const rows = computed<RankedProduct<MerchProduct>[]>(() => {

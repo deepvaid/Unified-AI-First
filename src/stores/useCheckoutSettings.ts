@@ -2,7 +2,8 @@ import { getCurrentScope, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { cloneCheckout, DEFAULT_CHECKOUT, freshCheckout, hasChanges, isKeptCheckout, readKeptCheckout } from '@/storefront/checkoutSettings'
 import type { CheckoutSettings, KeptCheckout } from '@/storefront/checkoutSettings'
-import { keepPerChannel } from './demoKeep'
+import { demoSlotFor } from '@/storefront/demoStorage'
+import { browserStorage, keepPerChannel } from './demoKeep'
 
 // Each store's checkout as the merchant sets it in the checkout builder
 // (src/storefront/checkoutSettings.ts): what shoppers get, and the changes not published
@@ -45,6 +46,14 @@ export const useCheckoutSettingsStore = defineStore('checkoutSettings', () => {
     return !!entry && hasChanges(entry)
   }
 
+  /** The merchant changed the store's checkout, published or not: what a restore takes back. Reads only. */
+  function isSet(channelId: string): boolean {
+    const entry = kept.value[channelId] ?? demoSlotFor(channelId, 'checkout', 1, browserStorage(), isKeptCheckout).load()
+    if (!entry) return false
+    const { published, draft } = readKeptCheckout(entry)
+    return [published, draft].some((settings) => JSON.stringify(settings) !== JSON.stringify(DEFAULT_CHECKOUT))
+  }
+
   function publishedAt(channelId: string): string | null {
     return kept.value[channelId]?.publishedAt ?? null
   }
@@ -77,5 +86,5 @@ export const useCheckoutSettingsStore = defineStore('checkoutSettings', () => {
     keeper.adopt(channelId)
   }
 
-  return { attach, published, draft, isDirty, publishedAt, edit, publish, discard, forget }
+  return { attach, published, draft, isDirty, isSet, publishedAt, edit, publish, discard, forget }
 })

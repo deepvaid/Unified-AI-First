@@ -6,6 +6,7 @@
 import type { CsvColumn } from '../utils/exportCsv.ts'
 import { upcomingCharges } from './contracts.ts'
 import type { SubscriptionContract } from './contracts.ts'
+import type { LinePlan } from './plans.ts'
 
 export type OrderKind = 'One-time' | 'Subscription first order' | 'Subscription recurring'
 export const ORDER_KINDS: readonly OrderKind[] = ['One-time', 'Subscription first order', 'Subscription recurring']
@@ -14,6 +15,15 @@ export const ORDER_KINDS: readonly OrderKind[] = ['One-time', 'Subscription firs
 export function orderKind(tags: readonly string[]): OrderKind {
   if (!tags.includes('Subscription')) return 'One-time'
   return tags.includes('Renewal') ? 'Subscription recurring' : 'Subscription first order'
+}
+
+/**
+ * An order line as the warehouse packs it. A line on a plan is bought by the
+ * delivery, so one of a 3-month supply is three units, each a third of its price.
+ */
+export function packedLine(line: { qty: number; price: string; plan?: Pick<LinePlan, 'unitsPerDelivery'> }): { qty: number; unitPrice: number } {
+  const units = line.plan?.unitsPerDelivery ?? 1
+  return { qty: line.qty * units, unitPrice: Number(line.price) / units }
 }
 
 /** One product's renewals in the coming days: how many orders will ship it, and how many units in all. */

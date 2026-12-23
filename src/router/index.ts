@@ -10,6 +10,7 @@ import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { readStored, writeStored } from '@/utils/browserStorage'
 import { scrollBehavior } from './scroll'
 
 declare module 'vue-router' {
@@ -641,8 +642,9 @@ router.afterEach((to, from) => {
 router.onError((error, to) => {
   if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
   const key = 'mp.reloadedFor'
-  if (sessionStorage.getItem(key) === to.fullPath) return
-  sessionStorage.setItem(key, to.fullPath)
+  if (readStored(key, 'sessionStorage') === to.fullPath) return
+  // Without a note of the address the reload could repeat for ever.
+  if (!writeStored(key, to.fullPath, 'sessionStorage')) return
   window.location.assign(to.fullPath)
 })
 

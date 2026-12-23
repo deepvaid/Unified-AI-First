@@ -464,7 +464,7 @@ test('the Apply and Restore dialogs count what the store holds and what the them
   assert.equal(app.demoStores.restorePreview(VH)?.parts.card, 'Products, subscription plans and subscribers')
   app.demoStores.apply(VH, 'torqline')
   await settle()
-  assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages and menus.')
+  assert.equal(app.demoStores.restorePreview(VH)?.lines[0], 'The theme goes back to Vitaheal, with its collections, pages, menus and search rules.')
   assert.equal(app.demoStores.restoreFacts(VH)?.applied, 'Torqline')
   // Torqline is in US dollars too, so a restore does not change the prices' currency either.
   assert.equal(app.demoStores.restoreFacts(VH)?.pricesBackTo, undefined)

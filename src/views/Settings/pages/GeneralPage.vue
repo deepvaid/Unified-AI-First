@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { browserStorage } from '@/stores/demoKeep'
@@ -9,6 +10,7 @@ import { LANGUAGES, LANGUAGE_NOTE, useUserProfile } from '@/stores/useUserProfil
 import { formKey, keepForm, readForm } from '@/utils/accountForm'
 import { GUEST_DISPLAY_NAME, firstNameOf, visitorNameError } from '@/visitor/visitorName'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 
 const toast = useToast()
 
@@ -49,15 +51,21 @@ function keepProfile() {
 
 // Save makes the current form the baseline; Discard returns to it (the seeded values until the first Save).
 let savedProfile = { ...profile.value }
+const formState = () => JSON.stringify(profile.value)
+const savedState = ref(formState())
 function save() {
   if (nameError.value) return
   savedProfile = { ...profile.value }
+  savedState.value = formState()
   toast.success('Profile saved')
   keepProfile()
 }
 function discard() {
   profile.value = { ...savedProfile }
+  savedState.value = formState()
 }
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => formState() !== savedState.value), { beforeUnload: true })
 
 /** The middle square of a picture at twice the size it is shown, so the browser has room to keep it. */
 async function smallPhoto(file: File): Promise<string> {
@@ -168,6 +176,15 @@ async function onFile(e: Event) {
       <v-btn variant="text" class="text-none" @click="discard">Discard changes</v-btn>
       <v-btn color="primary" variant="flat" class="text-none" @click="save">Save changes</v-btn>
     </div>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>
 
