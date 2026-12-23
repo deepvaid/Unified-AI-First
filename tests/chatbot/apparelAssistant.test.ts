@@ -8,6 +8,7 @@ import { snapshotFor } from '../../src/storefront/demoStores/install.ts'
 import { NORTHFOLD_BLUEPRINT } from '../../src/storefront/demoStores/northfold.ts'
 import { productHandle } from '../../src/storefront/handles.ts'
 import { NORTHFOLD_CHATBOT } from '../../src/storefront/northfoldDemo.ts'
+import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 
 // The Northfold assistant (the apparel profile), tested against the store's real
 // seed: its products with their fit notes, fabrics and care, its five size
@@ -20,9 +21,10 @@ const named = (ids: number[]) => ids.map((id) => products.find((p) => p.id === i
 const entries = NORTHFOLD_CHATBOT.knowledgeSources!.flatMap((s) => (s.entries ?? []).map((e) => ({ ...e, source: s.name })))
 
 const MAYA = 'maya.chen@example.com'
+const PACKING = shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null })
 const order = (over: Partial<AssistantOrder> = {}): AssistantOrder => ({
-  id: 900012, number: '#20012', email: MAYA, date: '2026-11-18', status: 'Processing', fulfillment: 'Not Ready',
-  tracking: null, items: [{ name: 'Linen Overshirt', qty: 1 }], total: '$78.40', ...over,
+  id: 900012, number: '#20012', email: MAYA, date: '2026-11-18', status: PACKING,
+  items: [{ name: 'Linen Overshirt', qty: 1 }], total: '$78.40', ...over,
 })
 const usDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 

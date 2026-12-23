@@ -67,7 +67,7 @@ const contactEmail = computed(() => form.contact?.email ?? '')
 const contactOrders = computed(() => (contactEmail.value ? commerce.ordersForCustomer(contactEmail.value) : []))
 const orderOptions = computed(() => contactOrders.value.map(order => ({
   value: order.id,
-  title: `${order.orderNumber} · ${formatOrderDate(order.date)} · ${money(order.total)}`,
+  title: `${order.orderNumber} · ${formatOrderDate(order.date)} · ${money(order.total, order.currency)}`,
   props: { subtitle: `${order.status} · ${productsLabel(order)}` },
 })))
 const orderHint = computed(() => {

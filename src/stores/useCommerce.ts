@@ -32,6 +32,7 @@ import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoSt
 import { historyFor, currentBlueprintId, nextMerchantProductId, snapshotFor } from '@/storefront/demoStores/install'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { TRADE_ORDER_TAG } from '@/b2b/settings'
+import { packedLine } from '@/subscriptions/orders'
 import { deliverySummary, nextChargeDate } from '@/subscriptions/plans'
 import type { LinePlan, PurchaseOptionSetting } from '@/subscriptions/plans'
 import type { Fitment, FitmentRow } from '@/storefront/fitment'
@@ -2127,7 +2128,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       paymentStatus: order.paymentStatus,
       orderStatus: order.status,
       salesChannel: order.salesChannel,
-      productQty: order.lineItems.reduce((sum, li) => sum + li.qty, 0),
+      productQty: order.lineItems.reduce((sum, li) => sum + packedLine(li).qty, 0),
       total: order.total,
       currency: order.currency,
       createdAt,

@@ -48,6 +48,15 @@ export function isCheckoutDraft(value: unknown): value is CheckoutDraft {
   return ['standard', 'express', 'pickup'].includes(delivery) && [shipTo, billTo].every((a) => a === null || isAddressList([a]))
 }
 
+/** The draft on the store as it is now: a country or delivery method it no longer offers (another theme applied since) gives way to the checkout's own. */
+export function offeredDraft(draft: CheckoutDraft, now: { countries: readonly string[]; country: string; methods: readonly DeliveryMethodId[] }): CheckoutDraft {
+  return {
+    ...draft,
+    address: { ...draft.address, country: now.countries.includes(draft.address.country) ? draft.address.country : now.country },
+    delivery: now.methods.includes(draft.delivery) ? draft.delivery : 'standard',
+  }
+}
+
 /** Where a store's draft is kept: beside the cart, in the tab's own storage. */
 export function checkoutDraftSlot(channelId: string, storage: StorageLike | undefined): DemoSlot<CheckoutDraft> {
   return slotAt(`mp.storefront.checkout.v1:${channelId}`, storage, isCheckoutDraft)

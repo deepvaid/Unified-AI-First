@@ -65,6 +65,7 @@ function save() {
     if (problems.value.name || problems.value.dates) return
     const created = store.createCampaign(form.value)
     toast.success('Campaign created. Add its rules next.')
+    allowNextLeave()
     router.replace(links.to('MerchandisingChannelCampaignEdit', { campaignId: created.id }))
     return
   }

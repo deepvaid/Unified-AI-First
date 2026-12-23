@@ -12,6 +12,7 @@ import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
+import { pageKey } from '@/router/pageKey'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
 
 const route = useRoute()
@@ -129,8 +130,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
         </v-card>
       </div>
 
-      <!-- Keyed by store: a page's own state (a selection, an open editor) never carries to another store. -->
-      <router-view v-else :key="channelId" />
+      <!-- A page's own state (a selection, an open editor) never carries to another store or rule. -->
+      <router-view v-else :key="pageKey" />
     </div>
   </div>
 </template>

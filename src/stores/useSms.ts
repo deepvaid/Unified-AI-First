@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { isSmsCampaign } from '@/marketing/storage'
-import { sendProgress } from '@/marketing/campaignRules'
+import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
 
 export type SmsScheduleType = 'now' | 'scheduled'
 
@@ -127,13 +127,22 @@ export const useSmsStore = defineStore('sms', () => {
     return id
   }
 
-  function updateSmsCampaign(id: number, input: Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'>, finalize = false) {
+  /**
+   * Saved without `finalize`, a scheduled campaign becomes a draft: a half-made change must not go out on
+   * its date. False, and nothing is changed, when it has started sending meanwhile.
+   */
+  function updateSmsCampaign(id: number, input: Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'>, finalize = false): boolean {
+    catchUp()
     const campaign = smsCampaigns.value.find(c => c.id === id)
-    if (!campaign) return
+    if (!campaign || !isEditable(campaign.status)) return false
     Object.assign(campaign, input)
-    if (!finalize) return
-    campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
-    if (input.scheduleType === 'now') campaign.sentAt = new Date().toISOString()
+    if (finalize) {
+      campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
+      if (input.scheduleType === 'now') campaign.sentAt = new Date().toISOString()
+    } else if (isWaiting(campaign.status)) {
+      campaign.status = 'Draft'
+    }
+    return true
   }
 
   function getSmsCampaign(id: number): SmsCampaign | undefined {

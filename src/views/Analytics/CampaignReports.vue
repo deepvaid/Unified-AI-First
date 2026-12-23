@@ -15,7 +15,7 @@ import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,8 +78,11 @@ function reportLink(campaign: Campaign) {
   return { name: 'CampaignReport', params: { accountId: route.params.accountId as string, id: campaign.id } }
 }
 
+/** The rows the search leaves: what is counted and exported. */
+const shownRows = computed(() => matchingRows(filteredCampaigns.value, visibleHeaders.value, search.value))
+
 function exportCsv() {
-  downloadCsv('campaign-reports', filteredCampaigns.value, [
+  downloadCsv('campaign-reports', shownRows.value, [
     { title: 'Campaign Name', value: 'name' },
     { title: 'Status', value: 'status' },
     { title: 'Sent Date', value: (c) => c.sentDate ?? '' },
@@ -90,7 +93,7 @@ function exportCsv() {
     { title: 'Bounces', value: (c) => c.metrics.sent - delivered(c.metrics.sent) },
     { title: 'Total Revenue', value: (c) => c.metrics.revenue },
   ])
-  toast.success(`Exported ${filteredCampaigns.value.length} rows`)
+  toast.success(`Exported ${shownRows.value.length} row${shownRows.value.length === 1 ? '' : 's'}`)
 }
 </script>
 
@@ -113,7 +116,7 @@ function exportCsv() {
         v-model:search="search"
         title="All Campaigns"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
+        :total-count="shownRows.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSocialLeadsStore, LEAD_CONTACT_LISTS, FACEBOOK_PAGES } from '@/stores/useSocialLeads'
 import { useToast } from '@/composables/useToast'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -9,6 +9,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpErrorState from '@/components/MpErrorState.vue'
 
 /**
@@ -135,31 +136,14 @@ async function save() {
   router.push(listPath.value)
 }
 
-const guard = ref(false)
-const pendingLeave = ref<(() => void) | null>(null)
+// The source lets a filled form be destroyed by Cancel with no warning.
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } = useDirtyLeaveGuard(
+  computed(() => dirty.value && !saving.value),
+  { title: 'Discard your changes?', message: 'This lead ad has unsaved changes. Leaving now discards them.' },
+)
 
 function cancel() {
-  if (dirty.value) {
-    pendingLeave.value = () => router.push(listPath.value)
-    guard.value = true
-  } else {
-    router.push(listPath.value)
-  }
-}
-
-// The source lets a filled form be destroyed by Cancel with no warning.
-onBeforeRouteLeave((_to, _from, next) => {
-  if (!dirty.value || saving.value) return next()
-  pendingLeave.value = () => next()
-  guard.value = true
-  next(false)
-})
-
-function discard() {
-  const leave = pendingLeave.value
-  pendingLeave.value = null
-  snapshot.value = JSON.stringify(form.value)
-  leave?.()
+  router.push(listPath.value)
 }
 
 const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value.pageId))
@@ -307,12 +291,12 @@ const selectedPage = computed(() => FACEBOOK_PAGES.find(p => p.id === form.value
     </v-card>
 
     <MpConfirmDialog
-      v-model="guard"
-      title="Discard your changes?"
-      message="This lead ad has unsaved changes. Leaving now discards them."
-      confirm-label="Discard changes"
+      v-model="confirmLeave"
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
       danger
-      @confirm="discard"
+      @confirm="discardAndLeave"
     />
   </div>
 </template>

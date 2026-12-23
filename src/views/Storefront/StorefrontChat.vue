@@ -15,8 +15,10 @@ import type { Product } from '@/stores/useCommerce'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { vehicleLabel } from '@/storefront/fitment'
 import type { Vehicle } from '@/storefront/fitment'
+import { shopperOrderStatus } from '@/storefront/orderStatus'
 import { cheapestSelection, optionKind, variantFor } from '@/storefront/variants'
 import { cancelOpensOn, chargeAmount, dayLabel, failureText, shopperStatusLabel } from '@/subscriptions/contracts'
 import { onBrand } from '@/utils/brandContrast'
@@ -67,6 +69,7 @@ const chatbots = useChatbotStore()
 const cart = useStorefrontCartStore()
 const shopper = useStorefrontShopperStore()
 const subscriptions = useSubscriptionsStore()
+const tradeAccounts = useTradeAccountsStore()
 
 const cfg = computed(() => props.chatbot.config)
 const channelId = computed(() => storefront.channel.value.id)
@@ -96,9 +99,7 @@ function context(): AssistantContext {
       number: o.orderNumber,
       email: o.customer.email,
       date: o.date,
-      status: o.status,
-      fulfillment: o.fulfillmentStatus,
-      tracking: o.trackingNumber,
+      status: shopperOrderStatus(o, tradeAccounts.invoiceFor(channelId.value, o.id)),
       items: o.lineItems.map((line) => ({ name: line.product, qty: line.qty })),
       total: storefront.formatExact(parseDecimal(o.total, o.currency) ?? money(0, currency)),
     })),
@@ -658,7 +659,7 @@ watch(() => route.fullPath, track, { flush: 'post' })
           <dl v-else-if="message.reply?.kind === 'order'" class="sf-chat__card sf-chat__facts">
             <div><dt>Order</dt><dd>{{ message.reply.order.number }}</dd></div>
             <div><dt>Placed</dt><dd>{{ day(message.reply.order.date) }}</dd></div>
-            <div><dt>Status</dt><dd>{{ /shipped/i.test(message.reply.order.fulfillment) ? 'Shipped' : /cancel|refund/i.test(message.reply.order.status) ? message.reply.order.status : 'Being packed' }}</dd></div>
+            <div><dt>Status</dt><dd>{{ message.reply.order.status.label }}</dd></div>
             <div><dt>Total</dt><dd>{{ message.reply.order.total }}</dd></div>
           </dl>
 

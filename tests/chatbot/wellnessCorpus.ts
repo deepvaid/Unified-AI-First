@@ -8,14 +8,16 @@
 import { createHash } from 'node:crypto'
 import type { AssistantContext, AssistantOrder, AssistantState, AssistantSubscription, AssistantTurn } from '../../src/chatbot/storeAssistant.ts'
 import { VITAHEAL_CHATBOT, vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
+import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
 
 type Reply = (message: string, ctx: AssistantContext, state?: AssistantState) => AssistantTurn
 
 const LINNEA = 'linnea.berg@example.com'
 
+const PACKING = shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null })
 const order = (over: Partial<AssistantOrder> = {}): AssistantOrder => ({
-  id: 900007, number: '#20007', email: LINNEA, date: '2026-11-18', status: 'Processing', fulfillment: 'Not Ready',
-  tracking: null, items: [{ name: 'Vitaheal Electrolytes', qty: 1 }], total: '$58.77', ...over,
+  id: 900007, number: '#20007', email: LINNEA, date: '2026-11-18', status: PACKING,
+  items: [{ name: 'Vitaheal Electrolytes', qty: 1 }], total: '$58.77', ...over,
 })
 const subscription = (over: Partial<AssistantSubscription> = {}): AssistantSubscription => ({
   id: 'sub-1009', number: 'S-1009', email: LINNEA, product: 'Vitaheal Electrolytes', plan: '3-month supply',
@@ -24,7 +26,7 @@ const subscription = (over: Partial<AssistantSubscription> = {}): AssistantSubsc
 
 const base: AssistantContext = {
   email: null,
-  orders: [order(), order({ id: 900001, number: '#20001', date: '2026-11-17', fulfillment: 'Shipped', tracking: '1Z999', items: [{ name: 'Unwind', qty: 2 }] })],
+  orders: [order(), order({ id: 900001, number: '#20001', date: '2026-11-17', status: shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Shipped', paymentStatus: 'Paid', trackingNumber: '1Z999', courier: null }), items: [{ name: 'Unwind', qty: 2 }] })],
   subscriptions: [subscription(), subscription({ id: 'sub-2', number: 'S-2', status: 'Paused', product: 'Unwind' })],
   // With each supplement's label, as the chat widget hands it in, so the label answers (supplementAnswers.ts) are asked too.
   // Like the widget, without the refills hidden from the storefront.

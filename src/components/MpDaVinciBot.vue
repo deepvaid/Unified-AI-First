@@ -575,9 +575,7 @@ function openCampaignDraft(draftId: number) {
   if (!accountId) return
   onboarding.markHandoff()
   trackDaVinciOnboardingEvent('draft_opened', accountId, { draftId })
-  copilot.queueResume(
-    'Your draft is open. I filled the details we agreed on. You still control content, timing, and send. Nothing has been sent.',
-  )
+  copilot.queueResume(campaignOnboarding.openedText(draftId))
   copilot.setWidthMode('panel')
   copilot.open()
   void router.push({

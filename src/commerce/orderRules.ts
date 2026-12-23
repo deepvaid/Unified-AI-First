@@ -26,7 +26,8 @@ const yes: ActionState = { allowed: true, reason: '' }
 const no = (reason: string): ActionState => ({ allowed: false, reason })
 
 const cents = (amount: string | number): number => Math.round(Number(amount) * 100) || 0
-const hasLeft = (fulfillmentStatus: string): boolean => /^(shipped|delivered|fulfilled)$/i.test(fulfillmentStatus)
+/** Whether an order has left the warehouse, by the status it shows. */
+export const hasLeft = (fulfillmentStatus: string): boolean => /^(shipped|delivered|fulfilled)$/i.test(fulfillmentStatus)
 
 // ── Refunds ──────────────────────────────────────────────────────────────────
 

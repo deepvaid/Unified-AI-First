@@ -14,7 +14,7 @@ import type { SavedAddress } from '@/storefront/addressBook'
 import type { AddressBookOwner } from '@/storefront/sampleAddressBooks'
 import { addressProblems, regionRequired } from '@/storefront/addressRules'
 import { lineProduct, stockProblems } from '@/storefront/cart'
-import { checkoutDraftSlot } from '@/storefront/checkoutDraft'
+import { checkoutDraftSlot, offeredDraft } from '@/storefront/checkoutDraft'
 import type { CheckoutDraft } from '@/storefront/checkoutDraft'
 import { CHECKOUT_STEPS, deliveryMethods, deliveryNote, deliveryPriceText, nextStep, shownMethods, stepOfError, stepOfPart } from '@/storefront/checkoutSettings'
 import type { CheckoutStep, DeliveryMethod, DeliveryMethodId, DeliveryOption } from '@/storefront/checkoutSettings'
@@ -363,7 +363,7 @@ const bookOwner = computed<AddressBookOwner | null>(() => {
   const app = buyer.value
   if (app) {
     return {
-      email: app.applicant.email, kind: 'trade', name: `${app.applicant.firstName} ${app.applicant.lastName}`, company: app.company.name,
+      email: app.applicant.email, kind: 'trade', name: app.name, company: app.company.name,
       home: app.application?.shippingAddress ?? app.application?.address ?? app.company.address, ...(app.application?.billingAddress ? { billing: app.application.billingAddress } : {}),
     }
   }
@@ -437,11 +437,11 @@ const typed = (): CheckoutDraft => ({
   shipTo: shipToSaved.value,
   billTo: billToSaved.value,
 })
-const draft = preview.value ? null : kept.load()
+const lastDraft = preview.value ? null : kept.load()
+const draft = lastDraft && offeredDraft(lastDraft, { countries: profile.countries, country: address.country, methods: deliveryChoices.value.map((m) => m.id) })
 if (draft && draft.who === (signedInEmail.value ?? '')) {
   Object.assign(contact, draft.contact)
-  // A country the store no longer delivers to (another theme applied since) is not offered again.
-  Object.assign(address, draft.address, profile.countries.includes(draft.address.country) ? {} : { country: address.country })
+  Object.assign(address, draft.address)
   deliveryId.value = draft.delivery
   signature.value = draft.signature
   deliveryInstructions.value = draft.instructions
@@ -489,10 +489,11 @@ const errors = computed<Record<string, string>>(() => {
   else if (settings.value.customer.confirmEmail && !buyer.value && contact.confirm.trim().toLowerCase() !== contact.email.trim().toLowerCase()) {
     e.confirmEmail = 'Enter the same email address again.'
   }
-  if (!address.firstName.trim()) e.firstName = 'Enter a first name.'
-  if (!address.lastName.trim()) e.lastName = 'Enter a last name.'
-  if (!usesBook.value && settings.value.customer.company.visible && settings.value.customer.company.required && !address.company.trim()) {
-    e.company = 'Enter a company name.'
+  // An account with saved addresses has its own name, which may be one word: no field asks for it here.
+  if (!usesBook.value) {
+    if (!address.firstName.trim()) e.firstName = 'Enter a first name.'
+    if (!address.lastName.trim()) e.lastName = 'Enter a last name.'
+    if (settings.value.customer.company.visible && settings.value.customer.company.required && !address.company.trim()) e.company = 'Enter a company name.'
   }
   if (usesBook.value) {
     if (delivery.value === 'ship' && addressOpen.value) e.shipTo = 'Use the new address, or cancel it.'
@@ -571,7 +572,7 @@ const shipTo = computed(() => (delivery.value === 'pickup'
  * receives it, and their own billing address.
  */
 const customer = computed<CheckoutCustomer>(() => ({
-  name: `${address.firstName} ${address.lastName}`.trim(),
+  name: bookOwner.value?.name ?? `${address.firstName} ${address.lastName}`.trim(),
   email: contact.email.trim(),
   ...(contact.news ? { newsletter: true as const } : {}),
   ...(usesBook.value

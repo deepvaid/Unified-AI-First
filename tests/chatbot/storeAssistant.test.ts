@@ -4,6 +4,8 @@ import { assistantProfile } from '../../src/chatbot/assistantProfiles.ts'
 import { NEW_CONVERSATION, assistantProduct, assistantReply, productsFor } from '../../src/chatbot/storeAssistant.ts'
 import type { AssistantContext, AssistantOrder, AssistantProduct, AssistantState, AssistantSubscription } from '../../src/chatbot/storeAssistant.ts'
 import { VITAHEAL_CHATBOT, VITAHEAL_CONVERSATIONS, vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
+import { shopperOrderStatus } from '../../src/storefront/orderStatus.ts'
+import type { ShopperOrder } from '../../src/storefront/orderStatus.ts'
 
 // The assistant is tested against the demo store's real seed: its products and
 // the knowledge base its chatbot ships with.
@@ -17,9 +19,12 @@ const named = (ids: number[]) => ids.map((id) => products.find((p) => p.id === i
 const entries = VITAHEAL_CHATBOT.knowledgeSources!.flatMap((s) => (s.entries ?? []).map((e) => ({ ...e, source: s.name })))
 
 const LINNEA = 'linnea.berg@example.com'
+/** How the order stands, by the rule the account page uses. */
+const standing = (over: Partial<ShopperOrder> = {}) =>
+  ({ status: shopperOrderStatus({ status: 'Processing', fulfillmentStatus: 'Not Ready', paymentStatus: 'Paid', trackingNumber: null, courier: null, ...over }) })
 const order = (over: Partial<AssistantOrder> = {}): AssistantOrder => ({
-  id: 900007, number: '#20007', email: LINNEA, date: '2026-11-18', status: 'Processing', fulfillment: 'Not Ready',
-  tracking: null, items: [{ name: 'Vitaheal Electrolytes', qty: 1 }], total: '$58.77', ...over,
+  id: 900007, number: '#20007', email: LINNEA, date: '2026-11-18', ...standing(),
+  items: [{ name: 'Vitaheal Electrolytes', qty: 1 }], total: '$58.77', ...over,
 })
 const subscription = (over: Partial<AssistantSubscription> = {}): AssistantSubscription => ({
   id: 'sub-1009', number: 'S-1009', email: LINNEA, product: 'Vitaheal Electrolytes', plan: '3-month supply',
@@ -349,9 +354,12 @@ test('“Can I cancel it?” after an order was shown answers about that order',
     chat(['Where is order #20007?', LINNEA, message], ctx({ orders: [order(over)] })).replies.map((r) => r.text).join(' ')
   assert.match(said({}), /#20007 has not shipped yet, so it can still be cancelled\. I can’t cancel it in this chat/)
   assert.match(said({}, 'I ordered by mistake, can I still cancel?'), /#20007 has not shipped yet/)
-  assert.match(said({ fulfillment: 'Shipped' }), /#20007 has already shipped, so it can’t be cancelled/)
-  assert.match(said({ status: 'Cancelled' }), /#20007 is already cancelled/)
-  assert.match(said({ status: 'Refunded' }), /#20007 has already been refunded/)
+  assert.match(said(standing({ fulfillmentStatus: 'Shipped' })), /#20007 has already shipped, so it can’t be cancelled/)
+  assert.match(said(standing({ status: 'Cancelled' })), /#20007 is already cancelled/)
+  assert.match(said(standing({ status: 'Refunded' })), /#20007 has already been refunded/)
+  assert.match(said(standing({ paymentStatus: 'Refunded' })), /#20007 has already been refunded, so there is nothing to cancel/)
+  assert.match(said(standing({ status: 'Completed', fulfillmentStatus: 'Shipped' })), /#20007 has already been delivered, so it can’t be cancelled/)
+  assert.match(said(standing({ paymentStatus: 'Pending' })), /can still be cancelled/)
   // Still about it after a thank-you, and with a way to reach the store.
   const later = chat(['Where is order #20007?', LINNEA, 'Thanks', 'Can I cancel it?']).replies[0]!
   assert.ok(later.kind === 'text' && later.link && /#20007/.test(later.text))
@@ -372,11 +380,17 @@ test('a request for a person says when the store’s team is there', () => {
   assert.match(chat(['Can I talk to a human?'], ctx({ hours: 'Monday to Friday, 9:00 AM to 5:00 PM' })).replies[0]!.text, /We’re here Monday to Friday, 9:00 AM to 5:00 PM\./)
 })
 
-test('a shipped, a cancelled and a refunded order each say so', () => {
+test('the chat says where an order stands as the account page does', () => {
   const said = (over: Partial<AssistantOrder>) => chat(['where is my order'], ctx({ email: LINNEA, orders: [order(over)] })).replies[0]!.text
-  assert.match(said({ fulfillment: 'Shipped', tracking: '1Z999' }), /It has shipped, tracking number 1Z999\.$/)
-  assert.match(said({ status: 'Cancelled' }), /It was cancelled/)
-  assert.match(said({ status: 'Refunded' }), /It has been refunded\.$/)
+  assert.match(said(standing({ fulfillmentStatus: 'Shipped', trackingNumber: '1Z999' })), /It has shipped, tracking number 1Z999\.$/)
+  assert.match(said(standing({ status: 'Cancelled' })), /It was cancelled/)
+  assert.match(said(standing({ status: 'Refunded' })), /It has been refunded\.$/)
+  const notSent = said(standing({ paymentStatus: 'Refunded' }))
+  assert.match(notSent, /It has been refunded\.$/)
+  assert.doesNotMatch(notSent, /packing/)
+  assert.match(said(standing({ status: 'Completed', fulfillmentStatus: 'Shipped' })), /has been delivered\.$/)
+  assert.match(said(standing({ paymentStatus: 'Pending' })), /as soon as your payment arrives\.$/)
+  assert.match(said(standing({ paymentStatus: 'Failed' })), /We have not received your payment/)
   assert.match(said({ items: [{ name: 'Unwind', qty: 2 }] }), /2 × Unwind/)
 })
 

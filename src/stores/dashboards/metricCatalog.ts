@@ -1088,7 +1088,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
       id: 'retail_revenue',
       dataSource: 'retail',
       label: 'Revenue',
-      description: 'Gross POS revenue for the selected period.',
+      description: 'POS revenue for the selected period, after refunds.',
       defaultTitle: 'Revenue',
       defaultWidgetType: 'kpi',
       supportedWidgetTypes: ['kpi'],

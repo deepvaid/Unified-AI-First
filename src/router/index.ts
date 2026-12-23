@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
@@ -12,6 +12,7 @@ import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
 import { readStored, writeStored } from '@/utils/browserStorage'
 import { scrollBehavior } from './scroll'
+import { countPages } from './pageKey'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -23,6 +24,8 @@ declare module 'vue-router' {
     /** Builder/wizard chrome: real AppBar + rail-collapsed sidebar + rounded content frame. */
     builderShell?: boolean
     flush?: boolean
+    /** The page follows its address itself: it is kept when another record or account is opened on it (see pageKey.ts). */
+    samePage?: boolean
     railShell?: boolean
     storeEditor?: boolean
     merchandisingShell?: boolean
@@ -59,8 +62,8 @@ const routes: RouteRecordRaw[] = [
   // 1. Dashboard
   { path: '/accounts/:accountId/get-started', name: 'GetStarted', component: () => import('@/views/GetStarted.vue') },
   { path: '/accounts/:accountId/dashboards', name: 'DashboardsList', component: () => import('@/views/Dashboards/DashboardsList.vue') },
-  { path: '/accounts/:accountId/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardView.vue') },
-  { path: '/accounts/:accountId/dashboard/:dashboardId', name: 'DashboardDetail', component: () => import('@/views/DashboardView.vue') },
+  { path: '/accounts/:accountId/dashboard', name: 'Dashboard', component: () => import('@/views/DashboardView.vue'), meta: { samePage: true } },
+  { path: '/accounts/:accountId/dashboard/:dashboardId', name: 'DashboardDetail', component: () => import('@/views/DashboardView.vue'), meta: { samePage: true } },
   { path: '/accounts/:accountId/analytics/live_view', name: 'LiveView', component: () => import('@/views/Analytics/LiveView.vue') },
   
   // 2. Analytics (Reports)
@@ -458,7 +461,7 @@ const routes: RouteRecordRaw[] = [
     path: '/accounts/:accountId/da-vinci/copilot/:conversationId?',
     name: 'DaVinciCopilot',
     component: () => import('@/views/DaVinci/DaVinciCopilot.vue'),
-    meta: { flush: true },
+    meta: { flush: true, samePage: true },
   },
   {
     path: '/accounts/:accountId/da-vinci/experience',
@@ -599,20 +602,32 @@ router.beforeEach((to, from) => {
   return { path: to.path, query, hash: to.hash, replace: from === START_LOCATION }
 })
 
-router.beforeEach((to) => {
-  // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
+/**
+ * Keeps the active account in sync with the account in the address, so every
+ * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
+ * reflects the account you are actually looking at — not a stale switcher choice.
+ * The replica keeps the live account in its addresses; no sandbox account applies there.
+ */
+function followAccount(to: RouteLocationNormalized) {
+  if (to.meta.currentApp) return
+  const accounts = useAccountsStore()
+  const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
+  if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
+    accounts.switchTo(routeAccountId)
+  }
+}
+
+// Arriving from outside, no page can ask to stay: the sidebar is the address's own account from the first paint.
+router.beforeEach((to, from) => { if (from === START_LOCATION) followAccount(to) })
+
+// After every other guard: a page that asks about unsaved changes, and is told to stay, stays in its own account.
+router.beforeResolve((to) => {
   if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
   // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
   usePlgStore()
 
-  // Keep the active account in sync with the account in the URL, so every
-  // subscription gate (sidebar locks, chatbot capabilities, billing, settings)
-  // reflects the account you are actually looking at — not a stale switcher choice.
-  const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
-  if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
-    accounts.switchTo(routeAccountId)
-  }
+  followAccount(to)
 
   const denied = {
     name: 'CommerceCloudLanding',
@@ -622,6 +637,8 @@ router.beforeEach((to) => {
   // One rule, shared with whatever offers a page before going there (src/router/access.ts).
   return metaAccess(to.meta, accounts).open ? true : denied
 })
+
+countPages(router)
 
 // Fallback title from the route name; a level-1 MpPageHeader replaces it with its heading.
 // A replica screen's route name is its address (`cur:…`): its fallback is its menu title.

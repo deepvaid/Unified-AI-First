@@ -54,7 +54,7 @@ function load(id: string): void {
 }
 watch(channelId, load, { immediate: true })
 const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(computed(() => JSON.stringify(form.value) !== openedWith.value), { beforeUnload: true, sameRoute: true })
+  useDirtyLeaveGuard(computed(() => JSON.stringify(form.value) !== openedWith.value), { beforeUnload: true })
 
 const groupOptions = computed(() => [...new Set([...CUSTOMER_GROUPS, form.value.defaultGroup])])
 /** What shoppers see with the choice made. */

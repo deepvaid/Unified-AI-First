@@ -4,6 +4,7 @@ import { companiesOf, companyBuyers } from './companies.ts'
 import type { Company } from './companies.ts'
 import { termsLabels, validInvoice } from './invoices.ts'
 import type { Invoice, TradeTerms } from './invoices.ts'
+import { addressProblems, countryName } from '../storefront/addressRules.ts'
 
 export interface AddedUser {
   id: string
@@ -61,7 +62,8 @@ export function companiesOn(channelId: string, apps: readonly TradeApplication[]
   const derived = companiesOf(apps.filter(a => a.channelId === channelId))
   const saved = records.locations.filter(c => c.channelId === channelId)
   const byId = new Map(derived.map(c => [c.id, c]))
-  for (const location of saved) byId.set(location.id, location)
+  // The country was once typed on the form: "USA" is the one the checkout delivers to.
+  for (const location of saved) byId.set(location.id, { ...location, address: { ...location.address, country: countryName(location.address.country) } })
   const all = [...byId.values()]
   return all.filter(c => !c.parentId).flatMap(parent => [parent, ...all.filter(c => c.parentId === parent.id)])
 }
@@ -70,18 +72,20 @@ export function subCompany(parent: Company, id: string, name: string, address: T
   if (parent.parentId || id === parent.id || Object.keys(subCompanyProblems(name, address)).length) return
   return {
     id, parentId: parent.id, channelId: parent.channelId, name: name.trim(), legalName: name.trim(), tradingName: '',
-    type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(), address: { ...address },
+    type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(),
+    address: {
+      line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: countryName(address.country),
+    },
     customerGroup: parent.customerGroup, createdAt,
   }
 }
 
-/** What a sub-company still needs, by field; empty when it can be saved. */
-export function subCompanyProblems(name: string, address: TradeAddress): Partial<Record<'name' | 'line1' | 'city' | 'country', string>> {
+/** What a sub-company still needs, by field: a name, and an address the checkout would take. Empty when it can be saved. */
+export function subCompanyProblems(name: string, address: TradeAddress): Partial<Record<'name' | keyof TradeAddress, string>> {
   return {
     ...(name.trim() ? {} : { name: 'Enter a name.' }),
-    ...(address.line1.trim() ? {} : { line1: 'Enter a street address.' }),
-    ...(address.city.trim() ? {} : { city: 'Enter a city.' }),
-    ...(address.country.trim() ? {} : { country: 'Enter a country.' }),
+    ...addressProblems(address),
+    ...(address.country.trim() ? {} : { country: 'Choose a country.' }),
   }
 }
 

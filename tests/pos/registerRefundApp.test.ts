@@ -210,3 +210,19 @@ test('a resync ends, a deactivated register stays off, and an offline sale waits
     mock.timers.reset()
   }
 })
+
+test('a part refund comes off today\'s sales at its store, as it does on Retail home', async () => {
+  openBrowser()
+  const commerce = openTab()
+  const retail = useRetailStore()
+  const bondi = () => retail.locationList.find((l) => l.id === 'loc-bondi')!.todaysSales
+  retail.setActiveContext('pos-store', 'loc-bondi')
+  const sale = sellToHenry(commerce)
+  await nextTick()
+  const before = bondi()
+  assert.ok(Math.abs(retail.kpis.salesToday - before) < 0.01)
+  commerce.refundPosOrder(sale.id, { amount: 100 })
+  await nextTick()
+  assert.ok(Math.abs(before - bondi() - 100) < 0.01, `${before} to ${bondi()}`)
+  assert.ok(Math.abs(retail.kpis.salesToday - bondi()) < 0.01)
+})
