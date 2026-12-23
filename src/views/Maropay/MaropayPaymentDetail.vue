@@ -19,9 +19,11 @@ import MaropaySupportAlert from '@/components/maropay/MaropaySupportAlert.vue'
 import MaropayTimeline from '@/components/maropay/MaropayTimeline.vue'
 import { useToast } from '@/composables/useToast'
 import { useMaropayStore } from '@/stores/useMaropay'
+import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
+import { invoiceDate, invoiceStanding } from '@/b2b/invoices'
 import { markFor, methodCaption } from '@/maropay/methodMarks'
 import { formatMoney, isPositive, negate } from '@/maropay/money'
-import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, refundMessage } from '@/maropay/model'
+import { PAYMENT_STATUS_LABELS, PROVIDER_LABELS, localDateKey, refundMessage, takenBy } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import type { Refund } from '@/maropay/model'
 import { formatDay } from '@/maropay/readiness'
@@ -53,7 +55,9 @@ const storeName = computed(() => (payment.value ? maropay.channelName(payment.va
 const ours = computed(() => payment.value?.provider === 'maropay')
 /** Money that arrived outside the store, so it goes back outside it too. */
 const byHand = computed(() => !!payment.value && isManualKind(payment.value.provider))
-const providerName = computed(() => (payment.value ? PROVIDER_LABELS[payment.value.provider] : ''))
+const providerName = computed(() => (payment.value ? takenBy(payment.value) : ''))
+/** An order on account is paid by its invoice. */
+const invoice = computed(() => (payment.value?.orderId ? useTradeAccountsStore().invoiceFor(payment.value.channelId, payment.value.orderId) : undefined))
 const breakdown = computed(() => (payment.value ? maropay.breakdownFor(payment.value.id) : null))
 const dispute = computed(() => (payment.value?.disputeId ? maropay.disputeById(payment.value.disputeId) ?? null : null))
 
@@ -194,7 +198,10 @@ function setRefundOutcome(value: string | null): void {
       </template>
     </MpPageHeader>
 
-    <MpAlert v-if="payment.status === 'processing'" tone="info" live="polite" title="Payment processing">
+    <MpAlert v-if="payment.status === 'processing' && byHand" tone="info" live="polite" title="Awaiting payment">
+      The shopper pays outside the store. Record the payment from the order once the money arrives.
+    </MpAlert>
+    <MpAlert v-else-if="payment.status === 'processing'" tone="info" live="polite" title="Payment processing">
       {{ payment.methodLabel }} can take a few business days to confirm{{ payment.expectedResolutionAt ? ` — expected by ${formatDay(payment.expectedResolutionAt)}` : '' }}.
       The order stays Pending until the shopper’s bank confirms.
     </MpAlert>
@@ -244,6 +251,10 @@ function setRefundOutcome(value: string | null): void {
                 {{ ours ? 'Maropay' : payment.legacy ? `${providerName}, before Maropay` : providerName }}
                 <span v-if="!ours" class="maropay-payment__sub">{{ byHand ? 'Paid outside the store, so you send refunds yourself' : `Refunds go back through ${providerName}` }}; it isn’t part of your Maropay balance or payouts.</span>
               </dd>
+            </div>
+            <div v-if="invoice">
+              <dt>Invoice</dt>
+              <dd class="maropay-payment__stack">{{ invoice.number }}<span class="maropay-payment__sub">{{ invoice.receipt ? `Paid by ${invoice.receipt.method.toLowerCase()} on ${invoiceDate(invoice.receipt.date)}` : invoiceStanding(invoice, localDateKey(Date.now())) }}</span></dd>
             </div>
             <div><dt>Captured</dt><dd>{{ payment.capturedAt ? formatDay(payment.capturedAt) : 'Not captured' }}</dd></div>
             <div><dt>Capture</dt><dd>{{ payment.captureMode === 'manual' ? 'Manual' : 'Automatic' }}</dd></div>

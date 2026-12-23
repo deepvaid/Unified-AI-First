@@ -14,9 +14,10 @@ import { useStoreContentStore } from '@/stores/useStoreContent'
 import { lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontShopperStore } from '@/stores/useStorefrontShopper'
 import { lineProduct } from '@/storefront/cart'
-import { shopperOrderStatus } from '@/storefront/orderStatus'
+import { paidWithLine, shopperOrderStatus } from '@/storefront/orderStatus'
 import { lineDetailText, lineImage, lineProductQuery, orderOfShopper, orderParam, orderSums, placedOn, withQuery } from '@/storefront/shopperOrders'
-import { deliverySummary, renewsAsLine } from '@/subscriptions/plans'
+import { deliveryText } from '@/subscriptions/contracts'
+import { renewsAsLine } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontLineText from './StorefrontLineText.vue'
 import StorefrontOrderStatus from './StorefrontOrderStatus.vue'
@@ -215,8 +216,8 @@ async function signedIn(): Promise<void> {
                 <StorefrontAnchor v-if="productHref(line)" :href="productHref(line)!" class="sf-ord__line-name">{{ line.product }}</StorefrontAnchor>
                 <span v-else class="sf-ord__line-name">{{ line.product }}</span>
                 <StorefrontLineText v-if="detailOfLine(line)" :text="detailOfLine(line)" :unbroken="storefront.sellsParts.value" class="sf-ord__line-variant" :class="{ 'sf-ord__line-part': storefront.sellsParts.value }" />
-                <span v-if="line.plan" class="sf-muted">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
-                <span v-if="line.plan?.renewsAs" class="sf-muted">{{ renewsAsLine(line.plan.renewsAs, order.currency, formatMoney) }}</span>
+                <span v-if="line.plan" class="sf-muted">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-muted">{{ renewsAsLine(line.plan.renewsAs, order.currency, formatMoney, line.qty) }}</span>
                 <span class="sf-muted">Qty {{ line.qty }}<template v-if="line.qty > 1"> · {{ formatMoney(unitPrice(line)) }} each</template></span>
               </span>
               <span class="sf-ord__line-total">{{ formatMoney(totalOf(line)) }}</span>
@@ -237,7 +238,7 @@ async function signedIn(): Promise<void> {
               <div v-if="sums.refunded"><dt>Refunded</dt><dd>−{{ formatMoney(sums.refunded) }}</dd></div>
             </dl>
             <p v-if="invoice" class="sf-ord__paid-with sf-muted">{{ onAccount(invoice) }}</p>
-            <p v-else-if="order.paymentMethod && order.paymentMethod !== '—'" class="sf-ord__paid-with sf-muted">Paid with {{ order.paymentMethod }}</p>
+            <p v-else-if="paidWithLine(order)" class="sf-ord__paid-with sf-muted">{{ paidWithLine(order) }}</p>
           </section>
 
           <section class="sf-ord__panel" aria-labelledby="sf-ord-address">

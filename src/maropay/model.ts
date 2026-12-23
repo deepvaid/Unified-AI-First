@@ -25,6 +25,11 @@ export const PROVIDER_LABELS: Record<MaropayProvider, string> = {
   ...(Object.fromEntries(Object.entries(PROVIDER_SPECS).map(([kind, spec]) => [kind, spec.label])) as Record<Exclude<MaropayProvider, 'maropay'>, string>),
 }
 
+/** Who took a payment, by name. An order on account is carried by the bank deposit method, but no bank takes it: the store gave the credit. */
+export function takenBy(payment: Pick<Payment, 'provider' | 'methodId'>): string {
+  return payment.methodId === 'on_account' ? 'Company credit' : PROVIDER_LABELS[payment.provider]
+}
+
 /** Provider ids a first-phase save used; parseState maps them onto today's. */
 export const LEGACY_PROVIDER_IDS: Record<string, MaropayProvider> = { 'stripe-legacy': 'stripe', manual: 'bank_deposit' }
 
