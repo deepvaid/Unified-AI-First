@@ -49,6 +49,10 @@ test('a sub-company needs the address a checkout would take; one saved before wi
   const dana = buyersOn(companiesOn(channelId, apps, records), apps, records).find(b => b.id === 'dana')!
   assert.equal(dana.name, 'Dana')
   assert.deepEqual(dana.company.address, marion)
+  // "USA", typed when the country was free text, is a country the checkout delivers to.
+  assert.equal(subCompany(parent, 'marion', 'Northside Marion', { ...marion, country: 'USA' }, '', parent.createdAt), undefined)
+  records.locations[0]!.address = { ...saved.address, country: 'USA' }
+  assert.deepEqual(companiesOn(channelId, apps, records).find(c => c.id === 'marion')!.address, saved.address)
 })
 
 test('one invoice per order, due through month end, one payment releases credit', () => {

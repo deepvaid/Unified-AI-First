@@ -16,7 +16,7 @@
 
 import { fromDecimal, money, toDecimal } from '../maropay/money.ts'
 import type { Money } from '../maropay/money.ts'
-import { addressProblems } from '../storefront/addressRules.ts'
+import { addressProblems, countryName } from '../storefront/addressRules.ts'
 import { MAX_QTY } from '../storefront/cart.ts'
 import { lowestPrice, totalStock } from '../storefront/catalog.ts'
 import type { CatalogProduct, StockVariant } from '../storefront/catalog.ts'
@@ -550,7 +550,7 @@ export function setQty(contract: SubscriptionContract, qty: number, today: strin
 export function setAddress(contract: SubscriptionContract, address: ContractAddress, today: string, actor: ContractActor): SubscriptionContract {
   if (contract.status !== 'Active') return contract
   const clean: ContractAddress = {
-    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
+    line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: countryName(address.country),
   }
   if (!clean.country || Object.keys(addressProblems(clean)).length) return contract
   if (JSON.stringify(clean) === JSON.stringify(contract.customer.address ?? null)) return contract

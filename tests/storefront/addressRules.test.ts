@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { subCompanyProblems } from '../../src/b2b/accounts.ts'
 import { applicationErrors } from '../../src/b2b/applications.ts'
 import { addressErrors } from '../../src/storefront/addressBook.ts'
-import { addressProblems, regionRequired } from '../../src/storefront/addressRules.ts'
+import { addressProblems, countryName, regionRequired } from '../../src/storefront/addressRules.ts'
 import { stepOfError } from '../../src/storefront/checkoutSettings.ts'
 
 const austin = { line1: '1 A St', city: 'Austin', region: 'TX', postalCode: '78701', country: 'United States' }
@@ -21,6 +21,14 @@ test('a US address needs its state, and a ZIP code of 5 or 5+4 digits', () => {
   assert.ok(regionRequired('United States') && !regionRequired('Canada'))
   // A country typed with a space after it is the same country.
   assert.deepEqual(Object.keys(addressProblems({ ...austin, region: '', postalCode: 'abc', country: 'United States ' })), ['region', 'postalCode'])
+})
+
+test('the United States is the same country however it was typed', () => {
+  for (const country of ['USA', 'us', 'U.S.', 'U.S.A.', 'united states', 'United States of America ']) {
+    assert.equal(countryName(country), 'United States', country)
+    assert.deepEqual(Object.keys(addressProblems({ ...austin, region: '', postalCode: 'abc', country })), ['region', 'postalCode'], country)
+  }
+  assert.deepEqual(['Austria', ' Canada ', ''].map(countryName), ['Austria', 'Canada', ''])
 })
 
 test('any other country keeps what it needed: a street, a city and a postcode in its own form', () => {

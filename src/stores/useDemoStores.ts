@@ -26,6 +26,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { localDateKey } from '@/maropay/model'
 import { DEFAULT_SELF_SERVICE } from '@/subscriptions/settings'
+import { checkoutProfile } from '@/storefront/checkoutProfile'
 import { canApplyTheme, demoStoreFor, homeBlueprintOf } from '@/storefront/demoStores'
 import type { DemoStoreBlueprint, DemoStoreId, StoreSnapshot } from '@/storefront/demoStores'
 import {
@@ -68,6 +69,11 @@ export const useDemoStores = defineStore('demoStores', () => {
     const channel = channelOf(channelId)
     const id = blueprintOf(channelId)?.id
     return channel && id ? snapshotFor(channel, id, today()) : undefined
+  }
+
+  /** The countries the store's checkout delivers to: its theme's, else its currency's. */
+  function countriesOf(channelId: string): string[] {
+    return (snapshotOf(channelId)?.checkout ?? checkoutProfile(channelOf(channelId)?.webStore?.currency)).countries
   }
 
   /** Whether a theme from the library can be applied to the store (and the store restored). */
@@ -405,5 +411,5 @@ export const useDemoStores = defineStore('demoStores', () => {
     })
   }
 
-  return { blueprintOf, snapshotOf, canApply, attach, apply, restore, isCreated, create, remove, applyPreview, restoreFacts, restorePreview }
+  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, remove, applyPreview, restoreFacts, restorePreview }
 })

@@ -4,7 +4,7 @@ import { companiesOf, companyBuyers } from './companies.ts'
 import type { Company } from './companies.ts'
 import { termsLabels, validInvoice } from './invoices.ts'
 import type { Invoice, TradeTerms } from './invoices.ts'
-import { addressProblems } from '../storefront/addressRules.ts'
+import { addressProblems, countryName } from '../storefront/addressRules.ts'
 
 export interface AddedUser {
   id: string
@@ -62,7 +62,8 @@ export function companiesOn(channelId: string, apps: readonly TradeApplication[]
   const derived = companiesOf(apps.filter(a => a.channelId === channelId))
   const saved = records.locations.filter(c => c.channelId === channelId)
   const byId = new Map(derived.map(c => [c.id, c]))
-  for (const location of saved) byId.set(location.id, location)
+  // The country was once typed on the form: "USA" is the one the checkout delivers to.
+  for (const location of saved) byId.set(location.id, { ...location, address: { ...location.address, country: countryName(location.address.country) } })
   const all = [...byId.values()]
   return all.filter(c => !c.parentId).flatMap(parent => [parent, ...all.filter(c => c.parentId === parent.id)])
 }
@@ -73,7 +74,7 @@ export function subCompany(parent: Company, id: string, name: string, address: T
     id, parentId: parent.id, channelId: parent.channelId, name: name.trim(), legalName: name.trim(), tradingName: '',
     type: 'company', industry: parent.industry, website: '', taxId: taxId.trim(),
     address: {
-      line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: address.country.trim(),
+      line1: address.line1.trim(), city: address.city.trim(), region: address.region.trim(), postalCode: address.postalCode.trim(), country: countryName(address.country),
     },
     customerGroup: parent.customerGroup, createdAt,
   }
@@ -84,7 +85,7 @@ export function subCompanyProblems(name: string, address: TradeAddress): Partial
   return {
     ...(name.trim() ? {} : { name: 'Enter a name.' }),
     ...addressProblems(address),
-    ...(address.country.trim() ? {} : { country: 'Enter a country.' }),
+    ...(address.country.trim() ? {} : { country: 'Choose a country.' }),
   }
 }
 
