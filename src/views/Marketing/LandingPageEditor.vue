@@ -337,6 +337,7 @@ function saveAndClose() {
     :dirty="dirty"
     persistence-mode="autosave"
     :left-width="264"
+    wide-only
   >
     <template #title>
       <!-- The name is an editable field, so the page heading is screen-reader only (W-18). -->
@@ -357,7 +358,7 @@ function saveAndClose() {
         :class="{ 'lpe-url-chip--error': !canPublish }"
         @click="settingsOpen = true"
       >{{ pageUrl || 'Set a URL' }}</v-chip>
-      <MpStatusChip :status="page.publishStatus === 'published' ? 'Published' : 'Draft'" type="general" size="sm" />
+      <MpStatusChip :status="page.publishStatus === 'published' ? 'Published' : 'Draft'" type="general" size="sm" class="lpe-status" />
     </template>
 
     <template #toolbar-center>
@@ -597,10 +598,6 @@ function saveAndClose() {
 }
 .lpe-name {
   max-width: 220px;
-  /* A real floor: its flex basis is the ~20px an empty plain input measures, so beside the two chips
-     the row "fit" at 375 and the name collapsed instead of the chips wrapping. */
-  min-width: calc(var(--mp-space-80) * 2);
-  flex-shrink: 0;
   font-weight: 700;
 }
 .lpe-url-chip {
@@ -730,8 +727,19 @@ function saveAndClose() {
   .lpe-left { width: 220px; }
   .lpe-right { width: 280px; }
 }
+/* The one-line header has no room for the chips beside the name: Page settings has the address,
+   and the Publish / Unpublish button says which it is. */
+@media (min-width: 769px) and (max-width: 1200px) {
+  .lpe-url-chip,
+  .lpe-status { display: none; }
+}
 @media (max-width: 768px) {
-  .lpe-left,
-  .lpe-right { display: none; }
+  /* Where the shell's header wraps, a real floor: the name's flex basis is the ~20px an empty plain
+     input measures, so beside the two chips the row "fit" at 375 and the name collapsed instead of
+     the chips wrapping. */
+  .lpe-name {
+    min-width: min(calc(var(--mp-space-80) * 2), 100%);
+    flex-shrink: 0;
+  }
 }
 </style>

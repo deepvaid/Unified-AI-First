@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -51,6 +51,7 @@ import {
   withoutChip,
   type FilterChipKey,
 } from '@/service/ticketFilters'
+import { filtersFromQuery, filtersToQuery, listKey, queryText } from '@/service/listQuery'
 import { mp_layout_inboxListMinWidth, mp_layout_inboxListWidth } from '@/design-tokens/generated/tokens'
 import { useToast } from '@/composables/useToast'
 
@@ -62,50 +63,14 @@ const toast = useToast()
 const { mdAndUp } = useDisplay()
 const accountId = computed(() => route.params.accountId as string)
 const links = useServiceLinks()
-const CURRENT_AGENT = 'Deepak Vaidya'
 const plural = (n: number, word = 'ticket') => `${n} ${word}${n === 1 ? '' : 's'}`
 
 // ── List context ⇄ URL ────────────────────────────────────────────────────────
 // Inbox, view, filters, search and sort live in the query string next to
 // ?selected, so opening a ticket as a full page and coming back (or reloading,
 // or sharing the link) lands on the same list instead of a reset All Tickets.
-function queryText(value: unknown): string {
-  return typeof value === 'string' ? value : ''
-}
-function queryList(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String)
-  return typeof value === 'string' && value ? value.split(',') : []
-}
-const pick = <T extends string>(values: string[], allowed: readonly T[]): T[] =>
-  values.filter((v): v is T => (allowed as readonly string[]).includes(v))
-
-function filtersFromQuery(q: LocationQuery): TicketFilters {
-  const read = queryText(q.read)
-  const within = queryText(q.within)
-  return {
-    status: pick(queryList(q.status), TICKET_STATUSES),
-    priority: pick(queryList(q.priority), TICKET_PRIORITIES),
-    channel: pick(queryList(q.channel), TICKET_CHANNELS),
-    type: queryList(q.type),
-    group: queryList(q.group),
-    agent: queryText(q.agent),
-    contact: queryText(q.contact),
-    tags: queryList(q.tags),
-    createdWithin: within === 'today' || within === '7d' || within === '30d' ? within : '',
-    createdFrom: queryText(q.from),
-    createdTo: queryText(q.to),
-    readStatus: read === 'Read' || read === 'Unread' ? read : '',
-  }
-}
-
-function filtersToQuery(f: TicketFilters): Record<string, string> {
-  const query: Record<string, string> = {}
-  const lists = { status: f.status, priority: f.priority, channel: f.channel, type: f.type, group: f.group, tags: f.tags }
-  for (const [key, values] of Object.entries(lists)) if (values.length) query[key] = values.join(',')
-  const texts = { agent: f.agent, contact: f.contact, within: f.createdWithin, from: f.createdFrom, to: f.createdTo, read: f.readStatus }
-  for (const [key, value] of Object.entries(texts)) if (value) query[key] = value
-  return query
-}
+// It works both ways: an address that changes from outside (the Tickets menu
+// link, a link to a view) changes the list.
 
 // ── Inbox & view (TicketViewSwitcher) ────────────────────────────────────────
 // `currentInbox` is 'all', an Inbox.id, or one of the folders 'spam' / 'trash'.
@@ -115,12 +80,8 @@ const viewsIn = (inbox: string) => [
   ...store.customViews.filter(v => v.inboxId === inbox).map(v => v.name),
 ] as string[]
 
-const inboxFromQuery = queryText(route.query.inbox)
-const currentInbox = ref<string>(
-  ['spam', 'trash', ...settings.inboxes.map(i => i.id)].includes(inboxFromQuery) ? inboxFromQuery : 'all',
-)
-const viewFromQuery = queryText(route.query.view)
-const currentView = ref(viewsIn(currentInbox.value).includes(viewFromQuery) ? viewFromQuery : 'All Tickets')
+const currentInbox = ref('all')
+const currentView = ref('All Tickets')
 
 const inFolder = computed(() => currentInbox.value === 'spam' || currentInbox.value === 'trash')
 
@@ -148,7 +109,7 @@ function onEditViewFilters(inbox: string, name: string) {
 }
 
 // ── Search + sort (list-local, not part of a saved view) ─────────────────────
-const search = ref(queryText(route.query.q))
+const search = ref('')
 
 const SORT_OPTIONS = [
   { key: 'updated', label: 'Last updated' },
@@ -157,8 +118,7 @@ const SORT_OPTIONS = [
   { key: 'priority', label: 'Priority (high first)' },
 ] as const
 type SortKey = (typeof SORT_OPTIONS)[number]['key']
-const sortFromQuery = SORT_OPTIONS.find(o => o.key === route.query.sort)?.key
-const sortKey = ref<SortKey>(sortFromQuery ?? 'updated')
+const sortKey = ref<SortKey>('updated')
 const PRIORITY_RANK: Record<TicketPriority, number> = { High: 0, Medium: 1, Low: 2 }
 
 // ── Filters drawer ────────────────────────────────────────────────────────────
@@ -166,12 +126,24 @@ const PRIORITY_RANK: Record<TicketPriority, number> = { High: 0, Medium: 1, Low:
 // the drawer — the same field never lives in both places.
 const filtersOpen = ref(false)
 const workingFilters = reactive<TicketFilters>(emptyTicketFilters())
-const appliedFilters = ref<TicketFilters>(filtersFromQuery(route.query))
+const appliedFilters = ref<TicketFilters>(emptyTicketFilters())
 const copyFilters = (f: TicketFilters): TicketFilters => JSON.parse(JSON.stringify(f))
 
-// A link that names a saved view but carries no filters opens the view as saved.
-const viewOnLoad = store.customViews.find(v => v.name === currentView.value && v.inboxId === currentInbox.value)
-if (viewOnLoad && !Object.keys(filtersToQuery(appliedFilters.value)).length) appliedFilters.value = copyFilters(viewOnLoad.filters)
+/** Shows the list the address asks for. */
+function openFromQuery() {
+  const q = route.query
+  const inbox = queryText(q.inbox)
+  currentInbox.value = ['spam', 'trash', ...settings.inboxes.map(i => i.id)].includes(inbox) ? inbox : 'all'
+  const view = queryText(q.view)
+  currentView.value = viewsIn(currentInbox.value).includes(view) ? view : 'All Tickets'
+  const filters = filtersFromQuery(q, { types: settings.typeNames, tags: settings.tagNames })
+  // A link that names a saved view but carries no filters opens the view as saved.
+  const saved = store.customViews.find(v => v.name === currentView.value && v.inboxId === currentInbox.value)
+  appliedFilters.value = saved && !Object.keys(filtersToQuery(filters)).length ? copyFilters(saved.filters) : filters
+  search.value = queryText(q.q)
+  sortKey.value = SORT_OPTIONS.find(o => o.key === q.sort)?.key ?? 'updated'
+}
+openFromQuery()
 
 // "Created" is one choice in the drawer: a rolling window, or a custom range
 // that reveals the two date fields.
@@ -214,17 +186,29 @@ const agentOptions = computed(() => [UNASSIGNED, ...settings.agentNames])
 // Switching inbox or view closes the open ticket unless the new list has it, so
 // the pane never shows a ticket the list beside it doesn't. Filters and search
 // keep it open: narrowing the list shouldn't take away what the agent is reading.
-watch([currentInbox, currentView, appliedFilters, search, sortKey], ([inbox, view], [oldInbox, oldView]) => {
+function listQuery(): LocationQueryRaw {
   const query: LocationQueryRaw = filtersToQuery(appliedFilters.value)
   if (currentInbox.value !== 'all') query.inbox = currentInbox.value
   if (currentView.value !== 'All Tickets') query.view = currentView.value
   if (search.value.trim()) query.q = search.value.trim()
   if (sortKey.value !== 'updated') query.sort = sortKey.value
+  return query
+}
+watch([currentInbox, currentView, appliedFilters, search, sortKey], ([inbox, view], [oldInbox, oldView]) => {
+  const query = listQuery()
   const switched = inbox !== oldInbox || view !== oldView
   const leftList = switched && !listTickets.value.some(t => t.id === selectedId.value)
   if (route.query.selected && !leftList) query.selected = route.query.selected
   void router.replace({ query })
 }, { deep: true })
+
+// The address changed and not by the line above: follow it. (While the page is
+// being left, the address is already another page's.)
+const pagePath = () => route.matched[route.matched.length - 1]?.path
+const ownPath = pagePath()
+watch(() => (pagePath() === ownPath ? listKey(route.query) : null), key => {
+  if (key !== null && key !== listKey(listQuery())) openFromQuery()
+})
 
 function applyFilters() {
   appliedFilters.value = copyFilters(workingFilters)
@@ -311,7 +295,7 @@ const baseTickets = computed<Ticket[]>(() => {
       : store.visibleTickets.filter(t => inInbox(t, currentInbox.value))
   const view = currentView.value
   return folder.filter(t =>
-    (!isBuiltInView(view) || matchesBuiltInView(t, view, CURRENT_AGENT)) && matchesSearch(t, search.value))
+    (!isBuiltInView(view) || matchesBuiltInView(t, view, settings.currentAgent.name)) && matchesSearch(t, search.value))
 })
 const searchedTickets = computed<Ticket[]>(() =>
   baseTickets.value.filter(t => matchesFilters(t, appliedFilters.value, { status: false })))
@@ -383,11 +367,18 @@ function clearSelection() {
   router.replace({ query: { ...route.query, selected: undefined } })
 }
 
+/** Tickets ticked for a bulk action; always some of the listed ones. */
+const checked = ref<number[]>([])
+
 // When the open ticket leaves the list (spam, trash, not spam, restore) the next
 // one opens instead of a blank pane. The order is a snapshot that a watcher
 // refreshes after the move has been handled, so it still knows what came next.
 let listOrder: number[] = []
-watch(() => listTickets.value.map(t => t.id), ids => { listOrder = ids }, { immediate: true })
+watch(() => listTickets.value.map(t => t.id), ids => {
+  listOrder = ids
+  // A bulk action runs on what is ticked, so nothing stays ticked out of sight.
+  if (checked.value.some(id => !ids.includes(id))) checked.value = checked.value.filter(id => ids.includes(id))
+}, { immediate: true })
 
 function nextAfter(id: number, leaving: number[]): number {
   const i = listOrder.indexOf(id)
@@ -434,7 +425,6 @@ watch(listWidth, width => {
 const stacked = computed(() => (mdAndUp.value ? null : selectedTicket.value ? 'end' : 'start'))
 
 // ── Bulk selection ────────────────────────────────────────────────────────────
-const checked = ref<number[]>([])
 function toggleChecked(id: number, value: boolean) {
   checked.value = value ? [...checked.value, id] : checked.value.filter(x => x !== id)
 }
@@ -443,17 +433,22 @@ const assignDialog = ref(false)
 const assignAgent = ref('')
 function confirmAssign() {
   if (!assignAgent.value) return
-  store.assignMany(checked.value, assignAgent.value)
-  toast.success(`${plural(checked.value.length)} assigned to ${assignAgent.value}`)
+  const nobody = assignAgent.value === UNASSIGNED
+  const n = plural(checked.value.length)
+  store.assignMany(checked.value, nobody ? '' : assignAgent.value)
+  toast.success(nobody ? `${n} unassigned` : `${n} assigned to ${assignAgent.value}`)
   assignDialog.value = false
   assignAgent.value = ''
   checked.value = []
 }
 
 function closeSelected() {
-  store.closeMany(checked.value)
-  toast.success(`${plural(checked.value.length)} closed`)
+  const before = checked.value.map(id => ({ id, status: store.find(id)?.status }))
+  store.closeMany(before.map(t => t.id))
   checked.value = []
+  toast.success(`${plural(before.length)} closed`, {
+    action: { label: 'Undo', onClick: () => before.forEach(({ id, status }) => store.updateTicket(id, { status })) },
+  })
 }
 
 function unreadSelected() {
@@ -532,7 +527,7 @@ function newContact() {
                   <TicketViewSwitcher
                     :inbox="currentInbox"
                     :view="currentView"
-                    :current-agent="CURRENT_AGENT"
+                    :current-agent="settings.currentAgent.name"
                     @select="selectView"
                     @renamed="onViewRenamed"
                     @deleted="onViewDeleted"
@@ -570,11 +565,12 @@ function newContact() {
                 <!-- Toolbar search, not a form field: placeholder + aria-label, details
                      suppressed so the header block never shifts. -->
                 <v-text-field
-                  v-model="search"
+                  :model-value="search"
                   placeholder="Search tickets"
                   aria-label="Search tickets"
                   prepend-inner-icon="search"
                   clearable
+                  @update:model-value="value => { search = value ?? '' }"
                   hide-details
                 ></v-text-field>
 
@@ -840,7 +836,7 @@ function newContact() {
       size="sm"
     >
       <MpFormGrid>
-        <v-select v-model="assignAgent" :items="settings.agentNames" label="Select agent *"></v-select>
+        <v-select v-model="assignAgent" :items="agentOptions" label="Select agent *"></v-select>
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="assignDialog = false">Cancel</v-btn>

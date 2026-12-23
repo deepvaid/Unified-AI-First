@@ -23,7 +23,8 @@ const meta = {
 exception to the "no new wrapper components" rule). It renders the queue produced by the
 \`useToast()\` composable: call \`toast.success()\` / \`toast.error()\` / \`toast.warning()\` /
 \`toast.info()\` (or \`toast.show()\` with an explicit \`type\`) from anywhere, and the toast appears bottom-right,
-stacking upward as more arrive. \`MpToastStack\` itself is mounted once, in \`App.vue\` — components
+stacking upward as more arrive. While a drawer is open, or on a wizard, the stack sits above that footer's
+buttons. \`MpToastStack\` itself is mounted once, in \`App.vue\` — components
 never render it directly.
 
 **Use when:** confirming an action succeeded, reporting an error, or surfacing a passive
