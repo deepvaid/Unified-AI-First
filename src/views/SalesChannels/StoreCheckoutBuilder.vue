@@ -15,8 +15,9 @@ import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useMaropayStore } from '@/stores/useMaropay'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
-import { DELIVERY_OPTIONS, inOrder, moved, switched } from '@/storefront/checkoutSettings'
+import { DELIVERY_OPTIONS, inOrder, moved, noMethodShows, switched } from '@/storefront/checkoutSettings'
 import type { CheckoutLayout, CheckoutSettings, DeliveryOption } from '@/storefront/checkoutSettings'
+import { keepArrowFocus } from '@/utils/arrowFocus'
 import { BUILDER_PREVIEW } from '@/views/Storefront/storefrontCheckoutSettings'
 
 // A web store's checkout builder (Store › Payments › Checkout builder), the prototype of
@@ -160,6 +161,24 @@ function select(id: string | null): void {
   if (parent && !expanded.value.has(parent.id)) toggleExpanded(parent.id)
 }
 
+// The settings are a long way from the layers for a keyboard: opening a layer goes to its
+// settings, and closing them comes back to it. A layer picked on the preview leaves it be.
+const inspector = ref<InstanceType<typeof CheckoutBuilderInspector> | null>(null)
+async function openLayer(id: string): Promise<void> {
+  select(id)
+  await nextTick()
+  inspector.value?.focusHeading()
+}
+async function closeLayer(): Promise<void> {
+  const id = selectedId.value
+  select(null)
+  await nextTick()
+  if (id) focusLayer(id)
+}
+function focusLayer(id: string): void {
+  document.querySelector<HTMLElement>(`[data-layer="${CSS.escape(id)}"]`)?.focus()
+}
+
 function setShown(id: string, on: boolean): void {
   edit((d) => {
     if (id === 'header') d.header.visible = on
@@ -242,14 +261,23 @@ onBeforeUnmount(() => window.removeEventListener('message', onFrameMessage))
 // ── Publish ──────────────────────────────────────────────────────────
 const publishDialog = ref(false)
 const discardDialog = ref(false)
+const publishWarnings = computed(() => (noMethodShows(paymentMethods.value, draft.value.payment)
+  ? ['Every payment method is switched off, so shoppers can’t pay by filling in the checkout.']
+  : undefined))
+/** Publish and Discard switch themselves off, so the keyboard goes on from the layers. */
+function focusLayers(): void {
+  void nextTick(() => focusLayer(selectedId.value ?? layers.value[0]!.id))
+}
 function publish(): void {
   checkoutSettings.publish(channelId.value)
   publishDialog.value = false
+  focusLayers()
   toast.success(`Shoppers now get the new checkout on ${channel.value?.name ?? 'the store'}.`, { title: 'Checkout published' })
 }
 function discard(): void {
   checkoutSettings.discard(channelId.value)
   discardDialog.value = false
+  focusLayers()
   toast.success('The checkout is back to what shoppers have.')
 }
 </script>
@@ -354,7 +382,7 @@ function discard(): void {
                 @click="toggleExpanded(layer.id)"
               />
               <span v-else class="cb-row__spacer" aria-hidden="true"></span>
-              <button type="button" class="cb-row__main" :aria-current="selectedId === layer.id ? 'true' : undefined" @click="select(layer.id)">
+              <button type="button" class="cb-row__main" :data-layer="layer.id" :aria-current="selectedId === layer.id ? 'true' : undefined" @click="openLayer(layer.id)">
                 <v-icon size="16" aria-hidden="true">{{ layer.icon }}</v-icon>
                 <span class="text-truncate">{{ layer.label }}</span>
                 <span v-if="layer.stepsOnly && !threeSteps" class="cb-row__tag">3 steps</span>
@@ -380,14 +408,14 @@ function discard(): void {
                     'cb-row--hidden': child.shown === false || (child.stepsOnly && !threeSteps),
                   }"
                 >
-                  <button type="button" class="cb-row__main" :aria-current="selectedId === child.id ? 'true' : undefined" @click="select(child.id)">
+                  <button type="button" class="cb-row__main" :data-layer="child.id" :aria-current="selectedId === child.id ? 'true' : undefined" @click="openLayer(child.id)">
                     <v-icon size="16" aria-hidden="true">{{ child.icon }}</v-icon>
                     <span class="text-truncate">{{ child.label }}</span>
                     <span v-if="child.stepsOnly && !threeSteps" class="cb-row__tag">3 steps</span>
                   </button>
                   <template v-if="layer.ordered">
-                    <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${child.label} up`" @click="move(layer, child, -1)" />
-                    <v-btn icon="chevron-down" variant="text" size="small" density="comfortable" :disabled="i === layer.children.length - 1" :aria-label="`Move ${child.label} down`" @click="move(layer, child, 1)" />
+                    <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${child.label} up`" @click="move(layer, child, -1); keepArrowFocus($event)" />
+                    <v-btn icon="chevron-down" variant="text" size="small" density="comfortable" :disabled="i === layer.children.length - 1" :aria-label="`Move ${child.label} down`" @click="move(layer, child, 1); keepArrowFocus($event)" />
                   </template>
                   <v-btn
                     v-if="child.shown !== undefined"
@@ -421,6 +449,7 @@ function discard(): void {
 
     <template v-if="selected" #right>
       <CheckoutBuilderInspector
+        ref="inspector"
         :channel-id="channelId"
         :part="selected.id"
         :label="selected.label"
@@ -429,8 +458,8 @@ function discard(): void {
         :payments-to="maropayRoute"
         :three-steps="threeSteps"
         :priced-delivery="pricedDelivery"
-        @close="select(null)"
-        @select="select"
+        @close="closeLayer"
+        @select="openLayer"
         @preview-account="previewAs = 'account'"
       />
     </template>
@@ -440,6 +469,7 @@ function discard(): void {
     v-model="publishDialog"
     title="Publish the checkout?"
     :message="`Shoppers on ${channel?.name ?? 'the store'} get these changes straight away.`"
+    :consequences="publishWarnings"
     confirm-label="Publish"
     @confirm="publish"
   />

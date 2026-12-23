@@ -7,6 +7,17 @@ import type { SalesChannel } from '../stores/useSalesChannels.ts'
 import type { StorageLike } from './demoStorage.ts'
 import { isDemoStoreId } from './demoStores/index.ts'
 
+/** The address a store is given when its merchant types none. */
+export const givenDomain = (channelId: string): string => `${channelId}.maropost.store`
+
+const HOST_NAME = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i
+
+/** What is wrong with a domain typed for a new store; null when it can be one, or is left empty for the given address. */
+export function domainProblem(typed: string): string | null {
+  const domain = typed.trim()
+  return !domain || HOST_NAME.test(domain) ? null : 'Enter a domain like shop.example.com, without https:// or spaces.'
+}
+
 export const CREATED_STORES_KEY = 'mp.store-builder.created-stores.v1'
 /**
  * Slots 2-9 belong to the demo stores (src/storefront/demoStores/: 2-4 today, the

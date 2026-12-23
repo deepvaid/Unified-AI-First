@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from './useSalesChannels'
+import { keepPerChannel } from './demoKeep'
 import { canApplyTheme } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 
@@ -9,6 +10,8 @@ import type { InstallChannel } from '@/storefront/demoStores/install'
 // menus are FLAT ordered lists of {title, link} rows — no nesting. Link targets are
 // either a fixed storefront page, a picked resource (collection/product/page), or a
 // pasted custom URL. Menus carry an Active/Inactive status (create defaults Inactive).
+// The menus of a store that can take a theme are kept in the browser, and its shop's header
+// and footer follow them (useStorefront).
 
 export type MenuLinkType =
   | 'homepage'
@@ -158,7 +161,8 @@ export function resolveItemUrl(item: MenuItem): string {
   if (fixed) return fixed
   if (item.linkType === 'url') return item.target
   const resource = LINK_RESOURCES[item.linkType]?.find((r) => r.id === item.target)
-  return resource?.url ?? ''
+  // A store with its own catalogue picks from its own pages and products, by their address in the shop.
+  return resource?.url ?? (item.target.startsWith('/') ? item.target : '')
 }
 
 const FALLBACK_LINK_TYPE: MenuLinkTypeDef = { value: 'homepage', label: 'Homepage', icon: 'home', requiresResource: false }
@@ -173,7 +177,8 @@ export function itemLinkLabel(item: MenuItem): string {
   if (item.linkType === 'url') return item.target || 'Custom URL'
   if (!def.requiresResource) return def.label
   const resource = LINK_RESOURCES[item.linkType]?.find((r) => r.id === item.target)
-  return resource ? `${def.label} · ${resource.label}` : def.label
+  if (resource) return `${def.label} · ${resource.label}`
+  return item.target ? `${def.label} · ${item.target}` : def.label
 }
 
 export function itemIsComplete(item: MenuItem): boolean {
@@ -247,17 +252,34 @@ function seedMenus(): StoreMenu[] {
   ]
 }
 
+/** Saved menus are only read back when they still look like menus. */
+function isMenuList(value: unknown): value is StoreMenu[] {
+  return Array.isArray(value) && value.every((m: Partial<StoreMenu> | null) =>
+    !!m && typeof m.id === 'string' && typeof m.channelId === 'string' && typeof m.name === 'string' && typeof m.handle === 'string'
+    && (m.status === 'Active' || m.status === 'Inactive') && typeof m.updatedAt === 'string'
+    && Array.isArray(m.items) && m.items.every((item: Partial<MenuItem> | null) =>
+      !!item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.linkType === 'string' && typeof item.target === 'string'))
+}
+
 export const useStoreNavigationStore = defineStore('storeNavigation', () => {
   const menus = ref<StoreMenu[]>(seedMenus())
+  const setStoreMenus = (channelId: string, next: StoreMenu[]): void => {
+    menus.value = replaceStoreRows(menus.value, (menu) => menu.channelId === channelId, next)
+  }
+  const kept = keepPerChannel('menus', 1, isMenuList, {
+    read: menusForChannel,
+    take: (channelId, saved) => setStoreMenus(channelId, saved ?? demoSnapshotOf(demoChannelRecord(channelId))?.menus ?? []),
+  })
 
   /** The stores whose menus are seeded (attachStore): each only once. */
   const attached = new Set<string>()
 
-  /** Puts a store's menus in place as the theme it runs now has them. They are not kept in the browser. */
+  /** Seeds a store's menus as the theme it runs now has them, then keeps them: what this browser saved is read, never cleared. */
   function attachStore(channel: InstallChannel): void {
     if (attached.has(channel.id)) return
     attached.add(channel.id)
-    menus.value = replaceStoreRows(menus.value, (menu) => menu.channelId === channel.id, demoSnapshotOf(channel)?.menus ?? [])
+    setStoreMenus(channel.id, demoSnapshotOf(channel)?.menus ?? [])
+    kept.attach(channel.id)
   }
   // The demo stores' menus (src/storefront/demoStores/), after the others.
   for (const channel of SEEDED_DEMO_CHANNELS) attachStore(channel)
@@ -299,12 +321,16 @@ export const useStoreNavigationStore = defineStore('storeNavigation', () => {
     const channel = demoChannelRecord(channelId)
     if (!canApplyTheme(channel)) return
     attached.add(channelId)
-    menus.value = replaceStoreRows(menus.value, (menu) => menu.channelId === channelId, demoSnapshotOf(channel)?.menus ?? [])
+    kept.clear(channelId)
+    setStoreMenus(channelId, demoSnapshotOf(channel)?.menus ?? [])
+    kept.attach(channelId)
+    kept.adopt(channelId)
   }
 
   /**
    * Brings a store that can take a theme in as the app starts (a store made from a
-   * theme; src/stores/useDemoStores.ts): it gets the menus of the theme it runs.
+   * theme; src/stores/useDemoStores.ts): it gets the menus of the theme it runs, or
+   * the ones this browser saved for it.
    * Does nothing a second time, or for a store that cannot take a theme.
    */
   function attachDemo(channelId: string): void {
