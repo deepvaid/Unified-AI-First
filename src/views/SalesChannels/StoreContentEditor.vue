@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import {
   CONTENT_TEMPLATES,
@@ -156,12 +156,14 @@ function backToList() {
 
 const pendingTarget = ref<string | null>(null)
 
-onBeforeRouteLeave((to) => {
+function guard(to: RouteLocationNormalized) {
   if (!isDirty.value || leaveConfirmed) return true
   pendingTarget.value = to.fullPath
   discardDialog.value = true
   return false
-})
+}
+onBeforeRouteLeave(guard)
+onBeforeRouteUpdate(guard)
 
 function confirmDiscard() {
   leaveConfirmed = true

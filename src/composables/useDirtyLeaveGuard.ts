@@ -1,10 +1,11 @@
 import { ref, type Ref, type ComputedRef } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { onMounted, onUnmounted } from 'vue'
+import { opensAnotherRecord } from '@/router/pageKey'
 
 /**
  * Shared unsaved-changes leave guard for full-page builders.
- * Blocks vue-router navigation while dirty; optionally warns on tab close.
+ * Blocks vue-router navigation while dirty, also to another record or account on the same page; optionally warns on tab close.
  */
 export function useDirtyLeaveGuard(
   isDirty: Ref<boolean> | ComputedRef<boolean>,
@@ -14,8 +15,6 @@ export function useDirtyLeaveGuard(
     confirmLabel?: string
     /** Also register window beforeunload when dirty (code editors, etc.). */
     beforeUnload?: boolean
-    /** Also ask when the same page opens another record (a store's rail switching store). */
-    sameRoute?: boolean
   },
 ) {
   const confirmLeave = ref(false)
@@ -35,7 +34,9 @@ export function useDirtyLeaveGuard(
     return false
   }
   onBeforeRouteLeave(guard)
-  if (options?.sameRoute) onBeforeRouteUpdate(guard)
+  onBeforeRouteUpdate((to, from) => !opensAnotherRecord(to, from) || guard(to))
+  // Once: a page that stays on screen (it only changed its own address) asks again the next time.
+  onUnmounted(router.afterEach(() => { allowLeave.value = false }))
 
   if (options?.beforeUnload) {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -56,8 +57,7 @@ export function useDirtyLeaveGuard(
     confirmLeave.value = false
     const target = pendingTo.value
     pendingTo.value = null
-    // The page may stay on screen (`sameRoute`), so the next change is asked about again.
-    if (target) router.push(target).finally(() => { allowLeave.value = false })
+    if (target) router.push(target)
   }
 
   return {

@@ -6,6 +6,7 @@ import { isMarketplaceChannel } from '@/stores/useMarketplaces'
 import StoreEditorSidebar from '@/components/saleschannels/StoreEditorSidebar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MarketplaceChannelDetail from '@/views/SalesChannels/MarketplaceChannelDetail.vue'
+import { pageKey } from '@/router/pageKey'
 
 // Store editor shell (UAT parity A06b): keeps the global sidebar and adds a
 // per-store section rail — the redesigned answer to legacy's full sidebar swap.
@@ -54,13 +55,13 @@ watch([marketplaceChannel, () => route.name], ([marketplace, name]) => {
     <StoreEditorSidebar :channel="channel" />
     <!-- A div, not <main>: v-main is already the page's main landmark. -->
     <div class="store-shell__content">
-      <router-view />
+      <router-view :key="pageKey" />
     </div>
   </div>
 
   <MarketplaceChannelDetail v-else-if="marketplaceChannel" :key="marketplaceChannel.id" :channel="marketplaceChannel" />
 
-  <router-view v-else />
+  <router-view v-else :key="pageKey" />
 </template>
 
 <style scoped lang="scss">

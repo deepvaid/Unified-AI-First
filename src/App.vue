@@ -31,6 +31,7 @@ import { isCatalogScenario } from '@/composables/catalogCopilotConfig'
 import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
 import { readStored } from '@/utils/browserStorage'
 import { focusTrail, returnFocus } from '@/utils/returnFocus'
+import { pageKey } from '@/router/pageKey'
 
 // Apply stored accent and theme to Vuetify on initial mount
 const { accent, mode, setAccent, setMode } = useAppTheme()
@@ -228,6 +229,8 @@ watch(copilotVisible, async (open) => {
   if (wasInside && copilotAvailable.value) returnFocus(copilotOpener)
   copilotOpener = []
 })
+// A new page for each record. A layout stays: the page inside it has the key.
+const viewKey = computed(() => (route.matched.length > 1 ? undefined : pageKey.value))
 // Rounded content frame — resolvedFrame already folds in the shell's default.
 const showFrame = computed(() => resolvedFrame.value && !isFullPage.value && !isFlush.value)
 // On mobile, sidebar is a temporary overlay (not permanent)
@@ -271,13 +274,13 @@ const copilotDrawerWidth = computed(() => {
       <PlgTrialBanner v-if="!isFullPage" />
       <div v-if="showFrame" class="mp-content-frame">
         <v-container fluid class="mp-main-shell">
-          <router-view />
+          <router-view :key="viewKey" />
         </v-container>
       </div>
       <v-container v-else-if="!isFullPage && !isFlush" fluid class="mp-main-shell">
-        <router-view />
+        <router-view :key="viewKey" />
       </v-container>
-      <router-view v-else />
+      <router-view v-else :key="viewKey" />
     </v-main>
 
     <!-- Da Vinci Copilot Drawer — also on fullPage routes (journey/campaign

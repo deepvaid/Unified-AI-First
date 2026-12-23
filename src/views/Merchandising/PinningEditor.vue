@@ -49,9 +49,12 @@ const dirty = computed(() => JSON.stringify({ c: collectionId.value, p: pinnedId
 const existing = computed(() => (isNew.value ? store.pinningRuleList.find((r) => r.collectionId === collectionId.value) : undefined))
 const canSave = computed(() => dirty.value && !!collectionId.value && !existing.value)
 
+// Its link goes to the pins that are there. A new form with nothing pinned yet need not ask on the way.
+const nothingToLose = computed(() => existing.value && !pinnedIds.value.length)
+
 // Sidebar links and the header Back used to drop unsaved pinning edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(dirty, { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
+  useDirtyLeaveGuard(computed(() => dirty.value && !nothingToLose.value), { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
 
 const collectionOptions = computed(() => store.collectionChoices([collectionId.value]))
 const collectionName = computed(() => (collectionId.value ? store.collectionName(collectionId.value) : 'New pinning rule'))
