@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'lists-count-what-they-show',
+    date: '2026-12-23',
+    title: 'A list’s record count follows your search',
+    body: 'About 30 lists kept showing the full count while you searched. A link to a product, collection, price list, feed template or segment that no longer exists now says so, instead of dropping you on the list.',
+    area: 'Platform',
+    to: { name: 'Coupons' },
+  },
+  {
+    id: 'campaigns-move-on-to-sent',
+    date: '2026-12-23',
+    title: 'Campaigns you send or schedule become Sent by themselves',
+    body: 'One you send reads Sent a few minutes later, with “No results yet” until there are figures. The samples now hold regular sends in November and December, so the 30-day comparisons look like a normal business.',
+    area: 'Platform',
+    to: { name: 'Campaigns' },
+  },
+  {
+    id: 'publishing-says-what-cannot-be-bought',
+    date: '2026-12-23',
+    title: 'Publishing products tells you which ones shoppers can’t buy yet',
+    body: 'It names those with no price, no stock or no variants. A product’s URL follows its handle, and an order’s address can’t be saved with parts missing.',
+    area: 'Commerce',
+    to: { name: 'Products' },
+  },
+  {
     id: 'segments-as-described',
     date: '2026-12-23',
     title: 'Da Vinci and Build with AI build the segment you describe',
