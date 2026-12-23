@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useDisplay } from 'vuetify'
 import { useRoute } from 'vue-router'
 import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useChatbotStore } from '@/stores/useChatbot'
@@ -8,7 +9,9 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpSplitPane from '@/components/MpSplitPane.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { mp_layout_inboxListMinWidth, mp_layout_previewPanelWidth } from '@/design-tokens/generated/tokens'
 
 const route = useRoute()
 const links = useChatbotLinks()
@@ -38,9 +41,30 @@ watch(rows, list => {
   if (!list.some(c => c.id === selectedId.value)) selectedId.value = list[0]?.id ?? null
 }, { immediate: true })
 
+// Side by side with room for both; below that the list, then the conversation picked from it, as in the Service inbox.
+const LIST_WIDTH = parseFloat(mp_layout_previewPanelWidth)
+const listWidth = ref(LIST_WIDTH)
+const { mdAndUp } = useDisplay()
+const reading = ref(false)
+const stacked = computed(() => (mdAndUp.value ? null : reading.value && selected.value ? 'end' : 'start'))
+const backButton = ref<{ $el: HTMLElement } | null>(null)
+const list = ref<HTMLElement | null>(null)
+/** The pane that was left is gone, so the keyboard goes on in the one shown now. */
+async function open(id: string) {
+  selectedId.value = id
+  reading.value = true
+  await nextTick()
+  backButton.value?.$el.focus()
+}
+async function backToList() {
+  reading.value = false
+  await nextTick()
+  list.value?.querySelector<HTMLElement>('[aria-current="true"]')?.focus()
+}
+
 const subtitle = computed(() => {
   if (!chatbot.value) return undefined
-  const total = chatbot.value.conversations.toLocaleString()
+  const total = cb.conversationCount(chatbotId.value).toLocaleString()
   return conversations.value.length
     ? `${chatbot.value.store} · the ${conversations.value.length} most recent of ${total}`
     : chatbot.value.store
@@ -49,7 +73,10 @@ const subtitle = computed(() => {
 
 <template>
   <div class="h-100 d-flex flex-column gap-5">
-    <MpPageHeader title="Conversations" :subtitle="subtitle" :back-to="listRoute" />
+    <!-- A conversation opened from the list takes the page; its own back button returns to the list. -->
+    <div v-show="stacked !== 'end'">
+      <MpPageHeader title="Conversations" :subtitle="subtitle" :back-to="listRoute" />
+    </div>
 
     <v-card v-if="!chatbot" flat border rounded="lg" class="flex-grow-1 d-flex flex-column justify-center">
       <MpEmptyState
@@ -70,75 +97,90 @@ const subtitle = computed(() => {
     </v-card>
 
     <v-card v-else flat border rounded="lg" class="cv flex-grow-1 d-flex flex-column overflow-hidden">
-      <MpDataTableToolbar
-        v-model:search="search"
-        title="Recent conversations"
-        search-placeholder="Search by visitor, topic or message..."
-        :total-count="rows.length"
-      />
+      <div v-show="stacked !== 'end'">
+        <MpDataTableToolbar
+          v-model:search="search"
+          title="Recent conversations"
+          search-placeholder="Search by visitor, topic or message..."
+          :total-count="rows.length"
+        />
+      </div>
 
-      <div class="cv__body">
-        <div class="cv__list" role="list" aria-label="Conversations">
-          <div v-for="c in rows" :key="c.id" role="listitem">
-            <MpListRow
-              variant="divided"
-              clickable
-              class="cv__row"
-              :class="{ 'cv__row--on': c.id === selectedId }"
-              :aria-current="c.id === selectedId ? 'true' : undefined"
-              :title="c.visitor"
-              :subtitle="c.messages[0]?.text"
-              :meta="c.startedAt"
-              @click="selectedId = c.id"
+      <MpSplitPane
+        v-model:size="listWidth"
+        :default-size="LIST_WIDTH"
+        :min="parseFloat(mp_layout_inboxListMinWidth)"
+        ariaLabel="Resize conversation list"
+        controls="cv-list"
+        :stacked="stacked"
+        class="cv__body"
+      >
+        <template #start>
+          <div id="cv-list" ref="list" class="cv__list" role="list" aria-label="Conversations">
+            <div v-for="c in rows" :key="c.id" role="listitem">
+              <MpListRow
+                variant="divided"
+                clickable
+                class="cv__row"
+                :class="{ 'cv__row--on': c.id === selectedId }"
+                :aria-current="c.id === selectedId ? 'true' : undefined"
+                :title="c.visitor"
+                :subtitle="c.messages[0]?.text"
+                :meta="c.startedAt"
+                @click="open(c.id)"
+              />
+            </div>
+            <MpEmptyState
+              v-if="!rows.length"
+              icon="search-x"
+              :title="`No conversations match “${search.trim()}”`"
+              description="Try a different search term, or clear it to see every conversation."
+              action-label="Clear search"
+              @action="search = ''"
             />
           </div>
-          <MpEmptyState
-            v-if="!rows.length"
-            icon="search-x"
-            :title="`No conversations match “${search.trim()}”`"
-            description="Try a different search term, or clear it to see every conversation."
-            action-label="Clear search"
-            @action="search = ''"
-          />
-        </div>
+        </template>
 
-        <section v-if="selected" class="cv__thread" :aria-label="`Conversation with ${selected.visitor}`">
-          <header class="cv__thread-head">
-            <div class="min-width-0">
-              <h2 class="text-subtitle-1 font-weight-medium text-truncate">{{ selected.visitor }}</h2>
-              <div class="text-body-2 text-medium-emphasis">{{ selected.topic }} · {{ selected.startedAt }}</div>
+        <template #end>
+          <section v-if="selected" class="cv__thread" :aria-label="`Conversation with ${selected.visitor}`">
+            <header class="cv__thread-head">
+              <v-btn v-if="stacked" ref="backButton" icon="arrow-left" variant="text" size="small" class="flex-shrink-0" aria-label="Back to conversations" @click="backToList" />
+              <div class="min-width-0 flex-grow-1">
+                <h2 class="text-subtitle-1 font-weight-medium text-truncate">{{ selected.visitor }}</h2>
+                <div class="text-body-2 text-medium-emphasis">{{ selected.topic }} · {{ selected.startedAt }}</div>
+              </div>
+              <MpStatusChip :status="selected.resolved ? 'Resolved' : 'Open'" type="ticket" size="sm" class="flex-shrink-0" />
+            </header>
+            <div class="cv__messages">
+              <MpChatBubble
+                v-for="(m, i) in selected.messages"
+                :key="i"
+                :side="m.from === 'bot' ? 'end' : 'start'"
+                :tone="m.from === 'bot' ? 'accent' : 'neutral'"
+                :author="m.from === 'bot' ? 'Chatbot' : selected.visitor"
+                :time="m.time"
+              >{{ m.text }}</MpChatBubble>
             </div>
-            <MpStatusChip :status="selected.resolved ? 'Resolved' : 'Open'" type="ticket" size="sm" class="flex-shrink-0" />
-          </header>
-          <div class="cv__messages">
-            <MpChatBubble
-              v-for="(m, i) in selected.messages"
-              :key="i"
-              :side="m.from === 'bot' ? 'end' : 'start'"
-              :tone="m.from === 'bot' ? 'accent' : 'neutral'"
-              :author="m.from === 'bot' ? 'Chatbot' : selected.visitor"
-              :time="m.time"
-            >{{ m.text }}</MpChatBubble>
-          </div>
-        </section>
-      </div>
+          </section>
+        </template>
+      </MpSplitPane>
     </v-card>
   </div>
 </template>
 
 <style scoped>
+.cv {
+  /* Room to read a transcript under the toolbar; a shorter window scrolls the page. */
+  min-height: calc(var(--mp-component-state-minHeightProminent) * 2);
+}
 .cv__body {
-  flex: 1 1 auto;
-  /* Room to read a transcript even when the list is short. */
-  min-height: calc(var(--mp-component-state-minHeightProminent) * 1.5);
-  display: flex;
+  flex: 1 1 0;
   border-top: 1px solid var(--border-subtle);
 }
 .cv__list {
-  flex: 0 0 var(--mp-layout-previewPanelWidth);
-  min-width: 0;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
-  border-right: 1px solid var(--border-subtle);
 }
 .cv__row {
   width: 100%;
@@ -172,18 +214,5 @@ const subtitle = computed(() => {
   flex-direction: column;
   gap: var(--mp-component-card-gap);
   padding: var(--mp-component-card-padding);
-}
-
-/* Narrow: the list sits above the open conversation and the page scrolls as one. */
-@media (max-width: 960px) {
-  .cv__body { flex-direction: column; min-height: 0; }
-  .cv__list {
-    flex: 0 0 auto;
-    overflow: visible;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .cv__thread { flex: 0 0 auto; }
-  .cv__messages { overflow: visible; }
 }
 </style>

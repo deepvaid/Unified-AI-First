@@ -860,9 +860,13 @@ const recentActivity = computed(() => [
 // Leaflet controls & popup styling to match the UI
 :deep(.leaflet-control-attribution) {
   font-size: 10px;
-  opacity: 0.7;
-  background: rgba(var(--v-theme-surface), 0.8) !important;
-  color: rgb(var(--v-theme-on-surface));
+  background: rgb(var(--v-theme-surface)) !important;
+  color: var(--on-surface-muted);
+}
+
+// Leaflet's own link blue does not read on the dark surface.
+:deep(.leaflet-control-attribution a) {
+  color: var(--accent-default);
 }
 
 :deep(.leaflet-control-zoom) {

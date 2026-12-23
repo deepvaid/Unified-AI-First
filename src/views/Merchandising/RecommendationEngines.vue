@@ -174,6 +174,7 @@ function onToggle(engine: RecommendationEngine) {
         <template #item.status="{ item }">
           <div class="d-flex align-center gap-2">
             <v-switch
+              class="flex-shrink-0"
               :model-value="item.status === 'active'"
               color="success"
               density="compact"

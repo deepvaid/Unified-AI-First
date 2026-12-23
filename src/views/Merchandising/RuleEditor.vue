@@ -20,6 +20,7 @@ import {
   type MerchCondition,
   type MerchConditionAction,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const links = useMerchLinks()
@@ -52,7 +53,7 @@ const canSave = computed(() => dirty.value && draft.value.name.trim().length > 0
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
   useDirtyLeaveGuard(dirty, { title: 'Discard this rule?', message: 'Your rule changes are not saved. Leaving now discards them.' })
 
-const collectionOptions = computed(() => store.collectionList.map((c) => ({ title: c.name, value: c.id })))
+const collectionOptions = computed(() => store.collectionChoices(draft.value.collectionIds))
 
 /* ── Popularity weight (Findify stops: 0 / 0.5x / 1x / 50x / 100x) ── */
 const WEIGHT_STOPS = [0, 0.5, 1, 50, 100]
@@ -213,6 +214,8 @@ function performDelete() {
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="merchandising rules" />
 
     <div class="rule-layout d-flex gap-4 align-start">
       <!-- Editor column -->

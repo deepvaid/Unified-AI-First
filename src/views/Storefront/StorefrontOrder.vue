@@ -126,7 +126,7 @@ function addressLines(address: OrderAddress): string[] {
 // ── Need help? ──────────────────────────────────────────────────────
 const contactHref = computed(() => (content.entryByHandle(channelId.value, 'page', 'contact') ? '/page/contact' : null))
 /** The store's chat is on its pages (the same rule as StorefrontLayout). */
-const hasChat = computed(() => storefront.demo.value && chatbots.getByChannel(channelId.value)?.status === 'Active')
+const hasChat = computed(() => storefront.demo.value && !!chatbots.onStorefront(channelId.value))
 
 /** The sections drawing separates its breadcrumbs with "/", as its listing and product pages do. */
 const crumbSeparator = computed(() => (storefront.sectionsDrawing.value ? '/' : '›'))

@@ -13,6 +13,10 @@ export interface Payment {
   amount: number
   /** Cash: what was handed over, when that was more. */
   tendered?: number
+  /** Card surcharge taken on top of `amount`. */
+  surcharge?: number
+  /** Tip taken on top of `amount`, on a finished sale (tillCharges.ts). */
+  tip?: number
 }
 
 const cents = (n: number) => Math.round(n * 100)
@@ -63,8 +67,8 @@ export function takePayment(total: number, payments: readonly Payment[], type: P
 }
 
 /** Cash to hand back at the end of the sale. */
-export function changeOf(payments: readonly { amount: number; tendered?: number }[]): number {
-  return dollars(payments.reduce((sum, p) => sum + (p.tendered ? cents(changeDue(p.tendered, p.amount)) : 0), 0))
+export function changeOf(payments: readonly { amount: number; tendered?: number; tip?: number }[]): number {
+  return dollars(payments.reduce((sum, p) => sum + (p.tendered ? cents(changeDue(p.tendered, p.amount + (p.tip ?? 0))) : 0), 0))
 }
 
 /**

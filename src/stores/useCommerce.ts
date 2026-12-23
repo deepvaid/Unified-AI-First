@@ -10,15 +10,18 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { useContactsStore } from '@/stores/useContacts'
+import { useRbacStore } from '@/stores/useRbac'
 import { browserStorage, keepInBrowser, keepPerChannel } from '@/stores/demoKeep'
 import { FULFILLMENT_STATUSES, canFulfill, canSend, defaultParcel, deliver, isProgressMap, orderView, pack, pickCarrier, ship, shipNow, shipsFrom, shownFulfillment, startProgress } from '@/commerce/fulfillment'
 import type { FulfillmentEvent, FulfillmentProgress, FulfillmentStatus, Parcel, ShownFulfillment } from '@/commerce/fulfillment'
-import { afterRefund, cancelState, fulfillState, refundState } from '@/commerce/orderRules'
+import { afterRefund, amountRefunded, cancelState, fulfillState, leftToRefund, refundState } from '@/commerce/orderRules'
 import type { ActionState } from '@/commerce/orderRules'
 import { isOrderEditsMap, withEdit, withEntries } from '@/commerce/orderEdits'
 import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
-import { applyChange, changeOf, isRegisterBooks, nextReceipt, orderTotal, refundGoes, taxIn } from '@/commerce/registerSales'
+import { applyChange, changeOf, isRegisterBooks, nextReceipt, refundGoes, taxIn } from '@/commerce/registerSales'
 import type { RegisterBook, RegisterBooks, RegisterTotals } from '@/commerce/registerSales'
+import { pointsBack, unitsLeft } from '@/commerce/registerRefunds'
 import { locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
@@ -477,6 +480,8 @@ export interface OrderLineItem {
   status: string
   coupon: string | null
   discountPct: number
+  /** Units brought back to a store. */
+  returned?: number
   /** The subscription plan the line was bought on; `price` is then the price of one delivery. */
   plan?: LinePlan
   /** The product bought, for a store's own product (a SKU can repeat across stores). */
@@ -525,6 +530,8 @@ export interface OrderTender {
   amount: number
   /** Cash: what was handed over, when that was more. */
   tendered?: number
+  /** What it paid on top as a tip. */
+  tip?: number
 }
 
 /** Present only on orders taken at a register. */
@@ -608,6 +615,8 @@ export interface OrderPaymentSummary {
 
 /** An order placed through Maropay checkout. Maropay keeps the snapshot and rebuilds it after reloads. */
 export interface CheckoutOrderInput {
+  /** The shopper is placing it now, so it takes its units from stock. Absent: it is rebuilt after a reload. */
+  placing?: true
   id: number
   orderNumber: string
   date: string
@@ -848,9 +857,11 @@ function buildPosOrders(): Order[] {
     const gross = Math.round(subtotalNum * (1 + STORE_TAX) * 100) / 100
     const totalNum = t.status === 'voided' ? 0 : t.status === 'refunded' ? -gross : gross
     const map = STATUS_MAP[t.status]
-    // A partial refund is for the last thing in the basket.
+    // A partial refund is for the last thing in the basket. Where there is nothing else in it: for one
+    // unit of several, or half the price of the only one, which the customer kept.
     const back = t.lines[t.lines.length - 1]!
-    const refunded = Math.min(gross, Math.round(back.price * back.qty * (1 - (t.discountPct ?? 0) / 100) * (1 + STORE_TAX) * 100) / 100).toFixed(2)
+    const cameBack = t.lines.length > 1 ? back.qty : back.qty > 1 ? 1 : 0
+    const refunded = Math.min(gross, Math.round(back.price * (cameBack || 0.5) * (1 - (t.discountPct ?? 0) / 100) * (1 + STORE_TAX) * 100) / 100).toFixed(2)
     const at = new Date(now)
     at.setDate(at.getDate() - t.daysAgo)
     if (t.minute === undefined) at.setMinutes(at.getMinutes() - (i * 7 + 25))
@@ -906,6 +917,7 @@ function buildPosOrders(): Order[] {
         status: t.status === 'voided' ? 'Cancelled' : 'Shipped',
         coupon: null,
         discountPct: t.discountPct ?? 0,
+        ...(t.status === 'partial_refund' && l === back && cameBack ? { returned: cameBack } : {}),
       })),
       notes: null,
       tags: [],
@@ -1110,6 +1122,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (!channel) return
     keptProducts.clear(channelId)
     setChannelProducts(channelId, seededProducts(channel))
+    // The stock is as seeded too, so cancelling an order from before puts nothing on top of it.
+    webOrderStock.forget((_, soldOn) => soldOn === channelId)
     keptProducts.attach(channelId)
     keptProducts.adopt(channelId)
     attached.add(channelId)
@@ -1291,7 +1305,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     { id: 'imp-4', fileName: 'supplier-feed-0512.csv',    rowsChanged: 0,   reason: 'Supplier feed',    user: 'System',           at: '2026-05-12T02:00:00Z', status: 'failed' },
   ]
 
-  const stock = stockLedger(products, priceLists)
+  const { webOrders: webOrderStock, ...stock } = stockLedger(products, priceLists)
   const inventoryImports = computed<InventoryImport[]>(() => [
     ...stock.stocktakes.value.flatMap(t => (t.imports ?? []).map((file, i) => ({
       ...file, id: t.id + '-' + i, reason: 'Count sheet · ' + t.id, status: 'completed' as const,
@@ -1510,6 +1524,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const rungAt = new Date()
     const date = localDateKey(rungAt)
     const store = storeFacts(payload.locationId)
+    const money = (amount: number): string => formatMoneyParts(amount, store.currency).formatted
     const totals: RegisterTotals = payload.totals
       ?? { subtotal: payload.total, discounts: [], discountTotal: 0, taxMode: 'inclusive', taxes: [], total: payload.total, rounding: 0 }
     const tenders = payload.tenders ?? [{ type: payload.tender, amount: payload.total }]
@@ -1520,8 +1535,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       customer: { name, email: payload.customer?.email || '—', avatar: initials },
       city: '—',
       itemCount: payload.itemCount,
-      // The goods, with every discount off and the tax out.
-      subtotal: (totals.total - taxIn(totals)).toFixed(2),
+      // The goods, with every discount off, any surcharge on and the tax out.
+      subtotal: (totals.total + (totals.surcharge ?? 0) - taxIn(totals)).toFixed(2),
       shipping: '0.00',
       total: payload.total.toFixed(2),
       status: 'Completed',
@@ -1555,7 +1570,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfilledFromLocation: store.name,
       timeline: [
         { id: 1, kind: 'event', text: `Sold in store — ${[store.name, payload.registerName].filter(Boolean).join(', ')}`, date },
-        ...tenders.map((tender, i): OrderTimelineEvent => ({ id: i + 2, kind: 'event', text: `Payment of ${formatMoneyParts(tender.amount, store.currency).formatted} taken (${TENDER_LABELS[tender.type]})`, date })),
+        ...tenders.map((tender, i): OrderTimelineEvent => ({ id: i + 2, kind: 'event', text: `Payment of ${money(tender.amount + (tender.tip ?? 0))} taken (${TENDER_LABELS[tender.type]})${tender.tip ? `, ${money(tender.tip)} of it a tip` : ''}`, date })),
       ],
       channelType: 'offline_store',
       channelId: 'pos-store',
@@ -1589,22 +1604,49 @@ export const useCommerceStore = defineStore('commerce', () => {
     return order
   }
 
-  function refundPosOrder(id: number): void {
+  /**
+   * Gives back part or all of a register sale, at the till or from its order page, so both leave it the
+   * same: the money, the member's points, and the items that came back (`units` of each line, put into
+   * stock at `restockAt`). Without an amount, all that is left. Any rest can be refunded later.
+   */
+  function refundPosOrder(id: number, refund: { amount?: number; units?: readonly number[]; restockAt?: string; staffId?: string; reason?: string; fromOrder?: boolean } = {}): { ok: true } | { ok: false; message: string } {
     const order = getOrderById(id)
-    if (!order?.pos || order.status !== 'Completed' || order.paymentStatus !== 'Paid') return
-    const money = (amount: number): string => formatMoneyParts(amount, order.currency).formatted
-    const back = refundGoes(order, orderTotal(order), money)
-    order.status = 'Refunded'
-    order.paymentStatus = 'Refunded'
-    order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
-    logOrderEvent(order, `Refund of ${money(orderTotal(order))} issued at the register${back ? `: ${back}` : ''}`)
+    if (!order?.pos) return { ok: false, message: 'This sale is no longer here.' }
+    const amount = refund.amount ?? leftToRefund(order)
+    const next = afterRefund(order, amount)
+    if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this sale.' }
+    const money = (part: number): string => formatMoneyParts(part, order.currency).formatted
+    const back = refundGoes(order, amount, money)
+    if (order.pos.customerId) useContactsStore().takeBackLoyalty(order.pos.customerId, amount, pointsBack(parseFloat(order.total), amountRefunded(order), amount))
+    Object.assign(order, next)
+    // A register sale with all its money given back is no longer a sale.
+    if (next.paymentStatus === 'Refunded') {
+      order.status = 'Refunded'
+      order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
+    }
+    const came: string[] = []
+    order.lineItems.forEach((line, i) => {
+      const units = Math.min(refund.units?.[i] ?? 0, unitsLeft(line))
+      if (units <= 0) return
+      line.returned = (line.returned ?? 0) + units
+      came.push(`${units} × ${line.product}`)
+      const held = refund.restockAt ? stock.inventoryById.value.get('pos-' + line.sku)?.stockByLocation[refund.restockAt] : undefined
+      if (held !== undefined) stock.adjustStock('pos-' + line.sku, held + units, refund.restockAt!, refund.staffId ?? order.pos!.staffId, 'Register return', order.orderNumber)
+    })
+    logOrderEvent(order, [
+      `Refund of ${money(amount)} issued${refund.fromOrder ? '' : ' at the register'}${back ? `: ${back}` : ''}${refund.reason ? ` — ${refund.reason}` : ''}`,
+      came.length ? `. Brought back: ${came.join(', ')}${refund.restockAt ? `, into stock at ${storeFacts(refund.restockAt).name}` : ', not put back in stock'}` : '',
+    ].join(''))
     keepRegisterSale(order)
+    return { ok: true }
   }
 
   function voidPosOrder(id: number): void {
     const order = getOrderById(id)
-    if (!order?.pos || order.status === 'Cancelled' || order.status === 'Refunded' || order.paymentStatus === 'Refunded') return
-    const { locationId, staffId } = order.pos
+    if (!order?.pos || order.status === 'Cancelled' || order.status === 'Refunded' || order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded') return
+    const { locationId, staffId, customerId } = order.pos
+    const total = parseFloat(order.total)
+    if (customerId) useContactsStore().takeBackLoyalty(customerId, total, pointsBack(total, 0, total))
     const taken = registerBook().sales.find((sale) => sale.order.id === id)?.taken ?? {}
     for (const [sku, qty] of Object.entries(taken)) {
       const current = stock.inventoryById.value.get(sku)?.stockByLocation[locationId] ?? 0
@@ -1707,7 +1749,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   const cancelStateOf = (order: Order): ActionState => cancelState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
   const fulfillStateOf = (order: Order): ActionState => fulfillState({ ...order, fulfillmentStatus: shownFulfillmentOf(order).status })
 
-  /** Cancels an order that has not shipped. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
+  /** Cancels an order that has not shipped: the units a store order took go back into stock. An unpaid invoice for it is voided, which frees the company's credit. False when it cannot be cancelled. */
   function cancelOrder(id: number): boolean {
     const order = getOrderById(id)
     if (!order || !cancelStateOf(order).allowed) return false
@@ -1718,6 +1760,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     showCancelled(order)
     syncQueue(order)
     keepEdit(order, { cancelled: true }, logOrderEvent(order, 'Order cancelled'))
+    const savedAs = fulfillmentByOrder.value.get(id)?.savedAs
+    if (savedAs) webOrderStock.putBack(savedAs, order.orderNumber, useRbacStore().currentUser?.name ?? 'Merchant')
     const invoice = trade.invoiceFor(order.channelId, id)
     if (invoice && isUnpaid(invoice)) {
       void useMaropayStore().voidInvoice(invoice).then((voided) => {
@@ -1744,15 +1788,12 @@ export const useCommerceStore = defineStore('commerce', () => {
       const { refund } = result.value
       return refund.status === 'failed' ? { ok: false, message: refund.failureReason ?? 'The refund didn’t go through.' } : { ok: true }
     }
+    if (order.pos) return refundPosOrder(id, { amount: Number(amount), reason, fromOrder: true })
     const next = afterRefund(order, amount)
-    const back = refundGoes(order, Number(amount), (part) => formatMoneyParts(part, order.currency).formatted)
     if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this order.' }
     Object.assign(order, next)
-    // A register sale with all its money given back is no longer a sale.
-    if (order.pos && next.paymentStatus === 'Refunded') order.status = 'Refunded'
     syncQueue(order)
-    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${back ? `: ${back}` : ''}${reason ? ` — ${reason}` : ''}`)
-    if (order.pos) keepRegisterSale(order)
+    logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
     return { ok: true }
   }
 
@@ -1814,8 +1855,9 @@ export const useCommerceStore = defineStore('commerce', () => {
   /**
    * Where a store's own product is stocked, by one of its SKUs (within the line's
    * product when it names one, since a SKU can repeat across stores): an order for
-   * it ships from there. Products of the shared catalogue have no answer, and
-   * their orders keep a location picked by order number, as before.
+   * it ships from there. Products of the shared catalogue have no answer: an order
+   * placed now ships from where the stock ledger has them, and one from before that
+   * keeps the location picked by order number.
    */
   function stockedAt(line: { sku: string; productId?: number } | undefined): string | undefined {
     if (!line) return undefined
@@ -1837,6 +1879,8 @@ export const useCommerceStore = defineStore('commerce', () => {
     const nameParts = input.customer.name.trim().split(/\s+/)
     const subscribed = input.lineItems.filter((li): li is typeof li & { plan: LinePlan } => !!li.plan)
     const discounted = input.lineItems.find((li) => li.coupon && li.discountPct)
+    // A line bought with a campaign's code keeps the code and what it took off.
+    const lineItems = input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 }))
     const order: Order = {
       id: input.id,
       orderNumber: input.orderNumber,
@@ -1858,8 +1902,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       trackingNumber: null,
       courier: null,
       date: input.date,
-      // A line bought with a campaign's code keeps the code and what it took off.
-      lineItems: input.lineItems.map((li): OrderLineItem => ({ ...li, status: 'Processing', coupon: li.coupon ?? null, discountPct: li.discountPct ?? 0 })),
+      lineItems,
       notes: input.notes ?? null,
       // A line bought on a plan makes it a subscription order, findable by its tag; a renewal says so too.
       ...(input.trade && input.companyId ? { companyId: input.companyId } : {}),
@@ -1875,7 +1918,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       billingAddress: input.customer.billingAddress ? { name: input.customer.name, ...input.customer.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
-      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(lineItems[0]) ?? (input.placing && lineItems[0] ? webOrderStock.stockedIn(lineItems[0]) : undefined), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
@@ -1893,6 +1936,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     checkoutOrderIds.add(order.id)
     // The system creates the order's fulfillment. What the merchant has done to it since is kept in the browser.
     const savedAs = `${useAccountsStore().activeId}:${order.id}`
+    if (input.placing) webOrderStock.take(savedAs, order)
     const progress = progressByOrder.value[savedAs] ?? startProgress(order.fulfilledFromLocation, input.date)
     // It goes by the order's own number (order #20001 is fulfillment FF-20001), which no seeded fulfillment has.
     const queueId = Number(input.orderNumber.replace(/\D/g, '')) || order.id
@@ -2165,6 +2209,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const others = <T>(kept: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(kept).filter(([key]) => !key.startsWith(`${accountId}:`)))
     progressByOrder.value = others(progressByOrder.value)
     editsByOrder.value = others(editsByOrder.value)
+    webOrderStock.forget((key) => key.startsWith(`${accountId}:`))
   }
 
   keepInBrowser(progressSlot, () => progressByOrder.value, (saved) => {

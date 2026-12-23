@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -40,10 +40,6 @@ const activeTab = computed<string>({
 })
 const reportKind = computed<ReportKind>(() => (activeTab.value === 'general' ? 'snapshot' : (activeTab.value as ReportKind)))
 
-/* Presentational only: the mock data does not change with the range. */
-const dateRange = ref('Last 30 days')
-const DATE_RANGES = ['Last 7 days', 'Last 30 days', 'Last 90 days']
-
 function go(name: string) {
   router.push(links.to(name))
 }
@@ -56,15 +52,6 @@ function go(name: string) {
       :subtitle="`${providerLabel(channel)} · ${channelDomain(channel)}`"
     >
       <template #actions>
-        <!-- Page-header control, not a form field: `hide-details` keeps the header row one control tall. -->
-        <v-select
-          v-model="dateRange"
-          :items="DATE_RANGES"
-          hide-details
-          prepend-inner-icon="calendar-range"
-          class="channel-overview__range"
-          aria-label="Date range of the reports"
-        />
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="search" @click="go('MerchandisingChannelSearchPreview')">
           Preview search
         </v-btn>
@@ -91,8 +78,11 @@ function go(name: string) {
     </v-row>
 
     <section aria-labelledby="overview-performance-title" class="d-flex flex-column gap-5">
-      <h2 id="overview-performance-title" class="text-h6 font-weight-bold">Performance</h2>
-      <MerchandisingAnalytics kind="snapshot" :date-range="dateRange" />
+      <div class="d-flex align-baseline ga-3">
+        <h2 id="overview-performance-title" class="text-h6 font-weight-bold">Performance</h2>
+        <span v-if="!merchandising.noReport" class="text-caption text-medium-emphasis">Last 30 days</span>
+      </div>
+      <MerchandisingAnalytics kind="snapshot" />
     </section>
 
     <section aria-labelledby="workspace-start-title">
@@ -114,16 +104,11 @@ function go(name: string) {
     </section>
     </template>
 
-    <MerchandisingAnalytics v-else :kind="reportKind" :date-range="dateRange" />
+    <MerchandisingAnalytics v-else :kind="reportKind" />
   </div>
 </template>
 
 <style scoped lang="scss">
-.channel-overview__range {
-  width: 190px;
-  flex-grow: 0;
-}
-
 .workspace-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

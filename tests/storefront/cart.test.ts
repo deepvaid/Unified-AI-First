@@ -153,7 +153,10 @@ test('what can be sold is the variant’s stock, else the product’s; a backord
 test('there is room for what is in stock less what the cart holds, on a plan or not, and never past 99 of a line', () => {
   const lines = [tee(300102, 'M / Black', 2), { ...tee(300102, 'M / Black', 1), plan: threeMonth }, tee(300103, 'L / Black', 4)]
   assert.deepEqual(roomFor([], tee(300102, 'M / Black'), 5), { left: 5, why: 'Only 5 in stock.' })
-  assert.deepEqual(roomFor(lines, tee(300102, 'M / Black'), 5), { left: 2, why: 'Only 5 in stock, 3 of them already in your cart.' })
+  // One 3-month supply is three units.
+  assert.deepEqual(roomFor(lines, tee(300102, 'M / Black'), 7), { left: 2, why: 'Only 7 in stock, 5 of them already in your cart.' })
+  assert.deepEqual(roomFor([], onPlan(threeMonth, '585.90'), 8), { left: 2, why: 'Only 8 in stock.' }, 'two deliveries of three')
+  assert.equal(roomFor([], onPlan(threeMonth, '585.90'), 2).left, 0)
   assert.deepEqual(roomFor([tee(300102, 'M / Black', 7)], tee(300102, 'M / Black'), 5), { left: 0, why: 'Only 5 in stock, all already in your cart.' })
   assert.equal(roomFor([once], once, 1).why, 'Only 1 in stock, already in your cart.')
   assert.deepEqual(roomFor([], tee(300102, 'M / Black'), 0), { left: 0, why: 'Out of stock.' })
@@ -177,7 +180,8 @@ test('a cart that holds more than the stock says so on each line of it, and noth
   assert.deepEqual(stockProblems([tee(300102, 'M / Black', 5), { ...once, qty: 8 }], products), ['', ''])
   assert.deepEqual(stockProblems([tee(300102, 'M / Black', 6), tee(300103, 'L / Black', 6)], products), ['Only 5 in stock. You asked for 6.', ''])
   // Bought once and on a plan: the first delivery ships now too, so the two share the stock.
-  assert.deepEqual(stockProblems([{ ...once, qty: 5 }, onPlan(threeMonth, '585.90', 4)], products), Array(2).fill('Only 8 in stock. You asked for 9.'))
+  assert.deepEqual(stockProblems([{ ...once, qty: 3 }, onPlan(threeMonth, '585.90', 2)], products), Array(2).fill('Only 8 in stock. You asked for 9.'))
+  assert.deepEqual(stockProblems([{ ...once, qty: 2 }, onPlan(threeMonth, '585.90', 2)], products), ['', ''])
   assert.deepEqual(stockProblems([once], [{ ...ELECTROLYTES, inventory: 0 }]), ['Out of stock.'])
   assert.deepEqual(stockProblems([{ ...once, productId: 9999 }], products), [''])
 })

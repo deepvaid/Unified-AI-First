@@ -26,6 +26,8 @@ export interface OpenSale {
   customerId: number | null
   /** Payments already taken towards it (a split payment under way). */
   payments: Payment[]
+  /** The tip chosen, in percent. Kept for a split payment under way. */
+  tipPct?: number
 }
 
 export interface ParkedSale {
@@ -121,7 +123,7 @@ function isLine(value: unknown): boolean {
 
 function isPayment(value: unknown): boolean {
   return isObject(value) && (PAY_METHODS as readonly unknown[]).includes(value.type) && isAmount(value.amount)
-    && (value.tendered === undefined || isAmount(value.tendered))
+    && (value.tendered === undefined || isAmount(value.tendered)) && (value.surcharge === undefined || isAmount(value.surcharge))
 }
 
 function isSale(value: unknown): value is OpenSale {
@@ -129,7 +131,7 @@ function isSale(value: unknown): value is OpenSale {
     && (value.orderDiscount === null || (isOff(value.orderDiscount) && isText((value.orderDiscount as Record<string, unknown>).reason)))
     && (value.coupon === null || (isOff(value.coupon) && isText((value.coupon as Record<string, unknown>).code)))
     && (value.customerId === null || typeof value.customerId === 'number')
-    && Array.isArray(value.payments) && value.payments.every(isPayment)
+    && Array.isArray(value.payments) && value.payments.every(isPayment) && (value.tipPct === undefined || isAmount(value.tipPct))
 }
 
 /** The desks of each account, by account id. */

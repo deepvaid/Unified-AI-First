@@ -10,8 +10,10 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import SwatchHexField from '@/components/products/SwatchHexField.vue'
 import { NEUTRAL_SWATCH } from '@/components/products/swatchGuess'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import { unmappedColors, withColor, withoutColor, type ColorGroup } from '@/merchandising/colorMapping'
 
 // Settings › Primary setup › Color mapping in Findify: the colour names a store's products use,
@@ -44,6 +46,9 @@ const draft = ref<Draft | null>(null)
 const original = ref('')
 const hexInvalid = ref(false)
 const dirty = computed(() => !!draft.value && JSON.stringify(draft.value) !== original.value)
+
+const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(dirty, { title: 'Discard changes to this group?', message: 'Your changes are not saved. Leaving now discards them.' })
 
 function open(next: Draft) {
   draft.value = next
@@ -142,7 +147,8 @@ const swatchStyle = (g: { hex: string; patternUrl?: string }) => ({
       :subtitle="`Group the colour names products use on ${store.activeStore.domain}, so the colour filter shows one swatch for each group`"
     />
 
-    <MpAlert tone="info" live="off">
+    <MerchNotUsedNote what="colour groups" />
+    <MpAlert v-if="!store.ownData" tone="info" live="off">
       Groups set here are what the colour filter shows in both search results and smart collections.
     </MpAlert>
 
@@ -311,6 +317,14 @@ const swatchStyle = (g: { hex: string; patternUrl?: string }) => ({
       danger
       @update:model-value="(isOpen: boolean) => { if (!isOpen) pendingSwitch = null }"
       @confirm="discardAndSwitch"
+    />
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
     />
   </div>
 </template>

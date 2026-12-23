@@ -15,6 +15,7 @@ import { useMerchandisingStore, type MerchRule } from '@/stores/useMerchandising
 import MerchPromoCards from './MerchPromoCards.vue'
 import SearchPinning from './SearchPinning.vue'
 import SearchRules from './SearchRules.vue'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const links = useMerchLinks()
@@ -74,10 +75,6 @@ async function add(key: string) {
   tab[key as TabKey]?.create()
 }
 
-function collectionName(id: string) {
-  return store.collectionList.find((c) => c.id === id)?.name ?? id
-}
-
 /* ── Pinning tab ──────────────────────────────────────────────── */
 const pinningHeaders = [
   { title: 'Collection', key: 'collection', sortable: false },
@@ -88,7 +85,7 @@ const pinningHeaders = [
 const pinningRows = computed(() =>
   store.pinningRuleList.map((rule) => ({
     id: rule.id,
-    collection: collectionName(rule.collectionId),
+    collection: store.collectionName(rule.collectionId),
     count: rule.pinnedProductIds.length,
     updatedAt: rule.updatedAt,
   })),
@@ -108,7 +105,7 @@ const ruleHeaders = [
 ]
 
 function ruleCollectionsLabel(rule: MerchRule) {
-  const names = rule.collectionIds.map(collectionName)
+  const names = rule.collectionIds.map(store.collectionName)
   if (names.length <= 2) return names.join(' · ')
   return `${names.slice(0, 2).join(' · ')} +${names.length - 2} more`
 }
@@ -162,6 +159,9 @@ function performConfirm() {
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Default merchandising sections" />
       </template>
     </MpPageHeader>
+
+    <!-- Search's rules and the promo cards bring their own. -->
+    <MerchNotUsedNote v-if="!inSearch && activeTab !== 'promo'" :what="activeTab === 'rules' ? 'merchandising rules' : 'collection pins'" />
 
     <!-- Search: each tab is that list's own page, without its header -->
     <SearchPinning v-if="inSearch && activeTab === 'pinning'" ref="searchPinning" embedded />
