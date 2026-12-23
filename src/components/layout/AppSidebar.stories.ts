@@ -136,15 +136,16 @@ hide the shell entirely).
 - **Provides:** the underlying \`v-navigation-drawer\` renders as a \`<nav>\` landmark named
   "Main navigation" via \`aria-label\` *(named in the Phase 4 a11y pass)*; brand,
   collapse-toggle, and apps-toggle buttons all carry \`aria-label\`s; nav entries are
-  router-linked \`v-list-item\`s with keyboard focus and Enter activation; the rail flyout panel
-  has \`role="menu"\` with a group-specific \`aria-label\`, and cascade triggers expose
-  \`aria-expanded\`.
+  router-linked \`v-list-item\`s; a module's panel is a \`role="menu"\` named after it, and its row
+  carries \`aria-expanded\` and \`aria-controls\`.
+- **Keyboard:** the same as icons and in full. The menu is one Tab stop. Up, Down, Home and End move
+  between its rows; Right or Enter opens a module's panel on its first item. In the panel Up, Down,
+  Home and End move, Enter opens the page, Left or Escape goes back to the module, and Tab goes on
+  from it.
 - **Consumer must:** pair it with the shell's skip link and \`v-main\` landmark, and pass
   \`temporary\` on small viewports so the scrim/dismiss behavior is available.
-- **Gaps:** rail-mode flyouts open on hover/click of the icon but are not reachable purely by
-  keyboard in rail mode (hover-driven cascade — backlog, needs a focus-driven flyout rework);
-  the active module is conveyed by color/weight without \`aria-current\` on group headers
-  (backlog); locked (Crown) items don't announce that they are locked (backlog).
+- **Gaps:** the active module is conveyed by color/weight without \`aria-current\` on group
+  headers (backlog); locked (Crown) items don't announce that they are locked (backlog).
         `,
       },
     },

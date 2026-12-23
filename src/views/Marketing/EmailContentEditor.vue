@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContentStore } from '@/stores/useContent'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -70,26 +70,51 @@ watch(() => item.value?.blocks, (saved) => {
 const toast = useToast()
 const previewOpen = ref(false)
 
+// ── Keyboard: a block is a Tab stop, Enter opens its settings, and its Move and Delete buttons follow it ──
+const doc = ref<HTMLElement | null>(null)
+const settings = ref<HTMLElement | null>(null)
+
+async function openBlock(id: string) {
+  selectedId.value = id
+  await nextTick()
+  // A divider has nothing to set: the focus stays on it.
+  settings.value?.querySelector<HTMLElement>('textarea, input:not([tabindex="-1"]), [role="slider"], [aria-pressed]')?.focus()
+}
+/** When what had the focus has left the page: the block given, else the first way to add one. */
+async function keepFocus(id: string | undefined) {
+  await nextTick()
+  if (document.activeElement && document.activeElement !== document.body) return
+  doc.value?.querySelector<HTMLElement>(id ? `[data-block-id="${id}"]` : 'button')?.focus()
+}
+
 function addBlock(type: EmailBlockType) {
   const block = newBlock(type, blocks.value)
   const idx = selectedId.value ? blocks.value.findIndex(b => b.id === selectedId.value) : blocks.value.length - 1
   blocks.value.splice(idx + 1, 0, block)
   selectedId.value = block.id
+  void keepFocus(block.id)
 }
 function removeBlock(id: string) {
   const idx = blocks.value.findIndex(b => b.id === id)
   if (idx === -1) return
   blocks.value.splice(idx, 1)
-  if (selectedId.value === id) selectedId.value = blocks.value[Math.max(0, idx - 1)]?.id ?? null
+  const neighbour = blocks.value[Math.max(0, idx - 1)]?.id
+  if (selectedId.value === id) selectedId.value = neighbour ?? null
+  void keepFocus(neighbour)
 }
-function move(id: string, dir: -1 | 1) {
+async function move(id: string, dir: -1 | 1) {
   const idx = blocks.value.findIndex(b => b.id === id)
   const next = idx + dir
   if (idx === -1 || next < 0 || next >= blocks.value.length) return
   const [b] = blocks.value.splice(idx, 1)
   if (!b) return
   blocks.value.splice(next, 0, b)
+  // The page moves the block's element, which takes the focus off the button that was pressed.
+  const pressed = document.activeElement as HTMLElement | null
+  await nextTick()
+  pressed?.focus()
 }
+const labelOf = (block: EmailBlock) => PALETTE.find(p => p.type === block.type)?.label
 function listText(block: EmailBlock): string {
   return block.items.join('\n')
 }
@@ -143,7 +168,7 @@ function saveAndClose() {
         </template>
 
         <div class="ece-canvas pa-6">
-          <div class="ece-doc mx-auto">
+          <div ref="doc" class="ece-doc mx-auto">
             <div v-if="!blocks.length" class="text-center py-12 px-6">
               <v-icon size="34" color="primary" class="mb-3">mail</v-icon>
               <div class="mp-section-title mb-1">Start with a block</div>
@@ -155,11 +180,19 @@ function saveAndClose() {
               </div>
             </div>
             <div
-              v-for="block in blocks"
+              v-for="(block, i) in blocks"
               :key="block.id"
+              :data-block-id="block.id"
               class="ece-block"
               :class="{ 'ece-block--selected': block.id === selectedId }"
+              role="group"
+              tabindex="0"
+              :aria-label="`${labelOf(block)}, block ${i + 1} of ${blocks.length}`"
+              :aria-current="block.id === selectedId ? 'true' : undefined"
+              aria-describedby="ece-block-hint"
               @click="selectedId = block.id"
+              @keydown.enter.self.prevent="openBlock(block.id)"
+              @keydown.space.self.prevent="openBlock(block.id)"
             >
               <div class="ece-block__controls">
                 <v-tooltip text="Move up" location="top">
@@ -182,10 +215,11 @@ function saveAndClose() {
               <EmailContentBlock :block="block" />
             </div>
           </div>
+          <span id="ece-block-hint" class="d-sr-only">Press Enter to edit this block</span>
         </div>
 
         <template #right>
-          <div class="pa-4">
+          <div ref="settings" class="pa-4">
             <template v-if="selected">
               <MpFormGrid>
                 <MpFormSection :title="`${selected.type} settings`" />
@@ -314,6 +348,10 @@ function saveAndClose() {
 }
 .ece-block:hover {
   border-color: var(--border-strong);
+}
+.ece-block:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .ece-block--selected {
   border-color: var(--accent-default);
