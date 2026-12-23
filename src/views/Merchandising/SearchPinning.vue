@@ -114,6 +114,8 @@ defineExpose({ create: () => openEditor('new') })
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="pin"
             :title="search ? 'No pins match your search' : 'No pins yet'"
             :description="search ? 'Try a different keyword.' : 'Pin products to a search query so they always appear at the top of results.'"

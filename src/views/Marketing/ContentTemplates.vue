@@ -287,7 +287,8 @@ function doDeleteTemplate() {
 
         <MpEmptyState
           v-else
-          icon="search-x"
+          emphasis="prominent"
+          illustration="no-results"
           title="No templates match your filters"
           description="Try a different search term, or clear the category filters."
           action-label="Clear filters"
@@ -359,6 +360,8 @@ function doDeleteTemplate() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="templateSearch || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             :icon="templateSearch || selectedFolderId ? 'search-x' : 'layout-template'"
             :variant="templateSearch || selectedFolderId ? 'stack' : 'launcher'"
             :title="templateSearch || selectedFolderId ? 'No templates match your filters' : 'No saved templates yet'"

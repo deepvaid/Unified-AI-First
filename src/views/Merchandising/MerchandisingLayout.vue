@@ -78,7 +78,8 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
   <div v-if="!channel" class="mp-frame-fill merch-shell d-flex align-center justify-center">
     <v-card flat border rounded="lg" max-width="500">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Merchandising channel not found"
         description="This channel may have been removed, is offline, or belongs to another account."
         action-label="All sales channels"

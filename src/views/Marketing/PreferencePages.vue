@@ -217,6 +217,8 @@ const toast = useToast()
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="user-cog"
             :title="search || activeFilterEntries.length ? 'No pages match your filters' : 'No preference pages yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear your filters.' : 'Create a page for subscribers to manage subscriptions, unsubscribe, or update their profile.'"

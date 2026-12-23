@@ -412,7 +412,8 @@ function confirmAssign() {
       />
       <MpEmptyState
         v-else
-        icon="receipt-text"
+        emphasis="prominent"
+        illustration="not-found"
         title="This template doesn't exist any more"
         description="It may have been deleted. Go back to Receipts to pick another."
         action-label="Back to Receipts"

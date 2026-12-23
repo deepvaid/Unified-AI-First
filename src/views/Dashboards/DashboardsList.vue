@@ -407,6 +407,8 @@ function handleDashboardCreated(dashboardId: string) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-reports"
             :icon="search ? 'list-x' : 'grid-2x2-plus'"
             :title="search ? 'No dashboards match your search' : 'No dashboards yet'"
             :description="search ? 'Try a different search term.' : 'Create the first custom dashboard for this workspace to get started.'"

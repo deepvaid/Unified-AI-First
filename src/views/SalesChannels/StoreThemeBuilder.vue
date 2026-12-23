@@ -808,7 +808,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     <!-- A Store Builder store with no theme yet (made blank) is sent to the theme library to choose one. -->
     <MpEmptyState
       v-if="channel?.webStore?.storeBuilderEnabled"
-      icon="palette"
+      emphasis="prominent"
+      illustration="empty-content"
       title="No theme yet"
       description="This store has no theme to edit. Apply one from the theme library first."
       action-label="Choose a theme"
@@ -816,7 +817,8 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
     />
     <MpEmptyState
       v-else
-      icon="paintbrush"
+      emphasis="prominent"
+      illustration="not-found"
       :title="channel ? 'No theme for this channel' : 'Sales channel not found'"
       :description="channel
         ? 'This channel doesn\'t have a store theme yet. Themes are available for channels with Store Builder enabled.'

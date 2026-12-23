@@ -736,7 +736,8 @@ function timelineIcon(entry: { kind: string; text: string }): string {
   <!-- ── Not found ─────────────────────────────────────────────────── -->
   <div v-else class="pa-10">
     <MpErrorState
-      icon="package-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Order not found"
       description="This order may have been removed, or the link is incorrect."
       action-label="Back to Sales Orders"

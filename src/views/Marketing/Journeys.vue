@@ -259,6 +259,8 @@ function confirmDelete() {
         <!-- Empty state -->
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             icon="git-branch"
             :title="search ? 'No journeys match your search' : 'No journeys yet'"
             :description="search ? 'Try adjusting your search terms.' : 'Create your first automation journey to engage customers at the right moment.'"

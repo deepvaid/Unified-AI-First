@@ -190,7 +190,7 @@ function detailRoute(row: Row) {
           <MpEmptyState
             v-if="!allRows.length"
             emphasis="prominent"
-            icon="building-2"
+            illustration="empty-contacts"
             title="No companies yet"
             description="A business becomes a company here when you approve its business account application."
             action-label="Review applications"

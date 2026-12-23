@@ -297,6 +297,8 @@ function submitEdit() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="store.redirectList.length ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="arrow-right"
             title="No page redirects yet"
             description="Send shoppers to landing pages, sale pages, or FAQs when they search for specific terms."

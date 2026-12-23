@@ -266,6 +266,8 @@ defineExpose({ create: openCreate })
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="sliders-horizontal"
             :title="search ? 'No rules match your search' : 'No merchandising rules yet'"
             :description="search ? 'Try a different keyword.' : 'Create a rule to boost, bury or exclude products when shoppers search specific terms.'"

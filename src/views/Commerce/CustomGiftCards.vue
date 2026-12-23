@@ -332,6 +332,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-payments"
             icon="gift"
             :title="search || activeFilterEntries.length ? 'No gift cards match your filters' : 'No gift cards issued yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Issue store-credit gift cards to reward customers, resolve support cases, or run promotions.'"

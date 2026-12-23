@@ -476,7 +476,8 @@ function restartPreview() {
             <template v-if="isSectionLocked(section)">
               <v-card flat border rounded="lg" class="d-flex flex-column justify-center">
                 <MpEmptyState
-                  icon="sparkles"
+                  emphasis="prominent"
+                  illustration="no-access"
                   title="Not included in your plan"
                   :description="lockedDescription"
                   action-label="View plans"
@@ -1062,7 +1063,8 @@ function restartPreview() {
   </MpBuilderShell>
   <div v-else class="pa-10">
     <MpErrorState
-      icon="bot"
+      emphasis="prominent"
+      illustration="not-found"
       title="Chatbot not found"
       description="This chatbot may have been deleted, or the link is incorrect."
       action-label="Back to Chatbots"

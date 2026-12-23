@@ -365,7 +365,8 @@ function performDelete() {
 
   <MpErrorState
     v-else
-    icon="pin-off"
+    emphasis="prominent"
+    illustration="not-found"
     title="Pinning rule not found"
     description="This rule may have been deleted, or the link is incorrect."
     action-label="Back to Default Merchandising"

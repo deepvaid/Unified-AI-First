@@ -169,6 +169,8 @@ function previewContent(item: ContentItem) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             :icon="search ? 'search-x' : 'archive'"
             :title="search ? 'No archived records match your search' : 'You have no archived items'"
             :description="search

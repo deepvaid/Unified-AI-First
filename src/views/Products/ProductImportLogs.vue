@@ -94,7 +94,8 @@ function newImport() {
         </template>
         <template #no-data>
           <MpEmptyState
-            icon="history"
+            emphasis="prominent"
+            illustration="empty-products"
             title="No imports yet"
             description="Runs appear here as soon as you import products from a file."
             action-label="New import"

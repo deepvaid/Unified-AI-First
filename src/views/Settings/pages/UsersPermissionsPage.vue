@@ -443,14 +443,14 @@ function bulkDeactivate() {
         <template #no-data>
           <MpEmptyState
             v-if="search || activeFilterEntries.length || statusTab !== 'all'"
-            emphasis="prominent"
-            illustration="no-results"
+            icon="search"
             title="No users match"
             description="Try a different search, status tab, or filter."
           />
           <MpEmptyState
             v-else
-            icon="users"
+            emphasis="prominent"
+            illustration="empty-contacts"
             title="No users yet"
             description="Invite your team and assign roles to control what each person can see and do."
             action-label="Invite users"

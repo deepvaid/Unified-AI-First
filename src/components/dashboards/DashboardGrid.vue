@@ -225,7 +225,8 @@ function removeWidget(id: string) {
     <p class="d-sr-only" role="status">{{ announcement }}</p>
     <MpEmptyState
       v-if="widgets.length === 0"
-      icon="grid-2x2-plus"
+      emphasis="prominent"
+      illustration="empty-reports"
       title="This dashboard is empty"
       description="Add a manual widget or ask Da Vinci to create one from your account data."
       action-label="Add widget"

@@ -314,7 +314,8 @@ function saveAndClose() {
 
     <MpEmptyState
       v-else
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Content not found"
       description="This email content doesn’t exist."
       action-label="Back to Email Content"

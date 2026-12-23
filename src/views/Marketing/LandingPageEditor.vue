@@ -613,7 +613,8 @@ function saveAndClose() {
 
   <div v-else class="lpe-missing d-flex align-center justify-center">
     <MpEmptyState
-      icon="file-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Landing page not found"
       description="This landing page doesn’t exist."
       action-label="Back to Landing Pages"

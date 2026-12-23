@@ -192,7 +192,8 @@ function restoreSampleData() {
           />
           <MpEmptyState
             v-else
-            icon="inbox"
+            emphasis="prominent"
+            illustration="empty-messages"
             title="No inboxes yet"
             description="Create one for each support address customers write to, like support@ or orders@."
             action-label="Create inbox"

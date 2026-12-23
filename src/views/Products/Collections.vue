@@ -264,6 +264,8 @@ function doBulkDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="folder"
             :title="hasFilters ? 'No collections match your filters' : 'No collections yet'"
             :description="hasFilters ? 'Try a different search term or clear your filters.' : 'Collections group products for storefront merchandising and navigation.'"

@@ -119,7 +119,8 @@ const pageTitle = computed(() => (editId.value != null ? 'Edit Transactional Ema
 <template>
   <div v-if="notFound" class="mp-frame-fill d-flex flex-column justify-center">
     <MpErrorState
-      icon="mail-x"
+      emphasis="prominent"
+      illustration="not-found"
       title="Transactional email not found"
       description="This flow may have been deleted, or the link is incorrect."
       action-label="Back to Transactional Email"

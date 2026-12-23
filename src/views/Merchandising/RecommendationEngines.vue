@@ -241,6 +241,8 @@ function onToggle(engine: RecommendationEngine) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="sparkles"
             :title="hasFilters ? 'No engines match your filters' : 'No engines yet'"
             :description="hasFilters ? 'Try a different keyword or clear your filters.' : 'Create your first recommendation engine to start personalizing the storefront.'"

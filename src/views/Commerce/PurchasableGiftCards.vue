@@ -398,6 +398,8 @@ function notify(text: string) { toast.success(text) }
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || activeFilterEntries.length ? 'default' : 'prominent'"
+            illustration="empty-payments"
             icon="gift"
             :title="search || activeFilterEntries.length ? 'No products match your filters' : 'No gift card products yet'"
             :description="search || activeFilterEntries.length ? 'Try a different search term or clear filters.' : 'Create gift card products so customers can buy and send gift cards from your storefront.'"

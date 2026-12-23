@@ -90,6 +90,8 @@ function confirmDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             icon="mail"
             :title="search ? 'No flows match your search' : 'No transactional flows yet'"
             :description="search ? 'Try a different search term.' : 'Create a triggered flow like an order confirmation or password reset.'"
@@ -102,7 +104,8 @@ function confirmDelete() {
 
       <MpEmptyState
         v-else
-        icon="mail"
+        emphasis="prominent"
+        illustration="empty-campaigns"
         title="No transactional flows yet"
         description="Create a triggered flow like an order confirmation or password reset."
         action-label="New Flow"

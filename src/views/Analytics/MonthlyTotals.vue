@@ -86,6 +86,8 @@ function exportCsv() {
         <template v-slot:item.sends="{ item }">{{ item.sends.toLocaleString() }}</template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-reports"
             icon="calendar-range"
             :title="search ? 'No months match your search' : 'No monthly data yet'"
             :description="search ? 'Try a different search term.' : 'Revenue and audience totals will appear here over time.'"

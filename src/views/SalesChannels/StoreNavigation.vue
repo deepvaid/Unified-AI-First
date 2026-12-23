@@ -86,7 +86,8 @@ const deleteMessage = computed(() => {
   <div v-if="!channel" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="store"
+        emphasis="prominent"
+        illustration="not-found"
         title="Sales channel not found"
         description="The store you're trying to manage doesn't exist or was removed."
         action-label="Back to sales channels"
@@ -182,6 +183,8 @@ const deleteMessage = computed(() => {
 
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="list-tree"
             :title="search ? 'No menus match your search' : 'No menus yet'"
             :description="search ? 'Try a different search term.' : 'Create a menu to control the links shoppers see in your storefront header and footer.'"

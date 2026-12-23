@@ -163,6 +163,8 @@ const deleteMessage = computed(() => {
 
       <MpErrorState
         v-else-if="loadError"
+        emphasis="prominent"
+        illustration="error"
         title="Couldn't load your lead ads"
         description="The connection to Meta timed out. Your lead ads are safe — try again."
         action-label="Retry"
@@ -250,6 +252,8 @@ const deleteMessage = computed(() => {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             :icon="hasFilters ? 'search-x' : 'megaphone'"
             :variant="hasFilters ? 'stack' : 'launcher'"
             :title="hasFilters ? 'No lead ads match your filters' : 'No lead ads yet'"

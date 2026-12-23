@@ -80,7 +80,8 @@ function createCampaign() {
 
     <MpEmptyState
       v-if="!item"
-      icon="file-question"
+      emphasis="prominent"
+      illustration="not-found"
       variant="launcher"
       title="That content no longer exists"
       description="It may have been deleted since this link was created."

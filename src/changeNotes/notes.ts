@@ -23,6 +23,22 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'illustrations-redrawn',
+    date: '2026-12-24',
+    title: 'New illustrations for empty and missing pages',
+    body: 'The drawings on empty lists, missing records and pages that failed to load are redrawn as one family, set in Da Vinci’s ring of dots, in light and dark. There are seven new ones, such as payments, messages, reports and a page that is not found.',
+    area: 'Platform',
+    to: { name: 'TemplateStates' },
+  },
+  {
+    id: 'loader-demo',
+    date: '2026-12-24',
+    title: 'A loader made from Da Vinci’s dots',
+    body: 'A demo page shows Da Vinci’s ring of dots as a loader: on a whole page, in a card, in a button and with progress. Press Replay to see it hand over to the content. The loading states in the product have not changed.',
+    area: 'Platform',
+    to: { name: 'TemplateLoader' },
+  },
+  {
     id: 'orders-and-subscriptions-agree',
     date: '2026-12-23',
     title: 'Orders and subscriptions say the same thing everywhere',

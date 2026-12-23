@@ -123,7 +123,8 @@ function statusLabel(status: string): string {
   <div class="settings-page d-flex flex-column gap-4">
     <MpErrorState
       v-if="!role"
-      icon="shield-question"
+      emphasis="prominent"
+      illustration="not-found"
       title="Role not found"
       description="This role may have been deleted, or the link is out of date."
       action-label="Back to roles"

@@ -80,7 +80,7 @@ const hasIllustration = computed(
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 /* Geometry comes from component.state.* so every "nothing to show here" surface in
    the system — this, MpErrorState, SettingsPlaceholder — is the same shape (P3-1). */
 .mp-empty-state {
@@ -133,6 +133,13 @@ const hasIllustration = computed(
 .mp-empty-state--prominent .mp-empty-state__title {
   font-size: var(--mp-fontSize-24);
   letter-spacing: -0.015em;
+}
+
+/* On a phone the wide inset would squeeze the action until its label is cut. */
+@media (max-width: $mp-layout-breakpointCompact) {
+  .mp-empty-state--prominent {
+    padding: var(--mp-component-state-padding) var(--mp-space-16);
+  }
 }
 
 /* Launcher — a vertical menu of starting points below the copy. */

@@ -301,7 +301,8 @@ function doDelete() {
         <div class="lpt-gallery flex-grow-1 overflow-y-auto pa-6">
           <MpEmptyState
             v-if="!filteredTemplates.length"
-            icon="search-x"
+            emphasis="prominent"
+            illustration="no-results"
             :title="facetFilter.length ? 'No templates match your categories' : 'No templates match your search'"
             :description="facetFilter.length
               ? 'Categories widen the results rather than narrowing them, so clearing one usually helps. You can also start from a blank page.'
@@ -447,7 +448,8 @@ function doDelete() {
             />
             <MpEmptyState
               v-else
-              icon="layout-template"
+              emphasis="prominent"
+              illustration="empty-content"
               title="No saved templates yet"
               description="Save any landing page as a template from the editor’s overflow menu and it shows up here for reuse."
               action-label="Browse the library"

@@ -257,7 +257,8 @@ function save() {
 
     <MpEmptyState
       v-else
-      icon="images"
+      emphasis="prominent"
+      illustration="not-found"
       title="Image group not found"
       description="This image group does not exist or has been deleted."
       action-label="Back to Optimize On Open"

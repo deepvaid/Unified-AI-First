@@ -83,7 +83,8 @@ const recommendationHeaders = [
     <!-- A store with no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
     <v-card v-if="store.noReport" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
-        icon="bar-chart-3"
+        emphasis="prominent"
+        illustration="empty-reports"
         title="Nothing to report yet"
         description="Reports fill in as shoppers search, browse collections and click recommendations on this store."
       />

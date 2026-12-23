@@ -422,6 +422,8 @@ function doDelete() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="repeat"
             :title="search ? 'No synonyms match your search' : 'No synonyms yet'"
             :description="search ? 'Try a different keyword or clear filters.' : 'Add your first synonym to improve search recall.'"

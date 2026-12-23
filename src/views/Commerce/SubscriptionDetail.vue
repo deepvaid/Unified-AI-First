@@ -645,6 +645,8 @@ function confirmCancel(): void {
 
   <MpErrorState
     v-else
+    emphasis="prominent"
+    illustration="not-found"
     title="Subscription not found"
     description="It may belong to a store that was restored to its original data."
     action-label="Back to subscribers"

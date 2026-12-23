@@ -212,6 +212,8 @@ function saveFeed() {
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search || selectedFolderId ? 'default' : 'prominent'"
+            illustration="empty-content"
             icon="rss"
             :title="search || selectedFolderId ? 'No feeds match your filters' : 'No content feeds yet'"
             :description="search || selectedFolderId ? 'Try a different search or clear the folder filter.' : 'Stream RSS, JSON, or product feeds into your email content.'"

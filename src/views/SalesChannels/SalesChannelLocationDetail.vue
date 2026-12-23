@@ -300,7 +300,8 @@ function registerStatusLabel({ status, deactivated }: Register) {
       />
       <v-card flat border rounded="lg">
         <MpEmptyState
-          icon="map-pin"
+          emphasis="prominent"
+          illustration="not-found"
           title="Location not available"
           description="Return to the Offline Store locations page and choose an available location."
           action-label="Back to locations"

@@ -195,6 +195,8 @@ function submitCreate() {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="layers"
             :title="search ? 'No collections match your search' : 'No collections yet'"
             :description="search ? 'Try a different keyword or clear filters.' : 'Create your first smart collection to start merchandising.'"

@@ -333,6 +333,8 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-payments"
             icon="tablet-smartphone"
             :title="search ? 'No registers match your search' : 'No registers'"
             :description="search ? 'Try a different search term.' : 'Pair a device to get started.'"

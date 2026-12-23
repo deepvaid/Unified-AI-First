@@ -49,7 +49,8 @@ function formatAt(iso: string | null): string {
         <template v-slot:item.createdAt="{ item }">{{ formatAt(item.createdAt) }}</template>
         <template #no-data>
           <MpEmptyState
-            icon="history"
+            emphasis="prominent"
+            illustration="empty-campaigns"
             title="No runs yet"
             description="This data journey hasn't produced any instances. Enable it and its trigger will start creating runs."
           />
@@ -60,7 +61,8 @@ function formatAt(iso: string | null): string {
     <MpEmptyState
       v-else
       class="mt-4"
-      icon="workflow"
+      emphasis="prominent"
+      illustration="not-found"
       title="Data journey not found"
       description="This data journey doesn't exist or was deleted."
     />

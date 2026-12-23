@@ -389,7 +389,8 @@ function performDelete() {
 
   <div v-else class="pa-10">
     <MpErrorState
-      icon="pin-off"
+      emphasis="prominent"
+      illustration="not-found"
       title="Pin not found"
       description="This pin may have been deleted, or the link is incorrect."
       action-label="Back to Pinning"

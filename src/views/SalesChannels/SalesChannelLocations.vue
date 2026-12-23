@@ -249,6 +249,8 @@ function linkLocation() {
 
           <template #no-data>
             <MpEmptyState
+              :emphasis="search ? 'default' : 'prominent'"
+              illustration="connect"
               icon="map-pin"
               :title="search ? 'No locations match your search' : 'No locations linked'"
               :description="search ? 'Try a different search term.' : 'Link a physical location before assigning registers to this Offline Store channel.'"

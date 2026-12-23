@@ -122,6 +122,8 @@ function notify(text: string) { toast.success(text) }
         </template>
         <template v-slot:no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-campaigns"
             icon="tag"
             :title="search ? 'No tags match your search' : 'No campaign tags yet'"
             :description="search ? 'Try a different search term.' : 'Create tags to group and filter your campaigns.'"

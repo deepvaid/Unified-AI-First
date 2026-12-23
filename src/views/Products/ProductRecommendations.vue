@@ -458,6 +458,8 @@ function restore(template: FeedTemplate) {
             </template>
             <template #no-data>
               <MpEmptyState
+                :emphasis="catalogSearch || sourceFilter.length ? 'default' : 'prominent'"
+                illustration="empty-products"
                 icon="package"
                 :title="catalogSearch || sourceFilter.length ? 'No products match your filters' : 'No catalog products yet'"
                 :description="catalogSearch || sourceFilter.length ? 'Try a different search term or clear the source filter.' : 'Import a product catalog to power recommendation blocks.'"
@@ -522,6 +524,8 @@ function restore(template: FeedTemplate) {
             </template>
             <template #no-data>
               <MpEmptyState
+                :emphasis="feedSearch ? 'default' : 'prominent'"
+                illustration="empty-content"
                 icon="list-filter"
                 :title="feedSearch ? 'No feeds match your search' : 'No product feeds yet'"
                 :description="feedSearch ? 'Try a different search term.' : 'A feed picks the products a recommendation block should draw from.'"

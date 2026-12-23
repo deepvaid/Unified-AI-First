@@ -157,6 +157,8 @@ function reportLink(campaignId: number) {
 
         <template #no-data>
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-reports"
             icon="repeat"
             :title="search ? 'No recurring campaigns match your search' : 'No recurring campaign reports yet'"
             :description="search ? 'Try a different search.' : 'Reports appear here after a recurring campaign has sent.'"

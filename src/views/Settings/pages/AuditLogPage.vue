@@ -154,7 +154,8 @@ function actionMeta(event: AuditEvent) {
     <template v-if="accessDenied">
       <v-card variant="flat" border rounded="lg">
         <MpEmptyState
-          icon="lock"
+          emphasis="prominent"
+          illustration="no-access"
           :title="ACCESS_DENIED_COPY.title"
           :description="ACCESS_DENIED_COPY.description"
         />
@@ -259,14 +260,14 @@ function actionMeta(event: AuditEvent) {
           <template #no-data>
             <MpEmptyState
               v-if="search || activeFilterEntries.length || targetTab !== 'all'"
-              emphasis="prominent"
-              illustration="no-results"
+              icon="search"
               title="No events match"
               description="Try a different search, filter, or period."
             />
             <MpEmptyState
               v-else
-              icon="scroll-text"
+              emphasis="prominent"
+              illustration="empty-generic"
               title="No activity yet"
               description="Access changes — invitations, role assignments, and role edits — will appear here."
             />

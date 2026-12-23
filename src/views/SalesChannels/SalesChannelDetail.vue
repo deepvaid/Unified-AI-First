@@ -1446,7 +1446,8 @@ function locationRoleText(locationId: string) {
       />
       <v-card flat border rounded="lg">
         <MpEmptyState
-          icon="store"
+          emphasis="prominent"
+          illustration="not-found"
           title="Sales channel not found"
           description="Return to Sales Channels and choose an available channel."
           action-label="Back to Sales Channels"

@@ -130,7 +130,8 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
       <MpEmptyState
         v-else
-        icon="message-square"
+        emphasis="prominent"
+        illustration="empty-campaigns"
         title="No transactional SMS yet"
         description="Create a triggered SMS like an order confirmation, OTP, or shipping update."
         action-label="New SMS"

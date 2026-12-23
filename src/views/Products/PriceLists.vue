@@ -221,6 +221,8 @@ function doDelete() {
         </template>
         <template #no-data>
           <MpEmptyState
+            :emphasis="hasFilters ? 'default' : 'prominent'"
+            illustration="empty-products"
             icon="tag"
             :title="hasFilters ? 'No price lists match your filters' : 'No price lists yet'"
             :description="hasFilters ? 'Try a different search term or clear your filters.' : 'A price list adjusts prices for a sales channel and audience over a scheduled window.'"

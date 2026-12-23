@@ -163,7 +163,8 @@ function confirmDiscard() {
   <div v-if="!channel || !draft" class="h-100 d-flex align-center justify-center">
     <v-card variant="flat" border rounded="lg" class="pa-6" max-width="420">
       <MpEmptyState
-        icon="list-tree"
+        emphasis="prominent"
+        illustration="not-found"
         title="Menu not found"
         description="This menu doesn't exist or was deleted."
         action-label="Back to navigation"

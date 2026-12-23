@@ -352,6 +352,8 @@ function confirmBulkDelete() {
           <!-- DEFECT FIX (audit F14): the source's empty state is a bare, centred
                "No data available" cell — no icon, no explanation, no CTA. -->
           <MpEmptyState
+            :emphasis="search ? 'default' : 'prominent'"
+            illustration="empty-generic"
             icon="database"
             :title="search ? 'No queries match your search' : 'No saved queries'"
             :description="search

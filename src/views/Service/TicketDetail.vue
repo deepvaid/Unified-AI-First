@@ -58,7 +58,8 @@ const listLabel = computed(() => {
     <MpEmptyState
       v-else
       class="ticket-page"
-      icon="ticket"
+      emphasis="prominent"
+      illustration="not-found"
       title="Ticket not found"
       description="This ticket doesn't exist or was deleted."
     />
