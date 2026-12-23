@@ -45,6 +45,7 @@ const { plansOfferedTo, pricesShownOn, storefrontTrade, tradeDiscountOn } = awai
 const { useSalesChannelsStore } = await import('@/stores/useSalesChannels')
 const { retailPriceOf } = await import('@/b2b/pricing')
 const { minOrderShortfall, quickOrderRows } = await import('@/b2b/ordering')
+const { invoiceStatus } = await import('@/b2b/invoices')
 const { TRADE_ORDER_TAG } = await import('@/b2b/settings')
 const { money } = await import('@/maropay/money')
 const { storefrontOffer } = await import('@/maropay/storefront')
@@ -212,6 +213,7 @@ test('a subscription put in the cart before the buyer signed in is bought once, 
   app.cart.followTradeDiscount(VH, tradeDiscountOn(VH), sold(app))
   app.cart.buyOnce(VH, sold(app))
   assert.deepEqual(app.cart.planOnlyFor(VH), [kit.name])
+  assert.deepEqual(app.cart.cutFor(VH), [])
   const tradePrice = sold(app).find((p) => p.id === product.id)!.price
   assert.equal(tradePrice, (Math.round(Number(usual) * 70) / 100).toFixed(2))
   const lines = app.cart.linesFor(VH)
@@ -455,12 +457,15 @@ test('two tabs compete for shop credit, one bill survives reload and one payment
   assert.equal(bill.terms, 'net15')
   assert.equal(payment!.expectedResolutionAt, null)
   assert.equal(app.commerce.getOrderById(bill.orderId)?.companyId, buyer.companyId)
+  const lastLine = (tab: Tab) => tab.commerce.getOrderById(bill.orderId)!.timeline.at(-1)!.text
+  assert.equal(lastLine(app), 'Placed on account (Net 15), invoice INV-1004')
   assert.equal(app.maropay.confirmCheckout(session.id).ok, true)
   assert.equal(app.trade.creditFor(buyer.company).available.amount, 0)
   await settle()
   const merchant = openTab()
   const receipt = { method: 'Cheque' as const, date: bill.issued }
   assert.equal(await merchant.maropay.recordInvoicePayment(bill, receipt), true)
+  assert.equal(lastLine(merchant), 'Payment of $5,000.00 received by cheque, invoice INV-1004')
   assert.equal(await second.maropay.recordInvoicePayment(bill, receipt), false)
   await settle()
   const fresh = openTab()
@@ -468,6 +473,47 @@ test('two tabs compete for shop credit, one bill survives reload and one payment
   assert.deepEqual(fresh.trade.invoiceFor(channelId, bill.orderId)?.receipt, receipt)
   assert.equal(fresh.trade.creditFor(buyer.company).available.amount, 500000)
   assert.equal(fresh.commerce.getOrderById(bill.orderId)?.paymentStatus, 'Paid')
+})
+
+test('cancelling an order on account voids its unpaid invoice and frees the credit; a paid invoice stays paid', async () => {
+  browser.clear()
+  const app = openTab()
+  const channelId = 'torqline-demo'
+  const buyer = app.trade.buyerFor(channelId, 'luis.salgado@example.com')!
+  const input = {
+    channelId, methodId: 'on_account', flow: 'manual' as const, amount: money(38992, 'USD'), trade: true as const,
+    customer: { name: buyer.name, email: buyer.email }, companyId: buyer.companyId,
+    lineItems: [{ product: 'Brake pads', sku: 'BP', qty: 1, price: '389.92', productId: 101 }],
+  }
+  const free = () => app.trade.creditFor(buyer.company).available.amount
+  const before = free()
+  const one = await app.maropay.placeOnAccount(input)
+  const two = await app.maropay.placeOnAccount(input)
+  assert.ok(one.ok && two.ok)
+  const [open, paid] = [one.value.session.invoice!, two.value.session.invoice!]
+  assert.equal(free(), before - 77984)
+  await settle()
+
+  assert.equal(await app.maropay.recordInvoicePayment(paid, { method: 'Cheque', date: paid.issued }), true)
+  assert.equal(app.commerce.cancelOrder(open.orderId), true)
+  assert.equal(app.commerce.cancelOrder(paid.orderId), true)
+  await settle()
+  const today = open.issued
+  const check = (tab: Tab) => {
+    const read = (orderId: number) => tab.trade.invoiceFor(channelId, orderId)!
+    assert.deepEqual([invoiceStatus(read(open.orderId), today), invoiceStatus(read(paid.orderId), today)], ['Voided', 'Paid'])
+    assert.equal(tab.trade.creditFor(buyer.company).available.amount, before)
+    const orders = [open, paid].map((bill) => tab.commerce.getOrderById(bill.orderId)!)
+    assert.deepEqual(orders.map((o) => [o.status, o.paymentStatus]), [['Cancelled', 'Voided'], ['Cancelled', 'Paid']])
+    assert.ok(orders[0]!.timeline.some((e) => e.text === `Invoice ${open.number} voided`))
+  }
+  check(app)
+  const fresh = openTab()
+  check(fresh)
+  // No payment is taken on a voided invoice, and the paid one can still be refunded.
+  assert.equal(await fresh.maropay.recordInvoicePayment(open, { method: 'Card', date: today }), false)
+  assert.equal(fresh.commerce.refundOrder(paid.orderId, '389.92', '').ok, true)
+  assert.equal(fresh.commerce.getOrderById(paid.orderId)!.paymentStatus, 'Refunded')
 })
 
 test('restore twice drops only this store’s B2B checkouts, even after removal and in a stale tab', async () => {

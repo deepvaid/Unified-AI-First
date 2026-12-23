@@ -1,0 +1,394 @@
+// Web orders and stock as the app's stores run them: an order placed at a store's checkout takes
+// its units once, whichever way it is paid; a reload, another tab, an order from before and the
+// sample orders take none; a cancellation puts them back, a refund does not; and a restore or
+// another theme leaves the stock as seeded.
+// The stores import each other with '@/', so the resolve hook is registered first.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+import { setMaxListeners } from 'node:events'
+
+register('../support/appImports.mjs', import.meta.url)
+
+const memory = new Map<string, string>()
+const storageOf = (map: Map<string, string>) => ({
+  getItem: (key: string) => map.get(key) ?? null,
+  setItem: (key: string, value: string) => { map.set(key, String(value)) },
+  removeItem: (key: string) => { map.delete(key) },
+  key: (index: number) => [...map.keys()][index] ?? null,
+  get length() { return map.size },
+  clear: () => map.clear(),
+})
+let window: EventTarget
+/** A new browser: the tabs of the last test are let go. */
+function openBrowser() {
+  memory.clear()
+  const localStorage = storageOf(memory)
+  window = Object.assign(new EventTarget(), { localStorage, setInterval: () => 0 })
+  setMaxListeners(0, window)
+  Object.assign(globalThis, { localStorage, sessionStorage: storageOf(new Map()), window })
+}
+openBrowser()
+
+const { createPinia, setActivePinia } = await import('pinia')
+const { useCommerceStore } = await import('@/stores/useCommerce')
+const { useMaropayStore } = await import('@/stores/useMaropay')
+const { useDemoStores } = await import('@/stores/useDemoStores')
+const { useSubscriptionsStore } = await import('@/stores/useSubscriptions')
+const { useAccountsStore } = await import('@/stores/useAccounts')
+const { useRbacStore } = await import('@/stores/useRbac')
+const { useRefundsStore } = await import('@/stores/useRefunds')
+const { parseDecimal } = await import('@/maropay/money')
+const { linePlan } = await import('@/subscriptions/plans')
+const { VITAHEAL_STARTER_KIT_ID, VITAHEAL_UNWIND_REFILL_ID } = await import('@/storefront/vitahealDemo')
+
+const NF = 'northfold-demo'
+const VH = 'vitaheal-demo'
+/** The account's first web store, which sells the shared catalogue. */
+const SHARED = 'retest-sales-notification'
+const LEDGER = 'mp.commerce.inventory.v1'
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+function openTab() {
+  setActivePinia(createPinia())
+  return { commerce: useCommerceStore(), maropay: useMaropayStore(), demo: useDemoStores(), subscriptions: useSubscriptionsStore() }
+}
+type Tab = ReturnType<typeof openTab>
+/** What the other tab saved reaches this one. */
+const heard = (from: Map<string, string>) => {
+  for (const [key, newValue] of memory) if (from.get(key) !== newValue) window.dispatchEvent(Object.assign(new Event('storage'), { key, newValue }))
+}
+
+interface Bought { productId: number; variantId?: number; sku: string; qty: number; plan?: ReturnType<typeof linePlan> }
+const buy = (lines: Bought[], channelId = NF, more: { methodId?: string; flow?: 'success' | 'declined' | 'manual' } = {}) => (tab: Tab) => {
+  const started = tab.maropay.startCheckout({
+    channelId, methodId: 'card', flow: 'success', amount: parseDecimal('50.00', 'USD')!, cardLabel: null,
+    customer: { name: 'Ava Brown', email: 'ava.brown@example.com' },
+    lineItems: lines.map((line) => ({ product: 'Item', price: '10.00', ...line })), ...more,
+  })
+  assert.ok(started.ok, JSON.stringify(started))
+  const step = tab.maropay.confirmCheckout(started.value.id)
+  assert.ok(step.ok, JSON.stringify(step))
+  return step.value.session.order
+}
+
+/** A Northfold variant with at least `units` in stock. */
+const stocked = (tab: Tab, units = 4, channelId = NF) => {
+  const product = tab.commerce.products.find((p) => p.channelIds?.includes(channelId) && (p.detail?.variantsList ?? []).some((v) => total(v.stock) >= units))!
+  const variant = product.detail!.variantsList.find((v) => total(v.stock) >= units)!
+  return { productId: product.id, variantId: variant.id, sku: variant.sku }
+}
+const total = (stock: Record<string, number>) => Object.values(stock).reduce((sum, n) => sum + n, 0)
+const left = (tab: Tab, item: { productId: number; variantId?: number }) => {
+  const product = tab.commerce.products.find((p) => p.id === item.productId)!
+  const variant = product.detail?.variantsList.find((v) => v.id === item.variantId)
+  return variant ? total(variant.stock) : product.inventory
+}
+const moves = (tab: Tab) => tab.commerce.stockHistory.map((m) => [m.reason, m.reference, m.after - m.before])
+
+test('a paid order takes its units from where it ships, once, and says so in the movements', async () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab)
+  const had = left(tab, item)
+  const product = tab.commerce.products.find((p) => p.id === item.productId)!
+  const inventory = product.inventory
+  const placed = buy([{ ...item, qty: 2 }])(tab)!
+  assert.equal(left(tab, item), had - 2)
+  assert.equal(product.inventory, inventory - 2, 'the product’s own count follows')
+  assert.deepEqual(moves(tab), [['Web order', placed.orderNumber, -2]])
+  assert.equal(tab.commerce.stockHistory[0]!.location, tab.commerce.getOrderById(placed.id)!.fulfilledFromLocation)
+  await settle()
+
+  for (let reload = 0; reload < 2; reload++) {
+    const again = openTab()
+    assert.ok(again.commerce.getOrderById(placed.id), 'the order is there again')
+    assert.equal(left(again, item), had - 2, 'and took nothing more')
+    assert.equal(again.commerce.stockHistory.length, 1)
+    await settle()
+  }
+})
+
+test('another tab shows the order and its stock, and takes none', async () => {
+  openBrowser()
+  const admin = openTab()
+  await settle()
+  const shop = openTab()
+  const item = stocked(shop)
+  const had = left(shop, item)
+  const before = new Map(memory)
+  const placed = buy([{ ...item, qty: 3 }])(shop)!
+  await settle()
+  heard(before)
+  await settle()
+  for (const tab of [admin, shop]) {
+    assert.ok(tab.commerce.getOrderById(placed.id))
+    assert.equal(left(tab, item), had - 3)
+    assert.equal(tab.commerce.stockHistory.length, 1)
+  }
+  // Cancelled in the admin: the shop's tab has the units back, once.
+  const then = new Map(memory)
+  assert.equal(admin.commerce.cancelOrder(placed.id), true)
+  await settle()
+  heard(then)
+  await settle()
+  assert.equal(shop.commerce.cancelOrder(placed.id), false)
+  for (const tab of [admin, shop]) {
+    assert.equal(left(tab, item), had)
+    assert.deepEqual(moves(tab), [['Web order cancelled', placed.orderNumber, 3], ['Web order', placed.orderNumber, -3]])
+  }
+})
+
+test('an order still to be paid takes its units too; a declined card takes none', () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab)
+  const had = left(tab, item)
+  assert.equal(buy([{ ...item, qty: 1 }], NF, { flow: 'declined' })(tab), null)
+  assert.equal(left(tab, item), had)
+  const order = buy([{ ...item, qty: 1 }], NF, { flow: 'manual' })(tab)!
+  assert.notEqual(tab.commerce.getOrderById(order.id)!.paymentStatus, 'Paid')
+  assert.equal(left(tab, item), had - 1)
+})
+
+test('cancelling puts the units back up to the moment the parcel leaves, after a reload too; a shipped order keeps them', async () => {
+  openBrowser()
+  let tab = openTab()
+  const item = stocked(tab, 6)
+  const had = left(tab, item)
+  const packed = buy([{ ...item, qty: 2 }])(tab)!
+  const sent = buy([{ ...item, qty: 1 }])(tab)!
+  const row = (id: number) => tab.commerce.fulfillments.find((f) => f.orderId === id)!.id
+  tab.commerce.packFulfillment(row(packed.id))
+  tab.commerce.pickFulfillmentCarrier(row(packed.id), { carrier: 'UPS', service: 'Standard', trackingNumber: 'T1' })
+  tab.commerce.markShipped([row(sent.id)])
+  await settle()
+
+  tab = openTab()
+  assert.equal(tab.commerce.cancelOrder(sent.id), false)
+  assert.equal(left(tab, item), had - 3)
+  assert.equal(tab.commerce.cancelOrder(packed.id), true)
+  assert.equal(tab.commerce.cancelOrder(packed.id), false)
+  assert.equal(left(tab, item), had - 1)
+  await settle()
+
+  tab = openTab()
+  assert.equal(tab.commerce.getOrderById(packed.id)!.status, 'Cancelled')
+  assert.equal(left(tab, item), had - 1)
+})
+
+test('a refund leaves the stock alone; cancelling the refunded order, still here, puts it back', () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab)
+  const had = left(tab, item)
+  const order = buy([{ ...item, qty: 2 }])(tab)!
+  assert.equal(tab.commerce.refundOrder(order.id, '50.00', 'Changed their mind').ok, true)
+  assert.equal(left(tab, item), had - 2)
+  assert.equal(tab.commerce.cancelOrder(order.id), true)
+  assert.equal(left(tab, item), had)
+})
+
+test('a refund through the store’s payment provider says why and who in the Refunds report, after a reload too', async () => {
+  openBrowser()
+  const tab = openTab()
+  const order = buy([{ ...stocked(tab), qty: 2 }])(tab)!
+  assert.equal(tab.commerce.refundOrder(order.id, '20.00', 'Late delivery').ok, true)
+  await settle()
+  const me = useRbacStore().currentUser!.name
+  for (const refunds of [useRefundsStore(), (openTab(), useRefundsStore())]) {
+    assert.deepEqual(refunds.refunds.filter((row) => row.orderId === order.id).map((row) => [row.amount, row.reason, row.by]), [[20, 'Late delivery', me]])
+  }
+})
+
+test('too few where the order ships from: the rest comes from another location, and goes back there', () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab)
+  const variant = () => tab.commerce.products.find((p) => p.id === item.productId)!.detail!.variantsList.find((v) => v.id === item.variantId)!
+  variant().stock = { 'Oxford Warehouse': 1, 'Retail Hub - TX': 4 }
+  const order = buy([{ ...item, qty: 3 }])(tab)!
+  assert.equal(tab.commerce.getOrderById(order.id)!.fulfilledFromLocation, 'Oxford Warehouse')
+  assert.deepEqual({ ...variant().stock }, { 'Oxford Warehouse': 0, 'Retail Hub - TX': 2 })
+  tab.commerce.cancelOrder(order.id)
+  assert.deepEqual({ ...variant().stock }, { 'Oxford Warehouse': 1, 'Retail Hub - TX': 4 })
+})
+
+test('a backorder takes what there is, and a cancellation puts back no more than that', () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab)
+  const variant = tab.commerce.products.find((p) => p.id === item.productId)!.detail!.variantsList.find((v) => v.id === item.variantId)!
+  variant.allowBackorder = true
+  variant.stock = { 'Oxford Warehouse': 2 }
+  const order = buy([{ ...item, qty: 5 }])(tab)!
+  assert.equal(left(tab, item), 0)
+  tab.commerce.cancelOrder(order.id)
+  assert.equal(left(tab, item), 2)
+})
+
+test('the shared catalogue: the order ships from where its product is, and the ledger keeps the count', async () => {
+  openBrowser()
+  const tab = openTab()
+  const product = tab.commerce.products.find((p) => !p.channelIds?.length && p.inventory > 50)!
+  const had = product.inventory
+  const order = buy([{ productId: product.id, sku: product.sku, qty: 2 }], SHARED)(tab)!
+  assert.equal(product.inventory, had - 2)
+  const [move] = tab.commerce.stockHistory
+  const row = tab.commerce.inventory.find((r) => r.sku === product.sku)!
+  assert.equal(move!.location, row.locationId)
+  assert.equal(tab.commerce.productStock(product)[tab.commerce.getOrderById(order.id)!.fulfilledFromLocation], row.stockByLocation[row.locationId])
+  await settle()
+  const again = openTab()
+  assert.equal(again.commerce.products.find((p) => p.id === product.id)!.inventory, had - 2)
+  again.commerce.cancelOrder(order.id)
+  assert.equal(again.commerce.products.find((p) => p.id === product.id)!.inventory, had)
+})
+
+test('a kit made from its parts takes them, and can be made as often as they still allow', () => {
+  openBrowser()
+  const { commerce, maropay, demo, subscriptions } = openTab()
+  const tab = { commerce, maropay, demo, subscriptions }
+  const [helmet, lock] = commerce.products.filter((p) => !p.channelIds?.length && p.inventory > 20 && p.inventory < 200)
+  const part = (p: typeof helmet, qty: number) => ({ productId: p!.id, name: p!.name, sku: p!.sku, qty, price: p!.price, inStock: p!.inventory })
+  const makes = () => Math.min(helmet!.inventory, Math.floor(lock!.inventory / 2))
+  const kit = commerce.createProduct({
+    name: 'Starter set', sku: 'SET-1', category: 'Kit', vendor: '—', price: '90.00', inventory: makes(), variants: 1, type: 'kit', publishStatus: 'Published',
+    components: [part(helmet, 1), part(lock, 2)],
+  })
+  const had = [helmet!.inventory, lock!.inventory]
+  const order = buy([{ productId: kit.id, sku: kit.sku, qty: 3 }], SHARED)(tab)!
+  assert.deepEqual([helmet!.inventory, lock!.inventory], [had[0]! - 3, had[1]! - 6])
+  const live = commerce.products.find((p) => p.id === kit.id)!
+  assert.equal(live.inventory, makes())
+  commerce.cancelOrder(order.id)
+  assert.deepEqual([helmet!.inventory, lock!.inventory], had)
+  assert.equal(live.inventory, makes())
+})
+
+test('subscriptions: the first order and each renewal take a whole delivery, a hidden refill’s too', () => {
+  openBrowser()
+  const tab = openTab()
+  const units = (id: number) => tab.commerce.products.find((p) => p.id === id)!.inventory
+  const kit = tab.commerce.products.find((p) => p.id === VITAHEAL_STARTER_KIT_ID)!
+  const had = [units(kit.id), units(VITAHEAL_UNWIND_REFILL_ID)]
+  const henry = tab.subscriptions.contracts.find((c) => c.channelId === VH && c.customer.name === 'Henry Walsh')!
+  const renewed = tab.subscriptions.chargeNow(henry.id)
+  assert.ok(renewed.ok)
+  assert.equal(units(VITAHEAL_UNWIND_REFILL_ID), had[1]! - 3, 'three refill bags')
+
+  const item = stocked(tab, 20, VH)
+  const before = left(tab, item)
+  const plan = { ...linePlan(tab.subscriptions.plans.find((p) => p.id === 'plan-3-month')!), unitsPerDelivery: 3 }
+  buy([{ ...item, qty: 2, plan }], VH)(tab)
+  assert.equal(left(tab, item), before - 6)
+
+  // The starter kit has a count of its own: a box leaves, not its parts.
+  buy([{ productId: kit.id, sku: kit.sku, qty: 1, plan: { ...plan, unitsPerDelivery: 1 } }], VH)(tab)
+  assert.deepEqual([units(kit.id), units(VITAHEAL_UNWIND_REFILL_ID)], [had[0]! - 1, had[1]! - 3])
+})
+
+test('Restore puts the stock back as seeded; an order from before then takes and puts back nothing', async () => {
+  openBrowser()
+  let tab = openTab()
+  await settle()
+  const item = stocked(tab)
+  const had = left(tab, item)
+  const order = buy([{ ...item, qty: 2 }])(tab)!
+  await settle()
+  assert.equal(tab.demo.restore(NF), true)
+  assert.equal(left(tab, item), had)
+  await settle()
+  tab = openTab()
+  await settle()
+  assert.ok(tab.commerce.getOrderById(order.id), 'a retail order stays')
+  assert.equal(left(tab, item), had)
+  assert.equal(tab.commerce.cancelOrder(order.id), true)
+  assert.equal(left(tab, item), had, 'nothing on top of the seeded stock')
+})
+
+test('another theme and back: the stock is as seeded, whatever was ordered in between', async () => {
+  openBrowser()
+  const tab = openTab()
+  await settle()
+  const item = stocked(tab)
+  const had = left(tab, item)
+  const first = buy([{ ...item, qty: 2 }])(tab)!
+  assert.equal(tab.demo.apply(NF, 'lumos'), true)
+  const lamp = stocked(tab)
+  const lamps = left(tab, lamp)
+  const second = buy([{ ...lamp, qty: 1 }])(tab)!
+  assert.equal(left(tab, lamp), lamps - 1)
+  assert.equal(tab.demo.apply(NF, 'northfold'), true)
+  assert.equal(left(tab, item), had)
+  tab.commerce.cancelOrders([first.id, second.id])
+  assert.equal(left(tab, item), had)
+})
+
+test('sample orders, and an order placed before web orders took stock, never take any', async () => {
+  openBrowser()
+  let tab = openTab()
+  assert.equal(tab.commerce.stockHistory.length, 0, 'the sample orders took none')
+  const item = stocked(tab)
+  const order = buy([{ ...item, qty: 2 }])(tab)!
+  await settle()
+  // As the version before this one left it: the order is kept, the stock untouched.
+  for (const key of [LEDGER, 'mp.demo-store.northfold-demo.products.v4']) memory.delete(key)
+  tab = openTab()
+  const had = left(tab, item)
+  assert.ok(tab.commerce.getOrderById(order.id))
+  assert.equal(tab.commerce.stockHistory.length, 0)
+  tab.commerce.cancelOrder(order.id)
+  assert.equal(left(tab, item), had)
+  // A sample order gives none back either.
+  const sample = tab.commerce.orders.find((o) => !o.pos && !o.paymentId && o.status === 'Processing' && tab.commerce.cancelStateOf(o).allowed)!
+  assert.equal(tab.commerce.cancelOrder(sample.id), true)
+  assert.equal(tab.commerce.stockHistory.length, 0)
+})
+
+test('a web order during a stocktake asks for a recount before it can be posted', () => {
+  openBrowser()
+  const { commerce, ...rest } = openTab()
+  const tab = { commerce, ...rest }
+  const item = stocked(tab)
+  const row = commerce.inventory.find((r) => r.id.endsWith(`:${item.variantId}`))!
+  const location = Object.keys(row.stockByLocation)[0]!
+  const id = commerce.startStocktake([row], location, 'Selected SKUs', false, 'Counter')
+  const take = commerce.stocktakes.find((t) => t.id === id)!
+  take.lines[0]!.counted = take.lines[0]!.expected
+  take.status = 'In review'
+  const order = buy([{ ...item, qty: 1 }])(tab)!
+  assert.equal(commerce.postStocktake(id, 'Reviewer'), false)
+  commerce.cancelOrder(order.id)
+  assert.equal(commerce.postStocktake(id, 'Reviewer'), true)
+})
+
+test('a payments reset forgets the orders: the next one with the same number gives back only its own units', async () => {
+  openBrowser()
+  const tab = openTab()
+  const item = stocked(tab, 8)
+  const had = left(tab, item)
+  const first = buy([{ ...item, qty: 5 }])(tab)!
+  tab.maropay.resetScenario()
+  assert.equal(left(tab, item), had - 5)
+  const next = buy([{ ...item, qty: 1 }])(tab)!
+  assert.equal(next.id, first.id)
+  tab.commerce.cancelOrder(next.id)
+  assert.equal(left(tab, item), had - 5)
+  await settle()
+  assert.deepEqual(JSON.parse(memory.get(LEDGER)!).webOrders, {})
+  assert.ok(useAccountsStore().activeId)
+})
+
+test('a store order’s refunds stay on its timeline after a reload, once each', async () => {
+  openBrowser()
+  const first = openTab()
+  const line = stocked(first)
+  const order = buy([{ productId: line.productId, sku: line.sku, qty: 1 }])(first)!
+  const refunds = (tab: Tab) => tab.commerce.getOrderById(order.id)!.timeline.filter((e) => e.text.startsWith('Refund of')).map((e) => e.text)
+  assert.equal(first.commerce.refundOrder(order.id, '5.00', 'Damaged').ok, true)
+  assert.equal(refunds(first).length, 1)
+  assert.match(refunds(first)[0]!, /\$5\.00 issued .* — Damaged$/)
+  await settle()
+  assert.deepEqual(refunds(openTab()), refunds(first))
+})

@@ -9,6 +9,8 @@ import MpListRow from '@/components/MpListRow.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import { useToast } from '@/composables/useToast'
 import { chartLegendOptions, useChartTheme } from '@/plugins/chartPalette'
+import { formatCurrency } from '@/utils/formatCurrency'
+import { splitWhole } from '@/utils/splitWhole'
 
 const { palette, theme, applyChartTheme } = useChartTheme()
 const toast = useToast()
@@ -31,27 +33,37 @@ function jitter(value: number, min: number, max: number, step: number): number {
   return Math.min(max, Math.max(min, next))
 }
 
-const now = ref(new Date())
-const visitors = ref(rand(3, 9))
-const totalSales = ref(rand(80, 320))
-const sessions = ref(rand(6, 18))
-const orders = ref(rand(0, 4))
-const activeCarts = ref(rand(1, 5))
-const checkingOut = ref(rand(0, 3))
-const purchased = ref(rand(0, 4))
+// The last 30 minutes, a minute at a time. What was sold is one list, so the orders, the sales, the
+// purchases and the top products are all counted from it and cannot disagree.
+interface LiveProduct { name: string; price: number }
+const LIVE_PRODUCTS: LiveProduct[] = [
+  { name: 'Boltline Commuter Max Electric Scooter', price: 699 },
+  { name: 'Boltline Glide 350 Electric Scooter', price: 449 },
+  { name: 'Halocap Light-Up Commuter Helmet', price: 89.99 },
+  { name: 'Village Heavy-Duty Folding Lock', price: 54.99 },
+  { name: 'Brightbeam Front and Rear Light Set', price: 59.99 },
+]
+/** A minute's order, one product each; most minutes have none. */
+function minuteOrder(): LiveProduct | null {
+  return Math.random() < 0.12 ? LIVE_PRODUCTS[rand(0, LIVE_PRODUCTS.length - 1)]! : null
+}
 
-const visitorsHistory = ref<number[]>(
-  Array.from({ length: HISTORY_POINTS }, () => rand(2, 12))
-)
-const ordersHistory = ref<number[]>(
-  Array.from({ length: HISTORY_POINTS }, () => rand(0, 3))
-)
-const salesHistory = ref<number[]>(
-  Array.from({ length: HISTORY_POINTS }, () => rand(20, 80))
-)
-const sessionsHistory = ref<number[]>(
-  Array.from({ length: HISTORY_POINTS }, () => rand(4, 18))
-)
+const now = ref(new Date())
+const orderMinutes = ref<Array<LiveProduct | null>>(Array.from({ length: HISTORY_POINTS }, minuteOrder))
+const placed = computed(() => orderMinutes.value.filter((order): order is LiveProduct => order !== null))
+const orders = computed(() => placed.value.length)
+const totalSales = computed(() => placed.value.reduce((sum, order) => sum + order.price, 0))
+const ordersHistory = computed(() => orderMinutes.value.map((order) => (order ? 1 : 0)))
+const salesHistory = computed(() => orderMinutes.value.map((order) => order?.price ?? 0))
+
+const visitors = ref(rand(3, 9))
+/** Everyone here now, and everyone who bought, had a session. */
+const sessions = ref(Math.max(visitors.value, orders.value) + rand(3, 9))
+const activeCarts = ref(rand(1, 5))
+const checkingOut = ref(rand(0, activeCarts.value))
+
+const visitorsHistory = ref<number[]>([...Array.from({ length: HISTORY_POINTS - 1 }, () => rand(2, 12)), visitors.value])
+const sessionsHistory = ref<number[]>([...Array.from({ length: HISTORY_POINTS - 1 }, () => rand(8, 18)), sessions.value])
 
 function buildTimeLabels(): string[] {
   const labels: string[] = []
@@ -71,17 +83,12 @@ let countdownTimer: number | undefined
 
 function tick(): void {
   visitors.value = jitter(visitors.value, 0, 24, 5)
-  totalSales.value = totalSales.value + rand(-30, 90)
-  if (totalSales.value < 0) totalSales.value = 0
-  sessions.value = jitter(sessions.value, 0, 40, 6)
-  orders.value = jitter(orders.value, 0, 12, 2)
+  orderMinutes.value = [...orderMinutes.value.slice(1), minuteOrder()]
+  sessions.value = jitter(sessions.value, Math.max(visitors.value, orders.value), 40, 6)
   activeCarts.value = jitter(activeCarts.value, 0, 14, 3)
-  checkingOut.value = jitter(checkingOut.value, 0, 8, 2)
-  purchased.value = purchased.value + (Math.random() < 0.6 ? rand(1, 2) : 0)
+  checkingOut.value = jitter(checkingOut.value, 0, activeCarts.value, 2)
 
   visitorsHistory.value = [...visitorsHistory.value.slice(1), visitors.value]
-  ordersHistory.value = [...ordersHistory.value.slice(1), orders.value]
-  salesHistory.value = [...salesHistory.value.slice(1), rand(20, 100)]
   sessionsHistory.value = [...sessionsHistory.value.slice(1), sessions.value]
   activityLabels.value = buildTimeLabels()
   now.value = new Date()
@@ -145,7 +152,7 @@ const justNowLabel = computed(() => {
   return `${Math.floor(seconds / 60)}m ago`
 })
 
-const formattedSales = computed(() => `$${totalSales.value.toLocaleString()}`)
+const formattedSales = computed(() => formatCurrency(totalSales.value))
 
 // ─── Full screen ───────────────────────────────────────────────
 const rootRef = ref<HTMLElement | null>(null)
@@ -238,10 +245,8 @@ const activitySeries = computed(() => [
 
 // ─── Donut: New vs returning ───────────────────────────────────
 const customerMixSeries = computed(() => {
-  const total = Math.max(1, sessions.value * 2 + 8)
-  const returning = Math.max(2, Math.round(total * 0.38))
-  const fresh = total - returning
-  return [fresh, returning]
+  const returning = Math.round(sessions.value * 0.38)
+  return [sessions.value - returning, returning]
 })
 
 // donut: cyan (new) + purple (returning)
@@ -283,13 +288,18 @@ const donutOptions = computed<ApexOptions>(() => {
 })
 
 // ─── Map + locations (mock) ────────────────────────────────────
-const topLocations = computed(() => [
-  { flag: '🇺🇸', name: 'United States', city: 'New York', sessions: Math.max(0, sessions.value + rand(2, 6)), lat: 40.71, lng: -74.01 },
-  { flag: '🇬🇧', name: 'United Kingdom', city: 'London', sessions: Math.max(0, Math.round(sessions.value * 0.6) + rand(0, 3)), lat: 51.51, lng: -0.13 },
-  { flag: '🇨🇦', name: 'Canada', city: 'Toronto', sessions: Math.max(0, Math.round(sessions.value * 0.45) + rand(0, 2)), lat: 43.65, lng: -79.38 },
-  { flag: '🇦🇺', name: 'Australia', city: 'Sydney', sessions: Math.max(0, Math.round(sessions.value * 0.32) + rand(0, 2)), lat: -33.87, lng: 151.21 },
-  { flag: '🇩🇪', name: 'Germany', city: 'Berlin', sessions: Math.max(0, Math.round(sessions.value * 0.22) + rand(0, 1)), lat: 52.52, lng: 13.41 },
-])
+/** Each market's share of the sessions. */
+const LOCATIONS = [
+  { flag: '🇺🇸', name: 'United States', city: 'New York', share: 0.44, lat: 40.71, lng: -74.01 },
+  { flag: '🇬🇧', name: 'United Kingdom', city: 'London', share: 0.2, lat: 51.51, lng: -0.13 },
+  { flag: '🇨🇦', name: 'Canada', city: 'Toronto', share: 0.16, lat: 43.65, lng: -79.38 },
+  { flag: '🇦🇺', name: 'Australia', city: 'Sydney', share: 0.12, lat: -33.87, lng: 151.21 },
+  { flag: '🇩🇪', name: 'Germany', city: 'Berlin', share: 0.08, lat: 52.52, lng: 13.41 },
+]
+const topLocations = computed(() => {
+  const counts = splitWhole(sessions.value, LOCATIONS.map((location) => location.share))
+  return LOCATIONS.map((location, index) => ({ ...location, sessions: counts[index]! }))
+})
 
 function pinSize(sessions: number): number {
   if (sessions >= 15) return 16
@@ -310,7 +320,7 @@ function buildMarkerIcon(size: number, sessions: number, label: string): L.DivIc
     html: `
       <div class="live-map__pin" style="--pin-size: ${size}px;">
         <span class="live-map__pin-pulse"></span>
-        <span class="live-map__pin-dot" aria-label="${label}: ${sessions} sessions"></span>
+        <span class="live-map__pin-dot" role="img" aria-label="${label}: ${sessions} sessions"></span>
       </div>
     `,
     iconSize: [container, container],
@@ -402,17 +412,20 @@ watch(topLocations, () => {
   renderMarkers()
 }, { deep: true })
 
-const topProducts = computed(() => [
-  { name: 'Boltline Commuter Max Electric Scooter', revenue: 1240 + rand(-80, 120) },
-  { name: 'Boltline Glide 350 Electric Scooter', revenue: 860 + rand(-60, 90) },
-  { name: 'Halocap Light-Up Commuter Helmet', revenue: 720 + rand(-50, 70) },
-  { name: 'Village Heavy-Duty Folding Lock', revenue: 540 + rand(-40, 60) },
-  { name: 'Brightbeam Front and Rear Light Set', revenue: 320 + rand(-30, 40) },
-])
+const topProducts = computed(() => LIVE_PRODUCTS
+  .map((product) => ({ name: product.name, revenue: placed.value.filter((order) => order.name === product.name).length * product.price }))
+  .filter((product) => product.revenue > 0)
+  .sort((a, b) => b.revenue - a.revenue))
+
+/** Minutes since the last order, or null with none in the last 30. */
+const lastOrderAgo = computed(() => {
+  const index = ordersHistory.value.lastIndexOf(1)
+  return index < 0 ? null : HISTORY_POINTS - 1 - index
+})
 
 const recentActivity = computed(() => [
   { icon: 'shopping-cart', color: 'primary', label: 'Cart updated', meta: `Toronto, CA · ${rand(1, 30)}s ago` },
-  { icon: 'credit-card', color: 'success', label: 'Order placed', meta: `New York, US · ${rand(15, 60)}s ago` },
+  ...(lastOrderAgo.value === null ? [] : [{ icon: 'credit-card', color: 'success', label: 'Order placed', meta: `New York, US · ${lastOrderAgo.value ? `${lastOrderAgo.value}m ago` : 'just now'}` }]),
   { icon: 'eye', color: 'info', label: 'Viewing product', meta: `Berlin, DE · ${rand(20, 80)}s ago` },
   { icon: 'user-plus', color: 'secondary', label: 'New visitor', meta: `Sydney, AU · ${rand(30, 90)}s ago` },
   { icon: 'shopping-cart', color: 'warning', label: 'Cart abandoned', meta: `London, UK · ${rand(40, 120)}s ago` },
@@ -422,7 +435,7 @@ const recentActivity = computed(() => [
 <template>
   <div ref="rootRef" class="live-view d-flex flex-column gap-5">
     <!-- Header -->
-    <MpPageHeader title="Live View" subtitle="Real-time store activity across your storefront">
+    <MpPageHeader title="Live View" subtitle="Store activity over the last 30 minutes">
       <template #actions>
         <div class="d-flex align-center gap-2 mr-1">
           <span class="live-dot" />
@@ -559,7 +572,7 @@ const recentActivity = computed(() => [
         <v-icon size="18" class="funnel__arrow">chevron-right</v-icon>
         <div class="funnel__step">
           <div class="text-caption text-medium-emphasis">Purchased</div>
-          <div class="funnel__value">{{ purchased }}</div>
+          <div class="funnel__value">{{ orders }}</div>
         </div>
       </div>
     </v-card>
@@ -625,9 +638,10 @@ const recentActivity = computed(() => [
                 </template>
                 <span class="text-body-2">{{ p.name }}</span>
                 <template #trailing>
-                  <span class="text-body-2 font-weight-medium">${{ p.revenue.toLocaleString() }}</span>
+                  <span class="text-body-2 font-weight-medium">{{ formatCurrency(p.revenue) }}</span>
                 </template>
               </MpListRow>
+              <p v-if="!topProducts.length" class="text-body-2 text-medium-emphasis mb-0">No sales in the last 30 minutes.</p>
             </div>
           </v-card>
         </div>
@@ -846,9 +860,13 @@ const recentActivity = computed(() => [
 // Leaflet controls & popup styling to match the UI
 :deep(.leaflet-control-attribution) {
   font-size: 10px;
-  opacity: 0.7;
-  background: rgba(var(--v-theme-surface), 0.8) !important;
-  color: rgb(var(--v-theme-on-surface));
+  background: rgb(var(--v-theme-surface)) !important;
+  color: var(--on-surface-muted);
+}
+
+// Leaflet's own link blue does not read on the dark surface.
+:deep(.leaflet-control-attribution a) {
+  color: var(--accent-default);
 }
 
 :deep(.leaflet-control-zoom) {

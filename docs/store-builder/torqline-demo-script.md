@@ -116,7 +116,7 @@ For the [23-step live tour](https://future.maropost.com/accounts/2000290/compani
 ### Application review
 
 1. Start as Nina. Submit without accepting the terms, correct the highlighted field and send again. Enter six digits and choose **Verify and submit**. The demo creates TA-4004 in this tab only.
-2. Show **In review**. In **Commerce → B2B → Business Applications**, point out the badge, age, store filter and status tabs. Select two rows to show bulk actions, then clear the selection.
+2. Show **In review**. In **Commerce → B2B → Business Applications**, point out the badge, age and status tabs. Select two rows to show bulk actions, then clear the selection.
 3. Open TA-4004. Read Nina’s details and open the resale certificate.
 4. Select **Approve**, create Northside with Wholesale pricing and confirm. Nina is the company admin. In the product she gets an email with the decision; the demo sends none.
 5. Use Greg’s separate TA-4005 for **Reject**. Add an internal note and leave the reason private. Greg sees that he was not approved, and can apply again. The review replay ends here. The next steps use the established company and save real changes in the demo browser.
@@ -125,7 +125,7 @@ For the [23-step live tour](https://future.maropost.com/accounts/2000290/compani
 
 For a manual demo, use separate tabs for the merchant, Nina and Sam in the same browser. Demo sign-in accepts any six digits.
 
-1. Open **Commerce → B2B → Companies → Northside Tire & Brake**. Show the two shops and the parent’s $10,000 limit. The $960 overdue invoice leaves $9,040 available. Record the full amount and show $10,000 available again.
+1. Open **Commerce → B2B → Companies → Northside Tire & Brake**. Show the two shops and the parent’s $10,000 limit. The $731.10 overdue invoice leaves $9,268.90 available. Record the full amount and show $10,000 available again.
 2. Open **Add sub-company** to show the editable tax ID. A new sub-company starts with the parent’s group and Net 30. Set its own credit limit before buying on account.
 3. On Torqline, sign in as **nina.kowalski@example.com**. Open **Your account → Company**, choose **Add user** and give Sam Patel, **sam.patel@example.com**, access at Northside Dublin.
 4. Sign in as Sam in the third tab. In Quick order add ten front ceramic brake pads. Point out the sticky total and **Add to cart** while scrolling. At $48.74 each, the $487.40 order clears the $300 minimum. Enter **DUB-1048** and select **Pay on account (Net 30)**. To show a shortfall, first lower Dublin’s limit to $400 in the merchant tab, then restore it to $5,000.

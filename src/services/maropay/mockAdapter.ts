@@ -137,6 +137,8 @@ export interface AdapterEnv {
   /** What the operations know about sales channels — names for task titles, facts for store checks. Pure callers may leave them out. */
   channelName?: (channelId: string) => string
   channelFacts?: (channelId: string) => ChannelFacts | null
+  /** The signed-in person's name, kept on the refunds they give. */
+  by?: string
 }
 
 /** Mock step-up code shown in the prototype's own hint. */
@@ -1231,6 +1233,17 @@ export function markManualPayment(state: MaropayAccountState, paymentId: string,
   return ok(payment)
 }
 
+/** The order behind an unpaid invoice was cancelled, so no money is expected for it any more. */
+export function voidInvoicedPayment(state: MaropayAccountState, paymentId: string, env: AdapterEnv): Result<Payment> {
+  const payment = findPayment(state, paymentId)
+  if (!payment) return fail('not_found', 'That payment doesn’t exist on this account.')
+  if (payment.methodId !== 'on_account' || payment.status !== 'processing') return fail('stale_state', 'Only an unpaid invoice can be voided.')
+  payment.status = 'voided'
+  payment.expectedResolutionAt = null
+  event(state, payment, env, 'voided', 'Order cancelled, so its invoice was voided')
+  return ok(payment)
+}
+
 /** The shopper finishes (or walks away from) authentication or a redirect. */
 export function completeCheckoutAction(
   state: MaropayAccountState,
@@ -1318,9 +1331,10 @@ export function refundPayment(
     idempotencyKey: key,
     provider: payment.provider,
     failureReason: status === 'failed' ? 'The shopper’s bank rejected the refund. Nothing was deducted.' : null,
+    ...(env.by ? { by: env.by } : {}),
   }
   payment.refunds.push(refund)
-  const via = payment.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[payment.provider]} (original provider)`
+  const via = payment.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[payment.provider]}${payment.legacy ? ' (original provider)' : ''}`
   if (status === 'failed') {
     event(state, payment, env, 'refund_failed', `Refund of ${formatMoney(amount)} failed — ${refund.failureReason}`)
     return ok({ payment, refund })
@@ -1448,7 +1462,7 @@ export function recordHistoricalPayment(state: MaropayAccountState, input: Histo
   }
   recordCapture(state, payment, `hist_${input.id}`, env)
   event(state, payment, env, 'captured', `Payment captured${via}`)
-  if (input.outcome === 'refunded') refundPayment(state, payment.id, input.amount, 'Order refunded', `hist_refund_${input.id}`, env)
+  if (input.outcome === 'refunded') refundPayment(state, payment.id, input.amount, 'Order refunded', `hist_refund_${input.id}`, { ...env, by: undefined })
   return payment
 }
 

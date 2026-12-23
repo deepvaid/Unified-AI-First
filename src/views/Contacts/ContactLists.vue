@@ -15,6 +15,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const contactsStore = useContactsStore()
@@ -92,7 +93,7 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Lists"
-        :total-count="store.lists.length"
+        :total-count="matchingCount(store.lists, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />

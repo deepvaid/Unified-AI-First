@@ -16,6 +16,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const router = useRouter()
@@ -94,7 +95,13 @@ const tabCount = (key: string) => {
 
 // Toggle journey status between Active and Paused
 function toggleStatus(journey: typeof store.journeys[0]) {
-  journey.status = journey.status === 'Active' ? 'Paused' : 'Active'
+  const next = journey.status === 'Active' ? 'Paused' : 'Active'
+  const blocker = store.setJourneyStatus(journey.id, next)
+  if (blocker) {
+    toast.error(blocker, { title: `Can’t activate “${journey.name}”`, action: { label: 'Open journey', onClick: () => openBuilder(journey.id) } })
+    return
+  }
+  toast.success(`“${journey.name}” is ${next === 'Active' ? 'active' : 'paused'}`)
 }
 
 const toast = useToast()
@@ -155,7 +162,7 @@ function confirmDelete() {
         v-model:search="search"
         title="Journeys"
         search-placeholder="Search journeys..."
-        :total-count="filteredJourneys.length"
+        :total-count="matchingCount(filteredJourneys, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />

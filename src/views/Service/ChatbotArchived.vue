@@ -76,7 +76,7 @@ function restore(c: Chatbot) { cb.restore(c.id) }
           <MpStatusChip status="Archived" size="sm" />
         </template>
         <template #item.conversations="{ item }">
-          <span class="num">{{ item.conversations.toLocaleString() }}</span>
+          <span class="num">{{ cb.conversationCount(item.id).toLocaleString() }}</span>
         </template>
         <template #item.archivedOn="{ item }">
           <span>{{ item.archivedOn ?? '—' }}</span>

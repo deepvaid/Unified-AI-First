@@ -23,6 +23,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useToast } from '@/composables/useToast'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { formatNumber, formatPercent } from '@/utils/formatNumber'
+import { localDateKey } from '@/utils/localDate'
 import {
   ERFM_ENGAGEMENT_LEVELS,
   ERFM_GROUP_KEYS,
@@ -75,7 +76,6 @@ function labelFor(key: ErfmGroupKey): string {
 const baseDateMenu = ref(false)
 const comparisonDateMenu = ref(false)
 
-const iso = (d: Date) => d.toISOString().slice(0, 10)
 
 function shiftDays(isoDate: string, days: number): Date {
   const d = new Date(`${isoDate}T00:00:00`)
@@ -91,20 +91,20 @@ function shiftMonths(isoDate: string, months: number): Date {
 
 /** Base must precede the comparison date, and history stops 13 months back. */
 const baseDateBounds = computed(() => ({
-  min: iso(shiftMonths(erfmComparisonDate.value, -ERFM_MAX_HISTORY_MONTHS)),
-  max: iso(shiftDays(erfmComparisonDate.value, -1)),
+  min: localDateKey(shiftMonths(erfmComparisonDate.value, -ERFM_MAX_HISTORY_MONTHS)),
+  max: localDateKey(shiftDays(erfmComparisonDate.value, -1)),
 }))
 
 const comparisonDateBounds = computed(() => ({
-  min: iso(shiftDays(erfmBaseDate.value, 1)),
-  max: iso(new Date()),
+  min: localDateKey(shiftDays(erfmBaseDate.value, 1)),
+  max: localDateKey(new Date()),
 }))
 
 // v-date-picker works in Date objects; the store keeps ISO strings.
 const basePickerDate = computed({
   get: () => new Date(`${erfmBaseDate.value}T00:00:00`),
   set: (d: Date) => {
-    store.setErfmDates(iso(d), erfmComparisonDate.value)
+    store.setErfmDates(localDateKey(d), erfmComparisonDate.value)
     baseDateMenu.value = false
   },
 })
@@ -112,7 +112,7 @@ const basePickerDate = computed({
 const comparisonPickerDate = computed({
   get: () => new Date(`${erfmComparisonDate.value}T00:00:00`),
   set: (d: Date) => {
-    store.setErfmDates(erfmBaseDate.value, iso(d))
+    store.setErfmDates(erfmBaseDate.value, localDateKey(d))
     comparisonDateMenu.value = false
   },
 })
@@ -427,6 +427,7 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
         History goes back {{ ERFM_MAX_HISTORY_MONTHS }} months.
       </p>
 
+      <!-- A text field may not say it is expanded, so only what it opens is said. -->
       <div class="erfm-dates">
         <v-menu v-model="baseDateMenu" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
@@ -435,6 +436,10 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
               :model-value="erfmBaseDate"
               label="Base date"
               readonly
+              aria-haspopup="dialog"
+              :aria-expanded="undefined"
+              :aria-controls="undefined"
+              :aria-owns="undefined"
               append-inner-icon="calendar"
               class="erfm-dates__field"
             />
@@ -456,6 +461,10 @@ const hasData = computed(() => totalContacts.value.comparison > 0)
               :model-value="erfmComparisonDate"
               label="Comparison date"
               readonly
+              aria-haspopup="dialog"
+              :aria-expanded="undefined"
+              :aria-controls="undefined"
+              :aria-owns="undefined"
               append-inner-icon="calendar"
               class="erfm-dates__field"
             />

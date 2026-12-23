@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { canPost, conflicts, overlappingCounts, progress, readCountSheet, scan, undoScan, validUnits, type CountLine, type ScanReceipt, type Stocktake } from '@/commerce/stocktake'
+import { canPost, conflicts, MULTIPLE_MATCHES, overlappingCounts, progress, readCountSheet, scan, splitScan, undoScan, validUnits, type CountLine, type ScanReceipt, type Stocktake } from '@/commerce/stocktake'
 import { filterStockRows, stockDate, stockQuantity, stocktakeImpact } from '@/commerce/stockDisplay'
 import { downloadCsv } from '@/utils/exportCsv'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useToast } from '@/composables/useToast'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -17,6 +18,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
+import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 
@@ -40,6 +42,11 @@ function templateCsv() {
     { title: 'SKU', value: 'sku' }, { title: 'Counted', value: () => '' },
   ])
 }
+function openImport() {
+  upload.value = null
+  sheetError.value = ''
+  importing.value = true
+}
 async function importCsv() {
   const t = take.value
   const file = upload.value
@@ -59,15 +66,7 @@ async function importCsv() {
   }
 }
 const name = ref('')
-const scanning = ref(false)
-async function toggleScanner() {
-  scanning.value = !scanning.value
-  if (scanning.value) {
-    await nextTick()
-    scanField.value?.focus()
-  }
-}
-const scanField = ref<{ focus: () => void }>()
+const scanField = ref<{ focus: () => void; blur: () => void }>()
 const recent = ref<ScanReceipt[]>([])
 const scanError = ref('')
 const invalidRow = ref('')
@@ -86,6 +85,15 @@ const take = computed(() => props.visible ? store.stocktakes.find(t => t.id === 
 const editing = computed(() => take.value?.status === 'In progress')
 const reviewing = computed(() => take.value?.status === 'In review')
 const hidden = computed(() => !!take.value?.blind && editing.value)
+/** A phone or a warehouse scanner: one screen made for the next scan, in place of the count sheet. */
+const handheld = computed(() => xs.value && editing.value)
+/** On a handheld, the product on screen: the last one scanned, or picked from the list. */
+const current = ref<CountLine>()
+const listing = ref(false)
+/** The scan field opens no on-screen keyboard until someone asks to type a code. */
+const typing = ref(false)
+const quantity = ref('')
+const quantityError = ref('')
 const eligible = computed(() => scope.value === 'Selected SKUs' ? store.inventory : store.inventory.filter(row => row.locationId === location.value || location.value in row.stockByLocation))
 const categories = computed(() => [...new Set(eligible.value.map(row => row.category))].sort())
 const scoped = computed(() => eligible.value.filter(row => scope.value === 'Full location'
@@ -122,7 +130,7 @@ const matchingCounts = computed(() => filterStockRows(list.value, search.value,
   t => [t.name, t.id, t.site, t.scope, t.owner, t.status, stockDate(t.started)]))
 const shown = computed(() => {
   const term = search.value.trim().toLowerCase()
-  return filtered.value.filter(l => (l.name + ' ' + l.sku).toLowerCase().includes(term))
+  return filtered.value.filter(l => (l.name + ' ' + l.sku + ' ' + (l.barcode ?? '')).toLowerCase().includes(term))
 })
 const lineHeaders = computed(() => [
   { title: 'Product / SKU', key: 'name', minWidth: '155px' },
@@ -134,16 +142,19 @@ function clearSearch() {
   filter.value = 'all'
   search.value = scanner.value = scanError.value = editingRow.value = invalidRow.value = invalidText.value = ''
   recent.value = []
+  current.value = undefined
+  listing.value = typing.value = false
 }
 watch([take, () => props.visible], () => {
   clearSearch()
   if (reviewing.value && summary.value.differences) filter.value = 'variance'
-  scanning.value = false
   importing.value = cancelling.value = confirming.value = recounting.value = false
 }, { immediate: true })
 watch(() => take.value?.id, () => {
   if (props.visible) window.scrollTo({ top: 0 })
 }, { flush: 'post' })
+// Start, Review, Edit counts and Post each take their own button away.
+watch(() => [take.value?.id, take.value?.status], () => void keepFocusOnPage())
 function create(sample = false) {
   name.value = ''
   location.value = sample ? 'loc-bondi' : props.locations[0]?.id ?? ''
@@ -172,26 +183,96 @@ function enter(line: CountLine, raw: string | number | null) {
   invalidText.value = invalid ? String(raw) : ''
   line.counted = blank || invalid ? null : n
 }
-function addScan() {
-  if (!take.value || !editing.value || !scanner.value.trim()) return
-  const code = scanner.value.trim()
+function addScan(code = scanner.value.trim()) {
+  if (!take.value || !editing.value || !code) return
   const result = scan(take.value.lines, code)
   scanner.value = ''
-  scanField.value?.focus()
+  if (typing.value) {
+    // Leaving the field and coming back puts the on-screen keyboard away after a typed code.
+    scanField.value?.blur()
+    void nextTick(() => scanField.value?.focus())
+  } else scanField.value?.focus()
   if (typeof result === 'string') {
     scanError.value = code + ' · ' + result
+    if (result === MULTIPLE_MATCHES) openList('all', code)
     return
   }
   if (invalidRow.value === result.line.id) invalidRow.value = invalidText.value = ''
-  scanError.value = ''
+  show(result.line)
   recent.value = [result, ...recent.value.slice(0, 4)]
 }
 function undoLast() {
   const last = recent.value.shift()
   if (!last || !editing.value) return
-  scanError.value = undoScan(last) ? '' : 'This count changed. Check the quantity on the row.'
+  const undone = undoScan(last)
+  show(last.line)
+  scanError.value = undone ? '' : 'This count changed. Check the quantity on the row.'
   scanField.value?.focus()
 }
+function show(line: CountLine) {
+  current.value = line
+  listing.value = false
+  scanError.value = ''
+}
+function openList(key: string, term = '') {
+  filter.value = key
+  search.value = term
+  listing.value = true
+}
+async function typeCode() {
+  typing.value = true
+  await nextTick()
+  scanField.value?.focus()
+}
+function setCount(line: CountLine, next: number | null) {
+  if (!validUnits(next) && next !== null || next === line.counted) return
+  recent.value = [{ line, before: line.counted, after: next }, ...recent.value.slice(0, 4)]
+  line.counted = next
+}
+function resetQuantity() {
+  quantity.value = String(current.value?.counted ?? '')
+  quantityError.value = ''
+}
+watch([current, () => current.value?.counted], resetQuantity)
+function saveQuantity() {
+  const line = current.value
+  if (!take.value || !line) return
+  const { typed, code } = splitScan(quantity.value, take.value.lines)
+  if (typed || !code) {
+    const next = typed ? Number(typed) : null
+    if (next !== null && !validUnits(next)) {
+      quantityError.value = 'Use whole units, 0 or more'
+      return
+    }
+    setCount(line, next)
+  }
+  resetQuantity()
+  if (code) addScan(code)
+}
+function scanFromSearch() {
+  const { code } = splitScan(search.value, take.value?.lines ?? [])
+  if (!code) return
+  search.value = ''
+  addScan(code)
+}
+/** After a tap on the handheld screen, the scan field takes the next scan again. */
+function readyToScan(event: MouseEvent) {
+  // A click from the keyboard has no detail: leave the focus where that person put it.
+  if (event.detail && !(event.target as Element).closest('.v-input')) scanField.value?.focus()
+}
+/** A scanner types wherever the focus is. Outside a field, a menu or a dialog, that is the scan field. */
+function catchScan(event: KeyboardEvent) {
+  if (!handheld.value || event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey) return
+  if (!(event.target as Element).closest('input, textarea, [role="menu"], [role="dialog"]')) scanField.value?.focus()
+}
+onMounted(() => window.addEventListener('keydown', catchScan))
+onBeforeUnmount(() => window.removeEventListener('keydown', catchScan))
+// Opening a count, and closing a dialog over it, leaves the scan field ready.
+watch(() => handheld.value && !importing.value && !cancelling.value && !recounting.value && take.value?.id, async ready => {
+  if (!ready) return
+  await nextTick()
+  scanField.value?.focus()
+}, { immediate: true, flush: 'post' })
 function showRemaining() {
   search.value = ''
   filter.value = 'blank'
@@ -289,6 +370,81 @@ defineExpose({ create, exportReport })
         </v-data-table>
       </v-card>
     </template>
+    <div v-else-if="handheld" class="mp-frame-fill stocktake-handheld" @click="readyToScan">
+      <div class="d-flex align-center ga-2">
+        <div class="flex-grow-1">
+          <MpPageHeader density="compact" :back-to="{ query: { view: 'stocktakes' } }" :title="take.name || site(take.location)"
+            :subtitle="[take.name && site(take.location), take.scope, take.blind && 'Blind count'].filter(Boolean).join(' · ')" />
+        </div>
+        <MpRowActionsMenu ariaLabel="Stocktake actions" :itemLabel="take.name || take.id">
+          <MpMenuItem icon="list" title="Count sheet" @click="openList('all')" />
+          <MpMenuItem icon="upload" title="Import counts" @click="openImport" />
+          <MpMenuItem icon="download" title="Export full count sheet" @click="exportReport" />
+          <v-divider class="my-1" />
+          <MpMenuItem icon="circle-x" title="Cancel count" danger @click="cancelling = true" />
+        </MpRowActionsMenu>
+      </div>
+      <div class="d-flex align-center ga-3">
+        <div class="flex-grow-1">
+          <strong class="text-body-1 font-weight-bold">{{ summary.done }} of {{ take.lines.length }} counted</strong>
+          <v-progress-linear rounded class="mt-1" color="primary" :model-value="100 * summary.done / take.lines.length" aria-label="Stocktake progress" />
+        </div>
+        <v-btn v-if="listing" size="large" variant="outlined" @click="listing = false">Back to scan</v-btn>
+        <v-btn v-else-if="summary.complete" size="large" color="primary" variant="flat" :disabled="!!stale.length" @click="review(take)">Review count</v-btn>
+        <v-btn v-else size="large" color="primary" variant="tonal" append-icon="chevron-right" @click="openList('blank')">{{ (take.lines.length - summary.done).toLocaleString() }} left</v-btn>
+      </div>
+      <div class="d-flex align-center ga-2">
+        <!-- Chrome, as on the desktop page: named by its placeholder, its error is the alert below. -->
+        <v-text-field ref="scanField" v-model="scanner" density="default" bg-color="surface" :placeholder="typing ? 'Type a barcode or SKU' : 'Scan a product'" aria-label="Scan or type a barcode or SKU"
+          prepend-inner-icon="scan-barcode" :inputmode="typing ? 'text' : 'none'" enterkeyhint="done" autocomplete="off" hide-details
+          @blur="typing = false" @keydown.enter.prevent="addScan()" />
+        <v-btn icon="keyboard" variant="outlined" class="bg-surface" aria-label="Type a code" @click.stop="typeCode" />
+      </div>
+      <div role="status" class="d-sr-only">{{ current && !listing ? `${current.name}, ${current.counted ?? 'not'} counted` : '' }}</div>
+      <MpAlert v-if="scanError" tone="error">{{ scanError }}</MpAlert>
+      <!-- Blocks only the review, so it stays under the product until everything is counted. -->
+      <MpAlert v-if="stale.length" tone="warning" :class="{ 'order-last': !summary.complete }">
+        {{ missing ? 'A SKU was removed or replaced. Cancel this count and start a new one.' : `${stockQuantity(stale.length, 'stock record')} changed since the count began. Recount before posting.` }}
+        <template v-if="!missing" #actions>
+          <v-btn variant="outlined" size="large" @click="recounting = true">{{ stale.length === 1 ? 'Recount changed item' : 'Recount changed items' }}</v-btn>
+        </template>
+      </MpAlert>
+      <template v-if="listing">
+        <div class="d-flex ga-2 stocktake-handheld__find">
+          <v-select v-model="filter" density="default" bg-color="surface" hide-details aria-label="Show count lines" :items="tabs" item-title="label" item-value="key" />
+          <v-text-field v-model="search" density="default" bg-color="surface" hide-details placeholder="Find product" aria-label="Find product or SKU" autocomplete="off" @keydown.enter.prevent="scanFromSearch" />
+        </div>
+        <v-card flat border rounded="lg" class="stocktake-handheld__list">
+          <v-virtual-scroll v-if="shown.length" :items="shown" item-key="id" class="h-100 mp-card-inset mp-card-inset--compact">
+            <template #default="{ item }">
+              <MpListRow clickable :title="item.name" :subtitle="hidden ? item.sku : `${item.sku} · Expected ${item.expected}`" @click="show(item)">
+                <template #trailing><strong class="text-body-1 font-weight-bold">{{ item.counted ?? '—' }}</strong></template>
+              </MpListRow>
+            </template>
+          </v-virtual-scroll>
+          <MpEmptyState v-else-if="filter === 'blank' && summary.complete" icon="check-circle" title="All items counted" description="Review the count before posting changes." />
+          <MpEmptyState v-else icon="search" title="No matching items" description="Choose All items or clear your search." />
+        </v-card>
+      </template>
+      <v-card v-else-if="current" flat border rounded="lg" class="mp-card-inset d-flex flex-column ga-4">
+        <div>
+          <h2 class="text-h6 font-weight-bold">{{ current.name }}</h2>
+          <div class="text-body-2">{{ current.sku }}</div>
+          <div class="text-body-2 text-medium-emphasis">{{ [current.barcode, !hidden && `Expected ${current.expected}`].filter(Boolean).join(' · ') }}</div>
+        </div>
+        <div class="d-flex align-start ga-2">
+          <v-btn icon="minus" variant="outlined" aria-label="Take one off" :disabled="current.counted === 0" @click="setCount(current, Math.max(0, (current.counted ?? 0) - 1))" />
+          <v-text-field v-model="quantity" density="default" class="stocktake-handheld__quantity" aria-label="Quantity counted" placeholder="—" inputmode="numeric" enterkeyhint="done"
+            autocomplete="off" :error-messages="quantityError" @focus="($event.target as HTMLInputElement).select()" @blur="saveQuantity" @keydown.enter.prevent="scanField?.focus()" />
+          <v-btn icon="plus" variant="outlined" aria-label="Add one" @click="setCount(current, (current.counted ?? 0) + 1)" />
+        </div>
+        <v-btn v-if="recent.length" size="large" variant="text" class="align-self-center" prepend-icon="undo-2" @click="undoLast">Undo last change</v-btn>
+        <span v-else-if="current.counted == null" class="text-body-2 text-medium-emphasis text-center">Enter 0 for an empty shelf.</span>
+      </v-card>
+      <MpEmptyState v-else-if="summary.complete" icon="check-circle" title="All items counted" description="Review the count before posting changes." />
+      <MpEmptyState v-else icon="scan-barcode" title="Ready to scan"
+        :description="'Each scan adds one.' + (hidden ? ' Expected stock stays hidden until review.' : '')" />
+    </div>
     <template v-else>
       <MpPageHeader density="compact" :back-to="{ query: { view: 'stocktakes' } }"
         :title="take.name || site(take.location)"
@@ -308,7 +464,7 @@ defineExpose({ create, exportReport })
           </template>
           <template v-if="reviewing">
             <v-btn variant="outlined" @click="take.status = 'In progress'; clearSearch()">Edit counts</v-btn>
-            <v-btn color="primary" variant="flat" :disabled="!canPost(take, store.inventoryById)" @click="confirming = true">Post stocktake</v-btn>
+            <v-btn v-if="!xs" color="primary" variant="flat" :disabled="!canPost(take, store.inventoryById)" @click="confirming = true">Post stocktake</v-btn>
           </template>
         </template>
       </MpPageHeader>
@@ -322,16 +478,13 @@ defineExpose({ create, exportReport })
         </div>
         <v-progress-linear rounded class="mt-2 mb-2" color="primary" :model-value="100 * summary.done / take.lines.length" aria-label="Stocktake progress" />
         <div class="d-flex align-center ga-2 flex-wrap">
-          <v-btn v-if="xs" size="small" :variant="scanning ? 'tonal' : 'outlined'" prepend-icon="scan-barcode" :aria-expanded="scanning" @click="toggleScanner">
-            {{ scanning ? 'Hide scanner' : 'Scan SKU' }}
-          </v-btn>
-          <v-btn :size="xs ? 'small' : 'default'" variant="text" class="order-sm-last" prepend-icon="upload" @click="upload = null; sheetError = ''; importing = true">Import counts</v-btn>
-          <div v-if="!xs || scanning" class="d-flex align-center ga-2 flex-grow-1" :class="{ 'w-100': xs }">
+          <v-btn variant="text" class="order-sm-last" prepend-icon="upload" @click="openImport">Import counts</v-btn>
+          <div class="d-flex align-center ga-2 flex-grow-1">
             <!-- Chrome, not a form field: named by its placeholder, so it sits level with its button.
                  `hide-details` is deliberate: its error is the alert line below the row. -->
             <v-text-field ref="scanField" v-model="scanner" placeholder="Scan or enter SKU" aria-label="Scan or enter SKU" prepend-inner-icon="scan-barcode"
-              autocomplete="off" hide-details @keydown.enter.prevent="addScan" />
-            <v-btn variant="outlined" :disabled="!scanner.trim()" @click="addScan">Add one</v-btn>
+              autocomplete="off" hide-details @keydown.enter.prevent="addScan()" />
+            <v-btn variant="outlined" :disabled="!scanner.trim()" @click="addScan()">Add one</v-btn>
           </div>
         </div>
         <div v-if="scanError" role="alert" class="text-body-2 text-error mt-2">{{ scanError }}</div>
@@ -342,7 +495,7 @@ defineExpose({ create, exportReport })
             <span>{{ recent[0].line.sku }} · {{ recent[0].after }} counted</span>
             <v-btn variant="text" size="small" prepend-icon="undo-2" @click="undoLast">Undo last scan</v-btn>
           </template>
-          <span v-else class="text-medium-emphasis">{{ xs && !scanning ? 'Enter 0 for empty stock.' : 'Each scan adds one. Enter 0 for empty stock.' }}</span>
+          <span v-else class="text-medium-emphasis">Each scan adds one. Enter 0 for empty stock.</span>
         </div>
         <span v-if="hidden" class="text-caption">Blind count · Expected stock and differences stay hidden until review.</span>
       </v-card>
@@ -365,7 +518,9 @@ defineExpose({ create, exportReport })
       </MpAlert>
       <v-card v-if="reviewing" flat border rounded="lg" class="mp-card-inset d-flex flex-wrap align-end ga-3">
         <v-text-field v-model="take.note" :class="{ 'w-100': xs }" :label="summary.differences ? 'Reason for adjustment *' : 'Review note (optional)'" />
-        <v-btn v-if="summary.differences && !stale.length" variant="outlined" @click="recounting = true">{{ summary.differences === 1 ? 'Recount item' : 'Recount differences' }}</v-btn>
+        <!-- On a phone, posting sits under the reason it waits for. -->
+        <v-btn v-if="xs" size="large" class="w-100" color="primary" variant="flat" :disabled="!canPost(take, store.inventoryById)" @click="confirming = true">Post stocktake</v-btn>
+        <v-btn v-if="summary.differences && !stale.length" variant="outlined" :size="xs ? 'large' : 'default'" :class="{ 'w-100': xs }" @click="recounting = true">{{ summary.differences === 1 ? 'Recount item' : 'Recount differences' }}</v-btn>
       </v-card>
       <div v-if="take.closed" class="text-body-2">{{ take.status }} by {{ take.reviewer }} · {{ stockDate(take.closed) }}<span v-if="take.note"> · {{ take.note }}</span></div>
       <!-- A phone has no room for four tabs: the same filter as a select. `hide-details`: it never has a message. -->
@@ -448,3 +603,50 @@ defineExpose({ create, exportReport })
   <MpConfirmDialog v-model="cancelling" title="Cancel stocktake?" danger confirm-label="Cancel stocktake" cancel-label="Keep counting"
     message="This closes the count without changing any stock. You can still view the count sheet." @confirm="cancel" />
 </template>
+
+<style scoped>
+/* The handheld counting screen fills the window, so progress and the scan field never scroll away. */
+.stocktake-handheld {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mp-space-12);
+  padding: var(--mp-layout-shellInsetCompact);
+  overflow-y: auto;
+}
+
+.stocktake-handheld :deep(.mp-page-header__back),
+.stocktake-handheld :deep(.mp-row-actions__trigger) {
+  width: var(--mp-component-control-touchTarget);
+  height: var(--mp-component-control-touchTarget);
+}
+
+/* A count's name can be 60 characters: at the page title's size it pushed the scan field down. */
+.stocktake-handheld :deep(.mp-page-header__title) {
+  font-size: var(--mp-fontSize-18);
+}
+
+.stocktake-handheld :deep(.mp-page-header__back) {
+  grid-row: 1 / span 2;
+}
+
+.stocktake-handheld > * {
+  flex: none;
+}
+
+.stocktake-handheld__find > * {
+  flex: 1 1 0;
+}
+
+.stocktake-handheld__list.v-card {
+  flex: 1 1 0;
+  min-height: var(--mp-component-state-minHeight);
+}
+
+.stocktake-handheld__quantity :deep(input) {
+  height: var(--mp-component-field-height-lg);
+  padding-block: 0;
+  font-size: var(--mp-fontSize-24);
+  font-weight: var(--mp-fontWeight-bold);
+  text-align: center;
+}
+</style>

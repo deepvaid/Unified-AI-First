@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import MpPageHeader from '@/components/MpPageHeader.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useToast } from '@/composables/useToast'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { canBuy, cartNotes } from '@/plg/plan'
 import { activePromo, isEligible, promoSaving } from '@/plg/promo'
 import { PLG_CURRENCIES, formatMoney, resolveCurrency } from '@/plg/currency'
 import {
@@ -80,9 +82,14 @@ function effectiveMonthly(plan: PlanDef) {
   return cycle.value === 'annual' ? plan.monthly * (1 - ANNUAL_DISCOUNT) : plan.monthly
 }
 
-/** Any tier but the one the customer is already on can go in the cart. */
+/** Any tier but the one the customer is already on can go in the cart, and that one to move it to annual. */
 function canSelect(cloud: PlgCloud, tier: PlanTier) {
-  return currentTierFor(cloud) !== tier
+  return canBuy(plg.active, cloud, tier, cycle.value)
+}
+
+function selectLabel(cloud: PlgCloud, tier: PlanTier) {
+  if (selections[cloud] === tier) return 'Selected'
+  return currentTierFor(cloud) === tier ? 'Switch to annual' : 'Select plan'
 }
 
 // ── Cart state (local — nothing persisted until checkout) ─────────────────
@@ -102,6 +109,13 @@ function selectTier(cloud: PlgCloud, tier: PlanTier) {
   if (selections[cloud] === tier) delete selections[cloud]
   else selections[cloud] = tier
 }
+
+// Back on Monthly, a plan picked only to move it to annual is the plan the customer has.
+watch(cycle, () => {
+  for (const [cloud, tier] of Object.entries(selections) as [PlgCloud, PlanTier][]) {
+    if (!canSelect(cloud, tier)) delete selections[cloud]
+  }
+})
 
 function toggleAddOn(key: AddOnKey) {
   if (selectedAddOns.has(key)) selectedAddOns.delete(key)
@@ -138,6 +152,8 @@ const addOnLineItems = computed(() =>
 )
 
 const hasSelections = computed(() => cloudLineItems.value.length > 0)
+/** For a paying customer: what this order changes, and what it leaves alone. */
+const changeNotes = computed(() => cartNotes(plg.active, selections, cycle.value))
 
 const total = computed(
   () =>
@@ -284,9 +300,29 @@ async function copyFromBlock() {
   if (await copyCode()) toast.success('Code copied')
 }
 
+// A removed line takes its Remove button with it: the keyboard goes to the next one, or to the summary's title.
+const summary = ref<HTMLElement | null>(null)
+async function focusSummary() {
+  await nextTick()
+  const next = summary.value?.querySelector<HTMLElement>('.summary-line__remove')
+  ;(next ?? summary.value?.querySelector<HTMLElement>('.plans-summary__title'))?.focus()
+}
+
 function removeCloud(cloud: PlgCloud) {
   delete selections[cloud]
+  void focusSummary()
 }
+
+function removeAddOn(key: AddOnKey) {
+  selectedAddOns.delete(key)
+  void focusSummary()
+}
+
+/** What the discount line takes off. On annual it comes on top of the annual price, so it is not the headline figure. */
+const discountLabel = computed(() => {
+  if (!promo || !coupon.value) return ''
+  return cycle.value === 'annual' ? `Black Friday, extra ${coupon.value.percentOff * 100}% off` : `Black Friday −${promo.headlinePercent}%`
+})
 
 const checkoutLabel = computed(() => {
   if (showCode.value && !copyFailed.value) return 'Copy code and continue'
@@ -319,10 +355,7 @@ function continueToCheckout() {
   router.push({ name: 'Checkout', params: { accountId: accountId.value }, query })
 }
 
-// ── Prototype toast (Talk to sales / ticket / enterprise CTAs) ────────────
-function talkToSales() {
-  toast.info('Our team will reach out.')
-}
+const salesOpen = ref(false)
 </script>
 
 <template>
@@ -438,7 +471,7 @@ function talkToSales() {
 
                 <div class="plan-card__price">
                   <template v-if="autoApply && hasOffer(cloudKey, plan)">
-                    <s class="plan-card__was"><span class="d-sr-only">Regular price </span>{{ money(effectiveMonthly(plan)) }}</s>
+                    <s class="plan-card__was"><span class="d-sr-only">Regular price </span>{{ money(plan.monthly) }}</s>
                     {{ money(offerMonthly(plan)) }}<span class="plan-card__unit">/mo</span>
                     <v-chip v-if="promo" size="small" color="success" variant="tonal" class="ml-2">
                       Save {{ promo.headlinePercent }}%
@@ -473,7 +506,7 @@ function talkToSales() {
 
               <div class="plan-card__footer">
                 <v-btn
-                  v-if="currentTierFor(cloudKey) === plan.tier"
+                  v-if="!canSelect(cloudKey, plan.tier)"
                   variant="tonal"
                   color="primary"
                   block
@@ -490,7 +523,7 @@ function talkToSales() {
                   class="text-none"
                   @click="selectTier(cloudKey, plan.tier)"
                 >
-                  {{ selections[cloudKey] === plan.tier ? 'Selected' : 'Select plan' }}
+                  {{ selectLabel(cloudKey, plan.tier) }}
                 </v-btn>
               </div>
             </v-card>
@@ -514,7 +547,7 @@ function talkToSales() {
                   size="small"
                   color="primary"
                   class="text-none"
-                  @click="talkToSales"
+                  @click="salesOpen = true"
                 >
                   Talk to sales
                 </v-btn>
@@ -541,10 +574,10 @@ function talkToSales() {
 
       <!-- Order summary rail -->
       <v-col cols="12" lg="4">
-        <div class="plans-rail">
+        <div ref="summary" class="plans-rail">
           <v-card flat border rounded="lg" class="pa-4 mb-4">
             <div class="d-flex align-center justify-space-between mb-3">
-              <div class="text-body-2 font-weight-bold">Order summary</div>
+              <div class="plans-summary__title text-body-2 font-weight-bold" tabindex="-1">Order summary</div>
               <v-chip size="small" variant="tonal">
                 {{ cycle === 'annual' ? 'Billed annually' : 'Billed monthly' }}
               </v-chip>
@@ -576,7 +609,7 @@ function talkToSales() {
                     type="button"
                     class="mp-link summary-line__remove"
                     :aria-label="`Remove ${item.label}`"
-                    @click="toggleAddOn(item.key)"
+                    @click="removeAddOn(item.key)"
                   >
                     Remove
                   </button>
@@ -584,7 +617,7 @@ function talkToSales() {
                 <span class="num">{{ money(item.price) }}</span>
               </div>
               <div v-if="promo && offerApplies && autoApply" class="summary-line text-primary">
-                <span>Black Friday −{{ promo.headlinePercent }}%</span>
+                <span>{{ discountLabel }}</span>
                 <span class="num">−{{ money(saving) }}</span>
               </div>
               <v-divider class="my-3" />
@@ -607,6 +640,7 @@ function talkToSales() {
                 </div>
               </template>
               <div class="text-caption text-medium-emphasis mt-2">{{ summaryFootnote }}</div>
+              <div v-for="note in changeNotes" :key="note" class="text-caption text-medium-emphasis mt-2">{{ note }}</div>
               <div v-if="offerMissed" class="text-caption text-medium-emphasis mt-2">
                 Offer applies to Essential and above on Marketing, Commerce and Service Cloud.
               </div>
@@ -699,10 +733,11 @@ function talkToSales() {
         <div class="text-body-2 text-medium-emphasis">Have questions about our plans? Our team is here to help.</div>
       </div>
       <div class="d-flex ga-2 flex-shrink-0">
-        <v-btn color="primary" variant="flat" class="text-none" @click="talkToSales">Talk to sales</v-btn>
-        <v-btn variant="outlined" class="text-none" @click="toast.info('Raising a ticket from here is not available yet.')">Raise a ticket</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" @click="salesOpen = true">Talk to sales</v-btn>
       </div>
     </v-card>
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
   </div>
 </template>
 

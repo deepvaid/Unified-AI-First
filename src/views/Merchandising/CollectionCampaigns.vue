@@ -12,17 +12,19 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useCurrentMinute } from '@/composables/useCurrentMinute'
 import { useToast } from '@/composables/useToast'
 import { campaignStatus, isExpired, runsLabel, sortCampaigns } from '@/merchandising/campaigns'
-import { isoDay, useMerchandisingStore, type CollectionCampaign } from '@/stores/useMerchandising'
+import { useMerchandisingStore, type CollectionCampaign } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const links = useMerchLinks()
 const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
-const today = isoDay()
+const now = useCurrentMinute()
 
-const rows = computed(() => sortCampaigns(store.campaignList, today).map((campaign) => ({ ...campaign, status: campaignStatus(campaign, today), expired: isExpired(campaign, today) })))
+const rows = computed(() => sortCampaigns(store.campaignList, now.value).map((campaign) => ({ ...campaign, status: campaignStatus(campaign, now.value), expired: isExpired(campaign, now.value) })))
 
 /* — Tabs and search — */
 const activeTab = ref('all')
@@ -93,6 +95,8 @@ function confirmDelete() {
         <MpFilterTabs v-model="activeTab" :tabs="tabs" aria-label="Campaigns by status" />
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="collection campaigns" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar v-model:search="search" title="Campaigns" search-placeholder="Search campaigns…" :total-count="shown.length" />

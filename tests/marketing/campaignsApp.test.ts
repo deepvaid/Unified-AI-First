@@ -1,0 +1,208 @@
+// Campaigns and journeys as the app's own stores keep them: across a refresh, two accounts and two tabs.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { register } from 'node:module'
+import { setMaxListeners } from 'node:events'
+
+register('../support/appImports.mjs', import.meta.url)
+
+const memory = new Map<string, string>()
+let full = false
+const window = new EventTarget()
+setMaxListeners(0, window)
+Object.assign(globalThis, {
+  window,
+  localStorage: {
+    getItem: (key: string) => memory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (full) throw new Error('QuotaExceededError')
+      memory.set(key, String(value))
+    },
+    removeItem: (key: string) => { memory.delete(key) },
+  },
+})
+
+const { createPinia, setActivePinia } = await import('pinia')
+const { nextTick } = await import('vue')
+const { useCampaignsStore } = await import('@/stores/useCampaigns')
+const { useDataJourneysStore } = await import('@/stores/useDataJourneys')
+const { useSmsStore } = await import('@/stores/useSms')
+const { useAccountsStore } = await import('@/stores/useAccounts')
+const { useToast } = await import('@/composables/useToast')
+const { templateById } = await import('@/stores/journeyFlowData')
+const { emailCampaignGaps } = await import('@/marketing/campaignRules')
+
+type Input = Parameters<ReturnType<typeof useCampaignsStore>['createCampaign']>[0]
+const input = (over: Partial<Input> = {}): Input => ({
+  kind: 'email', name: 'Winter sale', subject: '20% off', preheader: '', tag: '', audienceSummary: 'VIP Members',
+  audienceListIds: [], audienceSegmentIds: [5], audienceTableIds: [], brand: 'Maropost', senderName: 'Audit Sender',
+  senderEmail: 'hello@example.com', replyTo: 'support@example.com', language: 'English (US)', address: '100 King St',
+  suppressListIds: [], suppressJourneyIds: [], suppressSegmentIds: [], suppressSecureListIds: [], contentId: 4,
+  showPreviewLink: false, dynamicPreview: false, spamCheckResult: null, scheduleType: 'scheduled', scheduleMethod: 'tzo',
+  scheduleDate: '2099-01-04', scheduleTime: '09:00', timezone: 'America/New_York',
+  optimizations: { sto: false, tzo: true, cto: false, preSend: false }, ...over,
+})
+/** The app after a refresh: new stores over the same storage. */
+const open = () => {
+  setActivePinia(createPinia())
+  return { campaigns: useCampaignsStore(), data: useDataJourneysStore(), sms: useSmsStore(), accounts: useAccountsStore() }
+}
+
+test('nothing is kept until something changes', async () => {
+  memory.clear()
+  const app = open()
+  await nextTick()
+  assert.equal(app.campaigns.campaigns.length, 42)
+  assert.equal(app.campaigns.journeys.length, 8)
+  assert.deepEqual([...memory.keys()].filter((k) => /campaigns|journeys/.test(k)), [])
+})
+
+test('campaigns, journeys and their changes are there after a refresh', async () => {
+  memory.clear()
+  const app = open()
+  const id = app.campaigns.createCampaign(input(), true)
+  app.campaigns.deleteCampaigns([12])
+  app.campaigns.moveToFolder(10, 'cmp-promotions')
+  app.campaigns.setJourneyStatus(5, 'Paused')
+  app.campaigns.saveJourneyFlow(1, app.campaigns.journeyFlows[1]!.slice(0, 6), 'Welcome, shorter')
+  const sms = app.sms.createSmsCampaign({ name: 'Text', messagePreview: 'Hi', message: 'Hi', audience: 'SMS Opted-In', sentDate: null, scheduleType: 'now' }, false)
+  const data = app.data.createDataJourney({ name: 'Nightly', endDate: '', endTime: '', enabled: true, allowMultiple: false })
+  const scheduledFor = app.campaigns.getCampaign(10)!.sentDate
+  await nextTick()
+
+  const again = open()
+  assert.equal(again.campaigns.campaigns.length, 42)
+  assert.equal(again.campaigns.getCampaign(id)!.status, 'Scheduled')
+  assert.equal(again.campaigns.getCampaign(id)!.config!.senderName, 'Audit Sender')
+  assert.equal(again.campaigns.getCampaign(12), undefined)
+  assert.equal(again.campaigns.getCampaign(10)!.folderId, 'cmp-promotions')
+  assert.equal(again.campaigns.getCampaign(10)!.sentDate, scheduledFor)
+  assert.equal(again.campaigns.journeys.find((j) => j.id === 5)!.status, 'Paused')
+  assert.equal(again.campaigns.journeys.find((j) => j.id === 1)!.name, 'Welcome, shorter')
+  assert.equal(again.campaigns.journeyFlows[1]!.length, 6)
+  assert.equal(again.sms.getSmsCampaign(sms)!.name, 'Text')
+  assert.equal(again.data.dataJourneys.find((j) => j.id === data)!.status, 'Draft')
+  assert.equal(again.data.getFlow(data)!.length, 1)
+})
+
+test('each account keeps its own, and no two accounts give out the same number', async () => {
+  memory.clear()
+  const app = open()
+  const [first, second] = app.accounts.accounts.map((a) => a.id) as [string, string]
+  const mine = app.campaigns.createCampaign(input())
+  app.accounts.switchTo(second)
+  assert.equal(app.campaigns.getCampaign(mine), undefined)
+  assert.notEqual(app.campaigns.createCampaign(input({ name: 'Other account' })), mine)
+  app.accounts.switchTo(first)
+  assert.equal(app.campaigns.getCampaign(mine)!.name, 'Winter sale')
+  assert.equal(app.campaigns.campaigns.length, 43)
+})
+
+test('a change in another tab is taken over', async () => {
+  memory.clear()
+  const tab = open()
+  const other = open()
+  other.campaigns.setJourneyStatus(5, 'Paused')
+  await nextTick()
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: `mp.journeys.v1:${tab.accounts.activeId}` }))
+  assert.equal(tab.campaigns.journeys.find((j) => j.id === 5)!.status, 'Paused')
+})
+
+test('full storage: the change stays on the page and the person is told once', async () => {
+  memory.clear()
+  const app = open()
+  const { toasts } = useToast()
+  const before = toasts.value.length
+  full = true
+  app.campaigns.moveToFolder(1, null)
+  await nextTick()
+  app.campaigns.moveToFolder(2, null)
+  await nextTick()
+  full = false
+  assert.equal(app.campaigns.getCampaign(1)!.folderId, null)
+  assert.equal(toasts.value.length - before, 1)
+})
+
+test('a journey is only Active when its flow is complete', () => {
+  memory.clear()
+  const { campaigns, data } = open()
+  const settings = { enabled: true, retrigger: false }
+  const scratch = campaigns.createJourney({ name: 'New', templateId: 'scratch', settings })
+  const status = () => campaigns.journeys.find((j) => j.id === scratch)!.status
+  assert.equal(status(), 'Draft')
+  assert.match(campaigns.setJourneyStatus(scratch, 'Active')!, /action step/)
+  assert.equal(status(), 'Draft')
+  campaigns.saveJourneyFlow(scratch, templateById.welcome!.nodes, 'New')
+  assert.equal(campaigns.setJourneyStatus(scratch, 'Active'), null)
+  assert.equal(status(), 'Active')
+  const ready = campaigns.createJourney({ name: 'Ready', templateId: 'welcome', settings })
+  assert.equal(campaigns.journeys.find((j) => j.id === ready)!.status, 'Active')
+  // Every sample that is paused can be switched on again.
+  for (const j of campaigns.journeys.filter((x) => x.status === 'Paused')) assert.equal(campaigns.setJourneyStatus(j.id, 'Active'), null)
+
+  const nightly = data.createDataJourney({ name: 'Nightly', endDate: '', endTime: '', enabled: true, allowMultiple: false })
+  assert.ok(data.toggleDataJourney(nightly))
+  assert.equal(data.dataJourneys.find((j) => j.id === nightly)!.status, 'Draft')
+})
+
+test('a copied journey has nobody in it', () => {
+  memory.clear()
+  const { campaigns } = open()
+  const copy = campaigns.duplicateJourney(1)!
+  assert.ok(campaigns.journeyFlows[copy]!.every((n) => n.contacts === undefined))
+})
+
+test('a scheduled campaign can be paused, and changing it takes it off its date', () => {
+  memory.clear()
+  const { campaigns } = open()
+  const id = campaigns.createCampaign(input(), true)
+  campaigns.pauseCampaign(id)
+  assert.equal(campaigns.getCampaign(id)!.status, 'Draft')
+  assert.equal(campaigns.getCampaign(id)!.sentDate, null)
+  assert.equal(campaigns.getCampaign(id)!.config!.scheduleDate, '2099-01-04')
+  campaigns.updateCampaignDraft(id, input(), true)
+  assert.equal(campaigns.getCampaign(id)!.status, 'Scheduled')
+  campaigns.updateCampaignDraft(id, input({ subject: '' }))
+  assert.equal(campaigns.getCampaign(id)!.status, 'Draft')
+  campaigns.pauseCampaign(1)
+  assert.equal(campaigns.getCampaign(1)!.status, 'Sent')
+})
+
+test('a copied campaign opens under its own name', () => {
+  memory.clear()
+  const { campaigns } = open()
+  const id = campaigns.createCampaign(input())
+  campaigns.duplicateCampaign(id)
+  const copy = campaigns.campaigns.find((c) => c.name === 'Winter sale (Copy)')!
+  assert.equal(copy.config!.name, 'Winter sale (Copy)')
+  assert.equal(emailCampaignGaps(copy.config!, { contacts: 1, upTo: false, sources: 1 }, new Date()).length, 0)
+})
+
+test('a campaign sent here is Sent a few minutes later, with no figures, and stays so after a refresh', async () => {
+  memory.clear()
+  const app = open()
+  const id = app.campaigns.createCampaign(input({ scheduleType: 'now', scheduleMethod: 'send_now', scheduleDate: null, scheduleTime: null }), true)
+  const text = app.sms.createSmsCampaign({ name: 'Text', messagePreview: 'Hi', message: 'Hi', audience: 'SMS Opted-In', sentDate: null, scheduleType: 'now' }, true)
+  app.campaigns.catchUp()
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Sending')
+  const later = new Date(Date.now() + 5 * 60_000)
+  app.campaigns.catchUp(later)
+  app.sms.catchUp(later)
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Sent')
+  assert.equal(app.campaigns.getCampaign(id)!.metrics.sent, 0)
+  assert.equal(app.sms.getSmsCampaign(text)!.status, 'Sent')
+  // The samples that are sending stay as written.
+  assert.equal(app.campaigns.getCampaign(13)!.status, 'Sending')
+  await nextTick()
+  assert.equal(open().campaigns.getCampaign(id)!.status, 'Sent')
+})
+
+test('a scheduled campaign whose date has passed is Sent when the app is opened again', async () => {
+  memory.clear()
+  const app = open()
+  const id = app.campaigns.createCampaign(input({ scheduleDate: '2026-01-04' }), true)
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Scheduled')
+  await nextTick()
+  const again = open().campaigns.getCampaign(id)!
+  assert.deepEqual([again.status, again.sentDate], ['Sent', '2026-01-04'])
+})

@@ -10,6 +10,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useMarketingAssetsStore()
 const search = ref('')
@@ -119,7 +120,7 @@ function notify(text: string) { toast.success(text) }
         v-model:search="search"
         title="Coupon Banks"
         search-placeholder="Search coupon banks..."
-        :total-count="store.coupons.length"
+        :total-count="matchingCount(store.coupons, headers, search)"
       />
 
       <v-data-table :headers="headers" :items="store.coupons" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">

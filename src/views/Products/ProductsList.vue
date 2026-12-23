@@ -6,9 +6,11 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useCommerceStore, PRODUCT_TYPES, type Product, type ProductView } from '@/stores/useCommerce'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { useMarketplacesStore } from '@/stores/useMarketplaces'
 import { downloadCsv } from '@/utils/exportCsv'
 import { parseDecimal } from '@/maropay/money'
 import { formatStorePrice } from '@/storefront/price'
+import { notBuyable } from '@/storefront/catalog'
 import { useToast } from '@/composables/useToast'
 import { useProductStores } from '@/composables/useProductStores'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -39,6 +41,7 @@ import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 const store = useCommerceStore()
 const extras = useProductExtrasStore()
 const salesChannels = useSalesChannelsStore()
+const marketplaces = useMarketplacesStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
@@ -90,6 +93,9 @@ const channelOptions = computed(() => {
   const names = salesChannels.channelsForAccount(accountId.value).map((c) => c.name)
   return names.length ? names : ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 })
+
+/** The channels a product is sold on: the ones set on it, and the marketplaces that list it. */
+const channelNamesOf = (p: Product): string[] => [...p.salesChannelNames, ...marketplaces.channelsListing(accountId.value, p.id).map((c) => c.name)]
 
 function clearAllFilters() {
   filters.value = emptyFilters()
@@ -179,7 +185,7 @@ const filteredProducts = computed(() => {
     if (f.collections.length && !p.collections.some((c) => f.collections.includes(c))) return false
     if (f.productTypes.length && !f.productTypes.includes(p.productType)) return false
     if (f.vendors.length && !f.vendors.includes(p.vendor)) return false
-    if (f.salesChannels.length && !p.salesChannelNames.some((c) => f.salesChannels.includes(c))) return false
+    if (f.salesChannels.length && !channelNamesOf(p).some((c) => f.salesChannels.includes(c))) return false
     const price = parseFloat(p.price) || 0
     if (f.minPrice && price < Number(f.minPrice)) return false
     if (f.maxPrice && price > Number(f.maxPrice)) return false
@@ -212,19 +218,16 @@ function money(item: Product): string {
 // ── Navigation ──────────────────────────────────────────────────────
 function openNewProduct() { router.push({ name: 'ProductNew', params: { accountId: accountId.value } }) }
 function openNewKit() { router.push({ name: 'ProductKitNew', params: { accountId: accountId.value } }) }
-function openImport(source: 'csv' | 'ftp') {
-  router.push({ name: source === 'csv' ? 'ProductImportCsv' : 'ProductImportFtp', params: { accountId: accountId.value } })
-}
+function openImport() { router.push({ name: 'ProductImportCsv', params: { accountId: accountId.value } }) }
 function openImportLogs() { router.push({ name: 'ProductImportLogs', params: { accountId: accountId.value } }) }
 
 const importActions: SplitButtonItem[] = [
-  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 150 MB' },
-  { key: 'ftp', icon: 'server', title: 'Import over FTP', subtitle: 'Needs an SFTP connection' },
+  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 5 MB' },
   { key: 'logs', icon: 'history', title: 'Import logs', divider: true },
 ]
 function onImportAction(key: string) {
   if (key === 'logs') openImportLogs()
-  else openImport(key as 'csv' | 'ftp')
+  else openImport()
 }
 const newProductActions: SplitButtonItem[] = [
   { key: 'product', icon: 'package', title: 'New product' },
@@ -280,7 +283,12 @@ const bulkValue = ref('')
 const bulkCopy: Record<BulkKind, { title: string; label: string; options: () => string[] }> = {
   category: { title: 'Edit category', label: 'Category', options: () => Array.from(new Set(store.products.map((p) => p.category))).sort() },
   collection: { title: 'Edit collection', label: 'Collection', options: () => collectionOptions.value },
-  channel: { title: 'Add sales channel', label: 'Sales channel', options: () => channelOptions.value },
+  // What a marketplace lists is chosen in Marketplace Maximizer, not on the product.
+  channel: {
+    title: 'Add sales channel',
+    label: 'Sales channel',
+    options: () => channelOptions.value.filter((name) => !salesChannels.marketplaceChannels(accountId.value).some((c) => c.name === name)),
+  },
 }
 
 function openBulk(kind: BulkKind) {
@@ -302,9 +310,14 @@ function applyBulk() {
 
 function bulkPublish(status: 'Draft' | 'Published') {
   const count = selected.value.length
+  const stuck = selectedProducts.value.flatMap((p) => { const why = notBuyable(p); return why ? [`${p.name} (${why})`] : [] })
   store.setProductsPublishStatus(selected.value, status)
   selected.value = []
   toast.success(`${count} product${count === 1 ? '' : 's'} set to ${status.toLowerCase()}`)
+  if (status === 'Published' && stuck.length) {
+    const more = stuck.length > 5 ? ` and ${stuck.length - 5} more` : ''
+    toast.warning(`${stuck.slice(0, 5).join(', ')}${more}.`, { title: `Shoppers can’t buy ${stuck.length === 1 ? 'one of these' : `${stuck.length} of these`} yet` })
+  }
 }
 
 // ── Export ──────────────────────────────────────────────────────────
@@ -370,7 +383,6 @@ const flashMessages: Record<string, string> = {
   'product-updated': 'Product updated',
   'kit-draft': 'Kit saved as draft',
   'kit-published': 'Kit published',
-  'import-complete': 'Import complete',
 }
 
 // A product of a store with its own catalogue links to its page on that storefront.

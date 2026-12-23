@@ -29,9 +29,19 @@ function plain(html: string): string {
   return text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
+/** The body's links with their storefront address, so one opened in a new tab lands there too ("/policies/refund-policy"). */
+function withStoreLinks(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  for (const a of doc.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href')!
+    if (href && !href.startsWith('#') && !isExternalHref(href)) a.setAttribute('href', storefront.link(href))
+  }
+  return doc.body.innerHTML
+}
+
 /** The body as shown: on the sections drawing, without a leading <h2> that says the title again. */
 const body = computed(() => {
-  const html = entry.value?.body ?? ''
+  const html = withStoreLinks(entry.value?.body ?? '')
   if (!sections.value || !entry.value) return html
   const lead = /^\s*<h2\b[^>]*>([\s\S]*?)<\/h2>\s*/i.exec(html)
   return lead && plain(lead[1]!) === plain(entry.value.title) ? html.slice(lead[0].length) : html
@@ -48,12 +58,14 @@ function showSection(): void {
 onMounted(showSection)
 watch([() => route.hash, () => entry.value?.id], showSection, { flush: 'post' })
 
-/** A store-relative link in the body ("/policies/refund-policy") opens that storefront page, not the admin's path. */
+/** A plain click on a link to one of the store's pages opens it without a reload; a new tab is the browser's. */
 function followBodyLink(event: MouseEvent): void {
-  const href = (event.target as HTMLElement).closest('a')?.getAttribute('href')
-  if (!href || href.startsWith('#') || isExternalHref(href)) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const link = (event.target as HTMLElement).closest('a')
+  const href = link?.getAttribute('href')
+  if (!href || link?.target === '_blank' || href.startsWith('#') || isExternalHref(href)) return
   event.preventDefault()
-  void router.push(storefront.link(href))
+  void router.push(href)
 }
 </script>
 

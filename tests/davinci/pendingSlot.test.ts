@@ -5,6 +5,7 @@ import { isAffirmation, isDecline, isFlowExit } from '../../src/davinci/phrases.
 
 const engine: PendingSlot = { intent: 'engine', slot: 'type', context: { page: 'Home' } }
 const journeyGoal: PendingSlot = { intent: 'journey', slot: 'goal', context: {} }
+const segment: PendingSlot = { intent: 'segment', slot: 'condition', context: {} }
 const journeyOpen: PendingSlot = { intent: 'journey', slot: 'open', context: { goal: 'lapsed-buyer' } }
 
 const table: Array<[PendingSlot, string, 'answer' | 'decline' | 'unrelated']> = [
@@ -59,6 +60,18 @@ const table: Array<[PendingSlot, string, 'answer' | 'decline' | 'unrelated']> = 
   [engine, 'New Arrivals', 'answer'],
   [engine, 'popular instead', 'answer'],
 ]
+table.push(
+  // "Who should be in it?"
+  [segment, 'People who bought twice in the last 60 days', 'answer'],
+  [segment, 'lapsed customers', 'answer'],
+  [segment, 'Create a segment of repeat buyers', 'answer'],
+  [segment, 'never mind', 'decline'],
+  [segment, 'customers in Texas', 'answer'],
+  [segment, 'Run a campaign to VIP customers', 'unrelated'],
+  [segment, 'How many customers ordered this week?', 'unrelated'],
+  [segment, 'Show me orders by channel', 'unrelated'],
+)
+
 for (const [slot, text, expected] of table) {
   test(`${slot.intent}/${slot.slot}: "${text}" → ${expected}`, () => {
     assert.equal(slotVerdict(slot, text), expected)

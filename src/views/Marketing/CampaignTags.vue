@@ -11,6 +11,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useMarketingAssetsStore()
 const search = ref('')
@@ -105,7 +106,7 @@ function notify(text: string) { toast.success(text) }
         v-model:search="search"
         title="Tags"
         search-placeholder="Search tags..."
-        :total-count="store.tags.length"
+        :total-count="matchingCount(store.tags, visibleHeaders, search)"
       />
 
       <v-data-table :headers="visibleHeaders" :items="store.tags" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">

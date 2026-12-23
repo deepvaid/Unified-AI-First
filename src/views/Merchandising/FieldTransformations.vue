@@ -9,6 +9,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import { useMerchandisingStore, type FieldTransformation } from '@/stores/useMerchandising'
 
 const store = useMerchandisingStore()
@@ -63,6 +64,13 @@ const editDraft = ref({
 })
 const editTranslationInput = ref('')
 
+function openCreate() {
+  editTarget.value = null
+  editDraft.value = { name: '', inputField: '', outputField: '', ruleType: 'field_manipulation', translations: [] }
+  editTranslationInput.value = ''
+  editDrawer.value = true
+}
+
 function openEdit(item: FieldTransformation) {
   editTarget.value = item
   editDraft.value = {
@@ -91,19 +99,20 @@ function removeEditTranslation(lang: string) {
 }
 
 function submitEdit() {
-  if (!editTarget.value) return
   const name = editDraft.value.name.trim()
   const inputField = editDraft.value.inputField.trim()
   if (!name || !inputField) return
-  store.saveField(editTarget.value.id, {
+  const payload = {
     name,
     inputField,
     outputField: editDraft.value.outputField.trim() || null,
     ruleType: editDraft.value.ruleType,
     translations: editDraft.value.translations,
-  })
+  }
+  if (editTarget.value) store.saveField(editTarget.value.id, payload)
+  else store.createField(payload)
   editDrawer.value = false
-  toast.info(`Rule “${name}” updated`)
+  toast.info(`Rule “${name}” ${editTarget.value ? 'updated' : 'created'}`)
 }
 
 /* ── Delete confirm ────────────────────────────────────────────── */
@@ -136,12 +145,14 @@ function doDelete() {
           variant="flat"
           class="text-none"
           prepend-icon="plus"
-          @click="toast.info('Creating a rule is not available yet.')"
+          @click="openCreate"
         >
           Create new rule
         </v-btn>
       </template>
     </MpPageHeader>
+
+    <MerchNotUsedNote what="field transformations" />
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
@@ -236,14 +247,14 @@ function doDelete() {
             :description="search ? 'Try a different search term.' : 'Add a rule to normalize, rename, or translate product fields before they enter the search index.'"
             :action-label="search ? 'Clear search' : 'Create new rule'"
             :action-icon="search ? 'x' : 'plus'"
-            @action="search ? (search = '') : toast.info('Creating a rule is not available yet.')"
+            @action="search ? (search = '') : openCreate()"
           />
         </template>
       </v-data-table>
     </v-card>
 
     <!-- Edit rule drawer -->
-    <MpDrawerWrapper v-model="editDrawer" title="Edit rule" subtitle="Update this field transformation rule">
+    <MpDrawerWrapper v-model="editDrawer" :title="editTarget ? 'Edit rule' : 'Create new rule'" subtitle="How a product field is rewritten before search reads it">
       <MpFormGrid>
         <v-text-field v-model="editDraft.name" label="Rule name *" autofocus />
         <v-text-field v-model="editDraft.inputField" label="Input field *" />
@@ -284,7 +295,7 @@ function doDelete() {
           :disabled="!editDraft.name.trim() || !editDraft.inputField.trim()"
           @click="submitEdit"
         >
-          Save changes
+          {{ editTarget ? 'Save changes' : 'Create rule' }}
         </v-btn>
       </template>
     </MpDrawerWrapper>

@@ -103,8 +103,8 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     for (const row of quickOrderRows(storefrontProducts(useCommerceStore().products, channelId())).filter((r) => r.inStock)) {
       if (total >= Math.max(minimum * 1.2, 1)) break
       const qty = 4
-      cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
-      total += Number(row.price) * qty
+      const added = cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
+      total += Number(row.price) * added.qty
     }
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }
@@ -133,6 +133,12 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     }
   }
 
+  /** How many listings a marketplace rejects now; null when the channel is not there. */
+  function rejectedOn(channelId: string | undefined): number | null {
+    const channel = useSalesChannelsStore().channels.find((c) => c.id === channelId)
+    return channel?.marketplace ? countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed : null
+  }
+
   const SETUPS: Record<TourSetup, (place: TourPlace) => void> = {
     companyAdmin: () => companyPersona(true),
     shopBuyer: () => companyPersona(false),
@@ -146,15 +152,14 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     // Net income needs operating costs and a tax rate. Figures the account entered are never replaced.
     fillProfitSample() {
       const profit = useProfitStore()
-      if (profit.inputs.operating || profit.inputs.taxRatePct !== null) return
+      const { operating, taxRatePct } = profit.inputs
+      if (operating) return
       profit.fillSample()
-      note.value = 'Sample operating costs and a tax rate are filled in.'
+      if (taxRatePct !== null) profit.setTaxRate(taxRatePct)
+      note.value = taxRatePct === null ? 'Sample operating costs and a tax rate are filled in.' : 'Sample operating costs are filled in.'
     },
     noteListingsRetried(place) {
-      const channel = useSalesChannelsStore().channels.find((c) => c.id === place.params?.channelId)
-      if (!channel?.marketplace) return
-      const failed = countListings(useMarketplacesStore().listings(channel as MarketplaceChannel, Date.now())).failed
-      if (!failed) note.value = 'These listings were already retried in this browser, so none is waiting.'
+      if (rejectedOn(place.params?.channelId) === 0) note.value = 'These listings were already retried in this browser, so none is waiting.'
     },
     noteRenewalFixed(place) {
       const contract = useSubscriptionsStore().contractById(place.params?.subscriptionId ?? '')
@@ -174,13 +179,16 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     companyInvoice() {
       const trade = useTradeAccountsStore()
       const placed = useCommerceStore().orders.filter(o => o.channelId === channelId() && o.companyId === 'co-ta-4004-43017'
-        && o.paymentId && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
+        && o.paymentId && o.status !== 'Cancelled' && trade.invoiceFor(channelId(), o.id)).sort((a, b) => b.id - a.id)
       const order = placed.find(o => o.poNumber === 'DUB-1048') ?? placed[0]
       const invoice = trade.invoiceFor(channelId(), order?.id ?? 64003)
       if (!invoice) return null
       note.value = (order ? 'Dublin' : 'Westerville sample') + ' · ' + invoice.number + (invoice.receipt ? ' · Already paid' : '')
       return { name: 'OrderDetail', params: { accountId: accountId(), orderId: invoice.orderId } }
     },
+    rejectedListings: () => rejectedOn('marketplace-ebay') === 0
+      ? { name: 'SalesChannelDetail', params: { accountId: accountId(), channelId: 'marketplace-ebay' }, query: { tab: 'products' } }
+      : null,
     firstProduct() {
       const [first] = storefrontProducts(useCommerceStore().products, channelId())
       return first ? route('Storefront', { name: 'StorefrontProduct', params: { handle: productHandle(first) } }) : null

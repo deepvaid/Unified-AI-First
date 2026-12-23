@@ -56,9 +56,17 @@ const journey = computed(() =>
     ? dataStore.dataJourneys.find(j => j.id === journeyId.value)
     : store.journeys.find(j => j.id === journeyId.value),
 )
-const nodes = computed<FlowNode[]>(() =>
+// The builder works on a copy of the saved journey, so Discard is simply not saving it.
+const savedFlow = computed<FlowNode[]>(() =>
   (isData.value ? dataStore.flows[journeyId.value] : store.journeyFlows[journeyId.value]) ?? [],
 )
+const nodes = ref<FlowNode[]>([])
+const journeyName = ref('')
+function openSaved() {
+  nodes.value = JSON.parse(JSON.stringify(savedFlow.value)) as FlowNode[]
+  journeyName.value = journey.value?.name ?? ''
+}
+watch(journeyId, openSaved, { immediate: true })
 const domainCatalog = computed(() => (isData.value ? dataNodeCatalog : nodeCatalog))
 
 // Marketing journeys speak Active/Paused/Draft; data journeys speak Enabled/Disabled.
@@ -74,15 +82,14 @@ function setStatus(status: JourneyStatus) {
 }
 
 // ── Save persistence + dirty indicator ───────────────────────────────────────
-// Node edits already mutate the store's live flow array; "persisting" stamps an
-// updated timestamp (marketing journeys only — data journeys have no such API)
-// and moves the dirty snapshot forward so the "Unsaved changes" chip clears.
 // Production has no dirty state and confirms every Exit; the chip + guard only
-// interrupt when there is something to lose.
-const savedSnapshot = ref('')
-function snapshotNodes() { savedSnapshot.value = JSON.stringify(nodes.value) }
-watch(journeyId, () => snapshotNodes(), { immediate: true })
-const isDirty = computed(() => JSON.stringify(nodes.value) !== savedSnapshot.value)
+// interrupt when there is something to lose: a step, the name, or a step's
+// settings that were typed and not applied.
+const savedJson = computed(() => JSON.stringify([savedFlow.value, journey.value?.name ?? '']))
+const openJson = computed(() => JSON.stringify([nodes.value, journeyName.value]))
+const isDirty = computed(() => openJson.value !== savedJson.value || stepDirty.value)
+// Another tab saved this journey: follow it, unless there are edits here.
+watch(savedJson, (_, before) => { if (openJson.value === before) openSaved() })
 const {
   confirmLeave,
   discardAndLeave,
@@ -92,17 +99,18 @@ const {
 } = useDirtyLeaveGuard(isDirty, {
   title: 'Exit journey?',
   message: 'Changes which are not saved will be lost. Do you wish to continue?',
+  beforeUnload: true,
 })
 
 function persistFlow() {
-  if (!isData.value) store.saveJourneyFlow(journeyId.value, nodes.value)
-  snapshotNodes()
+  if (isData.value) dataStore.saveDataJourneyFlow(journeyId.value, nodes.value, journeyName.value)
+  else store.saveJourneyFlow(journeyId.value, nodes.value, journeyName.value)
 }
 
-const journeyName = computed({
-  get: () => journey.value?.name ?? '',
-  set: v => { if (journey.value && v.trim()) journey.value.name = v.trim() },
-})
+function rename() {
+  journeyName.value = nameInput.value.trim() || journeyName.value
+  editingName.value = false
+}
 const journeyStatus = computed(() => journey.value?.status ?? 'Draft')
 const editingName = ref(false)
 const nameInput = ref('')
@@ -168,7 +176,9 @@ const segments = computed(() => buildSegments(nodes.value))
 const canvasEmpty = computed(() => nodes.value.length === 0)
 
 // ── Node interactions ────────────────────────────────────────────────────────
-function selectNode(id: string) { selectedNodeId.value = id }
+function selectNode(id: string) {
+  if (id !== selectedNodeId.value) leaveStep(() => { selectedNodeId.value = id })
+}
 
 function lastMainNodeId(): string {
   let curId = nodes.value[0]?.id
@@ -195,6 +205,7 @@ function addFromPalette(item: CatalogItem) {
     if (root) {
       root.kind = item.kind; root.title = item.title; root.subtitle = item.subtitle
       root.icon = item.icon; root.config = {}; root.configured = item.fields.length === 0
+      if (selectedNodeId.value === root.id) openStep()
       selectedNodeId.value = root.id
     } else {
       const created = createNodeFromCatalog(item)
@@ -269,6 +280,7 @@ const canDetach = computed(() => {
 })
 function detachSelected() {
   if (!selectedNode.value || !canDetach.value) return
+  if (stepDirty.value) commitStep()
   detachNode(nodes.value, selectedNode.value.id)
   selectedNodeId.value = null
 }
@@ -311,7 +323,8 @@ const selectedFieldGroups = computed(() => {
   return groups
 })
 
-watch(selectedNodeId, () => {
+/** Fills the panel from the step as the flow has it. */
+function openStep() {
   const n = selectedNode.value
   if (!n) return
   draft.title = n.title
@@ -329,7 +342,29 @@ watch(selectedNodeId, () => {
   }
   draftConfig.value = config
   applyAttempted.value = false
+  openedStep.value = stepJson.value
+}
+watch(selectedNodeId, openStep)
+
+// What was typed in the panel stays there until Apply (or a save, which applies it). Anything else that
+// would take the step out of the panel asks first.
+const openedStep = ref('')
+const stepJson = computed(() => JSON.stringify([draft, draftConfig.value], (_, v: unknown) => (typeof v === 'number' ? String(v) : v)))
+const stepDirty = computed(() => !!selectedNode.value && stepJson.value !== openedStep.value)
+const pendingStepAction = ref<(() => void) | null>(null)
+const stepDialog = computed({
+  get: () => pendingStepAction.value !== null,
+  set: (open: boolean) => { if (!open) pendingStepAction.value = null },
 })
+function leaveStep(action: () => void) {
+  if (stepDirty.value) pendingStepAction.value = action
+  else action()
+}
+function discardStep() {
+  const action = pendingStepAction.value
+  openStep()
+  action?.()
+}
 
 // Keep the selected card in view — the config panel narrows the canvas and can
 // otherwise hide the very node being edited. Instant (non-smooth) scroll: smooth
@@ -350,27 +385,22 @@ function noteLine(line: string): string {
     .replace('{triggerId}', String(38479310348576 + journeyId.value))
 }
 
-// Mock side effects for the drawer's action buttons (production: Send Test).
-function runFieldAction(f: ConfigField) {
-  if (f.key === 'sendTest') {
-    const emails = String(draftConfig.value.testEmails ?? '').split(',').map(s => s.trim()).filter(Boolean)
-    const lists = (draftConfig.value.testLists as string[] | undefined) ?? []
-    if (!emails.length && !lists.length) {
-      toast.error('Enter at least one email address or pick a list to send a test.')
-      return
-    }
-    const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
-      .filter(Boolean).join(' and ')
-    toast.success(`Test email sent to ${to}`)
+// The drawer's one action button.
+function sendTest() {
+  const emails = String(draftConfig.value.testEmails ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  const lists = (draftConfig.value.testLists as string[] | undefined) ?? []
+  if (!emails.length && !lists.length) {
+    toast.error('Enter at least one email address or pick a list to send a test.')
     return
   }
-  toast.info(`${f.label} is not available yet`)
+  const to = [emails.length ? `${emails.length} address${emails.length === 1 ? '' : 'es'}` : '', lists.length ? `${lists.length} list${lists.length === 1 ? '' : 's'}` : '']
+    .filter(Boolean).join(' and ')
+  toast.success(`Test email sent to ${to}`)
 }
 
-function saveNode() {
+/** Puts what the panel holds in the flow. A step with a required field left empty is not configured. */
+function commitStep() {
   const n = selectedNode.value
-  applyAttempted.value = true
-  if (missingFields.value.length) return
   if (n) {
     n.title = draft.title.trim() || n.title
     n.subtitle = draft.subtitle
@@ -385,13 +415,19 @@ function saveNode() {
       n.config.splitPercentage = pct
       n.branchLabels = [`${pct}%`, `${100 - pct}%`]
     }
-    n.configured = true
+    n.configured = missingFields.value.length === 0
   }
+}
+
+function saveNode() {
+  applyAttempted.value = true
+  if (missingFields.value.length) return
+  commitStep()
   // Apply closes the panel; the toolbar Save persists the whole flow.
   toast.success('Step applied')
   selectedNodeId.value = null
 }
-function cancelPanel() { selectedNodeId.value = null; showStepMore.value = false }
+function cancelPanel() { leaveStep(() => { selectedNodeId.value = null; showStepMore.value = false }) }
 
 watch(selectedNodeId, () => { showStepMore.value = false })
 
@@ -415,20 +451,48 @@ const issuesOpen = ref(false)
 
 const isLive = computed(() => journeyStatus.value === (isData.value ? 'Enabled' : 'Active'))
 
+/** A save takes the open step with it. */
+function applyOpenStep() {
+  if (!stepDirty.value) return
+  commitStep()
+  openStep()
+  // A required field left empty says so.
+  applyAttempted.value = true
+}
+
+/** Says what is missing and points at it; true when the journey can't be live as it is. */
+function refuseIncomplete(): boolean {
+  if (issueErrors.value.length === 0) return false
+  issuesOpen.value = true
+  const first = issueErrors.value.find(i => i.nodeId)
+  if (first?.nodeId) flashNode(first.nodeId)
+  toast.error(issueErrors.value[0]?.message ?? 'Journey is incomplete.', { title: 'Cannot save journey' })
+  return true
+}
+
+// Saving a live journey as a draft takes it offline, as in production; ask first.
+const offlineDialog = ref(false)
+const offlineMessage = computed(() => {
+  const inside = journey.value && 'enrolled' in journey.value ? journey.value.enrolled - journey.value.completed : 0
+  return `“${journey.value?.name ?? ''}” is live. As a draft it stops running: nobody new enters${inside > 0 ? `, and the ${inside.toLocaleString()} contacts in it get no further steps` : ''} until you save it again.`
+})
+function requestDraft() {
+  if (!isData.value && isLive.value) offlineDialog.value = true
+  else saveDraftJourney()
+}
+
 function saveDraftJourney() {
+  applyOpenStep()
+  // An enabled data journey stays enabled, so what is saved must still be complete.
+  if (isData.value && isLive.value && refuseIncomplete()) return
   persistFlow()
   if (!isData.value) setStatus('Draft')
-  toast.success('Draft saved')
+  toast.success(isData.value ? 'Data journey saved' : 'Draft saved')
 }
 
 function saveJourney() {
-  if (issueErrors.value.length > 0) {
-    issuesOpen.value = true
-    const first = issueErrors.value.find(i => i.nodeId)
-    if (first?.nodeId) flashNode(first.nodeId)
-    toast.error(issueErrors.value[0]?.message ?? 'Journey is incomplete.', { title: 'Cannot save journey' })
-    return
-  }
+  applyOpenStep()
+  if (refuseIncomplete()) return
   persistFlow()
   if (!isData.value && journeyStatus.value === 'Draft') setStatus('Active')
   toast.success('Journey saved')
@@ -439,17 +503,17 @@ function saveJourney() {
 function tryActivate() {
   if (isLive.value) {
     setStatus('Paused')
-    persistFlow()
     toast.success('Data journey disabled')
     void nextTick(() => { issuesOpen.value = false })
     return
   }
+  applyOpenStep()
   if (issueErrors.value.length > 0) {
     issuesOpen.value = true
     return
   }
-  setStatus('Active')
   persistFlow()
+  setStatus('Active')
   toast.success('Data journey enabled')
   void nextTick(() => { issuesOpen.value = false })
 }
@@ -460,7 +524,7 @@ function tryActivate() {
 const clearDialog = ref(false)
 function clearCanvas() {
   if (isData.value) {
-    dataStore.flows[journeyId.value] = [makeNode({
+    nodes.value = [makeNode({
       id: `d${journeyId.value}-t1`,
       kind: 'dj-api-event',
       title: 'Choose a trigger',
@@ -486,7 +550,7 @@ function flashNode(nodeId: string) {
 }
 function jumpToIssue(nodeId?: string) {
   issuesOpen.value = false
-  if (nodeId) flashNode(nodeId)
+  if (nodeId) leaveStep(() => flashNode(nodeId))
 }
 
 // ── Contact search (production's canvas magnifier) ───────────────────────────
@@ -501,14 +565,16 @@ function toggleSearch() {
 function runContactSearch() {
   const q = searchQuery.value.trim()
   if (!q) return
-  const candidates = nodes.value.filter(n => n.category !== 'end' && !n.detached)
+  const candidates = hasRun.value ? nodes.value.filter(n => n.category !== 'end' && !n.detached) : []
   if (!candidates.length) {
     toast.info(`No step is holding "${q}" right now.`)
     return
   }
   const pick = candidates[hashSeed(q) % candidates.length]!
-  flashNode(pick.id)
-  toast.info(`"${q}" is currently at "${pick.title}".`)
+  leaveStep(() => {
+    flashNode(pick.id)
+    toast.info(`"${q}" is currently at "${pick.title}".`)
+  })
 }
 
 // ── Node config panel: live-stats strip ──────────────────────────────────────
@@ -516,6 +582,10 @@ function runContactSearch() {
 // are waiting in this delay" on trigger and delay steps only. Mock, deterministic
 // counts: the store's own contact count where it has one, otherwise a hash of
 // the node id; the refresh icon bumps a per-node counter to vary the number.
+// A journey nobody has entered yet has none.
+const hasRun = computed(() => (isData.value
+  ? dataStore.instanceCount(journeyId.value) > 0
+  : store.journeys.some(j => j.id === journeyId.value && j.enrolled > 0)))
 const statsRefreshSeed = reactive<Record<string, number>>({})
 function hashSeed(s: string): number {
   let h = 0
@@ -527,7 +597,7 @@ function refreshStats(nodeId: string) {
 }
 const nodeStatValue = computed(() => {
   const n = selectedNode.value
-  if (!n) return 0
+  if (!n || !hasRun.value) return 0
   const seed = statsRefreshSeed[n.id] ?? 0
   if (n.contacts != null) {
     if (seed === 0) return n.contacts
@@ -667,8 +737,10 @@ const flatIds = computed(() => flattenSegs(segments.value))
 function onKeydown(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   if (t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable)) return
+  // A dialog or menu is in front: its keys are its own.
+  if (t?.closest('.v-overlay')) return
   if (e.key === 'Escape') {
-    if (selectedNodeId.value) selectedNodeId.value = null
+    if (selectedNodeId.value) cancelPanel()
     return
   }
   const down = e.key === 'ArrowDown' || e.key === 'Down'
@@ -678,9 +750,10 @@ function onKeydown(e: KeyboardEvent) {
     if (!ids.length) return
     e.preventDefault()
     const idx = selectedNodeId.value ? ids.indexOf(selectedNodeId.value) : -1
-    selectedNodeId.value = down
+    const next = down
       ? ids[Math.min(ids.length - 1, idx + 1)] ?? null
       : ids[Math.max(0, idx <= 0 ? 0 : idx - 1)] ?? null
+    if (next !== selectedNodeId.value) leaveStep(() => { selectedNodeId.value = next })
     return
   }
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNode.value && selectedNode.value.category !== 'trigger') {
@@ -731,7 +804,7 @@ onBeforeUnmount(() => {
            the palette search below keep compact + hide-details deliberately. -->
       <v-text-field v-else v-model="nameInput" hide-details autofocus
         class="jb-name-field" aria-label="Journey name"
-        @blur="journeyName = nameInput; editingName = false" @keyup.enter="journeyName = nameInput; editingName = false"></v-text-field>
+        @blur="rename" @keyup.enter="rename"></v-text-field>
       <MpStatusChip :status="journeyStatus" type="general" size="sm" />
     </template>
 
@@ -767,7 +840,7 @@ onBeforeUnmount(() => {
         <span class="jb-action__label">{{ isData ? 'Clear' : 'Clear canvas' }}</span>
       </v-btn>
       <v-btn variant="outlined" size="small" class="text-none jb-action" prepend-icon="save"
-        :aria-label="isData ? 'Save' : 'Save as draft'" @click="saveDraftJourney">
+        :aria-label="isData ? 'Save' : 'Save as draft'" @click="requestDraft">
         <span class="jb-action__label">{{ isData ? 'Save' : 'Save as draft' }}</span>
       </v-btn>
       <v-menu v-model="issuesOpen" :close-on-content-click="false" :open-on-click="false" location="bottom end">
@@ -849,7 +922,7 @@ onBeforeUnmount(() => {
             </button>
             <div v-show="openSections[s.key] || paletteQuery" :id="`palette-${s.key}`" class="palette-section__items">
               <button v-for="item in s.items" :key="item.kind" class="palette-item" :title="item.subtitle"
-                @click="addFromPalette(item)">
+                @click="leaveStep(() => addFromPalette(item))">
                 <span class="palette-tile" :style="tileStyle(item.category)">
                   <v-icon size="16">{{ item.icon }}</v-icon>
                 </span>
@@ -878,8 +951,8 @@ onBeforeUnmount(() => {
               <JourneyFlowColumn :segments="segments" :selected-id="selectedNodeId" :catalog="domainCatalog" :flash-id="flashNodeId"
                 :face="nodeFace"
                 @select="selectNode"
-                @add="(afterId, item, childIndex) => addNodeAfter(afterId, item, childIndex)"
-                @duplicate="duplicateNode"
+                @add="(afterId, item, childIndex) => leaveStep(() => addNodeAfter(afterId, item, childIndex))"
+                @duplicate="(id: string) => leaveStep(() => duplicateNode(id))"
                 @remove="deleteNode"
                 @flip="flipYesNo" />
             </div>
@@ -989,7 +1062,7 @@ onBeforeUnmount(() => {
                     </ul>
                   </div>
                   <div v-else-if="f.type === 'action'">
-                    <v-btn variant="tonal" class="text-none" prepend-icon="send" @click="runFieldAction(f)">{{ f.label }}</v-btn>
+                    <v-btn variant="tonal" class="text-none" prepend-icon="send" @click="sendTest">{{ f.label }}</v-btn>
                   </div>
                   <router-link v-else-if="f.type === 'link'" :to="{ name: f.to ?? 'Journeys', params: { accountId } }"
                     class="text-body-2 font-weight-medium text-primary jb-panel__link">
@@ -1040,6 +1113,23 @@ onBeforeUnmount(() => {
       :message="`Deleting &quot;${deleteTarget?.title}&quot; also removes every step inside its branches. Steps after the point where the branches rejoin are kept.`"
       confirm-label="Delete split"
       @confirm="confirmDelete"
+    />
+    <MpConfirmDialog
+      v-model="stepDialog"
+      danger
+      title="Discard changes to this step?"
+      :message="`What you changed in “${selectedNode?.title ?? ''}” hasn’t been applied.`"
+      confirm-label="Discard changes"
+      cancel-label="Keep editing"
+      @confirm="discardStep"
+    />
+    <MpConfirmDialog
+      v-model="offlineDialog"
+      title="Take this journey offline?"
+      :message="offlineMessage"
+      confirm-label="Save as draft"
+      cancel-label="Keep it live"
+      @confirm="saveDraftJourney"
     />
     <MpConfirmDialog
       v-model="confirmLeave"

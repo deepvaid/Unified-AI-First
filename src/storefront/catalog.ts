@@ -1,6 +1,8 @@
 // Which products a web store sells, and how a product's price reads on a card.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:storefront` runs them in Node.
 
+import { validUnits } from '../commerce/stocktake.ts'
+
 /** The fields these rules read. A commerce `Product` satisfies it. */
 export interface CatalogProduct {
   publishStatus: string
@@ -78,4 +80,71 @@ export function isAvailable(product: { inventory: number; detail?: { variantsLis
 /** `primary` leads and the product's other collections stay. Without a primary nothing changes. */
 export function withPrimaryCollection(collections: string[], primary: string): string[] {
   return primary ? [primary, ...collections.filter((c) => c !== primary)] : collections
+}
+
+/** What is wrong with a price or a cost as typed, or null. Empty is allowed: "There is no price yet." is only a notice. */
+export function amountProblem(value: string | number | null | undefined, what: 'price' | 'cost'): string | null {
+  const text = String(value ?? '').trim()
+  const amount = Number(text)
+  return text === '' || (Number.isFinite(amount) && amount >= 0) ? null : `Enter a ${what} of 0 or more`
+}
+
+/** What is wrong with a count of units as typed, or null. Backorders sell past 0 but never count below it, as in the stock ledger. */
+export function unitsProblem(value: string | number | null | undefined): string | null {
+  const text = String(value ?? '').trim()
+  return text === '' || validUnits(Number(text)) ? null : 'Enter a whole number, 0 or more'
+}
+
+/** A variant as the product form edits it. */
+export interface FormVariant extends StockVariant {
+  price: string
+  costPrice: string
+}
+
+/** A price, cost or tracked stock count that can't be saved. */
+export function variantProblem(variant: FormVariant): string | null {
+  const counts = variant.manageInventory ? Object.values(variant.stock) : []
+  return amountProblem(variant.price, 'price') ?? amountProblem(variant.costPrice, 'cost')
+    ?? counts.map(unitsProblem).find((problem) => problem !== null) ?? null
+}
+
+/** What a shopper would trip over if a product with these variants were published now. */
+export function sellNotes(variants: (StockVariant & { price: string })[]): string[] {
+  if (!variants.length) return ['There are no variants yet, so shoppers can’t buy this product.']
+  const notes: string[] = []
+  if (variants.some((v) => !Number(v.price))) {
+    notes.push(variants.length > 1 ? 'Some variants have no price yet.' : 'There is no price yet.')
+  }
+  if (variants.every((v) => v.manageInventory && !v.allowBackorder) && totalStock(variants) === 0) {
+    notes.push('There is no stock, so shoppers will see this product as sold out.')
+  }
+  return notes
+}
+
+/** The same for a kit: its components, and how many can be made from their stock. */
+export function kitSellNotes(kit: { components: number; price: number; units: number }): string[] {
+  if (!kit.components) return ['There are no products in this kit yet, so shoppers can’t buy it.']
+  const notes: string[] = []
+  if (!(kit.price > 0)) notes.push('There is no price yet.')
+  if (kit.units <= 0) notes.push('There isn’t enough stock to make one, so shoppers will see this kit as sold out.')
+  return notes
+}
+
+/** Why no shopper could buy a product as it is saved, in a word or two ("no price"), or null when they could. */
+export function notBuyable(product: {
+  price: string
+  inventory: number
+  type?: string
+  components?: readonly unknown[]
+  detail?: { hasVariants: boolean; variantsList: (StockVariant & { price: string })[] }
+}): string | null {
+  const { price, inventory, detail } = product
+  if (product.type === 'kit' && !product.components?.length) return 'no products in the kit'
+  // Without variants of its own the product is its one variant.
+  const own = product.type !== 'kit' && detail && (detail.hasVariants || detail.variantsList.length > 0)
+  const variants = own ? detail.variantsList : [{ price, manageInventory: true, allowBackorder: false, stock: { all: inventory } }]
+  if (!variants.length) return 'no variants'
+  const priced = variants.filter((v) => Number(v.price) > 0)
+  if (!priced.length) return 'no price'
+  return priced.some((v) => !v.manageInventory || v.allowBackorder || totalStock([v]) > 0) ? null : 'no stock'
 }

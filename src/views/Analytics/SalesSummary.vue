@@ -20,6 +20,8 @@ const toast = useToast()
 const dateRange = ref<DateRangeValue>({ preset: 'Last 30 days' })
 const sales = computed(() => store.salesBySource(dateRange.value))
 const salesChannels = computed(() => sales.value.channels)
+/** "last 30 days" in a sentence; a custom range keeps its months' capitals. */
+const periodText = computed(() => (dateRange.value.preset === 'Custom' ? dateRangeLabel(dateRange.value) : dateRange.value.preset.toLowerCase()))
 
 /** "+8.9%" against the period before, or nothing when there is none to compare. */
 function change(now: number, before: number | undefined): { trend?: string; positive?: boolean; period?: string } {
@@ -128,7 +130,7 @@ const { loading } = useInitialLoad()
       <div class="channel-head">
         <MpSectionHeader
           title="Revenue by Channel"
-          :description="`Attributed revenue, ${dateRangeLabel(dateRange).toLowerCase()}`"
+          :description="`Attributed revenue, ${periodText}`"
         />
       </div>
 

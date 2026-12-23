@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { clickRate as clickRateOf, clickToOpenRate, delivered as deliveredOf, openRate as openRateOf } from '@/marketing/campaignRates'
+import { providerRows, shareOut } from '@/marketing/campaignShares'
+import { sentence } from '@/marketing/campaignRules'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCampaignsStore } from '@/stores/useCampaigns'
@@ -59,11 +61,9 @@ const HOUR_LABELS = ['0h', '2h', '4h', '6h', '8h', '10h', '12h', '14h', '16h', '
 const timeline = computed(() => {
   const c = campaign.value
   if (!c) return []
-  return HOUR_WEIGHTS.map((w, i) => ({
-    label: HOUR_LABELS[i],
-    opens: Math.round(c.metrics.opens * w),
-    clicks: Math.round(c.metrics.clicks * w),
-  }))
+  const opens = shareOut(c.metrics.opens, HOUR_WEIGHTS)
+  const clicks = shareOut(c.metrics.clicks, HOUR_WEIGHTS)
+  return HOUR_LABELS.map((label, i) => ({ label, opens: opens[i]!, clicks: clicks[i]! }))
 })
 const peakOpens = computed(() => Math.max(1, ...timeline.value.map(t => t.opens)))
 
@@ -78,30 +78,12 @@ const LINK_MIX = [
 ]
 const links = computed(() => {
   const total = campaign.value?.metrics.clicks ?? 0
-  return LINK_MIX.map(l => ({ label: l.label, clicks: Math.round(total * l.share), share: Math.round(l.share * 1000) / 10 }))
+  const clicks = shareOut(total, LINK_MIX.map(l => l.share))
+  return LINK_MIX.map((l, i) => ({ label: l.label, clicks: clicks[i]!, share: pct(clicks[i]!, total) }))
 })
 
-// ISP delivery split — fixed audience mix with per-ISP open rates.
-const ISP_MIX = [
-  { isp: 'Gmail', share: 0.44, openRate: 0.41 },
-  { isp: 'Outlook / Hotmail', share: 0.23, openRate: 0.33 },
-  { isp: 'Apple Mail', share: 0.16, openRate: 0.48 },
-  { isp: 'Yahoo', share: 0.11, openRate: 0.29 },
-  { isp: 'Other', share: 0.06, openRate: 0.24 },
-]
-const ispRows = computed(() => {
-  const del = delivered.value
-  return ISP_MIX.map(m => {
-    const d = Math.round(del * m.share)
-    return {
-      isp: m.isp,
-      delivered: d,
-      deliveredShare: Math.round(m.share * 1000) / 10,
-      opened: Math.round(d * m.openRate),
-      openRate: Math.round(m.openRate * 1000) / 10,
-    }
-  })
-})
+// ISP delivery split — the campaign's own deliveries and opens, shared out by mailbox provider.
+const ispRows = computed(() => (campaign.value ? providerRows(campaign.value.metrics) : []))
 
 const ispHeaders = [
   { title: 'Mailbox provider', key: 'isp' },
@@ -131,17 +113,31 @@ function exportCsv() {
   toast.success('Campaign report exported')
 }
 
+// Nothing has been delivered yet: there is a campaign, but no figures.
+const hasResults = computed(() => (campaign.value?.metrics.sent ?? 0) > 0)
+const noResults = computed(() => {
+  const c = campaign.value
+  if (c?.status === 'Sending') return `This campaign started sending on ${c.sentDate}. Deliveries, opens and clicks show here once they come in.`
+  if (c?.status === 'Sent') return `This campaign was sent on ${c.sentDate}. Deliveries, opens and clicks show here once they come in.`
+  return c?.status === 'Scheduled' ? `This campaign is scheduled for ${c.sentDate}.` : 'This campaign hasn’t been sent yet.'
+})
+
 const details = computed(() => {
   const c = campaign.value
   if (!c) return []
+  // A sample has no configuration of its own; it was sent with the store's usual details.
+  const config = c.config
+  const groups = config?.splitGroups ?? []
+  const perGroup = (value: (group: (typeof groups)[number]) => string) => groups.map(g => `${g.name}: ${value(g)}`).join(' · ')
   return [
     { label: 'Campaign name', value: c.name },
-    { label: 'Audience / list', value: c.listName },
+    { label: 'Audience / list', value: config?.audienceNames?.join(', ') || c.listName },
+    ...(config?.audienceContacts ? [{ label: 'Contacts', value: sentence(config.audienceContacts) }] : []),
     { label: 'Sent date', value: c.sentDate ?? 'Not sent yet' },
-    { label: 'From name', value: 'Maropost Store' },
-    { label: 'From address', value: 'hello@maropoststore.com' },
-    { label: 'Reply-to', value: 'support@maropoststore.com' },
-    { label: 'Subject line', value: c.name },
+    { label: 'From name', value: perGroup(g => g.fromName) || (config?.senderName ?? 'Maropost Store') },
+    { label: 'From address', value: config?.senderEmail ?? 'hello@maropoststore.com' },
+    { label: 'Reply-to', value: config?.replyTo ?? 'support@maropoststore.com' },
+    { label: 'Subject line', value: perGroup(g => g.subject) || (config ? config.subject || 'None yet' : c.name) },
   ]
 })
 </script>
@@ -152,7 +148,7 @@ const details = computed(() => {
       <MpPageHeader :title="campaign.name" :subtitle="`Campaign report · ${campaign.listName}`" :back-to="backTo">
         <template #actions>
           <MpStatusChip :status="campaign.status" type="campaign" size="md" />
-          <v-btn variant="flat" color="surface" prepend-icon="download" class="text-none" @click="exportCsv">Export</v-btn>
+          <v-btn variant="flat" color="surface" prepend-icon="download" class="text-none" :disabled="!hasResults" @click="exportCsv">Export</v-btn>
         </template>
         <template #tabs>
           <v-tabs v-model="tab" color="primary" density="comfortable" class="mt-2">
@@ -165,8 +161,12 @@ const details = computed(() => {
       </MpPageHeader>
 
       <div class="flex-grow-1 overflow-y-auto">
+        <v-card v-if="!hasResults && tab !== 'details'" flat border rounded="lg">
+          <MpEmptyState icon="bar-chart-2" title="No results yet" :description="noResults" />
+        </v-card>
+
         <!-- Dashboard -->
-        <div v-if="tab === 'dashboard'" class="d-flex flex-column gap-5">
+        <div v-else-if="tab === 'dashboard'" class="d-flex flex-column gap-5">
           <v-row dense>
             <v-col cols="12" sm="6" md="3">
               <MpKpiCard label="Delivered" :value="fmt(delivered)" icon="send" color="info"

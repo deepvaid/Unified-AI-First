@@ -90,6 +90,39 @@ function topShares(shares: Map<string, number>, amount: number): Array<{ name: s
     .filter((row) => row.revenue > 0)
 }
 
+/** The part of Merchandise Cloud's revenue a written report's rows come to: the long tail that is not listed is the rest. */
+const LISTED = 0.85
+
+/**
+ * A report written as rows (the scooter shop's, the fashion store's) for what the store sold. The
+ * rows keep their sizes against each other and their rates; together they come to `LISTED` of what
+ * Merchandise Cloud brought, and every count follows from its row's revenue.
+ */
+export function reportForSales(written: StoreReport, sold: StoreReport['snapshot']): StoreReport {
+  const { queries, noResultQueries } = written.searchReport
+  const collections = written.collectionsReport.rows
+  const engines = written.recommendationsReport.rows
+  const listed = [...queries, ...collections, ...engines].reduce((sum, row) => sum + row.revenue, 0)
+  if (listed <= 0 || sold.mcRevenue <= 0 || sold.avgOrderValue <= 0) {
+    return { snapshot: sold, searchReport: { queries: [], noResultQueries: [] }, collectionsReport: { rows: [] }, recommendationsReport: { rows: [] } }
+  }
+  const scale = (sold.mcRevenue * LISTED) / listed
+  const revenueOf = (row: { revenue: number }): number => Math.round(row.revenue * scale)
+  // The searches or views it takes: the orders the revenue stands for, at the row's conversion.
+  const count = (row: { revenue: number; conversion: number }): number => Math.round(revenueOf(row) / ((row.conversion / 100) * sold.avgOrderValue))
+  const orders = scale * (written.snapshot.avgOrderValue / sold.avgOrderValue)
+  const visits = sold.visits / written.snapshot.visits
+  return {
+    snapshot: sold,
+    searchReport: {
+      queries: queries.map((row) => ({ ...row, revenue: revenueOf(row), count: count(row) })).sort((a, b) => b.count - a.count),
+      noResultQueries: noResultQueries.map((row) => ({ ...row, count: Math.max(1, Math.round(row.count * visits)) })),
+    },
+    collectionsReport: { rows: collections.map((row) => ({ ...row, revenue: revenueOf(row), views: count(row) })) },
+    recommendationsReport: { rows: engines.map((row) => ({ ...row, revenue: revenueOf(row), clicks: Math.round(row.clicks * orders), impressions: Math.round(row.impressions * orders) })) },
+  }
+}
+
 /** The store's report, or null when it has sold nothing or has no priced product. */
 export function storeReport(input: ReportInput): StoreReport | null {
   const products = input.products.filter((p) => p.price > 0)

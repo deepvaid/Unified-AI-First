@@ -6,6 +6,10 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
+import { keepPerAccount } from '@/stores/marketingKeep'
+import { isWaiting, sendProgress } from '@/marketing/campaignRules'
+import { isCampaign, isJourney, type WithFlow } from '@/marketing/storage'
+import { activationBlocker } from '@/composables/useFlowTree'
 import { demoSlot } from '@/storefront/demoStorage'
 import { VITAHEAL_CHANNEL_ID } from '@/storefront/vitahealDemo'
 
@@ -70,8 +74,11 @@ export interface CampaignDraftInput {
   subjectB?: string
   preheader: string
   tag: string
-  /** Human-readable audience summary for list display, e.g. "3 lists · 1 segment". */
+  /** The audience by name, for list display, e.g. "VIP Members +2 more". */
   audienceSummary: string
+  /** Every chosen list, segment and table by name, and how many contacts they came to when this was saved. */
+  audienceNames?: string[]
+  audienceContacts?: string
   audienceListIds: number[]
   audienceSegmentIds: number[]
   audienceTableIds: number[]
@@ -121,6 +128,8 @@ export interface Campaign {
    * An announcement saved before stores were told apart has none: it is Vitaheal's.
    */
   storeChannelId?: string
+  /** When it started going out, for one sent or scheduled here (`sendProgress`). */
+  sentAt?: string
 }
 
 export type JourneyStatus = 'Active' | 'Paused' | 'Draft'
@@ -163,11 +172,11 @@ function inSeason(seeded: Campaign[], today: Date = new Date()): Campaign[] {
 }
 
 export const useCampaignsStore = defineStore('campaigns', () => {
-  const campaigns = ref<Campaign[]>(inSeason([
+  const sampleCampaigns = (): Campaign[] => inSeason([
     { id: 1, name: 'Black Friday 2025 — Early Access VIP', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-22', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 287, clicks: 134, unsubscribes: 2, revenue: 18420.50 } },
-    { id: 2, name: 'Welcome Series #1 — Glad to Have You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2025-11-15', listName: 'Newsletter Opt-in', metrics: { sent: 4231, opens: 3812, clicks: 1921, unsubscribes: 12, revenue: 9231.00 } },
+    { id: 2, name: 'Welcome Series #1 — Glad to Have You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2025-11-15', listName: 'Newsletter Subscribers', metrics: { sent: 4231, opens: 3812, clicks: 1921, unsubscribes: 12, revenue: 9231.00 } },
     { id: 3, name: 'Cyber Monday Flash Sale — 24 Hours Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2025-11-25', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 21432, clicks: 8912, unsubscribes: 234, revenue: 98432.75 } },
-    { id: 4, name: 'Product Launch: Boltline Commuter Max', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2025-12-01', listName: 'Product Announcement', metrics: { sent: 32891, opens: 14523, clicks: 4821, unsubscribes: 89, revenue: 34521.00 } },
+    { id: 4, name: 'Product Launch: Boltline Commuter Max', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2025-12-01', listName: 'Product Announcements', metrics: { sent: 32891, opens: 14523, clicks: 4821, unsubscribes: 89, revenue: 34521.00 } },
     { id: 5, name: 'December Holiday Gift Guide 2025', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2025-12-08', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 18921, clicks: 6431, unsubscribes: 156, revenue: 45234.50 } },
     { id: 6, name: 'Year End Recap & Thank You', folderId: null, status: 'Sent', sentDate: '2025-12-30', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 23412, clicks: 2341, unsubscribes: 45, revenue: 12340.00 } },
     { id: 7, name: 'January Sale — New Year, New Deals', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-01-02', listName: 'Master Subscriber List', metrics: { sent: 44891, opens: 16789, clicks: 5432, unsubscribes: 123, revenue: 56789.25 } },
@@ -175,20 +184,20 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 9, name: 'Re-Engagement Campaign — We Miss You!', folderId: 'cmp-automated', status: 'Sent', sentDate: '2026-02-14', listName: 'Lapsed 90 Days', metrics: { sent: 4201, opens: 1234, clicks: 312, unsubscribes: 89, revenue: 8912.50 } },
     { id: 10, name: 'Spring Collection Preview — First Look', folderId: 'cmp-seasonal', status: 'Scheduled', sentDate: '2026-03-20', listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 11, name: 'VIP Exclusive — Secret Sale Event', folderId: 'cmp-promotions', status: 'Scheduled', sentDate: '2026-03-15', listName: 'VIP Customer Circle', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
-    { id: 12, name: 'Product Update: Boltline Trail 500 Now In Stock', folderId: 'cmp-announcements', status: 'Draft', sentDate: null, listName: 'Product Announcement', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 12, name: 'Product Update: Boltline Trail 500 Now In Stock', folderId: 'cmp-announcements', status: 'Draft', sentDate: null, listName: 'Product Announcements', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 13, name: 'Abandoned Cart Reminder — Complete Your Order', folderId: 'cmp-automated', status: 'Sending', sentDate: '2026-03-07', listName: 'Abandoned Cart Recovery', metrics: { sent: 1823, opens: 892, clicks: 412, unsubscribes: 8, revenue: 12340.00 } },
     { id: 14, name: 'Customer Feedback Survey — Share Your Thoughts', folderId: null, status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 15, name: 'Flash Sale — 4 Hours Only, 40% Off Sitewide', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-02-28', listName: 'Master Subscriber List', metrics: { sent: 44891, opens: 31234, clicks: 12891, unsubscribes: 489, revenue: 134521.75 } },
-    { id: 16, name: 'New Arrival Alert — Halocap Light-Up Helmet', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-02-20', listName: 'Product Announcement', metrics: { sent: 32891, opens: 12341, clicks: 3892, unsubscribes: 67, revenue: 23421.00 } },
+    { id: 16, name: 'New Arrival Alert — Halocap Light-Up Helmet', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-02-20', listName: 'Product Announcements', metrics: { sent: 32891, opens: 12341, clicks: 3892, unsubscribes: 67, revenue: 23421.00 } },
     { id: 17, name: 'Loyalty Points Expiring — Use Them Before April', folderId: 'cmp-transactional', status: 'Sent', sentDate: '2026-02-25', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 289, clicks: 198, unsubscribes: 1, revenue: 4521.50 } },
     { id: 18, name: 'Spring Cleaning Sale — Clear Out Old Stock', folderId: 'cmp-promotions', status: 'Scheduled', sentDate: '2026-03-21', listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 19, name: 'Happy Birthday Coupon — A Gift from Us to You', folderId: 'cmp-automated', status: 'Sending', sentDate: '2026-03-07', listName: 'Master Subscriber List', metrics: { sent: 234, opens: 201, clicks: 143, unsubscribes: 0, revenue: 2341.00 } },
-    { id: 20, name: 'Earth Day Campaign — Shop Sustainably', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Newsletter Opt-in', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 20, name: 'Earth Day Campaign — Shop Sustainably', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Newsletter Subscribers', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 21, name: 'Mother\'s Day Gift Guide — Perfect Picks for Mom', folderId: 'cmp-seasonal', status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     { id: 22, name: 'Win Back — 30-Day Lapsed Customers', folderId: 'cmp-automated', status: 'Sent', sentDate: '2026-01-15', listName: 'Re-engagement 2024', metrics: { sent: 8912, opens: 2341, clicks: 512, unsubscribes: 234, revenue: 8921.25 } },
     { id: 23, name: 'Product Review Request — How Did We Do?', folderId: 'cmp-transactional', status: 'Sent', sentDate: '2026-02-10', listName: 'Master Subscriber List', metrics: { sent: 1234, opens: 891, clicks: 412, unsubscribes: 3, revenue: 0 } },
     { id: 24, name: 'Weekend Only Deal — Shop Before Monday', folderId: 'cmp-promotions', status: 'Draft', sentDate: null, listName: 'Master Subscriber List', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
-    { id: 25, name: 'New Blog: "10 Ways To Make Your Commute Easier"', folderId: 'cmp-newsletter', status: 'Draft', sentDate: null, listName: 'Newsletter Opt-in', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
+    { id: 25, name: 'New Blog: "10 Ways To Make Your Commute Easier"', folderId: 'cmp-newsletter', status: 'Draft', sentDate: null, listName: 'Newsletter Subscribers', metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 } },
     // Mar–Aug 2026 sends. The earlier history mixes 312-recipient VIP notes with
     // 45k blasts, so any "last N sends" chart drew a couple of towers next to
     // invisible slivers; these are the regular full-list campaigns the volume
@@ -196,24 +205,34 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     // month instead of stopping in February.
     { id: 26, name: 'Spring Ride Season Kickoff — 25% Off Scooters', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-03-12', listName: 'Master Subscriber List', metrics: { sent: 42310, opens: 19240, clicks: 6120, unsubscribes: 132, revenue: 68420.00 } },
     { id: 27, name: 'Easter Weekend Sale — Two Days Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-04-03', listName: 'Master Subscriber List', metrics: { sent: 38921, opens: 15890, clicks: 4980, unsubscribes: 98, revenue: 42310.50 } },
-    { id: 28, name: 'New Season Gear Drop — Helmets & Pads', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-04-24', listName: 'Product Announcement', metrics: { sent: 29840, opens: 13210, clicks: 4120, unsubscribes: 71, revenue: 31280.00 } },
+    { id: 28, name: 'New Season Gear Drop — Helmets & Pads', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-04-24', listName: 'Product Announcements', metrics: { sent: 29840, opens: 13210, clicks: 4120, unsubscribes: 71, revenue: 31280.00 } },
     { id: 29, name: 'Mother\'s Day Picks — Gifts She\'ll Love', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-05-08', listName: 'Master Subscriber List', metrics: { sent: 44120, opens: 18730, clicks: 5340, unsubscribes: 121, revenue: 53910.25 } },
     { id: 30, name: 'Memorial Day Blowout — Up to 40% Off', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-05-25', listName: 'Master Subscriber List', metrics: { sent: 46280, opens: 21450, clicks: 7210, unsubscribes: 187, revenue: 88240.00 } },
-    { id: 31, name: 'Summer Commute Guide — Ride Smarter', folderId: 'cmp-newsletter', status: 'Sent', sentDate: '2026-06-16', listName: 'Newsletter Opt-in', metrics: { sent: 33750, opens: 14980, clicks: 3980, unsubscribes: 84, revenue: 27650.75 } },
+    { id: 31, name: 'Summer Commute Guide — Ride Smarter', folderId: 'cmp-newsletter', status: 'Sent', sentDate: '2026-06-16', listName: 'Newsletter Subscribers', metrics: { sent: 33750, opens: 14980, clicks: 3980, unsubscribes: 84, revenue: 27650.75 } },
     { id: 32, name: 'Fourth of July Flash — 4 Hours, 40% Off', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-07-03', listName: 'Master Subscriber List', metrics: { sent: 47910, opens: 22840, clicks: 8120, unsubscribes: 203, revenue: 79340.00 } },
     { id: 33, name: 'Back to School Ride — Student Deals', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-07-28', listName: 'Master Subscriber List', metrics: { sent: 41230, opens: 17920, clicks: 5610, unsubscribes: 142, revenue: 46180.50 } },
     // August to October had no send at all, so Monthly Totals showed three months of silence.
     { id: 34, name: 'End of Summer Clearance — Last Chance', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-08-20', listName: 'Master Subscriber List', metrics: { sent: 44870, opens: 19240, clicks: 6130, unsubscribes: 168, revenue: 61240.00 } },
     { id: 35, name: 'Labor Day Ride Sale — Weekend Only', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-09-04', listName: 'Master Subscriber List', metrics: { sent: 45010, opens: 20410, clicks: 6920, unsubscribes: 177, revenue: 72680.50 } },
-    { id: 36, name: 'Fall Commuter Check — Lights, Locks & Tune-Ups', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-14', listName: 'Newsletter Opt-in', metrics: { sent: 18432, opens: 8110, clicks: 2540, unsubscribes: 61, revenue: 24310.25 } },
-  ]))
+    { id: 36, name: 'Fall Commuter Check — Lights, Locks & Tune-Ups', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-14', listName: 'Newsletter Subscribers', metrics: { sent: 18432, opens: 8110, clicks: 2540, unsubscribes: 61, revenue: 24310.25 } },
+    // Late October to mid-December: only two small sends fell between Fall Commuter and Cyber Monday, so a
+    // 30-day card in December compared a normal month with almost nothing. Numbered well past the rest, so
+    // that a campaign already made in someone's browser keeps its own number.
+    { id: 101, name: 'Halloween Night Ride — Lights & Reflectives', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-10-29', listName: 'Master Subscriber List', metrics: { sent: 45060, opens: 20120, clicks: 6480, unsubscribes: 158, revenue: 52340.00 } },
+    { id: 102, name: 'Cold-Weather Gear Is Here — Gloves, Grips & Lights', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-11-05', listName: 'Product Announcements', metrics: { sent: 32710, opens: 14390, clicks: 4710, unsubscribes: 82, revenue: 31880.50 } },
+    { id: 103, name: 'Veterans Day Weekend Sale — Three Days Only', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-11-11', listName: 'Master Subscriber List', metrics: { sent: 45110, opens: 20980, clicks: 7050, unsubscribes: 171, revenue: 63910.00 } },
+    { id: 104, name: 'Holiday Ride List — Our Riders\' Favorites', folderId: 'cmp-seasonal', status: 'Sent', sentDate: '2026-11-18', listName: 'Master Subscriber List', metrics: { sent: 45180, opens: 19870, clicks: 6390, unsubscribes: 149, revenue: 48260.25 } },
+    { id: 105, name: 'VIP Thank-You — First Look at the New Year', folderId: 'cmp-promotions', status: 'Sent', sentDate: '2026-12-10', listName: 'VIP Customer Circle', metrics: { sent: 312, opens: 281, clicks: 121, unsubscribes: 1, revenue: 9840.00 } },
+    { id: 106, name: 'Last Order Dates for Holiday Delivery', folderId: 'cmp-announcements', status: 'Sent', sentDate: '2026-12-16', listName: 'Master Subscriber List', metrics: { sent: 45231, opens: 20260, clicks: 6870, unsubscribes: 137, revenue: 58120.75 } },
+  ])
+  const campaigns = ref<Campaign[]>([])
 
   // ── Emails that announce a store's campaign ──────────────────────────
   // A demo store (Vitaheal (demo)) announces its campaigns by email (store editor ›
   // Campaigns). Those emails are kept in the browser, every store's in one slot
   // (mp.vitaheal-demo.emails.v1, as before), so the campaign still shows its email
   // after a reload. Each email names its store, so restoring one store removes
-  // only that store's emails. Nothing else here is kept.
+  // only that store's emails.
   const isAnnouncement = (campaign: Campaign): boolean => campaign.config?.tag === STORE_CAMPAIGN_TAG
   const storeOf = (email: Campaign): string => email.storeChannelId ?? VITAHEAL_CHANNEL_ID
   const keptAnnouncements = demoSlot('emails', 1, browserStorage(), isCampaignList)
@@ -222,6 +241,31 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     campaigns.value = [...list, ...campaigns.value.filter((c) => !isAnnouncement(c))]
   }
   const keptEmails = keepInBrowser(keptAnnouncements, () => campaigns.value.filter(isAnnouncement), (fromOtherTab) => setAnnouncements(fromOtherTab ?? []))
+
+  // Every other campaign is kept per account (src/marketing/storage.ts): what was made, changed or
+  // deleted here, never the samples as they came, which are dated from today.
+  const { nextId: nextCampaignId } = keepPerAccount<Campaign>('campaigns', {
+    samples: sampleCampaigns,
+    isRow: isCampaign,
+    read: () => campaigns.value.filter((c) => !isAnnouncement(c)),
+    take: (rows) => {
+      campaigns.value = [...campaigns.value.filter(isAnnouncement), ...rows]
+      catchUp()
+    },
+  })
+  /** Brings the campaigns made here to where they stand now. The samples, which have no configuration, stay as written. */
+  function catchUp(now: Date = new Date()): void {
+    for (const campaign of campaigns.value) {
+      if (!campaign.config) continue
+      const step = sendProgress(campaign, { date: campaign.config.scheduleDate, time: campaign.config.scheduleTime }, now)
+      if (step) Object.assign(campaign, step)
+    }
+  }
+  // An open page catches up by itself.
+  if (typeof window !== 'undefined') window.setInterval?.(() => catchUp(), 20_000)
+
+  /** Also past the announcements, which every account sees. */
+  const newCampaignId = (): number => Math.max(nextCampaignId(), ...campaigns.value.map((c) => c.id + 1))
 
   /** Marks an email as the announcement of a campaign in that store (useStoreCampaigns.setEmailCampaign). */
   function markAnnouncement(emailId: number, channelId: string): void {
@@ -242,12 +286,14 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     keptEmails.adopt()
   }
 
-/** Applies the terminal status once the wizard's final action ("finalize") runs. */
+  /** Applies the terminal status once the wizard's final action ("finalize") runs. */
   function applyFinalizeStatus(campaign: Campaign, input: CampaignDraftInput) {
     const method = input.scheduleMethod ?? (input.scheduleType === 'now' ? 'send_now' : 'tzo')
     if (method === 'send_now') {
+      const now = new Date()
       campaign.status = 'Sending'
-      campaign.sentDate = new Date().toISOString().slice(0, 10)
+      campaign.sentAt = now.toISOString()
+      campaign.sentDate = localDateKey(now)
     } else if (method === 'recurring') {
       campaign.status = 'Recurring'
       campaign.sentDate = null
@@ -257,9 +303,20 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     }
   }
 
+  function backToDraft(campaign: Campaign) {
+    campaign.status = 'Draft'
+    campaign.sentDate = null
+  }
+
+  /** Stops a scheduled or recurring campaign: it is a draft again, with its schedule still filled in. */
+  function pauseCampaign(id: number) {
+    const campaign = getCampaign(id)
+    if (campaign && isWaiting(campaign.status)) backToDraft(campaign)
+  }
+
   /** Creates a new Draft campaign from wizard state. Pass `finalize: true` on the final "Schedule/Send" action. */
   function createCampaign(input: CampaignDraftInput, finalize = false): number {
-    const id = Math.max(0, ...campaigns.value.map(c => c.id)) + 1
+    const id = newCampaignId()
     const campaign: Campaign = {
       id,
       name: input.name.trim() || 'Untitled campaign',
@@ -278,7 +335,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     return id
   }
 
-  /** Updates an existing (draft or in-progress) campaign from wizard state. Pass `finalize: true` on Schedule/Send. */
+  /**
+   * Updates an existing campaign from wizard state. Pass `finalize: true` on Schedule/Send. Without it a
+   * scheduled campaign becomes a draft: a half-made change must not go out on its date.
+   */
   function updateCampaignDraft(id: number, input: CampaignDraftInput, finalize = false) {
     const campaign = campaigns.value.find(c => c.id === id)
     if (!campaign) return
@@ -286,6 +346,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     campaign.listName = input.audienceSummary || 'No audience selected'
     campaign.config = input
     if (finalize) applyFinalizeStatus(campaign, input)
+    else if (isWaiting(campaign.status)) backToDraft(campaign)
   }
 
   function getCampaign(id: number): Campaign | undefined {
@@ -300,14 +361,15 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   function duplicateCampaign(id: number) {
     const original = campaigns.value.find(c => c.id === id)
     if (!original) return
-    const nextId = Math.max(0, ...campaigns.value.map(c => c.id)) + 1
     const index = campaigns.value.findIndex(c => c.id === id)
     campaigns.value.splice(index + 1, 0, {
       ...original,
-      id: nextId,
+      id: newCampaignId(),
       name: `${original.name} (Copy)`,
       status: 'Draft',
       sentDate: null,
+      sentAt: undefined,
+      config: original.config && { ...original.config, name: `${original.name} (Copy)` },
       metrics: { sent: 0, opens: 0, clicks: 0, unsubscribes: 0, revenue: 0 },
     })
   }
@@ -323,7 +385,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     }
   }
 
-  const journeys = ref<Journey[]>([
+  const sampleJourneys = (): Journey[] => [
     { id: 1, name: 'Welcome Series — 5-Step Onboarding', trigger: 'List Join', status: 'Active', enrolled: 18432, completed: 14231, revenue: 89432.50, created: '2023-03-01' },
     { id: 2, name: 'Abandoned Cart — 3-Email Recovery', trigger: 'Cart Abandon', status: 'Active', enrolled: 4231, completed: 1892, revenue: 45231.00, created: '2023-05-15' },
     { id: 3, name: 'Post-Purchase — Thank You + Review Request', trigger: 'Order Complete', status: 'Active', enrolled: 28412, completed: 27891, revenue: 12340.00, created: '2023-04-10' },
@@ -332,19 +394,37 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     { id: 6, name: 'VIP Upgrade — High Spend Customers', trigger: 'Tag Applied', status: 'Paused', enrolled: 312, completed: 289, revenue: 34521.00, created: '2024-01-15' },
     { id: 7, name: 'Referral Program — Share & Earn', trigger: 'Referral Link Click', status: 'Draft', enrolled: 0, completed: 0, revenue: 0, created: '2026-02-01' },
     { id: 8, name: 'SMS Opt-In Confirmation Flow', trigger: 'SMS Opt-In', status: 'Active', enrolled: 7892, completed: 7234, revenue: 0, created: '2024-03-10' },
-  ])
+  ]
+  const journeys = ref<Journey[]>([])
 
   // ── Journey flow graphs ─────────────────────────────────────────────────────
 
-  const journeyFlows = ref<Record<number, FlowNode[]>>(seedJourneyFlows())
+  const journeyFlows = ref<Record<number, FlowNode[]>>({})
+
+  // Kept per account like the campaigns, each journey with its flow.
+  const { nextId: nextJourneyId } = keepPerAccount<WithFlow<Journey>>('journeys', {
+    samples: () => {
+      const flows = seedJourneyFlows()
+      return sampleJourneys().map(j => ({ ...j, flow: flows[j.id] ?? [] }))
+    },
+    isRow: isJourney,
+    read: () => journeys.value.map(j => ({ ...j, flow: journeyFlows.value[j.id] ?? [] })),
+    take: (rows) => {
+      journeyFlows.value = Object.fromEntries(rows.map(row => [row.id, row.flow]))
+      journeys.value = rows.map(({ flow: _flow, ...journey }) => journey)
+    },
+  })
 
   function getFlow(id: number): FlowNode[] | undefined {
     return journeyFlows.value[id]
   }
 
-  /** Creates a journey from a template — or from pre-built nodes (Da Vinci drafts) — and returns the new journey id. */
+  /**
+   * Creates a journey from a template — or from pre-built nodes (Da Vinci drafts) — and returns the new
+   * journey id. One to be enabled is only Active when its flow is complete; until then it is a draft.
+   */
   function createJourney(payload: { name: string; templateId?: string; nodes?: FlowNode[]; settings: JourneySettings }): number {
-    const id = Math.max(0, ...journeys.value.map(j => j.id)) + 1
+    const id = nextJourneyId()
     const flow = payload.nodes
       ? payload.nodes.map(n => ({
           ...n,
@@ -359,7 +439,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       id,
       name: payload.name,
       trigger: flow[0]?.title ?? template?.name ?? 'Custom',
-      status: payload.settings.enabled ? 'Active' : 'Draft',
+      status: payload.settings.enabled && !activationBlocker(flow) ? 'Active' : 'Draft',
       enrolled: 0,
       completed: 0,
       revenue: 0,
@@ -370,13 +450,16 @@ export const useCampaignsStore = defineStore('campaigns', () => {
     return id
   }
 
-  function setJourneyStatus(id: number, status: JourneyStatus) {
+  /** Returns why the journey can't be Active, when that is what was asked and its flow isn't complete. */
+  function setJourneyStatus(id: number, status: JourneyStatus): string | null {
+    const blocker = status === 'Active' ? activationBlocker(journeyFlows.value[id] ?? []) : null
     const journey = journeys.value.find(j => j.id === id)
-    if (journey) journey.status = status
+    if (journey && !blocker) journey.status = status
+    return blocker
   }
 
-  /** Persists a builder's node graph for a journey and stamps the updated time. */
-  function saveJourneyFlow(id: number, nodes: FlowNode[]) {
+  /** Persists a builder's node graph and name for a journey and stamps the updated time. */
+  function saveJourneyFlow(id: number, nodes: FlowNode[], name: string) {
     journeyFlows.value[id] = nodes.map(n => ({
       ...n,
       children: [...n.children],
@@ -384,14 +467,16 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       branchLabels: n.branchLabels ? [...n.branchLabels] : undefined,
     }))
     const journey = journeys.value.find(j => j.id === id)
-    if (journey) journey.updatedAt = new Date().toISOString()
+    if (!journey) return
+    journey.name = name
+    journey.updatedAt = new Date().toISOString()
   }
 
   /** Clones a journey and its flow, suffixing the name like the legacy list does. */
   function duplicateJourney(id: number): number | undefined {
     const original = journeys.value.find(j => j.id === id)
     if (!original) return undefined
-    const newId = Math.max(0, ...journeys.value.map(j => j.id)) + 1
+    const newId = nextJourneyId()
     const index = journeys.value.findIndex(j => j.id === id)
     journeys.value.splice(index + 1, 0, {
       ...original,
@@ -404,7 +489,8 @@ export const useCampaignsStore = defineStore('campaigns', () => {
       created: new Date().toISOString().slice(0, 10),
       updatedAt: undefined,
     })
-    journeyFlows.value[newId] = cloneFlowNodes(journeyFlows.value[id] ?? [], `j${newId}`)
+    // Nobody has entered the copy yet.
+    journeyFlows.value[newId] = cloneFlowNodes(journeyFlows.value[id] ?? [], `j${newId}`).map(n => ({ ...n, contacts: undefined }))
     return newId
   }
 
@@ -414,7 +500,7 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   }
 
   return {
-    campaigns, createCampaign, updateCampaignDraft, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, markAnnouncement, restoreDemoHistory,
+    campaigns, createCampaign, updateCampaignDraft, pauseCampaign, getCampaign, moveToFolder, duplicateCampaign, deleteCampaigns, reassignFolder, catchUp, markAnnouncement, restoreDemoHistory,
     journeys, journeyFlows, getFlow, createJourney, setJourneyStatus,
     saveJourneyFlow, duplicateJourney, deleteJourney,
   }

@@ -17,6 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { estimateMatches } from '@/segments/model'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useContactsStore()
 const toast = useToast()
@@ -223,7 +224,7 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Segments"
-        :total-count="store.segments.length"
+        :total-count="matchingCount(store.segments, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="4" />

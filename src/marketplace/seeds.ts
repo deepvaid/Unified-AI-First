@@ -68,7 +68,7 @@ export function seededMarketplaceChannels(now: number): SalesChannel[] {
         sellerId: sellerIdFor('ebay', EBAY_CHANNEL_ID),
         connectedAt: iso(ebayConnected),
         lastSyncAt: iso(now - 27 * 60_000),
-        priceRule: { kind: 'adjust', percent: 5 },
+        priceRule: { kind: 'same' },
         failing: 3,
       },
     },

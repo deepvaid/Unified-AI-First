@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  PRODUCT_CHANNELS,
   useCommerceStore,
   type Product, type ProductDetail, type ProductVariant, type PublishStatus,
 } from '@/stores/useCommerce'
@@ -15,6 +16,7 @@ import MpAlert from '@/components/MpAlert.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDisplay } from 'vuetify'
 import DvCatalogCta from '@/components/copilot/DvCatalogCta.vue'
@@ -24,8 +26,11 @@ import VehicleFitmentCard from '@/components/products/VehicleFitmentCard.vue'
 import VariantGrid from '@/components/products/VariantGrid.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { useProductStores } from '@/composables/useProductStores'
+import { useMarketplacesStore } from '@/stores/useMarketplaces'
+import { CONNECTOR } from '@/marketplace/catalog'
 import { parseDecimal } from '@/maropay/money'
-import { withPrimaryCollection } from '@/storefront/catalog'
+import { kitSellNotes, sellNotes, withPrimaryCollection } from '@/storefront/catalog'
+import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { sellsParts, type Fitment } from '@/storefront/fitment'
 import { cleanSpecs, positionsFor, specErrors } from '@/storefront/fitmentForm'
 import { formatStorePrice } from '@/storefront/price'
@@ -68,13 +73,15 @@ const product = computed<Product | undefined>(() => store.products.find((p) => p
 
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']
-const CHANNELS = ['Online Store', 'POS', 'Amazon', 'eBay', 'Instagram Shop']
 const taxCategoryOptions = computed(() => extras.taxCategories.map((c) => c.name))
 
 // Stores that sell their own products join the sales channels. A product in one
 // is priced in its currency, offered its collections, and links to its page there.
 const productStores = useProductStores(accountId)
-const channelOptions = computed(() => [...CHANNELS, ...productStores.stores.value.map((s) => s.name)])
+const channelOptions = computed(() => [...PRODUCT_CHANNELS, ...productStores.stores.value.map((s) => s.name)])
+/** The marketplaces that list it, from their own listings. */
+const marketplaces = useMarketplacesStore()
+const listedOn = computed(() => marketplaces.channelsListing(accountId.value, productId.value))
 // A product hidden from the storefront has no page there to open.
 const storefrontLink = computed(() => (product.value && !product.value.hiddenFromStorefront ? productStores.storefrontLink(product.value) : null))
 /** The product is sold by a store with a storefront of its own: it can be kept off that storefront. */
@@ -162,7 +169,8 @@ const snapshot = ref('')
 function load() {
   const p = product.value
   if (!p) {
-    router.replace(listRoute.value)
+    // Nothing to edit, so nothing to lose on leaving.
+    snapshot.value = JSON.stringify(form.value)
     return
   }
   const detail = p.detail ? JSON.parse(JSON.stringify(p.detail)) as ProductDetail : emptyDetail()
@@ -176,10 +184,9 @@ function load() {
     collections: [...p.collections],
     images: (p.imageUrls ?? []).filter((url) => !isPlaceholderImage(url)),
     detail,
-    seo: detail.seo ?? {
-      title: '', metaDescription: '',
-      urlHandle: extras.toHandle(p.name),
-      ogTitle: '', ogDescription: '',
+    seo: {
+      ...(detail.seo ?? { title: '', metaDescription: '', ogTitle: '', ogDescription: '' }),
+      urlHandle: productHandle(p),
     },
   }
   snapshot.value = JSON.stringify(form.value)
@@ -206,6 +213,31 @@ const variantRows = computed<ProductVariant[]>(() => {
     price: form.value.price,
     stock: product.value ? store.productStock(product.value) : {},
   }]
+})
+
+/** Said beside the status when a draft is about to be published and shoppers could not buy it. */
+const publishNotes = computed(() => {
+  const p = product.value
+  if (!p || p.publishStatus === 'Published' || form.value.publishStatus !== 'Published') return []
+  return p.type === 'kit'
+    ? kitSellNotes({ components: p.components?.length ?? 0, price: Number(p.price), units: p.inventory })
+    : sellNotes(variantRows.value)
+})
+
+/** The product's address in its store as it will be saved: the handle typed, or the name and id without one. */
+const address = computed(() => {
+  const at = { id: productId.value, name: form.value.name.trim() }
+  return { ...at, handle: ownHandle(form.value.seo.urlHandle, at) }
+})
+const productUrl = computed(() => `/products/${productHandle(address.value)}`)
+// Without a handle of its own, its address follows its name.
+watch(() => form.value.name, (name, before) => {
+  const id = productId.value
+  if (form.value.seo.urlHandle === productHandle({ id, name: before.trim() })) form.value.seo.urlHandle = productHandle({ id, name: name.trim() })
+})
+const handleProblem = computed(() => {
+  const other = handleTakenBy(store.products, address.value)
+  return other ? `“${other.name}” already has this handle. Choose another.` : null
 })
 
 // ── Size guide ────────────────────────────────────────────────────────
@@ -401,6 +433,10 @@ async function save() {
     document.getElementById(specProblem)?.focus()
     return
   }
+  if (handleProblem.value) {
+    document.querySelector<HTMLInputElement>('.ped-handle input')?.focus()
+    return
+  }
   const wasPublished = p.publishStatus === 'Published'
   saving.value = true
   await new Promise((resolve) => setTimeout(resolve, 450))
@@ -416,10 +452,18 @@ async function save() {
     publishStatus: form.value.publishStatus,
     purchaseOption: form.value.purchaseOption,
     hiddenFromStorefront: form.value.hiddenFromStorefront,
-    detail: partFacts({ ...form.value.detail, collection: form.value.collections[0] ?? '', seo: { ...form.value.seo } }),
+    detail: partFacts({
+      ...form.value.detail,
+      url: productUrl.value,
+      // Variants are edited in the wizard: as they are by now, so an order placed meanwhile keeps what it took from stock.
+      variantsList: p.detail?.variantsList ?? form.value.detail.variantsList,
+      collection: form.value.collections[0] ?? '',
+      seo: { ...form.value.seo },
+    }),
     components: p.components,
     collections: [...form.value.collections],
     channelIds: productStores.channelIds(form.value.detail.salesChannels),
+    handle: address.value.handle,
     // A store shows this price crossed out, so it stays as it was (variant prices are edited in the wizard).
     ...(productStores.channelIds(form.value.detail.salesChannels).length ? { compareAtPrice: p.compareAtPrice } : {}),
     // A store product never goes out without a picture: it gets a drawn pack until one is added.
@@ -532,7 +576,18 @@ function openVariantsWizard() {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column ga-5">
+  <div v-if="!product" class="pa-10">
+    <MpErrorState
+      icon="package-x"
+      title="Product not found"
+      description="This product may have been deleted, or the link is incorrect."
+      action-label="Back to Products"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(listRoute)"
+    />
+  </div>
+  <div v-else class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="Commerce · Products"
       :title="form.name || 'Product details'"
@@ -589,7 +644,7 @@ function openVariantsWizard() {
             />
             <v-text-field v-model="form.sku" label="SKU" />
             <v-text-field v-model="form.detail.subtitle" label="Subtitle" />
-            <v-text-field v-model="form.detail.url" label="Product URL" placeholder="https://…" />
+            <v-text-field :model-value="productUrl" label="Product URL" hint="Follows the URL handle below." persistent-hint readonly class="mp-field-readonly" />
             <!-- The field action sits in the label row, not on a row of its own. -->
             <div class="mp-form-grid__full ped-field-action">
               <v-textarea v-model="form.detail.description" label="Description" rows="5" />
@@ -765,14 +820,14 @@ function openVariantsWizard() {
           </div>
           <div class="ped-seo">
             <div class="text-caption text-medium-emphasis">Storefront URL preview</div>
-            <div class="ped-seo__url">/products/{{ form.seo.urlHandle || 'product-handle' }}</div>
+            <div class="ped-seo__url">/products/{{ productHandle(address) }}</div>
             <div class="ped-seo__title">{{ form.seo.title || form.name || 'Product title' }}</div>
             <div class="ped-seo__desc">{{ form.seo.metaDescription || 'Add a meta description to control this snippet.' }}</div>
           </div>
           <MpFormGrid :cols="2">
             <v-text-field v-model="form.seo.title" label="SEO title" class="mp-form-grid__full" />
             <v-textarea v-model="form.seo.metaDescription" label="Meta description" rows="3" class="mp-form-grid__full" />
-            <v-text-field v-model="form.seo.urlHandle" label="URL handle" prefix="/" class="mp-form-grid__full" />
+            <v-text-field v-model="form.seo.urlHandle" label="URL handle" prefix="/products/" :error-messages="handleProblem ?? undefined" class="mp-form-grid__full ped-handle" />
             <v-text-field v-model="form.seo.ogTitle" label="Social (OG) title" />
             <v-text-field v-model="form.seo.ogDescription" label="Social (OG) description" />
           </MpFormGrid>
@@ -784,6 +839,7 @@ function openVariantsWizard() {
         <v-card variant="flat" border rounded="lg" class="ped-card">
           <MpFormSection :heading-level="2" title="Product status" />
           <v-select v-model="form.publishStatus" :items="['Draft', 'Published']" label="Status" />
+          <MpAlert v-if="publishNotes.length" tone="warning" title="Before you publish">{{ publishNotes.join(' ') }}</MpAlert>
           <v-switch
             v-if="inStore"
             v-model="form.hiddenFromStorefront"
@@ -842,6 +898,9 @@ function openVariantsWizard() {
             chips
             closable-chips
           />
+          <p v-if="listedOn.length" class="text-body-2 text-medium-emphasis mb-0">
+            Listed on <template v-for="(channel, i) in listedOn" :key="channel.id">{{ i === 0 ? '' : i === listedOn.length - 1 ? ' and ' : ', ' }}<RouterLink class="mp-link" :to="{ name: 'SalesChannelDetail', params: { accountId, channelId: channel.id }, query: { tab: 'products' } }">{{ channel.name }}</RouterLink></template>, through {{ CONNECTOR.name }}.
+          </p>
         </v-card>
 
         <v-card variant="flat" border rounded="lg" class="ped-card">

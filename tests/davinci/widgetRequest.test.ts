@@ -19,7 +19,7 @@ const rows: Row[] = [
   // The reported bugs: the requested chart type was ignored.
   ['Add a line chart of orders for the last 30 days', 'commerce_orders', 'kpi', undefined, /only be shown as a KPI tile.*instead of a line chart/],
   ['Show top products as a pie chart', 'commerce_best_sellers', 'bar_list', undefined, /only be shown as a ranked list.*instead of a pie chart/],
-  ['Show me revenue by week as a bar chart', 'commerce_revenue_over_time', 'timeseries', 'area', /line chart or an area chart.*drafted an area chart instead of a bar chart.*weekly buckets aren't available/],
+  ['Show me revenue by week as a bar chart', 'commerce_revenue_over_time', 'timeseries', 'area', /line chart or an area chart.*drafted an area chart instead of a bar chart.*To see it by week, set Group by .* to Weekly/],
   ['Revenue by channel for last 90 days', 'commerce_revenue_by_channel', 'bar', 'vertical', /date range \(Last 30 days\), not last 90 days/],
   ['Create a revenue by channel widget', 'commerce_revenue_by_channel', 'bar', 'vertical', null],
   // Honoured exactly.

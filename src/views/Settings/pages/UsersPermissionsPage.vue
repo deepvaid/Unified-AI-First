@@ -18,6 +18,8 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { formatAgo } from '@/composables/useRelativeTime'
 import { PRODUCT_META, type ProductKey, type UserAccount } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
+import { inControlCell } from '@/utils/rowClick'
 
 const rbac = useRbacStore()
 const { loading } = useInitialLoad()
@@ -140,7 +142,7 @@ function onInvited(emails: string[]) {
 
 function handleRowClick(event: MouseEvent, payload: { item: unknown }) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
+  if (inControlCell(event) || target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) return
   const item = payload.item as UserRow
   if (item.id) openAccess(item.id)
 }
@@ -273,7 +275,7 @@ function bulkDeactivate() {
         search-placeholder="Search name, email, or role"
         :headers="headers"
         :active-filters="activeFilterEntries"
-        :total-count="filteredUsers.length"
+        :total-count="matchingCount(filteredUsers, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

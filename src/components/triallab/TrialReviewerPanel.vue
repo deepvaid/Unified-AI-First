@@ -68,7 +68,7 @@ function resetRun() {
   <aside class="tl-reviewer" aria-label="Reviewer controls">
     <div class="tl-reviewer__head">
       <div>
-        <span class="tl-reviewer__eyebrow">{{ family === 'signup' ? 'Prototype controls' : 'Reviewer controls' }}</span>
+        <span class="tl-reviewer__eyebrow">{{ family === 'signup' ? 'Demo controls' : 'Reviewer controls' }}</span>
         <div class="tl-reviewer__title">{{ family === 'signup' ? config.label : `Variant ${variant.toUpperCase()} — ${config.label}` }}</div>
       </div>
       <v-btn icon="x" variant="text" size="small" aria-label="Close reviewer controls" @click="emit('close')" />

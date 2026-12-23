@@ -1,13 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { CATALOGUE } from '@/business/catalogue'
+import { amountRefunded } from '@/commerce/orderRules'
+import { taxIn } from '@/commerce/registerSales'
 import { BUSINESS, PAID_SOURCES, adSpendBetween, type PaidSource } from '@/business/profile'
 import { STORE_PRODUCTS } from '@/business/storeSales'
 import {
-  SAMPLE_OPERATING,
-  SAMPLE_TAX_RATE,
-  emptyInputs,
+  clearOperating,
   readInputs,
+  withSample,
   writeInputs,
   type AccountingProvider,
   type OperatingCosts,
@@ -19,7 +20,7 @@ import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
-import { useCommerceStore, type Order } from '@/stores/useCommerce'
+import { TENDER_LABELS, useCommerceStore, type Order } from '@/stores/useCommerce'
 import { browserStorage } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
 
@@ -67,8 +68,14 @@ export const useProfitStore = defineStore('profit', () => {
     const booked = parseFloat(order.total)
     // Paid for and kept. A cancelled, refunded or parked sale is on Sales Summary but is not revenue.
     const counts = order.paymentStatus === 'Paid' || order.paymentStatus === 'Partially Refunded'
-    // A register adds sales tax on top of the shelf prices; a web order's total is goods plus shipping.
-    const tax = counts ? Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100) : 0
+    // A register sale says its own tax; a web order's total is goods plus shipping.
+    const totals = order.pos?.totals
+    const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
+    // Where the shelf price has the tax in it, a line's price does too.
+    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : 1
+    // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent.
+    const share = counts && booked > 0 ? amountRefunded(order) / booked : 0
+    const tax = charged * (1 - share)
     const source = analytics.orderSources.get(order.id)
     return {
       id: order.id,
@@ -78,6 +85,7 @@ export const useProfitStore = defineStore('profit', () => {
       booked,
       counts,
       tax,
+      ...(share ? { returned: (booked - charged) * share } : {}),
       lines: counts
         ? order.lineItems.map((line) => {
             // A demo store's own product (it carries a product id) is not in the shop's catalogue.
@@ -85,7 +93,7 @@ export const useProfitStore = defineStore('profit', () => {
             const unitCost = own ? costBySku.value.get(line.sku) : undefined
             return {
               label: line.product,
-              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100),
+              revenue: line.qty * parseFloat(line.price) * (1 - line.discountPct / 100) * untaxed * (1 - share),
               cost: unitCost === undefined ? null : unitCost * line.qty,
               category: own ? catalogueBySku.value.get(line.sku)?.category ?? null : null,
               sku: line.sku,
@@ -94,6 +102,8 @@ export const useProfitStore = defineStore('profit', () => {
           })
         : [],
       payment: kind === 'marketplace' ? 'marketplace' : paymentKindOf(order.paymentMethod),
+      // A split sale: each part under its own way of paying.
+      ...(order.tenders && order.tenders.length > 1 ? { payments: order.tenders.map((t) => ({ kind: paymentKindOf(TENDER_LABELS[t.type]), amount: t.amount })) } : {}),
       shipped: kind !== 'store' && order.fulfillmentStatus === 'Shipped',
       paidSource: isPaidSource(source) ? source : null,
       daysAgo,
@@ -146,12 +156,12 @@ export const useProfitStore = defineStore('profit', () => {
 
   /** "Fill sample figures": running costs and a tax rate, as if typed in. */
   function fillSample() {
-    keep({ ...inputs.value, operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE, accounting: null })
+    keep(withSample(inputs.value))
   }
 
   /** A connected accounting package brings the running costs and the tax rate. Simulated: no data leaves the browser. */
   function connectAccounting(provider: AccountingProvider) {
-    keep({ ...inputs.value, operating: { ...SAMPLE_OPERATING }, taxRatePct: SAMPLE_TAX_RATE, accounting: provider })
+    keep(withSample(inputs.value, provider))
   }
 
   /** The figures it brought stay, as the merchant's own. */
@@ -159,9 +169,9 @@ export const useProfitStore = defineStore('profit', () => {
     keep({ ...inputs.value, accounting: null })
   }
 
-  /** Back to what the orders alone can tell. */
-  function clearInputs() {
-    keep(emptyInputs())
+  /** "Clear" under Monthly operating costs. */
+  function clearCosts() {
+    keep(clearOperating(inputs.value))
   }
 
   const today = new Date()
@@ -277,6 +287,6 @@ export const useProfitStore = defineStore('profit', () => {
     fillSample,
     connectAccounting,
     disconnectAccounting,
-    clearInputs,
+    clearCosts,
   }
 })

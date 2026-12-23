@@ -243,7 +243,6 @@ watch(contentId, () => {
                 </template>
                 <template v-else-if="selected.type === 'image'">
                   <v-text-field v-model="selected.alt" label="Alt text" />
-                  <v-btn variant="tonal" block prepend-icon="upload" class="text-none">Upload image</v-btn>
                 </template>
                 <template v-else-if="selected.type === 'button'">
                   <v-text-field v-model="selected.label" label="Button label" />

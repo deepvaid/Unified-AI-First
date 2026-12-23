@@ -20,6 +20,9 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
+import { hasResults, isEditable, isWaiting } from '@/marketing/campaignRules'
+import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -86,6 +89,12 @@ function editCampaign(id: number) {
   router.push({ name: target, params: { accountId: route.params.accountId }, query: { id } })
 }
 
+const toast = useToast()
+function pauseCampaign(id: number, name: string) {
+  store.pauseCampaign(id)
+  toast.success('It is a draft again and won’t send until you schedule it.', { title: `“${name}” is paused` })
+}
+
 // Delete (row + bulk) — always behind a confirm dialog
 const deleteTarget = ref<{ id: number; name: string } | null>(null)
 const bulkDeleteOpen = ref(false)
@@ -126,7 +135,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
-const sentCampaigns = store.campaigns.filter(c => c.status === 'Sent')
+const sentCampaigns = store.campaigns.filter(hasResults)
 // The average of the sent campaigns' own open rates, as the table below shows them and as the
 // dashboards and Da Vinci state it (src/marketing/campaignRates.ts). It used to be squeezed into a
 // 24–32% band, which put the card below every row of the table.
@@ -136,8 +145,8 @@ const avgOpenRate = averageRate(sentCampaigns.map(c => c.metrics), openRate)
 const delivered = store.campaigns.filter(c => c.metrics.sent > 0).length || 1
 const revenuePerCampaign = totalRevenue / delivered
 const sendsPerCampaign = Math.round(totalSent / delivered)
-const scheduledCount = store.campaigns.filter(c => c.status === 'Scheduled').length
-const sentSubStat = `Of ${store.campaigns.length} campaigns${scheduledCount ? ` · ${scheduledCount} scheduled` : ''}`
+const scheduledCount = computed(() => store.campaigns.filter(c => c.status === 'Scheduled').length)
+const sentSubStat = computed(() => `Of ${store.campaigns.length} campaigns${scheduledCount.value ? ` · ${scheduledCount.value} scheduled` : ''}`)
 
 const openCreator = () => {
   router.push({ name: 'CreateCampaign', params: { accountId: route.params.accountId } })
@@ -182,7 +191,7 @@ const openCreator = () => {
         title="Campaigns"
         search-placeholder="Search campaigns..."
         :active-filters="activeFilterEntries"
-        :total-count="filteredCampaigns.length"
+        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -255,7 +264,7 @@ const openCreator = () => {
         </template>
 
         <template v-slot:item.openRate="{ item }">
-          <div v-if="item.status === 'Sent'" class="text-right">
+          <div v-if="hasResults(item)" class="text-right">
             <div class="mp-cell-figure text-body-2">{{ formatRate(openRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.opens.toLocaleString() }} opens</div>
           </div>
@@ -263,7 +272,7 @@ const openCreator = () => {
         </template>
 
         <template v-slot:item.clickRate="{ item }">
-          <div v-if="item.status === 'Sent'" class="text-right">
+          <div v-if="hasResults(item)" class="text-right">
             <div class="mp-cell-figure text-body-2">{{ formatRate(clickRate(item.metrics)) }}</div>
             <div class="text-caption text-medium-emphasis mp-money">{{ item.metrics.clicks.toLocaleString() }} clicks</div>
           </div>
@@ -279,9 +288,10 @@ const openCreator = () => {
 
         <template v-slot:item.actions="{ item }">
           <div class="action-btns d-flex justify-end pr-2 gap-1">
-            <v-btn v-if="item.status === 'Sent'" icon="bar-chart-2" variant="text" size="small" color="primary" aria-label="View report" @click="viewReport(item.id)"></v-btn>
+            <v-btn v-if="item.status === 'Sent' || item.status === 'Sending'" icon="bar-chart-2" variant="text" size="small" color="primary" aria-label="View report" @click="viewReport(item.id)"></v-btn>
             <MpRowActionsMenu :ariaLabel="`Actions for ${item.name}`">
-              <MpMenuItem v-if="item.status === 'Draft'" title="Edit" icon="pencil" @click="editCampaign(item.id)" />
+              <MpMenuItem v-if="isEditable(item.status)" title="Edit" icon="pencil" @click="editCampaign(item.id)" />
+              <MpMenuItem v-if="isWaiting(item.status)" title="Pause" icon="circle-pause" @click="pauseCampaign(item.id, item.name)" />
               <MpMenuItem title="Duplicate" icon="copy" @click="store.duplicateCampaign(item.id)" />
               <MpMenuItem title="Move to folder…" icon="folder-input" @click="moveTarget = { id: item.id, name: item.name, folderId: item.folderId }" />
               <v-divider class="my-1" />

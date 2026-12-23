@@ -87,8 +87,6 @@ watch(model, (open) => {
           <v-btn value="editor" prepend-icon="layout-template" class="text-none">Editor</v-btn>
           <v-btn value="devices" prepend-icon="monitor-smartphone" class="text-none">Device previews</v-btn>
         </v-btn-toggle>
-        <v-spacer />
-        <v-chip size="small" variant="tonal" prepend-icon="plug-zap">Third-party editor · visual mock</v-chip>
       </div>
 
       <!-- Editor mock: palette + canvas -->

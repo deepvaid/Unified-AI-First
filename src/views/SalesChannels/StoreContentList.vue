@@ -195,6 +195,15 @@ function saveSeo() {
 
         <template v-slot:no-data>
           <MpEmptyState
+            v-if="search.trim()"
+            icon="search-x"
+            :title="`No ${copy.title.toLowerCase()} match your search`"
+            description="Try a different search term."
+            action-label="Clear search"
+            @action="search = ''"
+          />
+          <MpEmptyState
+            v-else
             :icon="copy.icon"
             :title="copy.emptyTitle"
             :description="copy.emptyDescription"

@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { companyOrders, manages } from '@/b2b/accounts'
-import { invoiceDate, invoiceStatus } from '@/b2b/invoices'
+import { invoiceStanding } from '@/b2b/invoices'
 import { localDateKey } from '@/maropay/model'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { Order, OrderLineItem } from '@/stores/useCommerce'
@@ -52,10 +52,19 @@ const channelId = computed(() => storefront.channel.value.id)
 const email = computed(() => shopper.emailFor(channelId.value))
 const formatMoney = storefront.formatExact
 
-function signOut(): void {
+// Signing in or out swaps the page under the keyboard: it goes to the new page's heading, or to the form's first field.
+const title = ref<HTMLElement | null>(null)
+const signInForm = ref<InstanceType<typeof StorefrontSignIn> | null>(null)
+async function onSignedIn(): Promise<void> {
+  await nextTick()
+  title.value?.focus()
+}
+async function signOut(): Promise<void> {
   shopper.signOut(channelId.value)
   message.value = ''
   open.value = null
+  await nextTick()
+  signInForm.value?.focus()
 }
 
 // ── Subscriptions ────────────────────────────────────────────────────
@@ -127,7 +136,7 @@ const orders = computed(() => companyView.value
   : ordersOfShopper(commerce.orders, channelId.value, email.value))
 function invoiceText(order: Order) {
   const invoice = tradeAccounts.invoiceFor(channelId.value, order.id)
-  return invoice ? invoice.number + ' · ' + invoiceStatus(invoice, today()) + ' · Due ' + invoiceDate(invoice.due) : ''
+  return invoice ? invoice.number + ' · ' + invoiceStanding(invoice, today()) : ''
 }
 /** Lines a card shows before it says how many more there are. */
 const SHOWN_LINES = 3
@@ -169,7 +178,7 @@ watch(mine, (list) => {
   <div class="sf-acct" :class="{ 'sf-acct--sections': storefront.sectionsDrawing.value }">
     <!-- ── Sign in ──────────────────────────────────────────────── -->
     <template v-if="!email">
-      <StorefrontSignIn />
+      <StorefrontSignIn ref="signInForm" @signed-in="onSignedIn" />
       <p v-if="storefront.trade.settings.value.enabled" class="sf-acct__trade-apply">
         Buying for a business?
         <StorefrontAnchor href="/trade/apply">Apply for a business account</StorefrontAnchor>
@@ -179,7 +188,7 @@ watch(mine, (list) => {
     <!-- ── Signed in ────────────────────────────────────────────── -->
     <section v-else aria-labelledby="sf-acct-title">
       <div class="sf-acct__head">
-        <h1 id="sf-acct-title" class="sf-page-title">{{ withOrders ? 'Your account' : 'Your subscriptions' }}</h1>
+        <h1 id="sf-acct-title" ref="title" class="sf-page-title" tabindex="-1">{{ withOrders ? 'Your account' : 'Your subscriptions' }}</h1>
         <p class="sf-acct__who sf-muted">
           Signed in as {{ email }} ·
           <button type="button" class="sf-acct__link" @click="signOut">Sign out</button>
@@ -260,7 +269,7 @@ watch(mine, (list) => {
                 <p v-if="invoiceText(order)">{{ invoiceText(order) }}</p>
                 <p class="sf-muted">Placed {{ placed(order) }} · {{ itemsText(order) }}</p>
               </div>
-              <StorefrontOrderStatus :status="shopperOrderStatus(order)" />
+              <StorefrontOrderStatus :status="shopperOrderStatus(order, tradeAccounts.invoiceFor(channelId, order.id))" />
             </div>
 
             <ul class="sf-order__lines">
@@ -310,6 +319,11 @@ watch(mine, (list) => {
 .sf-page-title {
   font-weight: var(--sf-heading-weight, 700);
   text-transform: var(--sf-heading-case, none);
+}
+
+/* The heading takes focus only after signing in; no ring for that. */
+.sf-page-title:focus {
+  outline: none;
 }
 
 .sf-acct__link {

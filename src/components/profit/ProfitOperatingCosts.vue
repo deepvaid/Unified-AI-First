@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
-import { MAX_MONTHLY_COST, OPERATING_BUCKETS, type BucketKey, type OperatingCosts } from '@/profit/inputs'
+import { OPERATING_BUCKETS, costOf, draftOf, type BucketKey, type CostsDraft, type OperatingCosts } from '@/profit/inputs'
 import { formatCurrency } from '@/utils/formatCurrency'
 
 /**
@@ -21,33 +21,20 @@ const emit = defineEmits<{
   save: [operating: OperatingCosts]
   /** "Fill sample figures". */
   fillSample: []
-  /** "Clear": back to what the orders alone can tell. */
+  /** "Clear": these costs only. */
   clear: []
 }>()
 
-const blank = (): Record<BucketKey, string> => Object.fromEntries(OPERATING_BUCKETS.map((bucket) => [bucket.key, ''])) as Record<BucketKey, string>
-const draft = ref(blank())
+/** What is typed and not saved yet, or null while the fields show what is saved. The page keeps it, so it outlives this card. */
+const draft = defineModel<CostsDraft | null>('draft', { default: null })
+const fields = computed(() => draft.value ?? draftOf(props.operating))
+
 const firstField = ref<{ focus: () => void } | null>(null)
 
-watch(() => props.operating, (saved) => {
-  draft.value = saved
-    ? (Object.fromEntries(OPERATING_BUCKETS.map((bucket) => [bucket.key, String(saved[bucket.key])])) as Record<BucketKey, string>)
-    : blank()
-}, { immediate: true })
-
-/** "4,000", "$4000" and "4000.50" are all amounts; a blank field is nothing spent. */
-function amountOf(typed: string): number | null {
-  const tidy = typed.replace(/[\s,$]/g, '')
-  if (!tidy) return 0
-  if (!/^\d+(\.\d{1,2})?$/.test(tidy)) return null
-  const amount = Number(tidy)
-  return amount <= MAX_MONTHLY_COST ? amount : null
-}
-
-const errorFor = (key: BucketKey): string | undefined => (amountOf(draft.value[key]) === null ? 'Enter an amount in dollars, like 4,000.' : undefined)
-const amounts = computed(() => OPERATING_BUCKETS.map((bucket) => amountOf(draft.value[bucket.key])))
+const errorFor = (key: BucketKey): string | undefined => (costOf(fields.value[key]) === null ? 'Enter an amount in dollars, like 4,000.' : undefined)
+const amounts = computed(() => OPERATING_BUCKETS.map((bucket) => costOf(fields.value[bucket.key])))
 const valid = computed(() => amounts.value.every((amount) => amount !== null))
-const anyGiven = computed(() => OPERATING_BUCKETS.some((bucket) => draft.value[bucket.key].trim() !== ''))
+const anyGiven = computed(() => OPERATING_BUCKETS.some((bucket) => fields.value[bucket.key].trim() !== ''))
 const total = computed(() => amounts.value.reduce<number>((sum, amount) => sum + (amount ?? 0), 0))
 
 function save() {
@@ -80,13 +67,14 @@ defineExpose({ focus })
           v-for="(bucket, i) in OPERATING_BUCKETS"
           :key="bucket.key"
           :ref="(field) => { if (i === 0) firstField = field as { focus: () => void } | null }"
-          v-model="draft[bucket.key]"
+          :model-value="fields[bucket.key]"
           :label="bucket.label"
           :placeholder="`e.g. ${bucket.example}`"
           prefix="$"
           inputmode="decimal"
           autocomplete="off"
           :error-messages="errorFor(bucket.key)"
+          @update:model-value="draft = { ...fields, [bucket.key]: $event }"
         />
       </MpFormGrid>
 

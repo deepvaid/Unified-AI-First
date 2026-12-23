@@ -11,6 +11,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/preference_pages — "Preference Management".
 // Editor-type + page-type filters, kebab = Preview / Edit / Delete Permanently,
@@ -95,6 +97,9 @@ const pageType = ref<PreferencePageType>('Manage Subscriptions')
 const editorType = ref<PreferenceEditorType>('Drag & Drop')
 const redirect = ref('Default')
 
+const { dirty: formDirty, confirmDiscard, requestClose, discard } = useDrawerGuard(formOpen, () =>
+  [name.value, pageType.value, editorType.value, redirect.value])
+
 const canSave = computed(() => name.value.trim() !== '')
 
 function openCreate() {
@@ -128,7 +133,7 @@ function savePage() {
     toast.success('Preference page updated')
   } else {
     store.addPreferencePage(payload)
-    toast.success('Preference page created — its content opens in the page editor in production')
+    toast.success('Preference page created')
   }
   formOpen.value = false
 }
@@ -178,7 +183,7 @@ const toast = useToast()
         title="Preference Pages"
         search-placeholder="Search pages"
         :active-filters="activeFilterEntries"
-        :total-count="filteredPages.length"
+        :total-count="matchingCount(filteredPages, headers, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -228,7 +233,8 @@ const toast = useToast()
       v-model="formOpen"
       :title="editingId !== null ? 'Edit Preference Page' : 'New Page'"
       size="sm"
-      guarded
+      :guarded="formDirty"
+      @close="requestClose"
     >
       <v-text-field
         v-model="name"
@@ -239,21 +245,13 @@ const toast = useToast()
 
       <v-select v-model="pageType" :items="PAGE_TYPES" label="Page Type *" />
 
-      <div class="d-flex align-center ga-2">
-        <v-select
-          v-model="redirect"
-          :items="REDIRECT_OPTIONS"
-          label="Redirect *"
-          hint="The page where the user is redirected after successfully submitting the form."
-          persistent-hint
-          class="flex-grow-1"
-        />
-        <v-tooltip text="Preview redirect page" location="bottom">
-          <template #activator="{ props: tooltip }">
-            <v-btn v-bind="tooltip" icon="eye" variant="text" aria-label="Preview redirect page" @click="toast.info('Production previews the redirect target here')" />
-          </template>
-        </v-tooltip>
-      </div>
+      <v-select
+        v-model="redirect"
+        :items="REDIRECT_OPTIONS"
+        label="Redirect *"
+        hint="The page where the user is redirected after successfully submitting the form."
+        persistent-hint
+      />
 
       <MpFormField label="Select Editor *">
         <template #default="{ labelId }">
@@ -264,20 +262,28 @@ const toast = useToast()
       </MpFormField>
 
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="formOpen = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSave" @click="savePage">
           {{ editingId !== null ? 'Save Changes' : 'Create' }}
         </v-btn>
       </template>
     </MpDialog>
 
+    <MpConfirmDialog
+      v-model="confirmDiscard"
+      danger
+      title="Discard unsaved changes?"
+      message="This page has changes that are not saved. Closing now discards them."
+      confirm-label="Discard changes"
+      @confirm="discard"
+    />
+
     <!-- Preview (mock render; production shows the live hosted page) -->
     <MpDialog v-model="previewOpen" :title="previewPage?.name ?? 'Preview'" :subtitle="previewPage?.pageType" size="lg">
       <div class="pref-preview">
         <h3 class="pref-preview__title">Email Preferences</h3>
         <p class="pref-preview__copy">
-          This is a sandbox rendering of the hosted “{{ previewPage?.pageType }}” page built with
-          the {{ previewPage ? editorLabel(previewPage.editorType) : '' }} editor.
+          A sample of the “{{ previewPage?.pageType }}” page contacts see.
         </p>
         <template v-if="previewPage?.pageType === 'Manage Subscriptions'">
           <v-checkbox density="compact" hide-details label="Weekly newsletter" :model-value="true" readonly />

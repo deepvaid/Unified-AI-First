@@ -20,6 +20,7 @@ import {
   type MerchCondition,
   type MerchConditionAction,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const links = useMerchLinks()
@@ -52,7 +53,7 @@ const canSave = computed(() => dirty.value && draft.value.name.trim().length > 0
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
   useDirtyLeaveGuard(dirty, { title: 'Discard this rule?', message: 'Your rule changes are not saved. Leaving now discards them.' })
 
-const collectionOptions = computed(() => store.collectionList.map((c) => ({ title: c.name, value: c.id })))
+const collectionOptions = computed(() => store.collectionChoices(draft.value.collectionIds))
 
 /* ── Popularity weight (Findify stops: 0 / 0.5x / 1x / 50x / 100x) ── */
 const WEIGHT_STOPS = [0, 0.5, 1, 50, 100]
@@ -214,6 +215,8 @@ function performDelete() {
       </template>
     </MpPageHeader>
 
+    <MerchNotUsedNote what="merchandising rules" />
+
     <div class="rule-layout d-flex gap-4 align-start">
       <!-- Editor column -->
       <div class="rule-editor d-flex flex-column gap-4 flex-grow-1">
@@ -344,7 +347,7 @@ function performDelete() {
                 <th class="text-caption font-weight-bold">Action</th>
                 <th class="text-caption font-weight-bold">Field</th>
                 <th class="text-caption font-weight-bold">Values</th>
-                <th class="rule-actions-col" />
+                <th class="rule-actions-col"><span class="d-sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -412,7 +415,7 @@ function performDelete() {
           <div v-if="!previewCollectionId" class="text-body-2 text-medium-emphasis text-center py-8">
             Select at least one collection to preview the rule.
           </div>
-          <div v-else class="rule-preview-grid" :class="{ 'rule-preview-grid--expanded': previewExpanded }">
+          <div v-else class="rule-preview-grid" :class="{ 'rule-preview-grid--expanded': previewExpanded }" role="region" aria-label="Rule preview" tabindex="0">
             <MerchProductCard
               v-for="(entry, index) in previewGrid"
               :key="entry.product.id"
@@ -484,6 +487,11 @@ function performDelete() {
   gap: var(--mp-space-10);
   max-height: 60vh;
   overflow-y: auto;
+}
+
+.rule-preview-grid:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .rule-preview-grid--expanded {

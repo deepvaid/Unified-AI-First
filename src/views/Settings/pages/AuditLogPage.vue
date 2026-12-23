@@ -13,6 +13,7 @@ import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatAgo } from '@/composables/useRelativeTime'
 import { ACCESS_DENIED_COPY, AUDIT_ACTION_META, type AuditAction, type AuditEvent } from '@/stores/rbacData'
+import { matchingCount } from '@/utils/matchingCount'
 
 const rbac = useRbacStore()
 const { loading } = useInitialLoad()
@@ -176,7 +177,7 @@ function actionMeta(event: AuditEvent) {
           search-placeholder="Search events, targets, or people"
           :headers="headers"
           :active-filters="activeFilterEntries"
-          :total-count="filteredEvents.length"
+          :total-count="matchingCount(filteredEvents, visibleHeaders, search)"
           @remove-filter="removeFilter"
           @clear-filters="clearAllFilters"
         >

@@ -47,6 +47,12 @@ Currently none required (no backend API). If you add API integration later:
 1. Go to Vercel Dashboard → Project → Settings → Environment Variables
 2. Add variables for Production, Preview, and Development
 
+## AI Endpoints
+
+`/api/gemini` and `/api/tts` answer only the app's own pages, 30 requests a minute and 300 an hour for each visitor
+(`src/server/guard.ts`). Add a rate limit in Vercel as well: Project › Firewall › Configure › New Rule, with
+Request Path starting with `/api/`, action Rate Limit, fixed window, key IP Address.
+
 ## Manual Deploy from CLI
 
 ```bash

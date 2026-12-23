@@ -7,6 +7,7 @@ import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useContactsStore } from '@/stores/useContacts'
 import { EMAIL_FLOOR, IN_STORE, SOURCES, emailShareByDay, sourceOf } from '@/business/attribution'
 import { monthlyTotals } from '@/business/series'
+import { hasResults } from '@/marketing/campaignRules'
 
 // Transactional and test-campaign report rows were dated up to 10 July, so both pages opened empty on
 // their default "Last 30 days". They move by whole days so the newest row is from the last day.
@@ -89,7 +90,7 @@ const RANGE_LABEL_FMT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 
 
 function fmtBound(iso?: string): string {
   if (!iso) return '…'
-  const d = new Date(iso)
+  const d = parseLocalDateKey(iso)
   return Number.isNaN(d.getTime()) ? '…' : RANGE_LABEL_FMT.format(d)
 }
 
@@ -144,7 +145,7 @@ export function daysAgoOf(dateKey: string): number {
 }
 
 /** The days a preset covers when the period before it can be compared, else null. */
-function comparableDays(range: DateRangeValue): number | null {
+export function comparableDays(range: DateRangeValue): number | null {
   return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : range.preset === 'Last 90 days' ? 90 : null
 }
 
@@ -410,7 +411,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       if (daysAgo >= 0) dayRevenue[daysAgo] = (dayRevenue[daysAgo] ?? 0) + parseFloat(order.total)
     }
     const sends = campaigns.campaigns
-      .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate)
+      .filter((campaign) => hasResults(campaign) && campaign.sentDate)
       .map((campaign) => ({ daysAgo: daysAgoOf(campaign.sentDate!), revenue: campaign.metrics.revenue }))
       .filter((send) => send.daysAgo >= 0)
     const emailShare = emailShareByDay(sends, Array.from(dayRevenue, (taken) => taken ?? 0))
@@ -507,7 +508,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
         orders: ordered ? ordered.length : month.orders,
         subscribers: subscribed.filter((contact) => contact.createdAt <= monthEnd).length,
         sends: campaigns.campaigns
-          .filter((campaign) => campaign.status === 'Sent' && campaign.sentDate?.startsWith(month.month))
+          .filter((campaign) => hasResults(campaign) && campaign.sentDate?.startsWith(month.month))
           .reduce((sum, campaign) => sum + campaign.metrics.sent, 0),
       }
     })

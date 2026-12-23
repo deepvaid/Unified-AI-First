@@ -17,8 +17,10 @@ import {
   CONTENT_CONNECTIONS, connectionOf, defaultFields, searchableFields, unusedConnections,
   type ContentField, type ContentKind, type ContentSource,
 } from '@/merchandising/contentSearch'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 import SearchContentFields from './SearchContentFields.vue'
 import SearchContentPreview from './SearchContentPreview.vue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useMerchandisingStore()
 const toast = useToast()
@@ -120,12 +122,14 @@ function doRemove() {
       </template>
     </MpPageHeader>
 
+    <MerchNotUsedNote what="content sources" />
+
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
         v-model:search="search"
         title="Content sources"
         search-placeholder="Search content sources…"
-        :total-count="rows.length"
+        :total-count="matchingCount(rows, headers, search)"
       />
 
       <v-data-table

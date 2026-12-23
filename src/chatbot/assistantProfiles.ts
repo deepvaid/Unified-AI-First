@@ -37,10 +37,25 @@ export interface AssistantLink {
   href: string
 }
 
+/** One thing the assistant can help with; one that `needs` a capability is left out while that is turned off. */
+export interface HelpPart {
+  says: string
+  needs?: 'tracking' | 'shopping'
+}
+
+/** "I can look up your order, help you find your size, and answer questions about shipping." */
+export function helpText(parts: HelpPart[], on: Record<'tracking' | 'shopping', boolean>): string {
+  const said = parts.filter((part) => !part.needs || on[part.needs]).map((part) => part.says)
+  return `I can ${said.length > 1 ? `${said.slice(0, -1).join(', ')}, and ${said[said.length - 1]}` : said[0]}.`
+}
+
+const LOOK_UP_ORDER: HelpPart = { says: 'look up your order', needs: 'tracking' }
+const NEXT_DELIVERY: HelpPart = { says: 'tell you when your next subscription delivery is', needs: 'tracking' }
+
 export interface AssistantProfile {
   id: AssistantProfileId
-  /** What it can help with, after a greeting and when it did not understand. */
-  help: string
+  /** What it can help with, after a greeting and when it did not understand (helpText). */
+  help: HelpPart[]
   /** The needs it suggests products for. A product the merchant adds is matched too, by its own words. */
   needs: AssistantNeed[]
   /** Asked for a suggestion without saying what for. */
@@ -180,7 +195,7 @@ export interface OutdoorKnowledge {
   /** A store is an outdoor one when one of its products says this, or a size chart sizes feet or heads. */
   signals: RegExp
   /** What it can help with, in place of the profile's own. */
-  help: string
+  help: HelpPart[]
   /** The needs it suggests pieces for, in place of the profile's own. */
   needs: AssistantNeed[]
   /** Asked for a suggestion without saying what for. */
@@ -282,7 +297,12 @@ const WINTER_ERRAND = 'ship\\w*|deliver\\w*|post(age|al)?|dispatch\\w*|arriv\\w*
 
 const WELLNESS: AssistantProfile = {
   id: 'wellness',
-  help: 'I can look up your order, tell you when your next subscription delivery is, suggest a product for sleep, focus, hydration, protein, immune support, skin or healthy ageing, and answer questions about delivery and returns.',
+  help: [
+    LOOK_UP_ORDER,
+    NEXT_DELIVERY,
+    { says: 'suggest a product for sleep, focus, hydration, protein, immune support, skin or healthy ageing', needs: 'shopping' },
+    { says: 'answer questions about delivery and returns' },
+  ],
   needs: [
     { label: 'better sleep', says: /\b(sleep\w*|insomnia|awake|restless|bedtime|wind(ing)? down|at night)\b/, means: ['sleep', 'bed', 'evening'] },
     { label: 'feeling calmer', says: /\b(stress\w*|anxious|anxiety|calm\w*|relax\w*|overwhelmed)\b/, means: ['calm', 'winding'] },
@@ -352,7 +372,12 @@ const WELLNESS: AssistantProfile = {
 const SUPPLEMENTS: AssistantProfile = {
   ...WELLNESS,
   id: 'supplements',
-  help: 'I can look up your order, tell you when your next subscription delivery is, suggest a product for sleep, energy, gut health, immunity or everyday wellness, and answer questions about delivery, returns and how subscriptions work.',
+  help: [
+    LOOK_UP_ORDER,
+    NEXT_DELIVERY,
+    { says: 'suggest a product for sleep, energy, gut health, immunity or everyday wellness', needs: 'shopping' },
+    { says: 'answer questions about delivery, returns and how subscriptions work' },
+  ],
   needs: [
     ...WELLNESS.needs.filter((need) => ['better sleep', 'feeling calmer', 'steady energy', 'skin, hair and joints'].includes(need.label)),
     { label: 'hydration', says: /\b(hydrat\w*|dehydrat\w*|thirst\w*|cramps?|sweat\w*|electrolytes?|workouts?|gym|exercis\w*)\b/, means: ['hydrat', 'workout'] },
@@ -385,7 +410,13 @@ const FABRIC_PAGE: AssistantLink = { label: 'Fabric and care', href: '/page/fabr
  */
 const APPAREL: AssistantProfile = {
   id: 'apparel',
-  help: 'I can look up your order, help you find your size, tell you what a piece is made of and how to wash it, suggest something to wear, and answer questions about shipping and returns.',
+  help: [
+    LOOK_UP_ORDER,
+    { says: 'help you find your size' },
+    { says: 'tell you what a piece is made of and how to wash it' },
+    { says: 'suggest something to wear', needs: 'shopping' },
+    { says: 'answer questions about shipping and returns' },
+  ],
   needs: [
     { kind: 'piece', label: 'a coat or jacket', says: /\b(coats?|jackets?|outerwear|parkas?|overshirts?|shackets?)\b/, means: ['coat', 'jacket', 'outerwear', 'overshirt'] },
     { kind: 'piece', label: 'knitwear', says: /\b(sweaters?|jumpers?|knit\w*|cardigans?|pullovers?|crewnecks?|quarter[- ]zips?)\b/, means: ['sweater', 'knit', 'cardigan'] },
@@ -434,7 +465,14 @@ const APPAREL: AssistantProfile = {
     outdoor: {
       // A temperature counts only as a rating ("warm to about 14°F"), never a wash temperature ("wash at 30°C").
       signals: /\b(waterproof|water[- ]?(resistant|repellent)|windproof|wind[- ]?resistant)\b|\b(warm|rated|comfortable)\b[^.!?]{0,40}?\b(to|for)\s+(about\s+|around\s+)?[−-]?\d+\s?°\s?[FC]\b/i,
-      help: 'I can look up your order, help you find your size in clothes, boots, socks and hats, tell you whether a piece is waterproof or warm enough, help you layer for the weather, suggest gear, and answer questions about shipping and returns.',
+      help: [
+        LOOK_UP_ORDER,
+        { says: 'help you find your size in clothes, boots, socks and hats' },
+        { says: 'tell you whether a piece is waterproof or warm enough' },
+        { says: 'help you layer for the weather' },
+        { says: 'suggest gear', needs: 'shopping' },
+        { says: 'answer questions about shipping and returns' },
+      ],
       needs: [
         { kind: 'piece', label: 'a jacket', says: /\b(coats?|jackets?|outerwear|parkas?|shells?|anoraks?|puffers?|raincoats?)\b/, means: ['jacket', 'shell', 'coat'] },
         { kind: 'piece', label: 'a fleece or mid layer', says: /\b(fleeces?|mid ?layers?|pullovers?|sweaters?|jumpers?|hoodies?)\b/, means: ['fleece', 'pullover'] },
@@ -505,7 +543,13 @@ const APPAREL: AssistantProfile = {
  */
 const AUTO_PARTS: AssistantProfile = {
   id: 'auto-parts',
-  help: 'I can check whether a part fits your vehicle, find a part by its part number, show the parts that fit your vehicle, look up your order, and answer questions about shipping and returns.',
+  help: [
+    { says: 'check whether a part fits your vehicle', needs: 'shopping' },
+    { says: 'find a part by its part number', needs: 'shopping' },
+    { says: 'show the parts that fit your vehicle', needs: 'shopping' },
+    LOOK_UP_ORDER,
+    { says: 'answer questions about shipping and returns' },
+  ],
   needs: [
     { label: 'brake pads', says: /\b(brake ?pads?|pads)\b/, means: ['brake', 'pad'] },
     { label: 'brake rotors', says: /\b(brake )?(rotors?|discs?)\b/, means: ['brake', 'rotor'] },
@@ -583,7 +627,13 @@ const AUTO_PARTS: AssistantProfile = {
  */
 const HOME: AssistantProfile = {
   id: 'home',
-  help: 'I can check a piece’s size against your space, tell you what it’s made of, how to care for it, how it arrives and its warranty, suggest pieces for a room, look up your order, and answer questions about delivery and returns.',
+  help: [
+    { says: 'check a piece’s size against your space' },
+    { says: 'tell you what it’s made of, how to care for it, how it arrives and its warranty' },
+    { says: 'suggest pieces for a room', needs: 'shopping' },
+    LOOK_UP_ORDER,
+    { says: 'answer questions about delivery and returns' },
+  ],
   needs: [
     { label: 'the living room', says: /\b(living ?rooms?|lounge rooms?|family rooms?|sitting rooms?|tv rooms?|dens?)\b/, means: ['living', 'sofa', 'lounge', 'coffee', 'console'] },
     { label: 'the bedroom', says: /\b(bed ?rooms?|guest rooms?|master suites?|sleep\w*)\b/, means: ['bedroom', 'bed', 'nightstand', 'bedding'] },
@@ -672,7 +722,13 @@ const HOME: AssistantProfile = {
  */
 const CONFECTIONERY: AssistantProfile = {
   id: 'confectionery',
-  help: 'I can tell you what is in our candy, its allergens, case packs and shelf life, suggest candy by type or dietary need, explain the minimum order and how to open a business account, look up your order, and answer questions about delivery.',
+  help: [
+    { says: 'tell you what is in our candy, its allergens, case packs and shelf life' },
+    { says: 'suggest candy by type or dietary need', needs: 'shopping' },
+    { says: 'explain the minimum order and how to open a business account' },
+    LOOK_UP_ORDER,
+    { says: 'answer questions about delivery' },
+  ],
   needs: [
     { label: 'sour candy', says: /\bsour\w*\b/, means: ['sour'] },
     { label: 'licorice', says: /\b(licorice|liquorice|salmiak)\b/, means: ['licorice'] },

@@ -1,6 +1,6 @@
 import { resetTradeJournal } from '@/b2b/restore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { canCharge, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
+import { canCharge, isUnpaid, issueInvoice, termsLabels, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
  *
@@ -20,12 +20,14 @@ import type { RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useCommerceStore } from '@/stores/useCommerce'
 import type { OrderPaymentSummary } from '@/stores/useCommerce'
+import type { OrderEntry } from '@/commerce/orderEdits'
+import type { OrderRefund } from '@/commerce/refunds'
 import { useNotifications } from '@/stores/useNotifications'
 import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
-import { formatMoney, parseDecimal } from '@/maropay/money'
+import { formatMoney, isPositive, parseDecimal, toDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import {
   BUSINESS_CHANGE_LABELS,
@@ -91,11 +93,13 @@ import { isManualKind, storeProvidersFor as providersOf } from '@/maropay/provid
 import type { ManualMethodSettings, OwnProviderKind, ProviderKind } from '@/maropay/providers'
 import { storefrontOffer } from '@/maropay/storefront'
 import { storesWithOwnCatalogue } from '@/storefront/catalog'
+import { canApplyTheme } from '@/storefront/demoStores'
 import type { StorefrontOfferOptions } from '@/maropay/storefront'
 import type { BankAccountInput, OnboardingPatch } from '@/maropay/onboarding'
 import { deriveRequirements, rulesForState } from '@/maropay/requirements'
 import { MAROPAY_SCENARIOS, buildScenario, eligibleStores, isMaropayScenarioKey, prefillFor } from '@/maropay/scenarios'
 import type { ScenarioChannel, ScenarioContext } from '@/maropay/scenarios'
+import { useRbacStore } from '@/stores/useRbac'
 import * as adapter from '@/services/maropay/mockAdapter'
 import type { ActivateStoreOptions, AdapterEnv, CheckoutInput, CheckoutOptionsPatch, CheckoutStep, FailurePlan, ReviewOptions, StepUpChallenge, StepUpToken, TaskAnswer } from '@/services/maropay/mockAdapter'
 
@@ -176,18 +180,37 @@ export const useMaropayStore = defineStore('maropay', () => {
   // ── Projection onto Commerce orders ─────────────────────────────────
 
   function orderSummary(p: Payment, timelineText?: string): OrderPaymentSummary {
+    const { refunded } = paymentBreakdown(p, null)
     return {
       provider: p.provider,
       paymentId: p.id,
       paymentStatus: orderPaymentStatusLabel(p.status),
+      ...(isPositive(refunded) ? { refunded: toDecimal(refunded), refunds: orderRefunds(p) } : {}),
       paymentMethod: p.methodLabel,
       paymentCapturedAt: p.capturedAt ? localDateKey(Date.parse(p.capturedAt)) : null,
       ...(timelineText ? { timelineText } : {}),
+      refundLines: refundLines(p),
     }
+  }
+
+  /** The refunds `refunded` adds up: all but the ones that failed. None for a payment seeded as refunded: its order says more. */
+  function orderRefunds(p: Payment): OrderRefund[] | undefined {
+    if (p.refunds.some((r) => r.idempotencyKey.startsWith('hist_'))) return undefined
+    return p.refunds.filter((r) => r.status !== 'failed')
+      .map((r) => ({ at: r.at, amount: toDecimal(r.amount), ...(r.reason ? { reason: r.reason } : {}), ...(r.by ? { by: r.by } : {}) }))
+  }
+
+  /** The payment's refunds as lines on its order's timeline. An order seeded as refunded says so itself. */
+  function refundLines(p: Payment): OrderEntry[] {
+    if (p.refunds.some((r) => r.idempotencyKey.startsWith('hist_'))) return []
+    return p.timeline.filter((e) => e.kind.startsWith('refund_')).map((e) => ({ kind: 'event', text: e.text, at: e.at }))
   }
 
   function paymentLine(p: Payment): string {
     const amount = formatMoney(p.amount)
+    const bill = state.value.sessions.find((s) => s.paymentId === p.id)?.invoice
+    if (bill && p.status === 'processing') return `Placed on account (${termsLabels[bill.terms]}), invoice ${bill.number}`
+    if (bill?.receipt && p.status === 'captured') return `Payment of ${amount} received by ${bill.receipt.method.toLowerCase()}, invoice ${bill.number}`
     const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]}`
     switch (p.status) {
       case 'processing': return isManualKind(p.provider)
@@ -200,17 +223,21 @@ export const useMaropayStore = defineStore('maropay', () => {
     }
   }
 
-  function ensureCheckoutOrder(session: CheckoutSession, payment: Payment): void {
+  /** Puts a session's order in Commerce: as it is placed (`placing`), or again after a reload. */
+  function ensureCheckoutOrder(session: CheckoutSession, payment: Payment, placing = false): void {
     if (!session.order) return
     const bill = session.invoice
     if (bill && validInvoice(bill) && bill.channelId === session.channelId && bill.companyId === session.companyId && bill.orderId === session.order.id) {
       trade.reconcileInvoice(bill)
     }
-    commerce.createCheckoutOrder({
-      ...session.order,
+    // A store with products of its own is its own channel on the order; the rest sell the shared "Online Store" catalogue.
+    const ownChannel = storesWithOwnCatalogue(commerce.products).includes(session.channelId) || canApplyTheme(salesChannels.getChannel(state.value.accountId, session.channelId))
+    const { placed, ...sold } = session.order
+    const order = commerce.createCheckoutOrder({
+      ...sold,
+      ...(placing ? { placing: true as const } : {}),
       channelId: session.channelId,
-      // A store with products of its own is its own channel on the order; the rest sell the shared "Online Store" catalogue.
-      ...(storesWithOwnCatalogue(commerce.products).includes(session.channelId) ? { salesChannel: channelName(session.channelId) } : {}),
+      ...(placed ?? (ownChannel ? { salesChannel: channelName(session.channelId) } : {})),
       currency: payment.amount.currency,
       payment: orderSummary(payment),
       ...(session.renewalOf ? { renewalOf: session.renewalOf } : {}),
@@ -223,6 +250,7 @@ export const useMaropayStore = defineStore('maropay', () => {
         { text: paymentLine(payment), date: session.order.date },
       ],
     })
+    if (placing) session.order.placed = { salesChannel: order.salesChannel, shipsFrom: order.fulfilledFromLocation }
   }
 
   function syncOrder(p: Payment, timelineText?: string): void {
@@ -311,6 +339,7 @@ export const useMaropayStore = defineStore('maropay', () => {
       failures,
       channelName,
       channelFacts,
+      by: useRbacStore().currentUser?.name,
     }
   }
 
@@ -688,7 +717,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function applyCheckoutStep(step: CheckoutStep, hadFirstPayment: boolean): void {
     if (step.createdOrder && step.payment) {
-      ensureCheckoutOrder(step.session, step.payment)
+      ensureCheckoutOrder(step.session, step.payment, true)
       // A line bought on a plan starts a subscription. Once, here: not when orders are rebuilt on a reload.
       if (!step.session.renewalOf) useSubscriptionsStore().startFromCheckout(step.session, step.payment)
       // An order placed with a campaign's code counts on that campaign.
@@ -744,6 +773,8 @@ export const useMaropayStore = defineStore('maropay', () => {
         return fail('stale_state', 'Could not save this order. Check browser storage and try again.')
       }
       applyCheckoutStep(step, hadFirst)
+      // Again, with where the order was placed and ships from.
+      persist()
       return result
     }
     return run(e => adapter.confirmCheckoutSession(state.value, sessionId, e), step => applyCheckoutStep(step, hadFirst))
@@ -775,7 +806,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   function recordInvoicePayment(bill: Invoice, receipt: Receipt) {
     return withJournal(bill.channelId, () => {
       const current = trade.invoiceFor(bill.channelId, bill.orderId)
-      if (!current || current.number !== bill.number || current.receipt || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
+      if (!current || current.number !== bill.number || !isUnpaid(current) || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
       const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
       if (!session) return !commerce.getOrderById(bill.orderId)?.paymentId && trade.recordPayment(current, receipt)
       if (!session.invoice || !session.paymentId) return false
@@ -789,6 +820,26 @@ export const useMaropayStore = defineStore('maropay', () => {
       }
       trade.reconcileInvoice(session.invoice)
       syncOrder(result.value, paymentLine(result.value))
+      return true
+    })
+  }
+
+  /** An order was cancelled before its invoice was paid: the invoice is voided, so its amount is no longer owed. False when it was paid meanwhile, or could not be saved. */
+  function voidInvoice(bill: Invoice) {
+    return withJournal(bill.channelId, () => {
+      const current = trade.invoiceFor(bill.channelId, bill.orderId)
+      const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
+      if (!current || !isUnpaid(current) || !session?.invoice || !session.paymentId) return false
+      const prior = JSON.stringify(state.value)
+      const result = adapter.voidInvoicedPayment(state.value, session.paymentId, env())
+      if (!result.ok) return false
+      session.invoice.voidedOn = localDateKey(Date.now())
+      if (!persist()) {
+        state.value = JSON.parse(prior)
+        return false
+      }
+      trade.reconcileInvoice(session.invoice)
+      syncOrder(result.value)
       return true
     })
   }
@@ -814,15 +865,9 @@ export const useMaropayStore = defineStore('maropay', () => {
     return run((e) => adapter.voidPayment(state.value, paymentId, e), (p) => syncOrder(p, paymentLine(p)))
   }
 
-  function refundLine(p: Payment, amount: Money, status: 'pending' | 'succeeded' | 'failed', reason: string): string {
-    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]} (original provider)`
-    if (status === 'failed') return `Refund of ${formatMoney(amount)} failed — nothing was deducted`
-    return `Refund of ${formatMoney(amount)} ${status === 'pending' ? 'started' : 'issued'} ${via}${reason ? ` — ${reason}` : ''}`
-  }
-
   function refund(paymentId: string, amount: Money, reason: string, key: string) {
     return run((e) => adapter.refundPayment(state.value, paymentId, amount, reason, key, e),
-      ({ payment, refund: r }) => syncOrder(payment, refundLine(payment, r.amount, r.status, reason)))
+      ({ payment }) => syncOrder(payment))
   }
 
   /** Refunds from the order page (useCommerce.refundOrder delegates here for tracked orders). */
@@ -836,7 +881,7 @@ export const useMaropayStore = defineStore('maropay', () => {
 
   function settleRefund(paymentId: string, refundId: string, outcome: 'succeeded' | 'failed') {
     return run((e) => adapter.settleRefund(state.value, paymentId, refundId, outcome, e),
-      ({ payment, refund: r }) => syncOrder(payment, refundLine(payment, r.amount, r.status, '')))
+      ({ payment }) => syncOrder(payment))
   }
 
   /** Reviewer control: deliver a processor event. The default id makes a second delivery a duplicate. */
@@ -1033,7 +1078,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     // account settings
     requestBusinessChange, simulateBusinessChangeOutcome, updatePublicDetails, closeAccount,
     // checkout and payments
-    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
+    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, voidInvoice, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
     // payouts
     runPayout, markPayoutPaid, failPayout, retryPayout, requestStepUp, confirmStepUp, updateBankAccount,
     // disputes

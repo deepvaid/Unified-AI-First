@@ -9,6 +9,7 @@ import MpTableSkeleton from '@/components/MpTableSkeleton.vue'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { formatCurrency } from '@/utils/formatCurrency'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/reports/recurring_campaign_report — a flat report
 // table of recurring campaigns whose rows expand into one child row per
@@ -96,7 +97,7 @@ function reportLink(campaignId: number) {
         v-model:search="search"
         title="Recurring campaigns"
         search-placeholder="Search recurring campaigns"
-        :total-count="rows.length"
+        :total-count="matchingCount(rows, visibleHeaders, search)"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="7" />
 

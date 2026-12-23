@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { duplicateCampaign as copyCampaign, type Campaign, type CampaignRule, type CampaignSpan } from '@/merchandising/campaigns'
+import { duplicateCampaign as copyCampaign, isExpired, type Campaign, type CampaignRule, type CampaignSpan } from '@/merchandising/campaigns'
 import { computed, ref, type Ref } from 'vue'
 import { parseDecimal } from '@/maropay/money'
 import { keepPerChannel } from '@/stores/demoKeep'
@@ -9,7 +9,8 @@ import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/ca
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
-import type { SearchRules } from '@/storefront/search'
+import { canSearch } from '@/storefront/storeSearch'
+import type { SearchableProduct, SearchRules } from '@/storefront/search'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { CATALOGUE } from '@/business/catalogue'
 import { visitsBetween } from '@/business/traffic'
@@ -20,8 +21,8 @@ import type { PromoCardItem } from '@/merchandising/promoCards'
 import { newContentSource, sampleContentSources, type ContentField, type ContentKind, type ContentSource } from '@/merchandising/contentSearch'
 import { filterGroups, moveFilter, settingOf, type FilterSetting } from '@/merchandising/filters'
 import { defaultColorGroups, productColors, type ColorGroup } from '@/merchandising/colorMapping'
-import { productFieldValues, ruleFieldOptions } from '@/merchandising/ruleFields'
-import { statedAmount, storeReport, type StoreReport } from '@/merchandising/reports'
+import { passesFilters, productFieldValues, ruleFieldOptions } from '@/merchandising/ruleFields'
+import { reportForSales, statedAmount, storeReport, type StoreReport } from '@/merchandising/reports'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 
@@ -701,6 +702,12 @@ export function isoDay(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+/** This minute as the campaign rules compare it: "2026-12-17T09:30", in the browser's own time zone. */
+export function isoMinute(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${isoDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 /** Sample campaigns, dated around today so every status is on the list whenever the page is opened. */
 function seedCampaigns(channelId: string): CollectionCampaign[] {
   const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return isoDay(d) }
@@ -756,11 +763,26 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const ownData = computed(() => storesWithOwnCatalogue(commerce.products).includes(activeChannelId.value))
 
   /**
-   * A channel with nothing written for it stands on the sample store's rows: not a store with its
-   * own catalogue, and not the two sample stores themselves.
+   * Its shoppers use a storefront of this app, which reads synonyms, redirects, search pins, blacklisted
+   * products and the product-page engine (src/storefront/search.ts) and none of the other settings.
    */
-  const borrowsSample = computed(() =>
-    !!activeChannelId.value && !ownData.value && activeChannelId.value !== DEFAULT_CHANNEL_ID && activeChannelId.value !== FASHION_CHANNEL_ID)
+  const ownShop = computed(() => ownData.value
+    || canSearch(salesChannelsStore.channels.find((c) => c.id === activeChannelId.value), commerce.products))
+
+  /**
+   * A channel with nothing written for it stands on the sample store's rows: not a store that has or
+   * will have its own catalogue (one that can take a theme), and not the two sample stores themselves.
+   */
+  function borrows(channelId: string): boolean {
+    if (channelId === DEFAULT_CHANNEL_ID || channelId === FASHION_CHANNEL_ID) return false
+    const channel = salesChannelsStore.channels.find((c) => c.id === channelId)
+    return !!channel && !canApplyTheme(channel) && !storesWithOwnCatalogue(commerce.products).includes(channelId)
+  }
+  /** The rows a channel's lists hold: its own, and the sample store's on a channel that borrows them. */
+  function rowsFor<T extends { channelId: string }>(rows: T[], channelId: string): T[] {
+    const borrowed = borrows(channelId)
+    return rows.filter((row) => row.channelId === channelId || (borrowed && row.channelId === DEFAULT_CHANNEL_ID))
+  }
 
   /**
    * Channel-filtered view: the rows made for the channel. A channel that borrows is shown the
@@ -772,8 +794,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     return computed(() => {
       const id = activeChannelId.value
       if (!id) return rows.value
-      if (borrowsSample.value) return rows.value.filter((row) => row.channelId === id || row.channelId === DEFAULT_CHANNEL_ID)
-      return rows.value.filter((row) => row.channelId === id)
+      return rowsFor(rows.value, id)
     })
   }
 
@@ -834,6 +855,8 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const allCampaigns = ref<CollectionCampaign[]>(seedCampaigns(DEFAULT_CHANNEL_ID))
   const allFilterSettings = ref<FilterSetting[]>([])
   const allColorGroups = ref<ColorGroup[]>([])
+  /** The stores that have saved their colour groups, so that one with none left is not given the suggested ones again. */
+  const colorGroupsSaved = ref<{ channelId: string }[]>([])
 
   /* — Channel-scoped views (names kept stable for consumers) — */
 
@@ -878,8 +901,19 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     const name = isCatalogueCollection(collectionId) ? collectionList.value.find((c) => c.id === collectionId)?.name : undefined
     return name ? merchProductList.value.filter((p) => p.tags.includes(name)) : merchProductList.value
   }
-  const sampleProductList = channelView(allMerchProducts)
-  const merchProductList = computed(() => (ownData.value ? catalogueProducts(activeChannelId.value) : sampleProductList.value))
+  /**
+   * The products a store's Merchandising holds: the published ones its shop sells. On the shared
+   * catalogue a product keeps its sample row (its photo, colour and size), and the fashion store its
+   * own samples. (The unpublished one used to be counted: 40 products here, 39 synced.)
+   */
+  function productsOf(channelId: string): MerchProduct[] {
+    if (channelId === FASHION_CHANNEL_ID) return allMerchProducts.value.filter((p) => p.channelId === FASHION_CHANNEL_ID)
+    const listed = catalogueProducts(channelId)
+    if (storesWithOwnCatalogue(commerce.products).includes(channelId)) return listed
+    const samples = new Map(merchProducts.map((p) => [p.title, p]))
+    return listed.map((product) => samples.get(product.title) ?? product)
+  }
+  const merchProductList = computed(() => (activeChannelId.value ? productsOf(activeChannelId.value) : allMerchProducts.value))
   const pinningRuleList = channelView(allPinningRules)
   const merchRuleList = channelView(allMerchRules)
   const engineList = channelView(allEngines)
@@ -904,10 +938,10 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   const productColorList = computed(() => productColors(merchProductList.value))
   /** The fields a rule or a recommendation filter can test, with the values this store's products have. */
   const ruleFields = computed(() => ruleFieldOptions(merchProductList.value))
-  /** The store's colour groups; until one is saved, the groups its colour names suggest. */
+  /** The store's colour groups; until it has saved any, the groups its colour names suggest. */
   const colorGroupList = computed(() => {
     const saved = ownRows(allColorGroups)
-    return saved.length > 0 ? saved : defaultColorGroups(productColorList.value, seedChannelId())
+    return saved.length > 0 || ownRows(colorGroupsSaved).length > 0 ? saved : defaultColorGroups(productColorList.value, seedChannelId())
   })
 
   const analytics = computed<MerchAnalytics>(() =>
@@ -919,30 +953,23 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   // The store's own channel reports what the store sold: its revenue, average order and products sold
   // are added up from the last 30 days of its orders (useCommerce), so they are the figures the
   // channel's page and the dashboards show. Merchandising Cloud's part of it keeps the share it had,
-  // and the collection and recommendation rows are scaled to the store's revenue. (The snapshot was a
-  // typed-in $486,200.)
+  // and the search, collection and recommendation rows add up to most of that part (reportForSales).
+  // (The snapshot was a typed-in $486,200.)
   const ownChannelAnalytics = computed<MerchModuleAnalytics>(() => {
     const written = moduleAnalyticsByChannel[DEFAULT_CHANNEL_ID]!
     const now = new Date()
     const from = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29))
     const orders = commerce.orders.filter((order) => order.channelId === DEFAULT_CHANNEL_ID && order.date >= from)
     const revenue = orders.reduce((sum, order) => sum + parseFloat(order.total), 0)
-    const scale = revenue / written.snapshot.revenue
-    const scaled = (amount: number) => Math.round((amount * scale) / 100) * 100
-    return {
-      snapshot: {
-        // The same rounded totals the dashboard's cards show.
-        revenue: ownChannelTrend.value.totalRevenue,
-        mcRevenue: ownChannelTrend.value.merchCloudRevenue,
-        avgOrderValue: orders.length ? Math.round((revenue / orders.length) * 100) / 100 : 0,
-        productsSold: orders.reduce((sum, order) => sum + order.lineItems.reduce((n, line) => n + line.qty, 0), 0),
-        visits: visitsBetween(0, 30),
-        uniqueVisitors: Math.round(visitsBetween(0, 30) * (written.snapshot.uniqueVisitors / written.snapshot.visits)),
-      },
-      searchReport: { ...written.searchReport, queries: written.searchReport.queries.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
-      collectionsReport: { rows: written.collectionsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
-      recommendationsReport: { rows: written.recommendationsReport.rows.map((row) => ({ ...row, revenue: scaled(row.revenue) })) },
-    }
+    return reportForSales(written, {
+      // The same rounded totals the dashboard's cards show.
+      revenue: ownChannelTrend.value.totalRevenue,
+      mcRevenue: ownChannelTrend.value.merchCloudRevenue,
+      avgOrderValue: orders.length ? Math.round((revenue / orders.length) * 100) / 100 : 0,
+      productsSold: orders.reduce((sum, order) => sum + order.lineItems.reduce((n, line) => n + line.qty, 0), 0),
+      visits: visitsBetween(0, 30),
+      uniqueVisitors: Math.round(visitsBetween(0, 30) * (written.snapshot.uniqueVisitors / written.snapshot.visits)),
+    })
   })
 
   /**
@@ -1019,22 +1046,31 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   /** A channel's report, or null for a store that has none (a draft, a store still being set up). */
   function reportFor(channelId: string): MerchModuleAnalytics | null {
     if (channelId === DEFAULT_CHANNEL_ID) return ownChannelAnalytics.value
-    return moduleAnalyticsByChannel[channelId] ?? demoStoreReport(channelId)
+    const written = moduleAnalyticsByChannel[channelId]
+    return written ? reportForSales(written, written.snapshot) : demoStoreReport(channelId)
   }
 
   const moduleAnalytics = computed<MerchModuleAnalytics>(() => reportFor(activeChannelId.value) ?? ownChannelAnalytics.value)
-  /** A store with its own data and nothing sold has no report: it is never shown another store's numbers. */
-  const noReport = computed(() => ownData.value && reportFor(activeChannelId.value) === null)
+  /** A store with nothing sold has no report: it is never shown another store's numbers. */
+  const noReport = computed(() => !!activeChannelId.value && reportFor(activeChannelId.value) === null)
 
   const syncInfo = computed<SyncInfo>(() => {
     if (!ownData.value) {
-      const written = syncInfoByChannel[activeChannelId.value] ?? syncInfoByChannel[DEFAULT_CHANNEL_ID]!
+      const written = syncInfoByChannel[activeChannelId.value]
       const channel = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)
       const health = channel ? merchandisingHealth(channel) : 'healthy'
       // The products indexed are the ones Data preview lists, and a channel whose sync has failed says so here too.
       // The channel's own record says when it last synced, as Connection & sync does.
       const at = channel?.merchandising?.lastSyncAt
-      return { ...written, ...(at ? { lastDeltaSync: formatSyncTime(at) } : {}), catalogCount: merchProductList.value.length, feedStatus: health === 'error' ? 'failed' : health === 'warning' ? 'delayed' : written.feedStatus }
+      const when = at ? formatSyncTime(at) : 'Not synced yet'
+      return {
+        channelId: activeChannelId.value,
+        // A store with no sync written for it had its full sync when it was connected.
+        lastFullSync: written?.lastFullSync ?? when,
+        lastDeltaSync: at ? when : written?.lastDeltaSync ?? when,
+        catalogCount: merchProductList.value.length,
+        feedStatus: health === 'error' ? 'failed' : health === 'warning' ? 'delayed' : written?.feedStatus ?? 'healthy',
+      }
     }
     // Its sync is the one that ran when the store was connected.
     const at = salesChannelsStore.channels.find((c) => c.id === activeChannelId.value)?.merchandising?.lastSyncAt
@@ -1045,18 +1081,28 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   // ── What a connected store's storefront reads ─────────────────────────
   /** The store's search rules, for its search page and the Search preview (src/storefront/search.ts). */
   function searchRulesFor(channelId: string): SearchRules {
-    const mine = <T extends { channelId: string }>(rows: T[]): T[] => rows.filter((row) => row.channelId === channelId)
+    // The shop knows a product of the shared catalogue by its Commerce id, not by its sample row's.
+    const samples = new Map(merchProducts.map((p) => [p.id, p.title]))
+    const shopId = (id: string): string => String(commerce.products.find((p) => p.name === samples.get(id))?.id ?? id)
     return {
-      synonyms: mine(allSynonyms.value),
-      redirects: mine(allRedirects.value),
-      pins: mine(allSearchPins.value),
-      hiddenProductIds: mine(allBlacklistedProducts.value).filter((row) => row.active).map((row) => row.productId),
+      synonyms: rowsFor(allSynonyms.value, channelId),
+      redirects: rowsFor(allRedirects.value, channelId),
+      pins: rowsFor(allSearchPins.value, channelId).map((pin) => ({ ...pin, pinnedProductIds: pin.pinnedProductIds.map(shopId) })),
+      hiddenProductIds: rowsFor(allBlacklistedProducts.value, channelId).filter((row) => row.active).map((row) => shopId(row.productId)),
     }
   }
 
   /** The engine that fills the row under a product: the store's first active one for product pages. */
   function productEngineFor(channelId: string): RecommendationEngine | undefined {
-    return allEngines.value.find((engine) => engine.channelId === channelId && engine.page === 'product' && engine.status === 'active')
+    return rowsFor(allEngines.value, channelId).find((engine) => engine.page === 'product' && engine.status === 'active')
+  }
+
+  /** Which of a store's products an engine's filters let through, for `recommendFor`. */
+  function engineAllows(channelId: string, engine: Pick<RecommendationEngine, 'conditions'>): (product: Pick<SearchableProduct, 'name'>) => boolean {
+    const conditions = engine.conditions ?? []
+    if (!conditions.length) return () => true
+    const names = new Set(productsOf(channelId).filter((p) => passesFilters(p, conditions)).map((p) => p.title))
+    return (product) => names.has(product.name)
   }
 
   // ── The demo stores' rows, kept in the browser ───────────────────────
@@ -1087,6 +1133,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     blacklistedProducts: demoRows(allBlacklistedProducts),
     filterSettings: demoRows(allFilterSettings),
     colorGroups: demoRows(allColorGroups),
+    colorGroupsSaved: demoRows(colorGroupsSaved),
     campaigns: demoRows(allCampaigns),
   }
 
@@ -1191,7 +1238,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   }
 
   function createSynonym(payload: { type: SynonymType; queries: string[]; leadsTo: string[] }): Synonym {
-    const row: Synonym = { id: `s${Date.now()}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
+    const row: Synonym = { id: `s${Date.now()}-${allSynonyms.value.length}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
     allSynonyms.value.unshift(row)
     return row
   }
@@ -1258,6 +1305,33 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     }
     allCollections.value.unshift(copy)
     return copy
+  }
+
+  /** A collection's name where a rule, a pin or a campaign shows it. */
+  function collectionName(id: string): string {
+    return collectionList.value.find((c) => c.id === id)?.name ?? 'Deleted collection'
+  }
+
+  /** The collections to choose from, with any that was `chosen` and has been deleted since: a field shows its name, not its id. */
+  function collectionChoices(chosen: string[] = []): { title: string; value: string }[] {
+    const gone = chosen.filter((id) => id && !collectionList.value.some((c) => c.id === id))
+    return [...collectionList.value.map((c) => ({ title: c.name, value: c.id })), ...gone.map((id) => ({ title: collectionName(id), value: id }))]
+  }
+
+  /** What still uses a collection, in words: said before it is deleted. */
+  function collectionUses(id: string): string[] {
+    const name = collectionName(id)
+    const pins = pinningRuleList.value.filter((rule) => rule.collectionId === id)
+    const rules = merchRuleList.value.filter((rule) => rule.collectionIds.includes(id))
+    const promos = promoCardList.value.filter((card) => card.scope === 'collections' && card.terms.includes(name))
+    const campaigns = campaignList.value.filter((campaign) => !isExpired(campaign, isoMinute()) && campaign.rules.some((rule) => rule.collectionIds.includes(id)))
+    const quoted = (names: string[]) => names.map((n) => `“${n}”`).join(', ')
+    return [
+      ...(pins.length ? ['Its pinned products are no longer shown first.'] : []),
+      ...(rules.length ? [`${rules.length === 1 ? 'Merchandising rule' : 'Merchandising rules'} ${quoted(rules.map((r) => r.name))} no longer ${rules.length === 1 ? 'applies' : 'apply'} to it.`] : []),
+      ...(promos.length ? [`${promos.length === 1 ? 'Promo card' : 'Promo cards'} ${quoted(promos.map((c) => c.title))} no longer ${promos.length === 1 ? 'shows' : 'show'} in it.`] : []),
+      ...(campaigns.length ? [`${campaigns.length === 1 ? 'Campaign' : 'Campaigns'} ${quoted(campaigns.map((c) => c.name))} ${campaigns.length === 1 ? 'has' : 'have'} rules on it that will no longer run.`] : []),
+    ]
   }
 
   function deleteCollection(id: string) {
@@ -1684,6 +1758,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   function keepColorGroups(change: (groups: ColorGroup[]) => ColorGroup[]) {
     const channelId = seedChannelId()
     allColorGroups.value = [...allColorGroups.value.filter((g) => g.channelId !== channelId), ...change(colorGroupList.value.map((g) => ({ ...g, colors: [...g.colors] })))]
+    if (!ownRows(colorGroupsSaved).length) colorGroupsSaved.value = [...colorGroupsSaved.value, { channelId }]
   }
 
   /** Puts a group in place; its colours leave any other group. */
@@ -1768,9 +1843,11 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     activeStoreId,
     activeChannelId,
     ownData,
+    ownShop,
     createSynonym,
     searchRulesFor,
     productEngineFor,
+    engineAllows,
     attachDemo,
     reseedDemo,
     // channel-scoped list views
@@ -1824,6 +1901,9 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     createCollection,
     duplicateCollection,
     deleteCollection,
+    collectionName,
+    collectionChoices,
+    collectionUses,
     toggleEngineStatus,
     getEngine,
     createEngine,
@@ -1998,12 +2078,7 @@ export function engineRecommendationPreview(
   engine: Pick<RecommendationEngine, 'type' | 'conditions' | 'maxProducts'>,
   products: MerchProduct[],
 ): MerchProduct[] {
-  let rows = products.filter((p) =>
-    (engine.conditions ?? []).every((c) => {
-      const matches = c.values.length === 0 || c.values.some((v) => productFieldValues(p, c.field).includes(v))
-      return c.action === 'include' ? matches : c.action === 'exclude' ? !matches : true
-    }),
-  )
+  let rows = products.filter((p) => passesFilters(p, engine.conditions ?? []))
   switch (engine.type) {
     case 'newest_products':
       rows = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))

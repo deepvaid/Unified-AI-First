@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { nextTick, ref } from 'vue'
+import MpMenuItem from '@/components/MpMenuItem.vue'
+import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import type { MerchProduct } from '@/stores/useMerchandising'
 
 withDefaults(defineProps<{
@@ -10,6 +13,8 @@ withDefaults(defineProps<{
   selectable?: boolean
   /** false renders a read-only card (no pin/select affordances), e.g. rule previews */
   interactive?: boolean
+  /** How many products are pinned: with a `rank`, adds the menu that moves this one up or down the order. */
+  pinnedTotal?: number
 }>(), {
   pinned: false,
   selected: false,
@@ -20,7 +25,17 @@ withDefaults(defineProps<{
 const emit = defineEmits<{
   togglePin: []
   toggleSelect: []
+  /** One place up (-1) or down (1) the pinned order. */
+  move: [by: -1 | 1]
 }>()
+
+// The card moves in the page, which drops the focus its menu had: the menu button takes it back.
+const menu = ref<HTMLElement | null>(null)
+async function move(by: -1 | 1) {
+  emit('move', by)
+  await nextTick()
+  menu.value?.querySelector('button')?.focus()
+}
 </script>
 
 <template>
@@ -49,6 +64,13 @@ const emit = defineEmits<{
         @click.stop
         @update:model-value="emit('toggleSelect')"
       />
+
+      <span v-if="interactive && rank != null && pinnedTotal != null" ref="menu" class="merch-card__menu">
+        <MpRowActionsMenu ariaLabel="Pin actions" :item-label="product.title">
+          <MpMenuItem icon="arrow-up" title="Move up" :disabled="rank === 1" @click="move(-1)" />
+          <MpMenuItem icon="arrow-down" title="Move down" :disabled="rank === pinnedTotal" @click="move(1)" />
+        </MpRowActionsMenu>
+      </span>
 
       <v-btn
         v-if="interactive"
@@ -146,6 +168,17 @@ const emit = defineEmits<{
   right: var(--mp-space-8);
   opacity: 0;
   transition: opacity var(--mp-motion-duration-fast) var(--mp-motion-easing-standard);
+}
+
+/* Always drawn: it is how the order changes without a mouse. */
+.merch-card__menu {
+  position: absolute;
+  bottom: var(--mp-space-8);
+  right: var(--mp-space-8);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mp-radius-full);
+  background: var(--surface-primary);
+  color: var(--on-surface);
 }
 
 .merch-card__check--visible,

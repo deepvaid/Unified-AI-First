@@ -3,16 +3,20 @@ export interface InventoryItem {
   id: string
   name: string
   sku: string
+  barcode: string
   category: string
   locationId: string
   inventory: number
   incoming: number
   stockByLocation: Balances
   status: string
+  /** The product's picture, in the variant's colour where it has one. */
+  imageUrl?: string
 }
 export interface CountLine {
   id: string
   sku: string
+  barcode?: string
   name: string
   expected: number
   counted: number | null
@@ -59,8 +63,8 @@ export function transfer(balances: Balances, from: string, to: string, qty: numb
 }
 
 export function snapshot(rows: InventoryItem[], location: string): CountLine[] {
-  return rows.map(({ id, sku, name, stockByLocation }) => ({
-    id, sku, name, expected: stockByLocation[location] ?? 0, counted: null,
+  return rows.map(({ id, sku, barcode, name, stockByLocation }) => ({
+    id, sku, barcode, name, expected: stockByLocation[location] ?? 0, counted: null,
   }))
 }
 
@@ -101,14 +105,17 @@ export function canPost(take: Stocktake, rows: Map<string, InventoryItem>) {
 export interface ScanReceipt {
   line: CountLine
   before: number | null
-  after: number
+  after: number | null
 }
 
-// A keyboard scanner sends the SKU followed by Enter. Never guess between stores.
+export const MULTIPLE_MATCHES = 'Multiple matches. Enter the quantity on the correct row.'
+
+// A keyboard scanner sends the barcode or SKU followed by Enter. Never guess between stores.
 export function scan(lines: CountLine[], input: string): string | ScanReceipt {
-  const matches = lines.filter(line => line.sku.toLowerCase() === input.trim().toLowerCase())
-  if (!input.trim() || !matches.length) return 'SKU outside this count.'
-  if (matches.length > 1) return 'Multiple matches. Enter the quantity on the correct row.'
+  const code = input.trim().toLowerCase()
+  const matches = lines.filter(line => line.sku.toLowerCase() === code || line.barcode === code)
+  if (!code || !matches.length) return 'Not in this count.'
+  if (matches.length > 1) return MULTIPLE_MATCHES
   const line = matches[0]!
   const next = (line.counted ?? 0) + 1
   if (!validUnits(next)) return 'Quantity is too large.'
@@ -121,6 +128,18 @@ export function undoScan(receipt: ScanReceipt) {
   if (receipt.line.counted !== receipt.after) return false
   receipt.line.counted = receipt.before
   return true
+}
+
+// A scanner types into whichever field has focus, so a scan can land in a quantity or search
+// field, after whatever was typed there. A code of this count at the end, or digits as long as
+// a barcode, is that scan and never part of what was typed.
+export function splitScan(input: string, lines: CountLine[]) {
+  const text = input.trim()
+  if (/^\d{0,7}$/.test(text)) return { typed: text, code: '' }
+  const code = lines.flatMap(line => [line.sku, line.barcode ?? ''])
+    .filter(c => c && text.toLowerCase().endsWith(c.toLowerCase()))
+    .sort((a, b) => b.length - a.length)[0] ?? (/^\d+$/.test(text) ? text : '')
+  return { typed: text.slice(0, text.length - code.length), code }
 }
 
 // A scanner sheet contains absolute counts. Validate the whole file before

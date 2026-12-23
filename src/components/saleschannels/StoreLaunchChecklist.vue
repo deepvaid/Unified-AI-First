@@ -7,7 +7,8 @@ import type { LaunchAction, LaunchStep, LaunchStepId, LaunchTarget } from '@/sto
 
 // "Launch your store": the eight steps that take a new web store to launch
 // (`launchChecklist` in src/storefront/storeLaunch.ts), in order, each with what is
-// true now and a way to do it. A step the store cannot read has "Mark as done".
+// true now and a way to do it. A step the store cannot read has "Mark as done", then
+// "Mark as not done".
 // With every step done it says the store is ready.
 
 const props = defineProps<{
@@ -18,15 +19,18 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /** A step's button: where it leads on the store's page. */
-  run: [target: Exclude<LaunchTarget, 'confirm'>]
+  run: [target: Exclude<LaunchTarget, 'confirm' | 'unconfirm'>]
   /** "Mark as done" on a manual step. */
   confirm: [id: LaunchStepId]
+  /** "Mark as not done" on one marked done. */
+  unconfirm: [id: LaunchStepId]
 }>()
 
 const summary = computed(() => launchSummary(props.steps))
 
 function press(step: LaunchStep, action: LaunchAction): void {
   if (action.target === 'confirm') emit('confirm', step.id)
+  else if (action.target === 'unconfirm') emit('unconfirm', step.id)
   else emit('run', action.target)
 }
 </script>

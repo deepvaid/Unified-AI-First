@@ -13,10 +13,12 @@ import MpFormField from '@/components/MpFormField.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpErrorState from '@/components/MpErrorState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 
 /**
  * Feed template editor — live block preview on the left, configuration rail on
@@ -26,6 +28,7 @@ const store = useProductExtrasStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const salesOpen = ref(false)
 
 const accountId = computed(() => String(route.params.accountId))
 const listPath = computed(() => `/commerce/${accountId.value}/product_recommendations/product_feed_templates`)
@@ -35,6 +38,7 @@ const templateId = computed(() => {
   return raw === undefined ? null : Number(raw)
 })
 const isEdit = computed(() => templateId.value !== null)
+const notFound = computed(() => isEdit.value && !store.feedTemplates.some((x) => x.id === templateId.value))
 
 const MAX_ROWS = 3
 const MAX_COLUMNS = 3
@@ -54,7 +58,8 @@ function load() {
   } else {
     const template = store.feedTemplates.find((t) => t.id === templateId.value)
     if (!template) {
-      router.replace(listPath.value)
+      // Nothing to edit, so nothing to lose on leaving.
+      snapshot.value = JSON.stringify(form.value)
       return
     }
     form.value = {
@@ -209,7 +214,18 @@ function stepColumns(delta: number) {
 </script>
 
 <template>
-  <div class="h-100 d-flex flex-column ga-5">
+  <div v-if="notFound" class="pa-10">
+    <MpErrorState
+      icon="file-x"
+      title="Feed template not found"
+      description="This template may have been deleted, or the link is incorrect."
+      action-label="Back to Feed templates"
+      action-icon="arrow-left"
+      :heading-level="1"
+      @action="router.push(listPath)"
+    />
+  </div>
+  <div v-else class="h-100 d-flex flex-column ga-5">
     <MpPageHeader
       eyebrow="My Product Recommendations"
       :title="isEdit ? 'Edit feed template' : 'New feed template'"
@@ -286,7 +302,7 @@ function stepColumns(delta: number) {
                 brand-level styling — beyond what feed templates cover.
               </p>
             </div>
-            <v-btn variant="outlined" class="text-none flex-shrink-0" append-icon="arrow-up-right">Book a demo</v-btn>
+            <v-btn variant="outlined" class="text-none flex-shrink-0" @click="salesOpen = true">Talk to sales</v-btn>
           </div>
         </v-card>
       </v-col>
@@ -490,6 +506,8 @@ function stepColumns(delta: number) {
       :confirm-label="leaveConfirmLabel"
       @confirm="discardAndLeave"
     />
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
   </div>
 </template>
 

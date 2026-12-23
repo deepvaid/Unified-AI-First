@@ -3,8 +3,10 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { useServiceLinks } from '@/composables/useServiceLinks'
 import { useDisplay } from 'vuetify'
+import MpAlert from '@/components/MpAlert.vue'
 import MpChatBubble from '@/components/MpChatBubble.vue'
 import MpListRow from '@/components/MpListRow.vue'
+import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -22,7 +24,13 @@ import {
   mp_layout_splitHandleWidth,
   mp_space_48,
 } from '@/design-tokens/generated/tokens'
+import {
+  COMPOSER_MODES, addressError, afterClosing, draftText, hasOpenContent, newDraft, withInserted, withMode, withSignature, type ComposerMode,
+} from '@/service/drafts'
+import { inboxReplyState, isEmailAddress, verifiedEmails, type ReplyTemplate } from '@/service/model'
 import { canManageNote, pinnedNotes } from '@/service/notes'
+import { filledText, replyDue, replyFrom, signOff, tagValues, templatesFor } from '@/service/replies'
+import { UNASSIGNED } from '@/service/ticketFilters'
 import { useCommerceStore } from '@/stores/useCommerce'
 import {
   useTicketsStore,
@@ -32,6 +40,7 @@ import {
   type TicketStatus,
 } from '@/stores/useTickets'
 import { useServiceSettingsStore } from '@/stores/useServiceSettings'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import { useToast } from '@/composables/useToast'
 
 const props = withDefaults(defineProps<{
@@ -100,8 +109,7 @@ const feed = computed<FeedItem[]>(() => {
 })
 
 // ── Internal notes: edit, delete, pin ───────────────────────────────────────
-// The signed-in agent (the prototype has one); only a note's author manages it.
-const CURRENT_AGENT = 'Deepak Vaidya'
+// Only a note's author manages it.
 const pinned = computed(() => (ticket.value ? pinnedNotes(ticket.value.thread) : []))
 
 function saveNote(messageId: number, body: string) {
@@ -109,7 +117,7 @@ function saveNote(messageId: number, body: string) {
   toast.success('Note updated')
 }
 function deleteNote(messageId: number) {
-  store.deleteNote(props.ticketId, messageId, CURRENT_AGENT)
+  store.deleteNote(props.ticketId, messageId)
   toast.success('Note deleted')
 }
 function pinNote(messageId: number, value: boolean) {
@@ -136,17 +144,33 @@ async function scrollFeedToEnd(smooth = true) {
   el.scrollTo({ top: el.scrollHeight, behavior: smooth && !reduce ? 'smooth' : 'auto' })
 }
 
+// ── First reply due, by the inbox's SLA ──────────────────────────────────────
+const now = ref(Date.now())
+const clock = setInterval(() => { now.value = Date.now() }, 30_000)
+onBeforeUnmount(() => clearInterval(clock))
+const due = computed(() => {
+  const found = ticket.value && replyDue(ticket.value, settings.findInbox(ticket.value.inboxId)?.slaMinutes ?? null, now.value)
+  if (!found) return null
+  const at = new Date(found.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  if (found.state === 'late') return { text: `Reply overdue since ${at}`, color: 'error' }
+  if (found.state === 'soon') return { text: `Reply due in ${Math.ceil((found.at - now.value) / 60_000)} min`, color: 'warning' }
+  return { text: `Reply due ${at}`, color: undefined }
+})
+
 // ── Property row (inline-editable Priority / Type / Status / Agent) ──────────
 const priorityDot: Record<TicketPriority, string> = { Low: 'primary', Medium: 'warning', High: 'error' }
 
+/** `none` heads the list where a ticket can go without: it saves an empty value. */
+const optionsOf = (names: readonly string[], none?: string) =>
+  [...(none ? [{ title: none, value: '' }] : []), ...names.map(name => ({ title: name, value: name }))]
 const propertyMenus = computed(() => {
   const t = ticket.value
   if (!t) return []
   return [
-    { key: 'priority', label: 'Priority', icon: null, value: t.priority, options: TICKET_PRIORITIES as readonly string[] },
-    { key: 'type', label: 'Type', icon: 'tag', value: t.type || 'None', options: settings.typeNames },
-    { key: 'status', label: 'Status', icon: 'circle-dot', value: t.status, options: TICKET_STATUSES as readonly string[] },
-    { key: 'agent', label: 'Agent', icon: 'user', value: t.assignee || 'Unassigned', options: settings.agentNames },
+    { key: 'priority', label: 'Priority', icon: null, current: t.priority, value: t.priority, options: optionsOf(TICKET_PRIORITIES) },
+    { key: 'type', label: 'Type', icon: 'tag', current: t.type, value: t.type || 'None', options: optionsOf(settings.typeNames, 'None') },
+    { key: 'status', label: 'Status', icon: 'circle-dot', current: t.status, value: t.status, options: optionsOf(TICKET_STATUSES) },
+    { key: 'agent', label: 'Agent', icon: 'user', current: t.assignee, value: t.assignee || UNASSIGNED, options: optionsOf(settings.agentNames, UNASSIGNED) },
   ]
 })
 
@@ -156,13 +180,13 @@ function setProperty(key: string, value: string) {
     toast.success(`Priority updated to ${value}`)
   } else if (key === 'type') {
     store.updateTicket(props.ticketId, { type: value })
-    toast.success(`Type updated to ${value}`)
+    toast.success(value ? `Type updated to ${value}` : 'Type removed')
   } else if (key === 'status') {
     store.updateTicket(props.ticketId, { status: value as TicketStatus })
     toast.success(`Status updated to ${value}`)
   } else {
     store.updateTicket(props.ticketId, { assignee: value })
-    toast.success(`Assigned to ${value}`)
+    toast.success(value ? `Assigned to ${value}` : 'Ticket unassigned')
   }
 }
 
@@ -225,10 +249,11 @@ type RailPanel = 'contact' | 'tags' | 'orders'
 const initialRail = () => (compact.value ? null : props.defaultRail)
 const railOpen = ref<RailPanel | null>(initialRail())
 let railOpenedByDefault = true
-watch(() => props.ticketId, () => {
+watch(() => props.ticketId, (_id, left) => {
   railOpen.value = initialRail()
   railOpenedByDefault = true
-  closeComposer()
+  store.dropEmptyDraft(left)
+  resumeDraft()
   scrollFeedToEnd(false)
 })
 watch(compact, isCompact => {
@@ -263,16 +288,14 @@ async function openLinkedOrder() {
   feedEl.value?.closest('.tw-body')?.querySelector<HTMLElement>('.top__title')?.focus()
 }
 
-/** "Insert in reply": the order summary goes above the signature, in an open Reply. */
-async function insertIntoReply(text: string) {
-  if (composerMode.value !== 'Reply' && composerMode.value !== 'Forward') openComposer('Reply')
-  const signatureAt = composer.body.indexOf(SIGNATURE)
-  composer.body = signatureAt >= 0
-    ? `${composer.body.slice(0, signatureAt).trimEnd()}${composer.body.slice(0, signatureAt).trim() ? '\n\n' : ''}${text}${composer.body.slice(signatureAt)}`
-    : `${composer.body.trimEnd()}${composer.body.trim() ? '\n\n' : ''}${text}`
-  toast.success('Order details added to your reply')
+/** "Insert in reply" on an order, and Insert template: the text goes above the signature, in an open Reply. */
+async function insertIntoReply(text: string, done = 'Order details added to your reply') {
+  if (draft.value?.mode !== 'Reply' && draft.value?.mode !== 'Forward') openComposer('Reply')
+  if (!draft.value) return
+  store.drafts[props.ticketId] = withInserted(draft.value, text)
+  toast.success(done)
   await nextTick()
-  feedEl.value?.closest('.tw-thread')?.querySelector<HTMLTextAreaElement>('.tw-composer-body textarea')?.focus()
+  messageBox()?.focus()
 }
 
 function setTags(tags: string[]) {
@@ -282,6 +305,9 @@ function setTags(tags: string[]) {
 // Customer Info → pencil: edit the contact on this ticket.
 const contactDialog = ref(false)
 const contactForm = reactive({ name: '', email: '', phone: '' })
+const contactTried = ref(false)
+const contactEmailError = computed(() =>
+  contactTried.value && !isEmailAddress(contactForm.email) ? 'Enter an email address like name@example.com.' : '')
 function openContactEdit() {
   if (!ticket.value) return
   Object.assign(contactForm, {
@@ -289,10 +315,13 @@ function openContactEdit() {
     email: ticket.value.customerEmail,
     phone: ticket.value.customerPhone,
   })
+  contactTried.value = false
   contactDialog.value = true
 }
 function saveContact() {
-  store.updateContact(props.ticketId, { ...contactForm })
+  contactTried.value = true
+  if (contactEmailError.value) return
+  store.updateContact(props.ticketId, { ...contactForm, email: contactForm.email.trim() })
   contactDialog.value = false
   toast.success('Contact updated')
 }
@@ -300,12 +329,15 @@ function saveContact() {
 // ── Kebab: Edit Ticket Details / Mark as unread ──────────────────────────────
 const editDrawer = ref(false)
 const editForm = reactive({ subject: '', description: '', attachments: [] as string[] })
+const { dirty: editDirty, confirmDiscard: confirmDiscardEdit, requestClose: requestCloseEdit, discard: discardEdit } =
+  useDrawerGuard(editDrawer, () => editForm)
 function openEditDetails() {
   if (!ticket.value) return
+  const first = ticket.value.thread.find(m => m.role === 'customer')
   Object.assign(editForm, {
     subject: ticket.value.subject,
-    description: ticket.value.thread.find(m => m.role === 'customer')?.body ?? '',
-    attachments: [],
+    description: first?.body ?? '',
+    attachments: [...(first?.attachments ?? [])],
   })
   editDrawer.value = true
 }
@@ -313,13 +345,14 @@ function saveDetails() {
   if (!ticket.value) return
   store.updateTicket(props.ticketId, { subject: editForm.subject })
   const first = ticket.value.thread.find(m => m.role === 'customer')
-  if (first) first.body = editForm.description
+  if (first) Object.assign(first, { body: editForm.description, attachments: editForm.attachments.length ? [...editForm.attachments] : undefined })
   editDrawer.value = false
   toast.success('Ticket details updated')
 }
-let attachSeq = 1
 function mockAttach(target: { attachments: string[] }) {
-  target.attachments.push(`attachment-${attachSeq++}.pdf`)
+  let n = 1
+  while (target.attachments.includes(`attachment-${n}.pdf`)) n++
+  target.attachments.push(`attachment-${n}.pdf`)
 }
 
 function markUnread() {
@@ -340,7 +373,6 @@ function moveTicket(to: FolderMove) {
   const from = ticket.value?.folder
   if (!from) return
   FOLDER_MOVES[to].run([id])
-  closeComposer()
   emit('moved', id)
   toast.success(FOLDER_MOVES[to].message, {
     action: {
@@ -362,56 +394,114 @@ function expandToPage() {
 }
 
 // ── Composer (Reply / Forward / Note) ────────────────────────────────────────
-const COMPOSER_MODES = ['Reply', 'Forward', 'Note'] as const
-type ComposerMode = (typeof COMPOSER_MODES)[number]
-const composerMode = ref<ComposerMode | null>(null)
-const composer = reactive({
-  from: 'support@maropost.com',
-  to: '',
-  cc: '',
-  bcc: '',
-  body: '',
-  attachments: [] as string[],
-})
+// What is being written lives in the tickets store, one draft per ticket, so it is still there after
+// another ticket, the full page, Settings or a refresh. A box with nothing in it is not kept.
+// The sender, the sign-off and the templates are the ticket's inbox's, from Settings › Service.
+const inbox = computed(() => (ticket.value ? settings.findInbox(ticket.value.inboxId) : undefined))
+const inboxEmails = computed(() => (inbox.value ? settings.emailsFor(inbox.value.id) : []))
+const fromOptions = computed(() => verifiedEmails(inboxEmails.value).map(e => e.address))
+const tagText = computed(() => (ticket.value ? tagValues(ticket.value, settings.currentAgent) : {}))
+const signature = computed(() => signOff(inbox.value?.signature ?? '', tagText.value))
+const templates = computed(() => templatesFor(settings.replyTemplates, inbox.value?.id ?? ''))
+const customerEmail = computed(() => ticket.value?.customerEmail ?? '')
+const draft = computed(() => store.drafts[props.ticketId])
+
 const showCc = ref(false)
 const showBcc = ref(false)
-const FROM_OPTIONS = ['support@maropost.com', 'sushant@maropost.com']
-const SIGNATURE = '\n\nBest Regards,\nDeepak Vaidya'
+/** Send was pressed: from now on a wrong address says so. */
+const sendTried = ref(false)
+const addressErrors = computed(() => ({
+  to: sendTried.value ? addressError(draft.value?.to ?? '') : '',
+  cc: sendTried.value ? addressError(draft.value?.cc ?? '') : '',
+  bcc: sendTried.value ? addressError(draft.value?.bcc ?? '') : '',
+}))
 
-function openComposer(mode: ComposerMode) {
-  composerMode.value = mode
-  composer.from = FROM_OPTIONS[0]!
-  composer.to = mode === 'Reply' ? (ticket.value?.customerEmail ?? '') : ''
-  composer.cc = ''
-  composer.bcc = ''
-  composer.body = mode === 'Note' ? '' : SIGNATURE
-  composer.attachments = []
-  showCc.value = false
-  showBcc.value = false
-  scrollFeedToEnd()
+/** The ticket's draft in step with its inbox: today's signature, and an address that can send. */
+function followInbox() {
+  if (!draft.value) return
+  store.drafts[props.ticketId] = { ...withSignature(draft.value, signature.value), from: replyFrom(inboxEmails.value, draft.value.from) }
 }
-function closeComposer() {
-  composerMode.value = null
+// Settings changed in another tab, or the ticket moved to another inbox, while it is open.
+watch([signature, fromOptions], followInbox)
+
+/** Shows the ticket's draft as it was left. */
+function resumeDraft() {
+  followInbox()
+  showCc.value = !!draft.value?.cc
+  showBcc.value = !!draft.value?.bcc
+  sendTried.value = false
 }
-const canSend = computed(() => {
-  if (!composerMode.value) return false
-  // The signature is pre-filled; a message that is only the signature has nothing to send.
-  if (!composer.body.replace(SIGNATURE, '').trim()) return false
-  if (composerMode.value !== 'Note' && !composer.to.trim()) return false
-  return true
+resumeDraft()
+onBeforeUnmount(() => store.dropEmptyDraft(props.ticketId))
+
+const inThread = (selector: string) => feedEl.value?.closest('.tw-thread')?.querySelector<HTMLElement>(selector)
+const messageBox = () => inThread('.tw-composer-body textarea') as HTMLTextAreaElement | null | undefined
+
+function setMode(mode: ComposerMode) {
+  if (draft.value) store.drafts[props.ticketId] = withMode(draft.value, mode, customerEmail.value)
+}
+async function openComposer(mode: ComposerMode) {
+  if (draft.value) setMode(mode)
+  else {
+    store.drafts[props.ticketId] = newDraft(mode, { from: replyFrom(inboxEmails.value), customerEmail: customerEmail.value, signature: signature.value })
+    resumeDraft()
+  }
+  void scrollFeedToEnd()
+  await nextTick()
+  // Before the sign-off, where the message goes.
+  messageBox()?.focus()
+  messageBox()?.setSelectionRange(0, 0)
+}
+/** Sent or discarded: a reply that waited behind a note (or the other way round) comes back. */
+async function closeComposer() {
+  const left = draft.value && afterClosing(draft.value, customerEmail.value)
+  if (left) store.drafts[props.ticketId] = left
+  else delete store.drafts[props.ticketId]
+  resumeDraft()
+  await nextTick()
+  ;(messageBox() ?? inThread('.tw-actions .v-btn'))?.focus()
+}
+const confirmDiscardDraft = ref(false)
+function cancelDraft() {
+  if (draft.value && hasOpenContent(draft.value, customerEmail.value)) confirmDiscardDraft.value = true
+  else void closeComposer()
+}
+/** Why nothing can be sent from this inbox, or ''. */
+const repliesOff = computed(() => {
+  if (inboxReplyState(inboxEmails.value).canReply) return ''
+  const waiting = inboxEmails.value.map(e => e.address)
+  return waiting.length ? `${waiting.join(', ')} ${waiting.length > 1 ? 'are' : 'is'} waiting to be verified.` : 'It has no support email address yet.'
 })
-function send(setStatus?: TicketStatus) {
-  if (!composerMode.value || !canSend.value) return
+const canSend = computed(() => {
+  // The signature is pre-filled; a message that is only the signature has nothing to send.
+  if (!draft.value || !draftText(draft.value)) return false
+  return draft.value.mode === 'Note' || (!!draft.value.to.trim() && !repliesOff.value)
+})
+
+function insertTemplate(template: ReplyTemplate) {
+  if (!draft.value) return
+  draft.value.attachments = [...new Set([...draft.value.attachments, ...template.attachments])]
+  void insertIntoReply(filledText(template.body, tagText.value), `“${template.name}” added to your reply`)
+}
+async function send(setStatus?: TicketStatus) {
+  if (!draft.value || !canSend.value) return
+  const { mode, to, cc, bcc, body, attachments } = draft.value
+  if (mode !== 'Note') {
+    sendTried.value = true
+    const wrong = (['to', 'cc', 'bcc'] as const).find(line => addressErrors.value[line])
+    if (wrong) {
+      await nextTick()
+      inThread(`.tw-composer-${wrong} input`)?.focus()
+      return
+    }
+  }
   store.sendMessage(props.ticketId, {
-    mode: composerMode.value,
-    to: composer.to,
-    body: composer.body.trim(),
-    setStatus,
+    mode, to: to.trim(), cc: cc.trim(), bcc: bcc.trim(), body: body.trim(), attachments, setStatus,
   })
-  const verb = composerMode.value === 'Note' ? 'Note added' : composerMode.value === 'Forward' ? 'Ticket forwarded' : 'Reply sent'
+  const verb = mode === 'Note' ? 'Note added' : mode === 'Forward' ? 'Ticket forwarded' : 'Reply sent'
   toast.success(setStatus ? `${verb} — status set to ${setStatus}` : verb)
-  closeComposer()
-  scrollFeedToEnd()
+  await closeComposer()
+  void scrollFeedToEnd()
 }
 const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
 </script>
@@ -433,7 +523,8 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         <div class="tw-eyebrow mp-meta-label text-medium-emphasis">{{ eyebrow }}</div>
         <!-- A short title column (compact) gets two lines before the subject is cut. -->
         <h2 class="mp-section-title" :class="compact ? 'tw-subject--clamp' : 'text-truncate'">{{ ticket.subject }}</h2>
-        <div v-if="linkedOrder || ticket.tags.length" class="tw-head__meta d-flex align-center flex-wrap">
+        <div v-if="due || linkedOrder || ticket.tags.length" class="tw-head__meta d-flex align-center flex-wrap">
+          <v-chip v-if="due" size="small" variant="tonal" :color="due.color" prepend-icon="clock">{{ due.text }}</v-chip>
           <!-- The order this ticket is about, one click from its details. -->
           <button
             v-if="linkedOrder"
@@ -490,13 +581,24 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         <v-list role="menu">
           <MpMenuItem
             v-for="option in menu.options"
-            :key="option"
-            :title="option"
-            :active="option === menu.value"
-            @click="setProperty(menu.key, option)"
+            :key="option.value"
+            :title="option.title"
+            :active="option.value === menu.current"
+            @click="setProperty(menu.key, option.value)"
           />
         </v-list>
       </v-menu>
+
+      <!-- In the title band beside the list; here on the full page, first where the row scrolls. -->
+      <v-chip
+        v-if="due && variant === 'page'"
+        size="small"
+        variant="tonal"
+        :color="due.color"
+        prepend-icon="clock"
+        class="flex-shrink-0"
+        :class="{ 'order-first': compact }"
+      >{{ due.text }}</v-chip>
 
       <TicketWorkspaceActions
         v-if="variant === 'page'"
@@ -545,7 +647,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
               v-if="item.kind === 'message' && item.message.role === 'note'"
               :message="item.message"
               :time="formatAt(item.message.time)"
-              :can-manage="canManageNote(item.message, CURRENT_AGENT)"
+              :can-manage="canManageNote(item.message, settings.currentAgent.name)"
               :readonly="ticket.folder !== 'inbox'"
               @save="body => saveNote(item.message.id, body)"
               @delete="deleteNote(item.message.id)"
@@ -571,9 +673,14 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
                 </v-avatar>
               </template>
               <span class="tw-bubble__meta d-block text-caption">
-                {{ sentence(item.message.action) }}<template v-if="item.message.to"> · To: {{ item.message.to }}</template>
+                {{ sentence(item.message.action) }}<template v-if="item.message.to"> · To: {{ item.message.to }}</template><template v-if="item.message.cc"> · Cc: {{ item.message.cc }}</template><template v-if="item.message.bcc"> · Bcc: {{ item.message.bcc }}</template>
               </span>
               {{ item.message.body }}
+              <template v-if="item.message.attachments?.length" #footer>
+                <span class="d-flex flex-wrap ga-2">
+                  <v-chip v-for="file in item.message.attachments" :key="file" size="small" prepend-icon="paperclip">{{ file }}</v-chip>
+                </span>
+              </template>
             </MpChatBubble>
 
             <MpListRow
@@ -610,69 +717,87 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
               {{ ticket.folder === 'spam' ? 'Not spam' : 'Restore' }}
             </v-btn>
           </div>
-          <v-card v-else-if="composerMode" flat border rounded="lg" class="tw-composer ma-4">
+          <v-card v-else-if="draft" flat border rounded="lg" class="tw-composer ma-4">
             <div class="tw-composer__head d-flex align-center ga-2 px-3 py-2 border-b">
               <!-- Composer chrome, not form fields: placeholder + aria-label, details
-                   suppressed so the control row can never shift height. -->
+                   suppressed so the control row can never shift height. The address
+                   lines below open theirs only to say an address is wrong. -->
               <v-select
-                :model-value="composerMode"
+                :model-value="draft.mode"
                 :items="[...COMPOSER_MODES]"
                 aria-label="Message type"
                 hide-details
                 density="compact"
                 class="tw-composer__mode"
-                @update:model-value="(mode: ComposerMode) => openComposer(mode)"
+                @update:model-value="setMode"
               ></v-select>
               <v-select
-                v-if="composerMode !== 'Note'"
-                v-model="composer.from"
-                :items="FROM_OPTIONS"
+                v-if="draft.mode !== 'Note'"
+                :model-value="draft.from || null"
+                :items="fromOptions"
+                :disabled="!fromOptions.length"
+                placeholder="No address to send from"
                 aria-label="From address"
                 hide-details
                 density="compact"
                 prepend-inner-icon="at-sign"
                 class="tw-composer__from"
+                @update:model-value="from => { if (draft && from) draft.from = from }"
               ></v-select>
               <v-spacer />
-              <v-btn icon="paperclip" variant="text" size="small" aria-label="Attach a file" @click="mockAttach(composer)"></v-btn>
+              <v-menu v-if="draft.mode !== 'Note' && templates.length" location="top end">
+                <template #activator="{ props: activator }">
+                  <v-btn v-bind="activator" icon="file-text" variant="text" size="small" aria-label="Insert template" title="Insert template"></v-btn>
+                </template>
+                <v-list role="menu" max-height="320">
+                  <MpMenuItem v-for="template in templates" :key="template.id" :title="template.name" @click="insertTemplate(template)" />
+                </v-list>
+              </v-menu>
+              <v-btn icon="paperclip" variant="text" size="small" aria-label="Attach a file" @click="mockAttach(draft)"></v-btn>
             </div>
+
+            <!-- Above what scrolls: it says why Send is off. -->
+            <MpAlert v-if="draft.mode !== 'Note' && repliesOff" tone="warning" class="mx-3 mt-3 flex-shrink-0">
+              Replies are off for {{ inbox?.name ?? 'this inbox' }}. {{ repliesOff }}
+              <RouterLink :to="links.inbox(accountId, ticket.inboxId, 'emails')" class="mp-link">Open support emails</RouterLink>
+            </MpAlert>
 
             <!-- Only the middle scrolls: the head row above and the Send row below
                  stay in view however long the message or recipient list gets. -->
             <div class="tw-composer__scroll">
-              <div v-if="composerMode !== 'Note'" class="d-flex align-center ga-2 px-3 py-1 border-b">
-                <v-text-field v-model="composer.to" placeholder="To" aria-label="To" hide-details density="compact"></v-text-field>
+              <div v-if="draft.mode !== 'Note'" class="d-flex align-center ga-2 px-3 py-1 border-b">
+                <v-text-field v-model="draft.to" placeholder="To" aria-label="To" hide-details="auto" density="compact" class="tw-composer-to" :error-messages="addressErrors.to"></v-text-field>
                 <v-btn v-if="!showCc" variant="text" size="small" class="text-none" @click="showCc = true">Cc</v-btn>
                 <v-btn v-if="!showBcc" variant="text" size="small" class="text-none" @click="showBcc = true">Bcc</v-btn>
               </div>
-              <div v-if="showCc" class="px-3 py-1 border-b">
-                <v-text-field v-model="composer.cc" placeholder="Cc" aria-label="Cc" hide-details density="compact"></v-text-field>
+              <div v-if="showCc && draft.mode !== 'Note'" class="px-3 py-1 border-b">
+                <v-text-field v-model="draft.cc" placeholder="Cc" aria-label="Cc" hide-details="auto" density="compact" class="tw-composer-cc" :error-messages="addressErrors.cc"></v-text-field>
               </div>
-              <div v-if="showBcc" class="px-3 py-1 border-b">
-                <v-text-field v-model="composer.bcc" placeholder="Bcc" aria-label="Bcc" hide-details density="compact"></v-text-field>
+              <div v-if="showBcc && draft.mode !== 'Note'" class="px-3 py-1 border-b">
+                <v-text-field v-model="draft.bcc" placeholder="Bcc" aria-label="Bcc" hide-details="auto" density="compact" class="tw-composer-bcc" :error-messages="addressErrors.bcc"></v-text-field>
               </div>
 
               <v-textarea
-                v-model="composer.body"
-                :placeholder="composerMode === 'Note' ? 'Write an internal note…' : 'Write your message…'"
-                :aria-label="composerMode === 'Note' ? 'Internal note' : 'Message body'"
+                v-model="draft.body"
+                :placeholder="draft.mode === 'Note' ? 'Write an internal note…' : 'Write your message…'"
+                :aria-label="draft.mode === 'Note' ? 'Internal note' : 'Message body'"
                 rows="5"
                 hide-details
                 class="tw-composer-body"
               ></v-textarea>
 
-              <div v-if="composer.attachments.length" class="d-flex flex-wrap ga-2 px-3 pt-2">
-                <v-chip v-for="(file, i) in composer.attachments" :key="file" size="small" closable
-                  prepend-icon="paperclip" @click:close="composer.attachments.splice(i, 1)">{{ file }}</v-chip>
+              <div v-if="draft.attachments.length" class="d-flex flex-wrap ga-2 px-3 pt-2">
+                <v-chip v-for="(file, i) in draft.attachments" :key="file" size="small" closable
+                  prepend-icon="paperclip" @click:close="draft.attachments.splice(i, 1)">{{ file }}</v-chip>
               </div>
             </div>
 
             <div class="tw-composer__actions d-flex align-center ga-2 pa-3">
-              <v-btn variant="text" class="text-none" @click="closeComposer">Cancel</v-btn>
+              <v-btn variant="text" class="text-none" @click="cancelDraft">Cancel</v-btn>
               <!-- Rich text is out of scope (see GAPS.md); say so instead of showing dead controls. -->
               <span class="text-caption text-medium-emphasis">Plain text</span>
               <v-spacer />
-              <template v-if="composerMode === 'Note'">
+              <template v-if="draft.mode === 'Note'">
                 <v-btn color="primary" variant="flat" class="text-none" :disabled="!canSend" @click="send()">Add note</v-btn>
               </template>
               <template v-else>
@@ -815,7 +940,7 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
     </div>
 
     <!-- Edit Ticket Details drawer -->
-    <MpDrawerWrapper v-model="editDrawer" title="Edit ticket details" :subtitle="ticket.number" guarded>
+    <MpDrawerWrapper v-model="editDrawer" title="Edit ticket details" :subtitle="ticket.number" :guarded="editDirty" @close="requestCloseEdit">
       <MpFormGrid>
         <v-text-field v-model="editForm.subject" label="Subject *"></v-text-field>
         <v-textarea v-model="editForm.description" label="Description *" rows="5"></v-textarea>
@@ -832,17 +957,36 @@ const SEND_AND_SET: TicketStatus[] = ['Pending', 'On Hold', 'Closed']
         </div>
       </MpFormGrid>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="editDrawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestCloseEdit">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none"
           :disabled="!editForm.subject.trim() || !editForm.description.trim()" @click="saveDetails">Save</v-btn>
       </template>
     </MpDrawerWrapper>
 
+    <MpConfirmDialog
+      v-model="confirmDiscardEdit"
+      title="Discard changes?"
+      message="This ticket's details have unsaved changes. Closing now will discard them."
+      confirm-label="Discard"
+      danger
+      @confirm="discardEdit"
+    />
+
+    <MpConfirmDialog
+      v-model="confirmDiscardDraft"
+      :title="`Discard this ${draft?.mode === 'Note' ? 'note' : draft?.mode === 'Forward' ? 'message' : 'reply'}?`"
+      message="What you wrote will be deleted. To finish it later, just leave the ticket: it is kept as it is."
+      confirm-label="Discard"
+      cancel-label="Keep writing"
+      danger
+      @confirm="closeComposer"
+    />
+
     <!-- Contact edit (Customer Info pencil) -->
     <MpDialog v-model="contactDialog" title="Edit contact" size="sm">
       <MpFormGrid>
         <v-text-field v-model="contactForm.name" label="Name *"></v-text-field>
-        <v-text-field v-model="contactForm.email" label="Email *" type="email"></v-text-field>
+        <v-text-field v-model="contactForm.email" label="Email *" type="email" :error-messages="contactEmailError"></v-text-field>
         <v-text-field v-model="contactForm.phone" label="Mobile no." hint="Include the country code"></v-text-field>
       </MpFormGrid>
       <template #footer>

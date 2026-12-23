@@ -116,7 +116,8 @@ test('the Marketplaces tour says what the seeded channels show: eBay with three 
   assert.deepEqual([list!.to.name, list!.to.query], ['SalesChannels', { tab: 'marketplace' }])
   assert.deepEqual([issue!.to.name, issue!.to.params, issue!.to.query, issue!.setup], ['SalesChannelDetail', { channelId: EBAY_CHANNEL_ID }, undefined, 'noteListingsRetried'])
   assert.ok(issue!.body.includes(`${ebay.marketplace!.failing} listings`))
-  assert.deepEqual([retry!.to.params, retry!.to.query, retry!.setup], [{ channelId: EBAY_CHANNEL_ID }, { tab: 'products' }, 'noteListingsRetried'])
+  assert.deepEqual([retry!.to.params, retry!.to.query, retry!.setup], [{ channelId: EBAY_CHANNEL_ID }, { tab: 'products', status: 'failed' }, 'noteListingsRetried'])
+  assert.equal(retry!.resolve, 'rejectedListings')
   assert.deepEqual([orders!.to.params, orders!.to.query], [{ channelId: AMAZON_CHANNEL_ID }, { tab: 'orders' }])
   assert.deepEqual([connect!.to.name, connect!.to.query], ['CreateSalesChannel', { type: 'marketplace' }])
   // The marketplaces it says are offered are offered.

@@ -20,12 +20,16 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
+import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import {
-  bookedCollections, campaignProblems, campaignStatus, isExpired, rangeLabel, ruleFitsCampaign, ruleStatus, runsLabel, timeZoneLabel,
+  bookedCollections, campaignProblems, campaignStatus, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
   type CampaignRuleKind, type CampaignSpan,
 } from '@/merchandising/campaigns'
 import { isoDay, useMerchandisingStore, type CollectionCampaignRule } from '@/stores/useMerchandising'
+import { useCurrentMinute } from '@/composables/useCurrentMinute'
 import CampaignDateRange from './CampaignDateRange.vue'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const links = useMerchLinks()
@@ -33,11 +37,12 @@ const router = useRouter()
 const store = useMerchandisingStore()
 const toast = useToast()
 const today = isoDay()
+const now = useCurrentMinute()
 
 const listRoute = computed(() => (links.to('MerchandisingChannelCampaigns')))
 const isNew = computed(() => route.params.campaignId === 'new')
 const campaign = computed(() => (isNew.value ? undefined : store.getCampaign(String(route.params.campaignId))))
-const expired = computed(() => !!campaign.value && isExpired(campaign.value, today))
+const expired = computed(() => !!campaign.value && isExpired(campaign.value, now.value))
 
 /* — Details — */
 const form = ref<{ name: string } & CampaignSpan>({ name: '', start: '', end: '' })
@@ -65,14 +70,19 @@ function save() {
   }
   if (!campaign.value || !canSave.value) return
   store.saveCampaign(campaign.value.id, form.value)
+  form.value.name = campaign.value.name
   toast.success('Campaign updated')
 }
+
+const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
+  useDirtyLeaveGuard(computed(() => dirty.value || ruleDirty.value), { beforeUnload: true })
 
 const confirmDeleteCampaign = ref(false)
 function deleteCampaign() {
   if (!campaign.value) return
   store.deleteCampaign(campaign.value.id)
   toast.success('Campaign deleted')
+  allowNextLeave()
   router.push(listRoute.value)
 }
 
@@ -85,11 +95,13 @@ const KINDS: { key: CampaignRuleKind; label: string; title: string; icon: string
 const activeTab = ref<string>('pinning')
 const rulesOf = (kind: string) => campaign.value?.rules.filter((rule) => rule.kind === kind) ?? []
 const tabs = computed(() => KINDS.map((kind) => ({ label: kind.label, key: kind.key, count: rulesOf(kind.key).length })))
-const shownRules = computed(() => rulesOf(activeTab.value).map((rule) => ({ ...rule, status: ruleStatus(rule, today) })))
+const shownRules = computed(() => {
+  const c = campaign.value
+  return c ? rulesOf(activeTab.value).map((rule) => ({ ...rule, ...spanOf(rule, c), status: ruleStatus(rule, c, now.value) })) : []
+})
 const kindOf = (key: string) => KINDS.find((kind) => kind.key === key) ?? KINDS[0]!
 
-const collectionName = (id: string) => store.collectionList.find((c) => c.id === id)?.name ?? id
-const collectionsLabel = (ids: string[]) => ids.map(collectionName).join(' · ')
+const collectionsLabel = (ids: string[]) => ids.map(store.collectionName).join(' · ')
 
 const headers = computed(() => [
   { title: activeTab.value === 'pinning' ? 'Collection' : activeTab.value === 'promo' ? 'Promo card' : 'Rule', key: 'name', sortable: false },
@@ -105,9 +117,10 @@ const drawer = ref(false)
 const ruleTried = ref(false)
 const rule = ref<CollectionCampaignRule>(blankRule('pinning'))
 const editing = ref(false)
+const { dirty: ruleDirty, confirmDiscard: confirmDiscardRule, requestClose: requestRuleClose, discard: discardRule } = useDrawerGuard(drawer, () => rule.value)
 
 function blankRule(kind: CampaignRuleKind): CollectionCampaignRule {
-  return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
+  return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', startTime: campaign.value?.startTime, endTime: campaign.value?.endTime, active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
 }
 
 function addRule(kind: string) {
@@ -127,7 +140,7 @@ function editRule(row: CollectionCampaignRule) {
 
 /** Collections another rule of this kind already holds on the chosen days. */
 const booked = computed(() => (campaign.value ? bookedCollections(campaign.value, rule.value.kind, rule.value.start, rule.value.end, rule.value.id) : []))
-const collectionOptions = computed(() => store.collectionList.map((c) => ({ title: c.name, value: c.id, props: { disabled: booked.value.includes(c.id), subtitle: booked.value.includes(c.id) ? 'Taken by another rule on these dates' : undefined } })))
+const collectionOptions = computed(() => store.collectionChoices(rule.value.collectionIds).map((c) => ({ ...c, props: { disabled: booked.value.includes(c.value), subtitle: booked.value.includes(c.value) ? 'Taken by another rule on these dates' : undefined } })))
 const productOptions = computed(() => store.merchProductList.map((p) => ({ title: p.title, value: p.id })))
 const ruleSpan = computed<CampaignSpan>({
   get: () => rule.value,
@@ -142,14 +155,14 @@ const ruleProblems = computed(() => ({
   name: rule.value.kind !== 'pinning' && !rule.value.name.trim() ? 'Give it a title' : undefined,
   collections: !rule.value.collectionIds.length ? (rule.value.kind === 'pinning' ? 'Choose a collection' : 'Choose at least one collection') : undefined,
   pinned: rule.value.kind === 'pinning' && !rule.value.pinnedProductIds?.length ? 'Pin at least one product' : undefined,
-  dates: campaign.value && !ruleFitsCampaign(rule.value, campaign.value) ? `Choose dates inside the campaign (${rangeLabel(campaign.value.start, campaign.value.end)})` : undefined,
+  dates: campaign.value && !ruleFitsCampaign(rule.value, campaign.value) ? `Choose dates inside the campaign (${spanLabel(campaign.value)})` : undefined,
 }))
 
 function saveRule() {
   ruleTried.value = true
   if (!campaign.value || Object.values(ruleProblems.value).some(Boolean)) return
   // A pinning rule is named by its collection.
-  const name = rule.value.kind === 'pinning' ? collectionName(rule.value.collectionIds[0]!) : rule.value.name.trim()
+  const name = rule.value.kind === 'pinning' ? store.collectionName(rule.value.collectionIds[0]!) : rule.value.name.trim()
   store.saveCampaignRule(campaign.value.id, { ...rule.value, name })
   drawer.value = false
   toast.success(`${kindOf(rule.value.kind).title} ${editing.value ? 'updated' : 'added'}`)
@@ -176,7 +189,7 @@ function deleteRule() {
       :back-to="listRoute"
     >
       <template v-if="campaign" #title-append>
-        <MpStatusChip :status="campaignStatus(campaign, today)" type="campaign" size="md" />
+        <MpStatusChip :status="campaignStatus(campaign, now)" type="campaign" size="md" />
       </template>
       <template #actions>
         <v-btn v-if="campaign" variant="outlined" class="text-none" prepend-icon="trash-2" @click="confirmDeleteCampaign = true">Delete</v-btn>
@@ -185,6 +198,7 @@ function deleteRule() {
       </template>
     </MpPageHeader>
 
+    <MerchNotUsedNote what="collection campaigns" />
     <MpAlert v-if="isNew" tone="info" icon="rocket" title="Schedule your rules with campaigns" live="off">
       Set up a merchandising campaign to control how products are displayed across your collections. Add campaign details, configure rules for pinning, merchandising or promo cards, and launch to start driving engagement.
       <br>
@@ -251,7 +265,7 @@ function deleteRule() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :title="`${editing ? 'Edit' : 'Add'} ${kindOf(rule.kind).title.toLowerCase()}`" :subtitle="`Campaign dates: ${rangeLabel(campaign.start, campaign.end)}`">
+    <MpDrawerWrapper v-model="drawer" :title="`${editing ? 'Edit' : 'Add'} ${kindOf(rule.kind).title.toLowerCase()}`" :subtitle="`Campaign dates: ${spanLabel(campaign)}`" :guarded="ruleDirty" @close="requestRuleClose">
       <MpFormGrid :cols="2">
         <v-text-field
           v-if="rule.kind !== 'pinning'"
@@ -302,11 +316,19 @@ function deleteRule() {
         />
       </MpFormGrid>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestRuleClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveRule">{{ editing ? 'Save' : 'Add rule' }}</v-btn>
       </template>
     </MpDrawerWrapper>
 
+    <MpConfirmDialog
+      v-model="confirmDiscardRule"
+      danger
+      title="Discard rule changes?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discardRule"
+    />
     <MpConfirmDialog
       v-model="confirmDeleteCampaign"
       :title="`Delete “${campaign.name}”?`"
@@ -325,5 +347,14 @@ function deleteRule() {
       @confirm="deleteRule"
     />
     </template>
+
+    <MpConfirmDialog
+      v-model="confirmLeave"
+      danger
+      :title="leaveTitle"
+      :message="leaveMessage"
+      :confirm-label="leaveConfirmLabel"
+      @confirm="discardAndLeave"
+    />
   </div>
 </template>

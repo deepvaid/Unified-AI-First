@@ -27,6 +27,7 @@ Object.assign(globalThis, {
 const { createPinia, setActivePinia } = await import('pinia')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useContactsStore } = await import('@/stores/useContacts')
+const { useAccountsStore } = await import('@/stores/useAccounts')
 
 function openTab() {
   setActivePinia(createPinia())
@@ -45,6 +46,8 @@ function checkoutOrder(id: number, customer: { name: string; email: string; news
     timeline: [],
   }
 }
+/** Lets the store's watcher save to the browser. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const SHOPPER = { name: 'Ava Brown', email: 'brett@example.com' }
 
 test('a first order makes the shopper a contact, and a second adds to it', () => {
@@ -93,4 +96,48 @@ test('orders that go away take back what they added, and can come again', () => 
     assert.deepEqual([contacts.getContactById(known.id)!.orders, contacts.getContactById(known.id)!.revenue], [orders, revenue])
     assert.equal(contacts.contacts.length, before)
   }
+})
+
+test('a loyalty member who buys online and at a register is counted once, after a reload too', async () => {
+  memory.clear()
+  const order = checkoutOrder(900001, { name: 'Hannah Cole', email: 'hannah.cole@example.com' }, '100.00')
+  const member = (tab: ReturnType<typeof openTab>) => tab.withEmail(order.customer.email)[0]!
+  let tab = openTab()
+  const [id, orders, revenue] = [member(tab).id, member(tab).orders, parseFloat(member(tab).revenue)]
+
+  tab.commerce.createCheckoutOrder(order)
+  tab.contacts.recordLoyaltyPurchase(id, 50)
+  assert.deepEqual([member(tab).orders, member(tab).revenue], [orders + 2, (revenue + 150).toFixed(2)])
+  await settle()
+
+  for (let reload = 0; reload < 2; reload++) {
+    tab = openTab()
+    assert.deepEqual([member(tab).orders, member(tab).revenue], [orders + 1, (revenue + 50).toFixed(2)], 'only the register sale is kept')
+    tab.commerce.createCheckoutOrder(order)
+    assert.deepEqual([member(tab).orders, member(tab).revenue], [orders + 2, (revenue + 150).toFixed(2)])
+    tab.contacts.updateContact(id, { phone: `+61 400 000 00${reload}` })
+    await settle()
+  }
+  assert.equal(tab.contacts.contacts.filter((c) => c.id === id).length, 1)
+  memory.clear()
+})
+
+test('switching account takes the store orders along and leaves the members as they were', () => {
+  memory.clear()
+  const { commerce, contacts, withEmail } = openTab()
+  const accounts = useAccountsStore()
+  const member = () => withEmail('hannah.cole@example.com')[0]!
+  const [home, orders, revenue, count] = [accounts.activeId, member().orders, member().revenue, contacts.contacts.length]
+  const input = [checkoutOrder(900001, { name: 'Hannah Cole', email: 'hannah.cole@example.com' }), checkoutOrder(900002, SHOPPER)]
+  for (const order of input) commerce.createCheckoutOrder(order)
+
+  // As Maropay does it: the account changes, then its orders go and the other account's come.
+  accounts.switchTo('2000291')
+  for (const order of input) commerce.clearPaymentSummary(order.id)
+  assert.deepEqual([member().orders, member().revenue, withEmail(SHOPPER.email).length, contacts.contacts.length], [orders, revenue, 0, count])
+
+  accounts.switchTo(home)
+  for (const order of input) commerce.createCheckoutOrder(order)
+  assert.deepEqual([member().orders, withEmail(SHOPPER.email)[0]!.orders, contacts.contacts.length], [orders + 1, 1, count + 1])
+  memory.clear()
 })

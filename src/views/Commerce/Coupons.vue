@@ -17,6 +17,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -235,7 +236,7 @@ onMounted(() => {
         v-model:search="search"
         title="All Promotions"
         :active-filters="activeFilterEntries"
-        :total-count="filteredPromotions.length"
+        :total-count="matchingCount(filteredPromotions, visibleHeaders, search)"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

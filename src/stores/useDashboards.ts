@@ -100,7 +100,7 @@ const DATE_PRESETS: DashboardDatePreset[] = [
   'custom',
 ]
 
-const COMPARISON_MODES: DashboardComparisonMode[] = ['none', 'previous_period', 'previous_year', 'custom']
+const COMPARISON_MODES: DashboardComparisonMode[] = ['none', 'previous_period', 'previous_year']
 
 function isString(value: unknown): value is string {
   return typeof value === 'string'
@@ -128,8 +128,6 @@ function normalizeDashboardFilters(filters: unknown): Dashboard['filters'] {
     endDate: isString(payload.endDate) ? payload.endDate : undefined,
     grain,
     comparison,
-    comparisonStartDate: isString(payload.comparisonStartDate) ? payload.comparisonStartDate : undefined,
-    comparisonEndDate: isString(payload.comparisonEndDate) ? payload.comparisonEndDate : undefined,
   }
 }
 
@@ -149,6 +147,13 @@ function isKnownWidget(widget: DashboardWidget): boolean {
   return widget.type in SIZE_PRESETS && Boolean(getMetricDescriptor(widget.metricId))
 }
 
+/** Subtitles the Overview was seeded with that named a grouping or a comparison: the card says those itself now. */
+const RETIRED_SUBTITLES: Record<string, string> = {
+  'Daily gross order value before refunds and tax deductions': 'Gross order value before refunds and tax deductions',
+  'Storefront sessions · vs previous period': 'Storefront sessions',
+  'First-time vs recurring buyers per day': 'Orders from first-time and returning buyers',
+}
+
 function normalizePersistedDashboard(dashboard: Dashboard): Dashboard {
   return {
     ...dashboard,
@@ -159,6 +164,7 @@ function normalizePersistedDashboard(dashboard: Dashboard): Dashboard {
       if (saved.metricId.startsWith('commerce_profit_') && saved.subtitle?.endsWith(' · this month')) {
         saved.subtitle = saved.subtitle.replace(' · this month', '')
       }
+      saved.subtitle = saved.subtitle && (RETIRED_SUBTITLES[saved.subtitle] ?? saved.subtitle)
       return saved
     }),
   }
@@ -272,13 +278,13 @@ function buildHomeWidgets(account: Account): DashboardWidget[] {
       // Rows below follow the approved design reference: a wide trend paired
       // with the device donut, then five equal-height left/right bands so the
       // cards align into clean rows rather than staggering.
-      { ...makeWidget('Revenue over time', 'commerce_revenue_over_time', 'timeseries', createLayout(0, 4, 8, 8)), chartVariant: 'area', subtitle: 'Daily gross order value before refunds and tax deductions' },
-      { ...makeWidget('Sessions by device type', 'analytics_sessions_by_device', 'donut', createLayout(8, 4, 4, 8)), subtitle: 'Storefront sessions · vs previous period' },
+      { ...makeWidget('Revenue over time', 'commerce_revenue_over_time', 'timeseries', createLayout(0, 4, 8, 8)), chartVariant: 'area', subtitle: 'Gross order value before refunds and tax deductions' },
+      { ...makeWidget('Sessions by device type', 'analytics_sessions_by_device', 'donut', createLayout(8, 4, 4, 8)), subtitle: 'Storefront sessions' },
       { ...makeWidget('Sessions by country', 'analytics_sessions_by_country', 'bar', createLayout(0, 12, 7, 8)), chartVariant: 'stacked-column', subtitle: 'Weekly sessions · top 4 markets' },
       { ...makeWidget('Sales by product name', 'commerce_sales_by_product', 'stacked_bar', createLayout(7, 12, 5, 8)), subtitle: 'Revenue share · top products' },
       { ...makeWidget('Revenue by sales channel', 'commerce_channel_weekly', 'stacked_bar', createLayout(0, 20, 7, 8)), subtitle: 'Gross order value by how you sell' },
       { ...makeWidget('Contacts by domain', 'contacts_by_domain', 'donut', createLayout(7, 20, 5, 8)), subtitle: 'All contacts · top 5 domains' },
-      { ...makeWidget('Customers over time', 'commerce_customers_over_time', 'timeseries', createLayout(0, 28, 7, 8)), chartVariant: 'stacked-area', subtitle: 'First-time vs recurring buyers per day' },
+      { ...makeWidget('Customers over time', 'commerce_customers_over_time', 'timeseries', createLayout(0, 28, 7, 8)), chartVariant: 'stacked-area', subtitle: 'Orders from first-time and returning buyers' },
       makeWidget('Traffic mix', 'demo_channel_mix', 'pie', createLayout(7, 28, 5, 8)),
       { ...makeWidget('Email volume', 'marketing_email_volume', 'bar', createLayout(0, 36, 7, 8)), subtitle: 'Sent vs delivered · last 8 sends' },
       { ...makeWidget('Recent orders', 'commerce_recent_orders', 'table', createLayout(7, 36, 5, 8)), subtitle: 'Latest 6 orders across channels' },
@@ -1033,12 +1039,25 @@ export const useDashboardsStore = defineStore('dashboards', () => {
     writeState()
   }
 
-  function removeWidget(accountId: string, dashboardId: string, widgetId: string) {
+  /** Takes a widget off its dashboard. The way back is returned: it puts the widget, and the cards that closed up, where they were. */
+  function removeWidget(accountId: string, dashboardId: string, widgetId: string): (() => void) | undefined {
     const dashboard = getDashboardById(accountId, dashboardId)
-    if (!dashboard) return
-    dashboard.widgets = dashboard.widgets.filter((widget) => widget.id !== widgetId)
+    const before = dashboard?.widgets
+    const index = before?.findIndex((widget) => widget.id === widgetId) ?? -1
+    if (!dashboard || !before || index < 0) return undefined
+    dashboard.widgets = before.filter((widget) => widget.id !== widgetId)
     dashboard.updatedAt = nowIso()
     writeState()
+
+    return () => {
+      const now = getDashboardsForAccount(accountId).find((entry) => entry.id === dashboardId)
+      if (!now || now.widgets.some((widget) => widget.id === widgetId)) return
+      const places = new Map(before.map((widget) => [widget.id, widget.layout]))
+      now.widgets = now.widgets.map((widget) => ({ ...widget, layout: places.get(widget.id) ?? widget.layout }))
+      now.widgets.splice(index, 0, before[index]!)
+      now.updatedAt = nowIso()
+      writeState()
+    }
   }
 
   function resizeWidget(

@@ -5,7 +5,8 @@ import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { CONTACT_COUNT, contactFacts } from '@/business/contacts'
 import { localDateKey } from '@/utils/localDate'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { browserStorage } from '@/stores/demoKeep'
+import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
+import { slotAt } from '@/storefront/demoStorage'
 import type { Segment } from '@/segments/model'
 import { seedSegments } from '@/segments/seeds'
 import { readSegments, writeSegments } from '@/segments/storage'
@@ -99,6 +100,14 @@ export interface Contact {
   optedInSms?: boolean
   customFields?: Record<string, string | boolean>
   triggerJourneys?: boolean
+}
+
+/** Contacts saved from the register, by account: enough of each to be read back as one. */
+function isKeptContacts(value: unknown): value is Record<string, Contact[]> {
+  return typeof value === 'object' && value !== null && Object.values(value).every((list) => Array.isArray(list)
+    && list.every((c: Partial<Contact> | null) => !!c && typeof c.id === 'number' && typeof c.orders === 'number'
+      && [c.firstName, c.lastName, c.email, c.phone, c.revenue, c.status].every((text) => typeof text === 'string') && Array.isArray(c.tags)
+      && !!c.loyalty && typeof c.loyalty.points === 'number' && typeof c.loyalty.visits === 'number' && c.loyalty.tier in LOYALTY_TIER_LABELS))
 }
 
 // ── Segments ──────────────────────────────────────────────────────────────────
@@ -214,6 +223,7 @@ export const useContactsStore = defineStore('contacts', () => {
       loyalty: { tier: 'member', points: 0, visits: 0, homeLocationId: payload.homeLocationId, memberSince: today },
     }
     contacts.value.unshift(contact)
+    keepMember(contact)
     return contact
   }
 
@@ -226,12 +236,67 @@ export const useContactsStore = defineStore('contacts', () => {
     contact.orders += 1
     contact.revenue = (parseFloat(contact.revenue) + amount).toFixed(2)
     contact.lastActive = new Date().toISOString().split('T')[0]!
-    const spend = parseFloat(contact.revenue)
-    contact.loyalty.tier = spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member'
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
+    keepMember(contact)
   }
 
-  // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
+  const tierFor = (spend: number): LoyaltyTier => (spend >= 6000 ? 'vip' : spend >= 2500 ? 'gold' : spend >= 1000 ? 'silver' : 'member')
+
+  /** Takes back what a refunded or voided counter sale gave a member: its points and spend. The visit was made. */
+  function takeBackLoyalty(contactId: number, amount: number, points: number): void {
+    const contact = contacts.value.find((c) => c.id === contactId)
+    if (!contact?.loyalty) return
+    contact.loyalty.points = Math.max(0, contact.loyalty.points - points)
+    contact.revenue = Math.max(0, parseFloat(contact.revenue) - amount).toFixed(2)
+    contact.loyalty.tier = tierFor(parseFloat(contact.revenue))
+    keepMember(contact)
+  }
+
   const accounts = useAccountsStore()
+
+  // Register sales are kept per account (useCommerce), so the members they changed are too: one who
+  // joined at the till, and the points, visits and spend of one who bought there.
+  const copyOf = (contact: Contact): Contact => JSON.parse(JSON.stringify(contact)) as Contact
+  const sampleMembers = contacts.value.filter((c) => c.loyalty).map(copyOf)
+  const memberSlot = slotAt('mp.retail.customers.v1', browserStorage(), isKeptContacts)
+  const keptMembers = ref<Record<string, Contact[]>>(memberSlot.load() ?? {})
+  const membersHere = (): Contact[] => keptMembers.value[accounts.activeId] ?? []
+
+  /** What each web store order added to its shopper's contact (recordStoreOrder). */
+  const storeOrders = new Map<number, { contactId: number; total: number }>()
+  /** A member with their store orders added, or taken out: those are counted again on each load, so they are never kept. */
+  function withStoreOrders(contact: Contact, sign: 1 | -1): Contact {
+    const theirs = [...storeOrders.values()].filter((o) => o.contactId === contact.id)
+    if (!theirs.length) return contact
+    const spend = theirs.reduce((sum, o) => sum + o.total, 0)
+    return { ...contact, orders: contact.orders + sign * theirs.length, revenue: Math.max(0, parseFloat(contact.revenue) + sign * spend).toFixed(2) }
+  }
+
+  function keepMember(contact: Contact): void {
+    keptMembers.value = { ...keptMembers.value, [accounts.activeId]: [withStoreOrders(copyOf(contact), -1), ...membersHere().filter((c) => c.id !== contact.id)] }
+  }
+
+  function forgetMembers(ids: number[]): void {
+    if (membersHere().some((c) => ids.includes(c.id))) keptMembers.value = { ...keptMembers.value, [accounts.activeId]: membersHere().filter((c) => !ids.includes(c.id)) }
+  }
+
+  /** The account's members as they were left: the samples, and those who joined at the till, newest first. */
+  function showMembers(): void {
+    const kept = new Map(membersHere().map((c) => [c.id, copyOf(c)]))
+    const samples = sampleMembers.map((c) => kept.get(c.id) ?? copyOf(c))
+    const joined = [...kept.values()].filter((c) => !sampleMembers.some((sample) => sample.id === c.id)).sort((x, y) => y.id - x.id)
+    const counted = (members: Contact[]) => members.map((c) => withStoreOrders(c, 1))
+    contacts.value = [...counted(joined), ...contacts.value.filter((c) => !c.loyalty), ...counted(samples)]
+  }
+  if (membersHere().length) showMembers()
+  // At once, before Maropay swaps the account's store orders: a contact they make then gets an id no member here has.
+  watch(() => accounts.activeId, showMembers, { flush: 'sync' })
+  keepInBrowser(memberSlot, () => keptMembers.value, (saved) => {
+    keptMembers.value = saved ?? {}
+    showMembers()
+  })
+
+  // Kept in the browser per account, so an edit survives a reload; the samples on a first visit.
   const segments = ref<Segment[]>(readSegments(browserStorage(), accounts.activeId) ?? seedSegments())
   watch(() => accounts.activeId, (accountId) => {
     segments.value = readSegments(browserStorage(), accountId) ?? seedSegments()
@@ -518,15 +583,16 @@ export const useContactsStore = defineStore('contacts', () => {
 
   function updateContact(id: number, patch: Partial<Omit<Contact, 'id'>>): void {
     const contact = contacts.value.find(c => c.id === id)
-    if (contact) Object.assign(contact, patch)
+    if (!contact) return
+    Object.assign(contact, patch)
+    if (contact.loyalty) keepMember(contact)
   }
 
   // ── Shoppers of the web stores ───────────────────────────────────────────────
   // Contacts live for the tab, while a store's checkout orders are kept in the browser and made
   // again on each load (useCommerce createCheckoutOrder). So a shopper's contact follows their
   // orders: made with the first one, or found by email, and gone with the last when an account
-  // switch or a reset takes the orders away.
-  const storeOrders = new Map<number, { contactId: number; total: number }>()
+  // switch or a reset takes the orders away. `storeOrders` (above) says what each one added.
   const madeByOrder = new Set<number>()
 
   /** `subscribed`: they ticked the checkout's news and offers box. Buying alone is not consent to marketing. */
@@ -538,11 +604,11 @@ export const useContactsStore = defineStore('contacts', () => {
       const [firstName, ...rest] = order.customer.name.trim().split(/\s+/)
       const { id } = addContact({ firstName, lastName: rest.join(' '), email, status: subscribed ? 'Subscribed' : 'Unsubscribed' }, { onboarding: false })
       madeByOrder.add(id)
-      updateContact(id, { location: order.city, createdAt: order.date, lastActive: order.date })
       contact = getContactById(id)!
+      Object.assign(contact, { location: order.city, createdAt: order.date, lastActive: order.date })
     }
     const total = parseFloat(order.total)
-    updateContact(contact.id, {
+    Object.assign(contact, {
       orders: contact.orders + 1,
       revenue: (parseFloat(contact.revenue) + total).toFixed(2),
       ...(order.date > contact.lastActive ? { lastActive: order.date } : {}),
@@ -558,7 +624,7 @@ export const useContactsStore = defineStore('contacts', () => {
     storeOrders.delete(orderId)
     const contact = getContactById(counted.contactId)
     if (!contact) return
-    updateContact(contact.id, { orders: contact.orders - 1, revenue: (parseFloat(contact.revenue) - counted.total).toFixed(2) })
+    Object.assign(contact, { orders: contact.orders - 1, revenue: (parseFloat(contact.revenue) - counted.total).toFixed(2) })
     _detailCache.delete(contact.id)
     // A tag was put there by the merchant, or by a business account: that contact stays.
     if (contact.orders === 0 && !contact.tags.length && madeByOrder.delete(contact.id)) deleteContact(contact.id)
@@ -567,10 +633,12 @@ export const useContactsStore = defineStore('contacts', () => {
   function deleteContact(id: number): void {
     const ix = contacts.value.findIndex(c => c.id === id)
     if (ix !== -1) contacts.value.splice(ix, 1)
+    forgetMembers([id])
   }
 
   function deleteContacts(ids: number[]): void {
     contacts.value = contacts.value.filter(c => !ids.includes(c.id))
+    forgetMembers(ids)
   }
 
   function addContactTags(id: number, newTags: string[]): void {
@@ -613,6 +681,7 @@ export const useContactsStore = defineStore('contacts', () => {
     loyaltyContacts,
     addLoyaltyContact,
     recordLoyaltyPurchase,
+    takeBackLoyalty,
     segments,
     lists,
     getContactById,

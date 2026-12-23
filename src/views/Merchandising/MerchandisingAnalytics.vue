@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One of the Overview's reports (its tabs): the Overview owns the page header and the date range.
+// One of the Overview's reports (its tabs): the Overview owns the page header.
 import { computed } from 'vue'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -7,8 +7,9 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 
 export type ReportKind = 'snapshot' | 'search' | 'collections' | 'recommendations'
 
-/** `dateRange` is presentational only: the mock data does not change with it. */
-defineProps<{ kind: ReportKind; dateRange: string }>()
+defineProps<{ kind: ReportKind }>()
+/** What every figure here stands for (src/merchandising/reports.ts): the report is not kept by day, so there is no range to choose. */
+const PERIOD = 'Last 30 days'
 const store = useMerchandisingStore()
 
 const report = computed(() => store.moduleAnalytics)
@@ -79,7 +80,7 @@ const recommendationHeaders = [
 <template>
   <div class="d-flex flex-column gap-5">
     <!-- Snapshot -->
-    <!-- A store with its own data and no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
+    <!-- A store with no sales has no report until its shoppers have searched and browsed: never another store's numbers. -->
     <v-card v-if="store.noReport" flat border rounded="lg" class="flex-grow-1 d-flex align-center justify-center">
       <MpEmptyState
         icon="bar-chart-3"
@@ -90,7 +91,7 @@ const recommendationHeaders = [
 
     <template v-else-if="kind === 'snapshot'">
       <v-row dense class="flex-grow-0">
-        <v-col v-for="kpi in snapshotKpis" :key="kpi.label" cols="12" sm="6" md="4" lg="2">
+        <v-col v-for="kpi in snapshotKpis" :key="kpi.label" cols="12" sm="6" md="4" xl="2">
           <MpKpiCard :label="kpi.label" :value="kpi.value" :icon="kpi.icon" :color="kpi.color" />
         </v-col>
       </v-row>
@@ -98,7 +99,7 @@ const recommendationHeaders = [
       <v-card flat border rounded="lg">
         <div class="d-flex align-center justify-space-between px-5 pt-4 pb-1">
           <div class="text-subtitle-1 font-weight-bold">Merchandising Cloud share of revenue</div>
-          <span class="text-caption text-medium-emphasis">{{ pct(mcShare) }} of revenue, {{ dateRange.toLowerCase() }}</span>
+          <span class="text-caption text-medium-emphasis">{{ pct(mcShare) }} of revenue, {{ PERIOD.toLowerCase() }}</span>
         </div>
         <div class="share-bars px-5 py-4">
           <div v-for="bar in shareBars" :key="bar.label" class="share-row">
@@ -121,7 +122,7 @@ const recommendationHeaders = [
       <v-card flat border rounded="lg">
         <div class="d-flex align-center justify-space-between px-5 pt-4 pb-1">
           <div class="text-subtitle-1 font-weight-bold">Top searches</div>
-          <span class="text-caption text-medium-emphasis">{{ dateRange }}</span>
+          <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
           :headers="searchHeaders"
@@ -152,7 +153,7 @@ const recommendationHeaders = [
       <v-card flat border rounded="lg">
         <div class="d-flex align-center justify-space-between px-5 pt-4 pb-1">
           <div class="text-subtitle-1 font-weight-bold">Zero-result searches</div>
-          <span class="text-caption text-medium-emphasis">{{ dateRange }}</span>
+          <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
           :headers="zeroResultHeaders"
@@ -181,7 +182,7 @@ const recommendationHeaders = [
       <v-card flat border rounded="lg">
         <div class="d-flex align-center justify-space-between px-5 pt-4 pb-1">
           <div class="text-subtitle-1 font-weight-bold">Top collections</div>
-          <span class="text-caption text-medium-emphasis">{{ dateRange }}</span>
+          <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
           :headers="collectionHeaders"
@@ -214,7 +215,7 @@ const recommendationHeaders = [
       <v-card flat border rounded="lg">
         <div class="d-flex align-center justify-space-between px-5 pt-4 pb-1">
           <div class="text-subtitle-1 font-weight-bold">Widget performance</div>
-          <span class="text-caption text-medium-emphasis">{{ dateRange }}</span>
+          <span class="text-caption text-medium-emphasis">{{ PERIOD }}</span>
         </div>
         <v-data-table
           :headers="recommendationHeaders"

@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { keepPerAccount } from '@/stores/marketingKeep'
+import { isSmsCampaign } from '@/marketing/storage'
+import { sendProgress } from '@/marketing/campaignRules'
 
 export type SmsScheduleType = 'now' | 'scheduled'
 
@@ -34,6 +37,8 @@ export interface SmsCampaign {
   scheduleType?: SmsScheduleType
   scheduleDate?: string | null
   scheduleTime?: string | null
+  /** When it started going out, for one sent or scheduled here (`sendProgress`). */
+  sentAt?: string
 }
 
 export interface TransactionalEmail {
@@ -65,14 +70,35 @@ export const useSmsStore = defineStore('sms', () => {
     { id: 7, name: 'Appointment Reminder', messagePreview: 'Reminder: your appointment is tomorrow at {{time}}. Reply C to confirm.', status: 'Paused', senderId: 'MAROPOST', audience: 'SMS Opted-In', sentDate: '2026-06-28', delivered: 612 },
   ])
 
-  const smsCampaigns = ref<SmsCampaign[]>([
+  const sampleSmsCampaigns = (): SmsCampaign[] => [
     { id: 1, name: 'Flash Sale — 24 Hours Only', messagePreview: '⚡ 24hr Flash Sale! 30% off everything. Shop now: {{link}} Reply STOP to opt out', audience: 'SMS Marketing List', status: 'Sent', sentDate: '2026-07-04', sent: 7892, delivered: 7810, clicks: 1543 },
     { id: 2, name: 'Black Friday Early Access', messagePreview: '🖤 VIP early access starts NOW. Beat the crowds: {{link}}', audience: 'SMS Opted-In', status: 'Sent', sentDate: '2026-06-27', sent: 7640, delivered: 7588, clicks: 2210 },
     { id: 3, name: 'New Arrivals Drop', messagePreview: 'Just dropped 👀 New arrivals are live. Be first: {{link}}', audience: 'SMS Marketing List', status: 'Scheduled', sentDate: '2026-07-12', sent: 0, delivered: 0, clicks: 0 },
     { id: 4, name: 'Weekend Promo', messagePreview: 'Weekend treat: 20% off with code SMS20. Ends Sunday: {{link}}', audience: 'SMS Opted-In', status: 'Sent', sentDate: '2026-06-21', sent: 7420, delivered: 7361, clicks: 1188 },
     { id: 5, name: 'Back in Stock Alert', messagePreview: "It's back! The item you wanted is in stock again: {{link}}", audience: 'SMS Marketing List', status: 'Sending', sentDate: '2026-07-08', sent: 3120, delivered: 3050, clicks: 402 },
     { id: 6, name: 'Loyalty VIP Offer', messagePreview: 'A little thank-you 💝 Members get an extra 15% this week: {{link}}', audience: 'SMS Opted-In', status: 'Draft', sentDate: null, sent: 0, delivered: 0, clicks: 0 },
-  ])
+  ]
+  const smsCampaigns = ref<SmsCampaign[]>([])
+  // Kept in the browser per account: what was made, changed or deleted here.
+  const { nextId: nextSmsCampaignId } = keepPerAccount<SmsCampaign>('sms-campaigns', {
+    samples: sampleSmsCampaigns,
+    isRow: isSmsCampaign,
+    read: () => smsCampaigns.value,
+    take: (rows) => {
+      smsCampaigns.value = rows
+      catchUp()
+    },
+  })
+  /** Brings the campaigns made here to where they stand now. The samples, which have no message of their own, stay as written. */
+  function catchUp(now: Date = new Date()): void {
+    for (const campaign of smsCampaigns.value) {
+      if (campaign.message === undefined) continue
+      const step = sendProgress(campaign, { date: campaign.scheduleDate, time: campaign.scheduleTime }, now)
+      if (step) Object.assign(campaign, step)
+    }
+  }
+  // An open page catches up by itself.
+  if (typeof window !== 'undefined') window.setInterval?.(() => catchUp(), 20_000)
 
   const transactionalEmails = ref<TransactionalEmail[]>([
     { id: 1, name: 'Order Confirmation', subject: 'Your order is confirmed 🎉', preheader: 'Thanks for shopping with us — here are your order details.', fromName: 'Maropost Store', fromEmail: 'hello@maropoststore.com', replyTo: 'support@maropoststore.com', language: 'English (US)', contentId: 4, showPreviewLink: true, brand: 'Maropost', tag: 'Transactional', address: '100 King St, Sydney NSW 2000', sends: 12840, updatedAt: '2026-07-08' },
@@ -88,11 +114,12 @@ export const useSmsStore = defineStore('sms', () => {
   // ── SMS campaigns ────────────────────────────────────────────────────────────
 
   function createSmsCampaign(input: Omit<SmsCampaign, 'id' | 'status' | 'sent' | 'delivered' | 'clicks'>, finalize = false): number {
-    const id = nextId(smsCampaigns.value)
+    const id = nextSmsCampaignId()
     smsCampaigns.value.unshift({
       ...input,
       id,
       status: finalize ? (input.scheduleType === 'now' ? 'Sending' : 'Scheduled') : 'Draft',
+      ...(finalize && input.scheduleType === 'now' ? { sentAt: new Date().toISOString() } : {}),
       sent: 0,
       delivered: 0,
       clicks: 0,
@@ -104,7 +131,9 @@ export const useSmsStore = defineStore('sms', () => {
     const campaign = smsCampaigns.value.find(c => c.id === id)
     if (!campaign) return
     Object.assign(campaign, input)
-    if (finalize) campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
+    if (!finalize) return
+    campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
+    if (input.scheduleType === 'now') campaign.sentAt = new Date().toISOString()
   }
 
   function getSmsCampaign(id: number): SmsCampaign | undefined {
@@ -117,10 +146,11 @@ export const useSmsStore = defineStore('sms', () => {
     const index = smsCampaigns.value.findIndex(c => c.id === id)
     smsCampaigns.value.splice(index + 1, 0, {
       ...original,
-      id: nextId(smsCampaigns.value),
+      id: nextSmsCampaignId(),
       name: `${original.name} (Copy)`,
       status: 'Draft',
       sentDate: null,
+      sentAt: undefined,
       sent: 0,
       delivered: 0,
       clicks: 0,
@@ -215,7 +245,7 @@ export const useSmsStore = defineStore('sms', () => {
 
   return {
     transactionalSms, smsCampaigns, transactionalEmails,
-    createSmsCampaign, updateSmsCampaign, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns,
+    createSmsCampaign, updateSmsCampaign, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns, catchUp,
     createTransactionalSms, updateTransactionalSms, getTransactionalSms, duplicateTransactionalSms, deleteTransactionalSms,
     createTransactionalEmail, updateTransactionalEmail, getTransactionalEmail, duplicateTransactionalEmail, deleteTransactionalEmails,
   }

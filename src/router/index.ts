@@ -4,11 +4,13 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
 import { currentRoutes } from '@/current/routes'
 import { setPageTitle, titleFromRouteName } from '@/composables/usePageTitle'
+import { usePlgStore } from '@/stores/usePlg'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { useDemoTourStore } from '@/stores/useDemoTour'
 import { metaAccess } from './access'
 import { tourFromQuery } from '@/tour/tour'
 import { markDashboardTipSeen } from '@/visitor/dashboardTip'
+import { readStored, writeStored } from '@/utils/browserStorage'
 import { scrollBehavior } from './scroll'
 
 declare module 'vue-router' {
@@ -66,6 +68,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/accounts/:accountId/analytics/orders', name: 'OrdersReport', component: () => import('@/views/Analytics/OrdersReport.vue') },
   { path: '/accounts/:accountId/analytics/dispatched_orders', name: 'DispatchedOrders', component: () => import('@/views/Analytics/DispatchedOrders.vue') },
   { path: '/accounts/:accountId/analytics/sales_summary', name: 'SalesSummary', component: () => import('@/views/Analytics/SalesSummary.vue') },
+  { path: '/accounts/:accountId/analytics/refunds', name: 'RefundsReport', component: () => import('@/views/Analytics/RefundsReport.vue') },
   { path: '/accounts/:accountId/analytics/profit', name: 'ProfitReport', component: () => import('@/views/Analytics/ProfitReport.vue') },
   { path: '/accounts/:accountId/erfm_report', name: 'ERFMReport', component: () => import('@/views/Analytics/ERFMReport.vue') },
   { path: '/accounts/:accountId/reports', name: 'CampaignReports', component: () => import('@/views/Analytics/CampaignReports.vue') },
@@ -123,8 +126,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/products', name: 'Products', component: () => import('@/views/Products/ProductsList.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/new', name: 'ProductNew', component: () => import('@/views/Products/ProductWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/products/kits/new', name: 'ProductKitNew', component: () => import('@/views/Products/KitWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'csv' }, meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/ftp', name: 'ProductImportFtp', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'ftp' }, meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/ftp', redirect: (to) => ({ name: 'ProductImportCsv', params: { accountId: to.params.accountId } }) },
   { path: '/commerce/:accountId/products/import', name: 'ProductImportLogs', component: () => import('@/views/Products/ProductImportLogs.vue'), meta: sharedCommerceGate },
   // Editing is a single page (UAT splits create/edit); the wizard stays reachable
   // for reworking options/variants on an existing product.
@@ -214,7 +217,6 @@ const routes: RouteRecordRaw[] = [
       { path: 'setup/data-preview', name: 'MerchandisingChannelDataPreview', component: () => import('@/views/Merchandising/MerchDataPreview.vue') },
       { path: 'setup', name: 'MerchandisingChannelSetup', component: () => import('@/views/Merchandising/MerchandisingChannelSetup.vue') },
       { path: 'setup/product-sync', name: 'MerchandisingChannelProductSync', component: () => import('@/views/Merchandising/MerchProductSync.vue') },
-      { path: 'setup/integrations', name: 'MerchandisingChannelIntegrations', component: () => import('@/views/Merchandising/MerchIntegrationsPage.vue') },
       { path: 'setup/fields', name: 'MerchandisingChannelFields', component: () => import('@/views/Merchandising/FieldTransformations.vue') },
       { path: 'setup/filters', name: 'MerchandisingChannelFilters', component: () => import('@/views/Merchandising/MerchFilters.vue') },
       { path: 'setup/colour-mapping', name: 'MerchandisingChannelColorMapping', component: () => import('@/views/Merchandising/MerchColorMapping.vue') },
@@ -237,10 +239,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'transactions', name: 'RetailTransactions',  component: () => import('@/views/Commerce/SalesOrders.vue') },
       { path: 'registers',    name: 'RetailRegisters',     component: () => import('@/views/Retail/Registers.vue') },
       { path: 'staff',        name: 'RetailStaff',         component: () => import('@/views/Retail/Staff.vue') },
-      { path: 'hardware',     name: 'RetailHardware',      component: () => import('@/views/Retail/Hardware.vue') },
+      { path: 'hardware',     redirect: (to) => ({ name: 'RetailRegisters', params: { accountId: to.params.accountId } }) },
       { path: 'payments',     name: 'RetailPayments',      component: () => import('@/views/Retail/Payments.vue') },
       { path: 'receipts',     name: 'RetailReceipts',      component: () => import('@/views/Retail/Receipts.vue') },
-      { path: 'settings',     name: 'RetailSettings',      component: () => import('@/views/Retail/RetailSettings.vue') },
+      { path: 'settings',     redirect: (to) => ({ name: 'RetailPayments', params: { accountId: to.params.accountId } }) },
     ],
   },
   // Receipt designer: a builder, so it sits outside the rail shell like the landing-page editor.
@@ -601,6 +603,8 @@ router.beforeEach((to) => {
   // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
   if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
+  // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
+  usePlgStore()
 
   // Keep the active account in sync with the account in the URL, so every
   // subscription gate (sidebar locks, chatbot capabilities, billing, settings)
@@ -638,8 +642,9 @@ router.afterEach((to, from) => {
 router.onError((error, to) => {
   if (!/dynamically imported module|Importing a module script failed/i.test(String((error as Error)?.message))) return
   const key = 'mp.reloadedFor'
-  if (sessionStorage.getItem(key) === to.fullPath) return
-  sessionStorage.setItem(key, to.fullPath)
+  if (readStored(key, 'sessionStorage') === to.fullPath) return
+  // Without a note of the address the reload could repeat for ever.
+  if (!writeStored(key, to.fullPath, 'sessionStorage')) return
   window.location.assign(to.fullPath)
 })
 

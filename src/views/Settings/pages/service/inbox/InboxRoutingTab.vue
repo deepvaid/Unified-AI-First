@@ -23,7 +23,7 @@ const toast = useToast()
 
 const ASSIGNMENT_OPTIONS: { value: AssignmentStrategy; title: string; description: string }[] = [
   { value: 'manual', title: 'Manual', description: 'New tickets stay unassigned until an agent picks them up or someone assigns them.' },
-  { value: 'round-robin', title: 'Round robin', description: 'New tickets are shared out in turn across the agents of this inbox.' },
+  { value: 'round-robin', title: 'Round robin', description: 'New tickets are shared out in turn across your agents.' },
 ]
 const UNIT_OPTIONS: { value: SlaUnit; title: string }[] = [
   { value: 'minutes', title: 'Minutes' },
@@ -76,7 +76,7 @@ function save() {
 
     <MpFormSection
       title="SLA"
-      :description="`How long a ticket can wait before it breaches, from when it was created. Agents are warned about an hour before, so the minimum is ${SLA_MIN_MINUTES} minutes.`"
+      :description="`How long a customer can wait for a first reply, from when the ticket was created. The ticket shows when it is due and warns in the last hour, so the minimum is ${SLA_MIN_MINUTES} minutes.`"
     />
     <MpFormGrid :cols="2">
       <v-switch v-model="draft.slaOn" label="Track an SLA for this inbox" inset class="mp-form-grid__full"></v-switch>
@@ -87,7 +87,7 @@ function save() {
           type="number"
           min="1"
           :error-messages="error"
-          :hint="error ? '' : `Breaches ${formatSla(minutes)} after a ticket is created.`"
+          :hint="error ? '' : `A first reply is due ${formatSla(minutes)} after a ticket is created.`"
           persistent-hint
         ></v-text-field>
         <v-select v-model="draft.slaUnit" :items="UNIT_OPTIONS" label="Unit"></v-select>

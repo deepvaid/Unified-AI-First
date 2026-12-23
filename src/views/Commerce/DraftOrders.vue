@@ -15,6 +15,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
+import { inControlCell } from '@/utils/rowClick'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -154,7 +156,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         title="All Draft Orders"
         :quick-filter="statusQuickFilter"
         :active-filters="activeFilterEntries"
-        :total-count="filteredDrafts.length"
+        :total-count="matchingCount(filteredDrafts, visibleHeaders, search)"
         @remove-filter="clearAllFilters"
         @clear-filters="clearAllFilters"
       />
@@ -174,7 +176,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         :items-per-page="15"
         fixed-header
         class="flex-grow-1 drafts-table"
-        @click:row="(_e: unknown, { item }: { item: DraftOrder }) => goEdit(item)"
+        @click:row="(e: Event, { item }: { item: DraftOrder }) => { if (!inControlCell(e)) goEdit(item) }"
       >
         <!-- Labelled select boxes (WCAG W-04). aria-checked is dropped: Vuetify's "mixed" is invalid on a native checkbox. -->
         <template #header.data-table-select="{ allSelected, selectAll, someSelected }">

@@ -1,16 +1,22 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import type { Product, PriceListEntry } from './useCommerce'
+import type { Order, OrderLineItem, Product, PriceListEntry } from './useCommerce'
 import { browserStorage, keepInBrowser } from './demoKeep'
 import { totalStock } from '@/storefront/catalog'
 import { slotAt } from '@/storefront/demoStorage'
+import { lineImage } from '@/storefront/shopperOrders'
 import { locations } from '@/commerce/stockLocations'
+import { demoBarcode } from '@/commerce/barcode'
 import { canPost, overlappingCounts, snapshot, stockStatus, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
+import { isWebOrderStock, kitUnits, madeFromParts, orderItems, pickUnits, stockedVariant } from '@/commerce/webOrderStock'
+import type { TakenUnits, WebOrderStock } from '@/commerce/webOrderStock'
 
 interface Ledger {
   balances: Record<string, Balances>
   counts: Stocktake[]
   history: Movement[]
+  /** Absent until a web order takes stock. */
+  webOrders?: WebOrderStock
 }
 function validLedger(value: unknown): value is Ledger {
   const data = value as Ledger
@@ -18,6 +24,7 @@ function validLedger(value: unknown): value is Ledger {
     && Array.isArray(data.counts) && data.counts.every(c => Array.isArray(c?.lines) && typeof c.note === 'string'
       && c.lines.every(l => validUnits(l?.expected) && (l.counted === null || validUnits(l.counted))))
     && Array.isArray(data.history)
+    && (data.webOrders === undefined || isWebOrderStock(data.webOrders))
 }
 const warehouses = locations.filter(l => l.kind === 'warehouse')
 const stores = locations.filter(l => l.kind === 'store')
@@ -67,9 +74,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory) })
+      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), imageUrl })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -78,14 +85,15 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           if (!v.manageInventory) continue
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split)
+          const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
         }
       } else {
         const i = Math.abs(p.id - 1000)
         const primary = warehouses[i % warehouses.length]!.id
         const saved = ledger.value.balances[key(p)]
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, (i * 37) % 500)
+        add(key(p), p.name, p.sku, p.category, primary, split, (i * 37) % 500, p.imageUrls?.[0])
       }
     }
     for (const entry of prices.value) {
@@ -96,6 +104,8 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     return rows
   })
   const inventoryById = computed(() => new Map(inventory.value.map(row => [row.id, row])))
+  // A count saved before products had barcodes can be scanned too.
+  for (const line of ledger.value.counts.flatMap(c => c.lines)) line.barcode ??= inventoryById.value.get(line.id)?.barcode
   function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string) {
     for (const [location, after] of Object.entries(balances)) {
       const before = row.stockByLocation[location] ?? 0
@@ -113,6 +123,15 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       if (p) p.inventory = totalUnits(balances)
     }
     if (p) p.status = stockStatus(p.inventory)
+    // A kit made from this product: as many as its parts still make.
+    for (const kit of products.value) {
+      if (!p || !madeFromParts(kit) || !kit.components!.some(part => part.productId === p.id)) continue
+      const units = kitUnits(kit, products.value)
+      if (!Number.isFinite(units)) continue
+      delete ledger.value.balances[key(kit)]
+      kit.inventory = units
+      kit.status = stockStatus(units)
+    }
   }
   function adjustStock(id: string, qty: number, location: string, actor: string, reason: string, reference?: string) {
     const row = inventoryById.value.get(id)
@@ -149,11 +168,56 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     take.reviewer = actor
     return true
   }
+  // ── Web orders ───────────────────────────────────────────────────
+  // An order takes its units as it is placed, once: it is rebuilt from its checkout on every start,
+  // and that takes nothing. What it took is remembered here until the order is cancelled, or its
+  // store's products are replaced (a restore, another theme).
+
+  function rowOf(item: { productId: number; variantId?: number }) {
+    const p = products.value.find(product => product.id === item.productId)
+    if (!p) return undefined
+    const variant = stockedVariant(p, item)
+    return inventoryById.value.get(variant ? key(p) + ':' + variant.id : key(p))
+  }
+  /** Where what a line buys is kept, by name: its usual location while there is any there. */
+  function stockedIn(line: OrderLineItem) {
+    const row = orderItems([line], products.value).map(rowOf)[0]
+    const at = row && Object.keys(pickUnits(row.stockByLocation, row.locationId, 1))[0]
+    return at && locationName(at)
+  }
+  /** Units past what is there (a backorder) are not taken, so a cancellation never puts them back. */
+  function takeWebOrder(orderKey: string, order: Pick<Order, 'orderNumber' | 'salesChannel' | 'channelId' | 'lineItems' | 'fulfilledFromLocation'>) {
+    const taken: TakenUnits[] = []
+    for (const item of orderItems(order.lineItems, products.value)) {
+      const row = rowOf(item)
+      if (!row) continue
+      for (const [location, units] of Object.entries(pickUnits(row.stockByLocation, locationKey(order.fulfilledFromLocation), item.units))) {
+        adjustStock(row.id, row.stockByLocation[location]! - units, location, order.salesChannel, 'Web order', order.orderNumber)
+        taken.push({ ...item, units, location })
+      }
+    }
+    if (taken.length) ledger.value.webOrders = { ...ledger.value.webOrders, [orderKey]: { channelId: order.channelId, taken } }
+  }
+  /** The order was cancelled before it shipped: what it took goes back where it was. */
+  function putBackWebOrder(orderKey: string, orderNumber: string, actor: string) {
+    for (const item of ledger.value.webOrders?.[orderKey]?.taken ?? []) {
+      const row = rowOf(item)
+      if (row) adjustStock(row.id, (row.stockByLocation[item.location] ?? 0) + item.units, item.location, actor, 'Web order cancelled', orderNumber)
+    }
+    forgetWebOrders(kept => kept === orderKey)
+  }
+  function forgetWebOrders(gone: (orderKey: string, channelId: string | null) => boolean) {
+    const kept = Object.entries(ledger.value.webOrders ?? {})
+    const left = kept.filter(([orderKey, order]) => !gone(orderKey, order.channelId))
+    if (left.length < kept.length) ledger.value.webOrders = Object.fromEntries(left)
+  }
   function productStock(product: Product) {
     const row = inventoryById.value.get(key(product))
     if (!row) return { 'Main Warehouse': product.inventory }
     return Object.fromEntries(Object.entries(row.stockByLocation).map(([id, qty]) => [locationName(id), qty]))
   }
-  return { productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, postStocktake,
+  // For the orders (useCommerce); the rest is what the store offers its pages.
+  const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
+  return { webOrders, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, postStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }
