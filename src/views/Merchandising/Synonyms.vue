@@ -4,6 +4,7 @@ import { byDisplayDate } from '@/utils/displayDate'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import MpDialog from '@/components/MpDialog.vue'
 import MpDrawerWrapper from '@/components/MpDrawerWrapper.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFloatingBulkBar from '@/components/MpFloatingBulkBar.vue'
@@ -12,6 +13,9 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { synonymsFromRows } from '@/merchandising/synonymFile'
+import { downloadCsv } from '@/utils/exportCsv'
+import { parseCsv } from '@/utils/parseCsv'
 import {
   useMerchandisingStore,
   SYNONYM_TYPE_LABELS,
@@ -199,6 +203,36 @@ function submitEdit() {
   toast.info(editTarget.value ? 'Synonym updated' : 'Synonym added')
 }
 
+/* ── Upload a file ─────────────────────────────────────────────── */
+const uploadOpen = ref(false)
+const uploadName = ref('')
+const uploadFound = ref<ReturnType<typeof synonymsFromRows>>([])
+const uploadInput = ref<HTMLInputElement | null>(null)
+
+function openUpload() {
+  uploadName.value = ''
+  uploadFound.value = []
+  uploadOpen.value = true
+}
+async function onUploadPick(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  uploadFound.value = synonymsFromRows(parseCsv(await file.text()))
+  uploadName.value = file.name
+  input.value = ''
+}
+function downloadSample() {
+  downloadCsv('synonyms-sample', [{ queries: 'sofa; couch; settee', leadsTo: '' }, { queries: 'lid', leadsTo: 'helmet' }], [
+    { title: 'Queries', value: 'queries' }, { title: 'Leads to', value: 'leadsTo' },
+  ])
+}
+function submitUpload() {
+  for (const found of [...uploadFound.value].reverse()) store.createSynonym(found)
+  toast.info(`${uploadFound.value.length} synonym(s) added`)
+  uploadOpen.value = false
+}
+
 /* ── Delete confirm ────────────────────────────────────────────── */
 const confirmDeleteOpen = ref(false)
 const pendingDelete = ref<Synonym | null>(null)
@@ -224,7 +258,7 @@ function doDelete() {
       :subtitle="`Boost recall by mapping equivalent search terms for ${store.activeStore.domain}`"
     >
       <template #actions>
-        <v-btn v-if="!store.ownData" variant="outlined" class="text-none" prepend-icon="upload" @click="toast.info('Uploading synonyms is not available yet.')">
+        <v-btn v-if="!store.ownData" variant="outlined" class="text-none" prepend-icon="upload" @click="openUpload">
           Upload
         </v-btn>
         <v-btn
@@ -501,6 +535,22 @@ function doDelete() {
       danger
       @confirm="bulkDelete"
     />
+
+    <MpDialog v-model="uploadOpen" title="Upload synonyms" subtitle="A CSV file with the columns Queries and Leads to" size="sm">
+      <p class="text-body-2 text-medium-emphasis mb-0">
+        One synonym to a row, with a semicolon between words. Leave Leads to empty when the words all mean the same.
+      </p>
+      <div class="d-flex align-center flex-wrap ga-3">
+        <input ref="uploadInput" type="file" accept=".csv" class="d-none" @change="onUploadPick">
+        <v-btn variant="outlined" class="text-none" prepend-icon="upload" @click="uploadInput?.click()">Choose file</v-btn>
+        <span class="text-body-2" role="status">{{ uploadName ? `${uploadName}: ${uploadFound.length} synonym(s) found` : 'No file chosen' }}</span>
+      </div>
+      <v-btn variant="text" size="small" class="text-none align-self-start" prepend-icon="download" @click="downloadSample">Download sample file</v-btn>
+      <template #footer>
+        <v-btn variant="text" class="text-none" @click="uploadOpen = false">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" class="text-none" :disabled="!uploadFound.length" @click="submitUpload">Add synonyms</v-btn>
+      </template>
+    </MpDialog>
 
     <MpConfirmDialog
       v-model="confirmDeleteOpen"

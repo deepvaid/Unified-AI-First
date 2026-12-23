@@ -415,7 +415,7 @@ function duplicateCurrentDashboard() {
 }
 
 function refreshDashboard() {
-  showDashboardNotice('Dashboard data refreshed for this prototype session.')
+  showDashboardNotice('Dashboard data refreshed.')
 }
 
 function resetCurrentDashboard() {

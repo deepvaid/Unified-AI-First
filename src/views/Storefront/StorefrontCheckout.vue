@@ -917,8 +917,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
         </span>
       </p>
       <p v-if="adminLinks" class="sf-co__demo">
-        <strong>{{ storefront.demo.value ? 'What the merchant sees:' : 'Prototype' }}</strong>
-        {{ storefront.demo.value ? '' : '— what the merchant sees:' }}
+        <strong>What the merchant sees:</strong>
         <a :href="adminLinks.order" target="_blank" rel="noopener">the order in Commerce</a>
         <!-- A store shown to prospects links to Maropay only for a payment Maropay took. -->
         <template v-if="!storefront.demo.value || payment?.provider === 'maropay'">
@@ -1180,7 +1179,7 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
             <div v-else class="sf-co__none">
               <p><strong>{{ storeName }} isn’t taking online payments yet.</strong></p>
               <p class="sf-muted sf-co__none-note">
-                <template v-if="!storefront.demo.value">Prototype: connect</template><template v-else>Connect</template> a provider or activate Maropay on the store’s
+                Connect a provider or activate Maropay on the store’s
                 <a :href="storePaymentsHref" target="_blank" rel="noopener">Payments page</a> and this checkout follows.
               </p>
             </div>

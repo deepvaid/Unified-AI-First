@@ -13,7 +13,6 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
 import MpFormField from '@/components/MpFormField.vue'
 import MpAlert from '@/components/MpAlert.vue'
-import MpDialog from '@/components/MpDialog.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
@@ -150,14 +149,6 @@ function saveFeed() {
   }
   drawer.value = false
 }
-
-// ── URL preview (the single-feed 👁 in UAT) ───────────────────────────────
-const previewOpen = ref(false)
-const previewUrl = ref('')
-function openPreview(target: string) {
-  previewUrl.value = target
-  previewOpen.value = true
-}
 </script>
 
 <template>
@@ -255,21 +246,13 @@ function openPreview(target: string) {
         <v-select v-model="updateHour" :items="HOURS" label="Hour of the Day" />
 
         <template v-if="feedType === 'Single'">
-          <div class="mp-form-grid__full mp-form-grid__trailing">
-            <v-text-field
-              v-model="url"
-              label="URL *"
-              placeholder="https://example.com/feed.xml"
-              :rules="[v => !!v || 'URL is required']"
-            />
-            <v-btn
-              icon="eye"
-              variant="text"
-              aria-label="Preview feed"
-              :disabled="!url.trim()"
-              @click="openPreview(url)"
-            />
-          </div>
+          <v-text-field
+            v-model="url"
+            label="URL *"
+            placeholder="https://example.com/feed.xml"
+            :rules="[v => !!v || 'URL is required']"
+            class="mp-form-grid__full"
+          />
         </template>
 
         <template v-else>
@@ -337,14 +320,6 @@ function openPreview(target: string) {
       @confirm="discard"
     />
 
-    <!-- Feed URL preview (mock — production fetches the live feed) -->
-    <MpDialog v-model="previewOpen" title="Feed Preview" size="sm">
-      <p class="text-body-2">
-        Production fetches and renders the live feed. This sandbox previews the endpoint only:
-      </p>
-      <code class="feed-preview-url">{{ previewUrl }}</code>
-    </MpDialog>
-
     <MpManageFoldersDrawer
       v-model="manageFoldersOpen"
       scope="content_feeds"
@@ -352,13 +327,3 @@ function openPreview(target: string) {
     />
   </div>
 </template>
-
-<style scoped>
-.feed-preview-url {
-  display: block;
-  padding: var(--mp-space-10) var(--mp-space-12);
-  border-radius: var(--mp-radius-8);
-  background: var(--surface-secondary);
-  word-break: break-all;
-}
-</style>

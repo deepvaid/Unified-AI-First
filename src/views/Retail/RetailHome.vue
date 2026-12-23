@@ -4,14 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRetailStore } from '@/stores/useRetail'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { formatAgo } from '@/composables/useRelativeTime'
-import { useToast } from '@/composables/useToast'
 import MpKpiCard from '@/components/MpKpiCard.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
 const store = useRetailStore()
-const toast = useToast()
 const accountId = computed(() => route.params.accountId as string)
 
 const retailBase = computed(() => `/commerce/${accountId.value}/retail`)
@@ -119,10 +117,6 @@ const todoProgress = computed(() => {
   return { done, total: todos.value.length, pct: Math.round((done / todos.value.length) * 100) }
 })
 
-function onTodoClick(todo: TodoItem) {
-  if (todo.path) go(todo.path)
-  else toast.info('Not available yet.')
-}
 
 /* ── Recent activity ────────────────────────────────────────── */
 
@@ -258,7 +252,7 @@ function statusIcon(status: string): string {
               :key="todo.id"
               rounded="lg"
               lines="two"
-              @click="onTodoClick(todo)"
+              @click="go(todo.path)"
             >
               <template #prepend>
                 <v-icon

@@ -125,8 +125,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/commerce/:accountId/products', name: 'Products', component: () => import('@/views/Products/ProductsList.vue'), meta: sharedCommerceGate },
   { path: '/commerce/:accountId/products/new', name: 'ProductNew', component: () => import('@/views/Products/ProductWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
   { path: '/commerce/:accountId/products/kits/new', name: 'ProductKitNew', component: () => import('@/views/Products/KitWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'csv' }, meta: { ...sharedCommerceGate, builderShell: true } },
-  { path: '/commerce/:accountId/products/import/new/ftp', name: 'ProductImportFtp', component: () => import('@/views/Products/ProductImportWizard.vue'), props: { source: 'ftp' }, meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/csv', name: 'ProductImportCsv', component: () => import('@/views/Products/ProductImportWizard.vue'), meta: { ...sharedCommerceGate, builderShell: true } },
+  { path: '/commerce/:accountId/products/import/new/ftp', redirect: (to) => ({ name: 'ProductImportCsv', params: { accountId: to.params.accountId } }) },
   { path: '/commerce/:accountId/products/import', name: 'ProductImportLogs', component: () => import('@/views/Products/ProductImportLogs.vue'), meta: sharedCommerceGate },
   // Editing is a single page (UAT splits create/edit); the wizard stays reachable
   // for reworking options/variants on an existing product.
@@ -239,10 +239,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'transactions', name: 'RetailTransactions',  component: () => import('@/views/Commerce/SalesOrders.vue') },
       { path: 'registers',    name: 'RetailRegisters',     component: () => import('@/views/Retail/Registers.vue') },
       { path: 'staff',        name: 'RetailStaff',         component: () => import('@/views/Retail/Staff.vue') },
-      { path: 'hardware',     name: 'RetailHardware',      component: () => import('@/views/Retail/Hardware.vue') },
+      { path: 'hardware',     redirect: (to) => ({ name: 'RetailRegisters', params: { accountId: to.params.accountId } }) },
       { path: 'payments',     name: 'RetailPayments',      component: () => import('@/views/Retail/Payments.vue') },
       { path: 'receipts',     name: 'RetailReceipts',      component: () => import('@/views/Retail/Receipts.vue') },
-      { path: 'settings',     name: 'RetailSettings',      component: () => import('@/views/Retail/RetailSettings.vue') },
+      { path: 'settings',     redirect: (to) => ({ name: 'RetailPayments', params: { accountId: to.params.accountId } }) },
     ],
   },
   // Receipt designer: a builder, so it sits outside the rail shell like the landing-page editor.

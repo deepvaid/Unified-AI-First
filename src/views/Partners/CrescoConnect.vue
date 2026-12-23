@@ -379,7 +379,7 @@ function cancel() {
         </template>
       </main>
 
-      <footer class="cresco__footer">© {{ CONNECTOR.by }} · Simulated in the Maropost prototype</footer>
+      <footer class="cresco__footer">© {{ CONNECTOR.by }} · A sample of its screens</footer>
     </div>
   </v-theme-provider>
 </template>

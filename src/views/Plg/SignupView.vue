@@ -624,7 +624,7 @@ function enterMaropost() {
             </v-btn>
           </div>
 
-          <p class="plg-signup__consent">Demo shortcut — in production this arrives by email.</p>
+          <p class="plg-signup__consent">Demo shortcut: this link would arrive by email.</p>
         </div>
 
         <!-- Stage — Provisioning -->

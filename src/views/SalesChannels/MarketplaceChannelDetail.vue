@@ -222,10 +222,6 @@ function syncNow() {
   toast.success(`Stock, prices and listings went out to ${marketplace.value.label}; new orders came in.`, { title: 'Synced' })
 }
 
-function manageInCresco() {
-  toast.info(`In production this opens ${CONNECTOR.name}, where ${marketplace.value.label}'s mapping and account live.`, { title: CONNECTOR.name })
-}
-
 const canDisconnect = computed(() => salesChannels.isConnectedHere(props.channel.id))
 const confirmDisconnect = ref(false)
 function disconnect() {
@@ -248,9 +244,6 @@ function disconnect() {
         <MpStatusChip :status="CONNECTION_STATE_LABELS[state]" type="connection" show-icon />
       </template>
       <template #actions>
-        <v-btn variant="outlined" class="text-none" prepend-icon="external-link" @click="manageInCresco">
-          Manage in {{ CONNECTOR.name }}
-        </v-btn>
         <v-btn color="primary" variant="flat" class="text-none" prepend-icon="refresh-cw" :disabled="state === 'syncing'" @click="syncNow">
           Sync now
         </v-btn>

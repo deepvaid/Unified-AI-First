@@ -187,7 +187,7 @@ const metricCatalog: Record<DashboardDataSource, DashboardMetricDescriptor[]> = 
       id: 'commerce_revenue_by_channel',
       dataSource: 'commerce',
       label: 'Revenue by Channel',
-      description: 'Compare revenue across mock sales channels.',
+      description: 'Compare revenue across sales channels.',
       defaultTitle: 'Revenue by Channel',
       defaultWidgetType: 'bar',
       supportedWidgetTypes: ['bar'],

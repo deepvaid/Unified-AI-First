@@ -212,19 +212,16 @@ function money(item: Product): string {
 // ── Navigation ──────────────────────────────────────────────────────
 function openNewProduct() { router.push({ name: 'ProductNew', params: { accountId: accountId.value } }) }
 function openNewKit() { router.push({ name: 'ProductKitNew', params: { accountId: accountId.value } }) }
-function openImport(source: 'csv' | 'ftp') {
-  router.push({ name: source === 'csv' ? 'ProductImportCsv' : 'ProductImportFtp', params: { accountId: accountId.value } })
-}
+function openImport() { router.push({ name: 'ProductImportCsv', params: { accountId: accountId.value } }) }
 function openImportLogs() { router.push({ name: 'ProductImportLogs', params: { accountId: accountId.value } }) }
 
 const importActions: SplitButtonItem[] = [
-  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 150 MB' },
-  { key: 'ftp', icon: 'server', title: 'Import over FTP', subtitle: 'Needs an SFTP connection' },
+  { key: 'csv', icon: 'file-text', title: 'Upload file', subtitle: 'CSV up to 5 MB' },
   { key: 'logs', icon: 'history', title: 'Import logs', divider: true },
 ]
 function onImportAction(key: string) {
   if (key === 'logs') openImportLogs()
-  else openImport(key as 'csv' | 'ftp')
+  else openImport()
 }
 const newProductActions: SplitButtonItem[] = [
   { key: 'product', icon: 'package', title: 'New product' },
@@ -370,7 +367,6 @@ const flashMessages: Record<string, string> = {
   'product-updated': 'Product updated',
   'kit-draft': 'Kit saved as draft',
   'kit-published': 'Kit published',
-  'import-complete': 'Import complete',
 }
 
 // A product of a store with its own catalogue links to its page on that storefront.

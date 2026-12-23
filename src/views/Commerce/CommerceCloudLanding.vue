@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
+
+const salesOpen = ref(false)
 
 const heroMetrics = [
   { label: 'Storefronts', value: '12', icon: 'store' },
@@ -66,6 +69,7 @@ const barPath = computed(() => heroBars
             size="large"
             variant="flat"
             rounded="lg"
+            @click="salesOpen = true"
           >
             Talk to Sales
           </v-btn>
@@ -178,6 +182,8 @@ const barPath = computed(() => heroBars
         </v-card>
       </div>
     </section>
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
   </div>
 </template>
 

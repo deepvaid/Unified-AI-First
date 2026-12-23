@@ -130,10 +130,10 @@ function registerStatusLabel({ status, deactivated }: Register) {
             color="primary"
             variant="flat"
             class="text-none"
-            prepend-icon="settings"
-            :to="{ name: 'RetailSettings', params: { accountId } }"
+            prepend-icon="credit-card"
+            :to="{ name: 'RetailPayments', params: { accountId } }"
           >
-            POS settings
+            POS payments
           </v-btn>
         </template>
       </MpPageHeader>

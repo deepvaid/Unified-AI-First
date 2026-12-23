@@ -156,6 +156,14 @@ function runImport() {
   toast.success('Import started — contacts will appear once processing completes')
 }
 
+/** The columns the mapping step knows, with one contact filled in. */
+function downloadExample() {
+  downloadCsv('contacts-example', [{ email: 'mia.carter@example.com', first_name: 'Mia', last_name: 'Carter', phone: '+1 555 010 0142', tags: 'VIP' }], [
+    { title: 'email', value: 'email' }, { title: 'first_name', value: 'first_name' }, { title: 'last_name', value: 'last_name' },
+    { title: 'phone', value: 'phone' }, { title: 'tags', value: 'tags' },
+  ])
+}
+
 // Export the current filtered set to CSV (header action)
 function exportContacts() {
   downloadCsv('contacts', filteredContacts.value, contactCsvColumns)
@@ -636,7 +644,7 @@ function handleContactRowClick(event: MouseEvent, payload: { item: unknown }) {
               <span v-if="importFileName" class="text-body-2">{{ importFileName }}</span>
               <span v-else class="text-body-2 text-medium-emphasis">No file chosen</span>
               <v-spacer />
-              <v-btn variant="text" class="text-none" prepend-icon="download" href="#" @click.prevent="toast.info('The example file is not available yet.')">
+              <v-btn variant="text" class="text-none" prepend-icon="download" @click="downloadExample">
                 Example file
               </v-btn>
             </div>

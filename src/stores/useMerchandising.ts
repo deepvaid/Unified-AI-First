@@ -1230,7 +1230,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   }
 
   function createSynonym(payload: { type: SynonymType; queries: string[]; leadsTo: string[] }): Synonym {
-    const row: Synonym = { id: `s${Date.now()}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
+    const row: Synonym = { id: `s${Date.now()}-${allSynonyms.value.length}`, channelId: seedChannelId(), status: 'active', type: payload.type, queries: [...payload.queries], leadsTo: [...payload.leadsTo], updatedAt: todayLabel() }
     allSynonyms.value.unshift(row)
     return row
   }
