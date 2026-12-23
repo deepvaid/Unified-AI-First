@@ -5,6 +5,7 @@ import { GridItem, GridLayout } from 'grid-layout-plus'
 import { useDisplay } from 'vuetify'
 import { useChartTheme } from '@/plugins/chartPalette'
 import MpEmptyState from '@/components/MpEmptyState.vue'
+import { mp_layout_appbarHeight } from '@/design-tokens/generated/tokens'
 import { compactLeft, dropCard, moveCard, readingOrder, settle, type Placed } from '@/stores/dashboards/arrange'
 import type { DashboardFilterState, DashboardWidget } from '@/stores/dashboards/types'
 import { getDefaultPreset, type WidgetSize } from './widgetSizePresets'
@@ -181,9 +182,21 @@ function handleLayoutUpdate(nextLayout: Array<{ i: string; x: number; y: number;
   emit('updateLayout', next)
 }
 
-/** The keyboard goes back to a card's menu: moving it or taking its neighbour away drops the focus. */
-function focusCard(id: string | undefined) {
-  nextTick(() => root.value?.querySelector<HTMLElement>(`[data-widget-id="${id}"] .mp-row-actions__trigger`)?.focus())
+/**
+ * The keyboard goes back to a card's menu: moving it or taking its neighbour away drops the focus. The
+ * grid slides a card to its place, and one put back comes from the top of the page, so the page scrolls
+ * only once the card is there, and only when its menu is out of sight.
+ */
+async function focusCard(id: string | undefined) {
+  await nextTick()
+  const card = root.value?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)
+  if (!card) return
+  const menu = card.querySelector<HTMLElement>('.mp-row-actions__trigger')
+  menu?.focus({ preventScroll: true })
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await Promise.allSettled(card.parentElement!.getAnimations().map((slide) => slide.finished))
+  const { top, bottom } = (menu ?? card).getBoundingClientRect()
+  if (top < parseFloat(mp_layout_appbarHeight) || bottom > window.innerHeight) card.scrollIntoView({ block: 'center' })
 }
 defineExpose({ focusCard })
 
