@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useAccountsStore, type Account } from './useAccounts'
+import { cloudsHeld, endCancelled, renewals, termsAfterPurchase, type PlanTerm } from '@/plg/plan'
 
 /**
  * PLG (Product-Led Growth) subscription state — trial lifecycle, per-cloud
@@ -33,6 +34,22 @@ export interface PlgUsage {
   posChannels: UsageMeter
 }
 
+/** One charge, as Billing lists it. */
+export interface PlgPayment {
+  /** ISO date. */
+  date: string
+  description: string
+  /** USD, like every price here; `currency` is only how it was shown. */
+  amount: number
+  currency?: string
+}
+
+/** What a receipt says about the card. The number itself is never kept. */
+export interface PlgCard {
+  last4: string
+  expiry: string
+}
+
 export interface PlgAccountState {
   mode: 'trial' | 'paid'
   status: PlgStatus
@@ -43,7 +60,17 @@ export interface PlgAccountState {
   trialEndsAt: string
   /** Per-cloud paid tier; empty while trialing. */
   tiers: Partial<Record<PlgCloud, PlanTier>>
+  /** How each cloud is billed (`termOf` in src/plg/plan.ts); without one, a cloud follows the account's cycle and dates. */
+  terms?: Partial<Record<PlgCloud, PlanTerm>>
   addOns: AddOnKey[]
+  /** The add-ons paid for a year at a time; the others are monthly. */
+  annualAddOns?: AddOnKey[]
+  /** Newest first. */
+  payments?: PlgPayment[]
+  card?: PlgCard
+  billingEmail?: string
+  /** The currency the last plan was bought in; USD without one. */
+  currency?: string
   usage: PlgUsage
   cancelAt?: string
   renewsAt?: string
@@ -104,6 +131,10 @@ export const ANNUAL_DISCOUNT = 0.2
 
 export function planPrice(def: PlanDef, cycle: BillingCycle): number {
   return cycle === 'annual' ? Math.round(def.monthly * 12 * (1 - ANNUAL_DISCOUNT)) : def.monthly
+}
+
+export function addOnPrice(monthly: number, cycle: BillingCycle): number {
+  return cycle === 'annual' ? Math.round(monthly * 12 * (1 - ANNUAL_DISCOUNT)) : monthly
 }
 
 const TIER_ORDER: PlanTier[] = ['build', 'essential', 'professional', 'enterprise']
@@ -508,14 +539,15 @@ function bestOf(...tiers: (PlanTier | undefined)[]): PlanTier | undefined {
   return tiers.filter((t): t is PlanTier => !!t).sort((a, b) => tierRank(b) - tierRank(a))[0]
 }
 
-function paidUsage(tiers: Partial<Record<PlgCloud, PlanTier>>): PlgUsage {
+/** The limits of the tiers held. `was` is what the account has used so far; a demo account has the sample figures. */
+function paidUsage(tiers: Partial<Record<PlgCloud, PlanTier>>, was?: PlgUsage): PlgUsage {
   const m = tiers.marketing
   const s = tiers.service
   const c = tiers.commerce
   const r = tiers.retail
   const catalog = bestOf(c, r)
   const best = ([...Object.values(tiers)] as PlanTier[]).sort((a, b) => tierRank(b) - tierRank(a))[0]
-  return {
+  const usage: PlgUsage = {
     aiTokens: { used: 182_000, limit: best ? TIER_AI_TOKENS[best] : 0 },
     sms: { used: 4_820, limit: m && m !== 'build' ? 25_000 : 0 },
     chatbots: { used: 1, limit: s ? TIER_CHATBOTS[s] : 0 },
@@ -525,6 +557,22 @@ function paidUsage(tiers: Partial<Record<PlgCloud, PlanTier>>): PlgUsage {
     registers: { used: 3, limit: r ? TIER_REGISTERS[r] : 0 },
     posChannels: { used: 1, limit: r ? TIER_POS_CHANNELS[r] : 0 },
   }
+  if (was) for (const key of Object.keys(usage) as (keyof PlgUsage)[]) usage[key].used = was[key].used
+  return usage
+}
+
+const SAMPLE_CARD: PlgCard = { last4: '4242', expiry: '12/28' }
+
+/** A demo account's last three monthly invoices: the price of its plans, none older than the plans. */
+function samplePayments(state: Pick<PlgAccountState, 'tiers' | 'addOns' | 'startedAt' | 'renewsAt'>): PlgPayment[] {
+  const plans = PLAN_CATALOG.flatMap(c => c.plans.filter(p => p.tier === state.tiers[c.cloud]))
+  const addOns = ADD_ON_CATALOG.filter(a => state.addOns.includes(a.key))
+  const amount = [...plans, ...addOns].reduce((sum, item) => sum + (item.monthly ?? 0), 0)
+  return [1, 2, 3].map((months) => {
+    const date = new Date(state.renewsAt ?? Date.now())
+    date.setMonth(date.getMonth() - months)
+    return { date: date.toISOString(), description: `Monthly invoice, ${date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`, amount }
+  }).filter(payment => payment.date >= state.startedAt)
 }
 
 /** States persisted before Retail Cloud existed lack its meters — fill them in. */
@@ -549,9 +597,12 @@ function readStoredStates(): Record<string, PlgAccountState> {
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
-    const stored = parsed as Record<string, PlgAccountState>
-    for (const state of Object.values(stored)) {
+    const stored: Record<string, PlgAccountState> = {}
+    for (const [id, state] of Object.entries(parsed as Record<string, PlgAccountState | null>)) {
+      if (!state || !state.tiers || !Array.isArray(state.addOns)) continue
       state.usage = normalizeUsage(state.usage)
+      endCancelled(state)
+      stored[id] = state
     }
     return stored
   } catch {
@@ -566,7 +617,7 @@ function defaultPaidState(account: Account): PlgAccountState {
   if (account.subscriptions.includes('commerce')) tiers.commerce = 'professional'
   if (account.subscriptions.includes('retail')) tiers.retail = 'professional'
   if (account.subscriptions.includes('service')) tiers.service = 'professional'
-  return {
+  const state: PlgAccountState = {
     mode: 'paid',
     status: 'active',
     cycle: 'monthly',
@@ -574,9 +625,11 @@ function defaultPaidState(account: Account): PlgAccountState {
     trialEndsAt: isoIn(-166),
     tiers,
     addOns: ['dedicated_ip'],
+    card: SAMPLE_CARD,
     usage: paidUsage(tiers),
     renewsAt: isoIn(21),
   }
+  return { ...state, payments: samplePayments(state) }
 }
 
 // ---------------------------------------------------------------------------
@@ -588,6 +641,20 @@ export const usePlgStore = defineStore('plg', () => {
 
   /** Only demo-created or demo-overridden accounts live here. */
   const states = ref<Record<string, PlgAccountState>>(readStoredStates())
+  // A demo account's plan saved before plans carried their payments gets its sample ones.
+  for (const account of accounts.accounts) {
+    const saved = states.value[account.id]
+    if (saved && !account.owner && saved.mode === 'paid' && !saved.payments) {
+      saved.payments = samplePayments(saved)
+      saved.card = SAMPLE_CARD
+    }
+  }
+
+  // The plan decides which clouds the account has, for the route gate and everything else that asks.
+  accounts.followPlans((account) => {
+    const state = states.value[account.id]
+    return state ? cloudsHeld(state, !!account.owner) : null
+  })
 
   function stateFor(accountId: string): PlgAccountState {
     const stored = states.value[accountId]
@@ -716,35 +783,56 @@ export const usePlgStore = defineStore('plg', () => {
     selections: Partial<Record<PlgCloud, PlanTier>>
     cycle: BillingCycle
     addOns?: AddOnKey[]
+    payment?: Omit<PlgPayment, 'date'> & { card?: PlgCard; billingEmail?: string }
   }) {
     const s = ensureActiveState()
+    const bought = Object.keys(options.selections) as PlgCloud[]
+    s.terms = termsAfterPurchase(s, bought, options.cycle)
+    if (s.mode === 'trial') s.startedAt = isoIn(0)
     s.mode = 'paid'
     s.status = 'active'
     s.cycle = options.cycle
     s.tiers = { ...s.tiers, ...options.selections }
-    s.addOns = [...new Set([...s.addOns, ...(options.addOns ?? [])])]
-    s.usage = paidUsage(s.tiers)
-    s.startedAt = isoIn(0)
-    s.renewsAt = isoIn(options.cycle === 'annual' ? 365 : 30)
+    const newAddOns = (options.addOns ?? []).filter(key => !s.addOns.includes(key))
+    s.addOns = [...s.addOns, ...newAddOns]
+    if (options.cycle === 'annual') s.annualAddOns = [...(s.annualAddOns ?? []), ...newAddOns]
+    s.usage = paidUsage(s.tiers, s.usage)
+    s.renewsAt = renewals(s)[0]
     s.cancelAt = undefined
     s.gracePaymentFailedAt = undefined
+    if (options.payment) {
+      const { card, billingEmail, ...payment } = options.payment
+      s.currency = payment.currency
+      s.card = card ?? s.card
+      s.billingEmail = billingEmail ?? s.billingEmail
+      recordPayment(s, payment)
+    }
+  }
+
+  function recordPayment(s: PlgAccountState, payment: Omit<PlgPayment, 'date'>) {
+    s.payments = [{ ...payment, date: isoIn(0) }, ...(s.payments ?? [])]
   }
 
   function changeTier(cloud: PlgCloud, tier: PlanTier) {
     const s = ensureActiveState()
     s.tiers = { ...s.tiers, [cloud]: tier }
-    if (s.mode === 'paid') s.usage = paidUsage(s.tiers)
+    if (s.mode === 'paid') s.usage = paidUsage(s.tiers, s.usage)
   }
 
   function purchaseAddOn(key: AddOnKey) {
     const s = ensureActiveState()
-    if (!s.addOns.includes(key)) s.addOns = [...s.addOns, key]
+    if (s.addOns.includes(key)) return
+    s.addOns = [...s.addOns, key]
+    const def = ADD_ON_CATALOG.find(a => a.key === key)
+    // Charged to the card on file; a trial has none.
+    if (def?.monthly && s.card) recordPayment(s, { description: def.name, amount: def.monthly, currency: s.currency })
   }
 
   function cancelSubscription(_options: { reason: string; comment?: string }) {
     const s = ensureActiveState()
     s.status = 'cancelled_pending'
-    s.cancelAt = s.renewsAt ?? isoIn(30)
+    // Each cloud runs to the end of its own paid period; this is the last of them.
+    s.cancelAt = s.mode === 'trial' ? s.trialEndsAt : (renewals(s).pop() ?? isoIn(30))
   }
 
   function applyDemoPreset(preset: PlgDemoPreset) {
@@ -796,6 +884,11 @@ export const usePlgStore = defineStore('plg', () => {
         base.gracePaymentFailedAt = isoIn(-4)
         base.usage = paidUsage(base.tiers)
         break
+    }
+    // Someone who signed up keeps no sample invoices: only a demo account is given them.
+    if (base.mode === 'paid' && !accounts.activeAccount.owner) {
+      base.payments = samplePayments(base)
+      base.card = SAMPLE_CARD
     }
     states.value[id] = base
   }

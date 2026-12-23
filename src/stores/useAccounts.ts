@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 export type SubscriptionKey =
   | 'commerce'
@@ -33,6 +33,9 @@ export interface Account {
   /** Present on accounts created by a signup flow; drives the AppBar identity. */
   owner?: AccountOwner
 }
+
+/** The subscriptions a plan decides. Analytics and Da Vinci come with the account. */
+const PLAN_CLOUDS: readonly SubscriptionKey[] = ['commerce', 'retail', 'marketing', 'service']
 
 const STORAGE_KEY = 'mp.activeAccountId'
 
@@ -170,7 +173,19 @@ function readStoredId(all: Account[], fallback: string): string {
 }
 
 export const useAccountsStore = defineStore('accounts', () => {
-  const accounts = ref<Account[]>([...DEFAULT_ACCOUNTS, ...readStoredCustomAccounts()])
+  const known = ref<Account[]>([...DEFAULT_ACCOUNTS, ...readStoredCustomAccounts()])
+
+  // What an account subscribes to follows its plan (usePlg gives the reader; null = no plan of its own,
+  // so the account as listed above). One place, so the route gate, the menu and Da Vinci cannot disagree.
+  const planOf = shallowRef<(account: Account) => readonly SubscriptionKey[] | null>(() => null)
+  const accounts = computed(() => known.value.map((account): Account => {
+    const clouds = planOf.value(account)
+    return clouds ? { ...account, subscriptions: [...clouds, ...account.subscriptions.filter(key => !PLAN_CLOUDS.includes(key))] } : account
+  }))
+  function followPlans(reader: (account: Account) => readonly SubscriptionKey[] | null) {
+    planOf.value = reader
+  }
+
   const activeId = ref<string>(readStoredId(accounts.value, DEFAULT_ACCOUNTS[0]!.id))
 
   const activeAccount = computed(
@@ -193,7 +208,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   function persistCustomAccounts() {
     if (typeof window === 'undefined') return
     try {
-      const custom = accounts.value.filter(a => !DEFAULT_ACCOUNTS.some(d => d.id === a.id))
+      const custom = known.value.filter(a => !DEFAULT_ACCOUNTS.some(d => d.id === a.id))
       window.localStorage.setItem(CUSTOM_ACCOUNTS_KEY, JSON.stringify(custom))
     } catch {
       // ignore storage quota / disabled errors
@@ -202,18 +217,18 @@ export const useAccountsStore = defineStore('accounts', () => {
 
   function addAccount(account: Account) {
     if (accounts.value.some(a => a.id === account.id)) return
-    accounts.value = [...accounts.value, account]
+    known.value = [...known.value, account]
     persistCustomAccounts()
   }
 
   /** Edits a self-created account in place (name, initials, owner). Seed accounts are immutable. */
   function updateAccount(id: string, patch: Partial<Pick<Account, 'name' | 'initials' | 'owner'>>) {
     if (DEFAULT_ACCOUNTS.some(d => d.id === id)) return
-    const idx = accounts.value.findIndex(a => a.id === id)
+    const idx = known.value.findIndex(a => a.id === id)
     if (idx === -1) return
-    const next = [...accounts.value]
+    const next = [...known.value]
     next[idx] = { ...next[idx]!, ...patch }
-    accounts.value = next
+    known.value = next
     persistCustomAccounts()
   }
 
@@ -221,7 +236,7 @@ export const useAccountsStore = defineStore('accounts', () => {
   function removeAccount(id: string) {
     if (DEFAULT_ACCOUNTS.some(d => d.id === id)) return
     if (!accounts.value.some(a => a.id === id)) return
-    accounts.value = accounts.value.filter(a => a.id !== id)
+    known.value = known.value.filter(a => a.id !== id)
     if (activeId.value === id) activeId.value = DEFAULT_ACCOUNTS[0]!.id
     persistCustomAccounts()
   }
@@ -235,5 +250,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   })
 
-  return { accounts, activeId, activeAccount, hasSubscription, hasAnySubscription, switchTo, addAccount, updateAccount, removeAccount }
+  return { accounts, activeId, activeAccount, hasSubscription, hasAnySubscription, followPlans, switchTo, addAccount, updateAccount, removeAccount }
 })
