@@ -23,6 +23,43 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'menu-by-keyboard',
+    date: '2026-12-23',
+    title: 'The side menu works by keyboard, and pages open at their top',
+    body: 'Arrow keys move between modules, Enter or the right arrow opens a module’s list, and Escape goes back. A page opens at its top and Back returns you to where you were. Blocks in the email content editor can be opened, moved and deleted without a mouse.',
+    area: 'Platform',
+  },
+  {
+    id: 'refunded-orders-read-refunded',
+    date: '2026-12-23',
+    title: 'An order refunded in full reads Refunded everywhere',
+    body: 'Lists, filters and reports agree, and Not Fulfilled counts only the orders you still have to send. When a shopper paid by bank transfer, cheque or cash, the refund screen tells you to send the money yourself.',
+    area: 'Commerce',
+    to: { name: 'SalesOrders' },
+  },
+  {
+    id: 'past-figures-stay-put',
+    date: '2026-12-23',
+    title: 'Past figures stay as they were',
+    body: 'Adding a product no longer changes your past profit, and applying a theme no longer changes a store’s last 30 days of orders and sessions.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
+    id: 'one-payment-order',
+    date: '2026-12-23',
+    title: 'Payment methods have one order',
+    body: 'Set it in the checkout builder or on the store’s Payments page: both pages and the checkout show the same. A colour typed by hand in the checkout builder stays the colour you typed.',
+    area: 'Storefront',
+  },
+  {
+    id: 'register-ready-for-the-next-scan',
+    date: '2026-12-23',
+    title: 'The register is ready for the next scan after every item',
+    body: 'After you add an item, whether by scan, tile or variant, the scan field is empty and waiting for the next barcode.',
+    area: 'Commerce',
+  },
+  {
     id: 'stocktakes-can-be-approved',
     date: '2026-12-23',
     title: 'A stocktake can go to a manager for approval',

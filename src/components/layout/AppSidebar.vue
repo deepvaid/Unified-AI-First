@@ -124,7 +124,11 @@ function leavePanel(group: NavGroup) {
 
 // Bound in the capture phase: a rail icon's own menu takes Up and Down for itself. (`capture-focus` is off
 // there for the same reason: a panel the mouse rests on would pull in the next focus.)
+/** With Alt, Cmd or Ctrl an arrow is the browser's own Back or Forward, not the menu's. */
+const isShortcut = (event: KeyboardEvent) => event.altKey || event.metaKey || event.ctrlKey
+
 function onModuleKeydown(event: KeyboardEvent, group: NavGroup) {
+  if (isShortcut(event)) return
   if (event.key === 'ArrowRight') void enterPanel(group)
   else if (event.key === 'ArrowDown') navList.value?.focus('next')
   else if (event.key === 'ArrowUp') navList.value?.focus('prev')
@@ -134,6 +138,7 @@ function onModuleKeydown(event: KeyboardEvent, group: NavGroup) {
 }
 
 function onPanelKeydown(event: KeyboardEvent, group: NavGroup) {
+  if (isShortcut(event)) return
   const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.rail-flyout-item')]
   const at = items.indexOf(event.target as HTMLElement)
   const next = ({ ArrowDown: (at + 1) % items.length, ArrowUp: (at || items.length) - 1, Home: 0, End: items.length - 1 } as Record<string, number>)[event.key]
