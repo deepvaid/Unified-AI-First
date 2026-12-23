@@ -16,7 +16,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -52,6 +52,7 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownFields = computed(() => matchingRows(store.fields, headers, search.value))
 const { loading } = useInitialLoad()
 
 // Create / edit drawer
@@ -189,15 +190,16 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="Custom fields"
-        :total-count="matchingCount(store.fields, visibleHeaders, search)"
+        :total-count="shownFields.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.fields"
+        :items="shownFields"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"

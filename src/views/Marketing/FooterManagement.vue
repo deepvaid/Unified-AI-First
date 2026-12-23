@@ -107,7 +107,7 @@ function doDelete() {
         @clear-filters="editorFilter = []"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownFooters" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownFooters" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <div class="d-flex align-center flex-wrap ga-2">
             <router-link :to="{ name: 'FooterDetail', params: { accountId, id: item.id } }" class="footer-link">

@@ -251,6 +251,8 @@ const PRINTERS = ['Star mC-Print3', 'Epson TM-m30III']
         v-model="selectedRows"
         :headers="visibleHeaders"
         :items="shownRows"
+        :search="search"
+        no-filter
         item-value="id"
         hover
         show-select

@@ -127,7 +127,7 @@ function notify(text: string) { toast.success(text) }
         :total-count="shownCoupons.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="shownCoupons" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownCoupons" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
         </template>

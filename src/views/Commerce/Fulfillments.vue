@@ -117,7 +117,7 @@ const filteredFulfillments = computed(() => {
 })
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, visibleHeaders.value, search.value))
+const shownFulfillments = computed(() => matchingRows(filteredFulfillments.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownFulfillments.value))
@@ -252,8 +252,9 @@ function exportFulfillments() {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredFulfillments"
+        :items="shownFulfillments"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover

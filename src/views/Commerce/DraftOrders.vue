@@ -62,7 +62,7 @@ function clearAllFilters() {
 }
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownDrafts = computed(() => matchingRows(filteredDrafts.value, visibleHeaders.value, search.value))
+const shownDrafts = computed(() => matchingRows(filteredDrafts.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownDrafts.value))
@@ -171,8 +171,9 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredDrafts"
+        :items="shownDrafts"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover

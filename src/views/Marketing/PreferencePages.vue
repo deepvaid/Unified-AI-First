@@ -206,7 +206,7 @@ const toast = useToast()
         </template>
       </MpDataTableToolbar>
 
-      <v-data-table :headers="visibleHeaders" :items="shownPages" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownPages" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
         </template>

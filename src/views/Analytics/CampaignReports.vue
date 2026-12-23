@@ -79,7 +79,7 @@ function reportLink(campaign: Campaign) {
 }
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredCampaigns.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
 
 /** A campaign that has sent nothing yet has no figures: a dash, not a zero. */
 const figure = (c: Campaign, value: string | number, none = '--') => (c.metrics.sent > 0 ? value : none)
@@ -128,8 +128,9 @@ function exportCsv() {
       <v-data-table
         v-else
         :headers="visibleHeaders"
-        :items="filteredCampaigns"
+        :items="shownRows"
         :search="search"
+        no-filter
         hover
         density="comfortable"
         :items-per-page="15"

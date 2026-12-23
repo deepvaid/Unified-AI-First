@@ -195,7 +195,7 @@ const filteredOrders = computed(() => {
   return orders
 })
 /** The rows the search leaves: what is counted, exported and added by Select all. Worked out once per search: the list holds tens of thousands of orders. */
-const shownOrders = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+const shownOrders = computed(() => matchingRows(filteredOrders.value, posMode.value ? posHeaders : headers, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
 const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
@@ -436,8 +436,9 @@ function exportOrders() {
         v-model="selected"
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filteredOrders"
+        :items="shownOrders"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         show-expand

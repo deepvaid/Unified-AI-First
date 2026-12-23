@@ -194,7 +194,7 @@ const filteredProducts = computed(() =>
 )
 
 /** The rows the search leaves: what is counted, exported and added by Select all. */
-const shownProducts = computed(() => matchingRows(filteredProducts.value, visibleHeaders.value, search.value))
+const shownProducts = computed(() => matchingRows(filteredProducts.value, headers, search.value))
 
 /** What Select all would leave ticked. The bar offers it while that is more than is ticked now. */
 const withAllShown = computed(() => selectedWith(selected.value, shownProducts.value))
@@ -326,8 +326,9 @@ function notify(text: string) { toast.success(text) }
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredProducts"
+        :items="shownProducts"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover

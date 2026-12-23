@@ -183,6 +183,8 @@ const ROLE_ITEMS = Object.entries(STAFF_ROLE_LABELS).map(([v, t]) => ({ value: v
         v-model="selectedRows"
         :headers="visibleHeaders"
         :items="shownRows"
+        :search="search"
+        no-filter
         item-value="id"
         hover
         show-select

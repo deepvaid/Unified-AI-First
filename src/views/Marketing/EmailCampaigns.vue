@@ -22,7 +22,7 @@ import { formatCurrency } from '@/utils/formatCurrency'
 import { averageRate, clickRate, formatRate, openRate } from '@/marketing/campaignRates'
 import { hasResults, isEditable, isWaiting } from '@/marketing/campaignRules'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const foldersStore = useFoldersStore()
@@ -132,6 +132,7 @@ const headers = [
 ]
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownCampaigns = computed(() => matchingRows(filteredCampaigns.value, headers, search.value))
 
 const totalRevenue = store.campaigns.reduce((a, c) => a + c.metrics.revenue, 0)
 const totalSent = store.campaigns.reduce((a, c) => a + c.metrics.sent, 0)
@@ -192,7 +193,7 @@ const openCreator = () => {
         title="Campaigns"
         search-placeholder="Search campaigns..."
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredCampaigns, visibleHeaders, search)"
+        :total-count="shownCampaigns.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -213,8 +214,9 @@ const openCreator = () => {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredCampaigns"
+        :items="shownCampaigns"
         :search="search"
+        no-filter
         item-value="id"
         show-select
         hover

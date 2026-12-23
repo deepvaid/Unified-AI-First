@@ -83,7 +83,7 @@ const filteredJourneys = computed(() =>
 )
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredJourneys.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredJourneys.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('journey-reports', shownRows.value, [
@@ -129,8 +129,9 @@ function exportCsv() {
         v-else
         v-model:expanded="expanded"
         :headers="visibleHeaders"
-        :items="filteredJourneys"
+        :items="shownRows"
         :search="search"
+        no-filter
         item-value="id"
         show-expand
         hover

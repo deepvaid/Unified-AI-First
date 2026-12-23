@@ -18,7 +18,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { formatAgo } from '@/composables/useRelativeTime'
 import { PRODUCT_META, type ProductKey, type UserAccount } from '@/stores/rbacData'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 import { inControlCell } from '@/utils/rowClick'
 
 const rbac = useRbacStore()
@@ -111,6 +111,7 @@ const headers = [
 ]
 const hiddenColumns = ref<string[]>([])
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers, hiddenColumns)
+const shownUsers = computed(() => matchingRows(filteredUsers.value, headers, search.value))
 
 function roleChips(user: UserAccount) {
   const names = user.roleIds.map(id => rbac.roleById(id)?.name ?? '').filter(Boolean)
@@ -275,7 +276,7 @@ function bulkDeactivate() {
         search-placeholder="Search name, email, or role"
         :headers="headers"
         :active-filters="activeFilterEntries"
-        :total-count="matchingCount(filteredUsers, visibleHeaders, search)"
+        :total-count="shownUsers.length"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >
@@ -295,8 +296,9 @@ function bulkDeactivate() {
         v-else
         v-model="selected"
         :headers="visibleHeaders"
-        :items="filteredUsers"
+        :items="shownUsers"
         :search="search"
+        no-filter
         item-value="id"
         item-selectable="selectable"
         show-select

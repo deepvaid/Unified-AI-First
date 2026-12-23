@@ -11,7 +11,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { shortDate } from '@/utils/displayDate'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/dynamic_contents — the dynamic content list.
 // VIEW ARCHIVES beside the title, NEW DYNAMIC CONTENT as the primary CTA,
@@ -34,6 +34,7 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownRows = computed(() => matchingRows(rows.value, headers, search.value))
 
 const rows = computed(() =>
   store.dynamicContents.filter(d => !d.archived).map(d => ({ ...d, segmentCount: d.rules.length })),
@@ -82,10 +83,10 @@ function doArchive() {
         v-model:search="search"
         title="Dynamic content"
         search-placeholder="Search dynamic content"
-        :total-count="matchingCount(rows, visibleHeaders, search)"
+        :total-count="shownRows.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="rows" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <button type="button" class="dc-name" @click="openEditor(item)">{{ item.name }}</button>
         </template>

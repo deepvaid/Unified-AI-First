@@ -15,7 +15,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const contactsStore = useContactsStore()
@@ -36,6 +36,7 @@ const headers = [
 // progressively. The actions column is never tiered — the kebab must stay
 // reachable at every width.
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownLists = computed(() => matchingRows(store.lists, headers, search.value))
 const { loading } = useInitialLoad()
 
 const contactCsvColumns: CsvColumn<Contact>[] = [
@@ -93,15 +94,16 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="All Lists"
-        :total-count="matchingCount(store.lists, visibleHeaders, search)"
+        :total-count="shownLists.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 
       <v-data-table v-else
         :headers="visibleHeaders"
-        :items="store.lists"
+        :items="shownLists"
         :search="search"
+        no-filter
         :items-per-page="15"
         hover
         density="comfortable"

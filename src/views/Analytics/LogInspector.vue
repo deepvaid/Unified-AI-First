@@ -70,7 +70,7 @@ const filteredLogs = computed(() =>
 )
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredLogs.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredLogs.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('log-inspector', shownRows.value, [
@@ -107,7 +107,7 @@ function exportCsv() {
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="3" />
 
-      <v-data-table v-else :headers="visibleHeaders" :items="filteredLogs" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table v-else :headers="visibleHeaders" :items="shownRows" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.level="{ item }">
           <MpStatusChip :status="item.level ?? ''" type="general" size="sm" />
         </template>

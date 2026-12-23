@@ -11,7 +11,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useMarketingAssetsStore()
 const search = ref('')
@@ -23,6 +23,7 @@ const headers = [
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const },
 ]
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownTags = computed(() => matchingRows(store.tags, headers, search.value))
 
 // ── Create / rename drawer ───────────────────────────────────────────────
 const drawer = ref(false)
@@ -106,10 +107,10 @@ function notify(text: string) { toast.success(text) }
         v-model:search="search"
         title="Tags"
         search-placeholder="Search tags..."
-        :total-count="matchingCount(store.tags, visibleHeaders, search)"
+        :total-count="shownTags.length"
       />
 
-      <v-data-table :headers="visibleHeaders" :items="store.tags" :search="search" hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="shownTags" :search="search" no-filter hover density="comfortable" :items-per-page="15" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>
         </template>

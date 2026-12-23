@@ -73,7 +73,7 @@ function orderLink(order: Order) {
 }
 
 /** The rows the search leaves: what is counted and exported. */
-const shownRows = computed(() => matchingRows(filteredOrders.value, visibleHeaders.value, search.value))
+const shownRows = computed(() => matchingRows(filteredOrders.value, headers, search.value))
 
 function exportCsv() {
   downloadCsv('sales-by-order', shownRows.value, [
@@ -115,8 +115,9 @@ function exportCsv() {
       <v-data-table
         v-else
         :headers="visibleHeaders"
-        :items="filteredOrders"
+        :items="shownRows"
         :search="search"
+        no-filter
         hover
         density="comfortable"
         :items-per-page="15"

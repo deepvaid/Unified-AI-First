@@ -16,7 +16,7 @@ import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeade
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { formatCurrency } from '@/utils/formatCurrency'
 import { useToast } from '@/composables/useToast'
-import { matchingCount } from '@/utils/matchingCount'
+import { matchingRows } from '@/utils/matchingCount'
 
 const store = useCampaignsStore()
 const router = useRouter()
@@ -65,6 +65,7 @@ const headers = [
 ]
 
 const { visibleHeaders } = useResponsiveTableHeaders(headers)
+const shownJourneys = computed(() => matchingRows(filteredJourneys.value, headers, search.value))
 
 /** Node count in a journey's flow — mirrors the legacy list's "Items" column. */
 function itemsCount(id: number) {
@@ -162,7 +163,7 @@ function confirmDelete() {
         v-model:search="search"
         title="Journeys"
         search-placeholder="Search journeys..."
-        :total-count="matchingCount(filteredJourneys, visibleHeaders, search)"
+        :total-count="shownJourneys.length"
       />
 
       <MpTableSkeleton v-if="loading" :rows="8" :columns="6" />
@@ -170,8 +171,9 @@ function confirmDelete() {
       <v-data-table
         v-else
         :headers="visibleHeaders"
-        :items="filteredJourneys"
+        :items="shownJourneys"
         :search="search"
+        no-filter
         item-value="id"
         hover
         density="comfortable"
