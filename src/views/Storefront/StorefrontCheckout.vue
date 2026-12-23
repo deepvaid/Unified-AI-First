@@ -32,7 +32,8 @@ import { useStoreContentStore } from '@/stores/useStoreContent'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
-import { deliverySummary, minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
+import { deliveryText } from '@/subscriptions/contracts'
+import { minimumText, nextChargeDate, ordinal, recurringCharges, renewsAsLine, stepLabel } from '@/subscriptions/plans'
 import StorefrontAnchor from './StorefrontAnchor.vue'
 import StorefrontCardFields from './StorefrontCardFields.vue'
 import StorefrontCheckoutLogo from './StorefrontCheckoutLogo.vue'
@@ -1279,8 +1280,8 @@ const storePaymentsHref = computed(() => router.resolve({ name: MAROPAY_STORE_RO
               <span class="sf-co__line-name">
                 {{ line.product }}<span class="sr-only">, quantity {{ line.qty }}</span>
                 <StorefrontLineText v-if="variantText(line)" :text="variantText(line)" :unbroken="storefront.sellsParts.value" class="sf-co__line-plan" :class="{ 'sf-co__line-part': storefront.sellsParts.value }" />
-                <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
-                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
+                <span v-if="line.plan" class="sf-co__line-plan">{{ line.plan.name }} · {{ deliveryText({ qty: line.qty, plan: line.plan }) }}</span>
+                <span v-if="line.plan?.renewsAs" class="sf-co__line-plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney, line.qty) }}</span>
               </span>
               <span>{{ formatMoney(lineTotal(line, currency)) }}</span>
             </li>

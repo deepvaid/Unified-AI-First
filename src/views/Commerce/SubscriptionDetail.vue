@@ -6,12 +6,13 @@ import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { localDateKey } from '@/maropay/model'
 import { addressProblems, countryName, regionRequired } from '@/storefront/addressRules'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { lineVariantText } from '@/storefront/shopperOrders'
-import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, deliveryText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, rescheduleError, sendsText } from '@/subscriptions/contracts'
+import { allowedActions, cancelOpensOn, chargeAmount, dayLabel, deliveryText, failedChargeText, failureText, minimumTakenOn, nextAfterCharge, ordersPlaced, rescheduleError, sendsText, swappedSinceFailure } from '@/subscriptions/contracts'
 import type { ContractAction, ContractAddress, ContractEvent } from '@/subscriptions/contracts'
 import { ordinal, planTitle } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
@@ -75,7 +76,7 @@ const facts = computed(() => {
   const placed = ordersPlaced(c)
   const orders = min <= 1 ? String(placed) : placed < min ? `${placed} of ${min} before cancelling` : `${placed}: the ${min}-order minimum is met`
   return [
-    { label: 'Next charge', value: c.status === 'Active' ? dayLabel(c.nextChargeOn!) : c.status === 'Payment failed' ? `Failed ${dayLabel(c.nextChargeOn!)}` : c.status === 'Paused' ? 'Paused' : 'None' },
+    { label: 'Next charge', value: c.status === 'Active' ? dayLabel(c.nextChargeOn!) : c.status === 'Payment failed' ? failedChargeText(c, today()) : c.status === 'Paused' ? 'Paused' : 'None' },
     { label: 'Per delivery', value: price.value },
     { label: 'Delivery', value: deliveryText(c) },
     ...(c.plan.renewsAs ? [{ label: 'Renews as', value: sendsText(c) }] : []),
@@ -95,6 +96,10 @@ const failure = computed(() => {
   const tries = c.failure
     ? `Tried ${c.failure.attempts} ${c.failure.attempts === 1 ? 'time' : 'times'}. ${c.failure.nextRetryOn ? `Next retry ${dayLabel(c.failure.nextRetryOn)}.` : 'No more retries are planned.'}`
     : ''
+  if (reason !== 'payment' && swappedSinceFailure(c)) return {
+    reason, title: 'The product was changed: this renewal can be retried',
+    text: `${why}, so the renewal${due} was not charged or sent. It now sends ${sendsText(c)}. Retry it to check the stock and charge ${c.paymentMethod}.`,
+  }
   switch (reason) {
     case 'payment': return {
       reason, title: 'The last renewal payment failed',
@@ -135,11 +140,15 @@ function skip(): void {
 }
 
 function pause(): void {
-  if (contract.value && subscriptions.pause(contract.value.id, 'merchant')) toast.success('Subscription paused. Nothing is charged or sent until it is resumed.')
+  if (!contract.value || !subscriptions.pause(contract.value.id, 'merchant')) return
+  toast.success('Subscription paused. Nothing is charged or sent until it is resumed.')
+  void keepFocusOnPage()
 }
 
 function resume(): void {
-  if (contract.value && subscriptions.resume(contract.value.id, 'merchant')) toast.success(`Subscription resumed. Next charge ${nextDate()}.`)
+  if (!contract.value || !subscriptions.resume(contract.value.id, 'merchant')) return
+  toast.success(`Subscription resumed. Next charge ${nextDate()}.`)
+  void keepFocusOnPage()
 }
 
 // ── Change date ──────────────────────────────────────────────────────
@@ -228,6 +237,12 @@ const swapPrice = computed(() => {
   const c = contract.value
   const step = swapStep.value
   return c && step ? formatStorePrice(chargeAmount({ price: step.price, qty: c.qty, currency: c.currency }), store.value?.webStore?.locale) : ''
+})
+/** Why the chosen product could not be sent now; empty when it can. */
+const swapProblem = computed(() => {
+  const c = contract.value
+  const step = swapStep.value
+  return c && step ? subscriptions.sendProblem({ ...c, plan: { ...c.plan, renewsAs: step } }) : ''
 })
 /** Renewals already send this: nothing to change. */
 const swapSame = computed(() => {
@@ -349,6 +364,8 @@ const chargeTitle = computed(() => {
 const chargeMessage = computed(() => {
   const c = contract.value
   if (!c) return ''
+  const problem = subscriptions.sendProblem(c)
+  if (problem) return `${problem}, so nothing would be charged or sent and the renewal would be on hold. Swap the product renewals send, or wait until it is available.`
   const placed = `${c.paymentMethod} is charged ${price.value} and a renewal order is placed for ${c.customer.name}, sending ${sends.value}.`
   return retrying.value && !retryingPayment.value ? `The product and its stock are checked again first. If it can be sent, ${placed}` : placed
 })
@@ -558,9 +575,10 @@ function confirmCancel(): void {
           :error-messages="swapProductId !== null && swapVariant === undefined ? swapError : undefined"
         />
       </MpFormGrid>
-      <MpAlert v-if="swapChosen" :tone="swapSame && swapTried ? 'error' : 'info'" live="polite">
+      <MpAlert v-if="swapChosen" :tone="swapSame && swapTried ? 'error' : swapProblem ? 'warning' : 'info'" live="polite">
         <template v-if="swapStep">
-          Each renewal sends {{ sendsText({ ...contract, plan: { ...contract.plan, renewsAs: swapStep } }) }}: <strong>{{ swapPrice }}</strong> per delivery, at the plan’s discount on today’s price<template v-if="swapSame">. That is what renewals send now.</template>
+          Each renewal sends {{ sendsText({ ...contract, plan: { ...contract.plan, renewsAs: swapStep } }) }}: <strong>{{ swapPrice }}</strong> per delivery, at the plan’s discount on today’s price<template v-if="swapSame">. That is what renewals send now</template>.
+          <template v-if="swapProblem">{{ swapProblem }}, so a renewal charged now would go on hold.</template>
         </template>
         <template v-else>That product has no price in this store’s currency, so it can’t be sent.</template>
       </MpAlert>
@@ -607,7 +625,7 @@ function confirmCancel(): void {
       v-model="chargeDialog"
       :title="chargeTitle"
       :message="chargeMessage"
-      :consequences="afterCharge ? [`The next charge moves to ${afterCharge}.`] : undefined"
+      :consequences="afterCharge && !subscriptions.sendProblem(contract) ? [`The next charge moves to ${afterCharge}.`] : undefined"
       :confirm-label="retryingPayment ? 'Retry payment' : retrying ? 'Retry renewal' : 'Charge now'"
       @confirm="charge"
     />
