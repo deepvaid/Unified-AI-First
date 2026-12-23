@@ -4,6 +4,7 @@ import { useDisplay } from 'vuetify'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { canPost, canSubmit, conflicts, difference, impact, isGone, isOpen, largestFirst, linesToPost, lineValue, movedSince, MULTIPLE_MATCHES, openLines, overlappingCounts, progress, readCountSheet, reopen, scan, splitScan, undoScan, validUnits, type CountLine, type ScanReceipt, type Stocktake } from '@/commerce/stocktake'
+import { adjustmentStatus, anyOf, isAdjustment, unitsOff } from '@/commerce/stockAdjustment'
 import { filterStockRows, stockDate, stockQuantity, stocktakeImpact } from '@/commerce/stockDisplay'
 import { downloadCsv } from '@/utils/exportCsv'
 import { formatCurrencyCents } from '@/utils/formatCurrency'
@@ -24,6 +25,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
+import StockAdjustmentRequest from '@/components/products/StockAdjustmentRequest.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -132,13 +134,13 @@ const ready = computed(() => !!take.value && canPost(take.value, store.inventory
 const countedHere = computed(() => progress(sheet.value).done)
 const hiddenUntil = computed(() => (take.value?.blind && !props.mayApprove ? 'it is approved' : 'review'))
 /** An item is gone from an open line, so the count cannot go on. */
-const goneText = computed(() => 'A SKU was removed or replaced. ' + (mayCancel.value ? 'Cancel this count and start a new one.' : `Ask ${props.approvers.slice(0, 3).join(' or ') || 'a manager'} to cancel this count.`))
+const goneText = computed(() => 'A SKU was removed or replaced. ' + (mayCancel.value ? 'Cancel this count and start a new one.' : `Ask ${anyOf(props.approvers)} to cancel this count.`))
 const worth = computed(() => impact(posting.value))
 const money = (value: number) => (value < 0 ? '−' : '') + formatCurrencyCents(Math.abs(value))
 const inWords = (units: number) => (!units ? 'matched' : `${Math.abs(units).toLocaleString()} ${units < 0 ? 'missing' : 'found'}`)
 /** Under who submitted it: what happens next, and for whoever cannot approve, who can. */
 const waitingText = computed(() => ['Stock has not changed yet.', ...(props.mayApprove ? [] : [
-  props.approvers.length ? `${props.approvers.slice(0, 3).join(' or ')} can approve it.` : '',
+  props.approvers.length ? `${anyOf(props.approvers)} can approve it.` : '',
   take.value?.note ? `Note: ${take.value.note}` : '',
 ])].filter(Boolean).join(' '))
 /** Someone who can approve is looking at a count that is counted. */
@@ -155,11 +157,12 @@ const tabs = computed(() => [
 ])
 const filtered = computed(() => (editing.value || hidden.value ? sheet.value : largestFirst(sheet.value)).filter(l => filter.value === 'all' || l.id === editingRow.value
   || (filter.value === 'blank' ? l.counted == null : l.counted != null && (filter.value === 'done' || l.expected !== l.counted))))
-function actionLabel(t: Stocktake) {
+function actionLabel(t: Pick<Stocktake, 'recount'> & { status: string }) {
   if (t.status === 'In progress') return t.recount ? 'Recount' : 'Resume'
   return t.status === 'In review' ? 'Review' : t.status === 'Awaiting approval' && props.mayApprove ? 'Approve' : 'View'
 }
-const list = computed(() => store.stocktakes.map(t => ({ ...t, site: site(t.location), done: progress(t.lines).done }))
+const list = computed(() => store.stocktakes.map(t => ({ ...t, site: site(t.location), done: progress(t.lines).done,
+  ...(isAdjustment(t) ? { scope: `Take ${unitsOff(t)} off · ${t.note}`, status: adjustmentStatus(t) } : {}) }))
   .sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || Number(b.status === 'Awaiting approval') - Number(a.status === 'Awaiting approval')))
 const listHeaders = [
   { title: 'Stocktake', key: 'id' }, { title: 'Name', key: 'name' }, { title: 'Location', key: 'site' }, { title: 'Scope', key: 'scope' },
@@ -169,7 +172,12 @@ const tableHeaders = computed(() => [
   ...listHeaders.filter(h => xs.value ? h.key === 'id' : h.key !== 'name'),
   { title: '', key: 'actions', sortable: false },
 ])
-const matchingCounts = computed(() => filterStockRows(list.value, search.value,
+/** Closed one-item adjustments soon outnumber the counts. */
+const kinds = ref<string[]>([])
+const KIND_FILTER = { key: 'kind', label: 'Type', options: [{ label: 'Stocktakes', value: 'count' }, { label: 'Adjustments', value: 'adjustment' }] }
+const kindFilters = computed(() => (kinds.value.length ? [{ key: 'kind', label: 'Type: ' + KIND_FILTER.options.filter(o => kinds.value.includes(o.value)).map(o => o.label).join(', ') }] : []))
+const ofKind = computed(() => list.value.filter(t => !kinds.value.length || kinds.value.includes(t.kind ?? 'count')))
+const matchingCounts = computed(() => filterStockRows(ofKind.value, search.value,
   t => [t.name, t.id, t.site, t.scope, t.owner, t.status, stockDate(t.started)]))
 const shown = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -377,7 +385,7 @@ function cancel() {
 function exportReport() {
   const t = take.value
   if (!t) return downloadCsv('stocktakes', matchingCounts.value.map(row => ({
-    ...row, done: `${row.done} of ${row.lines.length}`,
+    ...row, done: isAdjustment(row) ? '' : `${row.done} of ${row.lines.length}`,
   })), listHeaders.map(h => ({ title: h.title, value: h.key as keyof typeof list.value[number] })))
   downloadCsv(t.id, t.lines, [
     { title: 'Location', value: () => site(t.location) }, { title: 'SKU', value: 'sku' }, { title: 'Product', value: 'name' },
@@ -388,30 +396,42 @@ function exportReport() {
     { title: 'Status', value: l => (l.leftOut ? 'Not posted' : t.status) }, { title: 'Note', value: () => t.note },
   ])
 }
-/** A finished count from another store, as a Stock Counter would send it, so approving can be tried at once. */
-function openSample() {
+/** Something waits for whoever can approve: it is in the bell, which opens it. */
+function tellApprover(id: string, what: string) {
+  useNotifications().push({
+    id: `stocktake-${id}-${store.stocktakes.find(c => c.id === id)?.submitted?.at}`,
+    title: `${what} is waiting for your approval`,
+    to: { name: 'Inventory', params: { accountId: route.params.accountId as string }, query: { view: 'stocktakes', count: id } },
+  })
+}
+/** A finished count from another store and one damaged item, as a Stock Counter would send them, so approving can be tried at once. */
+function trySamples() {
+  const count = sampleCount()
+  const adjustment = store.stocktakes.some(t => isAdjustment(t) && isOpen(t)) || sampleAdjustment()
+  if (count || adjustment) toast.success('Jake Thompson sent these for your approval.')
+  else toast.info(`Finish or cancel the open count at ${site('loc-chadstone')} first.`)
+}
+function sampleAdjustment() {
+  const row = countable.value.find(r => r.category !== 'Retail POS' && r.cost && r.stockByLocation[r.locationId]! > 2)
+  const id = row && store.requestAdjustment(row.id, row.stockByLocation[row.locationId]! - 2, row.locationId, 'Jake Thompson', 'Damaged', 'Crushed in delivery. They are in the returns bin.')
+  if (id) tellApprover(id, `Taking 2 ${row.name} off at ${site(row.locationId)}`)
+  return !!id
+}
+function sampleCount() {
   const at = 'loc-chadstone'
   const rows = store.inventory.filter(row => row.category === 'Retail POS')
   const held = overlappingCounts(store.stocktakes, at, rows)[0]
-  if (held?.submitted) return open(held.id)
-  if (held) {
-    toast.info(`Finish or cancel ${held.name || held.id} at ${site(at)} first.`)
-    return
-  }
+  if (held) return !!held.submitted
   const id = store.startStocktake(rows, at, 'Retail POS', false, 'Jake Thompson', 'Friday close')
   const t = store.stocktakes.find(c => c.id === id)
-  if (!t) return
+  if (!t) return false
   const off: Record<string, number> = { 'BAG-LTH-BLK': -2, 'JACK-220-OLI-M': -1, 'TEE-001-WHT-M': -4, 'CAP-001-NVY': 3 }
   for (const line of t.lines) line.counted = Math.max(0, line.expected + (off[line.sku] ?? 0))
   t.note = 'Counted twice. Totes are not in the back room either.'
   t.status = 'In review'
   store.submitStocktake(id, 'Jake Thompson')
-  useNotifications().push({
-    id: `stocktake-${id}-${t.submitted?.at}`,
-    title: `${t.name} at ${site(at)} is waiting for your approval`,
-    to: { name: 'Inventory', params: { accountId: route.params.accountId as string }, query: { view: 'stocktakes', count: id } },
-  })
-  open(id)
+  tellApprover(id, `${t.name} at ${site(at)}`)
+  return true
 }
 defineExpose({ create, exportReport })
 </script>
@@ -426,12 +446,13 @@ defineExpose({ create, exportReport })
           <p class="text-body-2 text-medium-emphasis">Count by location, category or SKU. Enter units, scan SKUs or import a CSV before review.</p>
         </div>
         <div class="d-flex flex-wrap ga-2">
-          <v-btn v-if="mayApprove" variant="text" @click="openSample">Try approving a count</v-btn>
+          <v-btn v-if="mayApprove" variant="text" @click="trySamples">Try approving</v-btn>
           <v-btn variant="outlined" prepend-icon="store" @click="create(true)">Count Bondi POS items</v-btn>
         </div>
       </v-card>
       <v-card flat border rounded="lg">
-        <MpDataTableToolbar v-model:search="search" title="Stocktakes" search-placeholder="Search stocktakes" :total-count="matchingCounts.length" />
+        <MpDataTableToolbar v-model:search="search" v-model:quick-filter-value="kinds" :quick-filter="list.some(isAdjustment) ? KIND_FILTER : undefined" :active-filters="kindFilters"
+          title="Stocktakes" search-placeholder="Search stocktakes" :total-count="matchingCounts.length" @remove-filter="kinds = []" @clear-filters="kinds = []" />
         <v-data-table :items="matchingCounts" :headers="tableHeaders" density="comfortable" class="mp-table">
           <template #item.id="{ item }">
             <div class="py-2">
@@ -441,7 +462,7 @@ defineExpose({ create, exportReport })
                 <div class="text-body-2">{{ item.site }} · {{ item.scope }}</div>
                 <div class="d-flex align-center flex-wrap ga-1 mt-1">
                   <MpStatusChip :status="item.status" size="sm" />
-                  <span class="text-caption">{{ item.done }} / {{ item.lines.length }}</span>
+                  <span v-if="!isAdjustment(item)" class="text-caption">{{ item.done }} / {{ item.lines.length }}</span>
                 </div>
               </template>
             </div>
@@ -450,18 +471,22 @@ defineExpose({ create, exportReport })
             <v-btn :variant="item.closed ? 'text' : 'tonal'" color="primary" size="small" @click="open(item.id)">{{ actionLabel(item) }}</v-btn>
           </template>
           <template #item.done="{ item }">
-            <span class="num">{{ item.done }} / {{ item.lines.length }}</span>
-            <v-progress-linear class="mt-1" rounded color="primary" :model-value="100 * item.done / item.lines.length" />
+            <span v-if="isAdjustment(item)">—</span>
+            <template v-else>
+              <span class="num">{{ item.done }} / {{ item.lines.length }}</span>
+              <v-progress-linear class="mt-1" rounded color="primary" :model-value="100 * item.done / item.lines.length" />
+            </template>
           </template>
           <template #item.started="{ item }">{{ stockDate(item.started) }}</template>
           <template #item.status="{ item }"><MpStatusChip :status="item.status" size="sm" /></template>
           <template #no-data>
-            <MpEmptyState icon="clipboard-list" :title="search ? 'No matching stocktakes' : 'No stocktakes yet'"
-              :description="search ? 'Try another name, location or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
+            <MpEmptyState icon="clipboard-list" :title="search || kinds.length ? 'No matching stocktakes' : 'No stocktakes yet'"
+              :description="search || kinds.length ? 'Try another name, location, type or stocktake ID.' : 'Counts saved in this browser appear here. Open a stocktake to resume or review it.'" />
           </template>
         </v-data-table>
       </v-card>
     </template>
+    <StockAdjustmentRequest v-else-if="isAdjustment(take)" :key="take.id" :take="take" :site="site(take.location)" :actor="actor" :may-approve="mayApprove" :approvers="approvers" @close="open()" />
     <div v-else-if="handheld" class="mp-frame-fill stocktake-handheld" @click="readyToScan">
       <div class="d-flex align-center ga-2">
         <div class="flex-grow-1">
