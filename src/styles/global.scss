@@ -188,6 +188,10 @@
 .mp-card-inset {
   padding: var(--mp-component-card-padding);
 }
+/* A card has no gap of its own: a section's heading leaves its fields the space a form does. */
+.mp-card-inset > .mp-form-section + .mp-form-grid {
+  margin-block-start: var(--mp-component-field-groupGap);
+}
 .mp-card-inset--compact {
   padding: var(--mp-component-card-paddingCompact);
 }
@@ -356,10 +360,15 @@ a {
     inset: calc(-1 * var(--mp-space-8));
   }
 
-  /* A row's link, across the row's height. */
+  /* A row's link, across the row's height. Its box stays its text's, so what sits under it does not move. */
   td .mp-link {
-    padding-block: var(--mp-space-10);
-    margin-block: calc(-1 * var(--mp-space-10));
+    position: relative;
+  }
+
+  td .mp-link::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mp-space-10)) 0;
   }
 }
 

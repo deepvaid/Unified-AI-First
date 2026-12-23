@@ -242,7 +242,7 @@ function stepColumns(delta: number) {
 
     <v-row class="flex-grow-1" no-gutters>
       <!-- ── Preview ─────────────────────────────────────────────── -->
-      <v-col cols="12" md="8" class="pr-md-4">
+      <v-col cols="12" md="7" lg="8" class="pr-md-4">
         <v-card variant="flat" border rounded="lg" class="h-100 d-flex flex-column tpl-card">
           <div class="d-flex flex-wrap align-center ga-4">
             <v-switch
@@ -308,7 +308,7 @@ function stepColumns(delta: number) {
       </v-col>
 
       <!-- ── Configuration rail ──────────────────────────────────── -->
-      <v-col cols="12" md="4" class="mt-4 mt-md-0">
+      <v-col cols="12" md="5" lg="4" class="mt-4 mt-md-0">
         <v-card variant="flat" border rounded="lg" class="h-100 tpl-card tpl-rail">
           <MpFormSection title="Template" required />
           <v-text-field
@@ -320,7 +320,7 @@ function stepColumns(delta: number) {
           <MpFormSection title="Products" description="Choose how this template picks the products it renders." />
           <MpFormField label="Method of adding products">
             <template #default="{ labelId }">
-              <div class="d-flex ga-2" role="group" :aria-labelledby="labelId">
+              <div class="d-flex flex-wrap ga-2" role="group" :aria-labelledby="labelId">
                 <v-btn
                   :variant="form.method === 'feed' ? 'flat' : 'outlined'"
                   :color="form.method === 'feed' ? 'primary' : undefined"
@@ -520,7 +520,7 @@ function stepColumns(delta: number) {
 }
 
 .tpl-rail {
-  gap: 0;
+  gap: var(--mp-component-field-groupGap);
   overflow-y: auto;
 }
 

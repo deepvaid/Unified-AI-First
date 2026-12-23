@@ -607,7 +607,13 @@ onMounted(() => {
 
 .cdo-address-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--mp-space-24);
+}
+
+/* Side by side while each address keeps its label and button on one line. */
+.cdo-address-row > * {
+  flex-basis: calc(3 * var(--mp-space-80));
 }
 
 @media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
@@ -616,9 +622,6 @@ onMounted(() => {
   }
   .cdo-sidebar {
     position: static;
-  }
-  .cdo-address-row {
-    flex-direction: column;
   }
 }
 

@@ -214,7 +214,7 @@ function performDelete() {
         :disabled="!isNew"
         class="pin-collection-select"
       />
-      <v-spacer />
+      <v-spacer class="pin-spacer" />
       <v-text-field
         v-model="search"
         placeholder="Search unpinned products…"
@@ -246,8 +246,8 @@ function performDelete() {
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden pin-workspace">
       <!-- Pinned pane -->
       <section class="pin-pane pin-pane--pinned d-flex flex-column">
-        <div class="pin-pane__head px-4 py-3 d-flex align-center justify-space-between">
-          <h2 class="mp-section-title">Pinned ({{ pinnedProducts.length }})</h2>
+        <div class="pin-pane__head px-4 py-3 d-flex align-center justify-space-between ga-3">
+          <h2 class="mp-section-title text-no-wrap">Pinned ({{ pinnedProducts.length }})</h2>
           <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />
@@ -422,7 +422,9 @@ function performDelete() {
   border-radius: var(--mp-radius-12);
 }
 
-@media (max-width: ($mp-layout-breakpointSplit - 0.02px)) {
+/* The store rail takes its share of the window: the two panes stack until lg, and the controls share
+   their line. */
+@media (max-width: 1279.98px) {
   .pin-workspace {
     flex-direction: column;
   }
@@ -435,10 +437,14 @@ function performDelete() {
     border-bottom: 1px dashed var(--border-subtle);
   }
 
+  .pin-spacer {
+    display: none;
+  }
+
   .pin-collection-select,
   .pin-search,
   .pin-sort {
-    width: 100%;
+    flex: 1 1 calc(2 * var(--mp-space-80));
   }
 }
 </style>

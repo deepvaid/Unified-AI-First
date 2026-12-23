@@ -165,7 +165,7 @@ function linkLocation() {
       </MpPageHeader>
 
       <v-row>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Offline Store"
             :value="channel.name"
@@ -174,7 +174,7 @@ function linkLocation() {
             :sub-stat="CHANNEL_STATUS_LABELS[channel.status]"
           />
         </v-col>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Linked locations"
             :value="locationRows.length"
@@ -182,7 +182,7 @@ function linkLocation() {
             sub-stat="Owned by this Offline Store channel."
           />
         </v-col>
-        <v-col cols="12" md="4">
+        <v-col cols="12" sm="4">
           <MpKpiCard
             label="Online registers"
             :value="`${locationRows.reduce((sum, location) => sum + location.onlineRegisters, 0)} / ${locationRows.reduce((sum, location) => sum + location.registers, 0)}`"

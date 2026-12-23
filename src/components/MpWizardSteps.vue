@@ -31,7 +31,7 @@ function onSelect(oneBased: number) {
 </script>
 
 <template>
-  <div class="d-flex align-center gap-2" role="list" aria-label="Wizard steps">
+  <div class="d-flex flex-wrap align-center gap-2" role="list" aria-label="Wizard steps">
     <template v-for="(label, index) in steps" :key="index">
       <div v-if="index > 0" class="mp-wizard-step__rail"></div>
       <!-- The list item wraps the step: on the button itself the role would hide that it is a button. -->
@@ -73,6 +73,8 @@ function onSelect(oneBased: number) {
   border: 0;
   padding: 0;
   font-family: inherit;
+  /* A name stays on its line; steps with no room for all of them go on to a second one. */
+  white-space: nowrap;
 }
 button.mp-wizard-step--jumpable {
   cursor: pointer;

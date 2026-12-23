@@ -108,7 +108,7 @@ const headers = computed(() => [
   { title: activeTab.value === 'pinning' ? 'Collection' : activeTab.value === 'promo' ? 'Promo card' : 'Rule', key: 'name', sortable: false },
   ...(activeTab.value === 'pinning' ? [] : [{ title: 'Collections', key: 'collections', sortable: false }]),
   { title: 'Status', key: 'status', sortable: false, width: 130 },
-  { title: 'Scheduled', key: 'scheduled', sortable: false },
+  { title: 'Scheduled', key: 'scheduled', sortable: false, minWidth: '200px' },
   ...(activeTab.value === 'pinning' ? [{ title: 'Pinned products', key: 'pinned', sortable: false, align: 'end' as const, width: 150 }] : []),
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 64 },
 ])
@@ -241,7 +241,7 @@ function deleteRule() {
           <MpStatusChip :status="item.status" type="campaign" size="sm" />
         </template>
         <template #item.scheduled="{ item }">
-          <span class="text-body-2 text-medium-emphasis text-no-wrap">{{ runsLabel(item) }}</span>
+          <span class="text-body-2 text-medium-emphasis">{{ runsLabel(item) }}</span>
         </template>
         <template #item.pinned="{ item }">
           <span class="text-body-2">{{ item.pinnedProductIds?.length ?? 0 }}</span>
