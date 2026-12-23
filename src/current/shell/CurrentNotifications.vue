@@ -95,7 +95,8 @@ function markRead(id: string) {
 <template>
   <v-menu v-model="open" location="bottom end" :close-on-content-click="false">
     <template #activator="{ props: menuProps }">
-      <v-tooltip text="Notifications" location="bottom">
+      <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
+      <v-tooltip text="Notifications" location="bottom" :disabled="open">
         <template #activator="{ props: tipProps }">
           <v-badge
             :model-value="unread > 0"
