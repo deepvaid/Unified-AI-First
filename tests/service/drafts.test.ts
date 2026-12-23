@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addressError, afterClosing, draftText, hasDraftContent, hasOpenContent, newDraft, withMode, withSignature } from '../../src/service/drafts.ts'
+import { addressError, afterClosing, draftText, hasDraftContent, hasOpenContent, newDraft, withInserted, withMode, withSignature } from '../../src/service/drafts.ts'
 
 const customerEmail = 'sofia@example.com'
 const signature = '\n\nBest Regards,\nDeepak Vaidya'
@@ -54,6 +54,46 @@ test('a renamed agent signs a waiting draft with the new name', () => {
   assert.equal(draftText(draft), 'Hi $& there')
   const waiting = withSignature(withMode(newDraft('Reply', start), 'Note', customerEmail), '\n\nDee')
   assert.equal(withMode(waiting, 'Reply', customerEmail).body, '\n\nDee', 'also behind a note')
+})
+
+test('a changed signature, or another inbox’s, neither loses nor doubles text', () => {
+  const orders = '\n\nThanks,\nOrders team'
+  const reply = { ...newDraft('Reply', start), body: `Hi${signature}\nPS call me` }
+  const moved = withSignature(reply, orders)
+  assert.equal(moved.body, `Hi${orders}\nPS call me`)
+  assert.equal(withSignature(moved, orders).body, moved.body, 'opening it again changes nothing')
+  assert.equal(withSignature(moved, signature).body, reply.body, 'and back')
+
+  // The agent took the sign-off out, or wrote over it: their text stays as it is.
+  const own = withSignature({ ...reply, body: 'Hi\n\nCheers, D' }, orders)
+  assert.equal(own.body, 'Hi\n\nCheers, D')
+  assert.equal(draftText(own), 'Hi\n\nCheers, D')
+
+  // The same words higher up are the agent's.
+  assert.equal(withSignature({ ...reply, body: `You wrote:${signature}\n\nHi${signature}` }, orders).body, `You wrote:${signature}\n\nHi${orders}`)
+
+  // To an inbox without a signature, and on to one that has one.
+  const none = withSignature(reply, '')
+  assert.equal(none.body, 'Hi\nPS call me')
+  assert.equal(draftText(none), 'Hi\nPS call me')
+  assert.equal(withSignature({ ...none, body: 'Hi ' }, orders).body, `Hi${orders}`)
+})
+
+test('a note never gets a signature', () => {
+  const note = { ...newDraft('Note', { ...start, signature: '' }), body: 'Private' }
+  assert.equal(withSignature(note, signature).body, 'Private')
+  const quoting = { ...newDraft('Note', start), body: `They wrote:${signature}` }
+  assert.equal(withSignature(quoting, '\n\nDee').body, `They wrote:${signature}`)
+  const behind = withSignature(withMode({ ...newDraft('Reply', start), body: `Hi${signature}` }, 'Note', customerEmail), '\n\nDee')
+  assert.deepEqual([behind.body, behind.waiting?.body], ['', 'Hi\n\nDee'])
+})
+
+test('a template goes in after what is written and above the sign-off', () => {
+  const reply = newDraft('Reply', start)
+  assert.equal(withInserted(reply, 'Your refund is on its way.').body, `Your refund is on its way.${signature}`)
+  assert.equal(withInserted({ ...reply, body: `Hi  ${signature}\nPS` }, 'Text').body, `Hi\n\nText${signature}\nPS`)
+  assert.equal(withInserted({ ...reply, body: 'No sign-off' }, 'Text').body, 'No sign-off\n\nText')
+  assert.equal(withInserted({ ...reply, body: '', signature: '' }, 'Text').body, 'Text')
 })
 
 test('addresses are checked one by one', () => {

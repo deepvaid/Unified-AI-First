@@ -8,6 +8,8 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useProfitStore } from '@/stores/useProfit'
 import { useRetailStore, STAFF_ROLE_LABELS } from '@/stores/useRetail'
 import { useTicketsStore } from '@/stores/useTickets'
+import { useServiceSettingsStore } from '@/stores/useServiceSettings'
+import { replyDue } from '@/service/replies'
 import {
   DOTTED_BLUES,
   DOTTED_PIE_BLUES,
@@ -262,6 +264,7 @@ export function useWidgetData(
   const profit = useProfitStore()
   const retail = useRetailStore()
   const tickets = useTicketsStore()
+  const serviceSettings = useServiceSettingsStore()
 
   const data = computed<DashboardWidgetData>(() => {
     const widget = toValue(widgetRef)
@@ -1437,8 +1440,8 @@ export function useWidgetData(
       case 'service_tickets_breakdown': {
         const open = tickets.visibleTickets.filter((t) => t.status !== 'Closed')
         const awaiting = tickets.visibleTickets.filter((t) => t.status === 'Pending').length
-        const slaCutoff = Date.now() - 48 * 60 * 60 * 1000
-        const breaching = open.filter((t) => new Date(t.createdAt ?? '').getTime() < slaCutoff).length
+        const slaOf = (inboxId: string) => serviceSettings.findInbox(inboxId)?.slaMinutes ?? null
+        const breaching = open.filter((t) => replyDue(t, slaOf(t.inboxId), Date.now())?.state === 'late').length
         const resolved = tickets.visibleTickets.filter((t) => t.status === 'Closed').length
         return {
           kind: 'breakdown',
