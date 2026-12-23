@@ -335,7 +335,7 @@ watch(channelId, () => {
       :title="leaveTitle"
       :message="leaveMessage"
       :confirm-label="leaveConfirmLabel"
-      @confirm="discardAndLeave"
+      @confirm="codeStore.discardAll(); discardAndLeave()"
     />
   </MpBuilderShell>
 </template>

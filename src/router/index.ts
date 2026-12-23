@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { trialLabRoutes } from '@/views/TrialLab/trialLabRoutes'
@@ -602,21 +602,32 @@ router.beforeEach((to, from) => {
   return { path: to.path, query, hash: to.hash, replace: from === START_LOCATION }
 })
 
+/**
+ * Keeps the active account in sync with the account in the address, so every
+ * subscription gate (sidebar locks, chatbot capabilities, billing, settings)
+ * reflects the account you are actually looking at — not a stale switcher choice.
+ * The replica keeps the live account in its addresses; no sandbox account applies there.
+ */
+function followAccount(to: RouteLocationNormalized) {
+  if (to.meta.currentApp) return
+  const accounts = useAccountsStore()
+  const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
+  if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
+    accounts.switchTo(routeAccountId)
+  }
+}
+
+// Arriving from outside, no page can ask to stay: the sidebar is the address's own account from the first paint.
+router.beforeEach((to, from) => { if (from === START_LOCATION) followAccount(to) })
+
 // After every other guard: a page that asks about unsaved changes, and is told to stay, stays in its own account.
 router.beforeResolve((to) => {
-  // The replica keeps the live account in its addresses; no sandbox account or gate applies there.
   if (to.meta.currentApp) return true
   const accounts = useAccountsStore()
   // The plan decides what the account subscribes to, so its store has to be there before the gate asks.
   usePlgStore()
 
-  // Keep the active account in sync with the account in the URL, so every
-  // subscription gate (sidebar locks, chatbot capabilities, billing, settings)
-  // reflects the account you are actually looking at — not a stale switcher choice.
-  const routeAccountId = Array.isArray(to.params.accountId) ? to.params.accountId[0] : to.params.accountId
-  if (routeAccountId && routeAccountId !== accounts.activeId && accounts.accounts.some(a => a.id === routeAccountId)) {
-    accounts.switchTo(routeAccountId)
-  }
+  followAccount(to)
 
   const denied = {
     name: 'CommerceCloudLanding',

@@ -49,5 +49,10 @@ export const useThemeCodeStore = defineStore('themeCode', () => {
     for (const file of files.value) savedContent.value[file.path] = file.content
   }
 
-  return { files, savedContent, getFile, isDirty, anyDirty, dirtyPaths, updateFile, saveFile, saveAll }
+  /** Puts every file back as it was saved. */
+  function discardAll() {
+    for (const file of files.value) file.content = savedContent.value[file.path] ?? file.content
+  }
+
+  return { files, savedContent, getFile, isDirty, anyDirty, dirtyPaths, updateFile, saveFile, saveAll, discardAll }
 })

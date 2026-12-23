@@ -253,8 +253,9 @@ watch([blocks, pageStyle, pageName, pageUrl, seo], markDirty, { deep: true })
 onUnmounted(() => { if (dirty.value) flushSave() })
 // Another page opened from this one: the screen stays, so its last edits are saved and the next page is put in their place.
 onBeforeRouteUpdate(async (to) => {
-  if (to.params.id === String(editedId)) return
+  // Saved before the page is made again for another account, too.
   if (dirty.value) flushSave()
+  if (to.params.id === String(editedId)) return
   load(Number(to.params.id))
   selectedId.value = null
   undoStack.value = []
