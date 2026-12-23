@@ -45,7 +45,8 @@ function download(n: AppNotification) {
 <template>
   <v-menu v-model="open" location="bottom end" :close-on-content-click="false">
     <template #activator="{ props: menuProps }">
-      <v-tooltip text="Notifications" location="bottom">
+      <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
+      <v-tooltip text="Notifications" location="bottom" :disabled="open">
         <template #activator="{ props: tipProps }">
           <!-- Badge wraps the button (the app's v-badge convention) so it needs
                no z-index against sibling controls. -->

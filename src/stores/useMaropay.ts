@@ -1,6 +1,6 @@
 import { resetTradeJournal } from '@/b2b/restore'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
-import { canCharge, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
+import { canCharge, isUnpaid, issueInvoice, validInvoice, validReceipt, type Invoice, type Receipt } from '@/b2b/invoices'
 /**
  * Maropay — per-account payments state for the prototype.
  *
@@ -25,7 +25,7 @@ import { useOnboardingStore } from '@/stores/useOnboarding'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useStoreCampaignsStore } from '@/stores/useStoreCampaigns'
-import { formatMoney, parseDecimal } from '@/maropay/money'
+import { formatMoney, isPositive, parseDecimal, toDecimal } from '@/maropay/money'
 import type { Money } from '@/maropay/money'
 import {
   BUSINESS_CHANGE_LABELS,
@@ -177,10 +177,12 @@ export const useMaropayStore = defineStore('maropay', () => {
   // ── Projection onto Commerce orders ─────────────────────────────────
 
   function orderSummary(p: Payment, timelineText?: string): OrderPaymentSummary {
+    const { refunded } = paymentBreakdown(p, null)
     return {
       provider: p.provider,
       paymentId: p.id,
       paymentStatus: orderPaymentStatusLabel(p.status),
+      ...(isPositive(refunded) ? { refunded: toDecimal(refunded) } : {}),
       paymentMethod: p.methodLabel,
       paymentCapturedAt: p.capturedAt ? localDateKey(Date.parse(p.capturedAt)) : null,
       ...(timelineText ? { timelineText } : {}),
@@ -782,7 +784,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   function recordInvoicePayment(bill: Invoice, receipt: Receipt) {
     return withJournal(bill.channelId, () => {
       const current = trade.invoiceFor(bill.channelId, bill.orderId)
-      if (!current || current.number !== bill.number || current.receipt || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
+      if (!current || current.number !== bill.number || !isUnpaid(current) || !validReceipt(current, receipt, localDateKey(Date.now()))) return false
       const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
       if (!session) return !commerce.getOrderById(bill.orderId)?.paymentId && trade.recordPayment(current, receipt)
       if (!session.invoice || !session.paymentId) return false
@@ -796,6 +798,26 @@ export const useMaropayStore = defineStore('maropay', () => {
       }
       trade.reconcileInvoice(session.invoice)
       syncOrder(result.value, paymentLine(result.value))
+      return true
+    })
+  }
+
+  /** An order was cancelled before its invoice was paid: the invoice is voided, so its amount is no longer owed. False when it was paid meanwhile, or could not be saved. */
+  function voidInvoice(bill: Invoice) {
+    return withJournal(bill.channelId, () => {
+      const current = trade.invoiceFor(bill.channelId, bill.orderId)
+      const session = state.value.sessions.find(s => s.channelId === bill.channelId && s.order?.id === bill.orderId)
+      if (!current || !isUnpaid(current) || !session?.invoice || !session.paymentId) return false
+      const prior = JSON.stringify(state.value)
+      const result = adapter.voidInvoicedPayment(state.value, session.paymentId, env())
+      if (!result.ok) return false
+      session.invoice.voidedOn = localDateKey(Date.now())
+      if (!persist()) {
+        state.value = JSON.parse(prior)
+        return false
+      }
+      trade.reconcileInvoice(session.invoice)
+      syncOrder(result.value)
       return true
     })
   }
@@ -822,7 +844,7 @@ export const useMaropayStore = defineStore('maropay', () => {
   }
 
   function refundLine(p: Payment, amount: Money, status: 'pending' | 'succeeded' | 'failed', reason: string): string {
-    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]} (original provider)`
+    const via = p.provider === 'maropay' ? 'via Maropay' : `through ${PROVIDER_LABELS[p.provider]}${p.legacy ? ' (original provider)' : ''}`
     if (status === 'failed') return `Refund of ${formatMoney(amount)} failed — nothing was deducted`
     return `Refund of ${formatMoney(amount)} ${status === 'pending' ? 'started' : 'issued'} ${via}${reason ? ` — ${reason}` : ''}`
   }
@@ -1040,7 +1062,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     // account settings
     requestBusinessChange, simulateBusinessChangeOutcome, updatePublicDetails, closeAccount,
     // checkout and payments
-    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
+    resetStoreTrade, startCheckout, confirmCheckout, placeOnAccount, recordInvoicePayment, voidInvoice, completeCheckoutAction, capture, markManualPayment, voidPayment, refund, refundLinkedOrder, settleRefund, deliverEvent,
     // payouts
     runPayout, markPayoutPaid, failPayout, retryPayout, requestStepUp, confirmStepUp, updateBankAccount,
     // disputes

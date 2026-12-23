@@ -105,7 +105,8 @@ async function submit(): Promise<void> {
     @update:model-value="emit('update:modelValue', $event)"
   >
     <MpAlert v-if="!ours" tone="info" live="off" :title="`Refunded through ${providerName}`">
-      {{ providerName }} took this payment before {{ storeName }} switched to Maropay. The refund goes back through {{ providerName }} and doesn’t touch your Maropay balance.
+      <template v-if="payment.legacy">{{ providerName }} took this payment before {{ storeName }} switched to Maropay. The refund goes back through {{ providerName }} and doesn’t touch your Maropay balance.</template>
+      <template v-else>{{ providerName }} took this payment, so the refund goes back through it.</template>
     </MpAlert>
 
     <MpFormGrid>

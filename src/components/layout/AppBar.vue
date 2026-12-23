@@ -341,7 +341,8 @@ const paletteItems = computed<PaletteItem[]>(() => {
         <PlgTrialChip />
         <v-menu v-model="createOpen" location="bottom end" offset="8" :close-on-content-click="false">
           <template #activator="{ props: menuProps }">
-            <v-tooltip text="Quick create" location="bottom">
+            <!-- Off while the menu is open: a tooltip open inside the menu's button stops Tab from entering the menu. -->
+            <v-tooltip text="Quick create" location="bottom" :disabled="createOpen">
               <template #activator="{ props: tooltipProps }">
                 <button
                   v-bind="mergeProps(menuProps, tooltipProps)"

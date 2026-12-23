@@ -242,6 +242,17 @@ export function shownMethods<M extends { id: string }>(methods: readonly M[], li
   return order.filter((id) => !list.off.includes(id)).map((id) => methods.find((m) => m.id === id)!)
 }
 
+/**
+ * The express buttons a store's pages show (product page, cart, checkout). None while the
+ * merchant hides them, or asks for terms or delivery instructions: express skips the form
+ * that asks for them.
+ */
+export function shownExpress<M extends { id: string }>(methods: readonly M[], settings: CheckoutSettings): M[] {
+  const { instructions } = settings.options
+  if (!settings.express.visible || settings.payment.terms === 'required' || (instructions.visible && instructions.required)) return []
+  return shownMethods(methods, settings.express)
+}
+
 /** The whole order after moving `id` one place up (-1) or down (1); unchanged at either end. */
 export function moved<T extends string>(available: readonly T[], saved: readonly string[], id: T, by: -1 | 1): T[] {
   const order = inOrder(available, saved)
@@ -283,7 +294,11 @@ export interface DeliveryOffer {
   express: boolean
   /** Click & collect: where the store has a counter. */
   pickup: boolean
+  /** How long standard delivery takes, where the store's pages promise another time than STANDARD_TIME. */
+  standardTime?: string
 }
+
+const STANDARD_TIME = '3–5 business days'
 
 /**
  * The store's delivery methods, in the merchant's order: standard delivery and Click &
@@ -291,7 +306,7 @@ export interface DeliveryOffer {
  */
 export function deliveryMethods(currency: string, offer: DeliveryOffer, sort: DeliverySort): DeliveryMethod[] {
   const methods: DeliveryMethod[] = [
-    { id: 'standard', name: 'Standard delivery', time: '3–5 business days', price: zero(currency) },
+    { id: 'standard', name: 'Standard delivery', time: offer.standardTime ?? STANDARD_TIME, price: zero(currency) },
     ...(offer.express ? [{ id: 'express' as const, name: 'Express delivery', time: '1–2 business days', price: fromDecimal(EXPRESS_PRICE[currency.toUpperCase()] ?? EXPRESS_PRICE.USD!, currency) }] : []),
     ...(offer.pickup ? [{ id: 'pickup' as const, name: 'Click & collect', time: 'Collect from the store', price: zero(currency) }] : []),
   ]
@@ -308,11 +323,15 @@ export function deliveryPriceText(price: Money, freeLabel: CheckoutSettings['del
 
 /**
  * What goes on the order for the merchant: the signature choice when the store asks, and the
- * shopper's delivery instructions. Empty when there is nothing to say.
+ * shopper's delivery instructions. Empty when there is nothing to say. An `express` payment
+ * skips the question, so it never says the shopper needs no signature.
  */
-export function deliveryNote(settings: CheckoutSettings, signature: boolean, instructions: string): string {
+export function deliveryNote(settings: CheckoutSettings, signature: boolean, instructions: string, express = false): string {
   const lines: string[] = []
-  if (settings.options.signature.visible) lines.push(signature ? 'Signature required on delivery.' : 'No signature needed: leave it at the door.')
+  if (settings.options.signature.visible) {
+    if (signature) lines.push('Signature required on delivery.')
+    else if (!express) lines.push('No signature needed: leave it at the door.')
+  }
   const typed = instructions.trim()
   if (settings.options.instructions.visible && typed) lines.push(`Delivery instructions: ${typed}`)
   return lines.join('\n')
@@ -337,7 +356,7 @@ export function stepOfPart(part: string): CheckoutStep | null {
   return null
 }
 
-const CUSTOMER_FIELDS = ['email', 'confirmEmail', 'firstName', 'lastName', 'company', 'address1', 'city', 'postcode', 'shipTo']
+const CUSTOMER_FIELDS = ['email', 'confirmEmail', 'firstName', 'lastName', 'company', 'address1', 'city', 'region', 'postcode', 'shipTo']
 
 /** The step whose fields an error belongs to. */
 export function stepOfError(key: string): CheckoutStep {

@@ -48,6 +48,12 @@ function segmentPct(value: number): number {
   return (value / maxTotal.value) * 100
 }
 
+/** Many columns are too narrow for a date each ("Sep 30"): name about four of them, in full. */
+const labelStep = computed(() => {
+  const { buckets } = props.data
+  return buckets.length > 6 && buckets.some((bucket) => bucket.label.length > 3) ? Math.ceil(buckets.length / 4) : 1
+})
+
 function bucketTitle(bucket: DashboardStackedBarData['buckets'][number]): string {
   const parts = bucket.segments.map((segment, index) =>
     `${props.data.legend[index]?.label ?? segment.key} ${segment.formattedValue}`,
@@ -111,8 +117,8 @@ const barAriaLabel = computed(() =>
   <div v-else class="stackbar-widget" :class="{ 'stackbar-widget--gloss': gloss }">
     <div class="stackbar-widget__plot" role="img" aria-label="Stacked bar chart">
       <div
-        v-for="bucket in data.buckets"
-        :key="bucket.label"
+        v-for="(bucket, column) in data.buckets"
+        :key="column"
         class="stackbar-widget__col"
         :title="bucketTitle(bucket)"
       >
@@ -127,7 +133,7 @@ const barAriaLabel = computed(() =>
             }"
           />
         </div>
-        <span class="stackbar-widget__label">{{ bucket.label }}</span>
+        <span class="stackbar-widget__label" :class="{ 'stackbar-widget__label--sparse': labelStep > 1 }">{{ column % labelStep ? '' : bucket.label }}</span>
       </div>
     </div>
     <div class="stackbar-widget__legend">
@@ -193,6 +199,13 @@ const barAriaLabel = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A label with empty neighbours runs on over them; an empty one keeps its line, so the columns stay level. */
+.stackbar-widget__label--sparse {
+  min-height: 1lh;
+  text-align: start;
+  overflow: visible;
 }
 
 .stackbar-widget__legend {

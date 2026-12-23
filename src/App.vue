@@ -29,6 +29,7 @@ import { useMaropayStore, isMaropayScenarioKey } from '@/stores/useMaropay'
 import { useCatalogCopilotStore } from '@/stores/useCatalogCopilot'
 import { isCatalogScenario } from '@/composables/catalogCopilotConfig'
 import PlgTrialBanner from '@/components/plg/PlgTrialBanner.vue'
+import { readStored } from '@/utils/browserStorage'
 
 // Apply stored accent and theme to Vuetify on initial mount
 const { accent, mode, setAccent, setMode } = useAppTheme()
@@ -125,7 +126,7 @@ const drawer = ref(true)
 // toggle still works and persists the choice, so an explicit 'expanded'
 // preference wins; only that opens the sidebar on load. Auto-collapse rules
 // below (narrow viewport, section shells) apply on top.
-const manualRailPref = () => localStorage.getItem('app-sidebar-rail')
+const manualRailPref = () => readStored('app-sidebar-rail')
 const rail = ref(manualRailPref() !== 'expanded')
 const copilot = useCopilotStore()
 // P4-7: the copilot's width reservation reads the same layout tokens the sidebar

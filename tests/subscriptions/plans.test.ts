@@ -169,11 +169,11 @@ test('a plan tied to one variant is priced from that variant, whatever the shopp
 
 test('a line keeps the plan as it was chosen, without the fields an order does not need', () => {
   assert.deepEqual(linePlan(THREE_MONTH), {
-    id: 'plan-3-month', name: '3-month supply', intervalCount: 3, intervalUnit: 'month', unitsPerDelivery: 3, freeShipping: true, minOrders: 3,
+    id: 'plan-3-month', name: '3-month supply', intervalCount: 3, intervalUnit: 'month', unitsPerDelivery: 3, freeShipping: true, discountPct: 30, minOrders: 3,
   })
   // No minimum and no renewal step: neither key is there.
   assert.deepEqual(linePlan(MONTHLY), {
-    id: 'plan-monthly', name: 'Monthly subscription', intervalCount: 1, intervalUnit: 'month', unitsPerDelivery: 1, freeShipping: true,
+    id: 'plan-monthly', name: 'Monthly subscription', intervalCount: 1, intervalUnit: 'month', unitsPerDelivery: 1, freeShipping: true, discountPct: 20,
   })
 })
 

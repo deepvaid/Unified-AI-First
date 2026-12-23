@@ -9,6 +9,8 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
 import MpFormSection from '@/components/MpFormSection.vue'
+import { validUnits } from '@/commerce/stocktake'
+import { kitSellNotes } from '@/storefront/catalog'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
 
@@ -85,6 +87,12 @@ const buildableUnits = computed(() =>
     : 0,
 )
 
+/** A kit holds one or more of each component. */
+const badQty = (component: KitComponent) => !validUnits(component.qty) || component.qty < 1
+/** What a shopper would trip over if this were published now. Shown on the last step. */
+const sellWarnings = computed(() =>
+  kitSellNotes({ components: components.value.length, price: kitPrice.value, units: buildableUnits.value }))
+
 // ── Unsaved-changes guard (replaces the old always-on Cancel confirm) ────
 const isDirty = computed(() =>
   title.value.trim() !== '' || sku.value.trim() !== '' || subtitle.value.trim() !== ''
@@ -122,6 +130,10 @@ function save(publishStatus: PublishStatus) {
   submitted.value = true
   if (!titleValid.value) {
     step.value = 1
+    return
+  }
+  if (components.value.some(badQty)) {
+    step.value = 2
     return
   }
   const input: ProductDraftInput = {
@@ -261,8 +273,9 @@ function save(publishStatus: PublishStatus) {
               title="No components yet"
               description="Go back to Add Product to include products in this kit."
             />
+            <MpAlert v-if="components.some(badQty)" tone="error" class="mb-4">Enter a quantity of 1 or more for every component.</MpAlert>
             <v-data-table
-              v-else
+              v-if="components.length"
               :headers="kitHeaders"
               :items="components"
               item-value="productId"
@@ -278,7 +291,7 @@ function save(publishStatus: PublishStatus) {
                   <!-- Table-cell inline editor (chrome, not a form field): aria-label +
                        `hide-details` + sm density are deliberate, so a component row
                        stays one line tall with no top-label headroom. -->
-                  <v-text-field v-model.number="item.qty" aria-label="Qty" type="number" min="1" density="compact" hide-details class="kw-qty" />
+                  <v-text-field v-model.number="item.qty" aria-label="Qty" type="number" min="1" :error="badQty(item)" density="compact" hide-details class="kw-qty" />
                   <span class="kw-line-total num font-weight-medium text-end">${{ (Number(item.price) * item.qty).toFixed(2) }}</span>
                 </div>
               </template>
@@ -301,6 +314,9 @@ function save(publishStatus: PublishStatus) {
 
         <!-- Step 3 — Settings -->
         <template v-else>
+          <MpAlert v-if="sellWarnings.length" tone="warning" title="Before you publish">
+            {{ sellWarnings.join(' ') }}
+          </MpAlert>
           <MpWizardStepCard title="Settings" description="Choose where this kit is available. Status is set by the action you take below.">
             <MpFormGrid>
               <v-select v-model="salesChannels" :items="SALES_CHANNELS" label="Sales Channels" multiple chips closable-chips />

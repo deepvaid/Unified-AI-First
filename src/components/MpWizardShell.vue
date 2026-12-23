@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpWizardSteps from '@/components/MpWizardSteps.vue'
 
@@ -60,6 +60,10 @@ const emit = defineEmits<{
 
 const slots = useSlots()
 
+// Each step opens at its top: the body is one scroller, so it kept the last step's position.
+const body = ref<HTMLElement | null>(null)
+watch(() => props.current, () => body.value?.scrollTo({ top: 0 }), { flush: 'post' })
+
 const composedSubtitle = computed(() => {
   if (props.subtitle) return props.subtitle
   if (props.steps?.length && props.current) {
@@ -100,6 +104,7 @@ const composedSubtitle = computed(() => {
     <!-- Focusable so a step with no fields (a review, a summary) can still be
          scrolled from the keyboard (WCAG 2.1.1 — W-13). -->
     <div
+      ref="body"
       class="mp-wizard-shell__body flex-grow-1 overflow-y-auto bg-background"
       tabindex="0"
       role="group"

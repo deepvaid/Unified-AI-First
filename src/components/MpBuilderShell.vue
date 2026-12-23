@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { RouteLocationRaw } from 'vue-router'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+import MpEmptyState from '@/components/MpEmptyState.vue'
 
 export type BuilderPersistenceMode = 'explicit' | 'autosave' | 'live'
 
@@ -9,6 +10,9 @@ export type BuilderPersistenceMode = 'explicit' | 'autosave' | 'live'
  * 52px steps row, and left/canvas/right panels. By default the shell fills the
  * app's rounded content frame edge-to-edge (`.mp-frame-fill`); pass `standalone`
  * to contain it in the parent instead (Storybook, embedded previews).
+ *
+ * At 768px and below there is no room for the panels beside the canvas, so a builder
+ * with panels shows a notice with the way back in place of its body and centre cluster.
  *
  * Leave-guard rule of thumb: views with `explicit`/`live` persistence should
  * wire `useDirtyLeaveGuard` (back navigation flows through vue-router, so the
@@ -42,6 +46,8 @@ const props = withDefaults(
     leftWidth?: number
     /** Right panel width in px (≤1024px viewports render it 40px narrower). */
     rightWidth?: number
+    /** The page draws its panels itself in the default slot, so it needs the room as well. */
+    wideOnly?: boolean
   }>(),
   {
     backLabel: 'Back',
@@ -51,12 +57,20 @@ const props = withDefaults(
     standalone: false,
     leftWidth: 220,
     rightWidth: 300,
+    wideOnly: false,
   },
 )
 
-defineEmits<{
+const emit = defineEmits<{
   back: []
 }>()
+
+const router = useRouter()
+
+function goBack() {
+  if (props.backTo) router.push(props.backTo)
+  else emit('back')
+}
 
 defineSlots<{
   /** Extra controls after the title (rename field, chips, etc.). */
@@ -86,7 +100,7 @@ const chipLabel = () => {
 <template>
   <div
     class="mp-builder d-flex flex-column"
-    :class="standalone ? 'mp-builder--contain' : 'mp-frame-fill'"
+    :class="[standalone ? 'mp-builder--contain' : 'mp-frame-fill', { 'mp-builder--wide': $slots.left || $slots.right || wideOnly }]"
     :style="{ '--mp-builder-left-w': `${leftWidth}px`, '--mp-builder-right-w': `${rightWidth}px` }"
   >
     <header class="mp-builder__top px-4">
@@ -117,7 +131,7 @@ const chipLabel = () => {
         </div>
       </div>
 
-      <div v-if="$slots['toolbar-center']" class="mp-builder__center d-flex align-center ga-2 flex-shrink-0">
+      <div v-if="$slots['toolbar-center']" class="mp-builder__center align-center ga-2 flex-shrink-0">
         <slot name="toolbar-center" />
       </div>
 
@@ -142,7 +156,18 @@ const chipLabel = () => {
       <slot name="steps" />
     </div>
 
-    <div class="mp-builder__body d-flex flex-grow-1 overflow-hidden">
+    <div class="mp-builder__narrow">
+      <MpEmptyState
+        icon="monitor"
+        title="Use a larger screen"
+        description="There isn’t room here for this editor and its settings. Open it on a computer, or make this window wider."
+        :action-label="backLabel"
+        action-icon="arrow-left"
+        @action="goBack"
+      />
+    </div>
+
+    <div class="mp-builder__body flex-grow-1 overflow-hidden">
       <aside v-if="$slots.left" class="mp-builder__left">
         <slot name="left" />
       </aside>
@@ -183,6 +208,7 @@ const chipLabel = () => {
 }
 .mp-builder__center {
   grid-column: 2;
+  display: flex;
 }
 .mp-builder__end {
   grid-column: 3;
@@ -226,7 +252,11 @@ const chipLabel = () => {
   background: currentColor;
 }
 .mp-builder__body {
+  display: flex;
   min-height: 0;
+}
+.mp-builder__narrow {
+  display: none;
 }
 .mp-builder__left {
   width: var(--mp-builder-left-w, 220px);
@@ -251,8 +281,15 @@ const chipLabel = () => {
   .mp-builder__right { width: calc(var(--mp-builder-right-w, 300px) - 40px); }
 }
 @media (max-width: 768px) {
-  .mp-builder__left,
-  .mp-builder__right { display: none; }
+  .mp-builder--wide .mp-builder__body,
+  .mp-builder--wide .mp-builder__center { display: none; }
+  .mp-builder--wide .mp-builder__narrow {
+    display: flex;
+    align-items: center;
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
   /* The head band wraps: the actions cluster takes a full second line instead
      of clipping off the right edge (EmailContentEditor at 375). */
   .mp-builder__top {

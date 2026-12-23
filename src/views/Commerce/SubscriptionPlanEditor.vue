@@ -14,10 +14,10 @@ import { lowestPrice } from '@/storefront/catalog'
 import { formatStorePrice } from '@/storefront/price'
 import { purchaseOptionsSettings } from '@/storefront/themeSections'
 import {
-  MAX_PLANS_PER_PRODUCT, MAX_PLAN_OPTIONS, hasOptionPlanErrors, intervalLabel, offeredRows, optionLayout, optionPlanErrors,
-  planFromOptions, purchaseOptions, roundForDisplay, withOneDefault,
+  MAX_PLANS_PER_PRODUCT, MAX_PLAN_OPTIONS, ONE_TIME, defaultOptionId, hasOptionPlanErrors, intervalLabel, optionLayout, optionPlanErrors,
+  planFromOptions, plansForProduct, purchaseOptions, roundForDisplay, withOneDefault,
 } from '@/subscriptions/plans'
-import type { IntervalUnit, OptionPlanInput, PlanOption } from '@/subscriptions/plans'
+import type { IntervalUnit, OptionPlanInput, PlanOption, SubscriptionPlan } from '@/subscriptions/plans'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpSectionHeader from '@/components/MpSectionHeader.vue'
 import MpFormGrid from '@/components/MpFormGrid.vue'
@@ -162,12 +162,6 @@ const errors = computed(() => (attempted.value ? optionPlanErrors(form.value, ot
 // numbers are not valid yet is left out, so the preview never shows a wrong price.
 /** The store's purchase options block: what its product page opens on, and the line under the options. */
 const buyBox = computed(() => purchaseOptionsSettings(themes.publishedThemeFor(storeId.value)))
-/**
- * The page opens on the plan's default option only when the theme's Default selection
- * is Subscription (Daybloom's). Otherwise it opens on One-time purchase (Vitaheal's), and
- * shoppers choose how often themselves, as defaultOptionId decides on the storefront.
- */
-const subscriptionFirst = computed(() => !!buyBox.value?.subscriptionFirst)
 
 const preview = computed(() => {
   const product = products.value.find((p) => form.value.productIds.includes(p.id)) ?? products.value[0]
@@ -176,26 +170,34 @@ const preview = computed(() => {
   if (!product || !unit) return null
   const invalid = optionPlanErrors(form.value).rows
   const options = form.value.options.filter((o) => !invalid[o.id])
-  const plan = { ...planFromOptions({ ...form.value, shopperLabel: form.value.shopperLabel.trim() || LABEL_EXAMPLE, options }), id: 'preview', channelId: storeId.value }
+  const plan: SubscriptionPlan = {
+    ...planFromOptions({ ...form.value, status: 'Active', productIds: [product.id], shopperLabel: form.value.shopperLabel.trim() || LABEL_EXAMPLE, options }),
+    id: 'preview', channelId: storeId.value,
+  }
   const shownAs = (amount: Money) => formatStorePrice(roundForDisplay(amount), store.value?.webStore?.locale)
-  const group = optionLayout(purchaseOptions(unit, offeredRows(plan))).groups[0]
-  // With no option to offer yet, the page opens on buying once whatever the theme says.
-  const opensOnPlan = subscriptionFirst.value && !!group?.options.length
+  // All the product's options, its other plans included, as its page has them: another plan can be the one it opens on.
+  const all = purchaseOptions(unit, plansForProduct([...otherPlans.value, ...(options.length ? [plan] : [])], storeId.value, product.id), undefined, product.purchaseOption)
+  const group = optionLayout(all).groups.find((g) => g.planId === plan.id)
+  const firstId = defaultOptionId(all, buyBox.value?.subscriptionFirst)
+  const first = all.find((option) => option.id === firstId)
+  const opensOnPlan = first?.plan?.optionOf === plan.id
   return {
     product: product.name,
     oneTime: shownAs(unit),
     opensOnPlan,
+    opensOnce: firstId === ONE_TIME,
+    opensOn: first?.group ? `${first.group}, ${intervalLabel(first.plan!)}` : first?.name ?? 'One-time purchase',
     label: plan.shopperLabel,
     saving: group?.maxDiscountPct ? `Save up to ${group.maxDiscountPct}%` : '',
     rows: (group?.options ?? []).map((option) => ({
       id: option.id,
       title: intervalLabel(option.plan!).replace(/^e/, 'E'),
-      note: [option.plan!.discountPct ? `${option.plan!.discountPct}% off` : '', opensOnPlan && option.plan!.isDefault ? 'Selected first' : ''].filter(Boolean).join(' · '),
+      note: [option.plan!.discountPct ? `${option.plan!.discountPct}% off` : '', option.id === firstId ? 'Selected first' : ''].filter(Boolean).join(' · '),
       price: shownAs(option.price),
       full: option.compareAt ? shownAs(option.compareAt) : '',
-      first: opensOnPlan && option.plan!.isDefault,
+      first: option.id === firstId,
     })),
-    policy: buyBox.value?.policyText || 'Pause or cancel any time.',
+    policy: subscriptions.promiseOn(storeId.value, buyBox.value?.policyText || 'Pause or cancel any time.'),
   }
 })
 
@@ -295,9 +297,7 @@ function save(): void {
         <v-card variant="flat" border rounded="lg" class="mp-card-inset">
           <MpSectionHeader
             title="Plan options"
-            :description="subscriptionFirst
-              ? 'Shoppers pick one. Each option has its own discount off the selling price. The default is selected first.'
-              : 'Shoppers pick one. Each option has its own discount off the selling price. This store’s product pages open on One-time purchase, so shoppers choose how often themselves. The default is selected first when the theme’s Default selection is Subscription.'"
+            :description="`Shoppers pick one. Each option has its own discount off the selling price. The default is selected first${buyBox?.subscriptionFirst ? '' : ' when the theme’s Default selection is Subscription'}.`"
             :heading-level="2"
           />
           <v-radio-group v-model="defaultId" hide-details aria-label="Default option">
@@ -440,16 +440,16 @@ function save(): void {
           <MpSectionHeader
             title="Shopper preview"
             :description="preview
-              ? `On the product page for ${preview.product}, ${preview.oneTime}${preview.opensOnPlan ? '' : '. It opens on One-time purchase.'}`
+              ? `On the product page for ${preview.product}, ${preview.oneTime}${preview.opensOnPlan ? '' : `. It opens on ${preview.opensOn}.`}`
               : 'Pick a store with products to see the plan as shoppers will.'"
             :heading-level="2"
           />
           <!-- The choice the page opens on is outlined, as defaultOptionId chooses it on the storefront. -->
           <div v-if="preview" class="d-flex flex-column ga-2">
-            <div class="spe-choice" :class="{ 'spe-choice--on': !preview.opensOnPlan }">
-              <v-icon v-if="preview.opensOnPlan" size="16" class="text-medium-emphasis">circle</v-icon>
+            <div class="spe-choice" :class="{ 'spe-choice--on': preview.opensOnce }">
+              <v-icon v-if="!preview.opensOnce" size="16" class="text-medium-emphasis">circle</v-icon>
               <v-icon v-else size="16" color="primary">circle-dot</v-icon>
-              <span class="text-body-2 flex-grow-1" :class="{ 'font-weight-medium': !preview.opensOnPlan }">One-time purchase</span>
+              <span class="text-body-2 flex-grow-1" :class="{ 'font-weight-medium': preview.opensOnce }">One-time purchase</span>
               <span class="text-body-2 spe-num">{{ preview.oneTime }}</span>
             </div>
             <div class="spe-choice" :class="{ 'spe-choice--on': preview.opensOnPlan }">

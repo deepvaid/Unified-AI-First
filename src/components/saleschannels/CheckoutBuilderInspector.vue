@@ -230,7 +230,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           v-if="part === 'express'"
           :model-value="draft.express.visible"
           label="Show express checkout"
-          hint="Shoppers on a subscription or a trade order below its minimum don’t see it."
+          hint="On product pages, in the cart and at checkout. Hidden while terms or delivery instructions are required, as express skips them, and on a subscription or a trade order below its minimum."
           persistent-hint
           @update:model-value="(v) => edit((d) => { d.express.visible = !!v })"
         />

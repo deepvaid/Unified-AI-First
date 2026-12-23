@@ -28,6 +28,7 @@ import { collectionByHandle, storefrontProducts } from './storefrontCatalog'
 const route = useRoute()
 const storefront = inject(STOREFRONT)!
 const commerce = useCommerceStore()
+const subscriptions = useSubscriptionsStore()
 const collection = computed(() => collectionByHandle(commerce.products, storefront.channel.value.id, String(route.params.handle ?? '')))
 
 const sections = computed(() => storefront.sectionsDrawing.value)
@@ -37,11 +38,10 @@ const intro = computed(() => {
   if (isAll.value || !collection.value) return ''
   const channelId = storefront.channel.value.id
   const own = useProductExtrasStore().collections.find((c) => c.salesChannels.includes(channelId) && c.title === collection.value!.title)
-  return own?.description.trim() ?? ''
+  return subscriptions.promiseOn(channelId, own?.description.trim() ?? '')
 })
 const settings = computed(() => gridSettings(storefront.theme.value?.templates.collection))
 
-const subscriptions = useSubscriptionsStore()
 /** The plans the explainer shows: on the Subscription collection only, the store's active ones, the preselected first. */
 const plans = computed(() => {
   if (String(route.params.handle ?? '') !== 'subscription' || storefront.trade.buyer.value || !storefront.trade.pricesShown.value) return []
@@ -74,7 +74,7 @@ const noun = computed(() => storeNoun(storefrontProducts(commerce.products, stor
       :scope="isAll ? '' : title"
     >
       <template #lead>
-        <StorefrontSubscribeSave :plans="plans" />
+        <StorefrontSubscribeSave :plans="plans" :can="subscriptions.selfServiceFor(storefront.channel.value.id)" />
       </template>
       <template #empty>
         <div class="sf-collection-v2__empty">
@@ -94,7 +94,7 @@ const noun = computed(() => storeNoun(storefrontProducts(commerce.products, stor
     <h1 class="sf-page-title sf-collection__title">{{ collection.title }}</h1>
     <p v-if="intro" class="sf-collection__intro">{{ intro }}</p>
     <p class="sf-collection__count sf-muted">{{ collection.products.length }} {{ collection.products.length === 1 ? 'product' : 'products' }}</p>
-    <StorefrontSubscribeSave :plans="plans" />
+    <StorefrontSubscribeSave :plans="plans" :can="subscriptions.selfServiceFor(storefront.channel.value.id)" />
     <div v-if="collection.products.length" class="sf-grid">
       <StorefrontProductCard v-for="product in collection.products" :key="product.id" :product="product" />
     </div>
