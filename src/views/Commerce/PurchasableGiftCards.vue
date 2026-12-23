@@ -492,13 +492,6 @@ function notify(text: string) { toast.success(text) }
         <v-select v-model="form.status" label="Status" :items="['Draft', 'Active', 'Archived']" />
       </MpFormGrid>
 
-      <MpFormSection title="Media" />
-      <v-card variant="flat" border rounded="lg" class="d-flex flex-column align-center justify-center text-center media-placeholder">
-        <v-icon size="20" class="text-medium-emphasis mb-2">image-plus</v-icon>
-        <div class="text-body-2 font-weight-medium">Add media</div>
-        <div class="text-caption text-medium-emphasis">Drag & drop or click to upload (mock)</div>
-      </v-card>
-
       <v-expansion-panels v-model="organiseOpen" variant="accordion" class="organise-panels" multiple>
         <v-expansion-panel elevation="0" rounded="lg">
           <v-expansion-panel-title class="mp-meta-label organise-panels__title">Organise</v-expansion-panel-title>
@@ -543,14 +536,6 @@ function notify(text: string) { toast.success(text) }
 
 <style scoped>
 .font-mono-field :deep(input) { font-family: var(--mp-fontFamily-mono); }
-/* Card-root inset on the card token (B1). `.media-placeholder.v-card` out-specifies
-   v-card's own border rule, so the dashed hairline needs no !important. The old
-   cursor: pointer is dropped — nothing handles a click on this placeholder. */
-.media-placeholder.v-card {
-  padding: var(--mp-component-card-paddingSpacious);
-  border-style: dashed;
-  border-color: var(--border-strong);
-}
 .organise-panels :deep(.v-expansion-panel) { border: 1px solid var(--border-subtle); }
 /* Eyebrow type comes from the global .mp-meta-label utility (the same
    --mp-text-metaLabel-* tokens MpFormSection's heading uses), so the accordion

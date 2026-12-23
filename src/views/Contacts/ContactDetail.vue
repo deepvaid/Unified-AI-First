@@ -377,11 +377,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
         <v-card flat border rounded="lg" class="dc-card">
           <MpSectionHeader title="Contact Lists">
             <template #actions>
-              <v-tooltip text="Edit contact lists" location="bottom">
-                <template #activator="{ props: tooltip }">
-                  <v-btn v-bind="tooltip" icon="pencil" variant="text" size="small" density="comfortable" aria-label="Edit contact lists" />
-                </template>
-              </v-tooltip>
+              <RouterLink class="mp-link text-body-2" :to="{ name: 'ContactLists', params: { accountId: route.params.accountId } }">All lists</RouterLink>
             </template>
           </MpSectionHeader>
 
@@ -486,16 +482,10 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
 
               <!-- Customer Engagement Section -->
               <v-card flat border rounded="lg" class="dc-card">
-                <MpSectionHeader title="Customer Engagement (Last 7 days)">
-                  <template #actions>
-                    <v-btn variant="text" prepend-icon="list-filter" size="small" @click="toast.info('Filters are not available yet.')">Filters</v-btn>
-                  </template>
-                </MpSectionHeader>
+                <MpSectionHeader title="Customer Engagement (Last 7 days)" />
 
                 <v-tabs v-model="engagementSubTab" density="compact" color="primary" show-arrows class="mb-3">
                   <v-tab value="emails">Emails</v-tab>
-                  <v-tab value="orders">Orders</v-tab>
-                  <v-tab value="sms">SMS</v-tab>
                   <v-tab value="tickets">Tickets</v-tab>
                 </v-tabs>
 
@@ -520,7 +510,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                 </div>
 
                 <!-- Tickets engagement — quiet stat strip -->
-                <div v-else-if="engagementSubTab === 'tickets'" class="ce-stats mb-5">
+                <div v-else class="ce-stats mb-5">
                   <div class="ce-stat">
                     <div class="ce-stat__value num">{{ detail.engagement.tickets.total }}</div>
                     <div class="ce-stat__label mp-meta-label">Total</div>
@@ -536,13 +526,6 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                   <div class="ce-stat">
                     <div class="ce-stat__value num">{{ detail.engagement.tickets.onHold }}</div>
                     <div class="ce-stat__label mp-meta-label">On-hold</div>
-                  </div>
-                </div>
-
-                <!-- Orders / SMS engagement -->
-                <div v-else class="mb-5">
-                  <div class="text-body-2 text-medium-emphasis pa-4 text-center">
-                    {{ engagementSubTab === 'orders' ? 'Order engagement data' : 'SMS engagement data' }} is not available yet
                   </div>
                 </div>
 
@@ -601,9 +584,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                       <MpStatusChip v-for="s in c.statuses" :key="s" :status="s" type="campaign" size="sm" />
                     </div>
                   </div>
-                  <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending a campaign is not available yet.')">Re-send Campaign</v-btn>
-                  <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
+                  <div class="text-caption text-medium-emphasis text-no-wrap">{{ c.sentDate }}</div>
                 </v-card>
               </div>
 
@@ -618,9 +599,7 @@ const { visibleHeaders: visibleCartHeaders } = useResponsiveTableHeaders(cartHea
                       <MpStatusChip v-for="s in c.statuses" :key="s" :status="s" type="campaign" size="sm" />
                     </div>
                   </div>
-                  <div class="text-caption text-medium-emphasis text-no-wrap mr-3">{{ c.sentDate }}</div>
-                  <v-btn variant="flat" size="small" color="surface" class="text-none" @click="toast.info('Re-sending is not available yet.')">Re-send</v-btn>
-                  <v-btn variant="text" size="small" class="text-none text-medium-emphasis">Details</v-btn>
+                  <div class="text-caption text-medium-emphasis text-no-wrap">{{ c.sentDate }}</div>
                 </v-card>
               </div>
 

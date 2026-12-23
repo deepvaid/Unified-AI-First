@@ -13,7 +13,7 @@ const maropay = useMaropayStore()
 const caption = computed(() => {
   const terms = maropay.terms
   return terms.acceptedAt
-    ? `Rates from the terms you accepted on ${formatDay(terms.acceptedAt)} (version ${terms.version}). Illustrative in this prototype. No additional Maropay fee.`
+    ? `Rates from the terms you accepted on ${formatDay(terms.acceptedAt)} (version ${terms.version}). Illustrative. No additional Maropay fee.`
     : undefined
 })
 </script>

@@ -585,7 +585,7 @@ const searchGroups = computed(() => {
             </div>
           </div>
           <div v-else class="pa-5 text-center text-body-2 text-medium-emphasis">
-            No local prototype results. Ask Da Vinci to explore this request.
+            No results. Ask Da Vinci about it instead.
           </div>
         </div>
         <div class="appbar-mobile-search-card__footer">

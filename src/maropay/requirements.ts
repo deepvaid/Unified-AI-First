@@ -614,7 +614,7 @@ export const MOCK_ERRORS: Record<MockErrorKey, MockError> = {
     scope: 'representative', alternativeFromRules: false, alternative: null,
     reason: 'They couldn’t confirm the representative’s identity from the details provided.',
     title: (name) => `Upload a photo ID for ${name}`,
-    description: 'A passport, driving licence or national ID for the person who represents the business. Only the file name is kept in this prototype.',
+    description: 'A passport, driving licence or national ID for the person who represents the business. Only the file name is kept.',
     allowedWhen: () => null,
   },
   document_unreadable: {
@@ -659,7 +659,7 @@ export const MOCK_ERRORS: Record<MockErrorKey, MockError> = {
     scope: 'owner', alternativeFromRules: false, alternative: null,
     reason: 'They couldn’t confirm the owner’s identity from the details provided.',
     title: (name) => `Upload a photo ID for ${name}`,
-    description: 'A passport, driving licence or national ID for this owner. Only the file name is kept in this prototype.',
+    description: 'A passport, driving licence or national ID for this owner. Only the file name is kept.',
     allowedWhen: (state) => (firstOwner(state) ? null : 'This business has no additional owners on file.'),
   },
 }

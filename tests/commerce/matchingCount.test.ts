@@ -21,3 +21,9 @@ test('a table’s count follows its search', () => {
 test('only what the table has a column for is searched', () => {
   assert.equal(matchingCount(rows, headers, 'not a column'), 0)
 })
+
+test('a column that works its value out is searched by what it shows', () => {
+  const worked = [...headers, { key: 'size', value: (row: { total: number }) => (row.total > 20 ? 'Large' : undefined) }]
+  assert.equal(matchingCount(rows, worked, 'large'), 2)
+  assert.equal(matchingCount(rows, worked, 'undefined'), 0)
+})

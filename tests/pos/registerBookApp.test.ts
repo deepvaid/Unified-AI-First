@@ -88,7 +88,8 @@ test('a sale is still there after a reload, with the stock it took, and a void t
 test('only what was done here is kept: a sample sale refunded here stays refunded, the sample sales are not stored', async () => {
   openBrowser()
   const commerce = openTab()
-  const [full, part] = commerce.posOrders.filter((o) => o.paymentStatus === 'Paid' && parseFloat(o.total) > 50)
+  // Paid one way: the refund of a split sale also says where the money goes. Today's sales come in through the day.
+  const [full, part] = commerce.posOrders.filter((o) => o.paymentStatus === 'Paid' && parseFloat(o.total) > 50 && (o.tenders?.length ?? 0) < 2)
   commerce.refundPosOrder(full!.id)
   commerce.refundOrder(part!.id, '10.00', 'Damaged')
   commerce.addOrderNote(part!.id, 'Kept the box')

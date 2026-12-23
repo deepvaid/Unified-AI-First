@@ -73,6 +73,7 @@ export interface StaffMember {
   locationIds: string[]
   pinSet: boolean
   active: boolean
+  /** Empty until the first sign-in. */
   lastLoginAt: string
 }
 
@@ -421,6 +422,16 @@ export const useRetailStore = defineStore('retail', () => {
     if (r) r.lastSeenAt = new Date().toISOString()
   }
 
+  /** A new register, online with nothing waiting. */
+  function pairRegister(payload: Pick<Register, 'name' | 'locationId' | 'deviceType' | 'pairedTerminal' | 'pairedPrinter'>) {
+    registerList.value.push({ ...payload, id: `reg-${Date.now()}`, deviceModel: payload.deviceType, appVersion: '1.4.2', status: 'online', lastSeenAt: new Date().toISOString(), pendingOfflineTxns: 0 })
+  }
+
+  function updateStaff(id: string, patch: Pick<StaffMember, 'name' | 'role' | 'locationIds'>) {
+    const a = staffList.value.find((x) => x.id === id)
+    if (a) Object.assign(a, patch)
+  }
+
   function toggleStaffActive(id: string) {
     const a = staffList.value.find((x) => x.id === id)
     if (a) a.active = !a.active
@@ -444,7 +455,7 @@ export const useRetailStore = defineStore('retail', () => {
       locationIds: payload.locationIds,
       pinSet: false,
       active: true,
-      lastLoginAt: new Date().toISOString(),
+      lastLoginAt: '',
     })
   }
 
@@ -518,6 +529,8 @@ export const useRetailStore = defineStore('retail', () => {
     queueOfflineSale,
     deactivateRegisters,
     pairAgain,
+    pairRegister,
+    updateStaff,
     toggleStaffActive,
     resetPin,
     addStaff,

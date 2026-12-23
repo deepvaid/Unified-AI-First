@@ -18,6 +18,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
+import PlgTalkToSalesDialog from '@/components/plg/PlgTalkToSalesDialog.vue'
 
 /**
  * Feed template editor — live block preview on the left, configuration rail on
@@ -27,6 +28,7 @@ const store = useProductExtrasStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const salesOpen = ref(false)
 
 const accountId = computed(() => String(route.params.accountId))
 const listPath = computed(() => `/commerce/${accountId.value}/product_recommendations/product_feed_templates`)
@@ -300,7 +302,7 @@ function stepColumns(delta: number) {
                 brand-level styling — beyond what feed templates cover.
               </p>
             </div>
-            <v-btn variant="outlined" class="text-none flex-shrink-0" append-icon="arrow-up-right">Book a demo</v-btn>
+            <v-btn variant="outlined" class="text-none flex-shrink-0" @click="salesOpen = true">Talk to sales</v-btn>
           </div>
         </v-card>
       </v-col>
@@ -504,6 +506,8 @@ function stepColumns(delta: number) {
       :confirm-label="leaveConfirmLabel"
       @confirm="discardAndLeave"
     />
+
+    <PlgTalkToSalesDialog v-model="salesOpen" />
   </div>
 </template>
 

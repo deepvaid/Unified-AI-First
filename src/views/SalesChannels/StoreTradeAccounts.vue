@@ -104,7 +104,7 @@ function save(): void {
       <MpEmptyState
         icon="briefcase-business"
         title="Business accounts are not available on this store"
-        description="In this prototype they work on the demo stores and on stores made from a theme."
+        description="They work on the demo stores and on stores made from a theme."
       />
     </v-card>
 

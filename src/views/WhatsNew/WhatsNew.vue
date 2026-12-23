@@ -35,7 +35,7 @@ function target(note: ChangeNote): RouteLocationRaw | undefined {
 
 <template>
   <div>
-    <MpPageHeader title="What's new" subtitle="Changes to this prototype, newest first" />
+    <MpPageHeader title="What's new" subtitle="Recent changes, newest first" />
 
     <v-card flat border rounded="lg" class="mp-card-inset">
       <MpListRow
@@ -52,7 +52,7 @@ function target(note: ChangeNote): RouteLocationRaw | undefined {
         v-if="!notes.length"
         icon="megaphone"
         title="No changes listed yet"
-        description="Changes to this prototype will show up here."
+        description="Recent changes show up here."
       />
     </v-card>
   </div>
