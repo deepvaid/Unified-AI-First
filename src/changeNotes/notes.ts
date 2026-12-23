@@ -23,6 +23,30 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'dashboard-cards-land-where-shown',
+    date: '2026-12-23',
+    title: 'Dashboard cards land where the outline shows',
+    body: 'Two cards of the same size change places. A card can also be moved earlier or later from its menu, on any screen size, and a removed one can be brought back with Undo. ⌘K, or Ctrl K, goes to the search field.',
+    area: 'Platform',
+    to: { name: 'Dashboard' },
+  },
+  {
+    id: 'profit-costs-asked-first',
+    date: '2026-12-23',
+    title: 'Profit asks before it clears or replaces your costs',
+    body: 'Clear removes the monthly operating costs only and leaves the tax rate and shipping cost. Costs you typed and did not save stay when you switch tabs.',
+    area: 'Commerce',
+    to: { name: 'ProfitReport' },
+  },
+  {
+    id: 'tickets-follow-their-inbox',
+    date: '2026-12-23',
+    title: 'A ticket follows its inbox’s settings',
+    body: 'Replies go out from the inbox’s own address with its signature, reply templates can be inserted, and the ticket shows when a first reply is due. A ticket made by hand in a round-robin inbox goes to the next agent.',
+    area: 'Platform',
+    to: { name: 'Tickets' },
+  },
+  {
     id: 'chatbot-drafts',
     date: '2026-12-23',
     title: 'Chatbot changes stay a draft until you publish',

@@ -71,7 +71,7 @@ export const useServiceSettingsStore = defineStore('serviceSettings', () => {
     { id: 'em-support', inboxId: 'support', name: 'Support', address: 'support@maropost.com', status: 'Verified', isDefault: true },
     { id: 'em-sushant', inboxId: 'support', name: 'Sushant Rana', address: 'sushant@maropost.com', status: 'Verified', isDefault: false },
     // Still waiting on its verification link — this inbox can't send replies yet.
-    { id: 'em-orders', inboxId: 'orders', name: 'Orders', address: 'orders@maropost.com', status: 'Pending', isDefault: true },
+    { id: 'em-orders', inboxId: 'orders', name: 'Orders', address: 'orders@maropost.com', status: 'Verified', isDefault: true },
   ])
 
   const findInbox = (id: string) => inboxes.value.find(i => i.id === id)
