@@ -20,7 +20,7 @@ import { paymentKindOf } from '@/profit/rates'
 import { buildStatement, splitSales, type SplitBy, type Statement } from '@/profit/statement'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { daysAgoOf, useAnalyticsStore } from '@/stores/useAnalytics'
-import { TENDER_LABELS, useCommerceStore, type Order } from '@/stores/useCommerce'
+import { TENDER_LABELS, skuAt, useCommerceStore, type Order } from '@/stores/useCommerce'
 import { browserStorage } from '@/stores/demoKeep'
 import { useRetailStore } from '@/stores/useRetail'
 
@@ -43,25 +43,30 @@ export const useProfitStore = defineStore('profit', () => {
   const retail = useRetailStore()
 
   // ── Cost prices ────────────────────────────────────────────────────────────
+  /** The shop's own catalogue as it is now. A product is known by its id, 1000 + its place in CATALOGUE, wherever it stands in the list. */
+  const catalogue = computed(() => commerce.products.filter((product) => CATALOGUE[product.id - 1000]))
+
+  /** Each catalogue product's cost and category, by the SKU its past orders were sold under, even once it is deleted, and by the one it has now. */
+  const catalogueBySku = computed(() => {
+    const facts = new Map<string, { cost?: number; category: string }>(CATALOGUE.map((item, index) => [skuAt(index), item]))
+    for (const { id, sku, category } of catalogue.value) {
+      const fact = { cost: CATALOGUE[id - 1000]!.cost, category }
+      facts.set(skuAt(id - 1000), fact).set(sku, fact)
+    }
+    return facts
+  })
+
   // What the shop pays for a product, by SKU: the web catalogue (src/business/catalogue.ts, where
   // seven products have none) and the stores' range (src/business/storeSales.ts).
   const costBySku = computed(() => {
     const costs = new Map<string, number>()
-    commerce.products.forEach((product, index) => {
-      const cost = CATALOGUE[index]?.cost
-      if (cost !== undefined) costs.set(product.sku, cost)
-    })
+    for (const [sku, { cost }] of catalogueBySku.value) if (cost !== undefined) costs.set(sku, cost)
     for (const product of STORE_PRODUCTS) costs.set(product.sku, product.cost)
     return costs
   })
 
-  /** The shop's own catalogue by SKU: a product's category, and what is on the shelf. */
-  const catalogueBySku = computed(() => new Map(commerce.products.slice(0, CATALOGUE.length).map((product) => [product.sku, product])))
-
   // ── Orders as sale facts ───────────────────────────────────────────────────
   const isPaidSource = (source: string | undefined): source is PaidSource => PAID_SOURCES.includes(source as PaidSource)
-  /** A paid web order still in the warehouse. */
-  const WAITING = ['Not Ready', 'Ready For Fulfillment', 'Unapproved']
 
   function toFact(order: Order, daysAgo: number): OwnerSale {
     const kind = order.channelType === 'offline_store' ? 'store' : order.channelType === 'marketplace' ? 'marketplace' : 'web'
@@ -110,7 +115,7 @@ export const useProfitStore = defineStore('profit', () => {
       daysAgo,
       returning: analytics.returningOrderIds.has(order.id),
       refunded: order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded',
-      awaitingDispatch: counts && kind !== 'store' && WAITING.includes(order.fulfillmentStatus),
+      awaitingDispatch: counts && commerce.isToSend(order),
     }
   }
 
@@ -230,7 +235,7 @@ export const useProfitStore = defineStore('profit', () => {
   })
 
   // ── The owner view: this month so far (src/profit/ownerView.ts) ────────────
-  const stock = computed<StockRow[]>(() => [...catalogueBySku.value.values()].map((product) => ({
+  const stock = computed<StockRow[]>(() => catalogue.value.map((product) => ({
     sku: product.sku,
     label: product.name,
     onHand: product.inventory,

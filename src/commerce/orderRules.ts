@@ -2,6 +2,8 @@
 // what each leaves behind. Every screen and bulk action asks here, so they agree.
 // Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:commerce` runs
 // them in Node. A payment Maropay tracks has its own refund rules (src/maropay/).
+import { isManualKind } from '../maropay/providers.ts'
+import type { ProviderKind } from '../maropay/providers.ts'
 
 /** The fields these rules read. A commerce `Order` satisfies it. */
 export interface OrderFacts {
@@ -29,7 +31,19 @@ const cents = (amount: string | number): number => Math.round(Number(amount) * 1
 /** Whether an order has left the warehouse, by the status it shows. */
 export const hasLeft = (fulfillmentStatus: string): boolean => /^(shipped|delivered|fulfilled)$/i.test(fulfillmentStatus)
 
+/**
+ * What an order's status reads as, on every page, filter and report: Refunded once all its money is
+ * back. The order itself keeps where it had got to (`status`), so one refunded before it shipped can
+ * still be cancelled, which puts its stock back, and a refund the bank returns leaves it as it was.
+ */
+export const orderStatusOf = (order: Pick<OrderFacts, 'status' | 'paymentStatus'>): string =>
+  order.paymentStatus === 'Refunded' && order.status !== 'Cancelled' ? 'Refunded' : order.status
+
 // ── Refunds ──────────────────────────────────────────────────────────────────
+
+/** Whether an order's money arrived outside the store: a bank deposit, cheque or cash on delivery, an invoice, a draft marked as paid. Its refund is only recorded here; the merchant sends the money. */
+export const refundedByHand = (order: { paidOutside?: boolean; paymentProvider?: ProviderKind }): boolean =>
+  !!order.paidOutside || (!!order.paymentProvider && isManualKind(order.paymentProvider))
 
 /** What has been given back on an order: all of it once its payment is Refunded. */
 export function amountRefunded(order: Pick<OrderFacts, 'paymentStatus' | 'total' | 'refunded'>): number {
@@ -85,6 +99,9 @@ export function fulfillState(order: Pick<OrderFacts, 'status' | 'fulfillmentStat
   if (order.fulfillmentStatus === 'Return Requested') return no('Return requested')
   return yes
 }
+
+/** Whether an order is waiting to be sent, as the Not Fulfilled tab and Da Vinci count them. A sale parked at a register is not. */
+export const stillToSend = (order: Pick<OrderFacts, 'status' | 'fulfillmentStatus' | 'paymentStatus' | 'pos'>): boolean => !order.pos && fulfillState(order).allowed
 
 // ── Several orders at once ───────────────────────────────────────────────────
 

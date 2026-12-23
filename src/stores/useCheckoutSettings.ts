@@ -79,6 +79,18 @@ export const useCheckoutSettingsStore = defineStore('checkoutSettings', () => {
     entry.draft = cloneCheckout(entry.published)
   }
 
+  /**
+   * The payment methods were put in another order outside the builder (src/storefront/paymentOrder.ts).
+   * Shoppers get it at once, and so does the draft, unless it holds an order of its own that waits for a Publish.
+   */
+  function reorderPayment(channelId: string, change: (order: readonly string[]) => string[]): void {
+    attach(channelId)
+    const { published, draft } = kept.value[channelId]!
+    const follows = draft.payment.order.join() === published.payment.order.join()
+    published.payment.order = change(published.payment.order)
+    if (follows) draft.payment.order = [...published.payment.order]
+  }
+
   /** The store was restored or deleted: its checkout is the usual one again. */
   function forget(channelId: string): void {
     keeper.clear(channelId)
@@ -86,5 +98,5 @@ export const useCheckoutSettingsStore = defineStore('checkoutSettings', () => {
     keeper.adopt(channelId)
   }
 
-  return { attach, published, draft, isDirty, isSet, publishedAt, edit, publish, discard, forget }
+  return { attach, published, draft, isDirty, isSet, publishedAt, edit, publish, discard, reorderPayment, forget }
 })

@@ -51,20 +51,18 @@ export function useFocusTrap(
       return
     }
     if (e.key !== 'Tab' || !panel.value) return
-    const focusable = Array.from(
+    const active = document.activeElement
+    const stops = Array.from(
       panel.value.querySelectorAll<HTMLElement>(FOCUSABLE),
-      // Skip elements hidden inside collapsed sections (display:none ancestors etc.).
-    ).filter(el => el.offsetParent !== null)
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (!first || !last) return
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
+      // Skip elements hidden inside collapsed sections (display:none ancestors etc.), and those only
+      // an arrow key reaches (a v-list's items): Tab from one goes on to the stop after it.
+    ).filter(el => el.tabIndex >= 0 && el.offsetParent !== null)
+    const ahead = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING
+    if (!active || stops.some(el => active.compareDocumentPosition(el) & ahead)) return
+    const target = stops[e.shiftKey ? stops.length - 1 : 0]
+    if (!target) return
+    e.preventDefault()
+    target.focus()
   }
 
   return { onKeydown }

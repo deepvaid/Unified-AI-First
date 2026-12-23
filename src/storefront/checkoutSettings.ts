@@ -378,6 +378,17 @@ export function nextStep(step: CheckoutStep): CheckoutStep | null {
 
 // ── The look ─────────────────────────────────────────────────────────
 
+/** "1f4e8c" or "#1f4e8c" as "#1F4E8C"; null for anything else. A short colour is not whole: "#1f4" may be on its way to "#1f4e8c". */
+export function wholeColour(text: string): string | null {
+  const digits = /^#?([0-9a-f]{6})$/i.exec(text.trim())?.[1]
+  return digits ? `#${digits.toUpperCase()}` : null
+}
+
+/** What was typed once the merchant is done with it: a whole colour, or a short one written out ("#1a2" is "#11AA22"). */
+export function finishedColour(text: string): string | null {
+  return wholeColour(text.trim().replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i, '$1$1$2$2$3$3'))
+}
+
 /** `url("…")` for a picture the checkout may draw; empty for anything else. */
 export function cssImage(src: string): string {
   return src && isCheckoutImage(src) ? `url("${src.replace(/["\\]/g, '')}")` : ''

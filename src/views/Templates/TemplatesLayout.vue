@@ -95,6 +95,7 @@ const specYielded = computed(() => specOpen.value && !!spec.value && !roomForSpe
 
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
     <div
+      data-page-scroll
       class="templates-shell__content"
       :class="{ 'templates-shell__content--fill': fill }"
     >

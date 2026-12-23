@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildScenario } from '../../src/maropay/scenarios.ts'
 import { applyRate, money } from '../../src/maropay/money.ts'
-import { parseState } from '../../src/maropay/model.ts'
+import { parseState, refundMessage } from '../../src/maropay/model.ts'
 import type { ShopperFlow } from '../../src/maropay/model.ts'
 import { storefrontOffer } from '../../src/maropay/storefront.ts'
 import {
   applyProcessorEvent, capturePayment, completeCheckoutAction, confirmCheckoutSession, createCheckoutSession, deactivateStore,
-  markManualPayment, setCaptureMode, setMethodEnabled, setProviderStatus, voidPayment,
+  markManualPayment, refundPayment, setCaptureMode, setMethodEnabled, setProviderStatus, voidPayment,
 } from '../../src/services/maropay/mockAdapter.ts'
 import { ATLAS, NOW, context, env } from './fixtures.ts'
 
@@ -174,6 +174,21 @@ test('a manual method places the order with payment pending; marking it received
   const never = pending.ok ? pending.value.payment! : null
   assert.ok(markManualPayment(state, never!.id, 'not_received', 'bank-3', env()).ok)
   assert.equal(never!.status, 'failed')
+})
+
+test('a refund of money that arrived outside the store is only recorded: the merchant is told to send it', () => {
+  const state = buildScenario('m10', context())
+  const session = createCheckoutSession(state, { channelId: ATLAS, methodId: 'bank_deposit', flow: 'manual', ...INPUT }, env())
+  const step = confirmCheckoutSession(state, session.ok ? session.value.id : '', env())
+  const payment = step.ok ? step.value.payment! : null
+  markManualPayment(state, payment!.id, 'received', 'bank-1', env())
+  const result = refundPayment(state, payment!.id, money(50, 'USD'), 'Damaged', 'refund-1', env())
+  assert.ok(result.ok)
+  assert.equal(payment!.timeline.at(-1)!.text, 'Refund of $0.50 recorded, to be sent by hand — Damaged')
+  assert.equal(refundMessage(result.ok ? result.value.refund : null!), 'Refund of $0.50 recorded. Send the money to the shopper yourself.')
+  const sent = { amount: money(50, 'USD'), status: 'succeeded' as const }
+  assert.equal(refundMessage({ ...sent, provider: 'stripe' }), 'Refunded $0.50 through Stripe.')
+  assert.equal(refundMessage({ ...sent, provider: 'maropay' }), 'Refunded $0.50.')
 })
 
 test('a cart of several lines becomes one order with every line and quantity', () => {

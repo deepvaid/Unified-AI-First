@@ -104,7 +104,7 @@ This is NOT a production app — it uses mock data and has no backend API.
 │   ├── router/index.ts        ← All routes (90+)
 │   ├── router/access.ts       ← Whether the account may open a page: the gate's own rule (`meta.requires` / `requiresAny`), for anything that offers a page before going there
 │   ├── router/pageKey.ts      ← When a page is made anew: for another record or account, never for a tab, a filter or a page replacing its own address. The router-views take it as their key; a page that follows its address itself sets `meta.samePage` (`tests/` covers it)
-│   ├── router/scroll.ts       ← Where the window scrolls after a navigation: a storefront page opened from another starts at its top, Back and Forward return to the saved place, a filter, sort or product choice keeps it, admin pages as before (`tests/storefront/scroll.test.ts`)
+│   ├── router/scroll.ts       ← Where the window scrolls after a navigation: a storefront page opened from another starts at its top, Back and Forward return to the saved place, a filter, sort or product choice keeps it, and an admin page does the same, in the window or in the pane marked `data-page-scroll` (`tests/storefront/scroll.test.ts`)
 │   └── styles/
 │       ├── global.scss        ← Global overrides, utilities, hover effects
 │       └── app-styles.ts      ← Shared stylesheet manifest (app + Storybook)

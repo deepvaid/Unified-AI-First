@@ -7,7 +7,7 @@ import { useCommerceStore } from '@/stores/useCommerce'
 import { demoChannelRecord, demoSnapshotOf, useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/catalog'
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
-import type { InstallChannel } from '@/storefront/demoStores/install'
+import { snapshotFor, type InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
 import { canSearch } from '@/storefront/storeSearch'
 import type { SearchableProduct, SearchRules } from '@/storefront/search'
@@ -1026,20 +1026,27 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
   })
 
   /**
-   * A demo store's report, worked out from the revenue its own page states and the products it sells
-   * (src/merchandising/reports.ts). A store made from a theme has sold nothing, so it has none.
+   * A demo store's report, worked out from the revenue its own page states and what it sold in those
+   * 30 days: the products, engines and redirects it started with (src/merchandising/reports.ts). They
+   * are over, so a theme applied since, or a product added, does not change them. A store made from a
+   * theme has sold nothing, so it has none.
    */
   function demoStoreReport(channelId: string): MerchModuleAnalytics | null {
-    const stated = homeBlueprintOf(channelId)?.admin.revenue
-    if (!stated || !storesWithOwnCatalogue(commerce.products).includes(channelId)) return null
-    const mine = <T extends { channelId: string }>(rows: T[]): T[] => rows.filter((row) => row.channelId === channelId)
+    const blueprint = homeBlueprintOf(channelId)
+    if (!blueprint) return null
+    const { products, merchandising } = snapshotFor(blueprint.homeChannel, blueprint.id, localDateKey(new Date()))
     return storeReport({
       seed: channelId,
-      revenue: statedAmount(stated),
+      revenue: statedAmount(blueprint.admin.revenue),
       // The store's own order: its best sellers first.
-      products: catalogueProducts(channelId),
-      engines: mine(allEngines.value).filter((engine) => engine.status === 'active').map((engine) => engine.name),
-      redirected: mine(allRedirects.value).flatMap((redirect) => redirect.queries),
+      products: catalogFor(products, channelId, true).map((product) => ({
+        title: product.name,
+        price: Number.parseFloat(lowestPrice(product)) || 0,
+        category: product.collections[0] ?? product.category,
+        tags: product.collections,
+      })),
+      engines: merchandising.engines.filter((engine) => engine.status === 'active').map((engine) => engine.name),
+      redirected: merchandising.redirects.flatMap((redirect) => redirect.queries),
     })
   }
 

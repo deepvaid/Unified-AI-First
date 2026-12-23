@@ -416,6 +416,28 @@ test('Restore names the checkout, launch steps, business accounts and saved addr
   assert.ok(!later.demoStores.restorePreview(NF)!.lines.includes(TRADE))
 })
 
+test('payment methods reordered outside the builder: shoppers get it at once, the draft too unless it holds an order of its own', async () => {
+  const app = await startApp()
+  makeShop(app)
+  let checkout = useCheckoutSettingsStore()
+  const orders = () => [checkout.published(SHOP).payment.order, checkout.draft(SHOP).payment.order].map((order) => order.join())
+  checkout.edit(SHOP, (d) => { d.payment.order = ['cod', 'card']; d.look.pageColor = '#112233' })
+  checkout.publish(SHOP)
+  checkout.edit(SHOP, (d) => { d.look.pageColor = '#445566' })
+  checkout.reorderPayment(SHOP, () => ['card', 'cod'])
+  assert.deepEqual(orders(), ['card,cod', 'card,cod'])
+  assert.equal(checkout.published(SHOP).look.pageColor, '#112233', 'the rest of the draft still waits for a Publish')
+
+  checkout.edit(SHOP, (d) => { d.payment.order = ['zip', 'card', 'cod'] })
+  checkout.reorderPayment(SHOP, () => ['cod', 'card'])
+  assert.deepEqual(orders(), ['cod,card', 'zip,card,cod'])
+  await settle()
+  await startApp(browser())
+  checkout = useCheckoutSettingsStore()
+  checkout.attach(SHOP)
+  assert.deepEqual(orders(), ['cod,card', 'zip,card,cod'], 'kept over a reload')
+})
+
 test('Apply says what becomes of a store’s business accounts, and does it', async () => {
   const app = await startApp()
   const TQ = 'torqline-demo'

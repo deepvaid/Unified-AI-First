@@ -5,9 +5,21 @@ export interface MoneyParts {
   formatted: string
 }
 
+// Making a formatter costs far more than using it, and the sample sales alone are written with thousands of amounts as the app starts.
+const formatters = new Map<string, Intl.NumberFormat>()
+function formatterFor(currency: string, locale: string): Intl.NumberFormat {
+  const key = `${locale} ${currency}`
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    formatters.set(key, formatter)
+  }
+  return formatter
+}
+
 /** Splits a currency value into symbol/integer/cents parts (for `.mp-money` + `.mp-money__cents` markup). */
 export const formatMoneyParts = (value: number, currency = 'USD', locale = 'en-US'): MoneyParts => {
-  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const formatter = formatterFor(currency, locale)
   const parts = formatter.formatToParts(value)
 
   let symbol = ''

@@ -11,7 +11,7 @@ const accountId = computed(() => String(route.params.accountId ?? '2000290'))
   <div class="retail-shell d-flex">
     <RetailSidebar :account-id="accountId" />
     <!-- A div, not <main>: v-main is already the page's main landmark (WCAG W-18). -->
-    <div class="retail-shell__content">
+    <div class="retail-shell__content" data-page-scroll>
       <router-view />
     </div>
   </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { CONNECTED_APPS } from '@/navigation/apps'
@@ -78,36 +78,95 @@ const sidebarMode = computed<'expanded' | 'rail'>(() => effectiveRail.value ? 'r
 const railHoveredSubGroup = ref<string | null>(null)
 const railOpenGroup = ref<string | null>(null)
 
-// Rail flyouts are teleported, so Tab from a rail icon skipped its open flyout and
-// landed in the app bar (WCAG 2.4.3 — W-14). Tab now steps into the flyout; Vuetify
-// hands focus back to the icon after its last item, and the icon's next Tab moves
-// on — the one-shot flag stops the icon's open-on-focus flyout catching it again.
-const railTabOut = ref<string | null>(null)
-const railFlyoutId = (group: NavGroup) => `rail-flyout-${keyOf(group).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+/** The rail menus that are open, by group. */
+const railOpen = ref<Record<string, boolean>>({})
 
-function enterRailFlyout(event: KeyboardEvent, group: NavGroup) {
-  if (railOpenGroup.value !== keyOf(group)) return
-  const first = document.getElementById(railFlyoutId(group))?.querySelector<HTMLElement>('.rail-flyout-item')
-  if (!first) return
-  event.preventDefault()
-  first.focus()
+function setRailOpen(group: NavGroup, open: boolean) {
+  railOpen.value = { ...railOpen.value, [keyOf(group)]: open }
+  if (open) {
+    railOpenGroup.value = keyOf(group)
+  } else {
+    railHoveredSubGroup.value = null
+    if (railOpenGroup.value === keyOf(group)) railOpenGroup.value = null
+  }
 }
 
-function onRailIconTab(event: KeyboardEvent, group: NavGroup) {
-  if (railTabOut.value === keyOf(group)) {
-    railTabOut.value = null
+// ─── Keyboard ────────────────────────────────────────────────
+// The same as icons and in full: the menu is one Tab stop, Up and Down move between its rows, and Right
+// or Enter opens a module's panel on its first item. In the panel Up and Down move, Left or Escape goes
+// back to the module, and Tab goes on from it. A panel is drawn at the end of the page, so nothing but
+// this would bring the focus to it (WCAG 2.4.3, W-14).
+const navList = ref<{ focus(to: 'next' | 'prev'): void } | null>(null)
+const panelId = (group: NavGroup) => `nav-panel-${keyOf(group).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+const moduleRow = (group: NavGroup) => document.querySelector<HTMLElement>(`#app-sidebar [aria-controls="${panelId(group)}"]`)
+
+async function enterPanel(group: NavGroup) {
+  if (effectiveRail.value) {
+    // Not beside one the mouse rests on.
+    railOpen.value = {}
+    setRailOpen(group, true)
+  } else openFlyout(group, moduleRow(group))
+  await nextTick()
+  const first = document.getElementById(panelId(group))?.querySelector<HTMLElement>('.rail-flyout-item')
+  // A rail menu is hidden for its first frames, while it finds its place, and cannot take the focus yet.
+  for (let frame = 0; first && frame < 10; frame++) {
+    first.focus()
+    if (document.activeElement === first) return
+    await new Promise(requestAnimationFrame)
+  }
+}
+
+function leavePanel(group: NavGroup) {
+  moduleRow(group)?.focus()
+  if (effectiveRail.value) setRailOpen(group, false)
+  else closeFlyout()
+}
+
+// Bound in the capture phase: a rail icon's own menu takes Up and Down for itself. (`capture-focus` is off
+// there for the same reason: a panel the mouse rests on would pull in the next focus.)
+/** With Alt, Cmd or Ctrl an arrow is the browser's own Back or Forward, not the menu's. */
+const isShortcut = (event: KeyboardEvent) => event.altKey || event.metaKey || event.ctrlKey
+
+function onModuleKeydown(event: KeyboardEvent, group: NavGroup) {
+  if (isShortcut(event)) return
+  if (event.key === 'ArrowRight') void enterPanel(group)
+  else if (event.key === 'ArrowDown') navList.value?.focus('next')
+  else if (event.key === 'ArrowUp') navList.value?.focus('prev')
+  else return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function onPanelKeydown(event: KeyboardEvent, group: NavGroup) {
+  if (isShortcut(event)) return
+  const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.rail-flyout-item')]
+  const at = items.indexOf(event.target as HTMLElement)
+  const next = ({ ArrowDown: (at + 1) % items.length, ArrowUp: (at || items.length) - 1, Home: 0, End: items.length - 1 } as Record<string, number>)[event.key]
+  if (next !== undefined) {
+    items[next]?.focus()
+  } else if (['ArrowLeft', 'Escape', 'Tab'].includes(event.key)) {
+    leavePanel(group)
+  } else {
     return
   }
-  enterRailFlyout(event, group)
+  event.stopPropagation()
+  // A Tab goes on from the module: the browser takes it there, but never out of the drawer on a phone.
+  if (event.key === 'Tab') onDrawerKeydown(event)
+  else event.preventDefault()
 }
 
-function onRailFlyoutKeydown(event: KeyboardEvent, group: NavGroup) {
-  if (event.key !== 'Tab' || event.shiftKey) return
-  const items = event.currentTarget instanceof HTMLElement
-    ? [...event.currentTarget.querySelectorAll<HTMLElement>('.rail-flyout-item')]
-    : []
-  if (items[items.length - 1] === event.target) railTabOut.value = keyOf(group)
+/** An item chosen with the keyboard or a screen reader, not a mouse: the focus goes back to the module. */
+function onPanelClick(event: MouseEvent, group: NavGroup) {
+  if (!event.detail) leavePanel(group)
 }
+// A page chosen by keyboard can turn the menu into icons, or back (Maropay, Retail): the module is then
+// another element, which takes the focus over.
+watch(effectiveRail, async () => {
+  const module = document.activeElement?.closest('#app-sidebar') && document.activeElement.getAttribute('aria-controls')
+  if (!module) return
+  await nextTick()
+  document.querySelector<HTMLElement>(`#app-sidebar [aria-controls="${module}"]`)?.focus()
+})
 const appsExpanded = ref(false)
 const flyoutOpen = ref(false)
 const flyoutGroupTitle = ref<string | null>(null)
@@ -323,6 +382,7 @@ function resetFlyoutState() {
   closeFlyout()
   railHoveredSubGroup.value = null
   railOpenGroup.value = null
+  railOpen.value = {}
 }
 
 function toggleSidebarRail() {
@@ -385,19 +445,33 @@ onUnmounted(() => {
   window.removeEventListener('pointerdown', onFlyoutOutsidePointer)
 })
 
-function updateFlyoutTop(event: Event) {
-  const target = event.currentTarget as HTMLElement | null
-  if (!target) return
+function updateFlyoutTop(row: HTMLElement | null) {
+  if (!row) return
   // The parent row's top; the stylesheet keeps the menu inside the window from there.
-  flyoutTop.value = target.getBoundingClientRect().top
-  ;(target as HTMLElement).blur?.()
+  flyoutTop.value = row.getBoundingClientRect().top
+  row.blur()
 }
 
-function onParentClick(group: NavGroup, event: Event) {
+function openFlyout(group: NavGroup, row: HTMLElement | null) {
+  updateFlyoutTop(row)
+  flyoutOpen.value = true
+  flyoutGroupTitle.value = keyOf(group)
+  openedByClick.value = true
+  hoveredParentId.value = keyOf(group)
+  expandedHoveredCascade.value = null
+}
+
+function onParentClick(group: NavGroup, event: MouseEvent | KeyboardEvent) {
   if (sidebarMode.value !== 'expanded') return
 
   if (!group.items.length) {
     if (group.singleRoute) goTo(group.singleRoute)
+    return
+  }
+
+  // Enter, Space or a screen reader's press, not a mouse.
+  if (!event.detail) {
+    void enterPanel(group)
     return
   }
 
@@ -407,12 +481,7 @@ function onParentClick(group: NavGroup, event: Event) {
     return
   }
 
-  updateFlyoutTop(event)
-  flyoutOpen.value = true
-  flyoutGroupTitle.value = keyOf(group)
-  openedByClick.value = true
-  hoveredParentId.value = keyOf(group)
-  expandedHoveredCascade.value = null
+  openFlyout(group, event.currentTarget as HTMLElement | null)
 }
 
 function onParentHover(group: NavGroup, event: MouseEvent) {
@@ -420,7 +489,7 @@ function onParentHover(group: NavGroup, event: MouseEvent) {
   if (sidebarMode.value !== 'expanded') return
   if (!flyoutOpen.value || !openedByClick.value) return
   if (flyoutGroupTitle.value === keyOf(group)) return
-  updateFlyoutTop(event)
+  updateFlyoutTop(event.currentTarget as HTMLElement | null)
   flyoutGroupTitle.value = keyOf(group)
   expandedHoveredCascade.value = null
 }
@@ -538,7 +607,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
     <!-- Navigation List — `group`, not Vuetify's `list`: its children are links,
          buttons and separators, not list items (WCAG W-01) -->
     <div class="sidebar-scroll">
-    <v-list density="compact" class="py-1" role="group" aria-label="Main navigation">
+    <v-list ref="navList" density="compact" class="py-1" role="group" aria-label="Main navigation">
       <template v-for="group in navGroups" :key="keyOf(group)">
         <template v-if="isAppsGroup(group) && !effectiveRail">
           <v-list-item
@@ -560,6 +629,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                     variant="text"
                     size="small"
                     density="comfortable"
+                    tabindex="-2"
                     class="sidebar-apps-toggle"
                     :aria-label="appsExpanded ? 'Hide installed apps' : 'Show installed apps'"
                     @click.stop.prevent="appsExpanded = !appsExpanded"
@@ -641,11 +711,13 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             role="button"
             aria-haspopup="menu"
             :aria-expanded="flyoutOpen && flyoutGroupTitle === keyOf(group)"
+            :aria-controls="panelId(group)"
             rounded="lg"
             :active="isModuleActive(group)"
             active-class="active-nav-item"
             class="mb-1 sidebar-text sidebar-parent-row__label"
             @click.prevent="onParentClick(group, $event)"
+            @keydown.capture="onModuleKeydown($event, group)"
             @mouseenter="onParentHover(group, $event)"
           >
             <template #append>
@@ -672,20 +744,15 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
           :close-delay="120"
           offset="8"
           :close-on-content-click="false"
-          :id="railFlyoutId(group)"
-          :content-props="{ onKeydown: (e: KeyboardEvent) => onRailFlyoutKeydown(e, group) }"
-          @update:model-value="(v: boolean) => {
-            if (v) {
-              railOpenGroup = keyOf(group)
-            } else {
-              railHoveredSubGroup = null
-              if (railOpenGroup === keyOf(group)) railOpenGroup = null
-            }
-          }"
+          :capture-focus="false"
+          :id="panelId(group)"
+          :content-props="{ role: 'menu', 'aria-label': `${group.title} menu`, onKeydown: (e: KeyboardEvent) => onPanelKeydown(e, group), onClickCapture: (e: MouseEvent) => onPanelClick(e, group) }"
+          :model-value="railOpen[keyOf(group)] ?? false"
+          @update:model-value="setRailOpen(group, $event)"
         >
           <template #activator="{ props: menuProps }">
             <v-list-item
-              v-bind="menuProps"
+              v-bind="{ ...menuProps, onFocus: undefined }"
               :prepend-icon="group.icon"
               :title="''"
               link
@@ -697,10 +764,8 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               :aria-current="isModuleActive(group) ? 'true' : undefined"
               class="sidebar-text mb-1"
               :class="{ 'rail-icon-hovered': railOpenGroup === keyOf(group) }"
-              @keydown.tab.exact="onRailIconTab($event, group)"
-              @keydown.enter="enterRailFlyout($event, group)"
-              @keydown.space="enterRailFlyout($event, group)"
-              @blur="railTabOut = null"
+              @keydown.capture="onModuleKeydown($event, group)"
+              @click="!$event.detail && enterPanel(group)"
             />
           </template>
 
@@ -711,6 +776,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               v-for="item in group.items"
               :key="item.title"
               type="button"
+              role="menuitem"
               class="rail-flyout-item"
               :class="{ 'rail-flyout-item--active': ('route' in item) && routeMatches(item.route) }"
               @click="('route' in item) && activateNavItem(item as NavItem)"
@@ -734,6 +800,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 <template v-if="isCascadeSubGroup(sub)">
                   <button
                     type="button"
+                    role="menuitem"
                     class="rail-flyout-item rail-flyout-item--has-sub"
                     :class="{ 'rail-flyout-item--active': railHoveredSubGroup === sub.title }"
                     @mouseenter="railHoveredSubGroup = sub.title ?? null"
@@ -749,6 +816,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                     v-for="child in sub.items"
                     :key="child.title"
                     type="button"
+                    role="menuitem"
                     class="rail-flyout-item"
                     :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
                     @click="goTo(child.route); railHoveredSubGroup = null"
@@ -770,6 +838,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                   v-for="flat in railFlatItems(group)"
                   :key="flat.title"
                   type="button"
+                  role="menuitem"
                   class="rail-flyout-item"
                   :class="{ 'rail-flyout-item--active': routeMatches(flat.route) }"
                   @click="goTo(flat.route); railHoveredSubGroup = null"
@@ -793,6 +862,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 v-for="child in activeRailSubGroupItems(group)"
                 :key="child.title"
                 type="button"
+                role="menuitem"
                 class="rail-flyout-item"
                 :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
                 @click="goTo(child.route)"
@@ -808,6 +878,17 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             </div>
           </div>
         </v-menu>
+        <!-- An icon's name while the keyboard is on it: the mouse opens the panel, which has it. Outside the menu,
+             which closes itself when an overlay of its own closes. -->
+        <v-tooltip
+          v-if="effectiveRail && group.items.length"
+          :activator="`#app-sidebar [aria-controls='${panelId(group)}']`"
+          location="end"
+          open-on-focus
+          :open-on-hover="false"
+          :disabled="railOpen[keyOf(group)]"
+          :text="group.title"
+        />
 
         <v-divider v-if="group.dividerAfter" class="sidebar-divider my-1 mx-3" />
       </template>
@@ -819,16 +900,20 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
   <Teleport to="body">
     <div
       v-if="!effectiveRail && flyoutOpen && flyoutGroup"
+      :id="panelId(flyoutGroup)"
       class="sidebar-expanded-flyout"
       role="menu"
       :aria-label="`${flyoutGroup.title} menu`"
       :style="{ '--flyout-anchor-top': flyoutTop + 'px' }"
+      @keydown="onPanelKeydown($event, flyoutGroup)"
+      @click.capture="onPanelClick($event, flyoutGroup)"
     >
       <div v-if="!hasSubGroups(flyoutGroup)" class="rail-flyout-card">
         <button
           v-for="item in flyoutGroup.items"
           :key="item.title"
           type="button"
+          role="menuitem"
           class="rail-flyout-item"
           :class="{ 'rail-flyout-item--active': 'route' in item && routeMatches((item as NavItem).route) }"
           @mousedown.stop
@@ -852,6 +937,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             <template v-if="isCascadeSubGroup(sub)">
               <button
                 type="button"
+                role="menuitem"
                 class="rail-flyout-item rail-flyout-item--has-sub"
                 :class="{ 'rail-flyout-item--active': expandedHoveredCascade === sub.title }"
                 :aria-expanded="expandedHoveredCascade === sub.title"
@@ -867,6 +953,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
                 v-for="child in sub.items"
                 :key="child.title"
                 type="button"
+                role="menuitem"
                 class="rail-flyout-item"
                 :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
                 @mousedown.stop
@@ -889,6 +976,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
               v-for="flat in railFlatItems(flyoutGroup)"
               :key="flat.title"
               type="button"
+              role="menuitem"
               class="rail-flyout-item"
               :class="{ 'rail-flyout-item--active': routeMatches(flat.route) }"
               @mousedown.stop
@@ -912,6 +1000,7 @@ function onFlyoutChildPointerDown(item: NavItem, event: PointerEvent) {
             v-for="child in expandedCascadeItems"
             :key="child.title"
             type="button"
+            role="menuitem"
             class="rail-flyout-item"
             :class="{ 'rail-flyout-item--active': routeMatches(child.route) }"
             @mousedown.stop
