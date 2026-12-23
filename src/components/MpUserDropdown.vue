@@ -115,17 +115,19 @@ function chooseLanguage(code: LanguageCode) {
   toast.success(`Language set to ${profileStore.currentLanguage.label}. ${LANGUAGE_NOTE}`)
 }
 
-function switchAccount(id: string) {
-  accountsStore.switchTo(id)
+async function switchAccount(id: string) {
   closeUserMenu()
   // Reflect the chosen account in the URL so it stays the source of truth for
   // gating; keep the current page, swapping only the accountId.
   const current = router.currentRoute.value
   if (current.name && current.params.accountId && current.params.accountId !== id) {
-    router
+    const stayed = await router
       .push({ name: current.name, params: { ...current.params, accountId: id }, query: current.query })
       .catch(() => router.push({ name: 'DaVinciAI', params: { accountId: id } }))
+    // The page has unsaved changes and is asking about them: the account is as it was.
+    if (stayed) return
   }
+  accountsStore.switchTo(id)
 }
 
 /** The sign-in page is a static page beside the app, so this leaves the app. */

@@ -54,9 +54,12 @@ const existing = computed(() => (query.value.trim() && (isNew.value || meant(que
   : undefined))
 const canSave = computed(() => dirty.value && !!query.value.trim() && !existing.value)
 
+// Its link goes to the pins that are there. A new form with nothing pinned yet need not ask on the way.
+const nothingToLose = computed(() => isNew.value && existing.value && !pinnedIds.value.length)
+
 // Sidebar links and the header Back used to drop unsaved pin edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(dirty, { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
+  useDirtyLeaveGuard(computed(() => dirty.value && !nothingToLose.value), { title: 'Discard this pin?', message: 'Your pin changes are not saved. Leaving now discards them.' })
 
 /* ── Product panes ────────────────────────────────────────────── */
 // The unpinned pane mocks the query's search results: products matching the

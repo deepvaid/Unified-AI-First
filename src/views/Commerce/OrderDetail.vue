@@ -294,7 +294,6 @@ const { confirmLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLab
   message: 'The internal note you typed has not been added to the order. Leaving now will discard it.',
   confirmLabel: 'Discard note',
   beforeUnload: true,
-  sameRoute: true,
 })
 const timelineNewestFirst = computed(() => order.value ? [...order.value.timeline].reverse() : [])
 

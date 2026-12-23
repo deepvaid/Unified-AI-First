@@ -14,6 +14,7 @@ import StoreShell from './StoreShell.vue'
 import { buildCurrentMenu } from '../nav/currentMenu'
 import { provideChatbotLinks } from '@/composables/useChatbotLinks'
 import { provideServiceLinks } from '@/composables/useServiceLinks'
+import { pageKey } from '@/router/pageKey'
 import { currentChatbotLinks } from '../kit/chatbotLinks'
 import { CURRENT_SERVICE_LINKS } from '../kit/serviceLinks'
 import { CURRENT_ACCOUNT_ID } from '../paths'
@@ -89,7 +90,7 @@ onUnmounted(() => {
     <v-container fluid class="mp-main-shell">
       <SettingsShell v-if="shell === 'settings'"><router-view /></SettingsShell>
       <StoreShell v-else-if="shell === 'store'"><router-view /></StoreShell>
-      <MerchShell v-else-if="shell === 'merch'"><router-view /></MerchShell>
+      <MerchShell v-else-if="shell === 'merch'"><router-view :key="pageKey" /></MerchShell>
       <!-- A Journey editor owns one working copy, even on a history change of just the id. -->
       <router-view v-else :key="route.path.includes('/journeys') ? route.fullPath : undefined" />
     </v-container>
