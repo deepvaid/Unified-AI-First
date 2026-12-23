@@ -21,6 +21,7 @@ import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useDrawerGuard } from '@/composables/useDrawerGuard'
 import {
   bookedCollections, campaignProblems, campaignStatus, isExpired, ruleFitsCampaign, ruleSpan as spanOf, ruleStatus, runsLabel, spanLabel, timeZoneLabel,
   type CampaignRuleKind, type CampaignSpan,
@@ -74,7 +75,7 @@ function save() {
 }
 
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
-  useDirtyLeaveGuard(dirty, { beforeUnload: true })
+  useDirtyLeaveGuard(computed(() => dirty.value || ruleDirty.value), { beforeUnload: true })
 
 const confirmDeleteCampaign = ref(false)
 function deleteCampaign() {
@@ -116,6 +117,7 @@ const drawer = ref(false)
 const ruleTried = ref(false)
 const rule = ref<CollectionCampaignRule>(blankRule('pinning'))
 const editing = ref(false)
+const { dirty: ruleDirty, confirmDiscard: confirmDiscardRule, requestClose: requestRuleClose, discard: discardRule } = useDrawerGuard(drawer, () => rule.value)
 
 function blankRule(kind: CampaignRuleKind): CollectionCampaignRule {
   return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', startTime: campaign.value?.startTime, endTime: campaign.value?.endTime, active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
@@ -263,7 +265,7 @@ function deleteRule() {
       </v-data-table>
     </v-card>
 
-    <MpDrawerWrapper v-model="drawer" :title="`${editing ? 'Edit' : 'Add'} ${kindOf(rule.kind).title.toLowerCase()}`" :subtitle="`Campaign dates: ${spanLabel(campaign)}`">
+    <MpDrawerWrapper v-model="drawer" :title="`${editing ? 'Edit' : 'Add'} ${kindOf(rule.kind).title.toLowerCase()}`" :subtitle="`Campaign dates: ${spanLabel(campaign)}`" :guarded="ruleDirty" @close="requestRuleClose">
       <MpFormGrid :cols="2">
         <v-text-field
           v-if="rule.kind !== 'pinning'"
@@ -314,11 +316,19 @@ function deleteRule() {
         />
       </MpFormGrid>
       <template #footer>
-        <v-btn variant="text" class="text-none" @click="drawer = false">Cancel</v-btn>
+        <v-btn variant="text" class="text-none" @click="requestRuleClose">Cancel</v-btn>
         <v-btn color="primary" variant="flat" class="text-none" @click="saveRule">{{ editing ? 'Save' : 'Add rule' }}</v-btn>
       </template>
     </MpDrawerWrapper>
 
+    <MpConfirmDialog
+      v-model="confirmDiscardRule"
+      danger
+      title="Discard rule changes?"
+      message="You have unsaved changes. Closing now will discard them."
+      confirm-label="Discard changes"
+      @confirm="discardRule"
+    />
     <MpConfirmDialog
       v-model="confirmDeleteCampaign"
       :title="`Delete “${campaign.name}”?`"

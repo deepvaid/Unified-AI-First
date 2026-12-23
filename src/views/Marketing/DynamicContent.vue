@@ -10,6 +10,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { shortDate } from '@/utils/displayDate'
+import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/dynamic_contents — the dynamic content list.
 // VIEW ARCHIVES beside the title, NEW DYNAMIC CONTENT as the primary CTA,
@@ -79,7 +80,7 @@ function doArchive() {
         v-model:search="search"
         title="Dynamic content"
         search-placeholder="Search dynamic content"
-        :total-count="rows.length"
+        :total-count="matchingCount(rows, headers, search)"
       />
 
       <v-data-table :headers="headers" :items="rows" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">

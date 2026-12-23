@@ -9,6 +9,7 @@ import { downloadCsv } from '@/utils/exportCsv'
 import { useToast } from '@/composables/useToast'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useAnalyticsStore()
 const toast = useToast()
@@ -59,7 +60,7 @@ function exportCsv() {
       <MpDataTableToolbar
         v-model:search="search"
         :title="'Historical Performance · last 12 months'"
-        :total-count="rows.length"
+        :total-count="matchingCount(rows, visibleHeaders, search)"
       />
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
 

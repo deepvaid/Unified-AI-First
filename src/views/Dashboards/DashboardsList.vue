@@ -16,6 +16,7 @@ import { accentToVuetifyColor, relativeTime } from '@/components/dashboards/dash
 import type { Dashboard } from '@/stores/dashboards/types'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
+import { inControlCell } from '@/utils/rowClick'
 
 type DashboardTableItem = Dashboard & {
   widgetCount: number
@@ -119,7 +120,7 @@ function selectAll() {
 
 function handleDashboardRowClick(event: MouseEvent, payload: { item: DashboardTableItem }) {
   const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) {
+  if (inControlCell(event) || target?.closest('button, a, input, [role="button"], .v-selection-control, .v-overlay')) {
     return
   }
 

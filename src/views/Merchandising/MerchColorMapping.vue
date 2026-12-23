@@ -148,7 +148,7 @@ const swatchStyle = (g: { hex: string; patternUrl?: string }) => ({
     />
 
     <MerchNotUsedNote what="colour groups" />
-    <MpAlert v-if="!store.ownData" tone="info" live="off">
+    <MpAlert v-if="!store.ownShop" tone="info" live="off">
       Groups set here are what the colour filter shows in both search results and smart collections.
     </MpAlert>
 

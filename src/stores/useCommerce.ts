@@ -621,6 +621,8 @@ export interface OrderPaymentSummary {
   paymentCapturedAt?: string | null
   /** Appended to the order timeline; omitted when Maropay re-projects state after a reload. */
   timelineText?: string
+  /** The refunds the payment has had, each with its time: they are on the timeline after a reload too. */
+  refundLines?: OrderEntry[]
 }
 
 /** An order placed through Maropay checkout. Maropay keeps the snapshot and rebuilds it after reloads. */
@@ -1840,6 +1842,12 @@ export const useCommerceStore = defineStore('commerce', () => {
       const ids = maropayTimelineIds.get(orderId) ?? new Set<number>()
       ids.add(order.timeline[order.timeline.length - 1]!.id)
       maropayTimelineIds.set(orderId, ids)
+    }
+    if (summary.refundLines?.length) {
+      const before = new Set(order.timeline.map((e) => e.id))
+      order.timeline = withEntries(order.timeline, summary.refundLines)
+      const added = order.timeline.filter((e) => !before.has(e.id)).map((e) => e.id)
+      maropayTimelineIds.set(orderId, new Set([...(maropayTimelineIds.get(orderId) ?? []), ...added]))
     }
   }
 

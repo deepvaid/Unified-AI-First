@@ -9,6 +9,7 @@ import { catalogFor, lowestPrice, storesWithOwnCatalogue } from '@/storefront/ca
 import { DEMO_STORES, canApplyTheme, homeBlueprintOf } from '@/storefront/demoStores'
 import type { InstallChannel } from '@/storefront/demoStores/install'
 import { formatStorePrice } from '@/storefront/price'
+import { canSearch } from '@/storefront/storeSearch'
 import type { SearchableProduct, SearchRules } from '@/storefront/search'
 import { roundForDisplay } from '@/subscriptions/plans'
 import { CATALOGUE } from '@/business/catalogue'
@@ -760,6 +761,13 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
    * Commerce products. The others share the sample data below.
    */
   const ownData = computed(() => storesWithOwnCatalogue(commerce.products).includes(activeChannelId.value))
+
+  /**
+   * Its shoppers use a storefront of this app, which reads synonyms, redirects, search pins, blacklisted
+   * products and the product-page engine (src/storefront/search.ts) and none of the other settings.
+   */
+  const ownShop = computed(() => ownData.value
+    || canSearch(salesChannelsStore.channels.find((c) => c.id === activeChannelId.value), commerce.products))
 
   /**
    * A channel with nothing written for it stands on the sample store's rows: not a store that has or
@@ -1835,6 +1843,7 @@ export const useMerchandisingStore = defineStore('merchandising', () => {
     activeStoreId,
     activeChannelId,
     ownData,
+    ownShop,
     createSynonym,
     searchRulesFor,
     productEngineFor,

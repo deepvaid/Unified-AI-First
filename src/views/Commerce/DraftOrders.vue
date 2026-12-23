@@ -16,6 +16,7 @@ import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useToast } from '@/composables/useToast'
 import { inControlCell } from '@/utils/rowClick'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const route = useRoute()
@@ -155,7 +156,7 @@ const { visibleHeaders } = useResponsiveTableHeaders(headers)
         title="All Draft Orders"
         :quick-filter="statusQuickFilter"
         :active-filters="activeFilterEntries"
-        :total-count="filteredDrafts.length"
+        :total-count="matchingCount(filteredDrafts, visibleHeaders, search)"
         @remove-filter="clearAllFilters"
         @clear-filters="clearAllFilters"
       />

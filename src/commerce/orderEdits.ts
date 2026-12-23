@@ -4,6 +4,8 @@
 // back on it. Pure rules: no Vue, no Pinia, no `@/` imports, so `npm run test:commerce`
 // runs them in Node.
 
+import { addressProblems } from '../storefront/addressRules.ts'
+
 export interface EditedAddress {
   name: string
   line1: string
@@ -11,6 +13,15 @@ export interface EditedAddress {
   region: string
   postalCode: string
   country: string
+}
+
+/** What stops an order's address from being saved, by field: the checkout's own rule, and the name and country it is for. */
+export function orderAddressProblems(address: EditedAddress): Partial<Record<keyof EditedAddress, string>> {
+  return {
+    ...addressProblems(address),
+    ...(address.name.trim() ? {} : { name: 'Enter a name.' }),
+    ...(address.country.trim() ? {} : { country: 'Enter a country.' }),
+  }
 }
 
 /** A line on the order's timeline. */

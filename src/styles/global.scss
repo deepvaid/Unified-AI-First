@@ -1121,7 +1121,10 @@ tr:focus-within .action-btns {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* 0s, not 0.01ms: on `*` any duration turns the default `transition: all` on for every
+       element, so a menu that was just placed still measured as unplaced and Vuetify moved it
+       a second time (lists in drawers, dialogs and the app bar opened off-screen). */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

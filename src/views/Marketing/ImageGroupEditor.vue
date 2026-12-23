@@ -202,7 +202,7 @@ function save() {
               </MpAlert>
             </v-card>
 
-            <div v-if="slot.kind !== 'expiry' && slots[index + 1]?.kind === 'expiry'" class="slot-add">
+            <div v-if="slot.kind !== 'expiry' && slots[index + 1]?.kind === 'expiry'" class="slot-add" role="listitem">
               <v-btn
                 icon="plus"
                 variant="outlined"

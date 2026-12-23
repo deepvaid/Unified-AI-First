@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { keepPerAccount } from '@/stores/marketingKeep'
 import { isSmsCampaign } from '@/marketing/storage'
+import { sendProgress } from '@/marketing/campaignRules'
 
 export type SmsScheduleType = 'now' | 'scheduled'
 
@@ -36,6 +37,8 @@ export interface SmsCampaign {
   scheduleType?: SmsScheduleType
   scheduleDate?: string | null
   scheduleTime?: string | null
+  /** When it started going out, for one sent or scheduled here (`sendProgress`). */
+  sentAt?: string
 }
 
 export interface TransactionalEmail {
@@ -81,8 +84,21 @@ export const useSmsStore = defineStore('sms', () => {
     samples: sampleSmsCampaigns,
     isRow: isSmsCampaign,
     read: () => smsCampaigns.value,
-    take: (rows) => { smsCampaigns.value = rows },
+    take: (rows) => {
+      smsCampaigns.value = rows
+      catchUp()
+    },
   })
+  /** Brings the campaigns made here to where they stand now. The samples, which have no message of their own, stay as written. */
+  function catchUp(now: Date = new Date()): void {
+    for (const campaign of smsCampaigns.value) {
+      if (campaign.message === undefined) continue
+      const step = sendProgress(campaign, { date: campaign.scheduleDate, time: campaign.scheduleTime }, now)
+      if (step) Object.assign(campaign, step)
+    }
+  }
+  // An open page catches up by itself.
+  if (typeof window !== 'undefined') window.setInterval?.(() => catchUp(), 20_000)
 
   const transactionalEmails = ref<TransactionalEmail[]>([
     { id: 1, name: 'Order Confirmation', subject: 'Your order is confirmed 🎉', preheader: 'Thanks for shopping with us — here are your order details.', fromName: 'Maropost Store', fromEmail: 'hello@maropoststore.com', replyTo: 'support@maropoststore.com', language: 'English (US)', contentId: 4, showPreviewLink: true, brand: 'Maropost', tag: 'Transactional', address: '100 King St, Sydney NSW 2000', sends: 12840, updatedAt: '2026-07-08' },
@@ -103,6 +119,7 @@ export const useSmsStore = defineStore('sms', () => {
       ...input,
       id,
       status: finalize ? (input.scheduleType === 'now' ? 'Sending' : 'Scheduled') : 'Draft',
+      ...(finalize && input.scheduleType === 'now' ? { sentAt: new Date().toISOString() } : {}),
       sent: 0,
       delivered: 0,
       clicks: 0,
@@ -114,7 +131,9 @@ export const useSmsStore = defineStore('sms', () => {
     const campaign = smsCampaigns.value.find(c => c.id === id)
     if (!campaign) return
     Object.assign(campaign, input)
-    if (finalize) campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
+    if (!finalize) return
+    campaign.status = input.scheduleType === 'now' ? 'Sending' : 'Scheduled'
+    if (input.scheduleType === 'now') campaign.sentAt = new Date().toISOString()
   }
 
   function getSmsCampaign(id: number): SmsCampaign | undefined {
@@ -131,6 +150,7 @@ export const useSmsStore = defineStore('sms', () => {
       name: `${original.name} (Copy)`,
       status: 'Draft',
       sentDate: null,
+      sentAt: undefined,
       sent: 0,
       delivered: 0,
       clicks: 0,
@@ -225,7 +245,7 @@ export const useSmsStore = defineStore('sms', () => {
 
   return {
     transactionalSms, smsCampaigns, transactionalEmails,
-    createSmsCampaign, updateSmsCampaign, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns,
+    createSmsCampaign, updateSmsCampaign, getSmsCampaign, duplicateSmsCampaign, deleteSmsCampaigns, catchUp,
     createTransactionalSms, updateTransactionalSms, getTransactionalSms, duplicateTransactionalSms, deleteTransactionalSms,
     createTransactionalEmail, updateTransactionalEmail, getTransactionalEmail, duplicateTransactionalEmail, deleteTransactionalEmails,
   }

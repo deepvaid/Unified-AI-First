@@ -31,6 +31,7 @@ import { isUnpaid } from '@/b2b/invoices'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
 import { cancelConsequences } from './cancelOrder'
 import MarkFulfilledDialog from './MarkFulfilledDialog.vue'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCommerceStore()
 const retail = useRetailStore()
@@ -190,6 +191,8 @@ const filteredOrders = computed(() => {
 
   return orders
 })
+/** Worked out once per search: the list holds tens of thousands of orders. */
+const shownCount = computed(() => matchingCount(filteredOrders.value, visibleHeaders.value, search.value))
 
 /** The chip a subscription order carries in the order cell; none on a one-time order. */
 const ORDER_KIND_CHIPS: Partial<Record<OrderKind, string>> = {
@@ -392,7 +395,7 @@ function exportOrders() {
         v-model:hidden-columns="hiddenColumns"
         :headers="headers"
         :active-filters="activeFilterEntries"
-        :total-count="filteredOrders.length"
+        :total-count="shownCount"
         @remove-filter="removeFilter"
         @clear-filters="clearAllFilters"
       >

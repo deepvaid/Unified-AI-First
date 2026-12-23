@@ -22,6 +22,8 @@ import MpDialog from '@/components/MpDialog.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
+import { orderAddressProblems } from '@/commerce/orderEdits'
+import { regionRequired } from '@/storefront/addressRules'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,15 +108,21 @@ const billingAddress = ref<OrderAddress | null>(null)
 const addressDrawer = ref(false)
 const addressKind = ref<'shipping' | 'billing'>('shipping')
 const addressForm = ref<OrderAddress>({ name: '', line1: '', city: '', region: '', postalCode: '', country: 'United States' })
+/** Said once Save has been pressed; each goes as its field is put right. */
+const addressTried = ref(false)
+const addressErrors = computed(() => (addressTried.value ? orderAddressProblems(addressForm.value) : {}))
 function openAddressDrawer(kind: 'shipping' | 'billing') {
   addressKind.value = kind
   const existing = kind === 'shipping' ? shippingAddress.value : billingAddress.value
   addressForm.value = existing
     ? { ...existing }
     : { name: customer.value, line1: '', city: '', region: '', postalCode: '', country: 'United States' }
+  addressTried.value = false
   addressDrawer.value = true
 }
 function saveAddress() {
+  addressTried.value = true
+  if (Object.keys(addressErrors.value).length) return
   const value = { ...addressForm.value }
   if (addressKind.value === 'shipping') shippingAddress.value = value
   else billingAddress.value = value
@@ -530,12 +538,12 @@ onMounted(() => {
     <!-- ── Address drawer ──────────────────────────────────────────── -->
     <MpDrawerWrapper v-model="addressDrawer" :title="addressKind === 'shipping' ? 'Shipping Address' : 'Billing Address'" size="sm">
       <MpFormGrid :cols="2">
-        <v-text-field v-model="addressForm.name" label="Full name" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.line1" label="Address" class="mp-form-grid__full" />
-        <v-text-field v-model="addressForm.city" label="City" />
-        <v-text-field v-model="addressForm.region" label="State / Region" />
-        <v-text-field v-model="addressForm.postalCode" label="Postal code" />
-        <v-text-field v-model="addressForm.country" label="Country" />
+        <v-text-field v-model="addressForm.name" label="Full name *" :error-messages="addressErrors.name" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.line1" label="Address *" :error-messages="addressErrors.line1" class="mp-form-grid__full" />
+        <v-text-field v-model="addressForm.city" label="City *" :error-messages="addressErrors.city" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State / Region *' : 'State / Region'" :error-messages="addressErrors.region" />
+        <v-text-field v-model="addressForm.postalCode" label="Postal code *" :error-messages="addressErrors.postalCode" />
+        <v-text-field v-model="addressForm.country" label="Country *" :error-messages="addressErrors.country" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>

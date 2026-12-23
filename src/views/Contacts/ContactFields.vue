@@ -16,6 +16,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
+import { matchingCount } from '@/utils/matchingCount'
 
 const store = useCdpEntitiesStore()
 const toast = useToast()
@@ -188,7 +189,7 @@ function confirmDelete() {
       <MpDataTableToolbar
         v-model:search="search"
         title="Custom fields"
-        :total-count="store.fields.length"
+        :total-count="matchingCount(store.fields, visibleHeaders, search)"
       />
 
       <MpTableSkeleton v-if="loading" :rows="7" :columns="5" />
