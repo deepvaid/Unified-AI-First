@@ -10,6 +10,8 @@ export interface InventoryItem {
   incoming: number
   stockByLocation: Balances
   status: string
+  /** What one costs the shop. Absent: no cost price on file. */
+  cost?: number
   /** The product's picture, in the variant's colour where it has one. */
   imageUrl?: string
 }
@@ -20,6 +22,14 @@ export interface CountLine {
   name: string
   expected: number
   counted: number | null
+  /** What one cost the shop when the count began. Absent: no cost price on file. */
+  cost?: number
+  /** Submitted for approval: how many stock movements there were by then. From there its figures are fixed, and its difference stands while selling goes on. */
+  settled?: number
+  /** More of it sold than the system had, so what the count found no longer adds up. */
+  oversold?: true
+  /** What earlier submissions said, oldest first, for whoever approves. */
+  earlier?: { expected: number; counted: number; at: string }[]
 }
 export interface Stocktake {
   id: string
@@ -27,7 +37,7 @@ export interface Stocktake {
   location: string
   scope: string
   blind: boolean
-  status: 'In progress' | 'In review' | 'Completed' | 'Cancelled'
+  status: 'In progress' | 'In review' | 'Awaiting approval' | 'Completed' | 'Cancelled'
   lines: CountLine[]
   started: string
   owner: string
@@ -35,9 +45,15 @@ export interface Stocktake {
   reviewer?: string
   imports?: { fileName: string; rowsChanged: number; user: string; at: string }[]
   note: string
+  /** Who sent it for approval, the last time it was. */
+  submitted?: { by: string; at: string }
+  /** The approver asked for some lines to be counted again, until it is submitted again. */
+  recount?: { by: string; at: string; message: string }
 }
 export interface Movement {
   at: string
+  /** The stock item (`InventoryItem.id`). Absent on one from before this was kept. */
+  item?: string
   actor: string
   sku: string
   name: string
@@ -63,15 +79,17 @@ export function transfer(balances: Balances, from: string, to: string, qty: numb
 }
 
 export function snapshot(rows: InventoryItem[], location: string): CountLine[] {
-  return rows.map(({ id, sku, barcode, name, stockByLocation }) => ({
-    id, sku, barcode, name, expected: stockByLocation[location] ?? 0, counted: null,
+  return rows.map(({ id, sku, barcode, name, cost, stockByLocation }) => ({
+    id, sku, barcode, name, cost, expected: stockByLocation[location] ?? 0, counted: null,
   }))
 }
+
+export const isOpen = (take: Stocktake) => take.status !== 'Completed' && take.status !== 'Cancelled'
 
 // Only one open count may reconcile a given balance at this location.
 export function overlappingCounts(counts: Stocktake[], location: string, rows: InventoryItem[]) {
   const ids = new Set(rows.map(row => row.id))
-  return counts.filter(t => t.location === location && (t.status === 'In progress' || t.status === 'In review')
+  return counts.filter(t => t.location === location && isOpen(t)
     && t.lines.some(line => ids.has(line.id)))
 }
 
@@ -88,18 +106,108 @@ export function progress(lines: CountLine[]) {
   return { done, differences, gain, loss, complete: !!done && done === lines.length }
 }
 
+/** The lines still to be counted or changed: all of them, or the ones a recount was asked for. */
+export const openLines = (take: Stocktake) => take.lines.filter(line => line.settled === undefined)
+
+type Rows = Map<string, InventoryItem>
+/** The product was deleted, or its SKU changed: there is no stock record left to correct. */
+export const isGone = (line: CountLine, rows: Rows) => rows.get(line.id)?.sku !== line.sku
+/** What posting covers. A submitted line whose product has gone since is left out, not in the way. */
+export const linesToPost = (take: Stocktake, rows: Rows) => take.lines.filter(line => line.settled === undefined || !isGone(line, rows))
+
+/** Units found (above 0) or missing (below 0). */
+export const difference = (line: CountLine) => (line.counted ?? line.expected) - line.expected
+
+/** Movements of real goods. A correction by hand is not one: it may already hold what the count found. */
+const GOODS_MOVED = new Set(['Register sale', 'Register return', 'Register void', 'Web order', 'Web order cancelled', 'Transfer', 'Received shipment', 'Customer return'])
+
+/** What sales, returns, transfers and deliveries did to a submitted line's stock since. */
+export function movedSince(line: CountLine, location: string, history: Movement[]) {
+  return history.slice(0, history.length - (line.settled ?? history.length))
+    .filter(move => move.item === line.id && move.location === location && GOODS_MOVED.has(move.reason))
+    .reduce((units, move) => units + move.after - move.before, 0)
+}
+
 // Check every line before posting any of them, including zeroes and unchanged counts.
-export function conflicts(take: Stocktake, rows: Map<string, InventoryItem>) {
-  return take.lines.filter(line => {
-    const row = rows.get(line.id)
-    return !row || row.sku !== line.sku || (row.stockByLocation[take.location] ?? 0) !== line.expected
+// A line being counted has to match stock now. A submitted one carries its difference past the goods
+// that moved since, so it is only in the way when something else changed its stock, or when taking
+// the difference off would leave less than nothing.
+export function conflicts(take: Stocktake, rows: Rows, history: Movement[] = []) {
+  return linesToPost(take, rows).filter(line => {
+    const now = rows.get(line.id)?.stockByLocation[take.location] ?? 0
+    if (line.oversold) return true
+    if (line.settled === undefined) return isGone(line, rows) || now !== line.expected
+    return now !== line.expected + movedSince(line, take.location, history) || now + difference(line) < 0
   })
 }
 
-export function canPost(take: Stocktake, rows: Map<string, InventoryItem>) {
-  const summary = progress(take.lines)
-  return take.status === 'In review' && summary.complete && (!summary.differences || !!take.note.trim())
-    && new Set(take.lines.map(l => l.id)).size === take.lines.length && !conflicts(take, rows).length
+const readyToClose = (take: Stocktake, rows: Rows, history: Movement[]) => progress(take.lines).complete
+  && new Set(take.lines.map(l => l.id)).size === take.lines.length && !conflicts(take, rows, history).length
+
+export function canSubmit(take: Stocktake, rows: Rows, history: Movement[] = []) {
+  return take.status === 'In review' && readyToClose(take, rows, history)
+}
+
+export function canPost(take: Stocktake, rows: Rows, history: Movement[] = []) {
+  return (take.status === 'In review' || take.status === 'Awaiting approval') && readyToClose(take, rows, history)
+    && (!progress(linesToPost(take, rows)).differences || !!take.note.trim())
+}
+
+/** Sends a reviewed count for approval. Its figures are fixed from here. */
+export function submit(take: Stocktake, by: string, at: string, movements: number) {
+  for (const line of openLines(take)) line.settled = movements
+  take.status = 'Awaiting approval'
+  take.submitted = { by, at }
+  delete take.recount
+}
+
+/** Opens lines to be counted again from the stock there now. What was submitted for them is kept for the approver. */
+export function reopen(take: Stocktake, lines: CountLine[], rows: Rows) {
+  for (const line of lines) {
+    if (line.settled !== undefined && line.counted !== null) {
+      line.earlier = [...(line.earlier ?? []), { expected: line.expected, counted: line.counted, at: take.submitted?.at ?? '' }]
+    }
+    line.expected = rows.get(line.id)?.stockByLocation[take.location] ?? 0
+    line.counted = null
+    delete line.settled
+    delete line.oversold
+  }
+  take.status = 'In progress'
+}
+
+// ── What the differences are worth ───────────────────────────────
+
+/** A difference at cost price: below 0 is missing. Null: not counted, or no cost price on file. */
+export const lineValue = (line: CountLine) => (line.counted === null || line.cost === undefined ? null : Math.round(difference(line) * line.cost * 100) / 100)
+
+export interface Impact {
+  /** SKUs that differ. */
+  differences: number
+  missing: { units: number; value: number }
+  found: { units: number; value: number }
+  /** Units that differ and have no cost price, so they are in no value. */
+  unpriced: number
+}
+
+export function impact(lines: CountLine[]): Impact {
+  const total: Impact = { differences: 0, missing: { units: 0, value: 0 }, found: { units: 0, value: 0 }, unpriced: 0 }
+  for (const line of lines) {
+    const units = difference(line)
+    if (!units) continue
+    const side = units < 0 ? total.missing : total.found
+    const value = lineValue(line)
+    total.differences++
+    side.units += Math.abs(units)
+    if (value === null) total.unpriced += Math.abs(units)
+    else side.value = Math.round((side.value + Math.abs(value)) * 100) / 100
+  }
+  return total
+}
+
+/** The differences worth looking at first: the ones nobody has priced, then by value. Lines that match come last, as they were. */
+export function largestFirst(lines: CountLine[]) {
+  const weight = (line: CountLine) => (!difference(line) ? -1 : Math.abs(lineValue(line) ?? Infinity))
+  return [...lines].sort((a, b) => (weight(b) === weight(a) ? Math.abs(difference(b)) - Math.abs(difference(a)) : weight(b) - weight(a)))
 }
 
 export interface ScanReceipt {

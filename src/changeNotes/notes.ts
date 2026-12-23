@@ -23,6 +23,14 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'stocktakes-can-be-approved',
+    date: '2026-12-23',
+    title: 'A stocktake can go to a manager for approval',
+    body: 'Give someone the new Stock Counter role and their counts wait for approval; everyone who could post still can. The manager sees the largest differences first, in units and value, and approves or asks for some items to be counted again. Selling goes on while a count waits. “Try approving a count” on Stocktakes shows it.',
+    area: 'Commerce',
+    to: { name: 'Inventory', query: { view: 'stocktakes' } },
+  },
+  {
     id: 'lists-count-what-they-show',
     date: '2026-12-23',
     title: 'A list’s record count follows your search',

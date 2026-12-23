@@ -6,7 +6,8 @@ import { slotAt } from '@/storefront/demoStorage'
 import { lineImage } from '@/storefront/shopperOrders'
 import { locations } from '@/commerce/stockLocations'
 import { demoBarcode } from '@/commerce/barcode'
-import { canPost, overlappingCounts, snapshot, stockStatus, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
+import { CATALOGUE } from '@/business/catalogue'
+import { canPost, canSubmit, difference, isOpen, linesToPost, overlappingCounts, reopen, snapshot, stockStatus, submit, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
 import { isWebOrderStock, kitUnits, madeFromParts, orderItems, pickUnits, stockedVariant } from '@/commerce/webOrderStock'
 import type { TakenUnits, WebOrderStock } from '@/commerce/webOrderStock'
@@ -74,9 +75,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), imageUrl })
+      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), cost, imageUrl })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -86,31 +87,38 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || undefined, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
         }
       } else {
         const i = Math.abs(p.id - 1000)
         const primary = warehouses[i % warehouses.length]!.id
         const saved = ledger.value.balances[key(p)]
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, (i * 37) % 500, p.imageUrls?.[0])
+        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0])
       }
     }
     for (const entry of prices.value) {
       const id = 'pos-' + entry.sku
       const split = ledger.value.balances[id] ?? Object.fromEntries(stores.map(l => [l.id, posStock(entry.sku, l.id)]))
-      add(id, entry.productName, entry.sku, 'Retail POS', stores[0]!.id, split)
+      add(id, entry.productName, entry.sku, 'Retail POS', stores[0]!.id, split, entry.cost)
     }
     return rows
   })
   const inventoryById = computed(() => new Map(inventory.value.map(row => [row.id, row])))
-  // A count saved before products had barcodes can be scanned too.
-  for (const line of ledger.value.counts.flatMap(c => c.lines)) line.barcode ??= inventoryById.value.get(line.id)?.barcode
+  // A count saved before products had barcodes can be scanned too, and one saved before lines had a cost has a value.
+  for (const line of ledger.value.counts.flatMap(c => c.lines)) {
+    line.barcode ??= inventoryById.value.get(line.id)?.barcode
+    line.cost ??= inventoryById.value.get(line.id)?.cost
+  }
+  const countsOf = (id: string, location: string) => ledger.value.counts
+    .filter(take => take.location === location && isOpen(take)).flatMap(take => take.lines.filter(line => line.id === id))
   function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string) {
     for (const [location, after] of Object.entries(balances)) {
       const before = row.stockByLocation[location] ?? 0
+      // What nobody has counted yet is expected to be what is there now.
+      if (before !== after) for (const line of countsOf(row.id, location)) if (line.counted === null) line.expected = after
       if (before !== after) ledger.value.history.unshift({
-        at: new Date().toISOString(), actor, location, before, after, sku: row.sku, name: row.name, reason, reference,
+        at: new Date().toISOString(), item: row.id, actor, location, before, after, sku: row.sku, name: row.name, reason, reference,
       })
     }
     const p = products.value.find(item => row.id === key(item) || item.detail?.variantsList.some(v => row.id === key(item) + ':' + v.id))
@@ -157,16 +165,36 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   function postStocktake(id: string, actor: string) {
     const take = ledger.value.counts.find(c => c.id === id)
     const rows = inventoryById.value
-    if (!take || !canPost(take, rows)) return false
-    for (const line of take.lines) {
-      if (line.expected === line.counted) continue
+    if (!take || !canPost(take, rows, ledger.value.history)) return false
+    for (const line of linesToPost(take, rows)) {
+      if (!difference(line)) continue
+      // The difference, not the count: goods that moved after it was submitted stay moved.
       const row = rows.get(line.id)!
-      write(row, { ...row.stockByLocation, [take.location]: line.counted! }, actor, take.note, take.id)
+      write(row, { ...row.stockByLocation, [take.location]: (row.stockByLocation[take.location] ?? 0) + difference(line) }, actor, take.note, take.id)
     }
     take.status = 'Completed'
     take.closed = new Date().toISOString()
     take.reviewer = actor
     return true
+  }
+  function submitStocktake(id: string, by: string) {
+    const take = ledger.value.counts.find(c => c.id === id)
+    if (!take || !canSubmit(take, inventoryById.value, ledger.value.history)) return false
+    submit(take, by, new Date().toISOString(), ledger.value.history.length)
+    return true
+  }
+  /** The approver sends a waiting count back for these lines. */
+  function askForRecount(id: string, lineIds: string[], by: string, message: string) {
+    const take = ledger.value.counts.find(c => c.id === id)
+    const lines = take?.lines.filter(line => lineIds.includes(line.id)) ?? []
+    if (!take || take.status !== 'Awaiting approval' || !lines.length) return false
+    reopen(take, lines, inventoryById.value)
+    take.recount = { by, at: new Date().toISOString(), message: message.trim() }
+    return true
+  }
+  /** A sale took fewer units than were sold: the system held too few, so a count that found more cannot just add them. */
+  function soldBeyond(id: string, location: string) {
+    for (const line of countsOf(id, location)) if (line.counted !== null) line.oversold = true
   }
   // ── Web orders ───────────────────────────────────────────────────
   // An order takes its units as it is placed, once: it is rebuilt from its checkout on every start,
@@ -195,6 +223,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
         adjustStock(row.id, row.stockByLocation[location]! - units, location, order.salesChannel, 'Web order', order.orderNumber)
         taken.push({ ...item, units, location })
       }
+      if (totalUnits(row.stockByLocation) < item.units) soldBeyond(row.id, locationKey(order.fulfilledFromLocation))
     }
     if (taken.length) ledger.value.webOrders = { ...ledger.value.webOrders, [orderKey]: { channelId: order.channelId, taken } }
   }
@@ -218,6 +247,6 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
   }
   // For the orders (useCommerce); the rest is what the store offers its pages.
   const webOrders = { stockedIn, take: takeWebOrder, putBack: putBackWebOrder, forget: forgetWebOrders }
-  return { webOrders, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, postStocktake,
+  return { webOrders, soldBeyond, productStock, inventory, inventoryById, adjustStock, transferStock, startStocktake, submitStocktake, askForRecount, postStocktake,
     stocktakes: computed(() => ledger.value.counts), stockHistory: computed(() => ledger.value.history) }
 }

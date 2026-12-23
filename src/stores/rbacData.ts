@@ -106,7 +106,7 @@ export const PERMISSION_CATALOG: PermissionProduct[] = [
     modules: [
       { id: 'orders',      label: 'Orders',         permissions: perms('commerce', 'orders', ['view', 'create', 'edit', 'manage'], { manage: 'Refunds & cancellations' }) },
       { id: 'products',    label: 'Products',       permissions: perms('commerce', 'products', ['view', 'create', 'edit', 'delete']) },
-      { id: 'inventory',   label: 'Inventory',      permissions: perms('commerce', 'inventory', ['view', 'edit']) },
+      { id: 'inventory',   label: 'Inventory',      permissions: perms('commerce', 'inventory', ['view', 'edit', 'manage'], { manage: 'Approve stocktakes' }) },
       { id: 'fulfillment', label: 'Fulfillment',    permissions: perms('commerce', 'fulfillment', ['view', 'manage'], { manage: 'Manage fulfillment workflows' }) },
       // Business account applications (Commerce › B2B › Business Applications). A store's trade settings stay under Store Settings.
       { id: 'wholesale',   label: 'Business Applications', permissions: perms('commerce', 'wholesale', ['view', 'edit', 'manage'], { edit: 'Assign & note', manage: 'Approve, reject & revoke' }) },
@@ -349,12 +349,23 @@ export const SEED_ROLES: Role[] = [
     system: true,
     permissionIds: [
       'commerce.orders.view', 'commerce.orders.edit',
-      'commerce.inventory.view', 'commerce.inventory.edit',
+      'commerce.inventory.view', 'commerce.inventory.edit', 'commerce.inventory.manage',
       'commerce.fulfillment.view', 'commerce.fulfillment.manage',
       'commerce.products.view',
       'commerce.wholesale.view', 'commerce.wholesale.edit',
     ],
     updatedAt: '2026-05-02T10:00:00Z',
+  },
+
+  // Turns approval on for whoever has it: without "Approve stocktakes", a count goes to someone with it.
+  {
+    id: 'role-mcc-stock-counter',
+    name: 'Stock Counter',
+    description: 'Counts stock and submits it for approval. (Provisional)',
+    product: 'commerce',
+    system: true,
+    permissionIds: ['commerce.inventory.view', 'commerce.inventory.edit', 'commerce.products.view'],
+    updatedAt: '2026-12-23T10:00:00Z',
   },
 
   // Seed custom role — demos duplication lineage, edit, and delete

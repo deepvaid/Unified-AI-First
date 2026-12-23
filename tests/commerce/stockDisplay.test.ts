@@ -14,8 +14,8 @@ test('posting describes affected SKUs, including a zero net change across differ
   const message = (differences: number, gain: number, loss: number) =>
     stocktakeImpact('Bondi Junction', { differences, gain, loss })
   assert.match(message(0, 0, 0), /without changing stock/)
-  assert.match(message(1, 0, 2), /Update 1 SKU at Bondi Junction \(0 gained, 2 lost\)/)
-  assert.match(message(2, 1, 1), /Update 2 SKUs at Bondi Junction \(1 gained, 1 lost\)/)
+  assert.match(message(1, 0, 2), /Update 1 SKU at Bondi Junction \(2 missing, 0 found\)/)
+  assert.match(message(2, 1, 1), /Update 2 SKUs at Bondi Junction \(1 missing, 1 found\)/)
 })
 
 test('stock table searches ignore case and whitespace and preserve zero and missing fields', () => {
