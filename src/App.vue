@@ -264,7 +264,8 @@ const copilotDrawerWidth = computed(() => {
 const copilotDocksFrom = computed(() => {
   if (copilot.widthMode === 'full') return 'md'
   const page = inRailShell.value && copilot.widthMode === 'panel' ? SECTION_RAIL_WIDTH + 500 : 600
-  return RAIL_WIDTH + copilotDrawerWidth.value + 12 + page
+  const menu = rail.value || isFullPage.value ? RAIL_WIDTH : SIDEBAR_WIDTH
+  return menu + copilotDrawerWidth.value + 12 + page
 })
 </script>
 
