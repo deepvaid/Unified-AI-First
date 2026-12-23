@@ -329,13 +329,14 @@ const triggerIcon = computed(() =>
       <!-- Chrome, not a form field: placeholder + aria-label, no details row. -->
       <div ref="searchBox" class="tvs-search">
         <v-text-field
-          v-model="query"
+          :model-value="query"
           placeholder="Find a view or inbox"
           aria-label="Find a view or inbox"
           prepend-inner-icon="search"
           density="compact"
           hide-details
           clearable
+          @update:model-value="value => { query = value ?? '' }"
         ></v-text-field>
       </div>
 

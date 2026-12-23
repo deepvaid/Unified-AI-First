@@ -3,9 +3,13 @@ import { defineStore } from 'pinia'
 import { demoSnapshotOf } from './useSalesChannels'
 import type { SalesChannel } from './useSalesChannels'
 import { browserStorage } from './demoKeep'
+import { resolveItemUrl, useStoreNavigationStore } from './useStoreNavigation'
+import type { StoreMenu } from './useStoreNavigation'
 import { canApplyTheme } from '@/storefront/demoStores'
 import { currentBlueprintId } from '@/storefront/demoStores/install'
 import type { ClaimBadge } from '@/storefront/productContent'
+import { chromeWithMenus } from '@/storefront/storeMenus'
+import type { ShopMenu } from '@/storefront/storeMenus'
 
 // The shopper-facing storefront's chrome — header, menus and footer — as the store
 // renders it. Neelam-Store's comes from the UAT crawl (docs/rebuild/neelam-store/
@@ -13,7 +17,8 @@ import type { ClaimBadge } from '@/storefront/productContent'
 // ("example.com/contact_us", "/service"): those land on the storefront's 404 page
 // here too. It models what the storefront renders; the admin's Navigation menus
 // behind it are still to be crawled. A store that can take a theme (the demo
-// stores, src/storefront/demoStores/) renders the chrome of the theme it runs now.
+// stores, src/storefront/demoStores/) renders the chrome of the theme it runs now,
+// with its menus as the merchant has them (useStoreNavigation, src/storefront/storeMenus.ts).
 
 export interface StorefrontLink {
   label: string
@@ -188,24 +193,41 @@ const CHROME_BY_CHANNEL: Record<string, StorefrontChrome> = {
 
 export const useStorefrontStore = defineStore('storefront', () => {
   // A demo store's chrome comes from the snapshot of the theme it runs now, built
-  // once per store and theme. reseedDemo drops it and bumps `reseeds`, so the
-  // screens showing it read it again.
-  const demoChrome = new Map<string, StorefrontChrome | null>()
+  // once per store and theme, with the menus that theme seeds. reseedDemo drops it and
+  // bumps `reseeds`, so the screens showing it read it again.
+  const demoChrome = new Map<string, { chrome: StorefrontChrome; menus: ShopMenu[] } | null>()
   const reseeds = ref(0)
 
-  /** The chrome of the theme a store runs now; null for a store that cannot take one, or started blank. */
+  /** A store's active menus as its shop shows them. */
+  const shopMenus = (menus: StoreMenu[]): ShopMenu[] => menus.filter((menu) => menu.status === 'Active').map((menu) => ({
+    handle: menu.handle,
+    name: menu.name,
+    items: menu.items.map((item) => ({
+      id: item.id,
+      label: item.title,
+      // The shop has no list of its collections: it lists every product there.
+      href: item.linkType === 'collection-list' ? '/collections/all' : resolveItemUrl(item),
+    })),
+  }))
+  const menusOf = (channelId: string): ShopMenu[] => shopMenus(useStoreNavigationStore().menusForChannel(channelId))
+
+  /** The chrome of the theme a store runs now, with the store's menus; null for a store that cannot take one, or started blank. */
   function demoChromeFor(channel: SalesChannel | undefined): StorefrontChrome | null {
     void reseeds.value // read, so a reseed renders the screens showing the chrome again
     if (!channel || !canApplyTheme(channel)) return null
     const key = `${channel.id} ${currentBlueprintId(channel, browserStorage())}`
-    if (!demoChrome.has(key)) demoChrome.set(key, demoSnapshotOf(channel)?.chrome ?? null)
-    return demoChrome.get(key)!
+    if (!demoChrome.has(key)) {
+      const snapshot = demoSnapshotOf(channel)
+      demoChrome.set(key, snapshot && { chrome: snapshot.chrome, menus: shopMenus(snapshot.menus) })
+    }
+    const seeded = demoChrome.get(key)
+    return seeded ? chromeWithMenus(seeded.chrome, seeded.menus, menusOf(channel.id)) : null
   }
 
   /** Nothing to bring in for a store as the app starts (contract: attachDemo): its chrome is read from the theme it runs when first shown. */
   function attachDemo(_channelId: string): void {}
 
-  /** The store's chrome follows the theme it runs now (contract: reseedDemo). Nothing is kept in the browser. */
+  /** The store's chrome follows the theme it runs now (contract: reseedDemo). Only its menus are kept in the browser (useStoreNavigation). */
   function reseedDemo(channelId: string): void {
     for (const key of [...demoChrome.keys()]) if (key.startsWith(`${channelId} `)) demoChrome.delete(key)
     reseeds.value += 1
@@ -213,7 +235,9 @@ export const useStorefrontStore = defineStore('storefront', () => {
 
   /** The storefront chrome for a web store; stores whose storefront hasn't been crawled get a bare one. */
   function chromeFor(channel: SalesChannel): StorefrontChrome {
-    return demoChromeFor(channel) ?? CHROME_BY_CHANNEL[channel.id] ?? {
+    const own = demoChromeFor(channel) ?? CHROME_BY_CHANNEL[channel.id]
+    if (own) return own
+    const bare: StorefrontChrome = {
       wordmark: channel.name,
       wordmarkIcon: null,
       headerTools: ['search', 'account', 'wishlist'],
@@ -225,6 +249,8 @@ export const useStorefrontStore = defineStore('storefront', () => {
       newsletter: null,
       copyright: '',
     }
+    // A store made blank has only the menus its merchant makes.
+    return canApplyTheme(channel) ? chromeWithMenus(bare, [], menusOf(channel.id)) : bare
   }
 
   /** Header props for the builder's preview — only for demo stores and stores whose storefront was crawled; others keep its sample header. */

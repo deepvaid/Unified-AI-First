@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpFormField from '@/components/MpFormField.vue'
@@ -8,11 +8,13 @@ import MpFormSection from '@/components/MpFormSection.vue'
 import MpListRow from '@/components/MpListRow.vue'
 import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import { useCheckoutSettingsStore } from '@/stores/useCheckoutSettings'
+import { useStoreThemesStore } from '@/stores/useStoreThemes'
+import { storefrontThemeVars } from '@/stores/themeBuilderData'
 import {
-  CHECKOUT_FONTS, DEFAULT_CHECKOUT, DELIVERY_OPTIONS, FREE_LABEL, NEWSLETTER_LABEL, SEARCH_FROM_CHOICES, cloneCheckout, moved, switched,
+  CHECKOUT_FONTS, DEFAULT_CHECKOUT, DELIVERY_OPTIONS, FREE_LABEL, NEWSLETTER_LABEL, SEARCH_FROM_CHOICES, cloneCheckout, lookWarnings, moved, noMethodShows, switched,
 } from '@/storefront/checkoutSettings'
 import type { ButtonColours, CheckoutSettings, DeliveryOption } from '@/storefront/checkoutSettings'
-import { contrastRatio } from '@/utils/brandContrast'
+import { keepArrowFocus } from '@/utils/arrowFocus'
 import CheckoutColorField from './CheckoutColorField.vue'
 import CheckoutImageField from './CheckoutImageField.vue'
 
@@ -47,6 +49,10 @@ const emit = defineEmits<{
   previewAccount: []
 }>()
 
+// The builder moves the keyboard here when a layer is opened: the panel is a long way after the layers.
+const heading = ref<HTMLElement | null>(null)
+defineExpose({ focusHeading: () => heading.value?.focus() })
+
 const store = useCheckoutSettingsStore()
 const draft = computed(() => store.draft(props.channelId))
 function edit(change: (d: CheckoutSettings) => void): void {
@@ -77,12 +83,9 @@ function moveOption(id: DeliveryOption, by: -1 | 1): void {
 
 // ── Background: the checkout's own look ─────────────────────────────
 const fontItems = [{ title: 'Theme font', value: '' }, ...CHECKOUT_FONTS.map((f) => ({ title: f, value: f }))]
-/** A warning when text on a colour the merchant set would be hard to read. */
-function readable(text: string, fill: string, what: string): string | null {
-  if (!text || !fill) return null
-  const ratio = contrastRatio(text, fill)
-  return ratio !== null && ratio < 4.5 ? `${what} is hard to read on it (${ratio.toFixed(1)}:1). Aim for 4.5:1.` : null
-}
+/** Text that would be hard to read, the theme's colours standing in for every one left empty. */
+const themes = useStoreThemesStore()
+const warnings = computed(() => lookWarnings(draft.value.look, storefrontThemeVars(themes.publishedThemeFor(props.channelId)?.styles)))
 function setButton(which: 'primary' | 'secondary', key: keyof ButtonColours, value: string): void {
   edit((d) => { d.look[which][key] = value })
 }
@@ -131,7 +134,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
 <template>
   <div class="cb-inspector d-flex flex-column h-100">
     <div class="cb-inspector__head d-flex align-center ga-2 px-4">
-      <h2 class="text-subtitle-1 font-weight-bold flex-grow-1 text-truncate ma-0">{{ label }}</h2>
+      <h2 ref="heading" tabindex="-1" class="text-subtitle-1 font-weight-bold flex-grow-1 text-truncate ma-0">{{ label }}</h2>
       <v-btn icon="x" variant="text" size="small" :aria-label="`Close ${label} settings`" @click="emit('close')" />
     </div>
 
@@ -140,7 +143,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
       <MpFormGrid v-if="part === 'background'">
         <p class="text-body-2 text-medium-emphasis ma-0">The checkout’s own colours, pictures and fonts. Anything left empty is the store theme’s.</p>
         <MpFormSection title="Page" />
-        <CheckoutColorField :model-value="draft.look.pageColor" label="Page colour" @update:model-value="(v) => edit((d) => { d.look.pageColor = v })" />
+        <CheckoutColorField :model-value="draft.look.pageColor" label="Page colour" :warning="warnings.page" @update:model-value="(v) => edit((d) => { d.look.pageColor = v })" />
         <CheckoutImageField :model-value="draft.look.pageImage" label="Page picture" empty-text="No picture" :max-size="1400" @update:model-value="(v) => edit((d) => { d.look.pageImage = v })" />
         <MpFormSection title="Order summary" />
         <CheckoutColorField :model-value="draft.look.summaryColor" label="Summary colour" @update:model-value="(v) => edit((d) => { d.look.summaryColor = v })" />
@@ -150,20 +153,20 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
         <CheckoutColorField
           :model-value="draft.look.headingColor"
           label="Heading colour"
-          :warning="readable(draft.look.headingColor, draft.look.pageColor, 'A heading')"
+          :warning="warnings.heading"
           @update:model-value="(v) => edit((d) => { d.look.headingColor = v })"
         />
         <v-select :model-value="draft.look.bodyFont" :items="fontItems" label="Body font" @update:model-value="(v: string) => edit((d) => { d.look.bodyFont = v })" />
         <CheckoutColorField
           :model-value="draft.look.bodyColor"
           label="Body colour"
-          :warning="readable(draft.look.bodyColor, draft.look.pageColor, 'Text')"
+          :warning="warnings.body"
           @update:model-value="(v) => edit((d) => { d.look.bodyColor = v })"
         />
         <CheckoutColorField
           :model-value="draft.look.linkColor"
           label="Links and actions"
-          :warning="readable(draft.look.linkColor, draft.look.pageColor, 'A link')"
+          :warning="warnings.link"
           @update:model-value="(v) => edit((d) => { d.look.linkColor = v })"
         />
         <template v-for="which in (['primary', 'secondary'] as const)" :key="which">
@@ -173,7 +176,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           <CheckoutColorField
             :model-value="draft.look[which].text"
             :label="`${which === 'primary' ? 'Primary' : 'Secondary'} text`"
-            :warning="readable(draft.look[which].text, draft.look[which].fill || draft.look.pageColor, 'The button’s text')"
+            :warning="warnings[which]"
             @update:model-value="(v) => setButton(which, 'text', v)"
           />
         </template>
@@ -227,7 +230,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           v-if="part === 'express'"
           :model-value="draft.express.visible"
           label="Show express checkout"
-          hint="Shoppers on a subscription or a trade order below its minimum don’t see it."
+          hint="On product pages, in the cart and at checkout. Hidden while terms or delivery instructions are required, as express skips them, and on a subscription or a trade order below its minimum."
           persistent-hint
           @update:model-value="(v) => edit((d) => { d.express.visible = !!v })"
         />
@@ -241,6 +244,9 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           @update:model-value="(v) => edit((d) => { d.payment.terms = v })"
         />
         <MpFormSection :title="part === 'express' ? 'Express methods' : 'Payment methods'" description="Their order on the checkout, and which show." />
+        <MpAlert v-if="part === 'payment' && noMethodShows(payment, draft.payment)" tone="warning" title="No payment method shows">
+          Shoppers can’t pay by filling in the checkout. Switch on at least one method.
+        </MpAlert>
         <div v-if="(part === 'express' ? express : payment).length" class="cb-methods">
           <MpListRow
             v-for="(m, i) in (part === 'express' ? express : payment)"
@@ -251,7 +257,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           >
             <template #trailing>
               <div class="d-flex align-center ga-1">
-                <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${m.label} up`" @click="moveMethod(part as 'express' | 'payment', m.id, -1)" />
+                <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${m.label} up`" @click="moveMethod(part as 'express' | 'payment', m.id, -1); keepArrowFocus($event)" />
                 <v-btn
                   icon="chevron-down"
                   variant="text"
@@ -259,7 +265,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
                   density="comfortable"
                   :disabled="i === (part === 'express' ? express : payment).length - 1"
                   :aria-label="`Move ${m.label} down`"
-                  @click="moveMethod(part as 'express' | 'payment', m.id, 1)"
+                  @click="moveMethod(part as 'express' | 'payment', m.id, 1); keepArrowFocus($event)"
                 />
                 <!-- hide-details: a toggle in a list row has no message to show. -->
                 <v-switch
@@ -420,7 +426,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
           <MpListRow v-for="(id, i) in draft.options.order" :key="id" :title="OPTION_LABELS[id]" variant="divided">
             <template #trailing>
               <div class="d-flex align-center ga-1">
-                <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${OPTION_LABELS[id]} up`" @click="moveOption(id, -1)" />
+                <v-btn icon="chevron-up" variant="text" size="small" density="comfortable" :disabled="i === 0" :aria-label="`Move ${OPTION_LABELS[id]} up`" @click="moveOption(id, -1); keepArrowFocus($event)" />
                 <v-btn
                   icon="chevron-down"
                   variant="text"
@@ -428,7 +434,7 @@ const BLOCKS: Record<string, Array<{ part: string; label: string; stepsOnly?: bo
                   density="comfortable"
                   :disabled="i === draft.options.order.length - 1"
                   :aria-label="`Move ${OPTION_LABELS[id]} down`"
-                  @click="moveOption(id, 1)"
+                  @click="moveOption(id, 1); keepArrowFocus($event)"
                 />
                 <v-btn icon="settings-2" variant="text" size="small" density="comfortable" :aria-label="`${OPTION_LABELS[id]} settings`" @click="emit('select', id)" />
               </div>

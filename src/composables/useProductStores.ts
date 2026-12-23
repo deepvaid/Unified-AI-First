@@ -42,7 +42,7 @@ export function useProductStores(accountId: MaybeRefOrGetter<string>) {
   /** Drawn pictures for a product saved without any, in the first picked store's colours and shape. None when no store is picked. */
   function placeholdersFor(names: string[], productName: string): string[] {
     const store = picked(names)[0]
-    const styles = store ? themes.themeForChannel(store.id)?.styles : undefined
+    const styles = store ? themes.publishedThemeFor(store.id)?.styles : undefined
     return store && styles ? placeholderImages(productName, styles, demoStores.blueprintOf(store.id)?.packShot?.shape) : []
   }
 

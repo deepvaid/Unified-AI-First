@@ -189,6 +189,10 @@ export interface ProductDetail {
 export interface Product {
   id: number
   name: string
+  /** Its address in a store, `/products/<handle>`, when the merchant gave it one (src/storefront/handles.ts). Absent: `<name>-<id>`. */
+  handle?: string
+  /** The handles it had before, so links to them still open it. */
+  earlierHandles?: string[]
   sku: string
   price: string
   compareAtPrice: string
@@ -270,6 +274,8 @@ export interface ProductDraftInput {
   purchaseOption?: PurchaseOptionSetting
   /** Kept off the storefront (a refill only renewals send). Absent: unchanged. */
   hiddenFromStorefront?: boolean
+  /** Its handle; '' for none of its own. Absent: unchanged. */
+  handle?: string
 }
 
 /**
@@ -608,6 +614,8 @@ export interface CheckoutOrderInput {
   channelId: string
   /** The store's own name, for a store with products of its own. Absent: "Online Store", the shared catalogue's channel. */
   salesChannel?: string
+  /** Where it ships from, once known. Absent: where its first line's product is stocked now. */
+  shipsFrom?: string
   /** A renewal: the subscription's number. The order is tagged Renewal and starts no subscription. */
   renewalOf?: string
   /** An approved trade buyer placed it: the order is tagged Wholesale. */
@@ -1143,6 +1151,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       components: input.components,
       ...(input.channelIds?.length ? { channelIds: input.channelIds } : {}),
       ...(input.imageUrls?.length ? { imageUrls: input.imageUrls } : {}),
+      ...(input.handle ? { handle: input.handle } : {}),
     }
     products.value.unshift(product)
     useOnboardingStore().complete('first-product')
@@ -1178,6 +1187,11 @@ export const useCommerceStore = defineStore('commerce', () => {
     else if (input.purchaseOption) delete product.purchaseOption
     if (input.hiddenFromStorefront) product.hiddenFromStorefront = true
     else if (input.hiddenFromStorefront === false) delete product.hiddenFromStorefront
+    if (input.handle !== undefined && input.handle !== (product.handle ?? '')) {
+      if (product.handle) product.earlierHandles = [...(product.earlierHandles ?? []), product.handle]
+      if (input.handle) product.handle = input.handle
+      else delete product.handle
+    }
   }
 
   /** Bulk edits driven from the Products list selection bar. */
@@ -1223,6 +1237,9 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (!source) return undefined
     const newId = nextProductId()
     const clone: Product = { ...source, id: newId, name: `${source.name} (Copy)`, sku: `${source.sku}-COPY` }
+    // Two products never share an address.
+    delete clone.handle
+    delete clone.earlierHandles
     // The copy's variants get ids in its own block (src/storefront/variants.ts).
     if (source.detail) clone.detail = { ...source.detail, variantsList: numberVariants(source.detail.variantsList.map((v) => ({ ...v, id: 0 })), newId) }
     const index = products.value.findIndex((p) => p.id === id)
@@ -1858,7 +1875,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       billingAddress: input.customer.billingAddress ? { name: input.customer.name, ...input.customer.billingAddress } : { ...address },
       fulfillmentStage: 'Picked',
       // A Swedish store's order leaves the account's Stockholm warehouse; the rest ship from where the product is stocked.
-      fulfilledFromLocation: shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
+      fulfilledFromLocation: input.shipsFrom ?? shipsFrom(input.currency, stockedAt(input.lineItems[0]), WAREHOUSE_LOCATIONS[input.id % WAREHOUSE_LOCATIONS.length]!),
       timeline: [
         ...input.timeline,
         ...(discounted ? [{ text: `Discount code ${discounted.coupon} applied: ${discounted.discountPct}% off`, date: input.date }] : []),
@@ -2462,7 +2479,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   return {
     products, orders, promotions, fulfillments, draftOrders, customGiftCards, purchasableGiftCards,
     ...stock,
-    createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
+    nextProductId, createProduct, updateProductDraft, duplicateProduct, deleteProduct, deleteProducts, restoreDemoStore, attachDemo, reseedDemo,
     setProductsPublishStatus, setProductsCategory, setProductsCollection, addProductsSalesChannel,
     productViews, addProductView, removeProductView,
     inventoryImports,

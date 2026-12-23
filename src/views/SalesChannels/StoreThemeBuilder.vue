@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MpAlert from '@/components/MpAlert.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
@@ -20,6 +20,7 @@ import ThemeDaVinciPanel, { type ThemeChatMessage, type ThemeGenerating } from '
 import { GENERATION_STAGES, GENERATION_STAGE_MS, generateSections } from '@/composables/useThemeGenerator'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
+import { keepArrowFocus } from '@/utils/arrowFocus'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
@@ -140,6 +141,18 @@ function selectSection(id: string) {
 function selectBlock(sectionId: string, blockId: string) {
   selected.value = { type: 'block', sectionId, id: blockId }
   newBlockIds.value.delete(blockId)
+}
+
+// The settings panel comes after the whole canvas for a keyboard: opening a layer from the list
+// goes to its settings, and closing them comes back to it. One picked on the canvas leaves it be.
+const panelHeading = ref<HTMLElement | null>(null)
+function openLayer(sectionId: string, blockId?: string) {
+  if (blockId) selectBlock(sectionId, blockId)
+  else selectSection(sectionId)
+  void nextTick(() => panelHeading.value?.focus())
+}
+function focusLayer(id: string | undefined) {
+  if (id) void nextTick(() => document.querySelector<HTMLElement>(`[data-layer="${CSS.escape(id)}"]`)?.focus())
 }
 
 // Switching templates drops the selection — it belongs to the old template —
@@ -335,7 +348,9 @@ const selectedBlockDef = computed(() =>
 )
 
 function closePanel() {
+  const id = selected.value?.id
   selected.value = null
+  focusLayer(id)
 }
 
 function renameSection(label: string) {
@@ -413,7 +428,7 @@ function panelNum(key: string, fallback: number): number {
 
 // Escape closes the settings panel (JourneyBuilder precedent).
 function onEscape(e: KeyboardEvent) {
-  if (e.key === 'Escape' && selected.value) selected.value = null
+  if (e.key === 'Escape' && selected.value) closePanel()
 }
 onMounted(() => window.addEventListener('keydown', onEscape))
 onBeforeUnmount(() => window.removeEventListener('keydown', onEscape))
@@ -741,6 +756,12 @@ const totalSectionCount = computed(() =>
   TEMPLATE_TYPES.reduce((sum, template) => sum + (theme.value?.templates[template].length ?? 0), 0),
 )
 
+/** Publish and Discard switch themselves off, so the keyboard goes on from the theme's name. */
+const titleEl = ref<HTMLElement | null>(null)
+function focusTitle() {
+  void nextTick(() => titleEl.value?.focus())
+}
+
 const publishDialog = ref(false)
 const publishMessage = computed(
   () =>
@@ -752,6 +773,7 @@ function confirmPublish() {
   themesStore.publishTheme(theme.value.id)
   allowNextLeave()
   toast.success('Theme published')
+  focusTitle()
 }
 
 const discardDialog = ref(false)
@@ -764,6 +786,7 @@ function confirmDiscard() {
   newBlockIds.value.clear()
   allowNextLeave()
   toast.success('Draft changes discarded')
+  focusTitle()
 }
 
 // ── Narrow viewport: left panel collapses behind a toolbar toggle ─────────────
@@ -820,7 +843,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
         :aria-label="leftPanelOpen ? 'Hide sections panel' : 'Show sections panel'"
         @click="leftPanelOpen = !leftPanelOpen"
       ></v-btn>
-      <h1 class="font-weight-bold text-body-1 text-truncate ma-0">{{ theme.name }}</h1>
+      <h1 ref="titleEl" tabindex="-1" class="font-weight-bold text-body-1 text-truncate ma-0">{{ theme.name }}</h1>
       <MpStatusChip :status="theme.status" type="general" size="sm" />
       <MpRowActionsMenu ariaLabel="Theme actions">
         <MpMenuItem
@@ -962,7 +985,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                 @click="toggleExpanded(section.id)"
               ></v-btn>
               <span v-else class="tb-section-row__expand-spacer" aria-hidden="true"></span>
-              <button class="tb-section-row__main" :aria-label="`Select ${section.label}`" @click="selectSection(section.id)">
+              <button class="tb-section-row__main" :data-layer="section.id" :aria-label="`Select ${section.label}`" @click="openLayer(section.id)">
                 <v-icon size="16" class="tb-section-row__icon">{{ sectionIcon(section.kind) }}</v-icon>
                 <span class="tb-section-row__label text-truncate">{{ section.label }}</span>
                 <span
@@ -988,7 +1011,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                   density="comfortable"
                   :disabled="index === 0"
                   :aria-label="`Move ${section.label} up`"
-                  @click="moveSection(section, -1)"
+                  @click="moveSection(section, -1); keepArrowFocus($event)"
                 ></v-btn>
                 <v-btn
                   icon="chevron-down"
@@ -997,7 +1020,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                   density="comfortable"
                   :disabled="index === activeSections.length - 1"
                   :aria-label="`Move ${section.label} down`"
-                  @click="moveSection(section, 1)"
+                  @click="moveSection(section, 1); keepArrowFocus($event)"
                 ></v-btn>
                 <v-btn
                   icon="trash-2"
@@ -1026,8 +1049,9 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
               >
                 <button
                   class="tb-block-row__main"
+                  :data-layer="block.id"
                   :aria-label="`Select ${blockLabel(block)} block`"
-                  @click="selectBlock(section.id, block.id)"
+                  @click="openLayer(section.id, block.id)"
                 >
                   <v-icon size="16" class="tb-block-row__icon">{{ blockIcon(block.kind) }}</v-icon>
                   <span class="tb-block-row__label text-truncate">{{ blockLabel(block) }}</span>
@@ -1046,7 +1070,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                     density="comfortable"
                     :disabled="bIndex === 0"
                     :aria-label="`Move ${blockLabel(block)} up`"
-                    @click="moveBlock(section.id, block.id, -1)"
+                    @click="moveBlock(section.id, block.id, -1); keepArrowFocus($event)"
                   ></v-btn>
                   <v-btn
                     icon="chevron-down"
@@ -1055,7 +1079,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
                     density="comfortable"
                     :disabled="bIndex === (section.blocks?.length ?? 0) - 1"
                     :aria-label="`Move ${blockLabel(block)} down`"
-                    @click="moveBlock(section.id, block.id, 1)"
+                    @click="moveBlock(section.id, block.id, 1); keepArrowFocus($event)"
                   ></v-btn>
                   <v-btn
                     icon="trash-2"
@@ -1330,7 +1354,7 @@ onBeforeUnmount(() => narrowQuery.removeEventListener('change', onNarrowChange))
               <v-icon size="16">{{ (isBlockSelected ? selectedBlockDef : selectedSectionDef)?.icon }}</v-icon>
             </v-avatar>
             <div style="min-width:0;">
-              <div class="text-body-2 font-weight-bold text-truncate">
+              <div ref="panelHeading" role="heading" aria-level="2" tabindex="-1" class="text-body-2 font-weight-bold text-truncate">
                 {{ isBlockSelected ? blockLabel(selectedBlock!) : selectedSection.label }}
               </div>
               <div v-if="isBlockSelected" class="text-caption text-medium-emphasis text-truncate">

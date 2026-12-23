@@ -256,3 +256,8 @@ export function flowValidation(nodes: FlowNode[]): FlowIssue[] {
   }
   return issues
 }
+
+/** The first thing that stops a journey with this flow from being switched on, or null. */
+export function activationBlocker(nodes: FlowNode[]): string | null {
+  return flowValidation(nodes).find(i => i.level === 'error')?.message ?? null
+}

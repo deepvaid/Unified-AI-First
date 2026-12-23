@@ -330,7 +330,8 @@ function factsOf<P extends ListingProduct>(product: P, index: number): Facts<P> 
     inStock,
     listPrice,
     category: category ? { key: optionKey(category), label: category } : undefined,
-    brand: brand ? { key: optionKey(brand), label: brand } : undefined,
+    // A product saved without a brand has "—" for one in the admin: no brand to filter by.
+    brand: optionKey(brand) ? { key: optionKey(brand), label: brand } : undefined,
     flavor: flavor ? valueOf(flavor) : undefined,
     dietary: dietary.map(valueOf),
     variants: facts,

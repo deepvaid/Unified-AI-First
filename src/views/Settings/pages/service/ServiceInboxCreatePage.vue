@@ -11,7 +11,7 @@ import { useWizardSteps } from '@/composables/useWizardSteps'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useToast } from '@/composables/useToast'
 import { CRM_OPTIONS, useServiceSettingsStore } from '@/stores/useServiceSettings'
-import { isDuplicateName } from '@/service/model'
+import { isDuplicateName, isEmailAddress } from '@/service/model'
 
 /*
  * Multi-step settings pattern (3 Nov call: "within a tab having multiple pages
@@ -39,11 +39,10 @@ const nameError = computed(() =>
 )
 const basicsValid = computed(() => !!form.name.trim() && !nameError.value)
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const addressError = computed(() => {
   const address = form.emailAddress.trim().toLowerCase()
   if (!address) return ''
-  if (!EMAIL_PATTERN.test(address)) return 'Enter an email address like support@yourstore.com.'
+  if (!isEmailAddress(address)) return 'Enter an email address like support@yourstore.com.'
   const taken = settings.supportEmails.find(e => e.address === address)
   return taken ? `Already used by ${settings.inboxName(taken.inboxId)}.` : ''
 })

@@ -69,6 +69,12 @@ export interface StoreFacts {
   tradeOnly?: boolean
   /** Its approved trade buyers whose access stands: who can still order once prices are for them only. */
   tradeBuyers?: number
+  /** It takes business account applications. */
+  businessAccounts?: boolean
+  /** Its own price lists. */
+  priceLists?: number
+  /** The merchant changed what subscribers can do themselves: Apply puts that back to the usual. */
+  selfServiceSet?: boolean
 }
 
 /** What a theme brings into a store: counted from the snapshot it is installed with. */
@@ -87,6 +93,9 @@ export interface ThemeFacts {
   assistant: AssistantProfileId
   /** It shows prices and ordering to approved trade buyers only (Hallonvik), and so does the store that takes it. */
   tradeOnly: boolean
+  /** It takes business account applications (Vitaheal, Torqline, Hallonvik). */
+  businessAccounts: boolean
+  priceLists: number
 }
 
 /** What a theme brings, counted from its snapshot. */
@@ -96,7 +105,7 @@ export function themeFacts(name: string, snapshot: StoreSnapshot): ThemeFacts {
     name,
     products: snapshot.products.length,
     collections: snapshot.collections.length,
-    pages: snapshot.content.length,
+    pages: snapshot.content.filter((entry) => entry.kind === 'page').length,
     campaigns: snapshot.campaigns.length,
     searchRules: synonyms.length + redirects.length + searchPins.length,
     plans: snapshot.plans.length,
@@ -104,7 +113,23 @@ export function themeFacts(name: string, snapshot: StoreSnapshot): ThemeFacts {
     currency: snapshot.market.currency,
     assistant: snapshot.chatbot.assistantProfile,
     tradeOnly: snapshot.trade?.settings.access === 'approved',
+    businessAccounts: snapshot.trade?.settings.enabled ?? false,
+    priceLists: snapshot.trade?.priceLists.length ?? 0,
   }
+}
+
+/** What Apply does to the store's business account settings and its price lists; nothing when neither side has any. */
+function tradeLines(store: StoreFacts, theme: ThemeFacts): string[] {
+  const lines: string[] = []
+  const stay = store.tradeBuyers ? ' Applications and approved buyers stay.' : ''
+  if (store.businessAccounts && !theme.businessAccounts) lines.push(`Business accounts are switched off, with their minimum order and bank transfer.${stay}`)
+  else if (store.businessAccounts) lines.push(`Business account settings, the minimum order and bank transfer included, change to ${theme.name}’s.${stay}`)
+  else if (theme.businessAccounts) lines.push(`Business accounts are switched on, with ${theme.name}’s settings.`)
+  const own = store.priceLists ?? 0
+  if (own && theme.priceLists) lines.push(`${theme.name}’s ${theme.priceLists === 1 ? 'price list replaces' : 'price lists replace'} this store’s.`)
+  else if (own) lines.push(`This store’s ${own === 1 ? 'price list is' : 'price lists are'} removed, so approved buyers pay the usual prices.`)
+  else if (theme.priceLists) lines.push(`${theme.name}’s ${theme.priceLists === 1 ? 'price list is' : 'price lists are'} added.`)
+  return lines
 }
 
 /**
@@ -143,6 +168,7 @@ export function applySummary(store: StoreFacts, theme: ThemeFacts): string[] {
   } else if (store.tradeOnly && !theme.tradeOnly) {
     lines.push('Every shopper sees prices and can order.')
   }
+  lines.push(...tradeLines(store, theme))
   if (store.searchConnected === false) {
     lines.push(theme.assistant === 'auto-parts'
       ? 'Search, part numbers included, works once this store connects to Merchandise Cloud.'
@@ -154,7 +180,8 @@ export function applySummary(store: StoreFacts, theme: ThemeFacts): string[] {
   }
   if (store.broughtPlans && store.runs) lines.push(store.broughtPlans === 1 ? `The subscription plan ${store.runs} brought is removed.` : `The ${countWord(store.broughtPlans)} subscription plans ${store.runs} brought are removed.`)
   if (theme.plans) lines.push(theme.plans === 1 ? `${theme.name}’s subscription plan is added.` : `${theme.name}’s ${countWord(theme.plans)} subscription plans are added.`)
-  if (!store.blank) lines.push('Changes you made to this store’s products and campaigns are not kept: a restore brings back the original store, not your changes.')
+  if (store.selfServiceSet) lines.push('What subscribers can change themselves goes back to the usual settings.')
+  if (!store.blank) lines.push('Changes you made to this store’s theme, products, pages, menus and campaigns are not kept: a restore brings back the original store, not your changes.')
   lines.push(store.wishlist ? 'Orders already placed stay. The cart and saved wishlist are emptied.' : 'Orders already placed stay. The cart is emptied.')
   lines.push(store.blank ? 'Restore original store makes this store blank again.' : 'Restore original store puts this store back as it started.')
   return lines
@@ -184,6 +211,27 @@ export interface RestoreFacts {
   wishlist?: boolean
   /** Who sees prices and can order goes back to how the store started, when that is not how it is now. */
   accessBack?: TradeAccess
+  /** The store has, or started with, business account settings, applications or price lists. */
+  trade?: boolean
+  /** The merchant changed the checkout in the checkout builder, published or not. */
+  checkoutSet?: boolean
+  /** Launch steps the merchant marked done. */
+  launchSteps?: number
+  /** Saved addresses changed at the checkout. */
+  addressesChanged?: boolean
+  /** The merchant changed what subscribers can do themselves. */
+  selfServiceSet?: boolean
+}
+
+/** What else a restore resets, each only where the store has it. */
+function resetLines(facts: RestoreFacts): string[] {
+  return [
+    ...(facts.trade ? ['Business account settings, price lists and applications go back to how they started, decisions included.'] : []),
+    ...(facts.selfServiceSet ? ['What subscribers can change themselves goes back to the usual settings.'] : []),
+    ...(facts.checkoutSet ? ['The checkout goes back to the usual one: your checkout builder changes are removed.'] : []),
+    ...(facts.launchSteps ? [facts.launchSteps === 1 ? 'The launch step you marked done is unmarked.' : `The ${countWord(facts.launchSteps)} launch steps you marked done are unmarked.`] : []),
+    ...(facts.addressesChanged ? ['Changes to saved addresses at the checkout are undone.'] : []),
+  ]
 }
 
 /** "Prices and ordering go back to approved trade buyers only."; nothing when who sees prices does not change. */
@@ -208,6 +256,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
       ...accessBackLines(facts),
       'Its subscription plans, size charts, campaigns, search rules and chatbot are removed.',
       ...(facts.connectionBack ? [`Merchandise Cloud is ${facts.connectionBack} again, as it was when the store was made.`] : []),
+      ...resetLines(facts),
       'Duplicated and draft themes are removed.',
       facts.wishlist ? 'The cart and saved wishlist are emptied.' : 'The cart is emptied.',
       'B2B users, credit, orders and invoices reset for this store. Retail orders stay.',
@@ -215,8 +264,8 @@ export function restoreSummary(facts: RestoreFacts): string[] {
   }
   return [
     facts.applied
-      ? `The theme goes back to ${facts.original}, with its collections, pages and menus.`
-      : `The theme goes back to ${facts.original} as it was published, with its collections, pages and menus.`,
+      ? `The theme goes back to ${facts.original}, with its collections, pages, menus and search rules.`
+      : `The theme goes back to ${facts.original} as it was published, with its collections, pages, menus and search rules.`,
     ...(facts.pricesBackTo ? [`Prices go back to ${currencyName(facts.pricesBackTo)}.`] : []),
     ...accessBackLines(facts),
     'Duplicated and draft themes are removed.',
@@ -232,6 +281,7 @@ export function restoreSummary(facts: RestoreFacts): string[] {
       : 'Campaigns you added are removed.',
     ...(facts.connectionBack ? [`Merchandise Cloud is ${facts.connectionBack} again, as it was when the store started.`] : []),
     'The chatbot’s settings go back, and its chats from this store are removed.',
+    ...resetLines(facts),
     facts.wishlist ? 'The cart and saved wishlist are emptied.' : 'The cart is emptied.',
     'B2B users, credit, orders and invoices reset for this store. Retail orders stay.',
   ]

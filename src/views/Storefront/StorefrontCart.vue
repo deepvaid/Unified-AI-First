@@ -3,8 +3,9 @@ import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { stockProblems } from '@/storefront/cart'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
-import { MAX_QTY, lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
+import { lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { deliverySummary, recurringCharges, renewsAsLine } from '@/subscriptions/plans'
 import type { CartLine } from '@/stores/useStorefrontCart'
 import StorefrontAnchor from './StorefrontAnchor.vue'
@@ -31,6 +32,8 @@ import { CATEGORY_ICONS, productHandle } from './storefrontCatalog'
 // An approved trade buyer's lines are at their trade prices (the layout keeps them
 // so); below the store's minimum order the summary says how much is missing and
 // Checkout waits. After "Order again", a note names what could not be put back.
+// A quantity the cart may not hold (more than is in stock, or 99) is lowered and the line
+// says why; a cart that already holds more than the stock says so, and Checkout waits.
 // A line on a plan that renews as another product (a starter kit, then refills) says
 // what each later delivery sends and costs; "Then every 3 months" charges that.
 // On a store that shows prices to approved trade buyers only, everyone else gets a short
@@ -68,9 +71,13 @@ const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 const unavailable = computed(() => cart.unavailableFor(channelId.value))
 /** What signing in as a trade buyer took out because it is sold on a subscription only (StorefrontLayout): said here once too. */
 const planOnly = computed(() => cart.planOnlyFor(channelId.value))
+/** The lines "Order again" put back with fewer than that order had, each with why. */
+const lowered = computed(() => cart.loweredFor(channelId.value))
+// Leaving the store takes its channel away before this page goes, so the id is read now.
+const openedOn = channelId.value
 onBeforeUnmount(() => {
-  cart.noteUnavailable(channelId.value, [])
-  cart.dismissPlanOnly(channelId.value)
+  cart.noteUnavailable(openedOn, [])
+  cart.dismissPlanOnly(openedOn)
 })
 
 function iconFor(line: CartLine): string {
@@ -133,13 +140,27 @@ async function removeLine(line: CartLine, index: number): Promise<void> {
   storefront.announce(`Removed ${name}.`)
 }
 
-function setQty(line: CartLine, value: number): void {
-  if (Number.isFinite(value)) cart.setQty(channelId.value, lineKey(line), value)
+// ── How many ─────────────────────────────────────────────────────────
+/** Why each line cannot be paid for as it is (it holds more than is in stock now); empty when it can. */
+const problems = computed(() => stockProblems(lines.value, commerce.products))
+const overStock = computed(() => problems.value.some(Boolean))
+/** Why the line changed last holds fewer than asked for. */
+const limited = ref<{ key: string; why: string } | null>(null)
+function limitOf(line: CartLine, index: number): string {
+  return problems.value[index] || (limited.value?.key === lineKey(line) ? limited.value.why : '')
 }
 
-/** A typed quantity. A blank box goes back to what the line holds (`Number('')` is 0, which took the line out), and the box shows what was kept. */
-function typedQty(line: CartLine, box: HTMLInputElement): void {
-  if (box.value.trim()) setQty(line, Number(box.value))
+/** Below 1 the line goes, as with its bin. */
+function setQty(line: CartLine, index: number, value: number): void {
+  if (value < 1) return void removeLine(line, index)
+  const why = cart.setQty(channelId.value, lineKey(line), value, productOf(line))
+  limited.value = why ? { key: lineKey(line), why } : null
+  if (why) storefront.announce(`${nameOf(line)}: ${why}`)
+}
+
+/** A typed quantity. A blank box goes back to what the line holds, and the box shows what was kept. */
+function typedQty(line: CartLine, index: number, box: HTMLInputElement): void {
+  if (box.value.trim()) setQty(line, index, Number(box.value))
   box.value = String(line.qty)
 }
 
@@ -159,6 +180,10 @@ function checkout(express?: string): void {
     <p v-if="pricesShown && unavailable.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
       <span>{{ unavailable.length === 1 ? 'One item from that order is' : 'Some items from that order are' }} no longer available, so we left {{ unavailable.length === 1 ? 'it' : 'them' }} out: {{ unavailable.join(', ') }}.</span>
+    </p>
+    <p v-if="pricesShown && lowered.length" class="sf-cart__note" role="status">
+      <v-icon size="18" aria-hidden="true">info</v-icon>
+      <span>We couldn’t add as many as that order had. {{ lowered.join(' ') }}</span>
     </p>
     <p v-if="pricesShown && planOnly.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
@@ -190,9 +215,10 @@ function checkout(express?: string): void {
               <span v-if="line.plan" class="sf-cart__plan">{{ line.plan.name }} · {{ deliverySummary(line.plan) }}</span>
               <span v-if="line.plan?.renewsAs" class="sf-cart__plan">{{ renewsAsLine(line.plan.renewsAs, currency, formatMoney) }}</span>
               <span class="sf-muted">{{ formatMoney(lineTotal({ price: line.price, qty: 1 }, currency)) }} {{ line.plan ? (line.plan.renewsAs ? 'first delivery' : 'per delivery') : 'each' }}</span>
+              <span v-if="limitOf(line, index)" :id="`sf-cart-limit-${index}`" class="sf-field__error">{{ limitOf(line, index) }}</span>
             </div>
             <div class="sf-qty sf-qty--sm" role="group" :aria-label="`Quantity of ${nameOf(line)}`">
-              <button type="button" :aria-label="`Decrease quantity of ${nameOf(line)}`" @click="setQty(line, line.qty - 1)">
+              <button type="button" :aria-label="`Decrease quantity of ${nameOf(line)}`" @click="setQty(line, index, line.qty - 1)">
                 <v-icon size="14">minus</v-icon>
               </button>
               <input
@@ -200,11 +226,12 @@ function checkout(express?: string): void {
                 type="number"
                 inputmode="numeric"
                 min="1"
-                :max="MAX_QTY"
                 aria-label="Quantity"
-                @change="typedQty(line, $event.target as HTMLInputElement)"
+                :aria-invalid="!!problems[index]"
+                :aria-describedby="limitOf(line, index) ? `sf-cart-limit-${index}` : undefined"
+                @change="typedQty(line, index, $event.target as HTMLInputElement)"
               >
-              <button type="button" :aria-label="`Increase quantity of ${nameOf(line)}`" :disabled="line.qty >= MAX_QTY" @click="setQty(line, line.qty + 1)">
+              <button type="button" :aria-label="`Increase quantity of ${nameOf(line)}`" @click="setQty(line, index, line.qty + 1)">
                 <v-icon size="14">plus</v-icon>
               </button>
             </div>
@@ -253,12 +280,17 @@ function checkout(express?: string): void {
             <StorefrontAnchor href="/quick-order">Add more with Quick order</StorefrontAnchor>
           </span>
         </p>
+        <!-- More than is in stock: the lines say which, and Checkout waits for them. -->
+        <p v-if="overStock" id="sf-cart-stock" class="sf-cart__min" role="status">
+          <v-icon size="18" aria-hidden="true">circle-alert</v-icon>
+          <span>Some items aren’t in stock in the quantity you chose. Change them to check out.</span>
+        </p>
         <!-- data-sf-clear: the chat launcher on a phone steps aside while it would cover these (StorefrontChat). -->
-        <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall" :aria-describedby="shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
+        <button type="button" class="sf-button sf-button--block" data-sf-clear :disabled="!!shortfall || overStock" :aria-describedby="overStock ? 'sf-cart-stock' : shortfall ? 'sf-cart-min' : undefined" @click="checkout()">
           <v-icon size="16">lock</v-icon> Checkout
         </button>
         <!-- Express buttons skip the checkout form, and with it the consent a subscription needs. -->
-        <template v-if="offer.express.length && !recurring.length && !shortfall">
+        <template v-if="offer.express.length && !recurring.length && !shortfall && !overStock">
           <p class="sf-or">or</p>
           <StorefrontExpressButtons :methods="offer.express" data-sf-clear @pick="checkout" />
         </template>

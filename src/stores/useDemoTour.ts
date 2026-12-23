@@ -103,8 +103,8 @@ export const useDemoTourStore = defineStore('demoTour', () => {
     for (const row of quickOrderRows(storefrontProducts(useCommerceStore().products, channelId())).filter((r) => r.inStock)) {
       if (total >= Math.max(minimum * 1.2, 1)) break
       const qty = 4
-      cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
-      total += Number(row.price) * qty
+      const added = cart.add(channelId(), row.product, qty, row.variant ? { variant: row.variant } : undefined)
+      total += Number(row.price) * added.qty
     }
     if (total > 0) note.value = `${note.value} A sample order is in the cart.`.trim()
   }

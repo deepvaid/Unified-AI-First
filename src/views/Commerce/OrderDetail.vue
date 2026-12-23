@@ -24,8 +24,8 @@ import { formatMoney, isPositive } from '@/maropay/money'
 import { PROVIDER_LABELS } from '@/maropay/model'
 import { isManualKind } from '@/maropay/providers'
 import { formatDay } from '@/maropay/readiness'
-import { deliverySummary, intervalLabel, stepLabel } from '@/subscriptions/plans'
-import { allowedActions, dayLabel, orderSequence } from '@/subscriptions/contracts'
+import { deliverySummary, intervalLabel } from '@/subscriptions/plans'
+import { allowedActions, dayLabel, orderSequence, sendsText } from '@/subscriptions/contracts'
 import type { SubscriptionContract } from '@/subscriptions/contracts'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
@@ -214,7 +214,7 @@ function subscriptionFacts(contract: SubscriptionContract): { label: string; val
   return [
     { label: 'Plan', value: contract.plan.name },
     { label: 'Frequency', value: frequency.charAt(0).toUpperCase() + frequency.slice(1) },
-    ...(contract.plan.renewsAs ? [{ label: 'Renews as', value: stepLabel(contract.plan.renewsAs) }] : []),
+    ...(contract.plan.renewsAs ? [{ label: 'Renews as', value: sendsText(contract) }] : []),
     ...(n ? [{ label: 'This order', value: `Order ${n}` }] : []),
     { label: 'Next order', value: next },
   ]
@@ -357,6 +357,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
               <div>
                 <dt>Country</dt>
                 <dd>{{ (kind === 'shipping' ? order.shippingAddress : order.billingAddress).country }}</dd>
+              </div>
+              <!-- The signature choice and delivery instructions the shopper gave at checkout. -->
+              <div v-if="kind === 'shipping' && order.notes">
+                <dt>Notes</dt>
+                <dd class="text-pre-line">{{ order.notes }}</dd>
               </div>
             </dl>
           </v-card>

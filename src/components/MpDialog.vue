@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { getCurrentInstance, ref, useId, watch } from 'vue'
 import { useScrollEdges } from '@/composables/useScrollEdges'
+import { focusTrail, returnFocus } from '@/utils/returnFocus'
 
 // The one modal shell (P4-6). Before this, eight components built dialogs from a
 // raw `v-dialog` + `v-card-title/text/actions` with five different header/body/
@@ -84,24 +85,21 @@ const { atTop, atBottom } = useScrollEdges(body)
 // v-dialog moves focus in and traps it, but only hands focus back through an
 // activator slot — and every host opens this with v-model. So remember what had
 // focus when it opened and return it once the dialog has left, unless something
-// else (a follow-up dialog) has taken focus meanwhile. MpDrawerWrapper does the same
-// through useFocusTrap.
+// else (a follow-up dialog) has taken focus meanwhile. An item of a menu is gone by then,
+// so its menu's button stands in for it. MpDrawerWrapper does the same through useFocusTrap.
 const card = ref<{ $el: HTMLElement } | null>(null)
-let opener: HTMLElement | null = null
+let opener: HTMLElement[] = []
 
 watch(model, (open) => {
-  if (open) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  if (open) opener = focusTrail()
 }, { immediate: true })
 
 function restoreFocus() {
-  const target = opener
-  opener = null
-  if (!target?.isConnected || target.getClientRects().length === 0) return
   // Focus may still sit on the overlay's own content wrapper, outside the card.
   const overlay = card.value?.$el.closest('.v-overlay')
   const active = document.activeElement
   if (active && active !== document.body && !overlay?.contains(active)) return
-  target.focus()
+  returnFocus(opener)
 }
 </script>
 

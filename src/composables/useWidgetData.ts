@@ -2,7 +2,7 @@ import { computed, isReactive, type ComputedRef, type MaybeRefOrGetter, toValue 
 import { useAnalyticsStore } from '@/stores/useAnalytics'
 import { useCampaignsStore } from '@/stores/useCampaigns'
 import { useFoldersStore } from '@/stores/useFolders'
-import { useCommerceStore } from '@/stores/useCommerce'
+import { useCommerceStore, type Order } from '@/stores/useCommerce'
 import { useContactsStore } from '@/stores/useContacts'
 import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useProfitStore } from '@/stores/useProfit'
@@ -1623,34 +1623,45 @@ export function useWidgetData(
         }
       }
       case 'commerce_channel_weekly': {
-        const WEEKS = 6
-        const dayMs = 86400000
-        const todayStart = new Date(new Date().toDateString()).getTime()
-        // Three legends off the structured channel identity: own storefront,
-        // marketplaces (Amazon/eBay/Instagram), and register sales.
+        // How the shop sells, over the dashboard's range. Where an online shopper came from (email,
+        // search, referral) is `demo_channel_trend`, a different question.
         const SERIES = [
-          { key: 'online', label: 'Online store', channelType: 'web_store' },
-          { key: 'marketplace', label: 'Marketplace', channelType: 'marketplace' },
-          { key: 'instore', label: 'In store', channelType: 'offline_store' },
+          { key: 'online', label: 'Online store (DTC)' },
+          { key: 'marketplace', label: 'Marketplaces' },
+          { key: 'instore', label: 'In store' },
+          { key: 'b2b', label: 'Business accounts (B2B)' },
         ] as const
-        const buckets = Array.from({ length: WEEKS }, (_, index) => ({
-          label: new Date(todayStart - (WEEKS - 1 - index) * 7 * dayMs - 6 * dayMs)
-            .toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        // A business account's order is an online store order tagged Wholesale.
+        const seriesOf = (order: Order) => order.channelType === 'marketplace' ? 1
+          : order.channelType === 'offline_store' ? 2 : order.tags.includes('Wholesale') ? 3 : 0
+        // A column a day up to two weeks, a week up to a quarter, then a calendar month. Whole weeks only,
+        // or the first column would look like a slump; the totals in the legend are the whole range's.
+        const end = startOfDay(dateWindow.currentEnd)
+        const daysBack = (date: Date) => Math.round((end.getTime() - startOfDay(date).getTime()) / MS_PER_DAY)
+        const first = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (days - 1))
+        const monthly = days > 92
+        const span = days > 14 ? 7 : 1
+        const columns = monthly
+          ? (end.getFullYear() - first.getFullYear()) * 12 + end.getMonth() - first.getMonth() + 1
+          : Math.floor(days / span)
+        const buckets = Array.from({ length: columns }, (_, index) => ({
+          label: monthly
+            ? new Date(first.getFullYear(), first.getMonth() + index, 1).toLocaleDateString('en-US', { month: 'short' })
+            : shortDate(new Date(end.getFullYear(), end.getMonth(), end.getDate() - (columns - index) * span + 1)),
           totals: SERIES.map(() => 0),
         }))
-        commerce.orders.forEach((order) => {
-          const time = orderDate(order).getTime()
-          if (Number.isNaN(time)) return
-          const weekIndex = Math.floor((todayStart - time) / (7 * dayMs))
-          if (weekIndex < 0 || weekIndex >= WEEKS) return
-          const seriesIndex = SERIES.findIndex((series) => series.channelType === order.channelType)
-          if (seriesIndex < 0) return
-          const bucket = buckets[WEEKS - 1 - weekIndex]!
-          bucket.totals[seriesIndex] = (bucket.totals[seriesIndex] ?? 0) + Math.max(0, parseFloat(order.total))
+        const seriesTotals = SERIES.map(() => 0)
+        sliceRecordsByWindow(commerce.orders, orderDate, dateWindow).current.forEach((order) => {
+          const date = orderDate(order)
+          const amount = parseFloat(order.total)
+          const series = seriesOf(order)
+          seriesTotals[series]! += amount
+          const column = monthly
+            ? (date.getFullYear() - first.getFullYear()) * 12 + date.getMonth() - first.getMonth()
+            : columns - 1 - Math.floor(daysBack(date) / span)
+          const bucket = buckets[column]
+          if (bucket) bucket.totals[series]! += amount
         })
-        const seriesTotals = SERIES.map((_, index) =>
-          buckets.reduce((sum, bucket) => sum + (bucket.totals[index] ?? 0), 0),
-        )
         const grandTotal = seriesTotals.reduce((sum, value) => sum + value, 0)
         return {
           kind: 'stacked_bar',
@@ -1714,7 +1725,7 @@ export function useWidgetData(
       case 'design_palette': {
         const groups = [
           { title: 'Trend lines', caption: 'Store performance — current / previous', shades: [TREND_CURRENT, TREND_PREVIOUS] },
-          { title: 'Stacked bars', caption: 'Revenue by channel', shades: [...STACK_BLUES] },
+          { title: 'Stacked bars', caption: 'Revenue by sales channel', shades: [...STACK_BLUES] },
           { title: 'Ring & donut ramp', caption: 'Revenue attribution', shades: [...DOTTED_BLUES] },
           { title: 'Pie ramp', caption: 'Orders by sales channel', shades: [...DOTTED_PIE_BLUES] },
           { title: 'Funnel gradient', caption: 'Campaign to purchase', shades: FUNNEL_GRADIENT_STOPS.map((stop) => stop.color) },

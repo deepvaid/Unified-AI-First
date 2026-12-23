@@ -89,8 +89,8 @@ export function setupDuration(steps: readonly SetupStep[]): number {
 // ── Launch ───────────────────────────────────────────────────────────────────
 
 export type LaunchStepId = 'location' | 'product' | 'branding' | 'theme' | 'shipping' | 'taxes' | 'payments' | 'domain'
-/** Where a step's button leads on the store's page. `confirm` marks the step done. */
-export type LaunchTarget = 'inventory' | 'products' | 'add_product' | 'themes' | 'store_builder' | 'taxes' | 'payments' | 'preview' | 'confirm'
+/** Where a step's button leads on the store's page. `confirm` marks the step done, `unconfirm` takes that back. */
+export type LaunchTarget = 'inventory' | 'products' | 'add_product' | 'themes' | 'store_builder' | 'taxes' | 'payments' | 'preview' | 'confirm' | 'unconfirm'
 
 /** The steps with nothing in the store to read: the merchant says when they are done. */
 export const MANUAL_LAUNCH_STEPS: readonly LaunchStepId[] = ['branding', 'shipping', 'taxes']
@@ -111,6 +111,8 @@ export interface LaunchFacts {
   countries: number
   /** The ways to pay it accepts ("Maropay", "Stripe"). */
   paymentMethods: string[]
+  /** The checkout builder has every way to pay switched off: none shows on the checkout shoppers get. */
+  paymentsHidden?: boolean
   /** Its address, without a scheme. */
   domain: string
   /** The manual steps the merchant has marked done. */
@@ -130,7 +132,7 @@ export interface LaunchStep {
   done: boolean
   /** The merchant marks it done; nothing in the store says so. */
   manual: boolean
-  /** The main button. A manual step's is "Mark as done" until it is. */
+  /** The main button. A manual step's is "Mark as done", then "Mark as not done". */
   action: LaunchAction | null
   /** A second, quieter link: where the work is done, beside "Mark as done". */
   link: LaunchAction | null
@@ -141,7 +143,7 @@ const plural = (count: number, one: string, many = `${one}s`): string => `${coun
 /** The eight steps to launch, in order, as the store stands. */
 export function launchChecklist(facts: LaunchFacts): LaunchStep[] {
   const confirmed = (id: LaunchStepId): boolean => facts.confirmed.includes(id)
-  const markDone: LaunchAction = { label: 'Mark as done', target: 'confirm' }
+  const mark = (id: LaunchStepId): LaunchAction => (confirmed(id) ? { label: 'Mark as not done', target: 'unconfirm' } : { label: 'Mark as done', target: 'confirm' })
   const [firstLocation, ...otherLocations] = facts.locations
   const hasLocation = firstLocation !== undefined
   const hasProducts = facts.products > 0
@@ -176,10 +178,10 @@ export function launchChecklist(facts: LaunchFacts): LaunchStep[] {
       title: 'Check your store name and logo',
       description: facts.brand === facts.name
         ? `Shoppers see “${facts.brand}” at the top of every page.`
-        : `Shoppers see “${facts.brand}” at the top of every page: the name your theme came with.`,
+        : `Shoppers see “${facts.brand}” at the top of every page. The name and logo come with your theme and can’t be changed here yet.`,
       done: confirmed('branding'),
       manual: true,
-      action: confirmed('branding') ? null : markDone,
+      action: mark('branding'),
       link: hasTheme ? { label: 'View store', target: 'preview' } : null,
     },
     {
@@ -199,7 +201,7 @@ export function launchChecklist(facts: LaunchFacts): LaunchStep[] {
       description: `Shoppers get free home delivery in 3 to 5 business days, to ${plural(facts.countries, 'country', 'countries')}.`,
       done: confirmed('shipping'),
       manual: true,
-      action: confirmed('shipping') ? null : markDone,
+      action: mark('shipping'),
       link: null,
     },
     {
@@ -208,16 +210,16 @@ export function launchChecklist(facts: LaunchFacts): LaunchStep[] {
       description: 'Every product has a tax category. Check that the categories and their rates are right for where you sell.',
       done: confirmed('taxes'),
       manual: true,
-      action: confirmed('taxes') ? null : markDone,
+      action: mark('taxes'),
       link: { label: 'Open tax categories', target: 'taxes' },
     },
     {
       id: 'payments',
       title: 'Set up payments',
-      description: paid
-        ? `Shoppers can pay with ${facts.paymentMethods.join(', ')}.`
-        : 'Choose how shoppers pay. Until you do, no one can check out.',
-      done: paid,
+      description: !paid ? 'Choose how shoppers pay. Until you do, no one can check out.'
+        : facts.paymentsHidden ? 'Every payment method is switched off in the checkout builder. Switch one on so shoppers can pay.'
+        : `Shoppers can pay with ${facts.paymentMethods.join(', ')}.`,
+      done: paid && !facts.paymentsHidden,
       manual: false,
       action: { label: paid ? 'Manage' : 'Set up payments', target: 'payments' },
       link: null,
