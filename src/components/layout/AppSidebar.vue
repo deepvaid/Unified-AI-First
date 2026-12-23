@@ -167,7 +167,7 @@ let tap: { open: boolean } | null = null
 function onRailPointerDown(event: PointerEvent, group: NavGroup) {
   tap = event.pointerType === 'mouse' ? null : { open: railOpen.value[keyOf(group)] ?? false }
 }
-function onRailClick(event: MouseEvent, group: NavGroup) {
+function onRailClick(event: UIEvent, group: NavGroup) {
   if (!event.detail) void enterPanel(group)
   else if (tap) setRailOpen(group, !tap.open)
 }

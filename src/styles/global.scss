@@ -331,6 +331,38 @@ a {
   padding-inline: var(--mp-component-button-paddingInline);
 }
 
+/* Under a finger: a small icon button catches a press the height of a control, and its width too where
+   nothing sits beside it. Drawn as before, so no row or toolbar grows. */
+@media (pointer: coarse) {
+  .v-btn--icon:is(.v-btn--size-x-small, .v-btn--size-small)::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, (100% - var(--mp-component-control-height)) / 2);
+    inset-inline: 0;
+  }
+
+  .v-btn--icon:is(.v-btn--size-x-small, .v-btn--size-small):only-child::before {
+    inset-inline: min(0px, (100% - var(--mp-component-control-height)) / 2);
+  }
+
+  .v-chip__close {
+    position: relative;
+  }
+
+  /* The chip clips what leaves it: its whole end is the button. */
+  .v-chip__close::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--mp-space-8));
+  }
+
+  /* A row's link, across the row's height. */
+  td .mp-link {
+    padding-block: var(--mp-space-10);
+    margin-block: calc(-1 * var(--mp-space-10));
+  }
+}
+
 .v-btn--variant-flat:not(.v-btn--disabled) {
   box-shadow: var(--btn-flat-shadow);
 }

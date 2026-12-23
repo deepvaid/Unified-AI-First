@@ -419,6 +419,10 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
   border-top: 1px solid var(--border-subtle);
 }
 
+@media (pointer: coarse) {
+  .mp-section-rail__back { min-height: var(--mp-component-control-height); }
+}
+
 /* ── The collapsed rail (900px and below) ──────────────────────────────────
    Above that the toggle doesn't exist and the menu wrapper is transparent to
    layout, so the rail is exactly the column it always was. */

@@ -115,6 +115,11 @@ button.mp-wizard-step--jumpable:focus-visible {
   background: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
+/* A finger's height for the steps that are links. */
+@media (pointer: coarse) {
+  button.mp-wizard-step--jumpable { min-height: var(--mp-component-control-height); }
+}
+
 /* Small screens: step chips collapse to numbers so toolbars fit */
 @media (max-width: 700px) {
   .mp-wizard-step {
