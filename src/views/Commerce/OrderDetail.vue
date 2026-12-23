@@ -31,6 +31,7 @@ import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import MpDialog from '@/components/MpDialog.vue'
 import { fulfillmentNumber, orderStagePosition } from '@/commerce/fulfillment'
 import { amountRefunded, leftToRefund, refundState } from '@/commerce/orderRules'
+import { useRefundsStore } from '@/stores/useRefunds'
 import { orderTotal, refundGoes, taxRows, totalRows } from '@/commerce/registerSales'
 import { useRetailStore } from '@/stores/useRetail'
 import { cancelConsequences } from './cancelOrder'
@@ -118,16 +119,17 @@ function onMaropayRefunded({ refund }: RefundResult) {
 }
 
 // Refund dialog (orders Maropay doesn't track)
+const refundReasons = computed(() => useRefundsStore().reasons.map((reason) => reason.label))
 const refundDialog = ref(false)
 const refundAmount = ref('')
-const refundReason = ref('')
+const refundReason = ref<string | null>(null)
 function openRefund() {
   if (payment.value) {
     maropayRefundOpen.value = true
     return
   }
   refundAmount.value = refundable.value.toFixed(2)
-  refundReason.value = ''
+  refundReason.value = null
   refundDialog.value = true
 }
 const refundValid = computed(() => {
@@ -137,9 +139,9 @@ const refundValid = computed(() => {
 /** A sale paid in more than one way: where the amount typed goes back. */
 const refundSplit = computed(() => (order.value && refundValid.value ? refundGoes(order.value, parseFloat(refundAmount.value), (n) => money(String(n)).formatted) : ''))
 function submitRefund() {
-  if (!order.value || !refundValid.value) return
+  if (!order.value || !refundValid.value || !refundReason.value) return
   const amount = parseFloat(refundAmount.value).toFixed(2)
-  const result = store.refundOrder(order.value.id, amount, refundReason.value.trim())
+  const result = store.refundOrder(order.value.id, amount, refundReason.value)
   if (!result.ok) {
     toast.error(result.message)
     return
@@ -701,11 +703,11 @@ function timelineIcon(entry: { kind: string; text: string }): string {
       <MpAlert v-if="refundSplit" tone="info" live="polite">Give back {{ refundSplit }}.</MpAlert>
       <MpFormGrid>
         <v-text-field v-model="refundAmount" label="Refund amount" :prefix="heroMoney.symbol" type="number" />
-        <v-text-field v-model="refundReason" label="Reason (optional)" />
+        <v-select v-model="refundReason" :items="refundReasons" label="Reason *" placeholder="Choose a reason" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="refundDialog = false">Cancel</v-btn>
-        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid" @click="submitRefund">Issue Refund</v-btn>
+        <v-btn color="error" variant="flat" class="text-none" :disabled="!refundValid || !refundReason" @click="submitRefund">Issue Refund</v-btn>
       </template>
     </MpDrawerWrapper>
 

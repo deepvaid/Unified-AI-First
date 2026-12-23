@@ -145,7 +145,7 @@ export function daysAgoOf(dateKey: string): number {
 }
 
 /** The days a preset covers when the period before it can be compared, else null. */
-function comparableDays(range: DateRangeValue): number | null {
+export function comparableDays(range: DateRangeValue): number | null {
   return range.preset === 'Last 7 days' ? 7 : range.preset === 'Last 30 days' ? 30 : range.preset === 'Last 90 days' ? 90 : null
 }
 

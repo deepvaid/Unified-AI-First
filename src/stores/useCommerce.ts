@@ -22,6 +22,7 @@ import type { OrderEdits, OrderEntry } from '@/commerce/orderEdits'
 import { applyChange, changeOf, isRegisterBooks, nextReceipt, refundGoes, taxIn } from '@/commerce/registerSales'
 import type { RegisterBook, RegisterBooks, RegisterTotals } from '@/commerce/registerSales'
 import { pointsBack, unitsLeft } from '@/commerce/registerRefunds'
+import type { OrderRefund } from '@/commerce/refunds'
 import { locations } from '@/commerce/stockLocations'
 import { currencyOf } from '@/views/Retail/pos/saleModel'
 import { isUnpaid } from '@/b2b/invoices'
@@ -42,6 +43,7 @@ import { localDateKey } from '@/utils/localDate'
 import { CATALOGUE, GEAR_INDEXES } from '@/business/catalogue'
 import { REFUNDED_AFTER_DAYS, webOrderFacts } from '@/business/orders'
 import type { OrderLineFact } from '@/business/orders'
+import { storeRefundSaid, webRefundSaid } from '@/business/refunds'
 import { LISTABLE_INDEXES } from '@/marketplace/catalog'
 import { FIRST_SHOPPERS, contactFact } from '@/business/contacts'
 import { BUSINESS } from '@/business/profile'
@@ -572,6 +574,8 @@ export interface Order {
   paymentStatus: string
   /** What has been given back so far, in the order's currency. Read it with `amountRefunded` (src/commerce/orderRules.ts). */
   refunded?: string
+  /** Each refund on its own, oldest first. Read them with `refundsOf` (src/commerce/refundReport.ts), which accounts for all of `refunded`. */
+  refunds?: OrderRefund[]
   /** When the merchant cancelled it here. Absent on an order that came in cancelled. */
   cancelledAt?: string
   /** When the merchant shipped it here. Absent on an order that shipped before. */
@@ -617,6 +621,8 @@ export interface OrderPaymentSummary {
   paymentStatus: OrderPaymentStatusLabel
   /** What has been given back so far, in the order's currency; omitted when nothing has. */
   refunded?: string
+  /** The refunds `refunded` adds up, oldest first; omitted when the order knows more about them. */
+  refunds?: OrderRefund[]
   paymentMethod?: string
   paymentCapturedAt?: string | null
   /** Appended to the order timeline; omitted when Maropay re-projects state after a reload. */
@@ -897,8 +903,12 @@ function buildPosOrders(): Order[] {
     if (map.paymentStatus === 'Paid') {
       timeline.push({ id: 2, kind: 'event', text: `Payment of ${money(gross)} taken (${paidWith(tenders)})`, date })
     }
-    if (t.status === 'refunded') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(gross)} issued`, date })
-    if (t.status === 'partial_refund') timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(Number(refunded))} issued`, date })
+    // Half the price given back on something the customer kept brings no item back.
+    const wentBack = t.status === 'refunded' ? { amount: gross.toFixed(2), units: t.lines.map((l) => l.qty) }
+      : t.status === 'partial_refund' ? { amount: refunded, units: cameBack ? t.lines.map((l) => (l === back ? cameBack : 0)) : undefined }
+        : null
+    const said = wentBack && storeRefundSaid(POS_ORDER_ID_BASE + i, t.locationId, t.staffId)
+    if (wentBack && said) timeline.push({ id: 3, kind: 'event', text: `Refund of ${money(Number(wentBack.amount))} issued — ${said.reason}`, date })
     if (t.status === 'voided') timeline.push({ id: 4, kind: 'event', text: 'Sale voided at the register', date })
     if (t.status === 'suspended') timeline.push({ id: 5, kind: 'event', text: 'Sale suspended — parked at the register', date })
 
@@ -915,6 +925,7 @@ function buildPosOrders(): Order[] {
       fulfillmentStatus: map.fulfillmentStatus,
       paymentStatus: map.paymentStatus,
       ...(t.status === 'partial_refund' ? { refunded } : {}),
+      ...(wentBack && said ? { refunds: [{ at: at.toISOString(), amount: wentBack.amount, reason: said.reason, by: said.by, ...(wentBack.units ? { units: wentBack.units, restocked: said.restocked } : {}) }] } : {}),
       paymentMethod: paidWith(tenders),
       paymentReference: `pos_${String(910000 + i * 731)}`,
       paymentCapturedAt: map.paymentStatus === 'Pending' ? null : date,
@@ -1340,7 +1351,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   // orders and renewals that its seed keeps (vitahealSubscriptionOrders), so both subscription kinds show.
   const registerSlot = slotAt('mp.commerce.register.v1', browserStorage(), isRegisterBooks)
   const registerBooks = ref<RegisterBooks>(registerSlot.load() ?? {})
-  const orders = ref<Order[]>(webFacts.map((fact) => {
+  const orders = ref<Order[]>(webFacts.map((fact): Order => {
     // An anchor's details cycle by its day, as they always have; a generated order's by its id.
     const i = fact.anchor ? fact.daysAgo : fact.id
     const buyer = fact.customer === null ? null : contactFact(fact.customer)
@@ -1372,7 +1383,10 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (paymentStatus === 'Paid') timeline.push({ id: 2, kind: 'event', text: `Payment of $${total} captured (${paymentMethods[i % paymentMethods.length]})`, date })
     if (shipped) timeline.push({ id: 3, kind: 'event', text: `Shipped via ${['UPS', 'FedEx', 'USPS', 'DHL'][i % 4]} — tracking ${trackingNum}`, date })
     if (status === 'Cancelled') timeline.push({ id: 4, kind: 'event', text: 'Order cancelled', date })
-    if (status === 'Refunded') timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued`, date: orderDates[Math.max(0, fact.daysAgo - REFUNDED_AFTER_DAYS)]! })
+    const identity = channelIdentity(salesChannel)
+    const refundDay = orderDates[Math.max(0, fact.daysAgo - REFUNDED_AFTER_DAYS)]!
+    const said = status === 'Refunded' ? webRefundSaid(fact.id, salesChannel, identity.channelType === 'marketplace') : null
+    if (said) timeline.push({ id: 5, kind: 'event', text: `Refund of $${total} issued — ${said.reason}`, date: refundDay })
 
     return {
       id: fact.id,
@@ -1386,6 +1400,8 @@ export const useCommerceStore = defineStore('commerce', () => {
       status,
       fulfillmentStatus,
       paymentStatus,
+      // One still marked Return Requested is on its way back, so nobody has put it anywhere yet.
+      ...(said ? { refunds: [{ at: refundDay, amount: total, reason: said.reason, by: said.by, units: fact.lines.map((line) => line.qty), ...(fulfillmentStatus === 'Return Requested' ? {} : { restocked: said.restocked }) }] } : {}),
       paymentMethod: paymentMethods[i % paymentMethods.length]!,
       paymentReference: `pay_${String(910000 + i * 731)}`,
       paymentCapturedAt: paymentStatus === 'Paid' || paymentStatus === 'Refunded' ? date : null,
@@ -1413,7 +1429,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStage,
       fulfilledFromLocation: WAREHOUSE_LOCATIONS[i % WAREHOUSE_LOCATIONS.length]!,
       timeline,
-      ...channelIdentity(salesChannel),
+      ...identity,
     }
   }).concat(registerOrders(), vitahealSubscriptionOrders(localDateKey(new Date(seedNow)))))
 
@@ -1622,14 +1638,14 @@ export const useCommerceStore = defineStore('commerce', () => {
    * same: the money, the member's points, and the items that came back (`units` of each line, put into
    * stock at `restockAt`). Without an amount, all that is left. Any rest can be refunded later.
    */
-  function refundPosOrder(id: number, refund: { amount?: number; units?: readonly number[]; restockAt?: string; staffId?: string; reason?: string; fromOrder?: boolean } = {}): { ok: true } | { ok: false; message: string } {
+  function refundPosOrder(id: number, refund: { amount?: number; units?: readonly number[]; locationId?: string; restockAt?: string; staffId?: string; staffName?: string; reason?: string; fromOrder?: boolean } = {}): { ok: true } | { ok: false; message: string } {
     const order = getOrderById(id)
     if (!order?.pos) return { ok: false, message: 'This sale is no longer here.' }
     const amount = refund.amount ?? leftToRefund(order)
     const next = afterRefund(order, amount)
     if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this sale.' }
     const money = (part: number): string => formatMoneyParts(part, order.currency).formatted
-    const back = refundGoes(order, amount, money)
+    const goes = refundGoes(order, amount, money)
     if (order.pos.customerId) useContactsStore().takeBackLoyalty(order.pos.customerId, amount, pointsBack(parseFloat(order.total), amountRefunded(order), amount))
     Object.assign(order, next)
     // A register sale with all its money given back is no longer a sale.
@@ -1638,20 +1654,34 @@ export const useCommerceStore = defineStore('commerce', () => {
       order.total = (-Math.abs(parseFloat(order.total))).toFixed(2)
     }
     const came: string[] = []
+    const units = order.lineItems.map((line, i) => Math.max(0, Math.min(refund.units?.[i] ?? 0, unitsLeft(line))))
+    keepRefund(order, {
+      amount,
+      reason: refund.reason,
+      by: refund.fromOrder ? useRbacStore().currentUser?.name : refund.staffId,
+      locationId: refund.locationId,
+      ...(units.some(Boolean) ? { units, restocked: !!refund.restockAt } : {}),
+    })
     order.lineItems.forEach((line, i) => {
-      const units = Math.min(refund.units?.[i] ?? 0, unitsLeft(line))
-      if (units <= 0) return
-      line.returned = (line.returned ?? 0) + units
-      came.push(`${units} × ${line.product}`)
+      const back = units[i]!
+      if (!back) return
+      line.returned = (line.returned ?? 0) + back
+      came.push(`${back} × ${line.product}`)
       const held = refund.restockAt ? stock.inventoryById.value.get('pos-' + line.sku)?.stockByLocation[refund.restockAt] : undefined
-      if (held !== undefined) stock.adjustStock('pos-' + line.sku, held + units, refund.restockAt!, refund.staffId ?? order.pos!.staffId, 'Register return', order.orderNumber)
+      if (held !== undefined) stock.adjustStock('pos-' + line.sku, held + back, refund.restockAt!, refund.staffId ?? order.pos!.staffId, 'Register return', order.orderNumber)
     })
     logOrderEvent(order, [
-      `Refund of ${money(amount)} issued${refund.fromOrder ? '' : ' at the register'}${back ? `: ${back}` : ''}${refund.reason ? ` — ${refund.reason}` : ''}`,
+      `Refund of ${money(amount)} issued${refund.fromOrder ? '' : ' at the register'}${refund.staffName ? ` by ${refund.staffName}` : ''}${goes ? `: ${goes}` : ''}${refund.reason ? ` — ${refund.reason}` : ''}`,
       came.length ? `. Brought back: ${came.join(', ')}${refund.restockAt ? `, into stock at ${storeFacts(refund.restockAt).name}` : ', not put back in stock'}` : '',
     ].join(''))
     keepRegisterSale(order)
     return { ok: true }
+  }
+
+  /** Adds a refund to its order's list, for the Refunds report. */
+  function keepRefund(order: Order, { amount, ...refund }: Omit<OrderRefund, 'at' | 'amount'> & { amount: number }): void {
+    const said = Object.fromEntries(Object.entries(refund).filter(([, value]) => value !== undefined && value !== ''))
+    order.refunds = [...(order.refunds ?? []), { at: new Date().toISOString(), amount: amount.toFixed(2), ...said }]
   }
 
   function voidPosOrder(id: number): void {
@@ -1807,6 +1837,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     const next = afterRefund(order, amount)
     if (!next) return { ok: false, message: refundState(order).reason || 'That’s more than is left to refund on this order.' }
     Object.assign(order, next)
+    keepRefund(order, { amount: Number(amount), reason, by: useRbacStore().currentUser?.name })
     syncQueue(order)
     logOrderEvent(order, `Refund of ${formatMoneyParts(Number(amount), order.currency).formatted} issued${reason ? ` — ${reason}` : ''}`)
     return { ok: true }
@@ -1816,7 +1847,7 @@ export const useCommerceStore = defineStore('commerce', () => {
   // Maropay owns payment records; an order only carries their summary. The
   // first time Maropay touches a seeded order its own payment fields are kept,
   // so a scenario reset hands the order back exactly as seeded.
-  const paymentOriginals = new Map<number, Pick<Order, 'paymentStatus' | 'refunded' | 'paymentMethod' | 'paymentCapturedAt'>>()
+  const paymentOriginals = new Map<number, Pick<Order, 'paymentStatus' | 'refunded' | 'refunds' | 'paymentMethod' | 'paymentCapturedAt'>>()
   const maropayTimelineIds = new Map<number, Set<number>>()
   const checkoutOrderIds = new Set<number>()
 
@@ -1828,12 +1859,13 @@ export const useCommerceStore = defineStore('commerce', () => {
     const order = getOrderById(orderId)
     if (!order) return
     if (!checkoutOrderIds.has(orderId) && !paymentOriginals.has(orderId)) {
-      paymentOriginals.set(orderId, { paymentStatus: order.paymentStatus, refunded: order.refunded, paymentMethod: order.paymentMethod, paymentCapturedAt: order.paymentCapturedAt })
+      paymentOriginals.set(orderId, { paymentStatus: order.paymentStatus, refunded: order.refunded, refunds: order.refunds, paymentMethod: order.paymentMethod, paymentCapturedAt: order.paymentCapturedAt })
     }
     order.paymentProvider = summary.provider
     order.paymentId = summary.paymentId
     order.paymentStatus = summary.paymentStatus
     order.refunded = summary.refunded
+    order.refunds = summary.refunds ?? (summary.refunded ? paymentOriginals.get(orderId)?.refunds : undefined)
     if (summary.paymentMethod !== undefined) order.paymentMethod = summary.paymentMethod
     if (summary.paymentCapturedAt !== undefined) order.paymentCapturedAt = summary.paymentCapturedAt
     syncFulfillmentPayment(orderId, summary.paymentStatus)
@@ -1915,6 +1947,7 @@ export const useCommerceStore = defineStore('commerce', () => {
       fulfillmentStatus: 'Not Ready',
       paymentStatus: input.payment.paymentStatus,
       ...(input.payment.refunded ? { refunded: input.payment.refunded } : {}),
+      ...(input.payment.refunds ? { refunds: input.payment.refunds } : {}),
       paymentMethod: input.payment.paymentMethod ?? '—',
       paymentReference: input.payment.paymentId,
       paymentCapturedAt: input.payment.paymentCapturedAt ?? null,

@@ -117,6 +117,9 @@ export const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
 
 const RETURN_REASONS = ['Arrived damaged', 'No longer needed', 'Not as described', 'Wrong item sent', 'Better price elsewhere'] as const
 
+/** Why the buyer of an order sent it back. */
+export const returnReasonOf = (orderId: number): string => RETURN_REASONS[hashOf(`return-reason:${orderId}`) % RETURN_REASONS.length]!
+
 export interface MarketplaceReturn {
   orderId: number
   orderNumber: string
@@ -165,7 +168,7 @@ export function returnsFor(orders: readonly ChannelOrder[], marketplace: Marketp
         customer: order.customer.name,
         item: line?.product ?? 'Item',
         qty: 1,
-        reason: RETURN_REASONS[hashOf(`return-reason:${order.id}`) % RETURN_REASONS.length]!,
+        reason: returnReasonOf(order.id),
         requestedAt: new Date(requested).toISOString(),
         status,
       }]
