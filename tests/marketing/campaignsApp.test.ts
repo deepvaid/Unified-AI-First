@@ -52,7 +52,7 @@ test('nothing is kept until something changes', async () => {
   memory.clear()
   const app = open()
   await nextTick()
-  assert.equal(app.campaigns.campaigns.length, 36)
+  assert.equal(app.campaigns.campaigns.length, 42)
   assert.equal(app.campaigns.journeys.length, 8)
   assert.deepEqual([...memory.keys()].filter((k) => /campaigns|journeys/.test(k)), [])
 })
@@ -71,7 +71,7 @@ test('campaigns, journeys and their changes are there after a refresh', async ()
   await nextTick()
 
   const again = open()
-  assert.equal(again.campaigns.campaigns.length, 36)
+  assert.equal(again.campaigns.campaigns.length, 42)
   assert.equal(again.campaigns.getCampaign(id)!.status, 'Scheduled')
   assert.equal(again.campaigns.getCampaign(id)!.config!.senderName, 'Audit Sender')
   assert.equal(again.campaigns.getCampaign(12), undefined)
@@ -95,7 +95,7 @@ test('each account keeps its own, and no two accounts give out the same number',
   assert.notEqual(app.campaigns.createCampaign(input({ name: 'Other account' })), mine)
   app.accounts.switchTo(first)
   assert.equal(app.campaigns.getCampaign(mine)!.name, 'Winter sale')
-  assert.equal(app.campaigns.campaigns.length, 37)
+  assert.equal(app.campaigns.campaigns.length, 43)
 })
 
 test('a change in another tab is taken over', async () => {
@@ -176,4 +176,33 @@ test('a copied campaign opens under its own name', () => {
   const copy = campaigns.campaigns.find((c) => c.name === 'Winter sale (Copy)')!
   assert.equal(copy.config!.name, 'Winter sale (Copy)')
   assert.equal(emailCampaignGaps(copy.config!, { contacts: 1, upTo: false, sources: 1 }, new Date()).length, 0)
+})
+
+test('a campaign sent here is Sent a few minutes later, with no figures, and stays so after a refresh', async () => {
+  memory.clear()
+  const app = open()
+  const id = app.campaigns.createCampaign(input({ scheduleType: 'now', scheduleMethod: 'send_now', scheduleDate: null, scheduleTime: null }), true)
+  const text = app.sms.createSmsCampaign({ name: 'Text', messagePreview: 'Hi', message: 'Hi', audience: 'SMS Opted-In', sentDate: null, scheduleType: 'now' }, true)
+  app.campaigns.catchUp()
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Sending')
+  const later = new Date(Date.now() + 5 * 60_000)
+  app.campaigns.catchUp(later)
+  app.sms.catchUp(later)
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Sent')
+  assert.equal(app.campaigns.getCampaign(id)!.metrics.sent, 0)
+  assert.equal(app.sms.getSmsCampaign(text)!.status, 'Sent')
+  // The samples that are sending stay as written.
+  assert.equal(app.campaigns.getCampaign(13)!.status, 'Sending')
+  await nextTick()
+  assert.equal(open().campaigns.getCampaign(id)!.status, 'Sent')
+})
+
+test('a scheduled campaign whose date has passed is Sent when the app is opened again', async () => {
+  memory.clear()
+  const app = open()
+  const id = app.campaigns.createCampaign(input({ scheduleDate: '2026-01-04' }), true)
+  assert.equal(app.campaigns.getCampaign(id)!.status, 'Scheduled')
+  await nextTick()
+  const again = open().campaigns.getCampaign(id)!
+  assert.deepEqual([again.status, again.sentDate], ['Sent', '2026-01-04'])
 })

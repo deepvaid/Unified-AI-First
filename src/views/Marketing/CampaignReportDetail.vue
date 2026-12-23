@@ -118,6 +118,7 @@ const hasResults = computed(() => (campaign.value?.metrics.sent ?? 0) > 0)
 const noResults = computed(() => {
   const c = campaign.value
   if (c?.status === 'Sending') return `This campaign started sending on ${c.sentDate}. Deliveries, opens and clicks show here once they come in.`
+  if (c?.status === 'Sent') return `This campaign was sent on ${c.sentDate}. Deliveries, opens and clicks show here once they come in.`
   return c?.status === 'Scheduled' ? `This campaign is scheduled for ${c.sentDate}.` : 'This campaign hasn’t been sent yet.'
 })
 

@@ -62,7 +62,7 @@ export const isCampaign = shape<Campaign>({
   id: number, name: text, folderId: orNull(text), status: oneOf('Draft', 'Scheduled', 'Recurring', 'Sending', 'Sent'),
   sentDate: orNull(text), listName: text,
   metrics: shape<CampaignMetrics>({ sent: number, opens: number, clicks: number, unsubscribes: number, revenue: number }),
-  config: optional(isConfig), storeChannelId: optional(text),
+  config: optional(isConfig), storeChannelId: optional(text), sentAt: optional(text),
 })
 
 const isFlow = listOf(shape<FlowNode>({
@@ -87,7 +87,7 @@ export const isSmsCampaign = shape<SmsCampaign>({
   id: number, name: text, messagePreview: text, audience: text, status: oneOf('Sent', 'Scheduled', 'Sending', 'Draft'),
   sentDate: orNull(text), sent: number, delivered: number, clicks: number, message: optional(text), fromNumber: optional(text),
   optOutConfirmed: optional(flag), scheduleType: optional(oneOf('now', 'scheduled')),
-  scheduleDate: optional(orNull(text)), scheduleTime: optional(orNull(text)),
+  scheduleDate: optional(orNull(text)), scheduleTime: optional(orNull(text)), sentAt: optional(text),
 })
 
 // ── Rows against the samples ─────────────────────────────────────────────────
