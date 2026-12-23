@@ -12,6 +12,8 @@ export interface InventoryItem {
   status: string
   /** What one costs the shop. Absent: no cost price on file. */
   cost?: number
+  /** A kit made from its parts: its stock is what they still make, so there is nothing of its own to count. */
+  fromParts?: true
   /** The product's picture, in the variant's colour where it has one. */
   imageUrl?: string
 }
@@ -28,6 +30,8 @@ export interface CountLine {
   settled?: number
   /** More of it sold than the system had, so what the count found no longer adds up. */
   oversold?: true
+  /** Its product was gone when the count was posted, so it was not. */
+  leftOut?: true
   /** What earlier submissions said, oldest first, for whoever approves. */
   earlier?: { expected: number; counted: number; at: string }[]
 }
@@ -54,6 +58,8 @@ export interface Movement {
   at: string
   /** The stock item (`InventoryItem.id`). Absent on one from before this was kept. */
   item?: string
+  /** Someone typed how many there are, so it may already hold what a count found. */
+  counted?: true
   actor: string
   sku: string
   name: string
@@ -112,19 +118,24 @@ export const openLines = (take: Stocktake) => take.lines.filter(line => line.set
 type Rows = Map<string, InventoryItem>
 /** The product was deleted, or its SKU changed: there is no stock record left to correct. */
 export const isGone = (line: CountLine, rows: Rows) => rows.get(line.id)?.sku !== line.sku
-/** What posting covers. A submitted line whose product has gone since is left out, not in the way. */
-export const linesToPost = (take: Stocktake, rows: Rows) => take.lines.filter(line => line.settled === undefined || !isGone(line, rows))
+/**
+ * What posting covers. A submitted line whose product has gone since is left out, not in the way. Once it
+ * is closed, a count covers what it covered then, whatever has happened to its products.
+ */
+export const linesToPost = (take: Stocktake, rows: Rows) => take.lines.filter(line => (isOpen(take)
+  ? line.settled === undefined || !isGone(line, rows)
+  : !line.leftOut))
 
 /** Units found (above 0) or missing (below 0). */
 export const difference = (line: CountLine) => (line.counted ?? line.expected) - line.expected
 
-/** Movements of real goods. A correction by hand is not one: it may already hold what the count found. */
+/** Movements of real goods. A correction by hand is not one, nor is any new total typed in: either may already hold what the count found. */
 const GOODS_MOVED = new Set(['Register sale', 'Register return', 'Register void', 'Web order', 'Web order cancelled', 'Transfer', 'Received shipment', 'Customer return'])
 
 /** What sales, returns, transfers and deliveries did to a submitted line's stock since. */
 export function movedSince(line: CountLine, location: string, history: Movement[]) {
   return history.slice(0, history.length - (line.settled ?? history.length))
-    .filter(move => move.item === line.id && move.location === location && GOODS_MOVED.has(move.reason))
+    .filter(move => move.item === line.id && move.location === location && !move.counted && GOODS_MOVED.has(move.reason))
     .reduce((units, move) => units + move.after - move.before, 0)
 }
 
@@ -265,6 +276,7 @@ export function readCountSheet(text: string, lines: CountLine[]) {
     if (!code || !line || matches.length !== 1) throw new Error(`Row ${i + 2} needs a unique SKU in this stocktake.`)
     const value = fields![3]!.trim()
     if (!value) return
+    if (line.settled !== undefined) throw new Error(`Row ${i + 2} is not part of this recount.`)
     if (!/^\d+$/.test(value) || !validUnits(Number(value))) throw new Error(`Row ${i + 2} needs a whole number of units, 0 or more.`)
     if (updates.has(line)) throw new Error(`Duplicate count on row ${i + 2}.`)
     updates.set(line, Number(value))

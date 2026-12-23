@@ -191,7 +191,7 @@ watch([adjustAt, adjustMode], () => { adjustValue.value = adjustMode.value === '
 const adjustPreview = computed(() => Number.isSafeInteger(adjustValue.value)
   ? adjustValue.value + (adjustMode.value === 'delta' ? current.value : 0) : NaN)
 function saveAdjust() {
-  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value)) return
+  if (!adjustItem.value || !store.adjustStock(adjustItem.value.id, adjustPreview.value, adjustAt.value, actor.value, adjustReason.value, undefined, adjustMode.value === 'set')) return
   toast.success('Stock adjusted')
   adjustDrawer.value = false
 }

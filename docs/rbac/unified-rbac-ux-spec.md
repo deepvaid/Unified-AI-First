@@ -76,11 +76,11 @@ Primary jobs, in order of frequency: (1) invite a new teammate with the right ro
 
 ## 4. Permission & role hierarchy
 
-**Catalog** (`src/stores/rbacData.ts` → `PERMISSION_CATALOG`): 4 products → 21 modules → 62 permissions. Every permission id is `product.module.action`. Named permissions override the generic action label (e.g. `marketing.campaigns.manage` = "Manage sending & SMS settings"). The MCC branch is provisional (gap #2).
+**Catalog** (`src/stores/rbacData.ts` → `PERMISSION_CATALOG`): 4 products → 22 modules → 66 permissions. Every permission id is `product.module.action`. Named permissions override the generic action label (e.g. `marketing.campaigns.manage` = "Manage sending & SMS settings"). The MCC branch is provisional (gap #2).
 
 **Dependency rules**: explicit `requires` edges, enforced in one place (`expandWithDependencies`). Granting closes over the graph automatically; a granted permission that another grant depends on is **checked + disabled** with a "Required by {label}" tooltip. Revoking a dependency requires revoking its dependents first (the UI enforces this by locking, and the store re-expands on save as defense in depth).
 
-**Roles** (16 seeded):
+**Roles** (17 seeded):
 
 - **Global system roles** — Account Owner (everything; not assignable), Platform Admin (everything except `platform.account.manage`), Read-Only Analyst (dashboards + marketing analytics view; conflicts with admin roles).
 - **MMC system roles** (8, per PRD table) — Admin, Marketing Manager, Audience Manager, Content Manager, Acquisition Manager, Integrations Manager, API User, Campaign Manager.

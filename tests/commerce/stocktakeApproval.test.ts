@@ -27,7 +27,7 @@ const { createPinia, setActivePinia } = await import('pinia')
 const { nextTick } = await import('vue')
 const { useCommerceStore } = await import('@/stores/useCommerce')
 const { useRbacStore } = await import('@/stores/useRbac')
-const { canPost, canSubmit, conflicts, difference, impact, largestFirst, openLines, overlappingCounts } = await import('../../src/commerce/stocktake.ts')
+const { canPost, canSubmit, conflicts, difference, impact, largestFirst, linesToPost, openLines, overlappingCounts, readCountSheet } = await import('../../src/commerce/stocktake.ts')
 
 const AT = 'loc-bondi'
 const CAP = 'pos-CAP-001-NVY'
@@ -101,6 +101,45 @@ test('a correction by hand while it waits needs a recount: it may already hold w
   const tee = stock(store, TEE)
   assert.equal(store.postStocktake(id, 'Ana'), false)
   assert.equal(stock(store, TEE), tee, 'and nothing of it is posted')
+})
+
+test('a new total typed in while it waits needs a recount, whatever its reason; an amount that came in does not', () => {
+  const typed = submitted({ [CAP]: -3 }, 'Shrinkage')
+  typed.store.adjustStock(CAP, stock(typed.store, CAP) + 2, AT, 'Sam', 'Received shipment', undefined, true)
+  assert.deepEqual(held(typed.store), [CAP])
+  assert.equal(typed.store.postStocktake(typed.id, 'Ana'), false)
+
+  const added = submitted({ [CAP]: -3 }, 'Shrinkage')
+  const had = stock(added.store, CAP)
+  added.store.adjustStock(CAP, had + 5, AT, 'Sam', 'Received shipment')
+  assert.equal(added.store.postStocktake(added.id, 'Ana'), true)
+  assert.equal(stock(added.store, CAP), had + 5 - 3)
+})
+
+test('a web order for more than there is anywhere holds a count that found some, at any location', () => {
+  memory.clear()
+  const store = load()
+  const product = store.products.find((p) => p.channelIds?.includes('northfold-demo') && p.detail?.variantsList.length)!
+  const variant = product.detail!.variantsList[0]!
+  variant.stock = { 'Oxford Warehouse': 3, 'Bondi Junction': 2 }
+  const row = store.inventory.find((r) => r.id.endsWith(`:${variant.id}`) && r.id.includes(`-${product.id}-`))!
+  assert.equal(row.stockByLocation[AT], 2)
+  const id = store.startStocktake([row], AT, 'Selected SKUs', false, 'Ben')
+  const take = store.stocktakes[0]!
+  take.lines[0]!.counted = 5
+  take.note = 'Found'
+  take.status = 'In review'
+  store.submitStocktake(id, 'Ben')
+  store.createCheckoutOrder({
+    placing: true, id: 990001, orderNumber: '#990001', date: '2026-12-23', channelId: 'northfold-demo', salesChannel: 'Northfold (demo)', shipsFrom: 'Oxford Warehouse',
+    customer: { name: 'Ava Brown', email: 'ava.brown@example.com', address: { line1: '200 Market Street', city: 'San Francisco', region: 'CA', postalCode: '94105', country: 'United States' } },
+    lineItems: [{ product: product.name, sku: variant.sku, qty: 7, price: '10.00', productId: product.id, variantId: variant.id }],
+    shipping: '0.00', total: '70.00', currency: 'USD',
+    payment: { provider: 'stripe', paymentId: 'pay_990001', paymentStatus: 'Paid', paymentMethod: 'Visa' }, timeline: [{ text: 'Order placed', date: '2026-12-23' }],
+  })
+  assert.equal(stock(store, row.id), 0)
+  assert.deepEqual(held(store), [row.id])
+  assert.equal(store.postStocktake(id, 'Ana'), false)
 })
 
 test('selling more than the system had needs a recount, before or after it is submitted', () => {
@@ -181,6 +220,50 @@ test('a product deleted while it waits is left out, and the rest can still be ap
   assert.equal(canPost(take, store.inventoryById, store.stockHistory), true)
   assert.equal(store.postStocktake(id, 'Ana'), true)
   assert.equal(stock(store, other.id, at), had - 1)
+  assert.deepEqual(take.lines.map((l) => l.leftOut), [true, undefined], 'and it says so')
+})
+
+test('a closed count keeps its figures when a product it posted is deleted later', () => {
+  memory.clear()
+  const store = load()
+  const [a, b] = store.products.filter((p) => !p.channelIds?.length && !p.detail?.variantsList?.length && p.inventory > 5)
+  const rows = [a!, b!].map((p) => store.inventoryById.get(`product-${p.id}-${p.sku}`)!)
+  const at = rows[0]!.locationId
+  store.adjustStock(rows[1]!.id, 9, at, 'Sam', 'Correction')
+  const id = store.startStocktake(rows.map((r) => store.inventoryById.get(r.id)!), at, 'Selected SKUs', false, 'Ben')
+  const take = store.stocktakes[0]!
+  for (const l of take.lines) l.counted = l.expected - 2
+  take.note = 'Shrinkage'
+  take.status = 'In review'
+  store.submitStocktake(id, 'Ben')
+  assert.equal(store.postStocktake(id, 'Ana'), true)
+  const said = impact(linesToPost(take, store.inventoryById))
+  assert.deepEqual([said.differences, said.missing.units], [2, 4])
+  store.deleteProduct(b!.id)
+  assert.deepEqual(impact(linesToPost(take, store.inventoryById)), said)
+})
+
+test('a kit made from its parts is left out of a count: its stock is what the parts make', () => {
+  memory.clear()
+  const store = load()
+  const parts = store.products.filter((p) => !p.channelIds?.length && !p.detail?.variantsList?.length && p.inventory > 20).slice(0, 2)
+  const kit = { ...structuredClone(JSON.parse(JSON.stringify(parts[0]!))), id: 990001, sku: 'KIT-1', name: 'Commuter kit', type: 'kit' as const,
+    components: parts.map((p) => ({ productId: p.id, name: p.name, sku: p.sku, qty: 1, price: p.price, inStock: p.inventory })) }
+  store.products.push(kit)
+  const row = store.inventory.find((r) => r.sku === 'KIT-1')!
+  assert.equal(row.fromParts, true)
+  const part = store.inventoryById.get(`product-${parts[0]!.id}-${parts[0]!.sku}`)!
+  assert.ok(store.startStocktake([row, part], part.locationId, 'Selected SKUs', false, 'Ben'))
+  assert.deepEqual(store.stocktakes[0]!.lines.map((l) => l.id), [part.id])
+  assert.equal(store.startStocktake([row], 'loc-soho', 'Selected SKUs', false, 'Ben'), '', 'nothing else to count')
+})
+
+test('a count sheet for the whole count, during a recount: blank rows pass, a row that is not part of it is named', () => {
+  const { store, id, take } = submitted({ [CAP]: -1, [TEE]: 0 }, 'Shrinkage')
+  store.askForRecount(id, [CAP], 'Ana', '')
+  const changes = readCountSheet('SKU,Counted\nCAP-001-NVY,4\nTEE-001-BLK-M,', take.lines)
+  assert.deepEqual([...changes].map(([l, n]) => [l.id, n]), [[CAP, 4]])
+  assert.throws(() => readCountSheet('SKU,Counted\nCAP-001-NVY,4\nTEE-001-BLK-M,7', take.lines), /Row 3 is not part of this recount/)
 })
 
 test('it all survives a reload, and a count from before approval is read as it was', async () => {

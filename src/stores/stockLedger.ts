@@ -7,7 +7,7 @@ import { lineImage } from '@/storefront/shopperOrders'
 import { locations } from '@/commerce/stockLocations'
 import { demoBarcode } from '@/commerce/barcode'
 import { CATALOGUE } from '@/business/catalogue'
-import { canPost, canSubmit, difference, isOpen, linesToPost, overlappingCounts, reopen, snapshot, stockStatus, submit, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
+import { canPost, canSubmit, difference, isGone, isOpen, linesToPost, overlappingCounts, reopen, snapshot, stockStatus, submit, totalUnits, transfer, validUnits } from '@/commerce/stocktake'
 import type { Balances, InventoryItem, Movement, Stocktake } from '@/commerce/stocktake'
 import { isWebOrderStock, kitUnits, madeFromParts, orderItems, pickUnits, stockedVariant } from '@/commerce/webOrderStock'
 import type { TakenUnits, WebOrderStock } from '@/commerce/webOrderStock'
@@ -95,6 +95,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
         const saved = ledger.value.balances[key(p)]
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
         add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0])
+        if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
       }
     }
     for (const entry of prices.value) {
@@ -110,15 +111,16 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     line.barcode ??= inventoryById.value.get(line.id)?.barcode
     line.cost ??= inventoryById.value.get(line.id)?.cost
   }
-  const countsOf = (id: string, location: string) => ledger.value.counts
-    .filter(take => take.location === location && isOpen(take)).flatMap(take => take.lines.filter(line => line.id === id))
-  function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string) {
+  /** An item's lines in the counts that are open, at one location or anywhere. */
+  const countsOf = (id: string, location?: string) => ledger.value.counts
+    .filter(take => isOpen(take) && (!location || take.location === location)).flatMap(take => take.lines.filter(line => line.id === id))
+  function write(row: InventoryItem, balances: Balances, actor: string, reason: string, reference?: string, counted = false) {
     for (const [location, after] of Object.entries(balances)) {
       const before = row.stockByLocation[location] ?? 0
       // What nobody has counted yet is expected to be what is there now.
       if (before !== after) for (const line of countsOf(row.id, location)) if (line.counted === null) line.expected = after
       if (before !== after) ledger.value.history.unshift({
-        at: new Date().toISOString(), item: row.id, actor, location, before, after, sku: row.sku, name: row.name, reason, reference,
+        at: new Date().toISOString(), item: row.id, actor, location, before, after, sku: row.sku, name: row.name, reason, reference, ...(counted ? { counted } : {}),
       })
     }
     const p = products.value.find(item => row.id === key(item) || item.detail?.variantsList.some(v => row.id === key(item) + ':' + v.id))
@@ -141,10 +143,11 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       kit.status = stockStatus(units)
     }
   }
-  function adjustStock(id: string, qty: number, location: string, actor: string, reason: string, reference?: string) {
+  /** `counted`: someone typed how many there are, not how many came or went. */
+  function adjustStock(id: string, qty: number, location: string, actor: string, reason: string, reference?: string, counted = false) {
     const row = inventoryById.value.get(id)
     if (!row || !location || !validUnits(qty)) return false
-    write(row, { ...row.stockByLocation, [location]: qty }, actor, reason, reference)
+    write(row, { ...row.stockByLocation, [location]: qty }, actor, reason, reference, counted)
     return true
   }
   function transferStock(id: string, to: string, qty: number, from: string, actor: string) {
@@ -155,7 +158,8 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
     write(row, split, actor, 'Transfer', locationName(from) + ' → ' + locationName(to))
     return true
   }
-  function startStocktake(rows: InventoryItem[], location: string, scope: string, blind: boolean, owner: string, name = '') {
+  function startStocktake(items: InventoryItem[], location: string, scope: string, blind: boolean, owner: string, name = '') {
+    const rows = items.filter(row => !row.fromParts)
     if (!location || !rows.length || overlappingCounts(ledger.value.counts, location, rows).length) return ''
     const id = 'ST-' + (1001 + ledger.value.counts.length)
     ledger.value.counts.unshift({ id, name: name.trim(), location, scope, blind, owner, started: new Date().toISOString(),
@@ -172,6 +176,7 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
       const row = rows.get(line.id)!
       write(row, { ...row.stockByLocation, [take.location]: (row.stockByLocation[take.location] ?? 0) + difference(line) }, actor, take.note, take.id)
     }
+    for (const line of take.lines) if (isGone(line, rows)) line.leftOut = true
     take.status = 'Completed'
     take.closed = new Date().toISOString()
     take.reviewer = actor
@@ -223,7 +228,11 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
         adjustStock(row.id, row.stockByLocation[location]! - units, location, order.salesChannel, 'Web order', order.orderNumber)
         taken.push({ ...item, units, location })
       }
-      if (totalUnits(row.stockByLocation) < item.units) soldBeyond(row.id, locationKey(order.fulfilledFromLocation))
+      if (totalUnits(row.stockByLocation) < item.units) {
+        soldBeyond(row.id, locationKey(order.fulfilledFromLocation))
+        // It took every unit there was, wherever it was: units a count found elsewhere may be the ones it is owed.
+        for (const line of countsOf(row.id)) if (line.counted !== null && line.counted > line.expected) line.oversold = true
+      }
     }
     if (taken.length) ledger.value.webOrders = { ...ledger.value.webOrders, [orderKey]: { channelId: order.channelId, taken } }
   }

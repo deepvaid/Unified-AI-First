@@ -64,7 +64,7 @@ async function importCsv() {
   try {
     const text = await file.text()
     if (take.value !== t || !editing.value || !importing.value || upload.value !== file) return
-    const changes = readCountSheet(text, openLines(t))
+    const changes = readCountSheet(text, t.lines)
     changes.forEach((qty, line) => { line.counted = qty })
     t.imports ??= []
     t.imports.unshift({ fileName: file.name, rowsChanged: changes.size, user: props.actor, at: new Date().toISOString() })
@@ -97,12 +97,13 @@ const editing = computed(() => take.value?.status === 'In progress')
 const reviewing = computed(() => take.value?.status === 'In review')
 const waiting = computed(() => take.value?.status === 'Awaiting approval')
 /**
- * Expected stock and differences are kept from whoever counts: in a blind count until someone who can
- * approve has seen it, and in a recount until it is counted.
+ * Expected stock and differences are kept from whoever counts: in a blind count until it is approved
+ * (a cancelled one never was), and in a recount until it is counted.
  */
 const hidden = computed(() => {
   const t = take.value
-  if (!t || !isOpen(t)) return false
+  if (!t || t.status === 'Completed') return false
+  if (t.status === 'Cancelled') return t.blind && !props.mayApprove
   return t.blind ? editing.value || !props.mayApprove : editing.value && !!t.recount
 })
 /** What is on the count sheet: while counting, only the lines still open. */
@@ -116,7 +117,8 @@ const listing = ref(false)
 const typing = ref(false)
 const quantity = ref('')
 const quantityError = ref('')
-const eligible = computed(() => scope.value === 'Selected SKUs' ? store.inventory : store.inventory.filter(row => row.locationId === location.value || location.value in row.stockByLocation))
+const countable = computed(() => store.inventory.filter(row => !row.fromParts))
+const eligible = computed(() => scope.value === 'Selected SKUs' ? countable.value : countable.value.filter(row => row.locationId === location.value || location.value in row.stockByLocation))
 const categories = computed(() => [...new Set(eligible.value.map(row => row.category))].sort())
 const scoped = computed(() => eligible.value.filter(row => scope.value === 'Full location'
   || (scope.value === 'Category' ? row.category === category.value : selected.value.includes(row.id))))
@@ -127,6 +129,10 @@ const summary = computed(() => progress(editing.value ? sheet.value : posting.va
 const stale = computed(() => take.value && isOpen(take.value) ? conflicts(take.value, store.inventoryById, store.stockHistory) : [])
 const ready = computed(() => !!take.value && canPost(take.value, store.inventoryById, store.stockHistory))
 /** What the differences come to. Cost prices are for people who can approve. */
+const countedHere = computed(() => progress(sheet.value).done)
+const hiddenUntil = computed(() => (take.value?.blind && !props.mayApprove ? 'it is approved' : 'review'))
+/** An item is gone from an open line, so the count cannot go on. */
+const goneText = computed(() => 'A SKU was removed or replaced. ' + (mayCancel.value ? 'Cancel this count and start a new one.' : `Ask ${props.approvers.slice(0, 3).join(' or ') || 'a manager'} to cancel this count.`))
 const worth = computed(() => impact(posting.value))
 const money = (value: number) => (value < 0 ? '−' : '') + formatCurrencyCents(Math.abs(value))
 const inWords = (units: number) => (!units ? 'matched' : `${Math.abs(units).toLocaleString()} ${units < 0 ? 'missing' : 'found'}`)
@@ -135,7 +141,9 @@ const waitingText = computed(() => ['Stock has not changed yet.', ...(props.mayA
   props.approvers.length ? `${props.approvers.slice(0, 3).join(' or ')} can approve it.` : '',
   take.value?.note ? `Note: ${take.value.note}` : '',
 ])].filter(Boolean).join(' '))
-const moved = (line: CountLine) => (waiting.value && take.value ? movedSince(line, take.value.location, store.stockHistory) : 0)
+/** Someone who can approve is looking at a count that is counted. */
+const judging = computed(() => (waiting.value || reviewing.value) && props.mayApprove)
+const moved = (line: CountLine) => (judging.value && take.value ? movedSince(line, take.value.location, store.stockHistory) : 0)
 const missing = computed(() => stale.value.some(line => store.inventoryById.get(line.id)?.sku !== line.sku))
 const recountLines = computed(() => stale.value.length ? stale.value
   : take.value ? openLines(take.value).filter(l => l.counted != null && l.expected !== l.counted) : [])
@@ -143,9 +151,9 @@ const tabs = computed(() => [
   { label: 'All items', key: 'all', count: sheet.value.length },
   { label: 'Uncounted', key: 'blank', count: sheet.value.filter(l => l.counted == null).length },
   { label: 'Counted', key: 'done', count: sheet.value.filter(l => l.counted != null).length },
-  ...(hidden.value ? [] : [{ label: 'Differences', key: 'variance', count: summary.value.differences }]),
+  ...(hidden.value ? [] : [{ label: 'Differences', key: 'variance', count: progress(sheet.value).differences }]),
 ])
-const filtered = computed(() => (editing.value ? sheet.value : largestFirst(sheet.value)).filter(l => filter.value === 'all' || l.id === editingRow.value
+const filtered = computed(() => (editing.value || hidden.value ? sheet.value : largestFirst(sheet.value)).filter(l => filter.value === 'all' || l.id === editingRow.value
   || (filter.value === 'blank' ? l.counted == null : l.counted != null && (filter.value === 'done' || l.expected !== l.counted))))
 function actionLabel(t: Stocktake) {
   if (t.status === 'In progress') return t.recount ? 'Recount' : 'Resume'
@@ -273,7 +281,7 @@ watch([current, () => current.value?.counted], resetQuantity)
 function saveQuantity() {
   const line = current.value
   if (!take.value || !line) return
-  const { typed, code } = splitScan(quantity.value, sheet.value)
+  const { typed, code } = splitScan(quantity.value, take.value.lines)
   if (typed || !code) {
     const next = typed ? Number(typed) : null
     if (next !== null && !validUnits(next)) {
@@ -286,7 +294,7 @@ function saveQuantity() {
   if (code) addScan(code)
 }
 function scanFromSearch() {
-  const { code } = splitScan(search.value, sheet.value)
+  const { code } = splitScan(search.value, take.value?.lines ?? [])
   if (!code) return
   search.value = ''
   addScan(code)
@@ -388,11 +396,15 @@ function openSample() {
   const at = 'loc-chadstone'
   const rows = store.inventory.filter(row => row.category === 'Retail POS')
   const held = overlappingCounts(store.stocktakes, at, rows)[0]
-  if (held) return open(held.id)
+  if (held?.submitted) return open(held.id)
+  if (held) {
+    toast.info(`Finish or cancel ${held.name || held.id} at ${site(at)} first.`)
+    return
+  }
   const id = store.startStocktake(rows, at, 'Retail POS', false, 'Jake Thompson', 'Friday close')
   const t = store.stocktakes.find(c => c.id === id)
   if (!t) return
-  const off: Record<string, number> = { 'BAG-LTH-BLK': -2, 'JACK-220-OLI-M': -1, 'TEE-001-BLK-M': -4, 'CAP-001-NVY': 3 }
+  const off: Record<string, number> = { 'BAG-LTH-BLK': -2, 'JACK-220-OLI-M': -1, 'TEE-001-WHT-M': -4, 'CAP-001-NVY': 3 }
   for (const line of t.lines) line.counted = Math.max(0, line.expected + (off[line.sku] ?? 0))
   t.note = 'Counted twice. Totes are not in the back room either.'
   t.status = 'In review'
@@ -490,7 +502,7 @@ defineExpose({ create, exportReport })
       <MpAlert v-if="take.recount && !listing" tone="info" live="off" :class="{ 'order-last': !!current }" :title="`${take.recount.by} asked for a recount`">{{ take.recount.message || 'Count these items again.' }}</MpAlert>
       <!-- Blocks only the review, so it stays under the product until everything is counted. -->
       <MpAlert v-if="stale.length" tone="warning" :class="{ 'order-last': !summary.complete }">
-        {{ missing ? 'A SKU was removed or replaced. Cancel this count and start a new one.' : `${stockQuantity(stale.length, 'stock record')} changed since the count began. Recount before posting.` }}
+        {{ missing ? goneText : `${stockQuantity(stale.length, 'stock record')} changed since the count began. Recount before posting.` }}
         <template v-if="!missing" #actions>
           <v-btn variant="outlined" size="large" @click="recounting = true">{{ stale.length === 1 ? 'Recount changed item' : 'Recount changed items' }}</v-btn>
         </template>
@@ -529,7 +541,7 @@ defineExpose({ create, exportReport })
       </v-card>
       <MpEmptyState v-else-if="summary.complete" icon="check-circle" title="All items counted" description="Review the count before posting changes." />
       <MpEmptyState v-else icon="scan-barcode" title="Ready to scan"
-        :description="'Each scan adds one.' + (hidden ? ' Expected stock stays hidden until review.' : '')" />
+        :description="'Each scan adds one.' + (hidden ? ` Expected stock stays hidden until ${hiddenUntil}.` : '')" />
     </div>
     <template v-else>
       <MpPageHeader density="compact" :back-to="{ query: { view: 'stocktakes' } }"
@@ -560,7 +572,7 @@ defineExpose({ create, exportReport })
           </template>
         </template>
       </MpPageHeader>
-      <MpAlert v-if="take.recount" tone="info" live="off" :title="`${take.recount.by} asked for a recount`">{{ take.recount.message || 'Count these items again.' }}</MpAlert>
+      <MpAlert v-if="take.recount && isOpen(take)" tone="info" live="off" :title="`${take.recount.by} asked for a recount`">{{ take.recount.message || 'Count these items again.' }}</MpAlert>
       <MpAlert v-if="waiting && take.submitted" tone="info" live="off" :title="`Submitted by ${take.submitted.by}, ${stockDate(take.submitted.at)}`">
         {{ waitingText }}
       </MpAlert>
@@ -593,10 +605,10 @@ defineExpose({ create, exportReport })
           </template>
           <span v-else class="text-medium-emphasis">Each scan adds one. Enter 0 for empty stock.</span>
         </div>
-        <span v-if="hidden" class="text-caption">{{ take.recount ? 'Recount' : 'Blind count' }} · Expected stock and differences stay hidden until {{ mayApprove ? 'review' : 'it is approved' }}.</span>
+        <span v-if="hidden" class="text-caption">{{ take.recount ? 'Recount' : 'Blind count' }} · Expected stock and differences stay hidden until {{ hiddenUntil }}.</span>
       </v-card>
       <v-card v-else-if="xs || hidden" flat border rounded="lg" class="mp-card-inset mp-card-inset--compact text-body-2">
-        <strong>{{ summary.done }} of {{ stockQuantity(take.lines.length, 'SKU') }} counted<template v-if="!hidden"> · {{ stockQuantity(worth.differences, 'difference') }}</template></strong>
+        <strong>{{ countedHere }} of {{ stockQuantity(take.lines.length, 'SKU') }} counted<template v-if="!hidden"> · {{ stockQuantity(worth.differences, 'difference') }}</template></strong>
         <template v-if="!hidden && worth.differences">
           <div class="mt-1">{{ stockQuantity(worth.missing.units, 'unit') }} missing<template v-if="mayApprove">, {{ money(worth.missing.value) }}</template></div>
           <div>{{ stockQuantity(worth.found.units, 'unit') }} found<template v-if="mayApprove">, {{ money(worth.found.value) }}</template></div>
@@ -604,14 +616,14 @@ defineExpose({ create, exportReport })
         </template>
       </v-card>
       <v-row v-else dense>
-        <v-col cols="6" md="3"><MpKpiCard label="Differences" :value="worth.differences" icon="git-compare" :sub-stat="`of ${stockQuantity(posting.length, 'SKU')} counted`" /></v-col>
+        <v-col cols="6" md="3"><MpKpiCard label="Differences" :value="worth.differences" icon="git-compare" :sub-stat="`of ${stockQuantity(countedHere, 'SKU')} counted`" /></v-col>
         <v-col cols="6" md="3"><MpKpiCard label="Missing" :value="mayApprove ? money(worth.missing.value) : worth.missing.units" icon="package-minus" :sub-stat="mayApprove ? `${stockQuantity(worth.missing.units, 'unit')} at cost` : 'units'" /></v-col>
         <v-col cols="6" md="3"><MpKpiCard label="Found" :value="mayApprove ? money(worth.found.value) : worth.found.units" icon="package-plus" :sub-stat="mayApprove ? `${stockQuantity(worth.found.units, 'unit')} at cost` : 'units'" /></v-col>
         <v-col cols="6" md="3"><MpKpiCard label="Net change" :value="mayApprove ? money(worth.found.value - worth.missing.value) : signed(worth.found.units - worth.missing.units)" icon="scale"
           :sub-stat="mayApprove && worth.unpriced ? `${stockQuantity(worth.unpriced, 'unit')} with no cost price left out` : mayApprove ? `${signed(worth.found.units - worth.missing.units)} units` : 'units'" /></v-col>
       </v-row>
       <MpAlert v-if="stale.length" tone="warning">
-        <template v-if="missing">A SKU was removed or replaced. Cancel this count and start a new one.</template>
+        <template v-if="missing">{{ goneText }}</template>
         <template v-else-if="waiting">
           {{ stale.slice(0, 3).map(l => l.name).join(', ') }}{{ stale.length > 3 ? ` and ${stale.length - 3} more` : '' }}: stock was corrected by hand, or more sold than the system had. The count can’t be approved until {{ stale.length === 1 ? 'it is' : 'they are' }} counted again.
         </template>
@@ -646,10 +658,11 @@ defineExpose({ create, exportReport })
               <div v-if="xs && !hidden" class="text-caption">
                 Expected {{ item.expected }}<span v-if="item.counted != null"> · {{ inWords(difference(item)) }}</span><span v-if="mayApprove && !editing && difference(item)"> · {{ item.cost === undefined ? 'no cost price' : money(lineValue(item) ?? 0) }}</span>
               </div>
-              <div v-if="take.lines.length && !hidden && !editing && isOpen(take) && isGone(item, store.inventoryById)" class="text-caption">No longer in the catalogue, so it is not posted.</div>
-              <template v-else-if="waiting && mayApprove">
+              <div v-if="item.leftOut" class="text-caption">No longer in the catalogue, so it was not posted.</div>
+              <div v-else-if="isOpen(take) && item.settled !== undefined && isGone(item, store.inventoryById)" class="text-caption">No longer in the catalogue, so it will not be posted.</div>
+              <template v-else-if="judging">
                 <div v-for="(was, i) in item.earlier" :key="i" class="text-caption">Before the recount: {{ inWords(was.counted - was.expected) }}</div>
-                <div v-if="moved(item)" class="text-caption">Stock went from {{ item.expected }} to {{ item.expected + moved(item) }} since the count. It will be {{ item.expected + moved(item) + difference(item) }}.</div>
+                <div v-if="moved(item) && !stale.includes(item)" class="text-caption">Stock went from {{ item.expected }} to {{ item.expected + moved(item) }} since the count. It will be {{ item.expected + moved(item) + difference(item) }}.</div>
               </template>
             </div>
           </template>
