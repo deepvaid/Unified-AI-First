@@ -2,11 +2,10 @@
 import { computed, ref, toRaw, watch, mergeProps } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
-import { useCommerceStore } from '@/stores/useCommerce'
 import { orderStatusOf } from '@/commerce/orderRules'
-import { useContactsStore } from '@/stores/useContacts'
 import { useCopilotStore } from '@/stores/useCopilot'
 import { routeAccess } from '@/router/access'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { buildNavGroups } from '@/navigation/appMenu'
 import { SEARCH_PAGES, SUGGESTED_PAGES, searchPages, searchRecords } from '@/navigation/appSearch'
 import type { Place } from '@/davinci/places'
@@ -148,7 +147,9 @@ type CreateItem = {
   action: () => void
 }
 
-const createItems = computed<CreateItem[]>(() => [
+const { own: ownAccount, products: accountProducts, orders: accountOrders, contacts: accountContacts } = useAccountRecords(currentAccountId)
+const createItems = computed<CreateItem[]>(() => ALL_CREATE_ITEMS.filter((item) => item.key !== 'dashboard' || !ownAccount.value))
+const ALL_CREATE_ITEMS: CreateItem[] = [
   {
     key: 'dashboard',
     icon: 'layout-dashboard',
@@ -189,7 +190,7 @@ const createItems = computed<CreateItem[]>(() => [
     kbd: 'L',
     action: () => router.push({ name: 'CreateList', params: { accountId: currentAccountId.value } }),
   },
-])
+]
 
 function runCreateItem(item: CreateItem) {
   createOpen.value = false
@@ -278,13 +279,13 @@ const paletteItems = computed<PaletteItem[]>(() => {
     items.splice(q ? items.length : 1, 0, ...actions)
   }
   items.push(
-    ...recordItems('Products', () => allOf(useCommerceStore().products), (p) => `${p.name} ${p.sku}`, (p) => ({
+    ...recordItems('Products', () => allOf(accountProducts.value), (p) => `${p.name} ${p.sku}`, (p) => ({
       id: `product-${p.id}`, icon: 'package', title: p.name, subtitle: p.sku, run: inAccount('ProductEdit', { productId: String(p.id) }),
     })),
-    ...recordItems('Contacts', () => allOf(useContactsStore().contacts), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
+    ...recordItems('Contacts', () => allOf(accountContacts.value), (c) => `${c.firstName} ${c.lastName} ${c.email}`, (c) => ({
       id: `contact-${c.id}`, icon: 'user', title: `${c.firstName} ${c.lastName}`, subtitle: c.email, run: inAccount('ContactDetail', { id: String(c.id) }),
     })),
-    ...recordItems('Orders', () => allOf(useCommerceStore().orders), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
+    ...recordItems('Orders', () => allOf(accountOrders.value), (o) => `${o.orderNumber} ${o.customer.name}`, (o) => ({
       id: `order-${o.id}`, icon: 'shopping-cart', title: `Order ${o.orderNumber}`, subtitle: `${o.customer.name} · ${orderStatusOf(o)}`, run: inAccount('OrderDetail', { orderId: String(o.id) }),
     })),
   )
@@ -520,7 +521,7 @@ const searchGroups = computed(() => {
                 <div class="um-subheader">Trial Lab</div>
                 <button type="button" class="um-item" @click="$router.push({ name: 'TrialLabIndex' }); close()">
                   <v-icon class="um-item__icon" size="20">flask-conical</v-icon>
-                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the four onboarding variants</div></div>
+                  <div class="um-item__body"><div class="um-item__title">Back to Trial Lab</div><div class="um-item__sub">Compare the ways into a trial</div></div>
                 </button>
                 <button type="button" class="um-item" @click="exitTrialSession(close)">
                   <v-icon class="um-item__icon" size="20">door-open</v-icon>

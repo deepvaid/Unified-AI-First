@@ -4,7 +4,8 @@ import { computed, ref, watch } from 'vue'
 import { keepPerChannel } from '@/stores/demoKeep'
 import { useContactsStore } from '@/stores/useContacts'
 import { useNotifications } from '@/stores/useNotifications'
-import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows } from '@/stores/useSalesChannels'
+import { usePlgStore } from '@/stores/usePlg'
+import { SEEDED_DEMO_CHANNELS, demoChannelRecord, demoSnapshotOf, replaceStoreRows, useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useUserProfile } from '@/stores/useUserProfile'
 import { localDateKey } from '@/maropay/model'
 import { canApplyTheme } from '@/storefront/demoStores'
@@ -263,6 +264,11 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
   // onboarding step stays as it is. The tag comes off when the access ends.
   /** The emails whose contact carries the tag because of an approval here. */
   const tagged = new Set<string>()
+  /** The account a store is in, when someone signed up for that account. */
+  function signedUpOwnerOf(channelId: string): string | undefined {
+    const accountId = useSalesChannelsStore().channels.find((channel) => channel.id === channelId)?.accountId
+    return accountId && usePlgStore().signedUp(accountId) ? accountId : undefined
+  }
   function syncContacts(): void {
     if (replay.value) return
     const contacts = useContactsStore()
@@ -273,7 +279,7 @@ export const useTradeAccountsStore = defineStore('tradeAccounts', () => {
       const company = app.company.name
       if (!contact) {
         const { firstName, lastName, phone } = app.applicant
-        contacts.addContact({ firstName, lastName, email: app.applicant.email, phone, company, tags: [TRADE_CONTACT_TAG] }, { onboarding: false })
+        contacts.addContact({ firstName, lastName, email: app.applicant.email, phone, company, tags: [TRADE_CONTACT_TAG] }, { onboarding: false, accountId: signedUpOwnerOf(app.company.channelId) })
       } else {
         contacts.addContactTags(contact.id, [TRADE_CONTACT_TAG])
         if (contact.company !== company) contacts.updateContact(contact.id, { company })

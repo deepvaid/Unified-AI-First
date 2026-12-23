@@ -7,7 +7,7 @@ import { usePlgStore } from '@/stores/usePlg'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { channelIdsFor, storesWithOwnCatalogue } from '@/storefront/catalog'
-import { canApplyTheme } from '@/storefront/demoStores'
+import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { currencyAffix } from '@/storefront/price'
 import { productHandle } from '@/views/Storefront/storefrontCatalog'
 
@@ -26,7 +26,7 @@ export function useProductStores(accountId: MaybeRefOrGetter<string>) {
 
   const stores = computed(() => {
     const own = storesWithOwnCatalogue(commerce.products)
-    const empty = salesChannels.channelsForAccount(toValue(accountId)).filter((channel) => canApplyTheme(channel) && !own.includes(channel.id)).map((channel) => channel.id)
+    const empty = salesChannels.channelsForAccount(toValue(accountId)).filter((channel) => sellsOnlyItsOwn(channel) && channel.type === 'web_store' && !own.includes(channel.id)).map((channel) => channel.id)
     return [...own, ...empty]
       .map((id) => salesChannels.getChannel(toValue(accountId), id))
       .filter((channel) => !!channel)

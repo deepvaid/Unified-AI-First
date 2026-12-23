@@ -75,6 +75,8 @@ export interface PlgAccountState {
   /** The currency the last plan was bought in; USD without one. */
   currency?: string
   usage: PlgUsage
+  /** The account was given the web store a trial comes with. One the merchant deletes is not made again. */
+  storeGiven?: true
   cancelAt?: string
   renewsAt?: string
   gracePaymentFailedAt?: string
@@ -466,6 +468,7 @@ export function isPlgDemoPreset(v: unknown): v is PlgDemoPreset {
 // ---------------------------------------------------------------------------
 
 const STORAGE_KEY = 'mp.plg.v1'
+const LAST_NUMBER_KEY = 'mp.accounts.last-number'
 const TRIAL_DAYS = 14
 const DAY_MS = 86_400_000
 
@@ -593,6 +596,15 @@ function normalizeUsage(usage: Partial<PlgUsage> | undefined): PlgUsage {
   }
 }
 
+/** The highest account number given out here. A number is not used twice: much of what an account makes is kept under it. */
+function lastAccountNumber(): number {
+  try {
+    return typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem(LAST_NUMBER_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
 function readStoredStates(): Record<string, PlgAccountState> {
   if (typeof window === 'undefined') return {}
   try {
@@ -658,6 +670,18 @@ export const usePlgStore = defineStore('plg', () => {
     const state = states.value[account.id]
     return state ? cloudsHeld(state, !!account.owner) : null
   })
+
+  /** Takes in the plans of accounts another tab has made since this one was opened. */
+  function catchUp() {
+    accounts.catchUp()
+    states.value = { ...readStoredStates(), ...states.value }
+  }
+
+  /** Notes that the account has had its web store. */
+  function markStoreGiven(accountId: string) {
+    const state = states.value[accountId]
+    if (state) state.storeGiven = true
+  }
 
   function stateFor(accountId: string): PlgAccountState {
     const stored = states.value[accountId]
@@ -753,7 +777,12 @@ export const usePlgStore = defineStore('plg', () => {
     const numericIds = accounts.accounts
       .map(a => Number.parseInt(a.id, 10))
       .filter(n => Number.isFinite(n))
-    const id = String(Math.max(2000302, ...numericIds) + 1)
+    const id = String(Math.max(2000302, lastAccountNumber(), ...numericIds) + 1)
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(LAST_NUMBER_KEY, id)
+    } catch {
+      // ignore storage quota / disabled errors
+    }
     const initials = payload.companyName
       .split(/\s+/)
       .filter(Boolean)
@@ -920,6 +949,7 @@ export const usePlgStore = defineStore('plg', () => {
       base.payments = samplePayments(base)
       base.card = SAMPLE_CARD
     }
+    if (states.value[id]?.storeGiven) base.storeGiven = true
     states.value[id] = base
   }
 
@@ -947,6 +977,8 @@ export const usePlgStore = defineStore('plg', () => {
 
   return {
     states,
+    catchUp,
+    markStoreGiven,
     stateFor,
     merchPlanFor,
     signedUp,

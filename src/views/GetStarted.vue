@@ -12,6 +12,8 @@ import { useAccountsStore } from '@/stores/useAccounts'
 import { useToast } from '@/composables/useToast'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useOnboardingStore, type SetupGoal } from '@/stores/useOnboarding'
+import { useCommerceStore } from '@/stores/useCommerce'
+import { canSearch } from '@/storefront/storeSearch'
 import { usePlgStore } from '@/stores/usePlg'
 
 const route = useRoute()
@@ -75,7 +77,13 @@ function unskipTask(id: string) {
 // An empty store can be filled in one go, to see search and the shop work before the merchant's own products are in.
 const demoStores = useDemoStores()
 const toast = useToast()
-const emptyStore = computed(() => demoStores.emptyStoreOf(accountId.value))
+const emptyStore = computed(() => (usePlgStore().signedUp(accountId.value) ? demoStores.emptyStoreOf(accountId.value) : undefined))
+/** The sample products come with a theme, so pages and campaigns made first are asked about. */
+const confirmSample = ref(false)
+function askSampleProducts() {
+  if (emptyStore.value && demoStores.hasOwnPages(emptyStore.value.id)) confirmSample.value = true
+  else addSampleProducts()
+}
 function addSampleProducts() {
   const channel = emptyStore.value
   if (!channel) return
@@ -83,7 +91,8 @@ function addSampleProducts() {
     toast.error('Your browser has no room to keep the sample products.')
     return
   }
-  toast.success(`20 clothing products and a matching theme are in ${channel.name}. Search is on.`)
+  const searchOn = canSearch(channel, useCommerceStore().products) ? ' Search is on.' : ''
+  toast.success(`20 clothing products and a matching theme are in ${channel.name}.${searchOn}`)
   refocusRow('first-product')
 }
 
@@ -173,11 +182,11 @@ function doReset() {
           :to="store.taskTo(taskById[task.id]!)"
         >{{ taskById[task.id]!.cta }}</v-btn>
         <v-btn
-          v-if="task.id === 'first-product' && emptyStore"
+          v-if="task.id === 'first-product' && task.state !== 'done' && emptyStore"
           variant="outlined"
           size="small"
           class="text-none"
-          @click="addSampleProducts"
+          @click="askSampleProducts"
         >Use sample products</v-btn>
         <v-btn
           v-if="task.state !== 'done'"
@@ -209,6 +218,14 @@ function doReset() {
         >Unskip</v-btn>
       </template>
     </MpChecklist>
+
+    <MpConfirmDialog
+      v-model="confirmSample"
+      title="Use sample products?"
+      :message="`They come with a theme, which replaces the pages and campaigns you made on ${emptyStore?.name ?? 'your store'}. Your search rules stay.`"
+      confirm-label="Use sample products"
+      @confirm="addSampleProducts"
+    />
 
     <MpConfirmDialog
       v-model="confirmReset"

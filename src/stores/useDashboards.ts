@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { usePlgStore } from '@/stores/usePlg'
 import { useAccountsStore, type Account } from '@/stores/useAccounts'
 import {
   getMetricDescriptor,
@@ -960,6 +961,8 @@ export const useDashboardsStore = defineStore('dashboards', () => {
   function addWidgetBlocker(accountId: string, draft: DashboardWidgetDraft): DashboardWidgetBlocker | null {
     const dashboard = getDashboardById(accountId, draft.dashboardId)
     if (!dashboard) return { reason: 'missing-dashboard' }
+    // The dashboard of an account someone signed up for is the starter page, which takes no widgets.
+    if (usePlgStore().signedUp(accountId)) return { reason: 'starter-dashboard' }
     const account = getAccountById(accountId, accountsStore.accounts)
     const metric = getMetricDescriptor(draft.metricId)
     if (!metric || !isDraftSupportedForAccount(account, draft, metric)) {

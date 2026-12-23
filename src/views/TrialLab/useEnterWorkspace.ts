@@ -36,6 +36,8 @@ export function useEnterWorkspace() {
     if (!run?.account.verifiedAt) return false
     const fromLab = (options.landing ?? 'lab') === 'lab'
 
+    // Another tab may have made the account already: the email's link opens in one of its own.
+    plg.catchUp()
     let id = run.accountId
     if (!id || !accounts.accounts.some(a => a.id === id)) {
       id = plg.createTrialAccount({
@@ -57,9 +59,9 @@ export function useEnterWorkspace() {
       accounts.switchTo(id)
     }
 
-    // Da Vinci greets by first name; a user who gave none is a guest ("Hi there"), never a guess from the email.
+    // Da Vinci greets by first name. The live form asks for none, so the name this browser already has stays.
     if (run.account.personName) profile.setName(run.account.personName)
-    else profile.clearName()
+    else if (store.config(variant).signupForm !== 'live') profile.clearName()
     store.linkAccount(variant, id)
     store.recordEvent(variant, 'workspace_entered', { variant })
     await router.push({ name: 'GetStarted', params: { accountId: id } })

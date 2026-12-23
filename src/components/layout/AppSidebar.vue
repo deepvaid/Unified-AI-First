@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { CONNECTED_APPS } from '@/navigation/apps'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { buildNavGroups } from '@/navigation/appMenu'
 import type { NavGroup, NavItem, NavSubGroup, SidebarMenu } from '@/navigation/appMenu'
 import { usePlgStore } from '@/stores/usePlg'
@@ -186,11 +187,18 @@ const resolvedAccountId = computed(() => {
   const isRealAccount = routeAccountId && accountsStore.accounts.some((a) => a.id === routeAccountId)
   return isRealAccount ? routeAccountId : accountsStore.activeId
 })
-// Reading the count also starts the business accounts store in the admin tab, which is what
+// The business accounts store runs in the admin tab even with no count to show, which is what
 // raises the bell's notification when a business applies in the storefront tab.
-const tradeAccounts = useTradeAccountsStore()
+useTradeAccountsStore()
 // An account without Commerce has no store to take applications: its item is locked, with no count.
-const navGroups = computed(() => props.menu?.groups ?? buildNavGroups(resolvedAccountId.value, accountsStore.hasSubscription('commerce') ? tradeAccounts.pendingCount : 0))
+const { own: ownAccount, tradeApplications } = useAccountRecords(resolvedAccountId)
+const navGroups = computed(() => {
+  if (props.menu) return props.menu.groups
+  const waiting = accountsStore.hasSubscription('commerce') ? tradeApplications.value.filter((app) => app.status === 'Pending').length : 0
+  const groups = buildNavGroups(resolvedAccountId.value, waiting)
+  // An account someone signed up for has the one starter dashboard, so there are none to manage.
+  return ownAccount.value ? groups.map((group) => ({ ...group, items: group.items?.filter((item) => !('route' in item) || item.route !== `/accounts/${resolvedAccountId.value}/dashboards`) })) : groups
+})
 // What tells two groups apart: a menu may have two groups with one title (two "Dashboard" rows).
 function keyOf(group: NavGroup): string {
   return group.id ?? group.title

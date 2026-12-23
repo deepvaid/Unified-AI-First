@@ -16,6 +16,7 @@ import { accentToVuetifyColor, relativeTime } from '@/components/dashboards/dash
 import type { Dashboard } from '@/stores/dashboards/types'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useDashboardsStore } from '@/stores/useDashboards'
+import { usePlgStore } from '@/stores/usePlg'
 import { inControlCell } from '@/utils/rowClick'
 
 type DashboardTableItem = Dashboard & {
@@ -49,6 +50,8 @@ watch(
     if (next !== accountsStore.activeId) {
       accountsStore.switchTo(next)
     }
+    // An account someone signed up for has the one starter dashboard: a list of them would lead back to it.
+    if (usePlgStore().signedUp(next)) void router.replace({ name: 'Dashboard', params: { accountId: next } })
     dashboardsStore.ensureAccountDashboards(next)
   },
   { immediate: true },

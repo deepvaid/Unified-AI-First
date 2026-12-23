@@ -31,6 +31,7 @@ import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
 import { usePlgStore } from '@/stores/usePlg'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
@@ -85,7 +86,8 @@ const editingId = computed(() => {
 })
 const isEdit = computed(() => editingId.value !== null)
 // An unknown product id used to open a blank 'Edit Product' wizard.
-const notFound = computed(() => isEdit.value && !store.products.some(p => p.id === editingId.value))
+const { products: accountProducts } = useAccountRecords(accountId)
+const notFound = computed(() => isEdit.value && !accountProducts.value.some(p => p.id === editingId.value))
 
 const steps = ['Details', 'Organise', 'Variants']
 const { step, maxStep, goTo: goStep, next, prev: prevStep, unlockAll } = useWizardSteps(steps.length, {

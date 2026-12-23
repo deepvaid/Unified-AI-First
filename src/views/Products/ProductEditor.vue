@@ -25,6 +25,7 @@ import ProductSizeGuideCard from '@/components/products/ProductSizeGuideCard.vue
 import VehicleFitmentCard from '@/components/products/VehicleFitmentCard.vue'
 import VariantGrid from '@/components/products/VariantGrid.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import { useMarketplacesStore } from '@/stores/useMarketplaces'
 import { CONNECTOR } from '@/marketplace/catalog'
@@ -69,7 +70,9 @@ const accountId = computed(() => {
 const listRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
 
 const productId = computed(() => Number(route.params.productId))
-const product = computed<Product | undefined>(() => store.products.find((p) => p.id === productId.value))
+// Another account's product is not found here, or saving it would move it into this one.
+const { products: accountProducts } = useAccountRecords(accountId)
+const product = computed<Product | undefined>(() => accountProducts.value.find((p) => p.id === productId.value))
 
 const MATERIALS = ['Cotton', 'Polyester', 'Leather', 'Wool', 'Metal', 'Plastic', 'Wood', 'Glass', 'Ceramic']
 const COUNTRIES = ['United Kingdom', 'United States', 'China', 'India', 'Germany', 'Italy', 'France', 'Vietnam']

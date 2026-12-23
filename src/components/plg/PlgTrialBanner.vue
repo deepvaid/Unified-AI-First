@@ -30,7 +30,7 @@ const icon = computed(() => (plg.isExpired ? 'circle-alert' : 'clock-alert'))
 const message = computed(() =>
   plg.isExpired
     ? 'Your trial has ended. Your data is retained — upgrade to pick up where you left off.'
-    : `Your free trial ends in ${plg.daysLeft} days — keep your momentum going.`,
+    : `Your free trial ends in ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} — keep your momentum going.`,
 )
 
 function goToUpgrade() {

@@ -40,10 +40,11 @@ export function returnFocus(trail: HTMLElement[]) {
   else focusHeading()
 }
 
-/** After an action that takes its own button off the page: a keyboard goes on from the page's heading. */
+/** After an action that takes its own button off the page, or turns it off: a keyboard goes on from the page's heading. */
 export async function keepFocusOnPage() {
   await nextTick()
-  if (!document.activeElement || document.activeElement === document.body) focusHeading()
+  const el = document.activeElement
+  if (!el || el === document.body || el.matches(':disabled')) focusHeading()
 }
 
 /** `onBeforeLeave` of every v-menu (maropostTheme): a menu closed from inside gives focus back to its button. */

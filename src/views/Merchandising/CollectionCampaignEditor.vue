@@ -20,6 +20,7 @@ import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpSplitButton from '@/components/MpSplitButton.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
+import { useMerchPackage } from '@/composables/useMerchPackage'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
@@ -133,8 +134,9 @@ function blankRule(kind: CampaignRuleKind): CollectionCampaignRule {
   return { id: `rule${Date.now()}`, kind, name: '', collectionIds: [], start: campaign.value?.start ?? '', end: campaign.value?.end ?? '', startTime: campaign.value?.startTime, endTime: campaign.value?.endTime, active: true, ...(kind === 'pinning' ? { pinnedProductIds: [] } : {}) }
 }
 
-/** A kind the trial's campaign has all its rules of, for the Add rule menu. */
-const ruleLimit = (kind: CampaignRuleKind) =>
+const { plansLink } = useMerchPackage()
+/** A kind the trial's campaign has all its rules of, for the Add rule menu and its tab. */
+const ruleLimit = (kind: CampaignRuleKind): { disabled?: true; subtitle?: string } =>
   (!campaign.value || store.campaignRoom(campaign.value, kind) ? {} : { disabled: true, subtitle: limitSentence(kind === 'promo' ? 'campaign_promos' : 'campaign_rules') })
 
 function addRule(kind: string) {
@@ -241,6 +243,13 @@ function deleteRule() {
         @select="addRule"
       />
     </div>
+
+    <MpAlert v-if="ruleLimit(kindOf(activeTab).key).subtitle" tone="warning">
+      {{ ruleLimit(kindOf(activeTab).key).subtitle }} This campaign has them all. Delete one to make room, or choose a package to add more.
+      <template #actions>
+        <v-btn variant="text" size="small" class="text-none" :to="plansLink">See packages</v-btn>
+      </template>
+    </MpAlert>
 
     <v-card flat border rounded="lg" class="overflow-hidden">
       <v-data-table :headers="headers" :items="shownRules" item-value="id" density="comfortable" :items-per-page="-1" hide-default-footer>

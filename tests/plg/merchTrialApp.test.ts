@@ -214,8 +214,8 @@ test('when the trial ends the store is on Basic: what it made is kept, and only 
   assert.equal(app.merch.planFor(app.store.id), 'basic')
   assert.deepEqual(app.merch.searchRulesFor(app.store.id).synonyms, [])
   assert.equal(app.merch.synonymList.length, 1)
-  assert.equal(app.merch.keptOf('synonyms', app.store.id), '1 synonym')
-  assert.equal(app.merch.keptOf('redirects', app.store.id), undefined)
+  assert.equal(app.merch.keptOf(['synonyms'], app.store.id), '1 synonym')
+  assert.equal(app.merch.keptOf(['redirects'], app.store.id), undefined)
   app.plg.states[app.id]!.mode = 'paid'
   app.plg.states[app.id]!.merchandising = { [app.store.id]: { tier: 'build', cycle: 'monthly', startedAt: new Date().toISOString() } }
   assert.equal(app.merch.searchRulesFor(app.store.id).synonyms.length, 1, 'and runs again on a package that has it')
@@ -246,10 +246,12 @@ test('a trial from before trials came with a store has one the next time the app
   assert.equal(again.channels.channelsForAccount(id).length, 1)
 })
 
-test('ending a trial takes its store away, so the next one, given the same number, starts empty', async () => {
+test('ending a trial takes away its store and its people, and its number is not given out again', async () => {
   memory.clear()
   const app = await signUp()
   app.demo.useSampleProducts(app.store.id)
+  app.contacts.addContact({ firstName: 'Ana', email: 'ana@example.com' })
+  await nextTick()
   const lab = useTrialLabStore()
   lab.ensureRun('f')
   lab.linkAccount('f', app.id)
@@ -258,7 +260,122 @@ test('ending a trial takes its store away, so the next one, given the same numbe
   assert.equal(app.commerce.products.some((p) => p.channelIds?.includes(app.store.id)), false)
   assert.equal([...memory.keys()].some((key) => key.includes(app.store.id)), false, 'nothing left in the browser')
   assert.equal(lab.run('f'), undefined, 'the next sign-up starts at the form')
+  assert.equal(app.contacts.contacts.some((c) => c.accountId), false)
+  await nextTick()
   const next = await signUp('Oak & Co')
-  assert.equal(next.id, app.id)
+  assert.notEqual(next.id, app.id, 'what the browser keeps under the old number cannot turn up in the new account')
   assert.deepEqual(next.channels.channelsForAccount(next.id).map((c) => c.name), ['Oak & Co'])
+})
+
+test('a store the merchant deletes stays deleted, and its orders stay in the account', async () => {
+  memory.clear()
+  const app = await signUp()
+  app.demo.useSampleProducts(app.store.id)
+  const draft = app.commerce.createDraftOrder({ customer: 'Kim Berg', email: 'kim@example.com', phone: '', salesChannel: 'Birch Supply', lineItems: [], shippingAddress: null, billingAddress: null, shippingMethod: 'Free', discount: { type: 'percent', value: 0 }, notes: '' })
+  app.commerce.convertDraftToOrder(draft.id)
+  const mine = effectScope().run(() => useAccountRecords(app.id))!
+  const demo = effectScope().run(() => useAccountRecords('2000290'))!
+  const demoOrders = demo.orders.value.length
+  assert.equal(mine.orders.value.length, 1)
+  app.demo.remove(app.store.id)
+  assert.equal(mine.orders.value.length, 1, 'as the dialog says')
+  assert.equal(demo.orders.value.length, demoOrders, 'and it is not the demo company’s')
+  app.commerce.createProduct({ name: 'Mug', sku: '', category: 'Kitchen', vendor: '', price: '10.00', inventory: 1, variants: 1, type: 'product', publishStatus: 'Draft' })
+  assert.deepEqual([mine.products.value.length, demo.products.value.some((p) => p.name === 'Mug')], [1, false], 'nor is a product in no store')
+  await nextTick()
+  const later = await startApp()
+  await nextTick()
+  assert.deepEqual(later.channels.channelsForAccount(app.id), [])
+})
+
+test('what an account lists is only its own: drafts, fulfillments, stock and business applications', async () => {
+  memory.clear()
+  const app = await signUp()
+  const mine = effectScope().run(() => useAccountRecords(app.id))!
+  const demo = effectScope().run(() => useAccountRecords('2000290'))!
+  assert.deepEqual([mine.drafts.value, mine.fulfillments.value, mine.inventory.value, mine.tradeApplications.value, mine.tradeCompanies.value].map((rows) => rows.length), [0, 0, 0, 0, 0])
+  const before = [demo.products.value.length, demo.inventory.value.length, demo.drafts.value.length, demo.fulfillments.value.length]
+  assert.ok(before.every((count) => count > 0))
+  app.demo.useSampleProducts(app.store.id)
+  assert.ok(mine.inventory.value.length > 20, 'a row for each size and colour')
+  assert.deepEqual([demo.products.value.length, demo.inventory.value.length, demo.drafts.value.length, demo.fulfillments.value.length], before)
+})
+
+test('contacts a merchant adds are still there after a refresh, edited or not', async () => {
+  memory.clear()
+  const app = await signUp()
+  const ana = app.contacts.addContact({ firstName: 'Ana', email: 'ana@example.com' })
+  await aMoment()
+  app.contacts.addContact({ firstName: 'Bo', email: 'bo@example.com' })
+  app.contacts.updateContact(ana.id, { lastName: 'Lind' })
+  await nextTick()
+  const later = await startApp()
+  const mine = effectScope().run(() => useAccountRecords(app.id))!
+  assert.deepEqual(mine.contacts.value.map((c) => `${c.firstName} ${c.lastName}`.trim()).sort(), ['Ana Lind', 'Bo'])
+  later.contacts.deleteContact(ana.id)
+  await nextTick()
+  await startApp()
+  assert.equal(effectScope().run(() => useAccountRecords(app.id))!.contacts.value.length, 1)
+})
+
+test('applying a theme over the merchant’s own work says it is replaced', async () => {
+  memory.clear()
+  const app = await signUp()
+  const blank = app.demo.applyPreview(app.store.id, 'northfold').join(' ')
+  assert.match(blank, /20 products are added/)
+  assert.doesNotMatch(blank, /not kept/)
+  app.commerce.createProduct({ name: 'Mug', sku: '', category: 'Kitchen', vendor: '', price: '10.00', inventory: 1, variants: 1, type: 'product', publishStatus: 'Published', channelIds: [app.store.id] })
+  const own = app.demo.applyPreview(app.store.id, 'northfold').join(' ')
+  assert.match(own, /20 products replace the 1 in this store/)
+  assert.match(own, /are not kept/)
+  assert.equal(app.commerce.products[0]!.compareAtPrice, '', 'and a product of a store’s own is not shown as on sale')
+})
+
+test('promo cards are counted, not the campaigns that hold them', async () => {
+  memory.clear()
+  const app = await signUp()
+  const cards = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, label: `Card ${i}`, imageUrl: '', linkUrl: '', position: i + 1 }))
+  assert.equal(app.merch.createPromoCard({ scope: 'search', title: 'Sale', terms: [], cards: cards(6) }), undefined)
+  const sale = app.merch.createPromoCard({ scope: 'search', title: 'Sale', terms: [], cards: cards(4) })!
+  assert.equal(app.merch.madeOf('search_promos', app.store.id), 4)
+  await aMoment()
+  assert.equal(app.merch.createPromoCard({ scope: 'search', title: 'New in', terms: [], cards: cards(2) }), undefined)
+  assert.equal(app.merch.savePromoCard(sale.id, { title: 'Sale', terms: [], cards: cards(6) }), false)
+  assert.equal(app.merch.savePromoCard(sale.id, { title: 'Sale', terms: [], cards: cards(5) }), true)
+  assert.ok(app.merch.createPromoCard({ scope: 'collections', title: 'Sale', terms: [], cards: cards(5) }), 'collections have five of their own')
+})
+
+test('a trial’s sessions are not the package’s, which count again each month', async () => {
+  memory.clear()
+  const app = await signUp()
+  app.merch.setSessions(app.store.id, 50_000)
+  assert.equal(app.merch.pausedFor(app.store.id), true)
+  app.plg.activatePaidPlan({ selections: { commerce: 'build' }, cycle: 'monthly' })
+  assert.equal(app.merch.sessionsUsed(app.store.id), 0)
+  app.merch.countSession(app.store.id)
+  assert.equal(app.merch.sessionsUsed(app.store.id), 1)
+})
+
+test('trying search is a step only where its page opens', async () => {
+  memory.clear()
+  const app = await signUp()
+  const steps = () => app.onboarding.planTasks.map((task) => task.id)
+  assert.ok(steps().includes('store-search'))
+  app.plg.activatePaidPlan({ selections: { commerce: 'build' }, cycle: 'monthly' })
+  assert.equal(steps().includes('store-search'), false, 'Search preview is not in Basic')
+  app.accounts.switchTo('2000303')
+  assert.equal(steps().includes('store-search'), false, 'Retail alone has no Merchandising')
+})
+
+test('signing up finished in two tabs makes one account with one store', async () => {
+  memory.clear()
+  const app = await signUp()
+  await nextTick()
+  // The other tab started before the account was made.
+  assert.equal(app.demo.createTrialStore(app.id, 'Birch Supply').id, app.store.id)
+  const early = await startApp()
+  const kept = memory.get('mp.accounts.v1')!
+  memory.set('mp.accounts.v1', JSON.stringify([...JSON.parse(kept), { id: '2000999', name: 'Late', initials: 'L', color: 'primary', subscriptions: [], owner: { name: null, email: 'late@example.com', role: 'Owner' } }]))
+  early.plg.catchUp()
+  assert.ok(early.accounts.accounts.some((a) => a.id === '2000999'))
 })

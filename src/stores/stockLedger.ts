@@ -75,9 +75,9 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
 
   const inventory = computed(() => {
     const rows: InventoryItem[] = []
-    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku)) {
+    function add(id: string, name: string, sku: string, category: string, locationId: string, stockByLocation: Balances, cost?: number, incoming = 0, imageUrl?: string, barcode = demoBarcode(sku), productId?: number) {
       const inventory = totalUnits(stockByLocation)
-      rows.push({ id, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), cost, imageUrl })
+      rows.push({ id, productId, name, sku, barcode, category, locationId, stockByLocation, incoming, inventory, status: stockStatus(inventory), cost, imageUrl })
     }
     for (const p of products.value) {
       const variants = p.detail?.variantsList
@@ -87,14 +87,14 @@ export function stockLedger(products: Ref<Product[]>, prices: Ref<PriceListEntry
           const split = Object.fromEntries(Object.entries(v.stock).map(([name, n]) => [locationKey(name), n]))
           const label = v.title && variants.length > 1 ? p.name + ' · ' + v.title : p.name
           const gtin = variants.length === 1 ? p.detail?.specs?.find(spec => spec.label === 'GTIN')?.value : undefined
-          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || undefined, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin)
+          add(key(p) + ':' + v.id, label, v.sku || p.sku, p.category, Object.keys(split)[0] ?? warehouses[0]!.id, split, Number(v.costPrice) || undefined, 0, lineImage(p, { sku: v.sku, variantId: v.id }), gtin, p.id)
         }
       } else {
         const i = Math.abs(p.id - 1000)
         const primary = warehouses[i % warehouses.length]!.id
         const saved = ledger.value.balances[key(p)]
         const split = saved && totalUnits(saved) === p.inventory ? saved : splitStock(p.inventory, i, primary)
-        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0])
+        add(key(p), p.name, p.sku, p.category, primary, split, CATALOGUE[p.id - 1000]?.cost, (i * 37) % 500, p.imageUrls?.[0], undefined, p.id)
         if (madeFromParts(p)) rows[rows.length - 1]!.fromParts = true
       }
     }

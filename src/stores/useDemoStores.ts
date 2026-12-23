@@ -220,9 +220,13 @@ export const useDemoStores = defineStore('demoStores', () => {
     return made
   }
 
-  /** The store a free trial comes with: empty, and connected to Merchandise Cloud, so search starts with its first product. */
+  /**
+   * The store a free trial comes with: empty, and connected to Merchandise Cloud, so search starts with its
+   * first product. An account that has a web store already keeps that one: signing up is open in two tabs.
+   */
   function createTrialStore(accountId: string, company: string): SalesChannel {
-    return create(accountId, { name: company.trim() || 'My store', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: true, theme: null })
+    usePlgStore().markStoreGiven(accountId)
+    return salesChannels.webStoreChannels(accountId)[0] ?? create(accountId, { name: company.trim() || 'My store', type: 'web_store', storeBuilderEnabled: true, merchandiseConnected: true, theme: null })
   }
 
   /** The account's store that has no products yet and can take the sample ones, or undefined. */
@@ -274,6 +278,18 @@ export const useDemoStores = defineStore('demoStores', () => {
       && useStorefrontStore().chromeFor(channel).headerTools.includes('wishlist')
   }
 
+  /** The merchant has put something in a store that runs no theme, which a theme would replace. */
+  function hasOwnWork(channel: SalesChannel): boolean {
+    return useCommerceStore().products.some((product) => product.channelIds?.includes(channel.id))
+      || useMerchandisingStore().hasRows(channel.id)
+      || hasOwnPages(channel.id)
+  }
+  /** Pages, posts or campaigns of its own. */
+  function hasOwnPages(channelId: string): boolean {
+    return useStoreContentStore().entries.some((entry) => entry.channelId === channelId)
+      || useStoreCampaignsStore().campaignsForChannel(channelId).length > 0
+  }
+
   /** The store as Apply and Restore count it: what it sells now. */
   function storeFacts(channel: SalesChannel) {
     const subscriptions = useSubscriptionsStore()
@@ -285,7 +301,7 @@ export const useDemoStores = defineStore('demoStores', () => {
     const trade = useTradeAccountsStore()
     return {
       name: channel.name,
-      blank: !running,
+      blank: !running && !hasOwnWork(channel),
       sizeCharts: useSizeChartsStore().chartsForChannel(channel.id).length,
       products: useCommerceStore().products.filter((product) => product.channelIds?.includes(channel.id)).length,
       currency: channel.webStore?.currency ?? 'USD',
@@ -404,10 +420,10 @@ export const useDemoStores = defineStore('demoStores', () => {
   queueMicrotask(() => {
     for (const channel of salesChannels.channels) if (salesChannels.isCreatedStore(channel.id)) attach(channel.id)
     reseedStale()
-    // A trial signed up for before trials came with a store gets its store now.
+    // An account signed up for before trials came with a store gets its store now, once: one the merchant deletes stays deleted.
     const plg = usePlgStore()
     for (const { id, name } of useAccountsStore().accounts) {
-      if (plg.signedUp(id) && plg.stateFor(id).mode === 'trial' && !salesChannels.webStoreChannels(id).length) createTrialStore(id, name)
+      if (plg.signedUp(id) && plg.states[id] && !plg.states[id]!.storeGiven) createTrialStore(id, name)
     }
   })
 
@@ -440,5 +456,5 @@ export const useDemoStores = defineStore('demoStores', () => {
     })
   }
 
-  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
+  return { blueprintOf, snapshotOf, countriesOf, canApply, attach, apply, restore, isCreated, create, createTrialStore, emptyStoreOf, hasOwnPages, useSampleProducts, remove, applyPreview, restoreFacts, restorePreview }
 })

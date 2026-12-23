@@ -1018,7 +1018,7 @@ function openSetupRoute(routeName: string, action: string) {
   copilot.queueResume(followText)
   copilot.setWidthMode('panel')
   copilot.open()
-  void router.push({ name: routeName, params: { accountId: accountId.value }, query: { source: 'davinci' } })
+  void router.push(setupOnboarding.destinationOf(action, routeName, accountId.value))
 }
 
 function onSetupAction(action: string) {

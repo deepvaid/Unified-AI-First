@@ -75,7 +75,8 @@ export function canBuy(state: PlgAccountState, cloud: PlgCloud, tier: PlanTier, 
 
 const tierName = (tier: PlanTier): string => tier[0]!.toUpperCase() + tier.slice(1)
 const billed = (cycle: BillingCycle): string => (cycle === 'annual' ? 'billed annually' : 'billed monthly')
-const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''))
+/** "a, b and c" */
+export const listed = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''))
 
 /** What a cart changes for a paying customer, and what it leaves alone. Nothing for a new one. */
 export function cartNotes(state: PlgAccountState, cart: Partial<Record<PlgCloud, PlanTier>>, cycle: BillingCycle): string[] {

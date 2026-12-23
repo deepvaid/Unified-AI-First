@@ -11,7 +11,8 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpMenuItem from '@/components/MpMenuItem.vue'
 import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import { useMerchPackage } from '@/composables/useMerchPackage'
-import { limitOf, limitSentence } from '@/plg/merchandising'
+import { ENGINE_FEATURES, limitOf } from '@/plg/merchandising'
+import { listed } from '@/plg/plan'
 import { useToast } from '@/composables/useToast'
 import {
   useMerchandisingStore,
@@ -39,7 +40,15 @@ function openEngine(id: string) {
 
 const confirmDelete = ref<RecommendationEngine | null>(null)
 
-const { plan, engineNote } = useMerchPackage()
+const { plan, has, engineNote } = useMerchPackage()
+/** An engine the store's package leaves out: kept, and not run for shoppers whatever its switch says. */
+const isRun = (type: EngineType) => has(ENGINE_FEATURES[type])
+/** What a trial may have here: one of each type, but for the types it leaves out. */
+const trialNote = computed(() => {
+  if (limitOf(plan.value, 'engines') === -1) return ''
+  const out = (Object.keys(ENGINE_TYPE_LABELS) as EngineType[]).filter((type) => !isRun(type)).map((type) => ENGINE_TYPE_LABELS[type])
+  return `Your free trial includes 1 recommendation engine of each type${out.length ? `, except ${listed(out)}` : ''}.`
+})
 
 function performDelete() {
   if (confirmDelete.value) {
@@ -149,7 +158,7 @@ function onToggle(engine: RecommendationEngine) {
       On this store, the engine for the <strong>Product</strong> page fills the row under each product. When more than one is on, the first in the list is used.
     </MpAlert>
 
-    <p v-if="limitOf(plan, 'engines') !== -1" class="text-body-2 text-medium-emphasis">{{ limitSentence('engines') }}</p>
+    <p v-if="trialNote" class="text-body-2 text-medium-emphasis">{{ trialNote }}</p>
 
     <v-card flat border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <MpDataTableToolbar
@@ -179,7 +188,11 @@ function onToggle(engine: RecommendationEngine) {
         class="flex-grow-1"
       >
         <template #item.status="{ item }">
-          <div class="d-flex align-center gap-2">
+          <div v-if="!isRun(item.type)" class="d-flex flex-column">
+            <span class="text-caption font-weight-medium text-medium-emphasis">Not running</span>
+            <span class="text-caption text-medium-emphasis">{{ engineNote(item.type) }}</span>
+          </div>
+          <div v-else class="d-flex align-center gap-2">
             <v-switch
               class="flex-shrink-0"
               :model-value="item.status === 'active'"
@@ -234,8 +247,9 @@ function onToggle(engine: RecommendationEngine) {
         <template #item.actions="{ item }">
           <MpRowActionsMenu ariaLabel="Engine actions" :item-label="item.name">
             <MpMenuItem icon="pencil" title="Edit engine" @click="openEngine(item.id)" />
-            <MpMenuItem icon="copy" title="Duplicate" :disabled="!!engineNote(item.type)" @click="duplicate(item)" />
+            <MpMenuItem icon="copy" title="Duplicate" :subtitle="engineNote(item.type) || undefined" :disabled="!!engineNote(item.type)" @click="duplicate(item)" />
             <MpMenuItem
+              v-if="isRun(item.type)"
               :icon="item.status === 'active' ? 'circle-pause' : 'circle-play'"
               :title="item.status === 'active' ? 'Disable' : 'Enable'"
               @click="onToggle(item)"

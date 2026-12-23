@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // "Check your email", with the email itself under it: the prototype sends none, so the page shows what
 // would arrive and its button does what the email's would.
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { validateWorkEmail } from '@/stores/trialLabData'
 
 const props = defineProps<{
@@ -25,7 +25,11 @@ function save() {
   if (problem.value) return
   editing.value = false
   if (next.value.trim() !== props.email) emit('changeEmail', next.value.trim())
+  else emit('resend')
+  // The form is gone with the focus in it.
+  void nextTick(() => changeButton.value?.$el.focus())
 }
+const changeButton = ref<{ $el: HTMLElement } | null>(null)
 </script>
 
 <template>
@@ -51,7 +55,7 @@ function save() {
     </form>
     <div v-else class="trial-email__row">
       <v-btn variant="text" class="text-none" prepend-icon="refresh-cw" @click="emit('resend')">Resend email</v-btn>
-      <v-btn variant="text" class="text-none" @click="edit">Change email</v-btn>
+      <v-btn ref="changeButton" variant="text" class="text-none" @click="edit">Change email</v-btn>
     </div>
   </div>
 </template>

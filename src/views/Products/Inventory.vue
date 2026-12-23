@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore, type InventoryItem } from '@/stores/useCommerce'
 import { useRetailStore } from '@/stores/useRetail'
@@ -35,6 +36,7 @@ const approvers = computed(() => rbac.users.filter(user => user.status === 'acti
 const counts = ref<InstanceType<typeof Stocktakes>>()
 const store = useCommerceStore()
 const route = useRoute()
+const { inventory } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
 const router = useRouter()
 const search = ref('')
 const { loading } = useInitialLoad()
@@ -62,7 +64,7 @@ const retail = useRetailStore()
 const locationOptions = computed(() => {
   const list = retail.locationList.map(({ id, name }) => ({ id, name }))
   const ids = new Set(list.map(l => l.id))
-  for (const item of store.inventory) {
+  for (const item of inventory.value) {
     for (const id of [item.locationId, ...Object.keys(item.stockByLocation)]) {
       if (!ids.has(id)) {
         ids.add(id)
@@ -89,10 +91,10 @@ watch(view, () => { search.value = ''; clearAllFilters() })
 
 // KPI breakdown — computed from live inventory slice
 const kpis = computed(() => [
-  { label: 'Units on hand', value: store.inventory.reduce((sum, i) => sum + i.inventory, 0).toLocaleString(), icon: 'library', color: 'primary' },
-  { label: 'In Stock', value: store.inventory.filter(i => i.status === 'In Stock').length, icon: 'circle-check', color: 'success' },
-  { label: 'Low Stock', value: store.inventory.filter(i => i.status === 'Low Stock').length, icon: 'alert-triangle', color: 'warning' },
-  { label: 'Out of Stock', value: store.inventory.filter(i => i.status === 'Out of Stock').length, icon: 'circle-x', color: 'error' },
+  { label: 'Units on hand', value: inventory.value.reduce((sum, i) => sum + i.inventory, 0).toLocaleString(), icon: 'library', color: 'primary' },
+  { label: 'In Stock', value: inventory.value.filter(i => i.status === 'In Stock').length, icon: 'circle-check', color: 'success' },
+  { label: 'Low Stock', value: inventory.value.filter(i => i.status === 'Low Stock').length, icon: 'alert-triangle', color: 'warning' },
+  { label: 'Out of Stock', value: inventory.value.filter(i => i.status === 'Out of Stock').length, icon: 'circle-x', color: 'error' },
 ])
 
 // Multi-select filters
@@ -145,7 +147,7 @@ function clearAllFilters() {
 
 const filteredInventory = computed(() => {
   const term = search.value.trim().toLowerCase()
-  let items = store.inventory.filter(row => !term || (row.name + ' ' + row.sku).toLowerCase().includes(term))
+  let items = inventory.value.filter(row => !term || (row.name + ' ' + row.sku).toLowerCase().includes(term))
   if (filters.value.location.length) items = items.filter(p => filters.value.location.includes(locationName(p.locationId)))
   if (statusFilter.value.length) items = items.filter(p => statusFilter.value.includes(p.status))
   return items
@@ -281,7 +283,7 @@ function exportInventory() {
   <div class="d-flex flex-column gap-4">
     <MpPageHeader v-if="!inCount"
       title="Inventory"
-      :subtitle="`${stockQuantity(store.inventory.length, 'SKU')} across ${stockQuantity(locationOptions.length, 'location')}`"
+      :subtitle="`${stockQuantity(inventory.length, 'SKU')} across ${stockQuantity(locationOptions.length, 'location')}`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportInventory">Export</v-btn>

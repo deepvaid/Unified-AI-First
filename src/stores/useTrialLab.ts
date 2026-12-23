@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { PLAN_CATALOG, usePlgStore, type BillingCycle, type PlanTier, type PlgCloud } from './usePlg'
 import { useAccountsStore } from './useAccounts'
+import { useCommerceStore } from './useCommerce'
+import { useContactsStore } from './useContacts'
 import { useDemoStores } from './useDemoStores'
 import { useSalesChannelsStore } from './useSalesChannels'
 import {
@@ -844,8 +846,14 @@ export const useTrialLabStore = defineStore('trialLab', () => {
 
   /** Removes everything a trial account left behind in the real stores. */
   function cleanupAccount(accountId: string) {
-    // Its stores first: the next trial is given the same account number, and would find them in it.
-    for (const channel of [...useSalesChannelsStore().channelsForAccount(accountId)]) useDemoStores().remove(channel.id)
+    // Its stores first, then what it made outside them. Its number is not given out again, so nothing else can turn up in the next trial.
+    const salesChannels = useSalesChannelsStore()
+    for (const channel of [...salesChannels.channelsForAccount(accountId)]) {
+      if (channel.type === 'marketplace') salesChannels.disconnectMarketplace(channel.id)
+      else useDemoStores().remove(channel.id)
+    }
+    useCommerceStore().forgetAccount(accountId)
+    useContactsStore().forgetAccount(accountId)
     useAccountsStore().removeAccount(accountId)
     usePlgStore().resetAccount(accountId)
     if (typeof window !== 'undefined') {

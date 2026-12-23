@@ -15,7 +15,8 @@ import { useEnterWorkspace } from './useEnterWorkspace'
 const { store, variant, family, workspace, arrive, advanceFrom } = useTrialRun()
 const { enterWorkspace } = useEnterWorkspace()
 
-const STEPS = ['Creating your workspace', 'Applying trial limits', 'Loading sample data']
+// The real journey's account opens with an empty store; the lab's goes on to a sample task.
+const STEPS = ['Creating your workspace', 'Applying trial limits', family.value === 'signup' ? 'Creating your store' : 'Loading sample data']
 const STEP_MS = 800
 
 const status = computed(() => workspace.value?.provisioning.status ?? 'idle')

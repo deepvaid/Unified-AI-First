@@ -378,7 +378,7 @@ function exportOrders() {
       :title="posMode ? 'Transactions' : 'Sales Orders'"
       :subtitle="posMode
         ? `${baseOrders.length} in-store sales · ${retail.isAllLocations ? 'all locations' : retail.activeLocation.name}`
-        : `${accountOrders.length.toLocaleString('en-US')} orders on record · Gross sales $${Math.round(accountOrders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
+        : `${accountOrders.length.toLocaleString('en-US')} ${accountOrders.length === 1 ? 'order' : 'orders'} on record · Gross sales $${Math.round(accountOrders.reduce((a,o) => a + parseFloat(o.total), 0)).toLocaleString('en-US')}`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportOrders">Export</v-btn>

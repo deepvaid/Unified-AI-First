@@ -16,9 +16,14 @@ const problem = computed(() => (tried.value ? validatePassword(password.value) :
 
 onMounted(() => arrive('password'))
 
+// Set before: in the tab the email's link opened, while this one waited, or ahead of a refresh or Back.
+const alreadySet = computed(() => !mine.value && !!run.value?.account.passwordSetAt)
+const mine = ref(false)
+
 function submit() {
   tried.value = true
   if (validatePassword(password.value)) return
+  mine.value = true
   store.setPassword(variant.value)
   tried.value = false
   password.value = ''
@@ -30,7 +35,12 @@ function submit() {
   <div class="tl-stage">
     <MpWizardSteps :steps="stepLabelsFor(config, family)" :current="stepIndexFor(config, 'password', family)" class="tl-stage__steps" />
 
-    <v-card v-if="run" flat border rounded="lg" class="tl-stage__card">
+    <v-card v-if="run && alreadySet" flat border rounded="lg" class="tl-stage__card">
+      <h1 class="tl-stage__title">Your password is set</h1>
+      <p class="tl-stage__lede">You have a password for {{ run.account.email }}. Go on to your account.</p>
+      <v-btn color="primary" variant="flat" size="large" block class="text-none mt-6" @click="advanceFrom('password', true)">Open my account</v-btn>
+    </v-card>
+    <v-card v-else-if="run" flat border rounded="lg" class="tl-stage__card">
       <h1 class="tl-stage__title">Set your password</h1>
       <p class="tl-stage__lede">Your email is verified. Choose a password for {{ run.account.email }}, and your account opens.</p>
       <form novalidate @submit.prevent="submit">

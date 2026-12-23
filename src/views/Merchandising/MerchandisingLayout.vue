@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import { useCommerceStore } from '@/stores/useCommerce'
 import { catalogFor } from '@/storefront/catalog'
-import { canApplyTheme } from '@/storefront/demoStores'
+import { sellsOnlyItsOwn } from '@/utils/ownCatalogue'
 import { canSearch } from '@/storefront/storeSearch'
 import MpBanner from '@/components/MpBanner.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
@@ -13,7 +13,7 @@ import { useMerchandisingStore } from '@/stores/useMerchandising'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 import { pageKey } from '@/router/pageKey'
-import { includes, PAGE_FEATURES } from '@/plg/merchandising'
+import { DEFAULTS_PAGES, includes, PAGE_FEATURES } from '@/plg/merchandising'
 import MerchLocked from '@/components/merchandising/MerchLocked.vue'
 import MerchSessionBanner from '@/components/merchandising/MerchSessionBanner.vue'
 import MerchandisingSidebar from './MerchandisingSidebar.vue'
@@ -44,6 +44,8 @@ const locked = computed(() => {
   return feature && !includes(merchandising.planFor(channelId.value), feature) ? feature : null
 })
 
+const defaultsPage = computed(() => DEFAULTS_PAGES[String(route.name)])
+
 function backToSelector() {
   router.push({ name: 'MerchandisingHome', params: { accountId: accountId.value } })
 }
@@ -56,7 +58,7 @@ function reviewSync() {
 // is the store's own published products, the ones its search will find.
 const toast = useToast()
 const commerce = useCommerceStore()
-const productCount = computed(() => catalogFor(commerce.products, channelId.value, canApplyTheme(channel.value)).length)
+const productCount = computed(() => catalogFor(commerce.products, channelId.value, sellsOnlyItsOwn(channel.value)).length)
 const content = ref<HTMLElement | null>(null)
 const synced = ref<number | null>(null)
 let syncTimer = 0
@@ -141,7 +143,7 @@ onBeforeUnmount(() => window.clearInterval(syncTimer))
         </v-card>
       </div>
 
-      <MerchLocked v-else-if="locked" :feature="locked" :kept="merchandising.keptOf(locked, channelId)" :heading-level="1" class="h-100" />
+      <MerchLocked v-else-if="locked" :feature="locked" :title="defaultsPage ? 'Default merchandising' : undefined" :kept="merchandising.keptOf(defaultsPage ?? [locked], channelId)" :heading-level="1" class="h-100" />
 
       <!-- A page's own state (a selection, an open editor) never carries to another store or rule. -->
       <router-view v-else :key="pageKey" />

@@ -8,6 +8,7 @@ import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { IMPORT_FIELDS, SKIP_COLUMN, guessMapping, mappingProblem, planImport } from '@/commerce/productImport'
 import type { ColumnMapping } from '@/commerce/productImport'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
 import { useWizardSteps } from '@/composables/useWizardSteps'
@@ -26,6 +27,7 @@ const accountId = computed(() => {
   const value = route.params.accountId
   return (Array.isArray(value) ? value[0] : value) ?? '2000290'
 })
+const { products } = useAccountRecords(accountId)
 const productsRoute = computed(() => ({ name: 'Products', params: { accountId: accountId.value } }))
 
 const steps = ['Upload', 'Mapping', 'Import']
@@ -90,7 +92,7 @@ function readColumns() {
 }
 
 // ── Step 3 — Review ─────────────────────────────────────────────────────
-const plan = computed(() => planImport(rows.value.slice(1), mapping.value, commerce.products.map((p) => p.sku)))
+const plan = computed(() => planImport(rows.value.slice(1), mapping.value, products.value.map((p) => p.sku)))
 /** "SKU is already in your catalog: 2 rows" */
 const skippedWhy = computed(() => {
   const counts = new Map<string, number>()

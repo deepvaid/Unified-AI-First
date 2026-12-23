@@ -1,6 +1,8 @@
 export type Balances = Record<string, number>
 export interface InventoryItem {
   id: string
+  /** The product it is stock of. Absent on a row only the register sells. */
+  productId?: number
   name: string
   sku: string
   barcode: string

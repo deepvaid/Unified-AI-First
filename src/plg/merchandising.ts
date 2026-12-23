@@ -208,6 +208,12 @@ export const PAGE_FEATURES: Partial<Record<string, MerchFeature>> = {
   MerchandisingChannelColorMapping: 'colour_mapping',
 }
 
+/** Default merchandising is one page for three things: its name in the menu, and all it would keep. */
+export const DEFAULTS_PAGES: Partial<Record<string, MerchFeature[]>> = {
+  MerchandisingChannelSearchDefaults: ['search_pins', 'search_rules', 'search_promos'],
+  MerchandisingChannelDefaults: ['collection_pins', 'collection_rules', 'collection_promos'],
+}
+
 /** The feature a report on the Overview page is, by its tab. */
 export const REPORT_FEATURES = {
   snapshot: 'report_overview',

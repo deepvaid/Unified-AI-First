@@ -14,6 +14,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MerchLimitNote from '@/components/merchandising/MerchLimitNote.vue'
 import { useToast } from '@/composables/useToast'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { useMerchandisingStore, type PageRedirect } from '@/stores/useMerchandising'
 
 const store = useMerchandisingStore()
@@ -90,6 +91,8 @@ function createRedirect() {
   if (!store.createRedirect({ queries: [...draftQueries.value], leadsTo: redirectAddress(draftUrl.value)! })) return
   toast.info('Page redirect created')
   resetDraft()
+  // The last one allowed turns the button off under the keyboard.
+  void keepFocusOnPage()
 }
 
 // Delete confirms like Rules, Pinning and Synonyms. The target is kept after confirming so the dialog

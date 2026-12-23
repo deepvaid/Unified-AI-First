@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { keepFocusOnPage } from '@/utils/returnFocus'
 import { computed, ref } from 'vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpFilterTabs from '@/components/MpFilterTabs.vue'
@@ -83,6 +84,8 @@ function addProduct(id: string | null) {
   if (!id) return
   store.addBlacklistedProduct(id)
   productToAdd.value = null
+  // The last one allowed turns the field off under the keyboard.
+  void keepFocusOnPage()
 }
 </script>
 
@@ -236,6 +239,7 @@ function addProduct(id: string | null) {
               <div class="d-flex justify-end">
                 <v-switch
                   :model-value="item.active"
+                  :disabled="!item.active && !store.roomFor('blocked_products')"
                   color="error"
                   density="compact"
                   hide-details

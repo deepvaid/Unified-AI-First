@@ -61,6 +61,7 @@ function openEdit(card: PromoCard) {
   drawer.value = true
 }
 
+const canAddItem = computed(() => store.promoRoom(scope.value, form.value.cards.length + 1, editingId.value ?? undefined))
 function addItem() {
   const last = form.value.cards[form.value.cards.length - 1]
   form.value.cards.push(newItem((last?.position ?? 0) + 1))
@@ -78,7 +79,10 @@ function save() {
     cards: form.value.cards.map((c) => ({ ...c, label: c.label.trim(), imageUrl: c.imageUrl.trim(), linkUrl: c.linkUrl.trim() })),
   }
   if (editingId.value) {
-    store.savePromoCard(editingId.value, payload)
+    if (!store.savePromoCard(editingId.value, payload)) {
+      toast.error(limitSentence(limit.value))
+      return
+    }
     toast.info('Promo card saved')
   } else {
     if (!store.createPromoCard({ scope: scope.value, ...payload })) {
@@ -274,7 +278,8 @@ defineExpose({ create: openCreate })
         </MpFormGrid>
       </v-card>
       <div>
-        <v-btn variant="tonal" class="text-none" prepend-icon="plus" @click="addItem">Add promo card</v-btn>
+        <v-btn variant="tonal" class="text-none" prepend-icon="plus" :disabled="!canAddItem" @click="addItem">Add promo card</v-btn>
+        <p v-if="!canAddItem" class="text-caption text-medium-emphasis mt-2">{{ limitSentence(limit) }}</p>
       </div>
 
       <template #footerStart>

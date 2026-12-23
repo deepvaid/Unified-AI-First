@@ -11,7 +11,7 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import MerchLocked from '@/components/merchandising/MerchLocked.vue'
 import MerchPackageCard from '@/components/merchandising/MerchPackageCard.vue'
 import { useMerchPackage } from '@/composables/useMerchPackage'
-import { REPORT_FEATURES } from '@/plg/merchandising'
+import { ENGINE_FEATURES, REPORT_FEATURES } from '@/plg/merchandising'
 import MerchandisingAnalytics, { type ReportKind } from './MerchandisingAnalytics.vue'
 import { channelDomain, merchandisingHealth, merchandisingStatus, MERCHANDISING_STATUS_LABELS, providerLabel } from '@/utils/merchandisingChannels'
 
@@ -23,8 +23,9 @@ const links = useMerchLinks()
 const { accountId, channelId } = links
 const channel = computed(() => salesChannels.getChannel(accountId.value, channelId.value))
 
+const { has, metered } = useMerchPackage()
 const kpis = computed(() => [
-  { label: 'Active engines', value: merchandising.engineList.filter((item) => item.status === 'active').length, icon: 'sparkles', color: 'primary' },
+  { label: 'Active engines', value: merchandising.engineList.filter((item) => item.status === 'active' && has(ENGINE_FEATURES[item.type])).length, icon: 'sparkles', color: 'primary' },
   { label: 'Smart collections', value: merchandising.collectionList.filter((item) => item.status === 'active').length, icon: 'layers', color: 'commerce' },
   { label: 'Active synonyms', value: merchandising.synonymList.filter((item) => item.status === 'active').length, icon: 'repeat', color: 'warning' },
   { label: 'Page redirects', value: merchandising.redirectList.length, icon: 'corner-up-right', color: 'analytics' },
@@ -44,12 +45,11 @@ const activeTab = computed<string>({
 })
 const reportKind = computed<ReportKind>(() => (activeTab.value === 'general' ? 'snapshot' : (activeTab.value as ReportKind)))
 
-const { has, metered } = useMerchPackage()
 /** What shoppers have of it now. A store someone signed up for starts with neither products nor engines. */
 const live = computed(() => {
   if (!channel.value?.webStore?.demo) return 'Channel-scoped workspace'
   if (!metered.value) return 'Search and recommendations are live on this store'
-  if (!merchandising.ownShop) return 'Search starts with your first product'
+  if (!merchandising.merchProductList.length) return 'Search starts with your first published product'
   return merchandising.productEngineFor(channelId.value) ? 'Search and recommendations are live on this store' : 'Search is live on this store'
 })
 /** The report the open tab is, when the store's package leaves it out. */
@@ -67,7 +67,7 @@ function go(name: string) {
       :subtitle="`${providerLabel(channel)} · ${channelDomain(channel)}`"
     >
       <template #actions>
-        <v-btn color="primary" variant="flat" class="text-none" prepend-icon="search" @click="go('MerchandisingChannelSearchPreview')">
+        <v-btn v-if="has('search_preview')" color="primary" variant="flat" class="text-none" prepend-icon="search" @click="go('MerchandisingChannelSearchPreview')">
           Preview search
         </v-btn>
       </template>

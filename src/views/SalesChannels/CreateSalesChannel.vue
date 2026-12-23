@@ -16,6 +16,7 @@ import {
   useSalesChannelsStore,
   type SalesChannelType,
 } from '@/stores/useSalesChannels'
+import { usePlgStore } from '@/stores/usePlg'
 import { useDemoStores } from '@/stores/useDemoStores'
 import { useRetailStore } from '@/stores/useRetail'
 import { localDateKey } from '@/maropay/model'
@@ -70,7 +71,12 @@ const locationOptions = computed(() =>
   })),
 )
 
-const canContinueFromType = computed(() => !!selectedType.value)
+/** The plan's web stores are all used. Only an account someone signed up for is held to its plan. */
+const plg = usePlgStore()
+const storeLimit = computed(() => plg.entitlements.storeLimit)
+const storesFull = computed(() => plg.signedUp(accountId.value) && storeLimit.value !== -1 && salesChannels.webStoreChannels(accountId.value).length >= storeLimit.value)
+const overStoreLimit = computed(() => selectedType.value === 'web_store' && storesFull.value)
+const canContinueFromType = computed(() => !!selectedType.value && !overStoreLimit.value)
 /** Only a web store has a domain: one typed before another type was chosen is not used. */
 const domainError = computed(() => (selectedType.value === 'web_store' ? domainProblem(domain.value) : null))
 /** The channel is made: its own name is no longer one to avoid. */
@@ -89,6 +95,7 @@ const { step, maxStep, goTo, next: nextStep, prev: prevStep } = useWizardSteps((
 const isThemeStep = computed(() => hasThemeStep.value && step.value === 3)
 
 const stepHint = computed(() => {
+  if (step.value === 1 && overStoreLimit.value) return 'Choose another type, or a plan with more stores'
   if (step.value === 1 && !canContinueFromType.value) return 'Choose a channel type to continue'
   if (step.value === 2 && isMarketplace.value && !selectedMarketplace.value) return 'Choose a marketplace to continue'
   if (step.value === 2 && !name.value.trim()) return 'Name the channel to continue'
@@ -299,6 +306,12 @@ const reviewRows = computed(() => {
           </MpOptionCard>
         </v-col>
       </v-row>
+      <MpAlert v-if="overStoreLimit" tone="warning" class="mt-4">
+        {{ plg.isTrial ? 'Your free trial' : 'Your plan' }} includes {{ storeLimit }} web {{ storeLimit === 1 ? 'store' : 'stores' }}, and you have {{ storeLimit === 1 ? 'it' : 'them' }}. Choose a plan with more stores to add another.
+        <template #actions>
+          <v-btn variant="text" size="small" class="text-none" :to="{ name: 'Plans', params: { accountId } }">See plans</v-btn>
+        </template>
+      </MpAlert>
     </MpWizardStepCard>
 
     <MpWizardStepCard

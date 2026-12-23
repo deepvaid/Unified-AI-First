@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useDisplay } from 'vuetify'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
@@ -35,6 +36,7 @@ const props = defineProps<{
 }>()
 const store = useCommerceStore()
 const route = useRoute()
+const { inventory } = useAccountRecords(() => String(route.params.accountId ?? '2000290'))
 const { xs } = useDisplay()
 const router = useRouter()
 const toast = useToast()
@@ -117,7 +119,7 @@ const listing = ref(false)
 const typing = ref(false)
 const quantity = ref('')
 const quantityError = ref('')
-const countable = computed(() => store.inventory.filter(row => !row.fromParts))
+const countable = computed(() => inventory.value.filter(row => !row.fromParts))
 const eligible = computed(() => scope.value === 'Selected SKUs' ? countable.value : countable.value.filter(row => row.locationId === location.value || location.value in row.stockByLocation))
 const categories = computed(() => [...new Set(eligible.value.map(row => row.category))].sort())
 const scoped = computed(() => eligible.value.filter(row => scope.value === 'Full location'

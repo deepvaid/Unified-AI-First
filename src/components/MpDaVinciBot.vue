@@ -548,7 +548,7 @@ function onSetupOnboardingAction(action: string) {
     )
     copilot.setWidthMode('panel')
     copilot.open()
-    void router.push({ name: routeName, params: { accountId }, query: { source: 'davinci' } })
+    void router.push(setupOnboarding.destinationOf(action, routeName, accountId))
     return
   }
   const response = setupOnboarding.handleAction(action)

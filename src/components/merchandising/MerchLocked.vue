@@ -13,17 +13,20 @@ const props = withDefaults(defineProps<{
   feature: MerchFeature
   /** What the store already has of it and is not running now ("3 synonyms"). */
   kept?: string
+  /** The page's own name, when it is about more than the one feature. */
+  title?: string
   /** 1 when it stands in for a whole page. */
   headingLevel?: number
 }>(), { headingLevel: 2 })
 
 const router = useRouter()
+const heading = computed(() => props.title ?? MERCH_FEATURES[props.feature].label)
 const { lockText, plansLink } = useMerchPackage()
 const salesOpen = ref(false)
 // In place of a page it names the document, as the page's header would have.
-const nameDocument = () => { if (props.headingLevel === 1) setPageTitle(MERCH_FEATURES[props.feature].label) }
+const nameDocument = () => { if (props.headingLevel === 1) setPageTitle(heading.value) }
 onMounted(nameDocument)
-watch(() => props.feature, nameDocument, { flush: 'post' })
+watch(heading, nameDocument, { flush: 'post' })
 const description = computed(() => [
   lockText(props.feature),
   ...(props.kept ? [`Kept for when you upgrade: ${props.kept}.`] : []),
@@ -34,7 +37,7 @@ const description = computed(() => [
   <v-card flat border rounded="lg" class="merch-locked">
     <MpEmptyState
       icon="crown"
-      :title="MERCH_FEATURES[feature].label"
+      :title="heading"
       :description="description"
       :heading-level="headingLevel"
       action-label="See packages"

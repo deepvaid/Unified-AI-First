@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAccountRecords } from '@/composables/useAccountRecords'
 import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { useInitialLoad } from '@/composables/useInitialLoad'
 import { useCommerceStore, FULFILLMENT_QUEUE_STATUSES, type FulfillmentQueueItem, type FulfillmentQueueStatus } from '@/stores/useCommerce'
@@ -25,6 +26,7 @@ const store = useCommerceStore()
 const route = useRoute()
 const router = useRouter()
 const accountId = computed(() => route.params.accountId as string)
+const { fulfillments } = useAccountRecords(accountId)
 const search = ref('')
 const selected = ref<number[]>([])
 const { loading } = useInitialLoad()
@@ -55,7 +57,7 @@ const filters = ref({
   status: null as FulfillmentQueueStatus | null,
 })
 
-const locationOptions = computed(() => [...new Set(store.fulfillments.map(f => f.location))])
+const locationOptions = computed(() => [...new Set(fulfillments.value.map(f => f.location))])
 
 // Location is the promoted filter: a multi-select pill in the toolbar. Its
 // options come from live data, so the config is a computed, not a literal —
@@ -103,13 +105,13 @@ const stageColor: Record<string, string> = {
   'Shipped': 'success',
   // Delivered is done: it takes the neutral chip.
 }
-const stageCount = (s: string) => store.fulfillments.filter(f => f.status === s).length
+const stageCount = (s: string) => fulfillments.value.filter(f => f.status === s).length
 function toggleStage(s: FulfillmentQueueStatus) {
   filters.value.status = filters.value.status === s ? null : s
 }
 
 const filteredFulfillments = computed(() => {
-  let rows = store.fulfillments
+  let rows = fulfillments.value
   if (filters.value.status) rows = rows.filter(f => f.status === filters.value.status)
   if (locationFilter.value.length) rows = rows.filter(f => locationFilter.value.includes(f.location))
   return rows
@@ -138,7 +140,7 @@ function deliverItem(item: FulfillmentQueueItem) {
 /** Still to be sent: its order is not cancelled or refunded, and it has not left yet. */
 const shipState = (item: FulfillmentQueueItem) => fulfillState({ status: item.orderStatus, paymentStatus: item.paymentStatus, fulfillmentStatus: item.status })
 const canShip = (item: FulfillmentQueueItem) => shipState(item).allowed
-const awaiting = computed(() => store.fulfillments.filter(canShip).length)
+const awaiting = computed(() => fulfillments.value.filter(canShip).length)
 
 // Ship dialog (row + bulk) with optional tracking number
 const shipDialog = ref(false)
@@ -149,7 +151,7 @@ const shipNeedsTracking = computed(() => shipIds.value.some((id) => !store.fulfi
 /** The selected fulfillments that stay as they are, each with why. */
 const shipSkipped = ref('')
 function askShip(ids: number[]) {
-  const { allowed, skipped } = splitByState(store.fulfillments.filter((f) => ids.includes(f.id)), shipState, (f) => fulfillmentNumber(f.id))
+  const { allowed, skipped } = splitByState(fulfillments.value.filter((f) => ids.includes(f.id)), shipState, (f) => fulfillmentNumber(f.id))
   shipSkipped.value = skippedText(skipped)
   if (!allowed.length) {
     toast.warning(`Nothing to ship. ${shipSkipped.value}`)

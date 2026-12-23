@@ -13,6 +13,7 @@ import { defineStore } from 'pinia'
 import type { RouteLocationRaw } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
+import { includes } from '@/plg/merchandising'
 import { usePlgStore, type PlgCloud } from '@/stores/usePlg'
 
 /** What the merchant wants to get working first (chosen in Da Vinci guided setup). */
@@ -411,16 +412,28 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     return new Set(goalClouds.filter((cloud) => subscribedClouds.value.has(cloud)))
   })
 
+  /** The store search is tried on: the account's first one connected to Merchandise Cloud. */
+  const searchStore = computed(() => useSalesChannelsStore().webStoreChannels(accounts.activeId).find((channel) => channel.webStore?.merchandiseConnected))
+  /**
+   * Trying search opens Merchandising's Search preview, so the step is there for an account that can open it:
+   * one with Commerce (Retail alone shares the other store steps), on a package that has the preview.
+   */
+  function isOffered(task: OnboardingTask): boolean {
+    if (task.id !== 'store-search' || completed.value[task.id]) return true
+    if (!accounts.activeAccount?.subscriptions.includes('commerce')) return false
+    return !searchStore.value || includes(plg.merchPlanFor(accounts.activeId, searchStore.value.id), 'search_preview')
+  }
+
   /** The personalized plan, in guided order (marketing quick wins → store → support). */
   const planTasks = computed<OnboardingTask[]>(() => {
-    const tasks = ALL_ONBOARDING_TASKS.filter((t) => planClouds.value.has(t.cloud))
+    const tasks = ALL_ONBOARDING_TASKS.filter((t) => planClouds.value.has(t.cloud) && isOffered(t))
     return [...tasks].sort((a, b) => CLOUD_ORDER.indexOf(a.cloud) - CLOUD_ORDER.indexOf(b.cloud))
   })
 
   /** Phases with only the tasks in the current plan — feeds the Get Started page. */
   const visiblePhases = computed<OnboardingPhase[]>(() =>
     ONBOARDING_PHASES
-      .map((p) => ({ ...p, tasks: p.tasks.filter((t) => planClouds.value.has(t.cloud)) }))
+      .map((p) => ({ ...p, tasks: p.tasks.filter((t) => planClouds.value.has(t.cloud) && isOffered(t)) }))
       .filter((p) => p.tasks.length > 0)
   )
 
@@ -462,10 +475,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
   /** Where a task's button goes. Search is tried on the account's own store. */
   function taskTo(task: OnboardingTask): RouteLocationRaw {
     const accountId = accounts.activeId
-    if (task.id === 'store-search') {
-      const store = useSalesChannelsStore().webStoreChannels(accountId).find((channel) => channel.webStore?.merchandiseConnected)
-      if (store) return { name: 'MerchandisingChannelSearchPreview', params: { accountId, channelId: store.id } }
-    }
+    if (task.id === 'store-search' && searchStore.value) return { name: 'MerchandisingChannelSearchPreview', params: { accountId, channelId: searchStore.value.id } }
     return { name: task.routeName, params: { accountId } }
   }
 

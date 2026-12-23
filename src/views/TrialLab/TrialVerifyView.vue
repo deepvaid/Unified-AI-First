@@ -38,6 +38,13 @@ watch(isVerified, (verified) => {
   }
 }, { immediate: true })
 
+/** Sends the email again, to another address when one is given, and says so: only the link behind the button changes. */
+function resend(email?: string) {
+  if (email) store.changeEmail(variant.value, email)
+  else store.resend(variant.value)
+  toast.success(`A new email is on its way to ${run.value?.account.email}`)
+}
+
 function explore() {
   store.enterPreview(variant.value)
   void advanceFrom('verify')
@@ -55,8 +62,8 @@ function explore() {
         :email="run.account.email ?? ''"
         :link="run.challenge ? `${base}/verify-link/${run.challenge.token}` : null"
         :expired="store.challengeState(variant) === 'expired'"
-        @resend="store.resend(variant)"
-        @change-email="store.changeEmail(variant, $event)"
+        @resend="resend()"
+        @change-email="resend($event)"
       />
       <template v-else>
       <p class="tl-stage__lede">

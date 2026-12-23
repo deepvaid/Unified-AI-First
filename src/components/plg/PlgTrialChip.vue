@@ -27,10 +27,13 @@ const statusColor = computed(() => (plg.isExpired ? 'error' : plg.isExpiring ? '
 const statusLabel = computed(() => {
   if (plg.isExpired) return 'Expired'
   if (plg.isExpiring) return 'Expiring soon'
-  return `${plg.daysLeft} days left`
+  return `${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`
 })
 
 const pillLabel = computed(() => (plg.isExpired ? 'Trial ended' : `Trial · ${plg.daysLeft}d`))
+
+/** The pill in words: always the days, which "Expiring soon" leaves out. */
+const pillName = computed(() => (plg.isExpired ? 'Trial ended' : `Trial: ${plg.daysLeft} ${plg.daysLeft === 1 ? 'day' : 'days'} left`))
 
 const headerTitle = computed(() =>
   plg.isExpired ? 'Your trial has ended — your data is safe.' : 'Free trial',
@@ -74,7 +77,7 @@ function openTalkToSales() {
           type="button"
           class="plg-trial-pill"
           :class="[`plg-trial-pill--${statusColor}`]"
-          :aria-label="`Trial status: ${statusLabel}`"
+          :aria-label="pillName"
           aria-haspopup="menu"
           :aria-expanded="menuOpen"
         >
