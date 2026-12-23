@@ -7,14 +7,18 @@ import { WIDGET_SIZES, type WidgetSize } from './widgetSizePresets'
 
 const props = withDefaults(defineProps<{
   currentSize?: WidgetSize | null
+  /** Which ways the widget can still be moved. Leave it out where widgets cannot be. */
+  movable?: { earlier: boolean; later: boolean }
 }>(), {
   currentSize: null,
+  movable: undefined,
 })
 
 const emit = defineEmits<{
   expand: []
   edit: []
   viewReport: []
+  move: [by: -1 | 1]
   resize: [size: WidgetSize]
   remove: []
 }>()
@@ -31,6 +35,11 @@ function onResize(size: string | null) {
   <MpMenuItem icon="pencil" title="Edit" @click="emit('edit')" />
   <MpMenuItem icon="arrow-up-right" title="View report" @click="emit('viewReport')" />
   <v-divider class="my-1" />
+  <template v-if="movable">
+    <MpMenuItem icon="arrow-up" title="Move earlier" :disabled="!movable.earlier" @click="emit('move', -1)" />
+    <MpMenuItem icon="arrow-down" title="Move later" :disabled="!movable.later" @click="emit('move', 1)" />
+    <v-divider class="my-1" />
+  </template>
   <!-- currentSize is null when the widget was dragged to a custom size — no preset
        highlighted. The row is role="none": it is not a menuitem, and the segmented
        control carries its own group label. -->
