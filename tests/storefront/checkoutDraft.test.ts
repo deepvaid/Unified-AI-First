@@ -2,7 +2,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkoutDraftSlot, isCheckoutDraft } from '../../src/storefront/checkoutDraft.ts'
+import { checkoutDraftSlot, isCheckoutDraft, offeredDraft } from '../../src/storefront/checkoutDraft.ts'
 import type { CheckoutDraft } from '../../src/storefront/checkoutDraft.ts'
 
 const nora: CheckoutDraft = {
@@ -31,6 +31,16 @@ test('what the shopper typed comes back, on that store only, until the order is 
   assert.equal(checkoutDraftSlot('lumos-demo', tab).load(), null)
   slot.clear()
   assert.equal(slot.load(), null)
+})
+
+test('a country or delivery method the store no longer offers goes back to the checkout’s own', () => {
+  const now = { countries: ['United States', 'Canada'], country: 'United States', methods: ['standard', 'pickup'] as const }
+  const collected = { ...nora, delivery: 'pickup' as const }
+  assert.deepEqual(offeredDraft(collected, now), collected)
+  // Another theme was applied since: it has no Click & collect, so the order needs its address again.
+  assert.equal(offeredDraft(collected, { ...now, methods: ['standard'] }).delivery, 'standard')
+  const moved = offeredDraft({ ...nora, address: { ...nora.address, country: 'Australia' } }, now)
+  assert.deepEqual(moved.address, nora.address)
 })
 
 test('a draft edited by hand, or from another shape, is not read', () => {

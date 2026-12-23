@@ -2,10 +2,12 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCommerceStore } from '@/stores/useCommerce'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useSubscriptionsStore } from '@/stores/useSubscriptions'
 import { useProductStores } from '@/composables/useProductStores'
 import { useToast } from '@/composables/useToast'
 import { localDateKey } from '@/maropay/model'
+import { addressProblems, countryName, regionRequired } from '@/storefront/addressRules'
 import { formatStorePrice } from '@/storefront/price'
 import { MAX_QTY } from '@/storefront/cart'
 import { lineVariantText } from '@/storefront/shopperOrders'
@@ -37,6 +39,7 @@ const route = useRoute()
 const router = useRouter()
 const commerce = useCommerceStore()
 const subscriptions = useSubscriptionsStore()
+const demoStores = useDemoStores()
 const toast = useToast()
 
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))
@@ -301,29 +304,29 @@ function saveQty(): void {
 // ── Change delivery address ──────────────────────────────────────────
 const addressDrawer = ref(false)
 const addressForm = ref<ContractAddress>({ line1: '', city: '', region: '', postalCode: '', country: '' })
+/** Where the store's checkout delivers, and where the subscription goes now when that is another. */
+const countries = computed(() => {
+  const c = contract.value
+  if (!c) return []
+  return [...new Set([...demoStores.countriesOf(c.channelId), countryName(c.customer.address?.country ?? '')])].filter(Boolean)
+})
 const addressTried = ref(false)
 const addressErrors = computed(() => {
   if (!addressTried.value) return {}
   const a = addressForm.value
-  const required = (value: string, message: string) => (value.trim() ? undefined : message)
-  return {
-    line1: required(a.line1, 'Enter the street address.'),
-    city: required(a.city, 'Enter the city.'),
-    postalCode: required(a.postalCode, 'Enter the postal code.'),
-    country: required(a.country, 'Enter the country.'),
-  }
+  return { ...addressProblems(a), ...(a.country.trim() ? {} : { country: 'Choose a country.' }) }
 })
 
 function openAddress(): void {
   const a = contract.value?.customer.address
-  addressForm.value = a ? { ...a } : { line1: '', city: '', region: '', postalCode: '', country: '' }
+  addressForm.value = a ? { ...a, country: countryName(a.country) } : { line1: '', city: '', region: '', postalCode: '', country: '' }
   addressTried.value = false
   addressDrawer.value = true
 }
 
 function saveAddress(): void {
   addressTried.value = true
-  if (!contract.value || Object.values(addressErrors.value).some(Boolean)) return
+  if (!contract.value || Object.keys(addressErrors.value).length) return
   // An unchanged address changes nothing: the drawer just closes.
   const changed = subscriptions.setAddress(contract.value.id, { ...addressForm.value }, 'merchant')
   addressDrawer.value = false
@@ -590,9 +593,9 @@ function confirmCancel(): void {
       <MpFormGrid :cols="2">
         <v-text-field v-model="addressForm.line1" label="Street address *" placeholder="418 Maple Avenue" class="mp-form-grid__full" :error-messages="addressErrors.line1" />
         <v-text-field v-model="addressForm.city" label="City *" placeholder="Minneapolis" :error-messages="addressErrors.city" />
-        <v-text-field v-model="addressForm.region" label="State or region" placeholder="MN" />
+        <v-text-field v-model="addressForm.region" :label="regionRequired(addressForm.country) ? 'State or region *' : 'State or region'" placeholder="MN" :error-messages="addressErrors.region" />
         <v-text-field v-model="addressForm.postalCode" label="Postal code *" placeholder="55401" :error-messages="addressErrors.postalCode" />
-        <v-text-field v-model="addressForm.country" label="Country *" placeholder="United States" :error-messages="addressErrors.country" />
+        <v-select v-model="addressForm.country" :items="countries" label="Country *" :error-messages="addressErrors.country" />
       </MpFormGrid>
       <template #footer>
         <v-btn variant="text" class="text-none" @click="addressDrawer = false">Cancel</v-btn>

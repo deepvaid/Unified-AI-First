@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContactsStore } from '@/stores/useContacts'
+import { useDemoStores } from '@/stores/useDemoStores'
 import { useProductExtrasStore } from '@/stores/useProductExtras'
 import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useTradeAccountsStore } from '@/stores/useTradeAccounts'
@@ -23,6 +24,7 @@ import MpFormGrid from '@/components/MpFormGrid.vue'
 import TradePaymentDrawer from '@/components/b2b/TradePaymentDrawer.vue'
 import TradeUserRemoval from '@/components/b2b/TradeUserRemoval.vue'
 import { subCompanyProblems, type TradeBuyer } from '@/b2b/accounts'
+import { regionRequired } from '@/storefront/addressRules'
 import { invoiceDate, isUnpaid, termsLabels, invoiceStatus, type Invoice, type PaymentTerms } from '@/b2b/invoices'
 import { formatMoney } from '@/maropay/money'
 import { localDateKey } from '@/maropay/model'
@@ -33,6 +35,7 @@ const trade = useTradeAccountsStore()
 const salesChannels = useSalesChannelsStore()
 const contacts = useContactsStore()
 const extras = useProductExtrasStore()
+const demoStores = useDemoStores()
 
 const param = (name: string): string => {
   const value = route.params[name]
@@ -80,6 +83,8 @@ const editor = ref<'Add user' | 'Add sub-company' | 'Edit credit and payment ter
 const form = ref({ name: '', email: '', taxId: '', adminId: '', limit: '', terms: 'none' as PaymentTerms })
 const blank = { line1: '', city: '', postalCode: '', region: '', country: '' }
 const address = ref({ ...blank })
+/** Where the store's checkout delivers, and the company's own country when that is another. */
+const countries = computed(() => (company.value ? [...new Set([...demoStores.countriesOf(company.value.channelId), company.value.address.country])].filter(Boolean) : []))
 const problem = ref('')
 /** Set once Add sub-company was tried: each field then says what it still needs. */
 const attempted = ref(false)
@@ -297,9 +302,9 @@ const history = computed(() => {
           <v-text-field v-model="form.name" label="Sub-company name *" :error-messages="missing.name" />
           <v-text-field v-model="address.line1" label="Street address *" :error-messages="missing.line1" />
           <v-text-field v-model="address.city" label="City *" :error-messages="missing.city" />
-          <v-text-field v-model="address.region" label="State or province" />
-          <v-text-field v-model="address.postalCode" label="Postal code" />
-          <v-text-field v-model="address.country" label="Country *" :error-messages="missing.country" />
+          <v-text-field v-model="address.region" :label="regionRequired(address.country) ? 'State or province *' : 'State or province'" :error-messages="missing.region" />
+          <v-text-field v-model="address.postalCode" label="Postal code *" :error-messages="missing.postalCode" />
+          <v-select v-model="address.country" :items="countries" label="Country *" :error-messages="missing.country" />
           <v-text-field v-model="form.taxId" label="Tax ID" />
           <p>The sub-company starts with the parent’s group and terms. Set a separate credit limit on its page.</p>
         </template>
