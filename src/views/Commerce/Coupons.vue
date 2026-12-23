@@ -186,14 +186,14 @@ function exportCsv() {
 
 // ── Table ────────────────────────────────────────────────────────
 const headers = [
-  { title: 'Name', key: 'title', sortable: true, minWidth: '200px' },
+  { title: 'Name', key: 'title', sortable: true, minWidth: '160px' },
   { title: 'Code / Automatic', key: 'code' },
   { title: 'Discount Method', key: 'method', hideBelow: 'lg' as const },
   { title: 'Discount Type', key: 'discount' },
   { title: 'Sales Channels', key: 'salesChannels', sortable: false, hideBelow: 'lg' as const },
   { title: 'Usage', key: 'usage', hideBelow: 'md' as const },
-  { title: 'Start Date', key: 'startDate', hideBelow: 'md' as const },
-  { title: 'End Date', key: 'endDate', hideBelow: 'md' as const },
+  { title: 'Start Date', key: 'startDate', nowrap: true, hideBelow: 'lg' as const },
+  { title: 'End Date', key: 'endDate', nowrap: true, hideBelow: 'md' as const },
   { title: 'Status', key: 'status' },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false },
 ]
@@ -296,7 +296,7 @@ onMounted(() => {
         </template>
         <template v-slot:item.title="{ item }">
           <div class="text-body-2 font-weight-medium">{{ item.title }}</div>
-          <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate promo-desc">{{ item.description }}</div>
+          <div v-if="item.description" class="text-caption text-medium-emphasis promo-desc">{{ item.description }}</div>
         </template>
 
         <template v-slot:item.code="{ item }">

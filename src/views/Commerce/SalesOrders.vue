@@ -99,14 +99,14 @@ const tabs = computed(() =>
 )
 
 const posHeaders = [
-  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120 },
+  { title: 'Sale', key: 'orderNumber', sortable: true, width: 120, nowrap: true },
   { title: 'Date', key: 'date', sortable: true, hideBelow: 'md' as const },
   { title: 'Customer', key: 'customer.name' },
-  { title: 'Location', key: 'pos.locationId', hideBelow: 'md' as const },
+  { title: 'Location', key: 'pos.locationId', hideBelow: 'lg' as const },
   { title: 'Staff', key: 'pos.staffId', hideBelow: 'lg' as const },
   { title: 'Items', key: 'itemCount', align: 'end' as const, width: 70, hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const, sortable: true },
-  { title: 'Tender', key: 'paymentMethod', hideBelow: 'md' as const },
+  { title: 'Tender', key: 'paymentMethod', hideBelow: 'lg' as const },
   { title: 'Status', key: 'status', value: orderStatusOf },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
   { title: 'Details', key: 'data-table-expand', headerProps: { class: 'mp-th-sr' }, width: 40 },
@@ -484,7 +484,7 @@ function exportOrders() {
 
         <!-- Customer — ink-strong name; email lives in the expanded row -->
         <template v-slot:item.customer.name="{ item }">
-          <span class="ord-customer text-no-wrap">{{ item.customer.name }}</span>
+          <span class="ord-customer" :class="{ 'text-no-wrap': !posMode }">{{ item.customer.name }}</span>
         </template>
 
         <!-- Items count — right-aligned tabular figure -->
@@ -501,7 +501,7 @@ function exportOrders() {
 
         <!-- Fulfillment — quiet dot + label (order status keeps the chip) -->
         <template v-slot:item.fulfillmentStatus="{ item }">
-          <span class="ord-dot-label text-no-wrap">
+          <span class="ord-dot-label">
             <span class="ord-dot" :style="{ background: fulfillmentDots[fulfillmentStatusOf(item)] ?? 'var(--text-disabled)' }" />
             {{ fulfillmentStatusOf(item) }}
           </span>

@@ -7,6 +7,7 @@ import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import { downloadCsv } from '@/utils/exportCsv'
 import { useProductImportsStore } from '@/stores/useProductImports'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import type { ProductImport } from '@/stores/useProductImports'
 
 /**
@@ -26,14 +27,15 @@ const listRoute = computed(() => ({ name: 'Products', params: { accountId: accou
 const imports = useProductImportsStore()
 
 const headers = [
-  { title: 'ID', key: 'id', sortable: true, width: 72 },
-  { title: 'File reference', key: 'fileReference', sortable: true, minWidth: '280px' },
+  { title: 'ID', key: 'id', sortable: true, width: 72, hideBelow: 'sm' as const },
+  { title: 'File reference', key: 'fileReference', sortable: true, minWidth: '240px' },
   { title: 'Status', key: 'status', sortable: true },
-  { title: 'Total jobs', key: 'totalJobs', align: 'end' as const },
-  { title: 'Completed jobs', key: 'completedJobs', align: 'end' as const },
-  { title: 'Created at', key: 'createdAt', sortable: true },
+  { title: 'Total jobs', key: 'totalJobs', align: 'end' as const, hideBelow: 'lg' as const },
+  { title: 'Completed jobs', key: 'completedJobs', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Created at', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
   { title: 'Error report', key: 'report', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 
 function downloadReport(log: ProductImport) {
   downloadCsv(`import-${log.id}-errors`, log.problems, [{ title: 'row', value: 'row' }, { title: 'problem', value: 'problem' }])
@@ -60,7 +62,7 @@ function newImport() {
 
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex flex-column overflow-hidden">
       <v-data-table
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="imports.runs"
         :items-per-page="10"
         hover
@@ -70,6 +72,8 @@ function newImport() {
       >
         <template #item.fileReference="{ item }">
           <span class="log-mono text-body-2">{{ item.fileReference }}</span>
+          <!-- What has no room for its own column is said here. -->
+          <div v-if="!isVisible('createdAt')" class="text-caption text-medium-emphasis">{{ item.createdAt }}</div>
         </template>
         <template #item.status="{ item }">
           <MpStatusChip :status="item.status" type="general" size="sm" />

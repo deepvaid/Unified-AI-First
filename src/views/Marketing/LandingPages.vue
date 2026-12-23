@@ -139,9 +139,9 @@ const headers = [
   { title: 'Name', key: 'name', sortable: true, minWidth: '200px' },
   { title: 'Editor Type', key: 'editorType', sortable: false, minWidth: '150px', hideBelow: 'md' as const },
   { title: 'Domain Status', key: 'status', sortable: false, minWidth: '130px', hideBelow: 'sm' as const },
-  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '170px', hideBelow: 'md' as const },
+  { title: 'Publish At', key: 'publishAt', sortable: true, minWidth: '170px', hideBelow: 'lg' as const },
   { title: 'Expire At', key: 'expireAt', sortable: true, minWidth: '170px', hideBelow: 'lg' as const },
-  { title: 'Updated At', key: 'updatedAt', sortable: true, minWidth: '170px', hideBelow: 'sm' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, minWidth: '170px', hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 56 },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)

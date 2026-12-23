@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import RetailSidebar from './RetailSidebar.vue'
+import { TABLE_FITS_CONTAINER } from '@/composables/useResponsiveTableHeaders'
+
+// Beside the rail a table is far narrower than the window, so it chooses its columns by its own width.
+provide(TABLE_FITS_CONTAINER, true)
 
 const route = useRoute()
 const accountId = computed(() => String(route.params.accountId ?? '2000290'))

@@ -10,6 +10,7 @@ import MpRowActionsMenu from '@/components/MpRowActionsMenu.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { shortDate } from '@/utils/displayDate'
+import { useResponsiveTableHeaders } from '@/composables/useResponsiveTableHeaders'
 import { matchingCount } from '@/utils/matchingCount'
 
 // UAT parity: /accounts/:id/dynamic_contents — the dynamic content list.
@@ -27,11 +28,12 @@ const accountId = computed(() => route.params.accountId as string)
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
-  { title: 'Number of Segments', key: 'segmentCount', align: 'end' as const },
-  { title: 'Created At', key: 'createdAt', sortable: true },
-  { title: 'Updated At', key: 'updatedAt', sortable: true },
+  { title: 'Number of Segments', key: 'segmentCount', align: 'end' as const, hideBelow: 'sm' as const },
+  { title: 'Created At', key: 'createdAt', sortable: true, nowrap: true, hideBelow: 'md' as const },
+  { title: 'Updated At', key: 'updatedAt', sortable: true, nowrap: true, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' as const },
 ]
+const { visibleHeaders } = useResponsiveTableHeaders(headers)
 
 const rows = computed(() =>
   store.dynamicContents.filter(d => !d.archived).map(d => ({ ...d, segmentCount: d.rules.length })),
@@ -80,10 +82,10 @@ function doArchive() {
         v-model:search="search"
         title="Dynamic content"
         search-placeholder="Search dynamic content"
-        :total-count="matchingCount(rows, headers, search)"
+        :total-count="matchingCount(rows, visibleHeaders, search)"
       />
 
-      <v-data-table :headers="headers" :items="rows" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
+      <v-data-table :headers="visibleHeaders" :items="rows" :search="search" hover density="comfortable" :items-per-page="10" fixed-header class="flex-grow-1">
         <template v-slot:item.name="{ item }">
           <button type="button" class="dc-name" @click="openEditor(item)">{{ item.name }}</button>
         </template>

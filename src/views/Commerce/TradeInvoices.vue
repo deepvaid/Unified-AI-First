@@ -26,7 +26,7 @@ const search = ref('')
 const headers = [
   { title: 'Invoice', key: 'number' }, { title: 'Company', key: 'company' }, { title: 'Order', key: 'orderId', hideBelow: 'md' as const },
   { title: 'PO number', key: 'po', hideBelow: 'lg' as const }, { title: 'Issued', key: 'issued', hideBelow: 'lg' as const }, { title: 'Due', key: 'due', hideBelow: 'md' as const },
-  { title: 'Amount', key: 'amount.amount' }, { title: 'Status', key: 'status', hideBelow: 'sm' as const }, { title: '', key: 'actions', sortable: false },
+  { title: 'Amount', key: 'amount.amount' }, { title: 'Status', key: 'status', hideBelow: 'md' as const }, { title: '', key: 'actions', sortable: false },
 ]
 const { visibleHeaders, isVisible } = useResponsiveTableHeaders(headers)
 const rows = computed(() => trade.invoices.map(i => ({

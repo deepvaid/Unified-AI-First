@@ -369,6 +369,18 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
   min-width: var(--mp-component-toolbar-searchMinWidth);
 }
 
+/* In a tablet's card the search takes what its line has left, beside the title or under it. */
+@container (max-width: #{$mp-layout-tableColumnsMd}) {
+  .mp-toolbar-controls {
+    flex: 1 1 auto;
+  }
+
+  .mp-toolbar-search {
+    flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
+    width: auto;
+  }
+}
+
 .mp-divider-muted {
   opacity: 0.4;
 }
@@ -505,18 +517,16 @@ function hiddenCount(filters: Array<{ key: string; label: string }>) {
     justify-content: flex-start;
   }
 
+  /* The rest of the line the filters leave, or a line of its own when that is too little. */
   .mp-toolbar-search {
-    width: 100%;
+    flex: 1 1 var(--mp-component-toolbar-searchMinWidth);
+    width: auto;
     min-width: 0;
-    max-width: none;
   }
 }
 
-@media (max-width: 959px) {
-  @include toolbar-stacked;
-}
-
-/* A docked Da Vinci drawer narrows the card without changing the viewport. */
+/* The card's own width, not the window's: a rail or a docked Da Vinci drawer narrows it too. A tablet's card
+   keeps the title and its controls on one line while they fit, and they wrap under it when they do not. */
 @container (max-width: #{$mp-layout-breakpointCompact}) {
   @include toolbar-stacked;
 }

@@ -79,21 +79,21 @@ const { visibleHeaders: reasonHeaders } = useResponsiveTableHeaders([
   { title: 'Reason', key: 'reason', sortable: false },
   { title: 'Refunds', key: 'count', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-], undefined, true)
+])
 const { visibleHeaders: giverHeaders, isVisible: giverShows } = useResponsiveTableHeaders([
   { title: 'Given by', key: 'by', sortable: false },
   { title: 'Refunds', key: 'count', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'In cash', key: 'cash', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Of own sales', key: 'share', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-], undefined, true)
+])
 const { visibleHeaders: itemHeaders, isVisible: itemShows } = useResponsiveTableHeaders([
   { title: 'Product', key: 'product', sortable: false },
   { title: 'Main reason', key: 'mainReason', hideBelow: 'md' as const },
   { title: 'Items', key: 'units', align: 'end' as const },
   { title: 'Not back in stock', key: 'notRestocked', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-], undefined, true)
+])
 
 const itemsDescription = computed(() => (totals.value.withoutItem
   ? `${formatCurrency(totals.value.withoutItem)} more was given back without an item.`
@@ -146,7 +146,7 @@ const { visibleHeaders: listHeaders, isVisible: listShows } = useResponsiveTable
   { title: 'Where', key: 'place', hideBelow: 'lg' as const },
   { title: 'Stock', key: 'restocked', sortable: false, hideBelow: 'lg' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-], undefined, true)
+])
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 const showDay = (day: string): string => dayFormat.format(parseLocalDateKey(day))

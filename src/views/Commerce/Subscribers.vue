@@ -75,7 +75,7 @@ const headers = [
   { title: 'Subscriber', key: 'customer', sortable: false },
   { title: 'Subscription', key: 'product', sortable: true, hideBelow: 'sm' as const },
   { title: 'Per delivery', key: 'price', sortable: false, align: 'end' as const, hideBelow: 'md' as const },
-  { title: 'Next charge', key: 'nextChargeOn', sortable: true },
+  { title: 'Next charge', key: 'nextChargeOn', sortable: true, hideBelow: 'md' as const },
   { title: 'Status', key: 'status', sortable: true },
   { title: 'Started', key: 'startedOn', sortable: true, hideBelow: 'lg' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, width: 48 },
@@ -200,6 +200,7 @@ function resume(contract: SubscriptionContract): void {
             <div class="text-caption text-medium-emphasis">{{ item.customer.email }}</div>
             <!-- A dropped Subscription column folds in here rather than disappearing. -->
             <div v-if="!isVisible('product')" class="text-caption text-medium-emphasis">{{ item.product }} · {{ item.plan.name }}</div>
+            <div v-if="!failedTab && !isVisible('nextChargeOn') && item.status === 'Active'" class="text-caption text-medium-emphasis">Next charge {{ nextCharge(item) }}</div>
           </div>
         </template>
         <template #item.product="{ item }">

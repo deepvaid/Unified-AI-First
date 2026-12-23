@@ -124,8 +124,8 @@ const headers = [
   { title: 'Campaign Name', key: 'name', sortable: true },
   { title: 'List', key: 'listName', hideBelow: 'lg' as const },
   { title: 'Status', key: 'status' },
-  { title: 'Sent Date', key: 'sentDate', hideBelow: 'md' as const },
-  { title: 'Open Rate', key: 'openRate', align: 'end' as const, hideBelow: 'md' as const },
+  { title: 'Sent Date', key: 'sentDate', nowrap: true, hideBelow: 'md' as const },
+  { title: 'Open Rate', key: 'openRate', align: 'end' as const, nowrap: true, hideBelow: 'md' as const },
   { title: 'Click Rate', key: 'clickRate', align: 'end' as const, hideBelow: 'lg' as const },
   { title: 'Revenue', key: 'revenue', align: 'end' as const, sortable: true },
   { title: 'Actions', key: 'actions', align: 'end' as const, sortable: false }

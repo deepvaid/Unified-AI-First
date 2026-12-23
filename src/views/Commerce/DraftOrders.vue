@@ -129,11 +129,11 @@ function exportDrafts() {
 const headers = [
   { title: 'Draft', key: 'draftNumber', sortable: true },
   { title: 'Contact', key: 'customer' },
-  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'md' as const },
+  { title: 'Sales Channel', key: 'salesChannel', hideBelow: 'lg' as const },
   { title: 'Items', key: 'items', align: 'center' as const, hideBelow: 'lg' as const },
   { title: 'Total', key: 'total', align: 'end' as const },
   { title: 'Status', key: 'status' },
-  { title: 'Date Added', key: 'createdAt', hideBelow: 'md' as const },
+  { title: 'Date Added', key: 'createdAt', nowrap: true, hideBelow: 'md' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, align: 'end' as const, sortable: false, width: 48 },
 ]
 

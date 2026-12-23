@@ -57,11 +57,11 @@ const tableHeaders = [
   { title: 'Sales Channel', key: 'name', sortable: true },
   { title: 'Type', key: 'type', sortable: true, width: 130, hideBelow: 'md' as const },
   { title: 'Clouds', key: 'connectedClouds', sortable: false, width: 150, hideBelow: 'lg' as const },
-  { title: 'Status', key: 'health', sortable: true, width: 140 },
+  { title: 'Status', key: 'health', sortable: true, width: 140, hideBelow: 'sm' as const },
   { title: 'Activity', key: 'lastActivityAt', sortable: true, width: 120, hideBelow: 'sm' as const },
   { title: 'Actions', key: 'actions', headerProps: { class: 'mp-th-sr' }, sortable: false, align: 'end' as const, width: 56 },
 ]
-const { visibleHeaders } = useResponsiveTableHeaders(tableHeaders)
+const { visibleHeaders, isVisible } = useResponsiveTableHeaders(tableHeaders)
 
 const filteredChannels = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -204,6 +204,8 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
                 {{ item.name }}
               </RouterLink>
               <div class="sales-channel-description text-caption text-medium-emphasis text-truncate">{{ channelSubtitle(item) }}</div>
+              <!-- A dropped Status column folds in here rather than disappearing. -->
+              <MpStatusChip v-if="!isVisible('health')" :status="mergedStatus(item).label" type="general" size="sm" class="mt-1" />
             </div>
           </div>
         </template>
@@ -278,6 +280,12 @@ function mergedStatus(channel: SalesChannel): MergedStatus {
 </template>
 
 <style scoped>
+/* The columns keep their widths and the name takes the rest: a long description is cut to its line
+   instead of pushing the status and the menu out of the card. */
+.sales-channels-table :deep(table) {
+  table-layout: fixed;
+}
+
 .sales-channel-link {
   color: rgb(var(--v-theme-primary));
   text-decoration: none;

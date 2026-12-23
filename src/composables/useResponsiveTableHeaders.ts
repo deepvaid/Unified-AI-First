@@ -13,8 +13,9 @@ import { useElementSize } from '@/composables/useElementSize'
  * - `'md'` → hidden on xs + sm (< 960px, i.e. phones/small tablets)
  * - `'lg'` → hidden on xs + sm + md (< 1280px, i.e. everything below desktop)
  *
- * Inside a shell that provides `TABLE_FITS_CONTAINER` the same three priorities are measured
- * against the table's own width (`layout.tableColumns{Sm,Md,Lg}`) instead of the window's.
+ * The same three priorities are also measured against the table's own width
+ * (`layout.tableColumns{Sm,Md,Lg}`): Da Vinci docked beside a page narrows it and not the window.
+ * Inside a shell that provides `TABLE_FITS_CONTAINER` only the table's own width counts.
  */
 export type HideBelow = 'sm' | 'md' | 'lg'
 
@@ -55,22 +56,25 @@ function useOwnWidth() {
  *
  * Hidden columns simply aren't rendered, so existing `#item.<key>` cell
  * templates keep working untouched. Optionally merges a manual column-hide
- * selection (e.g. from `MpDataTableToolbar`'s column menu). `byOwnWidth` measures the page itself, as inside
- * a `TABLE_FITS_CONTAINER` shell: for a page whose tables get cramped when Da Vinci is docked beside it.
+ * selection (e.g. from `MpDataTableToolbar`'s column menu).
  */
 export function useResponsiveTableHeaders<T extends ResponsiveHeader>(
   headers: MaybeRef<T[]>,
   hiddenColumns?: MaybeRef<string[]>,
-  byOwnWidth = false,
 ) {
   const { xs, smAndDown, mdAndDown } = useDisplay()
-  const ownWidth = byOwnWidth || inject(TABLE_FITS_CONTAINER, false) ? useOwnWidth() : null
+  const fitsContainer = inject(TABLE_FITS_CONTAINER, false)
+  const ownWidth = useOwnWidth()
 
   // Until the table has been measured (first render) the window decides.
   const below = computed(() => {
-    const width = ownWidth?.value ?? 0
-    if (width > 0) return { sm: width < STOPS.sm, md: width < STOPS.md, lg: width < STOPS.lg }
-    return { sm: xs.value, md: smAndDown.value, lg: mdAndDown.value }
+    const width = ownWidth.value || Infinity
+    const byWindow = width === Infinity || !fitsContainer
+    return {
+      sm: width < STOPS.sm || (byWindow && xs.value),
+      md: width < STOPS.md || (byWindow && smAndDown.value),
+      lg: width < STOPS.lg || (byWindow && mdAndDown.value),
+    }
   })
 
   const visibleHeaders = computed(() => {
