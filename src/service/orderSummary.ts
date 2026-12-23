@@ -56,7 +56,8 @@ export function orderSummaryText(order: OrderFacts): string {
     ...(shipping > 0 ? [`Shipping ${money(shipping)}`] : []),
     ...(rest < 0 ? [`Discount −${money(-rest)}`] : []),
     ...(rest > 0 ? [`Tax ${money(rest)}`] : []),
-    `Total ${money(order.total)} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
+    // A refunded register sale carries its total as a minus.
+    `Total ${money(Math.abs(Number(order.total)))} · ${order.status} · Payment ${order.paymentStatus.toLowerCase()}`,
   ]
   if (order.trackingNumber) lines.push(`Tracking: ${[order.courier, order.trackingNumber].filter(Boolean).join(' ')}`)
   return lines.join('\n')

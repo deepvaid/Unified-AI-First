@@ -3,7 +3,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { minOrderAmount, minOrderShortfall } from '@/b2b/ordering'
 import { useCommerceStore } from '@/stores/useCommerce'
-import { stockProblems } from '@/storefront/cart'
+import { MAX_QTY, stockProblems } from '@/storefront/cart'
 import { lineDetailText, lineImage, lineProductQuery, lineVariantText, withQuery } from '@/storefront/shopperOrders'
 import { lineKey, lineTotal, useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { deliverySummary, recurringCharges, renewsAsLine } from '@/subscriptions/plans'
@@ -71,13 +71,15 @@ const minimum = computed(() => minOrderAmount(minOrder.value, currency.value))
 const unavailable = computed(() => cart.unavailableFor(channelId.value))
 /** What signing in as a trade buyer took out because it is sold on a subscription only (StorefrontLayout): said here once too. */
 const planOnly = computed(() => cart.planOnlyFor(channelId.value))
+/** What signing in as a trade buyer lowered: a subscription and a one-time line of an item, now one line of more than a cart holds. */
+const cut = computed(() => cart.cutFor(channelId.value))
 /** The lines "Order again" put back with fewer than that order had, each with why. */
 const lowered = computed(() => cart.loweredFor(channelId.value))
 // Leaving the store takes its channel away before this page goes, so the id is read now.
 const openedOn = channelId.value
 onBeforeUnmount(() => {
   cart.noteUnavailable(openedOn, [])
-  cart.dismissPlanOnly(openedOn)
+  cart.dismissBoughtOnce(openedOn)
 })
 
 function iconFor(line: CartLine): string {
@@ -188,6 +190,11 @@ function checkout(express?: string): void {
     <p v-if="pricesShown && planOnly.length" class="sf-cart__note" role="status">
       <v-icon size="18" aria-hidden="true">info</v-icon>
       <span>{{ planOnly.join(', ') }} {{ planOnly.length === 1 ? 'is' : 'are' }} sold on a subscription only, so {{ planOnly.length === 1 ? 'it' : 'they' }} can’t be bought with a business account; we took {{ planOnly.length === 1 ? 'it' : 'them' }} out of your cart.</span>
+    </p>
+
+    <p v-if="pricesShown && cut.length" class="sf-cart__note" role="status">
+      <v-icon size="18" aria-hidden="true">info</v-icon>
+      <span>A business account buys without a subscription, so your subscription and one-time items are now one line. {{ MAX_QTY }} is the most of one item, so we lowered {{ cut.join(', ') }}.</span>
     </p>
 
     <div v-if="pricesShown && !lines.length" class="sf-cart__empty">

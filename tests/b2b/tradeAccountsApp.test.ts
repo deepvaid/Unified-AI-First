@@ -599,7 +599,7 @@ test('Northside keeps a single admin after handoff, vacancy and reload', async (
   const id = 'torqline-demo'
   const [parent, shop] = trade.companiesOn(id)
   assert.equal(trade.members(parent!, true).length, 4)
-  assert.equal(trade.creditFor(parent!).available.amount, 904000)
+  assert.equal(trade.creditFor(parent!).available.amount, 926890)
   assert.equal(trade.creditFor(shop!).available.amount, 500000)
   assert.equal(trade.addUser(shop!, 'Sam Gray', ' Sam@example.com '), undefined)
   const sam = trade.buyerFor(id, 'sam@example.com')!

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { countLabel } from '@/merchandising/countLabel'
+import { moveFilter } from '@/merchandising/filters'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMerchLinks } from '@/composables/useMerchLinks'
+import MpAlert from '@/components/MpAlert.vue'
 import MpPageHeader from '@/components/MpPageHeader.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
@@ -17,6 +19,7 @@ import {
   sortMerchProducts,
   type MerchSortKey,
 } from '@/stores/useMerchandising'
+import MerchNotUsedNote from './MerchNotUsedNote.vue'
 
 const route = useRoute()
 const links = useMerchLinks()
@@ -42,18 +45,16 @@ const pinnedIds = ref<string[]>([...(rule.value?.pinnedProductIds ?? [])])
 const savedSnapshot = ref(JSON.stringify({ c: collectionId.value, p: pinnedIds.value }))
 
 const dirty = computed(() => JSON.stringify({ c: collectionId.value, p: pinnedIds.value }) !== savedSnapshot.value)
-const canSave = computed(() => dirty.value && !!collectionId.value)
+// A collection has one pinning rule: a second one would leave two lists for the same page.
+const existing = computed(() => (isNew.value ? store.pinningRuleList.find((r) => r.collectionId === collectionId.value) : undefined))
+const canSave = computed(() => dirty.value && !!collectionId.value && !existing.value)
 
 // Sidebar links and the header Back used to drop unsaved pinning edits without a word.
 const { confirmLeave, allowNextLeave, discardAndLeave, leaveTitle, leaveMessage, leaveConfirmLabel } =
   useDirtyLeaveGuard(dirty, { title: 'Discard this pinning rule?', message: 'Your pinning changes are not saved. Leaving now discards them.' })
 
-const collectionOptions = computed(() =>
-  store.collectionList.map((c) => ({ title: c.name, value: c.id })),
-)
-const collectionName = computed(() =>
-  store.collectionList.find((c) => c.id === collectionId.value)?.name ?? 'New pinning rule',
-)
+const collectionOptions = computed(() => store.collectionChoices([collectionId.value]))
+const collectionName = computed(() => (collectionId.value ? store.collectionName(collectionId.value) : 'New pinning rule'))
 
 /* ── Product panes ────────────────────────────────────────────── */
 const search = ref('')
@@ -132,6 +133,16 @@ function onDrop(index: number) {
 function resetDrag() {
   dragIndex.value = null
   dragOverIndex.value = null
+}
+
+/* ── Move by menu (the order without a mouse) ─────────────────── */
+const announcement = ref('')
+function move(id: string, by: -1 | 1) {
+  // A pinned id whose product is gone is not on screen: the order moves among the ones that are.
+  const shown = pinnedProducts.value.map((p) => p.id)
+  const next = moveFilter(shown, id, by)
+  pinnedIds.value = [...next, ...pinnedIds.value.filter((p) => !shown.includes(p))]
+  announcement.value = `${pinnedProducts.value.find((p) => p.id === id)?.title} moved to position ${next.indexOf(id) + 1} of ${next.length}`
 }
 
 /* ── Save / delete ────────────────────────────────────────────── */
@@ -219,13 +230,22 @@ function performDelete() {
       />
     </div>
 
+    <p class="d-sr-only" role="status">{{ announcement }}</p>
+
+    <MerchNotUsedNote what="collection pins" />
+    <MpAlert v-if="existing" tone="warning" title="This collection already has a pinning rule">
+      Each collection has one pinning rule.
+      <router-link class="mp-link" :to="links.to('MerchandisingChannelPinning', { ruleId: existing.id })">Edit the pins of {{ collectionName }}</router-link>
+      instead.
+    </MpAlert>
+
     <!-- Two-pane grid -->
     <v-card variant="flat" border rounded="lg" class="flex-grow-1 d-flex overflow-hidden pin-workspace">
       <!-- Pinned pane -->
       <section class="pin-pane pin-pane--pinned d-flex flex-column">
         <div class="pin-pane__head px-4 py-3 d-flex align-center justify-space-between">
           <h2 class="mp-section-title">Pinned ({{ pinnedProducts.length }})</h2>
-          <span class="text-caption text-medium-emphasis">Drag to reorder</span>
+          <span class="text-caption text-medium-emphasis">Drag, or use a product's menu, to reorder</span>
         </div>
         <v-divider />
         <div class="pin-pane__body pa-4 flex-grow-1 overflow-y-auto">
@@ -254,8 +274,10 @@ function performDelete() {
                 :product="product"
                 pinned
                 :rank="index + 1"
+                :pinned-total="pinnedProducts.length"
                 :selected="selectedIds.includes(product.id)"
                 @toggle-pin="unpin(product.id)"
+                @move="(by) => move(product.id, by)"
                 @toggle-select="toggleSelect(product.id)"
               />
             </div>

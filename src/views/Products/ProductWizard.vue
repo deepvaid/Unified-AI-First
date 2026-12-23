@@ -26,6 +26,7 @@ import SwatchHexField from '@/components/products/SwatchHexField.vue'
 import { isPlaceholderImage } from '@/components/products/productMedia'
 import { guessSwatch } from '@/components/products/swatchGuess'
 import { amountProblem, lowestPrice, sellNotes, totalStock, unitsProblem, variantProblem, withPrimaryCollection } from '@/storefront/catalog'
+import { savedCounts } from '@/commerce/webOrderStock'
 import { handleTakenBy, ownHandle, productHandle } from '@/storefront/handles'
 import { buildVariants, newVariantMemory, numberVariants, optionKind, type OptionDisplay } from '@/storefront/variants'
 import { useStoreThemesStore } from '@/stores/useStoreThemes'
@@ -323,6 +324,19 @@ function buildDetail(): ProductDetail {
   }
 }
 
+/** What each variant had in stock when the form opened, by its id. */
+let openedStock = new Map<number, Record<string, number>>()
+
+/** The variants with their counts as they are saved: one left alone keeps what orders placed meanwhile left of it (savedCounts). */
+function withLiveStock(variants: ProductVariant[]): ProductVariant[] {
+  const product = store.products.find(p => p.id === editingId.value)
+  if (!product) return variants
+  return variants.map((v) => {
+    const live = product.detail ? product.detail.variantsList.find(now => now.id === v.id)?.stock : store.productStock(product)
+    return { ...v, stock: savedCounts(v.stock, openedStock.get(v.id), live) }
+  })
+}
+
 /** The lowest variant price: what lists and storefront cards show for the product. */
 function representativePrice(): string {
   return Number(lowestPrice({ publishStatus: 'Draft', price: '0', detail: { variantsList: activeVariants.value } })).toFixed(2)
@@ -392,7 +406,8 @@ function save(publishStatus: PublishStatus) {
     void nextTick(() => document.querySelector<HTMLInputElement>('.shf[data-invalid] input')?.focus())
     return
   }
-  const detail = buildDetail()
+  const built = buildDetail()
+  const detail = { ...built, variantsList: withLiveStock(built.variantsList) }
   const channelIds = productStores.channelIds(salesChannels.value)
   const input: ProductDraftInput = {
     name: title.value.trim(),
@@ -400,7 +415,7 @@ function save(publishStatus: PublishStatus) {
     category: categories.value[0] ?? 'Uncategorised',
     vendor: brand.value || '—',
     price: representativePrice(),
-    inventory: totalStock(activeVariants.value),
+    inventory: totalStock(detail.variantsList),
     variants: activeVariants.value.length,
     type: 'product',
     publishStatus,
@@ -601,6 +616,7 @@ onMounted(() => {
           stock: store.productStock(product),
         })
       }
+      openedStock = new Map(activeVariants.value.map(v => [v.id, { ...v.stock }]))
       unlockAll()
     }
   } else {

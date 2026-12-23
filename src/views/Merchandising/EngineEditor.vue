@@ -16,6 +16,11 @@ import MerchProductCard from '@/components/merchandising/MerchProductCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
 import { useWizardSteps } from '@/composables/useWizardSteps'
+import { catalogFor } from '@/storefront/catalog'
+import { sellsParts } from '@/storefront/fitment'
+import { forSameAudience, forSameVehicles } from '@/storefront/productPage'
+import { recommendFor } from '@/storefront/search'
+import { useCommerceStore } from '@/stores/useCommerce'
 import { useCopilotStore } from '@/stores/useCopilot'
 import {
   useMerchandisingStore,
@@ -118,6 +123,7 @@ const stepHint = computed(() => {
   if (step.value === 1 && !draft.value.page) return 'Choose a page type to continue'
   if (step.value === 2 && !draft.value.type) return 'Choose a recommendation type to continue'
   if (step.value === 3 && !countsValid.value) return 'Set a valid product range to continue'
+  if (step.value === 4 && !draft.value.type) return 'Choose a recommendation type in step 2 to save the engine'
   if (step.value === 4 && !canSave.value && !draft.value.name.trim()) return 'Name the engine to save it'
   return undefined
 })
@@ -190,8 +196,19 @@ const PREVIEW_DEVICES = [
   { value: 'mobile', label: 'Mobile preview', icon: 'smartphone' },
 ]
 
+// On a store with its own products a product-page engine is previewed as its shop runs it: the row under
+// the store's first product (src/storefront/search.ts), kept to the same wearer and vehicles as there.
+const commerce = useCommerceStore()
+const besideProduct = computed(() => (store.ownData && draft.value.page === 'product' ? catalogFor(commerce.products, store.activeChannelId)[0] : undefined))
 const previewProducts = computed(() => {
   if (!draft.value.type) return []
+  const beside = besideProduct.value
+  if (beside) {
+    const sold = forSameAudience(catalogFor(commerce.products, store.activeChannelId), beside)
+    const listed = sellsParts(sold) ? forSameVehicles(sold, beside, null) : sold
+    return recommendFor(beside, listed, { type: draft.value.type, maxProducts: draft.value.maxProducts }, store.engineAllows(store.activeChannelId, draft.value))
+      .flatMap((product) => store.merchProductList.find((p) => p.id === String(product.id)) ?? [])
+  }
   return engineRecommendationPreview(
     { type: draft.value.type, conditions: draft.value.conditions, maxProducts: draft.value.maxProducts },
     store.merchProductList,
@@ -504,6 +521,7 @@ function performDelete() {
             Pick a recommendation type to see a live preview.
           </div>
           <template v-else>
+            <p v-if="besideProduct" class="text-caption text-medium-emphasis mb-3">What shoppers see under {{ besideProduct.name }}.</p>
             <div
               class="engine-preview-grid"
               :class="{ 'engine-preview-grid--mobile': previewDevice === 'mobile' }"

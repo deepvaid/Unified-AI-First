@@ -10,6 +10,9 @@ import { useContactsStore } from '@/stores/useContacts'
 import { useAccountsStore, type SubscriptionKey } from '@/stores/useAccounts'
 import { useCopilotStore, type AddedWidgetRef, type CampaignOnboardingProps } from '@/stores/useCopilot'
 import { isDashboardSourceAvailable } from '@/stores/dashboards/metricCatalog'
+import { BUSINESS } from '@/business/profile'
+import { describeModel, type SegmentBuilderModel } from '@/segments/model'
+import { addDays, canCompare, comparedWith, dateSpan, getDateWindow, groupDays, groupValues, startOfDay } from '@/stores/dashboards/period'
 import { productSales } from '@/stores/dashboards/productMix'
 import type { DashboardMetricId, DashboardMetricUnit } from '@/stores/dashboards/types'
 import { templateById } from '@/stores/journeyFlowData'
@@ -18,7 +21,9 @@ import { parseLocalDateKey } from '@/utils/localDate'
 import { classifyIntent, type DvIntentKind } from '@/davinci/promptRouting'
 import { detectEngineKey, detectEnginePage, detectJourneyGoal, slotVerdict, type PendingSlot } from '@/davinci/pendingSlot'
 import { displayName, matchProductName } from '@/davinci/productMatch'
-import { answerSegmentRequest } from '@/davinci/segmentRequest'
+import { revenuePeriod } from '@/davinci/revenuePeriod'
+import { isoDate } from '@/segments/describedDates'
+import { answerSegmentRequest, ruleLines, sameRules } from '@/davinci/segmentRequest'
 import { PLACES, placeById, type Place } from '@/davinci/places'
 import { asksTheWay } from '@/davinci/wayfinding'
 import { cloudsNamed, routeAccess, type Subscriptions } from '@/router/access'
@@ -91,6 +96,8 @@ export type DvCardDescriptor =
         name: string
         rules: string[]
         estimatedSize: number
+        /** What Save keeps, and Edit opens on. Not on a card from before segments drafted here had rules. */
+        model?: SegmentBuilderModel
         /** The segment this card was saved as — set on the message so a remount can't save twice. */
         savedSegmentId?: number
       }
@@ -169,6 +176,13 @@ export interface DvIntentResult {
 // scripts/bake-lines.mjs so every canned speech line is pre-baked to audio whose
 // text matches the runtime string byte-for-byte (the text is the audio-cache key).
 
+/** What a segment can be made of, for a request that named nothing it can use. */
+const SEGMENT_CHIPS: DvQuickReply[] = [
+  { label: 'Bought twice in the last 60 days', value: 'Create a segment of people who bought twice in the last 60 days', icon: 'shopping-bag' },
+  { label: 'Haven’t opened an email in 45 days', value: 'Create a segment of subscribers who haven’t opened an email in 45 days', icon: 'mail' },
+  { label: 'Spent over $500', value: 'Create a segment of customers who spent over $500', icon: 'dollar-sign' },
+]
+
 /**
  * Named tool steps per intent — shown live (DvToolSteps) while the reply is
  * "generating" and stamped onto the finished message. Single source of truth so
@@ -177,7 +191,7 @@ export interface DvIntentResult {
 export const INTENT_STEPS: Record<DvIntentKind, string[]> = {
   campaign: ['Pick audience', 'Draft email'],
   product: ['Scan catalog tone', 'Draft description'],
-  revenue: ['Query revenue · last 7 days', 'Compare vs prior week'],
+  revenue: ['Query revenue', 'Compare with the dates before'],
   segment: ['Scan contacts', 'Assemble rules'],
   engine: ['Match engine to page'],
   journey: ['Match journey template'],
@@ -291,40 +305,54 @@ export function useDaVinciIntents() {
   }
 
   /**
-   * Last 7 days vs the 7 before, from the same orders the dashboard KPIs read —
-   * the card used to quote canned figures ($128,420 / 1,284 orders) that
-   * contradicted the Overview dashboard in the same session.
+   * The period the question names (src/davinci/revenuePeriod.ts), the last 7 days when it names none,
+   * against the dates before it: the same orders and the same date rules as the dashboard's own cards.
    */
-  function buildRevenue(): DvIntentResult {
+  function buildRevenue(text: string): DvIntentResult {
+    const answer = (reply: string, rest: Partial<DvIntentResult> = {}): DvIntentResult =>
+      ({ intent: 'revenue', reply, speech: reply, cards: [], pending: null, steps: INTENT_STEPS.revenue, ...rest })
+
     // Revenue is a Commerce number. Without Commerce there is nothing to report — the card used
     // to show the (global) mock store's revenue to a marketing-only account.
     const account = accounts.accounts.find((entry) => entry.id === currentAccountId())
     if (account && !isDashboardSourceAvailable('commerce', account)) {
-      const reply = 'This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.'
-      return { intent: 'revenue', reply, speech: reply, cards: [], quickReplies: SUGGESTION_CHIPS, pending: null, steps: INTENT_STEPS.revenue }
+      return answer('This account doesn’t have Commerce, so there is no revenue to report yet. Once a store is connected I can break it down by day and by channel.', { quickReplies: SUGGESTION_CHIPS })
     }
 
-    const today = new Date()
-    // Local midnight N days from today. Built from date parts, not `- N * 86_400_000`, so a DST change
-    // inside the window can't slide an order into its neighbouring day.
-    const dayStart = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset).getTime()
-    const orderTime = (order: { date?: string }) => parseLocalDateKey(order.date).getTime()
-    const ordersBetween = (from: number, to: number) =>
-      commerce.orders.filter((order) => {
-        const ts = orderTime(order)
-        return ts >= from && ts < to
-      })
-    const sumTotal = (orders: Array<{ total: string }>) => orders.reduce((sum, order) => sum + parseFloat(order.total), 0)
+    const now = new Date()
+    const { phrase, filters } = revenuePeriod(text, now)
+    const asked = getDateWindow(filters, now)
+    const isWeek = filters.rangePreset === 'last_7_days'
+    const firstDay = addDays(startOfDay(now), 1 - BUSINESS.historyDays)
+    const since = firstDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    if (asked.currentStart > now) return answer(`There is no revenue ${phrase} yet: those dates are still to come.`)
+    if (asked.currentEnd < firstDay) return answer(`Your orders here go back to ${since}, so I can’t give you revenue ${phrase}.`)
+    // Dates that begin before the first order: counted, and said to be, from that day on.
+    const cut = asked.currentStart < firstDay
+    const window = cut ? getDateWindow({ ...filters, rangePreset: 'custom', startDate: isoDate(firstDay), endDate: isoDate(asked.currentEnd) }, now) : asked
 
-    const current = ordersBetween(dayStart(-6), dayStart(1))
-    const previous = ordersBetween(dayStart(-13), dayStart(-6))
-    const revenue = sumTotal(current)
-    const previousRevenue = sumTotal(previous)
-    const aov = current.length ? revenue / current.length : 0
-    const previousAov = previous.length ? previousRevenue / previous.length : 0
+    const sumTotal = (orders: Array<{ total: string }>) => orders.reduce((sum, order) => sum + parseFloat(order.total), 0)
+    /** One period's orders, and what they came to on each of its days. */
+    const read = (from: Date, to: Date) => {
+      // Days are built from date parts, not `+ N * 86_400_000`, so a DST change can't slide an order into its neighbouring day.
+      const daily = new Map<number, number>()
+      for (let day = startOfDay(from); day <= to; day = addDays(day, 1)) daily.set(day.getTime(), 0)
+      const orders = commerce.orders.filter((order) => {
+        const day = startOfDay(parseLocalDateKey(order.date)).getTime()
+        if (!daily.has(day)) return false
+        daily.set(day, daily.get(day)! + parseFloat(order.total))
+        return true
+      })
+      return { orders: orders.length, revenue: sumTotal(orders), daily: [...daily.values()] }
+    }
+    const current = read(window.currentStart, window.currentEnd)
+    const before = canCompare(filters, window, BUSINESS.historyDays, now) ? read(window.previousStart, window.previousEnd) : null
+    const previous = before?.revenue ? before : null
+    const aov = (period: typeof current) => (period.orders ? period.revenue / period.orders : 0)
 
     const pct = (value: number, base: number) => (base ? ((value - base) / base) * 100 : 0)
-    const trend = (value: number, base: number) => {
+    const trend = (value: number, base: number | undefined) => {
+      if (base === undefined) return {}
       const change = pct(value, base)
       // Flat is neither good nor bad — leave `trendUp` unset so it reads neutral, not green.
       return { trend: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, trendUp: Math.abs(change) < 0.05 ? undefined : change >= 0 }
@@ -333,83 +361,102 @@ export function useDaVinciIntents() {
       value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
     const count = (value: number) => value.toLocaleString('en-US')
 
-    // Each day of this week beside the same weekday a week earlier — the chart shows the comparison the subtitle claims.
-    const labels: string[] = []
-    const thisWeek: number[] = []
-    const lastWeek: number[] = []
-    for (let offset = -6; offset <= 0; offset++) {
-      labels.push(new Date(dayStart(offset)).toLocaleDateString('en-US', { weekday: 'short' }))
-      thisWeek.push(Math.round(sumTotal(ordersBetween(dayStart(offset), dayStart(offset + 1)))))
-      lastWeek.push(Math.round(sumTotal(ordersBetween(dayStart(offset - 7), dayStart(offset - 6)))))
+    const revenueChange = pct(current.revenue, previous?.revenue ?? 0)
+    const direction = revenueChange >= 0 ? 'up' : 'down'
+    const span = dateSpan(window.currentStart, window.currentEnd)
+    const compared = comparedWith(filters, window)
+    const against = /^previous/.test(compared.long) ? `the ${compared.long}` : compared.long
+    const orders = `${count(current.orders)} ${current.orders === 1 ? 'order' : 'orders'}`
+    // The dates beside a name for them: "last month (Nov 1–30)", but not "on Dec 5 (Dec 5)".
+    const dated = /\d/.test(phrase) && !/^in (?:the last )/.test(phrase) ? phrase : `${phrase} (${span})`
+    const partly = cut ? ` Your orders here go back to ${since}, so it is counted from then.` : ''
+
+    // Each day of this week beside the same weekday a week earlier; a longer period in weeks or months.
+    const { labels, groups } = groupDays(window, window.days <= 31 ? 'daily' : window.days <= 120 ? 'weekly' : 'monthly')
+    const chart: DvCardDescriptor = {
+      type: 'chart',
+      props: {
+        title: isWeek ? 'Revenue · last 7 days' : `Revenue · ${phrase.replace(/^(?:in|on) (?:the )?/, '')}`,
+        subtitle: `${money(current.revenue)} total${previous ? ` · ${trend(current.revenue, previous.revenue).trend} vs ${isWeek ? 'prior week' : compared.long}` : ''}`,
+        labels: isWeek ? groups.map(({ from }) => addDays(window.currentStart, from).toLocaleDateString('en-US', { weekday: 'short' })) : labels,
+        series: [
+          { name: 'Revenue', data: groupValues(current.daily, groups).map(Math.round) },
+          ...(previous ? [{ name: isWeek ? 'Previous 7 days' : 'Before', data: groupValues(previous.daily, groups).map(Math.round), isComparison: true }] : []),
+        ],
+        unit: 'currency',
+        saveMetricId: 'commerce_revenue_over_time',
+      },
     }
 
-    const revenueChange = pct(revenue, previousRevenue)
-    const direction = revenueChange >= 0 ? 'up' : 'down'
-    const reply = `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(revenue)} across ${count(current.length)} orders in the last 7 days.`
+    const reply = isWeek
+      ? `Revenue is ${direction} ${Math.abs(revenueChange).toFixed(1)}% on the week before — ${money(current.revenue)} across ${orders} in the last 7 days.`
+      : `Revenue ${dated} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)} across ${orders}${previous ? `, ${direction} ${Math.abs(revenueChange).toFixed(1)}% on ${against}` : ''}.${partly}`
 
-    return {
-      intent: 'revenue',
-      reply,
+    return answer(reply, {
       // Said aloud in whole percent. A change that rounds to nothing is "about level": "down 0 percent" was heard for -0.3%.
-      speech: Math.round(revenueChange) === 0
-        ? `Revenue is about level with last week — ${money(revenue)}, across ${count(current.length)} orders.`
-        : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(revenue)}, across ${count(current.length)} orders.`,
+      speech: !isWeek ? `Revenue ${phrase} ${window.currentEnd >= now ? 'is' : 'was'} ${money(current.revenue)}, across ${orders}.`
+        : Math.round(revenueChange) === 0
+          ? `Revenue is about level with last week — ${money(current.revenue)}, across ${orders}.`
+          : `Revenue is ${direction} ${Math.abs(Math.round(revenueChange))} percent this week — ${money(current.revenue)}, across ${orders}.`,
       cards: [
         {
           type: 'kpis',
           props: {
             kpis: [
-              { label: 'Revenue', value: money(revenue), ...trend(revenue, previousRevenue), icon: 'dollar-sign' },
-              { label: 'Orders', value: count(current.length), ...trend(current.length, previous.length), icon: 'shopping-cart' },
-              { label: 'Avg order value', value: money(aov), ...trend(aov, previousAov), icon: 'receipt' },
+              { label: 'Revenue', value: money(current.revenue), ...trend(current.revenue, previous?.revenue), icon: 'dollar-sign' },
+              { label: 'Orders', value: count(current.orders), ...trend(current.orders, previous?.orders), icon: 'shopping-cart' },
+              { label: 'Avg order value', value: money(aov(current)), ...trend(aov(current), previous ? aov(previous) : undefined), icon: 'receipt' },
             ],
           },
         },
-        {
-          type: 'chart',
-          props: {
-            title: 'Revenue · last 7 days',
-            subtitle: `${money(revenue)} total · ${trend(revenue, previousRevenue).trend} vs prior week`,
-            labels,
-            series: [
-              { name: 'Revenue', data: thisWeek },
-              { name: 'Previous 7 days', data: lastWeek, isComparison: true },
-            ],
-            unit: 'currency',
-            saveMetricId: 'commerce_revenue_over_time',
-          },
-        },
+        // One day is no line.
+        ...(window.days > 1 ? [chart] : []),
       ],
-      pending: null,
-      steps: INTENT_STEPS.revenue,
-    }
+    })
   }
+
+  /** Who a segment is cut from, as the segment builder counts it: the subscribed contacts. */
+  const segmentAudience = () => contacts.contacts.filter((contact) => contact.status === 'Subscribed').length
 
   /**
    * The segment the request describes, measured against the segments this account already has
-   * (src/davinci/segmentRequest.ts). It used to be one of two canned cards whatever was asked — "customers
-   * who haven't purchased in 90 days" came back as "High-intent shoppers" with a made-up size.
+   * (src/davinci/segmentRequest.ts). What the request says that a segment cannot test is named, and with
+   * nothing it can test Da Vinci asks who should be in it.
    */
   function buildSegment(text: string): DvIntentResult {
-    const { spec, existing, size } = answerSegmentRequest(text, contacts.segments)
+    const { spec, unused, existing, size } = answerSegmentRequest(text, contacts.segments, segmentAudience())
+    if (!spec) {
+      pending.value = { intent: 'segment', slot: 'condition', context: {} }
+      const cannot = unused.length ? `I can’t match contacts on ${unused.map((part) => `“${part}”`).join(' or ')}. ` : ''
+      const reply = `${cannot}Who should be in it? I can use what people ordered or spent, the emails and texts they opened or clicked, when they joined and their email domain.`
+      return {
+        intent: 'segment',
+        reply,
+        speech: `${cannot}Who should be in it?`,
+        cards: [],
+        quickReplies: SEGMENT_CHIPS,
+        pending: pending.value,
+      }
+    }
     const count = size.toLocaleString('en-US')
     if (existing) {
-      // Already in the account: show it with its real count (the card reads as saved) rather than draft a twin.
+      // Already in the account: show it with its real count and rules (the card reads as saved) rather than draft a twin.
       return {
         intent: 'segment',
         reply: `You already have this one: “${existing.name}” holds ${count} contacts. Open it in Segments, or tell me how you’d change it.`,
         speech: `You already have a ${existing.name} segment, with ${count} contacts.`,
-        cards: [{ type: 'segment', props: { name: existing.name, rules: [...spec.rules], estimatedSize: size, savedSegmentId: existing.id } }],
+        cards: [{ type: 'segment', props: { name: existing.name, rules: existing.nextGen ? ruleLines(existing.nextGen) : [...spec.rules], estimatedSize: size, savedSegmentId: existing.id } }],
         pending: null,
         steps: INTENT_STEPS.segment,
       }
     }
+    const left = unused.length ? ` Not used: ${unused.join(', ')}.` : ''
     return {
       intent: 'segment',
-      reply: `“${spec.name}” is drafted — about ${count} contacts match right now. Save it to add it to your segments; nothing is sent to it.`,
-      speech: segmentSpeech(spec.spokenName, size),
+      reply: `“${spec.name}” is drafted — about ${count} contacts match right now.${left} Save it to add it to your segments; nothing is sent to it.`,
+      speech: segmentSpeech(spec.spokenName, size) + left,
       // A fresh props object per message: the card records `savedSegmentId` on it once saved.
-      cards: [{ type: 'segment', props: { name: spec.name, rules: [...spec.rules], estimatedSize: size } }],
+      cards: [{ type: 'segment', props: { name: spec.name, rules: [...spec.rules], estimatedSize: size, model: spec.model } }],
       pending: null,
       steps: INTENT_STEPS.segment,
     }
@@ -595,6 +642,7 @@ export function useDaVinciIntents() {
       ? 'No problem — I won’t open the wizard.'
       : slot.intent === 'journey'
         ? 'No problem. Tell me what the journey should do whenever you’re ready.'
+        : slot.intent === 'segment' ? 'No problem. Tell me who the segment is for whenever you’re ready.'
         : 'No problem — ask me about recommendation engines any time.'
     return { intent: slot.intent, reply, speech: reply, cards: [], quickReplies: SUGGESTION_CHIPS, pending: null }
   }
@@ -612,6 +660,7 @@ export function useDaVinciIntents() {
     if (verdict === 'unrelated') return null
     if (verdict === 'decline') return acknowledgeDecline(slot)
     if (slot.intent === 'engine') return buildEngineAdvice(text, slot.context)
+    if (slot.intent === 'segment') return buildSegment(text)
     if (slot.intent === 'journey' && slot.slot === 'goal') return buildJourneyDraftIntent(text, {})
     if (slot.intent === 'journey' && slot.slot === 'open') {
       const goal = (slot.context.goal as JourneyGoal) ?? 'welcome'
@@ -650,7 +699,7 @@ export function useDaVinciIntents() {
       case 'product':
         return buildProduct(trimmed)
       case 'revenue':
-        return buildRevenue()
+        return buildRevenue(trimmed)
       case 'segment':
         return buildSegment(trimmed)
       case 'engine':
@@ -878,7 +927,12 @@ export function useDaVinciIntents() {
       }
       if (action === 'save') {
         // Saving the same card twice — or a segment the account already has — must not add a duplicate.
-        const existing = contacts.segments.find((segment) => segment.name.toLowerCase() === card.props.name.toLowerCase())
+        const { model } = card.props
+        const named = (name: string) => contacts.segments.find((segment) => segment.name.toLowerCase() === name.toLowerCase())
+        const taken = named(card.props.name)
+        // The same name on other rules is another segment: it gets a number, not the first one's place.
+        const differs = !!(taken?.nextGen && model && !sameRules(taken.nextGen, model))
+        const existing = differs ? undefined : taken
         if (existing) {
           card.props.savedSegmentId = existing.id
           return {
@@ -889,13 +943,17 @@ export function useDaVinciIntents() {
             onAction: openSegments,
           }
         }
+        let name = card.props.name
+        for (let n = 2; named(name); n++) name = `${card.props.name} (${n})`
         const segment = contacts.addSegment({
-          name: card.props.name,
-          description: card.props.rules.join(' · '),
+          name,
+          description: model ? describeModel(model) : card.props.rules.join(' · '),
           count: card.props.estimatedSize,
           type: 'Dynamic',
           status: 'Active',
+          ...(model ? { matchLogic: 'all' as const, nextGen: model } : {}),
         })
+        card.props.name = name
         card.props.savedSegmentId = segment.id
         return {
           title: `Segment "${segment.name}" created`,

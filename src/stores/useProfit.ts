@@ -73,7 +73,7 @@ export const useProfitStore = defineStore('profit', () => {
     const totals = order.pos?.totals
     const charged = !counts ? 0 : totals ? taxIn(totals) : Math.max(0, Math.round((booked - parseFloat(order.subtotal) - parseFloat(order.shipping)) * 100) / 100)
     // Where the shelf price has the tax in it, a line's price does too.
-    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / totals.total : 1
+    const untaxed = totals?.taxMode === 'inclusive' && totals.total ? 1 - taxIn(totals) / (totals.total + (totals.surcharge ?? 0)) : 1
     // A partial refund gives back its share of the goods and of the tax. What the goods cost stays spent.
     const share = counts && booked > 0 ? amountRefunded(order) / booked : 0
     const tax = charged * (1 - share)

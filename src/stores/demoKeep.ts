@@ -17,6 +17,11 @@ export function browserStorage(): Storage | undefined {
 
 /** One warning for the whole app, however many saves fail after it. */
 let warnedStorageFull = false
+export function warnNotKept(): void {
+  if (warnedStorageFull) return
+  warnedStorageFull = true
+  useToast().warning('This browser has no room left, so changes to the demo store will be gone after a reload. Remove a few product pictures, or restore the store.', { title: 'Changes not kept' })
+}
 
 /**
  * Keeps one part of the demo store in a slot.
@@ -40,9 +45,7 @@ export function keepInBrowser<T>(slot: DemoSlot<T>, read: () => T, take: (saved:
     const current = JSON.stringify(value)
     if (current === known) return
     known = current
-    if (slot.save(value) || warnedStorageFull) return
-    warnedStorageFull = true
-    useToast().warning('This browser has no room left, so changes to the demo store will be gone after a reload. Remove a few product pictures, or restore the store.', { title: 'Changes not kept' })
+    if (!slot.save(value)) warnNotKept()
   }, { deep: true })
 
   // Another tab changed the demo store (the admin, beside an open storefront): follow it.

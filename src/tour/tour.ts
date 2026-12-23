@@ -100,7 +100,7 @@ const tradeReview: readonly TourStep[] = [
   },
   {
     id: 'queue', review: 'queue', side: 'Admin', title: 'Find Northside',
-    body: 'The Business Applications badge counts pending requests. Filter by store, check the age and select two pending rows for bulk actions. Clear the selection and find Northside.',
+    body: 'The Business Applications badge counts pending requests. Check the age, then select two pending rows for bulk actions. Clear the selection and find Northside.',
     to: { name: 'WholesaleApplications' },
   },
   {

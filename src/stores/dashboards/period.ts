@@ -149,7 +149,7 @@ export function shortDate(date: Date): string {
 }
 
 /** "Nov 1–22", "Nov 23 – Dec 22", "Dec 22". */
-function dateSpan(start: Date, end: Date): string {
+export function dateSpan(start: Date, end: Date): string {
   if (daysAgo(start, end) === 0) return shortDate(start)
   const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()
   return sameMonth ? `${shortDate(start)}–${end.getDate()}` : `${shortDate(start)} – ${shortDate(end)}`

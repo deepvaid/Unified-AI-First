@@ -1064,6 +1064,14 @@ function onPanelKeydown(event: KeyboardEvent) {
   emit('close')
 }
 
+const panel = ref<HTMLElement | null>(null)
+/** Where the keyboard goes when the panel opens: the message box, or the first button while there is none (voice mode). */
+function focusFirst() {
+  const box = panel.value?.querySelector<HTMLElement>('.dv-composer__input:enabled') ?? panel.value?.querySelector<HTMLElement>('button')
+  box?.focus({ preventScroll: true })
+}
+defineExpose({ focusFirst })
+
 function onComposerKeydown(event: KeyboardEvent) {
   // Enter that confirms an IME candidate (Japanese, Chinese, Korean…) is not a send.
   if (event.isComposing || event.keyCode === 229) return
@@ -1075,7 +1083,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="dv-panel" @keydown="onPanelKeydown">
+  <div ref="panel" class="dv-panel" @keydown="onPanelKeydown">
     <!-- ═══ HEADER ═══ -->
     <header v-if="!headerless" class="dv-panel__header">
       <DvOrbitOrb class="dv-panel__avatar" :size="32" :speed="isTyping ? 1.6 : 1" />

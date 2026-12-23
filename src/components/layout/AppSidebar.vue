@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountsStore } from '@/stores/useAccounts'
+import { CONNECTED_APPS } from '@/navigation/apps'
 import { buildNavGroups } from '@/navigation/appMenu'
 import type { NavGroup, NavItem, NavSubGroup, SidebarMenu } from '@/navigation/appMenu'
 import { usePlgStore } from '@/stores/usePlg'
@@ -12,7 +13,6 @@ import maropostLogo from '@/assets/maropost-logo.svg?raw'
 import { useMobileNav } from '@/composables/useMobileNav'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { writeStored } from '@/utils/browserStorage'
-import { INTEGRATION_APPS } from '@/views/Integrations/apps'
 import { mp_layout_sidebarWidth, mp_layout_sidebarRailWidth } from '@/design-tokens/generated/tokens'
 
 // P4-7. VNavigationDrawer takes numeric widths, so the shell can't read a CSS
@@ -163,11 +163,11 @@ const expandedCascadeItems = computed<NavItem[]>(() => {
     .find((s) => s.title === expandedHoveredCascade.value)
   return sub?.items ?? []
 })
-const installedApps = computed<InstalledAppItem[]>(() => INTEGRATION_APPS.filter((app) => app.connected).map((app) => ({
+const installedApps = computed<InstalledAppItem[]>(() => CONNECTED_APPS.map((app) => ({
   title: app.name,
   icon: app.icon,
   status: 'Active',
-  route: `/accounts/${resolvedAccountId.value}/app_store?app=${app.name.toLowerCase().replace(/ /g, '-')}`,
+  route: `/accounts/${resolvedAccountId.value}/app_store?app=${app.id}`,
 })))
 
 watch(() => props.modelValue, (nextValue) => {

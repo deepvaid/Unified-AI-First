@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useChatbotLinks } from '@/composables/useChatbotLinks'
 import { useTheme } from 'vuetify'
@@ -8,9 +8,11 @@ import { useSalesChannelsStore } from '@/stores/useSalesChannels'
 import { useAccountsStore } from '@/stores/useAccounts'
 import { useToast } from '@/composables/useToast'
 import type { KnowledgeEntry, PreChatFieldType } from '@/stores/useChatbot'
+import { MAX_FILE_BYTES, entriesFromFile, nextId, sourceState } from '@/chatbot/chatbotSettings'
 import { brandInk, isValidHex, onBrand } from '@/utils/brandContrast'
 import { respond, type PreviewEntry } from '@/chatbot/previewResponder'
 import type { SubscriptionKey } from '@/stores/useAccounts'
+import MpAlert from '@/components/MpAlert.vue'
 import MpBuilderShell from '@/components/MpBuilderShell.vue'
 import MpConfirmDialog from '@/components/MpConfirmDialog.vue'
 import MpDialog from '@/components/MpDialog.vue'
@@ -25,7 +27,7 @@ import MpSegmentedControl from '@/components/MpSegmentedControl.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import ChatbotSiteCrawl from '@/components/chatbot/ChatbotSiteCrawl.vue'
 import MpErrorState from '@/components/MpErrorState.vue'
-import { useDirtyLeaveGuard } from '@/composables/useDirtyLeaveGuard'
+import CheckoutImageField from '@/components/saleschannels/CheckoutImageField.vue'
 import { useDrawerGuard } from '@/composables/useDrawerGuard'
 
 const route = useRoute()
@@ -43,10 +45,11 @@ const chatbot = computed(() => cb.getById(id.value))
 // An unknown chatbot id renders the not-found state in the template. `cfg` is undefined then, and the
 // template only reads it behind `chatbot && cfg`: it used to dereference an undefined chatbot (an uncaught
 // TypeError) before the redirect could run.
-const cfg = computed(() => chatbot.value?.config as NonNullable<typeof chatbot.value>['config'])
+// The builder edits the draft; shoppers get what was last published (the store's `config`).
+const draft = computed(() => cb.draftFor(id.value))
+const cfg = computed(() => draft.value?.config as NonNullable<typeof chatbot.value>['config'])
 
 // Static UI config (not reactive state)
-const storeTypes = ['Fashion & Apparel', 'Electronics', 'Home & Living', 'Health & Beauty', 'Food & Beverage', 'Other']
 const swatches = ['#1F2933', '#2563EB', '#6D28D9', '#7CB9D6', '#7BC67B', '#E9C74A', '#DD7A3B', '#C0559A']
 const FALLBACK_BRAND = '#2563EB'
 
@@ -89,6 +92,21 @@ const sectionLabel = computed(() => NAV.find(n => n.key === section.value)?.labe
 const channelOptions = computed(() =>
   salesChannels.webStoreChannels(accountId.value).map(c => ({ title: c.name, value: c.id })),
 )
+const channelName = (channelId: string | null) => channelOptions.value.find(c => c.value === channelId)?.title ?? 'this store'
+/** The chatbot this one takes the place of when it is published on the chosen store. */
+const replaced = computed(() => cb.replacedOn(id.value, draft.value?.channelId ?? null))
+// A store has one chatbot, so choosing a store that has one asks first.
+const askReplace = ref(false)
+const chosenChannel = ref<string | null>(null)
+const chosenHas = computed(() => cb.replacedOn(id.value, chosenChannel.value))
+function chooseChannel(channelId: string | null) {
+  chosenChannel.value = channelId
+  if (chosenHas.value) askReplace.value = true
+  else setChannel()
+}
+function setChannel() {
+  if (draft.value) draft.value.channelId = chosenChannel.value
+}
 
 // ── Brand colour ───────────────────────────────────────────────────────────
 // The merchant picks one colour; ink on it and its tone as text are derived
@@ -98,14 +116,10 @@ const brand = computed(() => (isValidHex(cfg.value.primaryColor) ? cfg.value.pri
 const widgetVars = computed(() => ({
   '--brand': brand.value,
   '--on-brand': onBrand(brand.value),
-  '--brand-ink': brandInk(brand.value, theme.current.value.colors.surface),
+  // The widget is drawn light in both themes, so its ink is worked out on the light surface.
+  '--brand-ink': brandInk(brand.value, theme.themes.value.light!.colors.surface),
 }))
 const bubbleTextRule = (v: string) => v.length <= 40 || 'Keep it to 40 characters or fewer'
-const catalogSources = [
-  { title: 'Full product catalog', value: 'catalog' },
-  { title: 'Featured products only', value: 'featured' },
-]
-
 // Subscription gating: each capability section maps to the cloud that powers it.
 const SECTION_REQUIRES: Partial<Record<Section, SubscriptionKey>> = {
   shopping: 'commerce',
@@ -127,30 +141,12 @@ const lockedDescription = computed(() => LOCK_DESCRIPTIONS[section.value] ?? '')
 const salesMailto = 'mailto:sales@maropost.com?subject=Chatbot%20%E2%80%94%20plan%20upgrade'
 function viewPlans() { router.push(links.plans(accountId.value)) }
 
-const savedSnapshot = ref('')
-function captureConfigSnapshot() {
-  savedSnapshot.value = cfg.value ? JSON.stringify(cfg.value) : ''
-}
-const isDirty = computed(() => {
-  if (!cfg.value || !savedSnapshot.value) return false
-  return JSON.stringify(cfg.value) !== savedSnapshot.value
-})
-const {
-  confirmLeave,
-  allowNextLeave,
-  discardAndLeave,
-  leaveTitle,
-  leaveMessage,
-  leaveConfirmLabel,
-} = useDirtyLeaveGuard(isDirty, {
-  title: 'Leave chatbot builder?',
-  message: 'You have unsaved changes. Leaving now will discard them.',
-})
-
-// Edits reach the store as they are typed, so discarding them puts back what was there at load or the last publish.
+// The draft is kept as it is typed, so leaving or refreshing loses nothing; Discard goes back to what is published.
+const isDirty = computed(() => cb.hasUnpublishedChanges(id.value))
+const confirmDiscardDraft = ref(false)
 function discardChanges() {
-  if (chatbot.value && savedSnapshot.value) chatbot.value.config = JSON.parse(savedSnapshot.value)
-  discardAndLeave()
+  cb.discardDraft(id.value)
+  toast.success('Changes discarded')
 }
 
 onMounted(() => {
@@ -169,17 +165,15 @@ onMounted(() => {
     const firstUnlocked = NAV.find(n => !isSectionLocked(n.key))
     if (firstUnlocked) section.value = firstUnlocked.key
   }
-  captureConfigSnapshot()
 })
 
 const enabledPrompts = computed(() => cfg.value?.quickPrompts.filter(p => p.enabled) ?? [])
 
 // Quick prompt ops
-let promptSeq = 100
 const promptLimitReached = computed(() => cfg.value.quickPrompts.length >= MAX_QUICK_PROMPTS)
 function addPrompt() {
   if (promptLimitReached.value) return
-  cfg.value.quickPrompts.push({ id: ++promptSeq, text: 'New prompt', enabled: true })
+  cfg.value.quickPrompts.push({ id: nextId(cfg.value.quickPrompts), text: 'New prompt', enabled: true })
 }
 function removePrompt(pid: number) { cfg.value.quickPrompts = cfg.value.quickPrompts.filter(p => p.id !== pid) }
 function movePrompt(i: number, dir: -1 | 1) {
@@ -190,9 +184,8 @@ function movePrompt(i: number, dir: -1 | 1) {
 }
 
 // Pre-chat field ops
-let fieldSeq = 100
 const FIELD_TYPES: PreChatFieldType[] = ['Text', 'Email', 'Phone', 'Text Area']
-function addField() { cfg.value.preChatFields.push({ id: ++fieldSeq, label: 'New field', type: 'Text', placeholder: '', required: false }) }
+function addField() { cfg.value.preChatFields.push({ id: nextId(cfg.value.preChatFields), label: 'New field', type: 'Text', placeholder: '', required: false }) }
 function removeField(fid: number) { cfg.value.preChatFields = cfg.value.preChatFields.filter(f => f.id !== fid) }
 function moveField(i: number, dir: -1 | 1) {
   const j = i + dir
@@ -212,14 +205,38 @@ const ADD_SOURCE_ITEMS = [
 const sourceKind = (icon: string) =>
   icon === 'globe' ? 'Website' : icon === 'clipboard-list' ? 'Questionnaire' : 'Files'
 const activeSourceCount = computed(() =>
-  cfg.value.knowledgeSources.filter(s => s.enabled && s.status === 'Active').length
+  cfg.value.knowledgeSources.filter(s => sourceState(s) === 'Active').length
 )
 
 function onSiteExtracted({ domain, entries }: { domain: string; entries: KnowledgeEntry[] }) {
-  const nextId = Math.max(0, ...cfg.value.knowledgeSources.map(s => s.id)) + 1
   cfg.value.knowledgeSources.push({
-    id: nextId, name: domain, icon: 'globe', items: entries.length, meta: 'Added just now', status: 'Active', enabled: true, entries,
+    id: nextId(cfg.value.knowledgeSources), name: domain, icon: 'globe', items: entries.length, meta: 'Added just now', status: 'Active', enabled: true, entries,
   })
+}
+
+// Uploaded files: read in the browser, so only text ones.
+const fileInput = ref<HTMLInputElement | null>(null)
+const fileHintId = useId()
+const fileProblem = ref('')
+async function addFiles(files: FileList | null | undefined) {
+  fileProblem.value = ''
+  for (const file of files ?? []) {
+    const refuse = (why: string) => { fileProblem.value = [fileProblem.value, `“${file.name}” ${why}`].filter(Boolean).join(' ') }
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) { refuse('is not an MD or TXT file.'); continue }
+    if (file.size > MAX_FILE_BYTES) { refuse('is larger than 200 KB.'); continue }
+    const entries = entriesFromFile(file.name, await file.text().catch(() => ''))
+    if (!entries.length) { refuse('has no text to read.'); continue }
+    cfg.value.knowledgeSources.push({
+      id: nextId(cfg.value.knowledgeSources), name: file.name, icon: 'file-text', items: entries.length, meta: 'Added just now', status: 'Active', enabled: true, entries,
+    })
+    toast.success(`“${file.name}” added`)
+  }
+}
+function onFilesPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  // Emptying the field empties its list too, so the files are taken first.
+  const files = input.files
+  void addFiles(files).finally(() => { input.value = '' })
 }
 
 // KB questionnaire
@@ -240,9 +257,8 @@ const kbAnsweredCount = computed(() => Object.values(kbAnswers.value).filter(v =
 
 function submitQuestionnaire() {
   if (kbAnsweredCount.value === 0) return
-  const nextId = Math.max(0, ...cfg.value.knowledgeSources.map(s => s.id)) + 1
   cfg.value.knowledgeSources.push({
-    id: nextId, name: 'Business questionnaire', icon: 'clipboard-list',
+    id: nextId(cfg.value.knowledgeSources), name: 'Business questionnaire', icon: 'clipboard-list',
     items: kbAnsweredCount.value, meta: 'Added just now', status: 'Active', enabled: true,
     entries: kbQuestions
       .filter(q => kbAnswers.value[q.key]?.trim())
@@ -270,9 +286,10 @@ function confirmRemoveSource() {
 
 function goBack() { router.push(links.list(accountId.value)) }
 
-// Edits apply live in this builder, so the welcome message is checked as it is typed — an empty one
-// would publish a widget that greets shoppers with a blank bubble.
+// An empty welcome message would publish a widget that greets shoppers with a blank bubble, and half a
+// colour one that has none.
 const welcomeValid = computed(() => cfg.value.welcomeMessage.trim().length > 0)
+const canPublish = computed(() => welcomeValid.value && isValidHex(cfg.value.primaryColor))
 
 // Publish modal
 const publishOpen = ref(false)
@@ -297,11 +314,20 @@ async function copyScript() {
   } catch { /* clipboard unavailable in preview */ }
 }
 function finishPublish() {
+  cb.publish(id.value)
   publishOpen.value = false
   toast.success('Chatbot published')
-  captureConfigSnapshot()
-  allowNextLeave()
 }
+/** What publishing does besides the settings: it switches the chatbot on, or cannot; and it may take another's place. */
+const publishNotes = computed(() => {
+  const notes: string[] = []
+  const status = chatbot.value?.status
+  if (status === 'Inactive') notes.push('This chatbot is switched off. Publishing switches it on.')
+  else if (status === 'Disabled') notes.push('This chatbot is disabled. Publishing saves your changes, but shoppers won’t see it until you activate it on the Chatbots page.')
+  else if (status === 'Archived') notes.push('This chatbot is archived. Publishing saves your changes, but shoppers won’t see it until you restore and activate it.')
+  if (replaced.value) notes.push(`It takes the place of “${replaced.value.store}” on ${channelName(draft.value?.channelId ?? null)}.`)
+  return notes.join(' ')
+})
 
 // ─── Live preview scenarios ───────────────────────────────────────────
 type Scenario = 'welcome' | 'shopping' | 'tracking' | 'openchat' | 'prechat'
@@ -330,10 +356,6 @@ watch(previewScenario, () => restartPreview())
 
 const cbProducts = computed(() => cb.previewProducts)
 const money = (n: number) => `$${n.toFixed(2)}`
-
-// Shopping cart demo
-const cartAdded = ref(false)
-function addToCart() { cartAdded.value = true }
 
 // ── Live conversation ──────────────────────────────────────────────────────
 // Each scenario tab is a starting point; the composer is live in all of them and
@@ -368,7 +390,7 @@ const previewEntries = computed<PreviewEntry[]>(() =>
   isSectionLocked('knowledge')
     ? []
     : cfg.value.knowledgeSources
-        .filter(s => s.enabled && s.status === 'Active')
+        .filter(s => sourceState(s) === 'Active')
         .flatMap(s => (s.entries ?? []).map(e => ({ title: e.title, text: e.text, source: s.name }))),
 )
 
@@ -391,11 +413,18 @@ function sendChat(text: string = chatInput.value) {
     },
   )
   chatInput.value = ''
+  scrollPreview()
+}
+function scrollPreview() {
   nextTick(() => previewBody.value?.scrollTo({ top: previewBody.value.scrollHeight }))
+}
+/** As the store's chat says it. */
+function addToCart(name: string) {
+  liveThread.value.push({ id: ++liveSeq, role: 'bot', text: `Added ${name} to your cart.` })
+  scrollPreview()
 }
 function restartPreview() {
   liveThread.value = []
-  cartAdded.value = false
 }
 </script>
 
@@ -405,12 +434,14 @@ function restartPreview() {
     title="Customize your widget"
     :subtitle="`${chatbot.store} · ${sectionLabel}`"
     back-label="Back to Chatbots"
-    :dirty="isDirty"
+    :dirty="isDirty || !!chatbot.unpublished"
+    :status-label="chatbot.unpublished ? 'Not published' : undefined"
     persistence-mode="live"
     @back="goBack"
   >
     <template #actions>
-      <v-btn color="primary" variant="flat" size="small" class="text-none" prepend-icon="rocket" :disabled="!welcomeValid" @click="publishOpen = true">Publish Chatbot</v-btn>
+      <v-btn v-if="isDirty" variant="text" size="small" class="text-none" @click="confirmDiscardDraft = true">Discard changes</v-btn>
+      <v-btn color="primary" variant="flat" size="small" class="text-none" prepend-icon="rocket" :disabled="!canPublish" @click="publishOpen = true">Publish Chatbot</v-btn>
     </template>
 
       <div class="cb__body d-flex h-100">
@@ -462,12 +493,9 @@ function restartPreview() {
             <!-- GENERAL -->
             <template v-else-if="section === 'general'">
               <v-card flat border rounded="lg" class="mp-card-inset mb-5">
-                <MpFormSection title="General" description="Configure your store details shown in the chat widget.">
+                <MpFormSection title="General">
                   <MpFormGrid>
-                    <v-text-field v-model="cfg.storeName" label="Store name" />
-                    <v-text-field v-model="cfg.address1" label="Address 1" />
-                    <v-text-field v-model="cfg.address2" label="Address 2" />
-                    <v-text-field v-model="cfg.instagram" label="Instagram link" prepend-inner-icon="instagram" />
+                    <v-text-field v-model="cfg.storeName" label="Store name" hint="Shoppers see it at the top of the pre-chat form." persistent-hint />
                   </MpFormGrid>
                 </MpFormSection>
               </v-card>
@@ -475,16 +503,16 @@ function restartPreview() {
                 <MpFormSection title="Storefront">
                   <MpFormGrid>
                     <v-select
-                      v-model="chatbot.channelId"
+                      :model-value="draft?.channelId ?? null"
                       label="Sales channel"
                       :items="channelOptions"
                       placeholder="Not linked to a sales channel"
-                      hint="The web store this chatbot serves. It also appears under that sales channel."
+                      :hint="replaced ? `Takes the place of “${replaced.store}” there when you publish.` : 'The web store this chatbot serves, from when you publish. It also appears under that sales channel.'"
                       persistent-hint
                       clearable
+                      @update:model-value="chooseChannel"
                     />
-                    <v-select v-model="cfg.storeType" label="Store type" :items="storeTypes" />
-                    <v-text-field v-model="cfg.storeUrl" label="Store URL" placeholder="https://mystore.com" prepend-inner-icon="link" />
+                    <v-text-field v-model="cfg.storeUrl" label="Store URL" placeholder="https://mystore.com" prepend-inner-icon="link" hint="Where the Knowledge base looks for pages first." persistent-hint />
                   </MpFormGrid>
                 </MpFormSection>
               </v-card>
@@ -494,13 +522,14 @@ function restartPreview() {
             <template v-else-if="section === 'appearance'">
               <v-card flat border rounded="lg" class="mp-card-inset mb-5">
                 <MpFormSection title="Brand logo" description="Shown in the chat header and on the launcher.">
-                  <div>
-                    <button type="button" class="cb-upload d-flex align-center justify-center ga-3 mb-2 w-100" @click="cfg.logoName = 'logo.png'">
-                      <v-icon size="20">upload</v-icon>
-                      <span class="text-body-2 font-weight-medium">{{ cfg.logoName || 'Upload logo' }}</span>
-                    </button>
-                    <div class="text-caption text-medium-emphasis">Recommended 160×160px · PNG or SVG</div>
-                  </div>
+                  <CheckoutImageField
+                    label="Logo"
+                    :model-value="cfg.logoUrl ?? ''"
+                    :max-size="160"
+                    empty-text="No logo: a chat icon shows instead"
+                    hint="Square works best, 160 × 160 px or larger."
+                    @update:model-value="(v: string) => (cfg.logoUrl = v)"
+                  />
                 </MpFormSection>
 
                 <v-divider class="my-5" />
@@ -552,7 +581,7 @@ function restartPreview() {
                     counter="40"
                     :rules="[bubbleTextRule]"
                     :disabled="!cfg.launcherTextEnabled"
-                    :hint="cfg.launcherTextEnabled ? undefined : 'Off — the launcher shows your logo on its own.'"
+                    :hint="cfg.launcherTextEnabled ? undefined : 'Off — the launcher shows your logo, or the chat icon, on its own.'"
                     persistent-hint
                   />
                   <v-text-field
@@ -568,7 +597,7 @@ function restartPreview() {
             <!-- BUSINESS HOURS -->
             <template v-else-if="section === 'hours'">
               <v-card flat border rounded="lg" class="mp-card-inset">
-                <MpFormSection title="Business hours" description="Set when live support is available. Outside these hours the bot handles chats.">
+                <MpFormSection title="Business hours" description="When your team is there. The chat answers at any time, and tells shoppers these hours when they ask for a person.">
                   <div>
                     <div v-for="h in cfg.businessHours" :key="h.day" class="cb-hour d-flex align-center ga-3">
                       <v-switch v-model="h.enabled" density="compact" hide-details class="flex-shrink-0" :aria-label="`Open on ${h.day}`" />
@@ -634,10 +663,8 @@ function restartPreview() {
               <v-card flat border rounded="lg" class="mp-card-inset" :class="{ 'cb-dim': !cfg.shopping.enabled }">
                 <MpFormSection title="Assistant behaviour">
                   <MpFormGrid>
-                    <v-select v-model="cfg.shopping.source" :items="catalogSources" label="Product source" :disabled="!cfg.shopping.enabled" />
                     <v-switch v-model="cfg.shopping.showPrices" label="Show prices on product cards" :disabled="!cfg.shopping.enabled" />
                     <v-switch v-model="cfg.shopping.allowAddToCart" label="Allow add to cart from the chat" :disabled="!cfg.shopping.enabled" />
-                    <v-text-field v-model="cfg.shopping.checkoutUrl" label="Checkout URL" placeholder="https://mystore.com/checkout" prepend-inner-icon="link" :disabled="!cfg.shopping.enabled" />
                   </MpFormGrid>
                 </MpFormSection>
               </v-card>
@@ -657,10 +684,13 @@ function restartPreview() {
               <v-card flat border rounded="lg" class="mp-card-inset" :class="{ 'cb-dim': !cfg.orderTracking.enabled }">
                 <MpFormSection title="Tracking options">
                   <MpFormGrid>
-                    <v-switch v-model="cfg.orderTracking.allowGuest" label="Allow guest order tracking (no account required)" :disabled="!cfg.orderTracking.enabled" />
-                    <v-text-field v-model="cfg.orderTracking.guestPortal" label="Guest tracking portal URL" placeholder="https://mystore.com/track" prepend-inner-icon="link" :disabled="!cfg.orderTracking.enabled || !cfg.orderTracking.allowGuest" />
-                    <v-switch v-model="cfg.orderTracking.resendEmail" label="Offer to resend the confirmation email" :disabled="!cfg.orderTracking.enabled" />
-                    <v-switch v-model="cfg.orderTracking.accountSync" label="Sync live order status for logged-in customers" :disabled="!cfg.orderTracking.enabled" />
+                    <v-switch
+                      v-model="cfg.orderTracking.allowGuest"
+                      label="Allow guest order tracking (no account required)"
+                      :hint="cfg.orderTracking.allowGuest ? 'An order number and the email it was placed with are enough.' : 'Shoppers confirm their email with a code first.'"
+                      persistent-hint
+                      :disabled="!cfg.orderTracking.enabled"
+                    />
                   </MpFormGrid>
                 </MpFormSection>
               </v-card>
@@ -688,7 +718,7 @@ function restartPreview() {
                     <div class="d-flex align-center ga-2">
                       <span class="text-body-2 font-weight-medium text-truncate">{{ s.name }}</span>
                       <v-progress-circular
-                        v-if="s.status === 'Indexing'"
+                        v-if="sourceState(s) === 'Indexing'"
                         indeterminate
                         size="16"
                         width="2"
@@ -696,10 +726,10 @@ function restartPreview() {
                         class="flex-shrink-0"
                         aria-label="Indexing"
                       />
-                      <MpStatusChip :status="s.status" size="sm" class="flex-shrink-0" />
+                      <MpStatusChip :status="sourceState(s)" size="sm" class="flex-shrink-0" />
                     </div>
                     <div class="text-caption text-medium-emphasis text-truncate">
-                      {{ sourceKind(s.icon) }} · {{ s.items }} items · {{ s.meta }}
+                      {{ sourceKind(s.icon) }} · {{ s.items }} {{ s.items === 1 ? 'item' : 'items' }} · {{ s.meta }}
                     </div>
                   </div>
                   <v-switch
@@ -750,11 +780,22 @@ function restartPreview() {
                     </div>
                   </template>
 
-                  <div v-else class="cb-drop d-flex flex-column align-center justify-center text-center">
-                    <v-icon size="20" class="mb-2 text-medium-emphasis">upload-cloud</v-icon>
-                    <div class="text-body-2 font-weight-medium">Drag &amp; drop, or click to upload</div>
-                    <div class="text-caption text-medium-emphasis">Max 5 MB · MD (preferred), TXT, or PDF</div>
-                  </div>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="cb-upload d-flex flex-column align-center justify-center text-center w-100"
+                      :aria-describedby="fileHintId"
+                      @click="fileInput?.click()"
+                      @dragover.prevent
+                      @drop.prevent="addFiles($event.dataTransfer?.files)"
+                    >
+                      <v-icon size="20" class="mb-2 text-medium-emphasis">upload-cloud</v-icon>
+                      <span class="text-body-2 font-weight-medium">Drag &amp; drop, or click to upload</span>
+                      <span :id="fileHintId" class="text-caption text-medium-emphasis">MD (preferred) or TXT, up to 200 KB each</span>
+                    </button>
+                    <input ref="fileInput" type="file" accept=".md,.markdown,.txt" multiple class="d-none" aria-label="Files to upload" @change="onFilesPicked">
+                    <MpAlert v-if="fileProblem" tone="error">{{ fileProblem }}</MpAlert>
+                  </template>
                 </MpFormSection>
               </v-card>
 
@@ -882,7 +923,10 @@ function restartPreview() {
           <div class="cb-stage" :style="widgetVars">
             <div class="cb-widget">
               <div class="cb-widget__head">
-                <div class="cb-widget__avatar"><v-icon size="18">message-circle</v-icon></div>
+                <div class="cb-widget__avatar">
+                  <img v-if="cfg.logoUrl" :src="cfg.logoUrl" alt="" class="cb-widget__logo">
+                  <v-icon v-else size="18">message-circle</v-icon>
+                </div>
                 <div class="min-width-0">
                   <div class="cb-widget__name text-truncate">{{ cfg.brandName }}</div>
                   <div class="cb-widget__sub">{{ cfg.brandSubtitle }}</div>
@@ -900,14 +944,6 @@ function restartPreview() {
                     <div class="cb-order__row"><span>Order</span><strong>#88592</strong></div>
                     <div class="cb-order__row"><span>Status</span><span class="cb-order__status">Out for delivery</span></div>
                     <div class="cb-order__row"><span>ETA</span><strong>Fri, 21 Dec</strong></div>
-                  </div>
-                  <div v-if="cfg.orderTracking.allowGuest" class="cb-links">
-                    <div class="cb-link"><v-icon size="13">external-link</v-icon> Open guest tracking portal</div>
-                    <div v-if="cfg.orderTracking.resendEmail" class="cb-link"><v-icon size="13">mail</v-icon> Resend confirmation email</div>
-                  </div>
-                  <div class="cb-chips">
-                    <span class="cb-chip">My order hasn't arrived</span>
-                    <span class="cb-chip">Change delivery address</span>
                   </div>
                 </template>
 
@@ -942,17 +978,10 @@ function restartPreview() {
                           <span v-if="p.salePrice" class="cb-product__was">{{ money(p.price) }}</span>
                           <span class="cb-product__now">{{ money(p.salePrice ?? p.price) }}</span>
                         </div>
-                        <button v-if="cfg.shopping.allowAddToCart" type="button" class="cb-product__add" @click="addToCart">Add to cart</button>
+                        <button v-if="cfg.shopping.allowAddToCart" type="button" class="cb-product__add" @click="addToCart(p.name)">Add to cart</button>
                       </div>
                     </div>
                   </template>
-                </template>
-                <template v-if="cartAdded">
-                  <div class="cb-b">Added <strong>{{ cbProducts[0]?.name }}</strong> to your cart 🛒</div>
-                  <div class="cb-chips">
-                    <span class="cb-chip cb-chip--solid">Proceed to checkout</span>
-                    <span class="cb-chip">Keep shopping</span>
-                  </div>
                 </template>
               </div>
 
@@ -972,7 +1001,7 @@ function restartPreview() {
             <!-- Launcher, as it sits in the corner of the store -->
             <div class="cb-launcher" :class="`cb-launcher--${cfg.position}`">
               <span v-if="cfg.launcherTextEnabled && cfg.launcherText.trim()" class="cb-launcher__text">{{ cfg.launcherText }}</span>
-              <span class="cb-launcher__btn"><v-icon size="20">{{ cfg.logoName ? 'image' : 'message-circle' }}</v-icon></span>
+              <span class="cb-launcher__btn"><img v-if="cfg.logoUrl" :src="cfg.logoUrl" alt="" class="cb-widget__logo"><v-icon v-else size="20">message-circle</v-icon></span>
             </div>
           </div>
 
@@ -989,6 +1018,7 @@ function restartPreview() {
         title="Publish chatbot"
         subtitle="Copy this snippet into your website to make your chatbot live."
       >
+        <MpAlert v-if="publishNotes" live="off">{{ publishNotes }}</MpAlert>
         <div class="cb-install">
           <div class="cb-install__bar d-flex align-center justify-space-between">
             <span class="text-caption x-strong text-medium-emphasis">Installation script</span>
@@ -1014,12 +1044,20 @@ function restartPreview() {
       </MpDialog>
 
       <MpConfirmDialog
-        v-model="confirmLeave"
+        v-model="confirmDiscardDraft"
         danger
-        :title="leaveTitle"
-        :message="leaveMessage"
-        :confirm-label="leaveConfirmLabel"
+        title="Discard your changes?"
+        :message="chatbot.unpublished ? 'The chatbot goes back to how it was when you created it.' : 'The chatbot goes back to what is published. Shoppers see no difference.'"
+        confirm-label="Discard changes"
         @confirm="discardChanges"
+      />
+
+      <MpConfirmDialog
+        v-model="askReplace"
+        :title="`Replace the chatbot on ${channelName(chosenChannel)}?`"
+        :message="`${channelName(chosenChannel)} already has a chatbot, “${chosenHas?.store}”, and a store can have only one. When you publish, this one takes its place there. “${chosenHas?.store}” stays in your list with its conversations.`"
+        confirm-label="Replace chatbot"
+        @confirm="setChannel"
       />
   </MpBuilderShell>
   <div v-else class="pa-10">
@@ -1135,11 +1173,6 @@ function restartPreview() {
   border-radius: var(--mp-radius-12);
   padding: var(--mp-space-12);
 }
-.cb-drop {
-  border: 1px dashed var(--border-default);
-  border-radius: var(--mp-component-input-radius);
-  padding: var(--mp-space-28);
-}
 .cb-dim { opacity: 0.55; }
 
 .cb-install {
@@ -1236,6 +1269,7 @@ function restartPreview() {
   background: color-mix(in oklch, var(--on-brand) 20%, transparent);
   display: inline-flex; align-items: center; justify-content: center;
 }
+.cb-widget__logo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .cb-widget__name { font-weight: 700; font-size: 0.875rem; }
 .cb-widget__sub { font-size: 0.6875rem; }
 .cb-widget__x { margin-left: auto; opacity: 0.9; }
@@ -1287,7 +1321,6 @@ function restartPreview() {
 }
 button.cb-chip { cursor: pointer; }
 button.cb-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.cb-chip--solid { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 
 /* Product carousel */
 .cb-products { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
@@ -1362,18 +1395,6 @@ button.cb-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-off
 }
 .cb-order__row span:first-child { color: var(--on-surface-muted); }
 .cb-order__status { color: var(--pos); font-weight: var(--mp-fontWeight-bold); }
-.cb-links { display: flex; flex-direction: column; gap: 6px; }
-.cb-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  background: var(--surface-primary);
-}
 .cb-route {
   align-self: flex-start;
   display: inline-flex;

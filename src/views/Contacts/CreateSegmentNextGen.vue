@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useContactsStore } from '@/stores/useContacts'
 import { useCdpEntitiesStore } from '@/stores/useCdpEntities'
@@ -23,12 +23,12 @@ import {
   type SegmentFieldType,
 } from '@/segments/catalog'
 import {
-  blankCriterion, countForModel, describeModel, frequencyKind, isCriterionComplete, modelKey,
+  blankCriterion, countForModel, criterionProblems, describeModel, emptyRules, frequencyKind, isCriterionComplete, modelKey,
   recencyKind, summarizeCriterion, toBuilderRules, toStoredRules, usesAmount, usesFrequency,
   usesListDetails, valueKind,
-  type BuilderCriterion, type BuilderRule, type SegmentBuilderModel, type StoredRule, type ValueKind,
+  type BuilderCriterion, type BuilderRule, type CriterionProblems, type SegmentBuilderModel, type StoredRule, type ValueKind,
 } from '@/segments/model'
-import { ruleFromDescription } from '@/segments/fromDescription'
+import { readDescription } from '@/segments/fromDescription'
 
 const route = useRoute()
 const router = useRouter()
@@ -168,6 +168,11 @@ function isComplete(c: Criterion): boolean {
   return isCriterionComplete(c, fieldType(c))
 }
 
+/** Why a value can match nobody, under the field it is in. */
+function problem(c: Criterion, field: keyof CriterionProblems): string {
+  return criterionProblems(c, fieldType(c))[field] ?? ''
+}
+
 /** A plain-language restatement of a completed criterion. */
 function summarize(c: Criterion): string {
   return summarizeCriterion(c, fieldType(c))
@@ -183,17 +188,20 @@ const incompleteCount = computed(
 const nameError = computed(() =>
   nameTouched.value && name.value.trim() === '' ? 'Enter a segment name' : '',
 )
-const canSave = computed(() => name.value.trim() !== '' && allComplete.value)
+const emptyRuleCount = computed(() => emptyRules({ rules: rules.value }))
+const canSave = computed(() => name.value.trim() !== '' && allComplete.value && emptyRuleCount.value === 0)
 
 /** Why Save is disabled — the source explains nothing. */
 const saveBlockedReason = computed(() => {
   if (canSave.value) return ''
   const bits: string[] = []
   if (name.value.trim() === '') bits.push('name this segment')
+  // A rule with no criteria would let every contact in.
+  if (emptyRuleCount.value > 0) bits.push(rules.value.length === 1 ? 'add a criterion' : 'add a criterion to each rule')
   if (incompleteCount.value > 0) {
     bits.push(`finish ${incompleteCount.value} ${incompleteCount.value === 1 ? 'criterion' : 'criteria'}`)
   }
-  return `To save, ${bits.join(' and ')}.`
+  return `To save, ${bits.length > 2 ? `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}` : bits.join(' and ')}.`
 })
 
 // ── Rule / criterion actions ──────────────────────────────────────────────────
@@ -228,6 +236,8 @@ const aiPrompt = ref('')
 const aiState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 /** What the description becomes: Preview lists it and Add as rule adds exactly it. */
 const aiRule = ref<StoredRule | null>(null)
+/** The parts of the description the rule does not hold: named, so nothing is left out in silence. */
+const aiUnused = ref<string[]>([])
 const aiTarget = ref<number | null>(null)
 const aiPreview = computed(() => aiRule.value?.criteria.map(c => summarizeCriterion(c, typeOf(c.field))) ?? [])
 let aiTimer: ReturnType<typeof setTimeout> | undefined
@@ -249,14 +259,23 @@ function previewWithAi() {
   aiState.value = 'loading'
   aiRule.value = null
   clearTimeout(aiTimer)
-  const rule = ruleFromDescription(aiPrompt.value)
+  const { rule, unused } = readDescription(aiPrompt.value)
   // The source's preview spins forever with no result, error or timeout.
   // This one always resolves.
   aiTimer = setTimeout(() => {
     aiRule.value = rule
+    aiUnused.value = unused
     aiState.value = rule ? 'ready' : 'error'
   }, 1200)
 }
+
+// The preview is under the examples, below the drawer's fold: bring what it says into view.
+const aiResult = ref<HTMLElement | null>(null)
+watch(aiState, async (state) => {
+  if (state === 'idle') return
+  await nextTick()
+  aiResult.value?.scrollIntoView({ block: 'nearest' })
+})
 
 function applyAiRule() {
   if (!aiRule.value) return
@@ -492,6 +511,7 @@ function save() {
                           label="Days *"
                           type="number"
                           min="1"
+                          :error-messages="problem(crit, 'value')"
                         />
                         <v-text-field
                           v-else-if="kind(crit) === 'date'"
@@ -512,6 +532,7 @@ function save() {
                             v-model="crit.valueTo"
                             label="To *"
                             :type="kind(crit) === 'dateRange' ? 'date' : 'number'"
+                            :error-messages="problem(crit, 'valueTo')"
                           />
                         </template>
 
@@ -537,6 +558,7 @@ function save() {
                             :label="frequencyKind(crit.frequency) === 'countRange' ? 'From (times) *' : 'Times *'"
                             type="number"
                             min="0"
+                            :error-messages="problem(crit, 'frequencyValue')"
                           />
                           <v-text-field
                             v-if="frequencyKind(crit.frequency) === 'countRange'"
@@ -544,6 +566,7 @@ function save() {
                             label="To (times) *"
                             type="number"
                             min="0"
+                            :error-messages="problem(crit, 'frequencyValueTo')"
                           />
                           <v-select
                             v-model="crit.recency"
@@ -557,6 +580,7 @@ function save() {
                             label="Days *"
                             type="number"
                             min="1"
+                            :error-messages="problem(crit, 'recencyValue')"
                           />
                           <v-text-field
                             v-else-if="recencyKind(crit.recency) === 'date'"
@@ -566,14 +590,14 @@ function save() {
                           />
                           <template v-else-if="recencyKind(crit.recency) === 'dateRange'">
                             <v-text-field v-model="crit.recencyValue" label="From *" type="date" />
-                            <v-text-field v-model="crit.recencyValueTo" label="To *" type="date" />
+                            <v-text-field v-model="crit.recencyValueTo" label="To *" type="date" :error-messages="problem(crit, 'recencyValueTo')" />
                           </template>
                         </template>
 
                         <!-- Lifetime Value is an amount, not a count. -->
                         <template v-if="crit.field === 'Lifetime Value'">
                           <v-select v-model="crit.monetaryOperator" label="Amount condition *" :items="AMOUNT_COMPARATORS" />
-                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" />
+                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" :error-messages="problem(crit, 'monetaryValue')" />
                         </template>
 
                         <!-- List membership detail -->
@@ -615,7 +639,7 @@ function save() {
                           class="mt-4"
                         >
                           <v-select v-model="crit.monetaryOperator" label="Monetary value *" :items="AMOUNT_COMPARATORS" />
-                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" />
+                          <v-text-field v-model="crit.monetaryValue" label="Amount *" type="number" min="0" prefix="$" :error-messages="problem(crit, 'monetaryValue')" />
                         </MpFormGrid>
                       </div>
                     </div>
@@ -756,25 +780,30 @@ function save() {
       <MpFormSection title="Preview" :heading-level="3" />
       <!-- The source's preview spins indefinitely with no result, error or
            timeout. Every state here resolves. -->
-      <div v-if="aiState === 'loading'" class="d-flex flex-column ga-2">
-        <v-skeleton-loader type="text" />
-        <v-skeleton-loader type="text" />
-      </div>
-      <MpAlert v-else-if="aiState === 'error'" tone="error">
-        We couldn't turn that description into a rule. Name an activity and a time,
-        such as “opened at least 3 emails in the last 30 days”.
-      </MpAlert>
-      <div v-else-if="aiState === 'ready'" class="d-flex flex-column ga-2">
-        <p v-if="aiPreview.length > 1" class="text-body-2 text-medium-emphasis mb-0">
-          Contacts who match {{ aiRule?.connector === 'OR' ? 'any' : 'all' }} of these:
+      <div ref="aiResult" class="sg-ai-result">
+        <div v-if="aiState === 'loading'" class="d-flex flex-column ga-2">
+          <v-skeleton-loader type="text" />
+          <v-skeleton-loader type="text" />
+        </div>
+        <MpAlert v-else-if="aiState === 'error'" tone="error">
+          We couldn't turn that description into a rule. Name an activity and a time,
+          such as “opened at least 3 emails in the last 30 days”.
+        </MpAlert>
+        <div v-else-if="aiState === 'ready'" class="d-flex flex-column ga-2">
+          <p v-if="aiPreview.length > 1" class="text-body-2 text-medium-emphasis mb-0">
+            Contacts who match {{ aiRule?.connector === 'OR' ? 'any' : 'all' }} of these:
+          </p>
+          <ul class="sg-ai-preview">
+            <li v-for="line in aiPreview" :key="line" class="text-body-2">{{ line }}</li>
+          </ul>
+          <MpAlert v-if="aiUnused.length" tone="warning">
+            Not used: {{ aiUnused.join(', ') }}
+          </MpAlert>
+        </div>
+        <p v-else class="text-body-2 text-medium-emphasis mb-0">
+          Describe a rule above, then choose Preview.
         </p>
-        <ul class="sg-ai-preview">
-          <li v-for="line in aiPreview" :key="line" class="text-body-2">{{ line }}</li>
-        </ul>
       </div>
-      <p v-else class="text-body-2 text-medium-emphasis mb-0">
-        Describe a rule above, then choose Preview.
-      </p>
 
       <template #footer>
         <v-btn variant="text" class="text-none" @click="aiOpen = false">Cancel</v-btn>
@@ -834,6 +863,11 @@ function save() {
 
 .sg-criterion {
   background: rgb(var(--v-theme-background));
+}
+
+.sg-ai-result {
+  /* Air under it when it is scrolled into view above the drawer's footer. */
+  scroll-margin-block-end: var(--mp-component-dialog-padding);
 }
 
 .sg-ai-preview {

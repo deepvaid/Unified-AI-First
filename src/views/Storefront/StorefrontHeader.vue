@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useElementSize } from '@/composables/useElementSize'
 import { useStorefrontCartStore } from '@/stores/useStorefrontCart'
 import { useStorefrontWishlistStore } from '@/stores/useStorefrontWishlist'
 import { vehicleLabel } from '@/storefront/fitment'
@@ -127,7 +128,7 @@ function search(): void {
   if (!q) return
   void router.push(storefront.link(`/search?q=${encodeURIComponent(q)}`))
   // The results page has its own box with the query in it: the header's starts empty again.
-  if (searchable.value) query.value = ''
+  query.value = ''
 }
 
 // ── Sections drawing ────────────────────────────────────────────────────
@@ -138,6 +139,16 @@ const menuStyle = computed(() => {
 })
 const stacked = computed(() => menuStyle.value === 'stacked')
 const sticky = computed(() => flag(settings.value, 'sticky'))
+
+// While the header stays at the top it covers what the browser scrolls there, a field that
+// takes focus included: the page's scroll area starts under it.
+const bar = ref<HTMLElement | null>(null)
+const { size: barSize } = useElementSize(bar)
+watch([bar, barSize, sticky], () => {
+  const stuck = bar.value && getComputedStyle(bar.value).position === 'sticky'
+  document.documentElement.style.scrollPaddingTop = stuck ? `${bar.value!.offsetHeight}px` : ''
+}, { flush: 'post' })
+onBeforeUnmount(() => { document.documentElement.style.scrollPaddingTop = '' })
 const dark = computed(() => text(settings.value, 'colorScheme') === 'Dark')
 const hasAccount = computed(() => chrome.value.headerTools.includes('account'))
 /** A menu with a mega menu in it: it takes the bar's full height, so the pointer never leaves a link on its way to the panel. */
@@ -205,7 +216,7 @@ function onMenuClosed(): void {
 
     <!-- Stacked (Aurora): the menu button (on a phone), the social links, the wordmark in the middle,
          search and the tools at the end; the menu in a row of its own; search under the bar on a phone. -->
-    <header v-if="stacked" class="sfh sfh--stacked" :class="{ 'sfh--dark': dark, 'sfh--sticky': sticky, 'sfh--search-pill': searchPill }">
+    <header v-if="stacked" ref="bar" class="sfh sfh--stacked" :class="{ 'sfh--dark': dark, 'sfh--sticky': sticky, 'sfh--search-pill': searchPill }">
       <div class="sfh__stack">
         <button
           type="button"
@@ -303,6 +314,7 @@ function onMenuClosed(): void {
 
     <header
       v-else
+      ref="bar"
       class="sfh"
       :class="[`sfh--${menuStyle}`, { 'sfh--dark': dark, 'sfh--sticky': sticky, 'sfh--search-field': searchField, 'sfh--search-pill': searchPill && searchField }]"
     >
@@ -513,7 +525,7 @@ function onMenuClosed(): void {
         </StorefrontAnchor>
 
         <div class="sf-tools">
-          <form v-if="chrome.headerTools.includes('search') || searchable" class="sf-search" :class="{ 'sf-search--ring': searchable }" role="search" @submit.prevent="search">
+          <form v-if="searchable" class="sf-search sf-search--ring" role="search" @submit.prevent="search">
             <input v-model="query" type="search" :placeholder="chrome.searchPlaceholder" :aria-label="chrome.searchPlaceholder">
             <button type="submit" class="sf-search__go" aria-label="Search">
               <v-icon size="16">search</v-icon>

@@ -32,8 +32,8 @@ export function useQuantityBox(sold: () => Sold) {
   })
 
   // What the box shows is what the cart will hold: a typed 2.5 becomes 2 there too, and
-  // another variant may have fewer in stock.
-  watch([qty, () => sold().product?.id, () => sold().variant?.id], ([value], [, productId]) => {
+  // another variant, or a plan that sends several at a time, may have fewer in stock.
+  watch([qty, () => sold().product?.id, () => sold().variant?.id, () => sold().plan?.id], ([value], [, productId]) => {
     const most = Math.max(1, room.value?.left ?? 1)
     const kept = Math.min(wholeQty(value), most)
     if (Number(value) > most) {

@@ -5,15 +5,15 @@ import MpDataTableToolbar from '@/components/MpDataTableToolbar.vue'
 import MpStatusChip from '@/components/MpStatusChip.vue'
 import MpEmptyState from '@/components/MpEmptyState.vue'
 import { useToast } from '@/composables/useToast'
-import { INTEGRATION_APPS as apps } from './apps'
+import { APPS, CONNECTED_APPS } from '@/navigation/apps'
 
 const toast = useToast()
 const search = ref('')
 
 const filteredApps = computed(() => {
-  if (!search.value) return apps
+  if (!search.value) return APPS
   const q = search.value.toLowerCase()
-  return apps.filter(a =>
+  return APPS.filter(a =>
     a.name.toLowerCase().includes(q) ||
     a.category.toLowerCase().includes(q) ||
     a.desc.toLowerCase().includes(q)
@@ -25,7 +25,7 @@ const filteredApps = computed(() => {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="App Directory"
-      :subtitle="`${apps.filter(a => a.connected).length} connected · ${apps.filter(a => !a.connected).length} available`"
+      :subtitle="`${CONNECTED_APPS.length} connected · ${APPS.length} available`"
     />
 
     <v-card variant="flat" border rounded="lg" class="flex-shrink-0">

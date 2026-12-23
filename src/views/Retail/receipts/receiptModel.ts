@@ -11,6 +11,8 @@ import { formatDate, formatMoney, lineBreakdown, saleTotals, taxRuleFor, cashRou
 import type { Country, Coupon, LineDiscount, PosPromotion } from '../pos/saleModel.ts'
 import { changeOf, totalPaid } from '../pos/splitPayment.ts'
 import type { Payment } from '../pos/splitPayment.ts'
+import { withSurcharge } from '../pos/tillCharges.ts'
+import { surchargeLabel } from '../../../commerce/registerSales.ts'
 
 /* ── Paper ─────────────────────────────────────────────────────── */
 
@@ -258,6 +260,12 @@ export interface ReceiptSale {
   /** What each way of paying took. Absent: `tender` paid it all. */
   payments?: Payment[] | null
   cardLast4?: string
+  /** Added for paying by card: part of the total. */
+  surcharge?: { percent: number; amount: number }
+  /** Paid on top of the total. */
+  tip?: number
+  /** False where the store does not round cash. Absent: as the store's country does. */
+  roundsCash?: boolean
 }
 
 export interface ReceiptLocation {
@@ -351,10 +359,15 @@ export function renderReceipt(
   const gift = !!opts.gift
   const taxRule = taxRuleFor(country, location.region)
   const saleLines = sale.lines.map((l) => ({ sku: l.sku, price: l.price, qty: l.qty, discount: l.discount ?? null }))
-  const totals = saleTotals(saleLines, { promos, orderDiscount: sale.orderDiscount, coupon: sale.coupon, taxRule })
-  const rounds = sale.tender === 'cash' && roundsCash(country)
+  const surcharge = sale.surcharge?.amount ?? 0
+  const tip = sale.tip ?? 0
+  const totals = withSurcharge(saleTotals(saleLines, { promos, orderDiscount: sale.orderDiscount, coupon: sale.coupon, taxRule }), surcharge)
+  const add = (...amounts: number[]) => amounts.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100
+  const total = add(totals.total, surcharge)
+  const rounds = sale.tender === 'cash' && (sale.roundsCash ?? roundsCash(country))
   const split = sale.payments?.length ? sale.payments : null
-  const amountPaid = split ? totalPaid(split) : rounds ? cashRound(totals.total) : totals.total
+  // For the sale: a tip is on top of it.
+  const amountPaid = split ? totalPaid(split) : rounds ? add(cashRound(add(total, tip)), -tip) : total
   const fill = (text: string) => fillPlaceholders(text, {
     store: location.name,
     firstName: sale.customer?.name.split(/\s+/)[0],
@@ -436,8 +449,9 @@ export function renderReceipt(
         if (totals.taxMode === 'exclusive') {
           totals.taxes.forEach((t) => rows.push({ type: 'pair', left: `${t.label} ${+(t.rate * 100).toFixed(3)}%`, right: money(t.amount) }))
         }
+        if (surcharge) rows.push({ type: 'pair', left: surchargeLabel(sale.surcharge!.percent), right: money(surcharge) })
         rows.push({ type: 'rule', style: 'double' })
-        rows.push({ type: 'pair', left: 'TOTAL', right: money(totals.total), strong: true })
+        rows.push({ type: 'pair', left: 'TOTAL', right: money(total), strong: true })
         if (totals.taxMode === 'inclusive') {
           totals.taxes.forEach((t) => rows.push({ type: 'pair', left: `Includes ${t.label}`, right: money(t.amount) }))
         }
@@ -447,20 +461,22 @@ export function renderReceipt(
         break
       case 'payment':
         if (gift) break
-        if (amountPaid !== totals.total) {
-          const r = Math.round((amountPaid - totals.total) * 100) / 100
+        if (amountPaid !== total) {
+          const r = add(amountPaid, -total)
           rows.push({ type: 'pair', left: 'Rounding', right: r < 0 ? neg(-r, country) : money(r) })
         }
+        if (tip) rows.push({ type: 'pair', left: 'Tip', right: money(tip) })
         if (split) {
-          split.forEach((p) => rows.push({ type: 'pair', left: p.type === 'card' && sale.cardLast4 ? `Card ****${sale.cardLast4}` : TENDER_LABEL[p.type], right: money(p.tendered ?? p.amount) }))
+          split.forEach((p) => rows.push({ type: 'pair', left: p.type === 'card' && sale.cardLast4 ? `Card ****${sale.cardLast4}` : TENDER_LABEL[p.type], right: money(p.tendered ?? add(p.amount, p.tip ?? 0)) }))
           if (split.some((p) => p.type === 'cash')) rows.push({ type: 'pair', left: 'Change', right: money(changeOf(split)), strong: true })
         } else if (sale.tender === 'cash') {
-          const tendered = sale.cashTendered ?? amountPaid
+          const due = add(amountPaid, tip)
+          const tendered = sale.cashTendered ?? due
           rows.push({ type: 'pair', left: 'Cash', right: money(tendered) })
-          rows.push({ type: 'pair', left: 'Change', right: money(changeDue(tendered, amountPaid)), strong: true })
+          rows.push({ type: 'pair', left: 'Change', right: money(changeDue(tendered, due)), strong: true })
         } else {
           const label = sale.tender === 'card' && sale.cardLast4 ? `Card ****${sale.cardLast4}` : TENDER_LABEL[sale.tender]
-          rows.push({ type: 'pair', left: label, right: money(amountPaid) })
+          rows.push({ type: 'pair', left: label, right: money(add(amountPaid, tip)) })
         }
         break
       case 'barcode':
@@ -490,7 +506,7 @@ export function renderReceipt(
     if (rows.length) blocks.push({ sectionId: s.id, rows })
   }
 
-  return { paper: template.paper, columns: COLUMNS[template.paper], density: template.density, blocks, total: totals.total, amountPaid }
+  return { paper: template.paper, columns: COLUMNS[template.paper], density: template.density, blocks, total, amountPaid }
 }
 
 /* ── Layout: rows → fixed-width printer lines ─────────────────── */

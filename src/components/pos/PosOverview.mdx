@@ -37,7 +37,7 @@ pipeline as the rest of Marobase and shown live in `/commerce/:id/retail/pos-pre
 4. **Money arrives formatted.** Components take strings ("$54.60", "−$5.00") from the store's locale and
    tax rules (`saleModel.ts`); none of them do arithmetic.
 5. **Every sheet is a dialog.** `PosSheet` names it, keeps Tab inside, closes on Escape and gives focus
-   back to what opened it.
+   back to what opened it. The payment sheet does the same: Escape cancels until money has been taken.
 6. **A gesture is a shortcut, never the only way.** Each one below has a tap or keyboard twin (WCAG 2.5.1).
    The thresholds live in `posGestures.ts`, tested in `tests/pos/gestures.test.ts`.
 

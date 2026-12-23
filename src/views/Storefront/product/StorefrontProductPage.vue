@@ -67,7 +67,7 @@ function rowFor(section: ThemeSection): { heading: string; products: Product[] }
   if (engine.value) {
     return {
       heading: recommendationHeading(engine.value.type, props.product.name),
-      products: recommendFor(props.product, listed.value, engine.value).slice(0, count),
+      products: recommendFor(props.product, listed.value, engine.value, useMerchandisingStore().engineAllows(channelId.value, engine.value)).slice(0, count),
     }
   }
   const title = typeof section.settings.title === 'string' && section.settings.title.trim() ? section.settings.title.trim() : 'You may also like'

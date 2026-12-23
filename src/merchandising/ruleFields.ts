@@ -29,6 +29,15 @@ export function productFieldValues(p: RuleProduct, field: string): string[] {
   }
 }
 
+/** Whether a product is let through by a recommendation engine's Include and Exclude filters. */
+export function passesFilters(p: RuleProduct, filters: { action: string; field: string; values: string[] }[]): boolean {
+  return filters.every(({ action, field, values }) => {
+    if (values.length === 0) return true
+    const matches = productFieldValues(p, field).some((value) => values.includes(value))
+    return action === 'include' ? matches : action === 'exclude' ? !matches : true
+  })
+}
+
 /**
  * Each field with the values these products have for it, in the order the products give them.
  * A field none of them has a value for is left out.

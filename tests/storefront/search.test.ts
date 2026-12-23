@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NO_SEARCH_RULES, findPartNumber, partNumberSearch, partNumberTarget, recommendFor, recommendationHeading, redirectPath, searchStore, synonymsFor } from '../../src/storefront/search.ts'
+import { NO_SEARCH_RULES, findPartNumber, partNumberSearch, partNumberTarget, recommendFor, recommendationHeading, redirectAddress, redirectPath, searchStore, synonymsFor } from '../../src/storefront/search.ts'
 import type { SearchRules } from '../../src/storefront/search.ts'
 import { VITAHEAL_CHANNEL, VITAHEAL_CHANNEL_ID, VITAHEAL_CONTENT, VITAHEAL_MERCHANDISING, vitahealProducts } from '../../src/storefront/vitahealDemo.ts'
 import { catalogFor } from '../../src/storefront/catalog.ts'
@@ -110,6 +110,18 @@ test('a redirect on the store’s own domain is a path in the store; anywhere el
   assert.equal(redirectPath(`https://${domain}.example.com/x`, domain), null)
 })
 
+test('a redirect’s address is a path or a full address; one typed without https:// gets it, anything else is refused', () => {
+  const domain = VITAHEAL_CHANNEL.webStore!.domain
+  assert.equal(redirectAddress(' /collections/sleep '), '/collections/sleep')
+  assert.equal(redirectAddress('https://example.com/shops?a=1'), 'https://example.com/shops?a=1')
+  assert.equal(redirectAddress('www.example.com/shops'), 'https://www.example.com/shops')
+  assert.equal(redirectAddress(`${domain}/collections/sleep`), `https://${domain}/collections/sleep`)
+  assert.equal(redirectAddress('//example.com/x'), 'https://example.com/x')
+  for (const wrong of ['', 'sleep', 'collections/sleep', 'collections/sale.html', 'two words.com', 'https://', 'https://nodot', 'javascript:alert(1)', 'mailto:a@example.com']) assert.equal(redirectAddress(wrong), null, wrong)
+  // One saved before addresses were checked still leads into the store.
+  assert.equal(redirectPath(`${domain}/collections/sleep`, domain), '/collections/sleep')
+})
+
 test('the demo store’s rules each point at something that exists', () => {
   const ids = products.map((p) => String(p.id))
   for (const pin of seeded.searchPins) assert.ok(pin.pinnedProductIds.every((id) => ids.includes(id)), pin.query)
@@ -122,6 +134,13 @@ test('the demo store’s rules each point at something that exists', () => {
   // Every synonym leads somewhere: the words it adds find a product.
   for (const synonym of seeded.synonyms) assert.ok(searchStore(synonym.queries[0]!, products, rules).products.length > 0, synonym.queries[0])
   assert.equal(seeded.engines.filter((e) => e.page === 'product' && e.status === 'active').length, 1)
+})
+
+test('a recommendation engine shows only the products its filters let through', () => {
+  const unwind = byName('Unwind')
+  const row = recommendFor(unwind, products, { type: 'frequently_purchased_together' }, (p) => !p.collections.includes('Sleep'))
+  assert.ok(row.length > 0 && row.every((p) => !p.collections.includes('Sleep')))
+  assert.deepEqual(recommendFor(unwind, products, { type: 'popular_products' }, () => false), [])
 })
 
 test('"goes well with" puts the product that shares the smallest collection first', () => {
