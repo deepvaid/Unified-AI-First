@@ -24,17 +24,29 @@ export interface SendTiming {
   sentAt?: string
 }
 
+/** A picked date ("2026-12-24") and time ("09:00"). */
+interface SendAt { date?: string | null; time?: string | null }
+
+const sendTime = ({ date, time }: SendAt): number => Date.parse(`${date}T${time || '00:00'}`)
+
+/** The split group that goes out first, by its own date and time. */
+export const firstToSend = <T extends SendAt>(groups: T[]): T | undefined =>
+  groups.filter((g) => g.date).sort((a, b) => sendTime(a) - sendTime(b))[0]
+
 /**
  * Where a campaign made here stands `now`: a scheduled one starts sending at its date and time (on this
  * browser's clock, as the wizard checks it), and one that is sending is sent a few minutes later.
+ * One with split groups (`groups`) starts with the first of them and is sent after the last.
  * `null` when nothing has changed. One saved as Sending before the time was kept has long gone out.
  */
-export function sendProgress(campaign: SendTiming, schedule: { date?: string | null; time?: string | null }, now: Date): { status: 'Sending' | 'Sent'; sentAt?: string } | null {
+export function sendProgress(campaign: SendTiming, schedule: SendAt & { groups?: SendAt[] }, now: Date): { status: 'Sending' | 'Sent'; sentAt?: string } | null {
   const { status } = campaign
   if (status !== 'Scheduled' && status !== 'Sending') return null
-  const start = status === 'Scheduled' ? Date.parse(`${schedule.date}T${schedule.time || '00:00'}`) : campaign.sentAt ? Date.parse(campaign.sentAt) : 0
+  const groups = schedule.groups?.filter((g) => g.date) ?? []
+  const start = status === 'Scheduled' ? sendTime(firstToSend(groups) ?? schedule) : campaign.sentAt ? Date.parse(campaign.sentAt) : 0
   if (Number.isNaN(start) || start > now.getTime()) return null
-  const reached = now.getTime() - start < SENDING_MINUTES * 60_000 ? 'Sending' : 'Sent'
+  const last = Math.max(start, ...groups.map(sendTime))
+  const reached = now.getTime() - last < SENDING_MINUTES * 60_000 ? 'Sending' : 'Sent'
   if (reached === status) return null
   return { status: reached, ...(start ? { sentAt: new Date(start).toISOString() } : {}) }
 }

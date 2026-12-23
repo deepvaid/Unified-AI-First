@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  abCampaignGaps, audienceReach, audienceSummary, emailCampaignGaps, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
+  abCampaignGaps, audienceReach, audienceSummary, emailCampaignGaps, firstToSend, hasResults, isEditable, isPastSend, reachText, sendProgress, smsCampaignGaps,
   type AudienceSource,
 } from '../../src/marketing/campaignRules.ts'
 import type { CampaignDraftInput } from '../../src/stores/useCampaigns.ts'
@@ -116,6 +116,22 @@ test('a campaign made here moves from Scheduled to Sending to Sent by its date',
   // No date to go by, or nothing to do.
   assert.equal(sendProgress({ status: 'Scheduled' }, { date: null, time: null }, at(9, 0)), null)
   for (const status of ['Draft', 'Recurring', 'Sent']) assert.equal(sendProgress({ status }, schedule, at(23, 0)), null)
+})
+
+test('split groups go out one by one: from the first group’s own time, and Sent only after the last', () => {
+  const groups = [{ date: '2026-12-26', time: '09:00' }, { date: '2026-12-24', time: '23:30' }]
+  assert.equal(firstToSend(groups), groups[1])
+  assert.equal(firstToSend([{ date: '2026-12-24', time: '12:00' }, { date: '2026-12-24', time: '08:00' }])!.time, '08:00')
+  assert.equal(firstToSend([{ date: '', time: '09:00' }]), undefined)
+
+  // As the wizard used to save it: the first date with another group's time.
+  const schedule = { date: '2026-12-24', time: '09:00', groups }
+  const start = new Date(2026, 11, 24, 23, 30).toISOString()
+  assert.equal(sendProgress({ status: 'Scheduled' }, schedule, new Date(2026, 11, 24, 23, 29)), null)
+  assert.deepEqual(sendProgress({ status: 'Scheduled' }, schedule, new Date(2026, 11, 24, 23, 40)), { status: 'Sending', sentAt: start })
+  assert.equal(sendProgress({ status: 'Sending', sentAt: start }, schedule, new Date(2026, 11, 26, 8, 59)), null)
+  assert.equal(sendProgress({ status: 'Sending', sentAt: start }, schedule, new Date(2026, 11, 26, 9, 2)), null)
+  assert.deepEqual(sendProgress({ status: 'Sending', sentAt: start }, schedule, new Date(2026, 11, 26, 9, 3)), { status: 'Sent', sentAt: start })
 })
 
 test('a campaign has figures only once something was delivered', () => {

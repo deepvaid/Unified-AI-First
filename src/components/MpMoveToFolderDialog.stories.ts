@@ -7,7 +7,7 @@ import MpStatusChip from './MpStatusChip.vue'
 import { CAMPAIGNS } from '@/stories/fixtures'
 import { useFoldersStore, type FolderScope } from '@/stores/useFolders'
 import { liquidskyDocs } from '@/stories/storyTemplate'
-import { overlayDocs } from '@/stories/decorators'
+import { isolateStorage, overlayDocs } from '@/stories/decorators'
 
 /** Every `FolderScope` in `src/stores/useFolders.ts`. */
 const FOLDER_SCOPES: FolderScope[] = [
@@ -18,6 +18,7 @@ const meta = {
   title: 'Molecules/MpMoveToFolderDialog',
   component: MpMoveToFolderDialog,
   tags: ['autodocs', 'liquidsky'],
+  decorators: [isolateStorage],
   parameters: {
     docs: {
       description: {

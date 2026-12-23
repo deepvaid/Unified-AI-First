@@ -119,6 +119,8 @@ function toggleAllTables() {
 const contentId = ref<number | null>(null)
 const contentOptions = computed(() => contentStore.items.map(i => ({ title: i.name, value: i.id })))
 const selectedContent = computed(() => contentStore.items.find(i => i.id === contentId.value) ?? null)
+/** The content this campaign was saved with has been deleted: another one has to be chosen. */
+const contentGone = computed(() => contentId.value !== null && !selectedContent.value)
 const showPreviewLink = ref(false)
 const dynamicPreview = ref(false)
 const previewRendered = ref(false)
@@ -193,7 +195,7 @@ onBeforeUnmount(() => { if (testTimer) clearTimeout(testTimer) })
 // ── Validity ──────────────────────────────────────────────────────────────────
 // One list of what is missing, for the steps, the Review and the final button (src/marketing/campaignRules.ts).
 // A function, not only a computed: a date can pass while the page is open.
-const findGaps = () => emailCampaignGaps(buildInput(), reach.value, new Date())
+const findGaps = () => emailCampaignGaps({ ...buildInput(), contentId: selectedContent.value?.id ?? null }, reach.value, new Date())
 const gaps = computed(findGaps)
 const stepValid = computed(() => !gaps.value.some(g => step.value === totalSteps || g.step === step.value))
 const stepHint = computed(() => (step.value === totalSteps
@@ -266,24 +268,31 @@ const {
   beforeUnload: true,
 })
 
-/** Saves what is filled in as a Draft (or, on the final action, finalizes it). With nothing changed there is nothing to save. */
-function saveProgress(finalize = false) {
-  if (!finalize && !isDirty.value) return
+/**
+ * Saves what is filled in as a Draft (or, on the final action, finalizes it). With nothing changed there is nothing to save.
+ * False when the campaign has started sending meanwhile: it stays as it went out, and its report opens.
+ */
+function saveProgress(finalize = false): boolean {
+  if (!finalize && !isDirty.value) return true
   const input = buildInput()
   // Also when another tab deleted it meanwhile.
   if (draftId.value == null || !store.getCampaign(draftId.value)) {
     draftId.value = store.createCampaign(input, finalize)
-  } else {
-    store.updateCampaignDraft(draftId.value, input, finalize)
+  } else if (!store.updateCampaignDraft(draftId.value, input, finalize)) {
+    allowNextLeave()
+    toast.error('Your changes weren’t saved.', { title: 'This campaign has already started sending' })
+    void router.replace({ name: 'CampaignReport', params: { accountId: accountId.value, id: String(draftId.value) } })
+    return false
   }
   captureFormSnapshot()
   draftSavedChip.value = true
+  return true
 }
 
 const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll } = useWizardSteps(totalSteps, {
   canAdvance: () => stepValid.value,
   onNavigate: (_from, to) => {
-    saveProgress()
+    if (!saveProgress()) return
     // The address names the draft, so a refresh comes back to it.
     if (draftId.value != null && Number(route.query.id) !== draftId.value) {
       void router.replace({ query: { ...route.query, id: String(draftId.value) } })
@@ -293,7 +302,7 @@ const { step, maxStep, goTo: goToStep, next: nextStep, prev: prevStep, unlockAll
 })
 
 function saveDraft() {
-  saveProgress(false)
+  if (!saveProgress(false)) return
   allowNextLeave()
   if (draftSavedChip.value) toast.success(scheduledFor.value ? 'Draft saved. It won’t send until you schedule it again.' : 'Draft saved')
   router.push(campaignsRoute.value)
@@ -330,7 +339,7 @@ function requestFinalize() {
 }
 function finalizeCampaign() {
   if (refuseIncomplete()) return
-  saveProgress(true)
+  if (!saveProgress(true)) return
   allowNextLeave()
   toast.success(scheduleMethod.value === 'send_now'
     ? 'Campaign is sending'
@@ -341,6 +350,8 @@ function finalizeCampaign() {
 // ── Edit hydration ────────────────────────────────────────────────────────────
 /** When the campaign being edited was scheduled to go out, in words; null for a draft. */
 const scheduledFor = ref<string | null>(null)
+/** Its time came while this page was open. */
+const hasStarted = computed(() => draftId.value !== null && !isEditable(store.getCampaign(draftId.value)?.status ?? 'Draft'))
 
 function hydrateFrom(campaign: Campaign) {
   draftId.value = campaign.id
@@ -470,7 +481,10 @@ const scheduleSummary = computed(() => {
       <v-btn variant="text" class="text-none text-medium-emphasis" @click="saveDraft">Save &amp; exit</v-btn>
     </template>
 
-    <MpAlert v-if="scheduledFor && !draftSavedChip" tone="info" live="off" class="mb-6">
+    <MpAlert v-if="hasStarted && !draftSavedChip" tone="warning" class="mb-6">
+      This campaign has started sending, so your changes can’t be saved.
+    </MpAlert>
+    <MpAlert v-else-if="scheduledFor && !draftSavedChip" tone="info" live="off" class="mb-6">
       This campaign is {{ scheduledFor }}. If you change it, it becomes a draft and won’t send until you schedule it again.
     </MpAlert>
 
@@ -585,14 +599,16 @@ const scheduleSummary = computed(() => {
 
           <MpFormGrid>
             <v-autocomplete
-              v-model="contentId"
+              :model-value="selectedContent?.id ?? null"
               :items="contentOptions"
+              :error-messages="contentGone ? 'The content chosen before is no longer available. Choose another.' : []"
               label="Content name *"
               placeholder="Search the content library…"
               clearable
               prepend-inner-icon="search"
               hint="Content is created under Marketing → Content → Email Content."
               persistent-hint
+              @update:model-value="contentId = $event"
             />
 
             <MpFormField label="Preview options">

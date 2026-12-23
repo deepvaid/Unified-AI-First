@@ -164,7 +164,8 @@ export function useDaVinciCampaignOnboarding() {
     inputMode: DaVinciInputMode,
     options: { audienceHint?: string } = {},
   ): CampaignOnboardingResponse {
-    onboarding.begin(accountId)
+    // A new brief makes a campaign of its own, whatever became of the one before it.
+    if (onboarding.begin(accountId).draftId) onboarding.begin(accountId, { restart: true })
     onboarding.setInputMode(inputMode)
     onboarding.setStage('objective')
     onboarding.setAudienceHint(options.audienceHint ?? null)
@@ -319,7 +320,7 @@ export function useDaVinciCampaignOnboarding() {
     }
 
     let draftId = active.draftId
-    if (!draftId || !campaigns.getCampaign(draftId)) {
+    if (!draftId || campaigns.getCampaign(draftId)?.status !== 'Draft') {
       const input = buildDraftInput()
       if (!input) {
         return { intent: 'campaign', reply: 'I need a campaign objective and audience before creating the draft.' }
@@ -400,7 +401,6 @@ export function useDaVinciCampaignOnboarding() {
     }
     // A finished brief is a different campaign: begin a fresh one.
     if (active.stage === 'draft' || active.stage === 'handoff') {
-      onboarding.reset(accountId)
       return start(accountId, 'text', { audienceHint })
     }
     // Still on the first question (or before it): ask it again, now knowing the audience.
@@ -544,7 +544,11 @@ export function useDaVinciCampaignOnboarding() {
       onboarding.setReadiness(items)
       return readinessCardResponse(items)
     }
-    if (active.stage === 'draft' || active.stage === 'handoff') return createDraft()
+    if (active.stage === 'draft' || active.stage === 'handoff') {
+      const draft = active.draftId ? campaigns.getCampaign(active.draftId) : undefined
+      // Scheduled or sent from its own page meanwhile: that campaign is done.
+      return draft && draft.status !== 'Draft' ? start(active.accountId, active.inputMode ?? 'text') : createDraft()
+    }
     if (active.stage === 'complete') {
       return {
         intent: 'campaign',

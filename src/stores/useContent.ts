@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { keepPerAccount } from '@/stores/marketingKeep'
+import { isContentItem } from '@/marketing/storage'
 
 /**
  * Email content — the reusable email bodies a campaign later points at.
@@ -269,7 +271,16 @@ function seedTemplates(): ContentTemplate[] {
 }
 
 export const useContentStore = defineStore('content', () => {
-  const items = ref<ContentItem[]>(seedContent())
+  // Kept in the browser per account, like the campaigns that point at them. The samples are made once:
+  // some are dated by the minute, which would read as a change.
+  const samples = seedContent()
+  const items = ref<ContentItem[]>([])
+  const { nextId: nextKeptId } = keepPerAccount<ContentItem>('contents', {
+    samples: () => samples.map(item => ({ ...item })),
+    isRow: isContentItem,
+    read: () => items.value,
+    take: (rows) => { items.value = rows },
+  })
   const templates = ref<ContentTemplate[]>(seedTemplates())
   const library = ref<LibraryTemplate[]>(LIBRARY)
 
@@ -284,9 +295,8 @@ export const useContentStore = defineStore('content', () => {
     return EDITOR_SLUGS[item.editorType]
   }
 
-  function nextId(): number {
-    return Math.max(0, ...items.value.map(i => i.id)) + 1
-  }
+  /** From 10,000: a campaign saved before contents were kept can hold a lower number whose content is gone. */
+  const nextId = (): number => Math.max(nextKeptId(), 10_000)
 
   function createContent(name: string, editorType: ContentEditorType, folderId: string | null = null): ContentItem {
     const now = new Date().toISOString()

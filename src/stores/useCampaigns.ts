@@ -7,7 +7,7 @@ import { localDateKey } from '@/utils/localDate'
 import { lastOccurrence, nextOccurrence } from '@/utils/sampleDates'
 import { browserStorage, keepInBrowser } from '@/stores/demoKeep'
 import { keepPerAccount } from '@/stores/marketingKeep'
-import { isWaiting, sendProgress } from '@/marketing/campaignRules'
+import { isEditable, isWaiting, sendProgress } from '@/marketing/campaignRules'
 import { isCampaign, isJourney, type WithFlow } from '@/marketing/storage'
 import { activationBlocker } from '@/composables/useFlowTree'
 import { demoSlot } from '@/storefront/demoStorage'
@@ -257,7 +257,10 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   function catchUp(now: Date = new Date()): void {
     for (const campaign of campaigns.value) {
       if (!campaign.config) continue
-      const step = sendProgress(campaign, { date: campaign.config.scheduleDate, time: campaign.config.scheduleTime }, now)
+      const { scheduleDate: date, scheduleTime: time, scheduleMethod, splitGroups } = campaign.config
+      // Sent now, every split group goes out at once.
+      const groups = scheduleMethod === 'send_now' ? undefined : splitGroups
+      const step = sendProgress(campaign, { date, time, groups }, now)
       if (step) Object.assign(campaign, step)
     }
   }
@@ -338,15 +341,18 @@ export const useCampaignsStore = defineStore('campaigns', () => {
   /**
    * Updates an existing campaign from wizard state. Pass `finalize: true` on Schedule/Send. Without it a
    * scheduled campaign becomes a draft: a half-made change must not go out on its date.
+   * False, and nothing is changed, when it has started sending meanwhile.
    */
-  function updateCampaignDraft(id: number, input: CampaignDraftInput, finalize = false) {
+  function updateCampaignDraft(id: number, input: CampaignDraftInput, finalize = false): boolean {
+    catchUp()
     const campaign = campaigns.value.find(c => c.id === id)
-    if (!campaign) return
+    if (!campaign || !isEditable(campaign.status)) return false
     campaign.name = input.name.trim() || 'Untitled campaign'
     campaign.listName = input.audienceSummary || 'No audience selected'
     campaign.config = input
     if (finalize) applyFinalizeStatus(campaign, input)
     else if (isWaiting(campaign.status)) backToDraft(campaign)
+    return true
   }
 
   function getCampaign(id: number): Campaign | undefined {
