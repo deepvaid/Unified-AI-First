@@ -35,22 +35,26 @@ const commerce = useCommerceStore()
 const contactId = computed(() => Number(route.params.id))
 const contact = computed(() => store.getContactById(contactId.value))
 const detail = computed(() => store.getContactDetail(contactId.value))
-/** The contact's orders: what they bought at a register here, on record in Commerce, then their sample history. */
+/** The contact's orders on record in Commerce, online and at a register, then their sample history. */
 const contactOrders = computed(() => {
-  const rungUp = commerce.posOrders.filter((o) => o.pos?.customerId === contactId.value).map((o) => ({
-    id: o.orderNumber,
-    orderId: o.id as number | undefined,
-    date: calendarDay(o.date),
-    total: formatMoneyParts(orderTotal(o), o.currency).formatted,
-    items: o.itemCount,
-    status: o.status,
-    paymentStatus: o.paymentStatus,
-    fulfillmentStatus: o.fulfillmentStatus,
-  }))
+  const email = contact.value?.email.trim().toLowerCase()
+  const placed = commerce.orders
+    .filter((o) => o.pos?.customerId === contactId.value || (!!email && o.customer.email.toLowerCase() === email))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+    .map((o) => ({
+      id: o.orderNumber,
+      orderId: o.id as number | undefined,
+      date: calendarDay(o.date),
+      total: formatMoneyParts(orderTotal(o), o.currency).formatted,
+      items: o.itemCount,
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      fulfillmentStatus: o.fulfillmentStatus,
+    }))
   const samples = detail.value?.orders ?? []
-  // The contact's own count has the register sales in it already.
-  const before = rungUp.length ? samples.slice(0, Math.max(0, (contact.value?.orders ?? 0) - rungUp.length)) : samples
-  return [...rungUp, ...before.map((o) => ({ ...o, orderId: undefined, total: formatCurrencyCents(o.total) }))]
+  // The contact's own count has the orders on record in it already.
+  const before = placed.length ? samples.slice(0, Math.max(0, (contact.value?.orders ?? 0) - placed.length)) : samples
+  return [...placed, ...before.map((o) => ({ ...o, orderId: undefined, total: formatCurrencyCents(o.total) }))]
 })
 
 function goToContacts() {

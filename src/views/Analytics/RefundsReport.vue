@@ -79,21 +79,21 @@ const { visibleHeaders: reasonHeaders } = useResponsiveTableHeaders([
   { title: 'Reason', key: 'reason', sortable: false },
   { title: 'Refunds', key: 'count', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-])
+], undefined, true)
 const { visibleHeaders: giverHeaders, isVisible: giverShows } = useResponsiveTableHeaders([
   { title: 'Given by', key: 'by', sortable: false },
   { title: 'Refunds', key: 'count', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'In cash', key: 'cash', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Of own sales', key: 'share', align: 'end' as const, hideBelow: 'md' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-])
+], undefined, true)
 const { visibleHeaders: itemHeaders, isVisible: itemShows } = useResponsiveTableHeaders([
   { title: 'Product', key: 'product', sortable: false },
   { title: 'Main reason', key: 'mainReason', hideBelow: 'md' as const },
   { title: 'Items', key: 'units', align: 'end' as const },
   { title: 'Not back in stock', key: 'notRestocked', align: 'end' as const, hideBelow: 'sm' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-])
+], undefined, true)
 
 const itemsDescription = computed(() => (totals.value.withoutItem
   ? `${formatCurrency(totals.value.withoutItem)} more was given back without an item.`
@@ -146,7 +146,7 @@ const { visibleHeaders: listHeaders, isVisible: listShows } = useResponsiveTable
   { title: 'Where', key: 'place', hideBelow: 'lg' as const },
   { title: 'Stock', key: 'restocked', sortable: false, hideBelow: 'lg' as const },
   { title: 'Refunded', key: 'amount', align: 'end' as const },
-])
+], undefined, true)
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 const showDay = (day: string): string => dayFormat.format(parseLocalDateKey(day))
@@ -211,9 +211,9 @@ function saveReasons(reasons: RefundReason[]) {
         </v-col>
       </v-row>
 
-      <v-row v-if="report.rows.length" dense>
-        <v-col cols="12" lg="5">
-          <v-card flat border rounded="lg" class="refunds-card h-100">
+      <template v-if="report.rows.length">
+        <div class="refunds-report__split">
+          <v-card flat border rounded="lg" class="refunds-card">
             <div class="refunds-card__head">
               <MpSectionHeader title="Why" description="Choose a reason to see its refunds." />
             </div>
@@ -230,9 +230,7 @@ function saveReasons(reasons: RefundReason[]) {
               </template>
             </v-data-table>
           </v-card>
-        </v-col>
-        <v-col cols="12" lg="7">
-          <v-card flat border rounded="lg" class="refunds-card h-100">
+          <v-card flat border rounded="lg" class="refunds-card">
             <div class="refunds-card__head">
               <MpSectionHeader title="Who gave them" description="“Of own sales” compares a person’s refunds with what they sold. Choose a name to see each one." />
             </div>
@@ -248,8 +246,7 @@ function saveReasons(reasons: RefundReason[]) {
               <template #item.amount="{ item }"><span class="num font-weight-medium">{{ formatCurrency(item.amount) }}</span></template>
             </v-data-table>
           </v-card>
-        </v-col>
-        <v-col cols="12">
+        </div>
           <v-card flat border rounded="lg" class="refunds-card">
             <div class="refunds-card__head"><MpSectionHeader title="Items refunded" :description="itemsDescription" /></div>
             <v-data-table :headers="itemHeaders" :items="report.items" item-value="sku" density="comfortable" :items-per-page="10">
@@ -267,8 +264,7 @@ function saveReasons(reasons: RefundReason[]) {
               <template #item.amount="{ item }"><span class="num font-weight-medium">{{ formatCurrency(item.amount) }}</span></template>
             </v-data-table>
           </v-card>
-        </v-col>
-      </v-row>
+      </template>
 
       <v-card v-else flat border rounded="lg">
         <MpEmptyState icon="undo-2" title="No refunds in this period" description="Try a wider date range, or another store or channel." />
@@ -337,6 +333,22 @@ function saveReasons(reasons: RefundReason[]) {
 <style scoped>
 .refunds-report__place {
   width: var(--mp-component-toolbar-searchMinWidth);
+}
+
+.refunds-report__split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mp-space-8);
+}
+
+/* Side by side only where both tables fit: each has a least width, and wraps under the other below it. */
+.refunds-report__split > .refunds-card {
+  flex: 5 1 var(--mp-layout-tableColumnsSm);
+  min-width: 0;
+}
+
+.refunds-report__split > .refunds-card:last-child {
+  flex: 7 1 calc(var(--mp-layout-tableColumnsSm) * 1.25);
 }
 
 .refunds-card__head {

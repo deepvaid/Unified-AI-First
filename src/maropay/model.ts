@@ -715,6 +715,8 @@ export interface CheckoutCustomer {
   address?: CheckoutAddress
   /** Where the invoice goes, when it is not the delivery address: an approved trade buyer's billing address. */
   billingAddress?: CheckoutAddress
+  /** Ticked the checkout's news and offers box: their contact is subscribed. */
+  newsletter?: true
 }
 
 export interface CheckoutOrderSnapshot {
