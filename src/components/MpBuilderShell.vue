@@ -280,7 +280,8 @@ const chipLabel = () => {
   .mp-builder__left { width: calc(var(--mp-builder-left-w, 220px) - 20px); }
   .mp-builder__right { width: calc(var(--mp-builder-right-w, 300px) - 40px); }
 }
-@media (max-width: 768px) {
+/* Under a tablet held upright (an iPad mini is 744 wide). */
+@media (max-width: 743px) {
   .mp-builder--wide .mp-builder__body,
   .mp-builder--wide .mp-builder__center { display: none; }
   .mp-builder--wide .mp-builder__narrow {
@@ -290,6 +291,8 @@ const chipLabel = () => {
     min-height: 0;
     overflow-y: auto;
   }
+}
+@media (max-width: 768px) {
   /* The head band wraps: the actions cluster takes a full second line instead
      of clipping off the right edge (EmailContentEditor at 375). */
   .mp-builder__top {
