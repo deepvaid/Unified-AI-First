@@ -23,6 +23,28 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'works-on-a-tablet',
+    date: '2026-12-24',
+    title: 'Every page works on a tablet',
+    body: 'Builders open on a tablet held upright, with their panels in one column beside the canvas. Controls that only showed under a mouse show on touch, and buttons are easier to press. Tables fit their card: what has no room is written under the name, and a search still finds it.',
+    area: 'Platform',
+  },
+  {
+    id: 'phone-menu-and-da-vinci-window',
+    date: '2026-12-24',
+    title: 'The menu on a phone, and Da Vinci’s window',
+    body: 'On a phone, a module’s pages open under it in the menu, and on a tablet the menu’s icons open with a tap. Da Vinci opens only when you ask for it, and stays closed once you close it.',
+    area: 'Platform',
+  },
+  {
+    id: 'journey-steps-move',
+    date: '2026-12-24',
+    title: 'A journey step can be moved',
+    body: 'Move up and Move down in a step’s menu change its place, and it keeps its setup.',
+    area: 'Platform',
+    to: { name: 'Journeys' },
+  },
+  {
     id: 'orders-and-subscriptions-agree',
     date: '2026-12-23',
     title: 'Orders and subscriptions say the same thing everywhere',
@@ -50,6 +72,14 @@ export const CHANGE_NOTES: ChangeNote[] = [
     title: 'The register keeps its place',
     body: 'It is ready to scan after a sale is parked or resumed, and signs each sale by someone who works at that store. Inventory › Movements notes when more was sold than was in stock.',
     area: 'Commerce',
+  },
+  {
+    id: 'stock-taken-off-by-hand-is-approved',
+    date: '2026-12-23',
+    title: 'Taking stock off by hand can need approval too',
+    body: 'Someone in the Stock Counter role can still add stock at once, but what they take off goes to a manager with a reason, and stock stays as it is until it is approved. Owners and managers adjust stock as before. Stock changed on a product’s own form now shows in Movements. “Try approving” on Stocktakes shows it.',
+    area: 'Commerce',
+    to: { name: 'Inventory', query: { view: 'stocktakes' } },
   },
   {
     id: 'menu-by-keyboard',
@@ -92,7 +122,7 @@ export const CHANGE_NOTES: ChangeNote[] = [
     id: 'stocktakes-can-be-approved',
     date: '2026-12-23',
     title: 'A stocktake can go to a manager for approval',
-    body: 'Give someone the new Stock Counter role and their counts wait for approval; everyone who could post still can. The manager sees the largest differences first, in units and value, and approves or asks for some items to be counted again. Selling goes on while a count waits. “Try approving a count” on Stocktakes shows it.',
+    body: 'Give someone the new Stock Counter role and their counts wait for approval; everyone who could post still can. The manager sees the largest differences first, in units and value, and approves or asks for some items to be counted again. Selling goes on while a count waits. “Try approving” on Stocktakes shows it.',
     area: 'Commerce',
     to: { name: 'Inventory', query: { view: 'stocktakes' } },
   },

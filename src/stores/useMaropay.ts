@@ -232,7 +232,7 @@ export const useMaropayStore = defineStore('maropay', () => {
     const later = first && p.timeline.find((e) => e.kind === 'captured' || e.kind === 'failed' || (e.kind === 'voided' && !bill))
     return [
       { text: paymentLine(p, first), date },
-      ...(later ? [{ text: paymentLine(p, later.kind as Payment['status']), date: later.at.split('T')[0]!, at: later.at }] : []),
+      ...(later ? [{ text: paymentLine(p, later.kind as Payment['status']), date: localDateKey(Date.parse(later.at)), at: later.at }] : []),
     ]
   }
 

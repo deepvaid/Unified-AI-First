@@ -194,7 +194,7 @@ function exportFulfillments() {
   <div class="h-100 d-flex flex-column gap-5">
     <MpPageHeader
       title="Fulfillment"
-      :subtitle="`${awaiting} fulfillment${awaiting === 1 ? '' : 's'} not shipped yet`"
+      :subtitle="`${awaiting} fulfillment${awaiting === 1 ? '' : 's'} still to ship`"
     >
       <template #actions>
         <v-btn variant="outlined" prepend-icon="download" class="text-none" @click="exportFulfillments">Export</v-btn>
