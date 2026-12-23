@@ -23,6 +23,20 @@ export interface ChangeNote {
 
 export const CHANGE_NOTES: ChangeNote[] = [
   {
+    id: 'chatbot-drafts',
+    date: '2026-12-23',
+    title: 'Chatbot changes stay a draft until you publish',
+    body: 'Shoppers get the published chatbot while you edit, a refresh keeps your draft, and publishing switches the chatbot on. Choosing a store that already has one asks before replacing it. Conversations can be read at every width.',
+    area: 'Platform',
+  },
+  {
+    id: 'store-chat-follows-settings',
+    date: '2026-12-23',
+    title: 'The store’s chat follows its settings',
+    body: 'Prices, Add to cart, guest order tracking, business hours and the form before a chat now do what the builder says. A shopper can correct a mistyped email, and “Can I cancel it?” answers for the order on screen.',
+    area: 'Storefront',
+  },
+  {
     id: 'order-dates-in-every-time-zone',
     date: '2026-12-22',
     title: 'Orders show the right day in the US',
